@@ -1,0 +1,12 @@
+erDiagram
+
+"b" }|--|| "a" : "FOREIGN KEY (b) REFERENCES #quot;a#quot;(a)"
+
+"a" {
+  INTEGER a
+  TEXT a2
+}
+"b" {
+  INTEGER b
+  TEXT b2
+}
