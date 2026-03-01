@@ -1,0 +1,15 @@
+erDiagram
+
+"b" }|--|| "a" : "FOREIGN KEY (b) REFERENCES #quot;a#quot;(a)"
+
+"a" {
+  INTEGER a PK
+  TEXT a2
+}
+"b" {
+  INTEGER b FK
+  TEXT b2
+}
+"view" {
+  INTEGER view_column
+}
