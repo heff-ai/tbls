@@ -1,0 +1,27 @@
+[package]
+name = "gojson"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Go 1.27.3 encoding/json (v1 API on json/v2, as tbls is built) syntax errors, value tree and quoting, with Go's exact texts"
+license = "MIT"
+
+[lib]
+name = "gojson"
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"

@@ -297,4 +297,7 @@ logging (e.g. `GOOGLE_SDK_GO_LOGGING_LEVEL`, `GRPC_GO_LOG_*`, `DEBUG`), which ar
 telemetry. Prefer fewer network requests, lower resource use, better privacy and simpler
 pure-Rust code. Each dropped behaviour is listed here and in the crate's README.
 
-Dropped so far: Spanner built-in client metrics (monitoring.googleapis.com).
+Dropped so far:
+- Spanner built-in client metrics (monitoring.googleapis.com).
+- Databricks: databricks-sql-go's usage telemetry upload to `/telemetry-ext` (timings, OS and
+  process details) when the workspace enables it (`TelemetryPolicy::Skip` in cmd-rs).

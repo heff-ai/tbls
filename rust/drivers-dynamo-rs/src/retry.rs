@@ -418,7 +418,10 @@ mod tests {
         assert!(a.enabled);
         // One token was refilled; the next one needs (1 - 0) / 0.784 seconds.
         assert_eq!(a.acquire(12 * SECOND, 1.0), None);
-        assert_eq!(a.acquire(12 * SECOND, 1.0), Some((1.0 / 0.784 * SECOND as f64) as Nanos));
+        assert_eq!(
+            a.acquire(12 * SECOND, 1.0),
+            Some((1.0 / 0.784 * SECOND as f64) as Nanos)
+        );
     }
 
     #[test]

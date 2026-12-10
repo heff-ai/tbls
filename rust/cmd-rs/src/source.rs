@@ -27,7 +27,16 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
     }
     let dsn = datasource_rs::Dsn::new(c.dsn.url.clone());
     let mut s = Schema::default();
-    match datasource_rs::analyze(&dsn)? {
+    let analysis = datasource_rs::analyze(&dsn)?;
+    if let Some(t) = drivers_databricks_rs::Target::from_analysis(&analysis) {
+        // ADR-019: databricks-sql-go's usage telemetry upload is not reproduced.
+        let opts = drivers_databricks_rs::Options {
+            telemetry: drivers_databricks_rs::TelemetryPolicy::Skip,
+        };
+        let env = std::sync::Arc::new(drivers_databricks_rs::SystemEnv);
+        return Ok(drivers_databricks_rs::analyze_databricks_with(&t, env, opts)?);
+    }
+    match analysis {
         Analysis::Schema(json) => return Ok(*json),
         Analysis::Sql(t) => {
             s.name.clone_from(&t.schema_name);
@@ -55,7 +64,9 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
                 DriverKind::Clickhouse => {
                     drivers_clickhouse_rs::ClickHouse::open_target(&t)?.analyze(&mut s)?
                 }
-                _ => return decline("driver not ported yet"),
+                DriverKind::Snowflake => {
+                    drivers_snowflake_rs::Snowflake::open_target(&t)?.analyze(&mut s)?
+                }
             }
         }
         Analysis::Mongodb {

@@ -1,0 +1,46 @@
+projects:
+- id: proj
+  datasets:
+    - id: ds
+      tables:
+        - id: users
+          columns:
+            - name: id
+              type: INTEGER
+              mode: REQUIRED
+            - name: name
+              type: STRING
+            - name: tags
+              type: STRING
+              mode: REPEATED
+            - name: address
+              type: RECORD
+              fields:
+                - name: city
+                  type: STRING
+                - name: geo
+                  type: RECORD
+                  fields:
+                    - name: lat
+                      type: FLOAT
+                    - name: lng
+                      type: FLOAT
+            - name: created
+              type: TIMESTAMP
+          data:
+            - id: 1
+              name: alice
+        - id: orders
+          columns:
+            - name: id
+              type: INTEGER
+              mode: REQUIRED
+            - name: user_id
+              type: INTEGER
+            - name: amount
+              type: NUMERIC
+            - name: at
+              type: DATETIME
+            - name: payload
+              type: JSON
+    - id: empty_ds

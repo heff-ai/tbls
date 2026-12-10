@@ -11,6 +11,9 @@ license = "MIT"
 name = "gonet"
 
 [dependencies]
+# Safe wrappers over the socket syscalls glibc uses (socket, connect, setsockopt
+# IP_RECVERR, poll, netlink): only OS bindings (libc), no C code.
+nix = { version = "0.31", default-features = false, features = ["socket", "net", "poll", "uio"] }
 
 [lints.rust]
 unsafe_code = "forbid"

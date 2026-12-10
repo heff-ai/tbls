@@ -1,0 +1,534 @@
+#!/usr/bin/env python3
+"""Generate drivers-dynamo-rs AWS differential cases (tests/fixtures/aws/cases/*.json).
+
+Responses are scripted from the DynamoDB / STS / SSO / IMDS / container-credential API
+documentation and the shapes in the Go SDK (service/*/types, the Go clients' own test
+fixtures for the XML/JSON layouts).
+"""
+import binascii, json, os, sys
+
+crate = sys.argv[1]
+out_dir = os.path.join(crate, "tests/fixtures/aws/cases")
+NOW = 1765000000  # 2025-12-06T05:46:40Z
+DATE = "Sat, 06 Dec 2025 05:46:40 GMT"
+
+cases = {}
+port_base = [21100]
+
+
+def ports(n):
+    p = port_base[0]
+    port_base[0] += 10
+    return [p + i for i in range(n)]
+
+
+def crc(body):
+    return str(binascii.crc32(body.encode()) & 0xFFFFFFFF)
+
+
+def ddb_reply(obj, status=200, rid="RID", extra=None, good_crc=True):
+    body = obj if isinstance(obj, str) else json.dumps(obj, separators=(",", ":"))
+    h = [["Content-Type", "application/x-amz-json-1.0"], ["X-Amzn-Requestid", rid]]
+    if good_crc is True:
+        h.append(["X-Amz-Crc32", crc(body)])
+    elif good_crc:
+        h.append(["X-Amz-Crc32", good_crc])
+    for x in extra or []:
+        h.append(x)
+    return {"status": status, "headers": h, "body": body}
+
+
+def ddb_err(code, msg, status=400, rid="ERR", typ_prefix="com.amazonaws.dynamodb.v20120810#", extra=None):
+    return ddb_reply({"__type": typ_prefix + code, "message": msg}, status=status, rid=rid, extra=extra)
+
+
+def table(name, kind=0):
+    t = {
+        "TableName": name,
+        "TableStatus": "ACTIVE",
+        "CreationDateTime": 1.765e9,
+        "ItemCount": 3,
+        "TableSizeBytes": 120,
+        "TableArn": "arn:aws:dynamodb:ap-northeast-1:123456789012:table/" + name,
+        "TableId": "0f0f0f0f-1111-2222-3333-444444444444",
+        "ProvisionedThroughput": {"NumberOfDecreasesToday": 0, "ReadCapacityUnits": 5, "WriteCapacityUnits": 5},
+        "BillingModeSummary": {"BillingMode": "PROVISIONED"},
+        "DeletionProtectionEnabled": False,
+        "AttributeDefinitions": [{"AttributeName": "Id", "AttributeType": "S"}],
+        "KeySchema": [{"AttributeName": "Id", "KeyType": "HASH"}],
+    }
+    if kind == 1:
+        t["AttributeDefinitions"] += [{"AttributeName": "Sort", "AttributeType": "N"}, {"AttributeName": "G", "AttributeType": "B"}]
+        t["KeySchema"].append({"AttributeName": "Sort", "KeyType": "RANGE"})
+        t["LocalSecondaryIndexes"] = [{"IndexName": "lsi", "KeySchema": [{"AttributeName": "Id", "KeyType": "HASH"}, {"AttributeName": "G", "KeyType": "RANGE"}], "Projection": {"ProjectionType": "KEYS_ONLY"}, "IndexSizeBytes": 0, "ItemCount": 0}]
+        t["GlobalSecondaryIndexes"] = [{"IndexName": "gsi", "KeySchema": [{"AttributeName": "G", "KeyType": "HASH"}], "Projection": {"ProjectionType": "INCLUDE", "NonKeyAttributes": ["x"]}, "IndexStatus": "ACTIVE", "ProvisionedThroughput": {"ReadCapacityUnits": 1, "WriteCapacityUnits": 1}}]
+        t["StreamSpecification"] = {"StreamEnabled": True, "StreamViewType": "NEW_IMAGE"}
+        t["SSEDescription"] = {"Status": "ENABLED", "SSEType": "KMS"}
+    return t
+
+
+def ddb_server(name, port, routes, tls=True):
+    return {"name": name, "port": port, "tls": tls, "routes": routes}
+
+
+def two_tables(rid=""):
+    return [
+        {"target": "ListTables", "replies": [ddb_reply({"TableNames": ["Alpha", "Beta"], "LastEvaluatedTableName": "Beta"}, rid="L1" + rid), ddb_reply({"TableNames": ["Gamma"]}, rid="L2" + rid)]},
+        {"target": "DescribeTable", "replies": [ddb_reply({"Table": table("Alpha")}, rid="D1"), ddb_reply({"Table": table("Beta", 1)}, rid="D2"), ddb_reply({"Table": table("Gamma")}, rid="D3")]},
+    ]
+
+
+def one_table(rid=""):
+    return [
+        {"target": "ListTables", "replies": [ddb_reply({"TableNames": ["Alpha"]}, rid="L1" + rid)]},
+        {"target": "DescribeTable", "replies": [ddb_reply({"Table": table("Alpha", 1)}, rid="D1")]},
+    ]
+
+
+BASE_ENV = {"AWS_ACCESS_KEY_ID": "AKIDEXAMPLE", "AWS_SECRET_ACCESS_KEY": "SECRETKEYEXAMPLE", "AWS_CA_BUNDLE": "$FIXTURES/certs/ca.pem"}
+
+
+def case(name, servers, env, dsn="dynamodb://ap-northeast-1", files=None, base=True, check_files=None):
+    e = dict(BASE_ENV) if base else {}
+    e.update(env)
+    e = {k: v for k, v in e.items() if v is not None}
+    cases[name] = {"now": NOW, "dsn": dsn, "env": e, "servers": servers, "files": files or {}}
+    if check_files:
+        cases[name]["check_files"] = check_files
+
+
+# --- the DynamoDB client over HTTPS/HTTP, endpoints, retries, errors -------------------
+p = ports(1)
+case("https_custom_endpoint", [ddb_server("ddb", p[0], two_tables())], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("http_endpoint_session_token", [ddb_server("ddb", p[0], one_table(), tls=False)], {"AWS_ENDPOINT_URL": "http://127.0.0.1:%d/" % p[0], "AWS_SESSION_TOKEN": "TOKEN/with+chars=", "AWS_CA_BUNDLE": None}, dsn="dynamodb://us-west-2")
+p = ports(1)
+case("endpoint_with_path", [ddb_server("ddb", p[0], one_table(), tls=False)], {"AWS_ENDPOINT_URL": "http://localhost:%d/prefix/x" % p[0], "AWS_CA_BUNDLE": None})
+p = ports(1)
+case("error_unrecognized_client", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"__type": "com.amazon.coral.service#UnrecognizedClientException", "message": "The security token included in the request is invalid."}, status=400, rid="E400")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("error_500_exhausts_attempts", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_err("InternalServerError", "Internal server error", status=500, rid="E500")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("error_500_then_ok", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_err("InternalServerError", "boom", status=500, rid="E1"), ddb_reply({"TableNames": []}, rid="OK")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("throttling_then_ok", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"__type": "com.amazon.coral.availability#ThrottlingException", "message": "Rate exceeded"}, status=400, rid="T1", extra=[["X-Amz-Retry-After", "1500"]]), ddb_reply({"TableNames": []}, rid="OK")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("max_attempts_env", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply("<html>busy</html>", status=503, rid="", good_crc=False)]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_MAX_ATTEMPTS": "2"})
+p = ports(1)
+case("connection_refused", [], {"AWS_ENDPOINT_URL": "http://127.0.0.1:%d" % p[0]})
+p = ports(1)
+case("unknown_authority", [ddb_server("ddb", p[0], one_table())], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_CA_BUNDLE": None})
+p = ports(1)
+case("bad_crc_warns", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"TableNames": []}, rid="C", good_crc="12345")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("missing_crc_warns", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"TableNames": ["A"]}, rid="C", good_crc=False)]}, {"target": "DescribeTable", "replies": [ddb_reply({"Table": table("A")}, rid="D", good_crc=False)]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("resource_not_found_modeled", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"TableNames": ["Gone"]}, rid="L")]}, {"target": "DescribeTable", "replies": [ddb_err("ResourceNotFoundException", "Requested resource not found: Table: Gone not found", rid="NF")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("deserialization_error", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply('{"TableNames":"Alpha"}', rid="X")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("html_error_body", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [{"status": 403, "headers": [["Content-Type", "text/html"]], "body": "<html><body>Forbidden</body></html>"}]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("clock_skew_retry", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"__type": "com.amazon.coral.service#InvalidSignatureException", "message": "Signature expired"}, status=400, rid="S1", extra=[["Date", "Sat, 06 Dec 2025 06:46:40 GMT"]]), ddb_reply({"TableNames": []}, rid="OK", extra=[["Date", "Sat, 06 Dec 2025 06:46:40 GMT"]])]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("invalid_region_label", [], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]}, dsn="dynamodb://bad_region")
+p = ports(1)
+case("fips_with_custom_endpoint", [], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_USE_FIPS_ENDPOINT": "true"})
+p = ports(1)
+case("account_id_required_missing", [], {"AWS_ACCOUNT_ID_ENDPOINT_MODE": "required"})
+p = ports(1)
+case("no_auth_preference", [ddb_server("ddb", p[0], one_table())], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_AUTH_SCHEME_PREFERENCE": "noAuth, sigv4"})
+p = ports(1)
+case("app_id_exec_env_trace", [ddb_server("ddb", p[0], one_table())], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_SDK_UA_APP_ID": "my app/1", "AWS_EXECUTION_ENV": "AWS_ECS_FARGATE", "AWS_LAMBDA_FUNCTION_NAME": "f", "_X_AMZN_TRACE_ID": "Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8 x"})
+
+# Production endpoints through an HTTPS proxy that terminates TLS with the test CA.
+for name, env, dsn in [
+    ("default_endpoint_via_proxy", {}, "dynamodb://ap-northeast-1"),
+    ("fips_endpoint", {"AWS_USE_FIPS_ENDPOINT": "true"}, "dynamodb://us-east-1"),
+    ("dualstack_endpoint", {"AWS_USE_DUALSTACK_ENDPOINT": "true"}, "dynamodb://us-east-1"),
+    ("fips_dualstack_endpoint", {"AWS_USE_FIPS_ENDPOINT": "true", "AWS_USE_DUALSTACK_ENDPOINT": "true"}, "dynamodb://us-east-1"),
+    ("fips_region_name", {}, "dynamodb://fips-us-east-1"),
+    ("account_id_endpoint", {"AWS_ACCOUNT_ID": "123456789012"}, "dynamodb://us-east-1"),
+    ("account_id_disabled", {"AWS_ACCOUNT_ID": "123456789012", "AWS_ACCOUNT_ID_ENDPOINT_MODE": "disabled"}, "dynamodb://us-east-1"),
+    ("china_partition", {}, "dynamodb://cn-north-1"),
+    ("govcloud_partition", {"AWS_USE_FIPS_ENDPOINT": "true"}, "dynamodb://us-gov-west-1"),
+    ("ignore_configured_endpoint", {"AWS_IGNORE_CONFIGURED_ENDPOINT_URLS": "true", "AWS_ENDPOINT_URL_DYNAMODB": "https://localhost:1"}, "dynamodb://eu-west-1"),
+    ("defaults_mode_standard", {"AWS_DEFAULTS_MODE": "standard"}, "dynamodb://eu-west-1"),
+]:
+    p = ports(1)
+    case(name, [{"name": "proxy", "port": p[0], "proxy": True, "routes": one_table()}], dict(env, HTTPS_PROXY="http://127.0.0.1:%d" % p[0]), dsn=dsn)
+
+p = ports(1)
+case("service_endpoint_env", [ddb_server("ddb", p[0], one_table())], {"AWS_ENDPOINT_URL_DYNAMODB": "https://localhost:%d" % p[0]})
+
+# Retry quota: every DescribeTable fails three times before it succeeds.
+p = ports(1)
+names = ["T%02d" % i for i in range(24)]
+desc = []
+for n in names:
+    desc += [ddb_err("InternalServerError", "flaky", status=500, rid="F")] * 3 + [ddb_reply({"Table": table(n)}, rid="D" + n)]
+case("retry_quota_exhausted", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"TableNames": names}, rid="L")]}, {"target": "DescribeTable", "replies": desc}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+
+# --- configuration errors -----------------------------------------------------------------
+for name, env in [
+    ("env_bad_max_attempts", {"AWS_MAX_ATTEMPTS": "three"}),
+    ("env_bad_retry_mode", {"AWS_RETRY_MODE": "fast"}),
+    ("env_bad_fips", {"AWS_USE_FIPS_ENDPOINT": "yes"}),
+    ("env_bad_defaults_mode", {"AWS_DEFAULTS_MODE": "fastest"}),
+    ("env_bad_account_mode", {"AWS_ACCOUNT_ID_ENDPOINT_MODE": "sometimes"}),
+    ("env_bad_imds_mode", {"AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE": "IPv5"}),
+    ("ca_bundle_missing", {"AWS_CA_BUNDLE": "$TMP/nope.pem"}),
+    ("ca_bundle_not_pem", {"AWS_CA_BUNDLE": "$FIXTURES/aws/not-a-bundle.pem"}),
+    ("profile_missing", {"AWS_PROFILE": "nosuch"}),
+]:
+    case(name, [], dict(env, AWS_ENDPOINT_URL="https://localhost:1"))
+
+
+# --- STS: AssumeRole (source_profile, credential_source) and web identity ------------------
+def sts_xml(action, exp="2025-12-06T06:46:40Z", arn="arn:aws:sts::123456789012:assumed-role/demo/TestAR", key="ASIAIOSFODNN7EXAMPLE"):
+    return ('<%sResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">\n  <%sResult>\n'
+            '    <SourceIdentity>Alice</SourceIdentity>\n'
+            '    <AssumedRoleUser>\n      <Arn>%s</Arn>\n      <AssumedRoleId>ARO123EXAMPLE123:TestAR</AssumedRoleId>\n    </AssumedRoleUser>\n'
+            '    <Credentials>\n      <AccessKeyId>%s</AccessKeyId>\n      <SecretAccessKey>wJalrXUtnFEMI/K7MDENG/bPxRfiCYzEXAMPLEKEY</SecretAccessKey>\n'
+            '      <SessionToken>AQoDYXdzEPT//////////wEXAMPLEtc764bNrC9SAPBSM22wDOk4x4HIZ8j4FZTwdQWLWsKWHGBuFqwAeMicRXmxfpSPfIeoIYRqTflfKD8YUuwthAx7mSEI/qkPpKPi/kMcGdQrmGdeehM4IC1NtBmUpp2wUE8phUZampKsburEDy0KPkyQDYwT7WZ0wq5VSXDvp75YU9HFvlRd8Tx6q6fE8YQcHNVXAkiY9q6d+xo0rKwT38xVqr7ZD0u0iPPkUL64lIZbqBAz+scqKmlzm8FDrypNC9Yjc8fPOLn9FX9KSYvKTr4rvx3iSIlTJabIQwj2ICCR/oLxBA==</SessionToken>\n'
+            '      <Expiration>%s</Expiration>\n    </Credentials>\n    <PackedPolicySize>6</PackedPolicySize>\n'
+            '  </%sResult>\n  <ResponseMetadata>\n    <RequestId>c6104cbe-af31-11e0-8154-cbc7ccf896c7</RequestId>\n  </ResponseMetadata>\n</%sResponse>\n') % (action, action, arn, key, exp, action, action)
+
+
+def sts_reply(action, rid="STS1", **kw):
+    return {"status": 200, "headers": [["Content-Type", "text/xml"], ["X-Amzn-Requestid", rid]], "body": sts_xml(action, **kw)}
+
+
+def sts_err(code, msg, status=403, rid="STSERR", typ="Sender"):
+    body = ('<ErrorResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">\n  <Error>\n    <Type>%s</Type>\n    <Code>%s</Code>\n'
+            '    <Message>%s</Message>\n  </Error>\n  <RequestId>%s</RequestId>\n</ErrorResponse>\n') % (typ, code, msg, rid)
+    return {"status": status, "headers": [["Content-Type", "text/xml"], ["X-Amzn-Requestid", rid]], "body": body}
+
+
+CFG_AR = """[profile a]
+role_arn = arn:aws:iam::123456789012:role/demo
+source_profile = b
+role_session_name = tbls-session
+external_id = ext-1
+region = eu-west-1
+"""
+CREDS_B = """[b]
+aws_access_key_id = AKIDSOURCE
+aws_secret_access_key = SECRETSOURCE
+"""
+FILES_AR = {"$TMP/config": CFG_AR, "$TMP/credentials": CREDS_B}
+NOENV = {"AWS_ACCESS_KEY_ID": None, "AWS_SECRET_ACCESS_KEY": None, "AWS_CONFIG_FILE": "$TMP/config", "AWS_SHARED_CREDENTIALS_FILE": "$TMP/credentials"}
+
+
+def ar_case(name, sts_replies, env_extra=None, files=None, ddb_routes=None, dsn="dynamodb://ap-northeast-1", sts_action="AssumeRole"):
+    p = ports(2)
+    env = dict(NOENV)
+    env.update({"AWS_PROFILE": "a", "AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_ENDPOINT_URL_STS": "https://localhost:%d" % p[1]})
+    env.update(env_extra or {})
+    servers = [ddb_server("ddb", p[0], ddb_routes or one_table()), {"name": "sts", "port": p[1], "tls": True, "routes": [{"action": sts_action, "replies": sts_replies}]}]
+    case(name, servers, env, dsn=dsn, files=files if files is not None else FILES_AR)
+
+
+ar_case("assume_role_source_profile", [sts_reply("AssumeRole")])
+ar_case("assume_role_expired_credentials", [sts_reply("AssumeRole", exp="2025-12-06T05:00:00Z", rid="S1"), sts_reply("AssumeRole", exp="2025-12-06T05:00:00Z", rid="S2")])
+ar_case("assume_role_access_denied", [sts_err("AccessDenied", "User: arn:aws:iam::123456789012:user/x is not authorized to perform: sts:AssumeRole")])
+ar_case("assume_role_region_disabled", [sts_err("RegionDisabledException", "STS is not activated in this region for account:123456789012.")])
+ar_case("assume_role_sts_500", [sts_err("InternalFailure", "oops", status=500, typ="Receiver")])
+ar_case("assume_role_duration", [sts_reply("AssumeRole")], files={"$TMP/config": CFG_AR + "duration_seconds = 3600\nmfa_serial_x = 1\n", "$TMP/credentials": CREDS_B})
+ar_case("assume_role_short_duration", [sts_reply("AssumeRole")], files={"$TMP/config": CFG_AR + "duration_seconds = 600\n", "$TMP/credentials": CREDS_B})
+ar_case("assume_role_no_credentials_in_response", [{"status": 200, "headers": [["X-Amzn-Requestid", "E"]], "body": '<AssumeRoleResponse><AssumeRoleResult><PackedPolicySize>1</PackedPolicySize></AssumeRoleResult></AssumeRoleResponse>'}])
+ar_case("assume_role_bad_int", [{"status": 200, "headers": [["X-Amzn-Requestid", "E"]], "body": '<AssumeRoleResponse><AssumeRoleResult><PackedPolicySize>six</PackedPolicySize></AssumeRoleResult></AssumeRoleResponse>'}])
+ar_case("assume_role_no_result_element", [{"status": 200, "headers": [["X-Amzn-Requestid", "E"]], "body": 'not xml at all'}])
+ar_case("assume_role_account_endpoint", [sts_reply("AssumeRole")], env_extra={"AWS_ENDPOINT_URL": None, "HTTPS_PROXY": None})
+# The account-id endpoint through the proxy (STS too).
+p = ports(1)
+env = dict(NOENV)
+env.update({"AWS_PROFILE": "a", "HTTPS_PROXY": "http://127.0.0.1:%d" % p[0]})
+case("assume_role_via_proxy_account_endpoint", [{"name": "proxy", "port": p[0], "proxy": True, "routes": one_table() + [{"action": "AssumeRole", "replies": [sts_reply("AssumeRole")]}]}], env, files=FILES_AR, dsn="dynamodb://eu-west-1")
+ar_case("assume_role_chain_two_roles", [sts_reply("AssumeRole", rid="S1", key="ASIAFIRST"), sts_reply("AssumeRole", rid="S2", key="ASIASECOND")], files={"$TMP/config": CFG_AR + "[profile b]\nrole_arn = arn:aws:iam::123456789012:role/inner\nsource_profile = c\nrole_session_name = inner\n", "$TMP/credentials": "[c]\naws_access_key_id = AKIDC\naws_secret_access_key = SECRETC\n"})
+ar_case("credential_source_environment_empty", [sts_reply("AssumeRole")], files={"$TMP/config": "[profile a]\nrole_arn = arn:aws:iam::123456789012:role/demo\ncredential_source = Environment\nrole_session_name = s\n", "$TMP/credentials": ""})
+ar_case("credential_source_bad", [sts_reply("AssumeRole")], files={"$TMP/config": "[profile a]\nrole_arn = arn:aws:iam::123456789012:role/demo\ncredential_source = Somewhere\n", "$TMP/credentials": ""})
+ar_case("credential_source_ecs_unset", [sts_reply("AssumeRole")], files={"$TMP/config": "[profile a]\nrole_arn = arn:aws:iam::123456789012:role/demo\ncredential_source = EcsContainer\n", "$TMP/credentials": ""})
+ar_case("source_profile_missing", [sts_reply("AssumeRole")], files={"$TMP/config": "[profile a]\nrole_arn = arn:aws:iam::123456789012:role/demo\nsource_profile = nope\n", "$TMP/credentials": ""})
+ar_case("source_profile_without_credentials", [sts_reply("AssumeRole")], files={"$TMP/config": "[profile a]\nrole_arn = arn:aws:iam::123456789012:role/demo\nsource_profile = b\n[profile b]\nregion = x\n", "$TMP/credentials": ""})
+ar_case("source_profile_cycle", [sts_reply("AssumeRole", rid="S1"), sts_reply("AssumeRole", rid="S2")], files={"$TMP/config": "[profile a]\nrole_arn = arn:aws:iam::123456789012:role/demo\nsource_profile = b\nrole_session_name = s1\n[profile b]\nrole_arn = arn:aws:iam::123456789012:role/b\nsource_profile = a\nrole_session_name = s2\n", "$TMP/credentials": "[a]\naws_access_key_id = AKIDA\naws_secret_access_key = SECRETA\n"})
+ar_case("mfa_serial_needs_token_provider", [sts_reply("AssumeRole")], files={"$TMP/config": CFG_AR + "mfa_serial = arn:aws:iam::123456789012:mfa/u\n", "$TMP/credentials": CREDS_B})
+ar_case("two_credential_types", [sts_reply("AssumeRole")], files={"$TMP/config": CFG_AR + "credential_process = /bin/true\n", "$TMP/credentials": CREDS_B})
+ar_case("partial_credentials", [sts_reply("AssumeRole")], files={"$TMP/config": CFG_AR, "$TMP/credentials": "[b]\naws_access_key_id = AKIDSOURCE\n"})
+ar_case("credential_process_unsupported", [sts_reply("AssumeRole")], files={"$TMP/config": "[profile a]\ncredential_process = /bin/echo x\n", "$TMP/credentials": ""})
+ar_case("services_section_sts_endpoint", [sts_reply("AssumeRole")], env_extra={"AWS_ENDPOINT_URL_STS": None}, files={"$TMP/config": CFG_AR + "services = local\n[services local]\nsts =\n  endpoint_url = https://localhost:%d\n" % (port_base[0] - 9), "$TMP/credentials": CREDS_B})
+
+# Web identity (environment and profile).
+p = ports(2)
+case("web_identity_env", [ddb_server("ddb", p[0], one_table()), {"name": "sts", "port": p[1], "tls": True, "routes": [{"action": "AssumeRoleWithWebIdentity", "replies": [sts_reply("AssumeRoleWithWebIdentity", rid="W1")]}]}],
+     {"AWS_ACCESS_KEY_ID": None, "AWS_SECRET_ACCESS_KEY": None, "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token", "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/web", "AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_ENDPOINT_URL_STS": "https://localhost:%d" % p[1]},
+     files={"$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"})
+p = ports(2)
+case("web_identity_env_session_name", [ddb_server("ddb", p[0], one_table()), {"name": "sts", "port": p[1], "tls": True, "routes": [{"action": "AssumeRoleWithWebIdentity", "replies": [sts_reply("AssumeRoleWithWebIdentity", rid="W1")]}]}],
+     {"AWS_ACCESS_KEY_ID": None, "AWS_SECRET_ACCESS_KEY": None, "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token", "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/web", "AWS_ROLE_SESSION_NAME": "my session", "AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_ENDPOINT_URL_STS": "https://localhost:%d" % p[1]},
+     files={"$TMP/token": "tok"})
+p = ports(2)
+case("web_identity_invalid_token_retried", [ddb_server("ddb", p[0], one_table()), {"name": "sts", "port": p[1], "tls": True, "routes": [{"action": "AssumeRoleWithWebIdentity", "replies": [sts_err("InvalidIdentityToken", "Couldn't retrieve verification key from your identity provider", status=400)]}]}],
+     {"AWS_ACCESS_KEY_ID": None, "AWS_SECRET_ACCESS_KEY": None, "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token", "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/web", "AWS_ROLE_SESSION_NAME": "s", "AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_ENDPOINT_URL_STS": "https://localhost:%d" % p[1]},
+     files={"$TMP/token": "tok"})
+p = ports(2)
+case("web_identity_missing_token_file", [ddb_server("ddb", p[0], one_table())],
+     {"AWS_ACCESS_KEY_ID": None, "AWS_SECRET_ACCESS_KEY": None, "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/nope", "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/web", "AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("web_identity_no_role_arn", [], {"AWS_ACCESS_KEY_ID": None, "AWS_SECRET_ACCESS_KEY": None, "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token", "AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]}, files={"$TMP/token": "t"})
+p = ports(2)
+case("web_identity_profile", [ddb_server("ddb", p[0], one_table()), {"name": "sts", "port": p[1], "tls": True, "routes": [{"action": "AssumeRoleWithWebIdentity", "replies": [sts_reply("AssumeRoleWithWebIdentity", rid="W1")]}]}],
+     dict(NOENV, AWS_PROFILE="w", AWS_ENDPOINT_URL="https://localhost:%d" % p[0], AWS_ENDPOINT_URL_STS="https://localhost:%d" % p[1]),
+     files={"$TMP/config": "[profile w]\nweb_identity_token_file = $TMP/token\nrole_arn = arn:aws:iam::123456789012:role/web\nrole_session_name = prof\n", "$TMP/credentials": "", "$TMP/token": "tok"})
+
+
+# --- Container credentials (endpointcreds) --------------------------------------------------
+def ecs_reply(exp="2025-12-06T07:46:40Z", account=None, status=200):
+    d = {"AccessKeyId": "ASIACONTAINER", "SecretAccessKey": "containersecret", "Token": "containertoken", "Expiration": exp}
+    if account:
+        d["AccountId"] = account
+    return {"status": status, "headers": [["Content-Type", "application/json"]], "body": json.dumps(d)}
+
+
+NOKEYS = {"AWS_ACCESS_KEY_ID": None, "AWS_SECRET_ACCESS_KEY": None}
+
+
+def ecs_case(name, replies, env_extra, files=None, uri_path="/v2/credentials/abc"):
+    p = ports(2)
+    env = dict(NOKEYS)
+    env.update({"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_CONTAINER_CREDENTIALS_FULL_URI": "http://127.0.0.1:%d%s" % (p[1], uri_path)})
+    for k, v in env_extra.items():
+        env[k] = v.replace("$ECS", "127.0.0.1:%d" % p[1]) if isinstance(v, str) else v
+    case(name, [ddb_server("ddb", p[0], one_table()), {"name": "ecs", "port": p[1], "tls": False, "routes": [{"replies": replies}]}], env, files=files)
+
+
+ecs_case("container_full_uri_token", [ecs_reply(account="123456789012")], {"AWS_CONTAINER_AUTHORIZATION_TOKEN": "Bearer abc"})
+ecs_case("container_token_file", [ecs_reply()], {"AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE": "$TMP/tok", "AWS_CONTAINER_AUTHORIZATION_TOKEN": "ignored"}, files={"$TMP/tok": "filetoken"})
+ecs_case("container_token_file_missing", [ecs_reply()], {"AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE": "$TMP/nope"})
+ecs_case("container_token_newline", [ecs_reply()], {"AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE": "$TMP/tok"}, files={"$TMP/tok": "abc\n"})
+ecs_case("container_500_retries", [{"status": 500, "headers": [["Content-Type", "text/plain"]], "body": "internal"}], {})
+ecs_case("container_404_text", [{"status": 404, "headers": [["Content-Type", "text/plain"]], "body": "not here"}], {})
+ecs_case("container_json_error", [{"status": 403, "headers": [["Content-Type", "application/json"]], "body": '{"code":"AccessDenied","message":"nope"}'}], {})
+ecs_case("container_429_then_ok", [{"status": 429, "headers": [["Content-Type", "application/json"]], "body": '{"code":"TooMany","message":"slow down"}'}, ecs_reply()], {})
+ecs_case("container_bad_json", [{"status": 200, "headers": [["Content-Type", "application/json"]], "body": '{"AccessKeyId": 12}'}], {})
+ecs_case("container_empty_body", [{"status": 200, "headers": [["Content-Type", "application/json"]], "body": ''}], {})
+ecs_case("container_expired", [ecs_reply(exp="2025-12-06T05:50:00Z")], {})
+ecs_case("container_no_expiration", [{"status": 200, "headers": [["Content-Type", "application/json"]], "body": '{"AccessKeyId":"A","SecretAccessKey":"B"}'}], {})
+p = ports(1)
+case("container_host_not_allowed", [], dict(NOKEYS, AWS_CONTAINER_CREDENTIALS_FULL_URI="http://192.0.2.10/creds", AWS_ENDPOINT_URL="https://localhost:%d" % p[0]))
+p = ports(1)
+case("container_url_no_host", [], dict(NOKEYS, AWS_CONTAINER_CREDENTIALS_FULL_URI="http:///creds", AWS_ENDPOINT_URL="https://localhost:%d" % p[0]))
+p = ports(2)
+case("container_relative_uri_via_proxy", [ddb_server("ddb", p[0], one_table()), {"name": "httpproxy", "port": p[1], "tls": False, "routes": [{"replies": [ecs_reply()]}]}],
+     dict(NOKEYS, AWS_CONTAINER_CREDENTIALS_RELATIVE_URI="/v2/credentials/rel", AWS_ENDPOINT_URL="https://localhost:%d" % p[0], HTTP_PROXY="http://127.0.0.1:%d" % p[1]))
+p = ports(2)
+case("container_https_ignores_ca_bundle", [ddb_server("ddb", p[0], one_table()), {"name": "ecs", "port": p[1], "tls": True, "routes": [{"replies": [ecs_reply()]}]}],
+     dict(NOKEYS, AWS_CONTAINER_CREDENTIALS_FULL_URI="https://localhost:%d/creds" % p[1], AWS_ENDPOINT_URL="https://localhost:%d" % p[0]))
+ecs_case("credential_source_ecs_container", [ecs_reply()], {"AWS_PROFILE": "e", "AWS_CONFIG_FILE": "$TMP/config", "AWS_SHARED_CREDENTIALS_FILE": "$TMP/credentials", "AWS_ENDPOINT_URL_STS": "https://localhost:1"},
+         files={"$TMP/config": "[profile e]\nrole_arn = arn:aws:iam::123456789012:role/demo\ncredential_source = EcsContainer\nrole_session_name = s\n", "$TMP/credentials": ""})
+
+# --- EC2 instance metadata (IMDSv2 / v1) ----------------------------------------------------
+IMDS_CREDS = {"Code": "Success", "LastUpdated": "2025-12-06T05:00:00Z", "Type": "AWS-HMAC", "AccessKeyId": "ASIAIMDS", "SecretAccessKey": "imdssecret", "Token": "imdstoken", "Expiration": "2025-12-06T11:46:40Z"}
+
+
+def imds_routes(token=None, roles="demo-role\n", creds=None, extra=None):
+    tok = token if token is not None else [{"status": 200, "headers": [["X-Aws-Ec2-Metadata-Token-Ttl-Seconds", "300"]], "body": "TOKEN=="}]
+    r = [{"method": "PUT", "replies": tok},
+         {"method": "GET", "path": "/latest/meta-data/iam/security-credentials/", "replies": [{"status": 200, "body": roles}]},
+         {"method": "GET", "replies": creds if creds is not None else [{"status": 200, "body": json.dumps(IMDS_CREDS)}]}]
+    return (extra or []) + r
+
+
+def imds_case(name, routes, env_extra=None, files=None):
+    p = ports(2)
+    env = dict(NOKEYS)
+    env.update({"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_EC2_METADATA_SERVICE_ENDPOINT": "http://127.0.0.1:%d/" % p[1]})
+    env.update(env_extra or {})
+    case(name, [ddb_server("ddb", p[0], one_table()), {"name": "imds", "port": p[1], "tls": False, "routes": routes}], env, files=files)
+
+
+imds_case("imds_v2", imds_routes())
+imds_case("imds_v1_fallback_on_404", imds_routes(token=[{"status": 404, "body": "nope"}]))
+imds_case("imds_token_400", imds_routes(token=[{"status": 400, "body": "bad"}]))
+imds_case("imds_v1_disabled_token_403", imds_routes(token=[{"status": 403, "body": "forbidden"}]), {"AWS_EC2_METADATA_V1_DISABLED": "true"})
+imds_case("imds_bad_ttl_header", imds_routes(token=[{"status": 200, "body": "TOKEN"}]))
+imds_case("imds_disabled", imds_routes(), {"AWS_EC2_METADATA_DISABLED": "true"})
+imds_case("imds_role_failure", imds_routes(creds=[{"status": 200, "body": json.dumps(dict(IMDS_CREDS, Code="Failed", Message="no role"))}]))
+imds_case("imds_empty_role_list", imds_routes(roles=""))
+imds_case("imds_404_role_list", imds_routes(extra=[{"method": "GET", "path": "/latest/meta-data/iam/security-credentials/", "replies": [{"status": 404, "body": "x"}]}]))
+imds_case("imds_401_then_ok", imds_routes(extra=[{"method": "GET", "path": "/latest/meta-data/iam/security-credentials/", "replies": [{"status": 401, "body": "x"}, {"status": 200, "body": "demo-role"}]}]))
+imds_case("imds_expiration_capped", imds_routes(creds=[{"status": 200, "body": json.dumps(dict(IMDS_CREDS, Expiration="2026-01-01T00:00:00Z"))}]))
+imds_case("imds_bad_creds_json", imds_routes(creds=[{"status": 200, "body": "{not json"}]))
+p = ports(2)
+case("imds_connection_refused", [ddb_server("ddb", p[0], one_table())], dict(NOKEYS, AWS_ENDPOINT_URL="https://localhost:%d" % p[0], AWS_EC2_METADATA_SERVICE_ENDPOINT="http://127.0.0.1:%d" % p[1]))
+p = ports(2)
+case("imds_default_endpoint_via_proxy", [ddb_server("ddb", p[0], one_table()), {"name": "httpproxy", "port": p[1], "tls": False, "routes": imds_routes()}],
+     dict(NOKEYS, AWS_ENDPOINT_URL="https://localhost:%d" % p[0], HTTP_PROXY="http://127.0.0.1:%d" % p[1]))
+imds_case("credential_source_ec2_metadata", imds_routes(), {"AWS_PROFILE": "e", "AWS_CONFIG_FILE": "$TMP/config", "AWS_SHARED_CREDENTIALS_FILE": "$TMP/credentials", "AWS_ENDPOINT_URL_STS": "https://localhost:1"},
+          files={"$TMP/config": "[profile e]\nrole_arn = arn:aws:iam::123456789012:role/demo\ncredential_source = Ec2InstanceMetadata\nrole_session_name = s\n", "$TMP/credentials": ""})
+
+
+# --- IAM Identity Center (SSO) ----------------------------------------------------------------
+import hashlib
+def sso_cache(key):
+    return "$TMP/home/.aws/sso/cache/%s.json" % hashlib.sha1(key.encode()).hexdigest()
+
+
+SSO_CFG = """[profile s]
+sso_session = my-sso
+sso_account_id = 123456789012
+sso_role_name = ReadOnly
+region = eu-west-1
+[sso-session my-sso]
+sso_region = us-east-1
+sso_start_url = https://my-sso-portal.awsapps.com/start
+"""
+LEGACY_CFG = """[profile s]
+sso_start_url = https://legacy.awsapps.com/start
+sso_region = us-east-1
+sso_account_id = 123456789012
+sso_role_name = Legacy
+"""
+ROLE_CREDS = {"status": 200, "headers": [["Content-Type", "application/json"], ["X-Amzn-Requestid", "SSO1"]], "body": json.dumps({"roleCredentials": {"accessKeyId": "ASIASSO", "secretAccessKey": "ssosecret", "sessionToken": "ssotoken", "expiration": 1765004000000}})}
+VALID_TOKEN = json.dumps({"accessToken": "cachedtoken", "expiresAt": "2025-12-06T08:00:00Z", "region": "us-east-1", "startUrl": "https://my-sso-portal.awsapps.com/start"})
+EXPIRED_TOKEN = json.dumps({"accessToken": "oldtoken", "expiresAt": "2025-12-06T05:00:00Z", "refreshToken": "oldrefresh", "clientId": "cid", "clientSecret": "csecret", "registrationExpiresAt": "2026-03-01T00:00:00Z", "region": "us-east-1", "startUrl": "https://my-sso-portal.awsapps.com/start", "nested": {"b": [True, None, "x<y"], "a": "&"}})
+
+
+def sso_case(name, cfg, cache_key, cache_body, sso_replies, oidc_replies=None, check=False, extra_env=None):
+    p = ports(3)
+    env = dict(NOKEYS)
+    env.update({"AWS_PROFILE": "s", "AWS_CONFIG_FILE": "$TMP/config", "AWS_SHARED_CREDENTIALS_FILE": "$TMP/credentials",
+                "AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_ENDPOINT_URL_SSO": "https://localhost:%d" % p[1], "AWS_ENDPOINT_URL_SSO_OIDC": "https://localhost:%d" % p[2]})
+    env.update(extra_env or {})
+    files = {"$TMP/config": cfg, "$TMP/credentials": ""}
+    if cache_key is not None:
+        files[sso_cache(cache_key)] = cache_body
+    servers = [ddb_server("ddb", p[0], one_table()),
+               {"name": "sso", "port": p[1], "tls": True, "routes": [{"replies": sso_replies}]},
+               {"name": "oidc", "port": p[2], "tls": True, "routes": [{"replies": oidc_replies or [{"status": 500, "body": "unused"}]}]}]
+    case(name, servers, env, files=files, check_files=[sso_cache(cache_key)] if check and cache_key else None)
+
+
+sso_case("sso_session_valid_token", SSO_CFG, "my-sso", VALID_TOKEN, [ROLE_CREDS])
+sso_case("sso_session_refresh", SSO_CFG, "my-sso", EXPIRED_TOKEN, [ROLE_CREDS],
+         [{"status": 200, "headers": [["Content-Type", "application/json"], ["X-Amzn-Requestid", "OIDC1"]], "body": json.dumps({"accessToken": "newtoken", "expiresIn": 3600, "refreshToken": "newrefresh", "tokenType": "Bearer"})}], check=True)
+sso_case("sso_session_refresh_invalid_grant", SSO_CFG, "my-sso", EXPIRED_TOKEN, [ROLE_CREDS],
+         [{"status": 400, "headers": [["Content-Type", "application/json"], ["X-Amzn-Requestid", "OIDCE"]], "body": json.dumps({"error": "invalid_grant", "error_description": "Invalid refresh token provided"})}], check=True)
+sso_case("sso_session_expired_not_refreshable", SSO_CFG, "my-sso", json.dumps({"accessToken": "oldtoken", "expiresAt": "2025-12-06T05:00:00Z"}), [ROLE_CREDS])
+sso_case("sso_session_cache_missing", SSO_CFG, None, None, [ROLE_CREDS])
+sso_case("sso_session_cache_bad_json", SSO_CFG, "my-sso", '{"accessToken": ', [ROLE_CREDS])
+sso_case("sso_session_cache_wrong_type", SSO_CFG, "my-sso", '{"accessToken": 5, "expiresAt": "2025-12-06T08:00:00Z"}', [ROLE_CREDS])
+sso_case("sso_session_cache_not_object", SSO_CFG, "my-sso", '[1, 2]', [ROLE_CREDS])
+sso_case("sso_session_cache_no_expiry", SSO_CFG, "my-sso", '{"accessToken": "t"}', [ROLE_CREDS])
+sso_case("sso_unauthorized", SSO_CFG, "my-sso", VALID_TOKEN, [{"status": 401, "headers": [["Content-Type", "application/json"], ["X-Amzn-Requestid", "SSOE"], ["X-Amzn-Errortype", "UnauthorizedException:http://internal.amazon.com/coral/com.amazon.switchboard.portal/"]], "body": json.dumps({"message": "Session token not found or invalid"})}])
+sso_case("sso_too_many_requests", SSO_CFG, "my-sso", VALID_TOKEN, [{"status": 429, "headers": [["Content-Type", "application/json"], ["X-Amzn-Requestid", "SSOT"]], "body": json.dumps({"__type": "TooManyRequestsException", "message": "slow"})}, ROLE_CREDS])
+sso_case("sso_legacy_valid", LEGACY_CFG, "https://legacy.awsapps.com/start", VALID_TOKEN, [ROLE_CREDS])
+sso_case("sso_legacy_expired", LEGACY_CFG, "https://legacy.awsapps.com/start", json.dumps({"accessToken": "t", "expiresAt": "2025-12-06T05:00:00Z"}), [ROLE_CREDS])
+sso_case("sso_session_section_missing", "[profile s]\nsso_session = nope\nsso_account_id = 1\nsso_role_name = r\n", None, None, [ROLE_CREDS])
+sso_case("sso_legacy_missing_fields", "[profile s]\nsso_start_url = https://x\nsso_region = us-east-1\n", None, None, [ROLE_CREDS])
+sso_case("sso_region_mismatch", SSO_CFG.replace("sso_role_name = ReadOnly", "sso_role_name = ReadOnly\nsso_region = eu-west-1"), "my-sso", VALID_TOKEN, [ROLE_CREDS])
+sso_case("sso_assume_role_chain", "[profile s]\nrole_arn = arn:aws:iam::123456789012:role/demo\nsource_profile = base\nrole_session_name = chained\n[profile base]\nsso_session = my-sso\nsso_account_id = 123456789012\nsso_role_name = ReadOnly\n[sso-session my-sso]\nsso_region = us-east-1\nsso_start_url = https://my-sso-portal.awsapps.com/start\n",
+         "my-sso", VALID_TOKEN, [ROLE_CREDS], extra_env={"AWS_ENDPOINT_URL_STS": "https://localhost:1"})
+p = ports(1)
+env = dict(NOKEYS)
+env.update({"AWS_PROFILE": "s", "AWS_CONFIG_FILE": "$TMP/config", "AWS_SHARED_CREDENTIALS_FILE": "$TMP/credentials", "HTTPS_PROXY": "http://127.0.0.1:%d" % p[0]})
+case("sso_via_proxy_default_endpoints", [{"name": "proxy", "port": p[0], "proxy": True, "routes": [{"path": "/federation/credentials", "replies": [ROLE_CREDS]}, {"path": "/token", "replies": [{"status": 200, "headers": [["Content-Type", "application/json"]], "body": json.dumps({"accessToken": "newtoken", "expiresIn": 60})}]}] + one_table()}],
+     env, files={"$TMP/config": SSO_CFG, "$TMP/credentials": "", sso_cache("my-sso"): EXPIRED_TOKEN}, check_files=[sso_cache("my-sso")], dsn="dynamodb://eu-west-1")
+
+
+# --- More configuration paths -------------------------------------------------------------------
+p = ports(1)
+case("shared_config_endpoint_url", [ddb_server("ddb", p[0], one_table())], {"AWS_CONFIG_FILE": "$TMP/config"}, files={"$TMP/config": "[default]\nendpoint_url = https://localhost:%d\nregion = eu-west-1\n" % p[0]})
+p = ports(1)
+case("services_section_dynamodb", [ddb_server("ddb", p[0], one_table())], {"AWS_CONFIG_FILE": "$TMP/config", "AWS_PROFILE": "x"}, files={"$TMP/config": "[profile x]\nservices = mine\n[services mine]\ndynamodb =\n  endpoint_url = https://localhost:%d\n" % p[0]})
+p = ports(1)
+case("region_from_env_empty_host", [ddb_server("ddb", p[0], one_table())], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_REGION": "eu-west-1"}, dsn="dynamodb://")
+p = ports(1)
+case("region_missing", [], {}, dsn="dynamodb://")
+p = ports(1)
+case("profile_static_credentials", [ddb_server("ddb", p[0], one_table())], dict(NOKEYS, AWS_ENDPOINT_URL="https://localhost:%d" % p[0], AWS_PROFILE="dev"),
+     files={"$TMP/home/.aws/credentials": "[dev]\naws_access_key_id = AKIDDEV\naws_secret_access_key = SECRETDEV\naws_session_token = DEVTOKEN\naws_account_id = 111122223333\n", "$TMP/home/.aws/config": "[profile dev]\nregion = us-east-1\n"})
+p = ports(1)
+case("default_profile_home_files", [ddb_server("ddb", p[0], one_table())], dict(NOKEYS, AWS_ENDPOINT_URL="https://localhost:%d" % p[0]),
+     files={"$TMP/home/.aws/credentials": "[default]\naws_access_key_id = AKIDHOME\naws_secret_access_key = SECRETHOME\n", "$TMP/home/.aws/config": "[default]\nsdk_ua_app_id = cfgapp\nmax_attempts = 2\nretry_mode = standard\n"})
+p = ports(1)
+case("dsn_aws_parameter", [ddb_server("ddb", p[0], one_table())], dict(NOKEYS, AWS_ENDPOINT_URL="https://localhost:%d" % p[0], AWS_ACCESS_KEY_ID="AKIDENV"), dsn="dynamodb://ap-northeast-1?aws_secret_access_key=fromdsn")
+p = ports(1)
+case("no_credentials_anywhere_imds_off", [ddb_server("ddb", p[0], one_table())], dict(NOKEYS, AWS_ENDPOINT_URL="https://localhost:%d" % p[0], AWS_EC2_METADATA_DISABLED="true"))
+p = ports(1)
+case("shared_config_bad_max_attempts", [], {"AWS_CONFIG_FILE": "$TMP/config"}, files={"$TMP/config": "[default]\nmax_attempts = lots\n"})
+p = ports(1)
+case("shared_config_bad_defaults_mode", [], {"AWS_CONFIG_FILE": "$TMP/config"}, files={"$TMP/config": "[default]\ndefaults_mode = turbo\n"})
+p = ports(1)
+case("shared_config_ca_bundle", [ddb_server("ddb", p[0], one_table())], {"AWS_CONFIG_FILE": "$TMP/config", "AWS_CA_BUNDLE": None, "AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]}, files={"$TMP/config": "[default]\nca_bundle = $FIXTURES/certs/ca.pem\n"})
+p = ports(1)
+case("config_file_is_directory", [], {"AWS_CONFIG_FILE": "$TMP/home"})
+
+# Declined (listed in unsupported.txt).
+p = ports(1)
+case("endpoint_discovery_enabled", [ddb_server("ddb", p[0], one_table())], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_ENABLE_ENDPOINT_DISCOVERY": "true"})
+p = ports(1)
+case("retry_mode_adaptive", [ddb_server("ddb", p[0], one_table())], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_RETRY_MODE": "adaptive"})
+p = ports(1)
+case("defaults_mode_auto", [ddb_server("ddb", p[0], one_table())], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_DEFAULTS_MODE": "auto", "AWS_EC2_METADATA_DISABLED": "true"})
+p = ports(1)
+case("login_session_profile", [ddb_server("ddb", p[0], one_table())], dict(NOKEYS, AWS_ENDPOINT_URL="https://localhost:%d" % p[0], AWS_PROFILE="l", AWS_CONFIG_FILE="$TMP/config"), files={"$TMP/config": "[profile l]\nlogin_session = arn:aws:iam::0123456789012:user/Admin\n"})
+
+
+p = ports(1)
+case("retry_mode_adaptive_500s", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_err("InternalServerError", "boom", status=500, rid="A1"), ddb_err("InternalServerError", "boom", status=500, rid="A2"), ddb_reply({"TableNames": []}, rid="OK")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_RETRY_MODE": "adaptive"})
+p = ports(2)
+case("retry_mode_adaptive_assume_role", [ddb_server("ddb", p[0], one_table()), {"name": "sts", "port": p[1], "tls": True, "routes": [{"action": "AssumeRole", "replies": [sts_reply("AssumeRole")]}]}],
+     dict(NOENV, AWS_PROFILE="a", AWS_ENDPOINT_URL="https://localhost:%d" % p[0], AWS_ENDPOINT_URL_STS="https://localhost:%d" % p[1], AWS_RETRY_MODE="adaptive"), files=FILES_AR)
+
+
+IDDOC = {"accountId": "123456789012", "architecture": "x86_64", "availabilityZone": "ap-northeast-1a", "billingProducts": None, "devpayProductCodes": None, "marketplaceProductCodes": None,
+         "imageId": "ami-0123", "instanceId": "i-0123", "instanceType": "t3.micro", "kernelId": None, "pendingTime": "2025-12-01T00:00:00Z", "privateIp": "10.0.0.1", "ramdiskId": None, "region": "ap-northeast-1", "version": "2017-09-30"}
+p = ports(2)
+case("defaults_mode_auto_imds_region", [ddb_server("ddb", p[0], one_table()), {"name": "imds", "port": p[1], "tls": False, "routes": [
+        {"method": "PUT", "replies": [{"status": 200, "headers": [["X-Aws-Ec2-Metadata-Token-Ttl-Seconds", "300"]], "body": "TOK"}]},
+        {"method": "GET", "path": "/latest/dynamic/instance-identity/document", "replies": [{"status": 200, "body": json.dumps(IDDOC)}]}]}],
+     {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_DEFAULTS_MODE": "auto", "AWS_EC2_METADATA_SERVICE_ENDPOINT": "http://127.0.0.1:%d" % p[1]})
+p = ports(2)
+case("defaults_mode_auto_imds_bad_document", [ddb_server("ddb", p[0], one_table()), {"name": "imds", "port": p[1], "tls": False, "routes": [
+        {"method": "PUT", "replies": [{"status": 404, "body": "x"}]},
+        {"method": "GET", "path": "/latest/dynamic/instance-identity/document", "replies": [{"status": 200, "body": '{"region": 5}'}]}]}],
+     {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_DEFAULTS_MODE": "auto", "AWS_EC2_METADATA_SERVICE_ENDPOINT": "http://127.0.0.1:%d" % p[1]})
+
+
+def login_cache(session):
+    return "$TMP/login/%s.json" % hashlib.sha256(session.encode()).hexdigest()
+
+
+LOGIN_SESSION = "arn:aws:iam::0123456789012:user/Admin"
+LOGIN_TOKEN = {"accessToken": {"accessKeyId": "ASIALOGIN", "secretAccessKey": "loginsecret", "sessionToken": "loginsession", "accountId": "012345678901", "expiresAt": "2025-12-06T06:46:40Z"},
+               "tokenType": "aws_sigv4", "refreshToken": "r", "identityToken": "i", "clientId": "arn:aws:signin:::devtools/same-device", "dpopKey": "-----BEGIN EC PRIVATE KEY-----\nX\n-----END EC PRIVATE KEY-----\n"}
+for name, body in [("login_session_valid", json.dumps(LOGIN_TOKEN)),
+                   ("login_session_missing_refresh", json.dumps(dict(LOGIN_TOKEN, refreshToken=""))),
+                   ("login_session_no_access_token", json.dumps(dict(LOGIN_TOKEN, accessToken=None))),
+                   ("login_session_bad_json", '{"accessToken": {"accessKeyId": 1}}'),
+                   ("login_session_expired", json.dumps(dict(LOGIN_TOKEN, accessToken=dict(LOGIN_TOKEN["accessToken"], expiresAt="2025-12-06T05:00:00Z"))))]:
+    p = ports(1)
+    case(name, [ddb_server("ddb", p[0], one_table())], dict(NOKEYS, AWS_ENDPOINT_URL="https://localhost:%d" % p[0], AWS_PROFILE="l", AWS_CONFIG_FILE="$TMP/config", AWS_LOGIN_CACHE_DIRECTORY="$TMP/login"),
+         files={"$TMP/config": "[profile l]\nlogin_session = %s\n" % LOGIN_SESSION, login_cache(LOGIN_SESSION): body})
+
+
+p = ports(1)
+case("throttling_exhausts_modeled", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"__type": "com.amazonaws.dynamodb.v20120810#ThrottlingException", "message": "Throughput exceeds the current capacity of your table or index.", "throttlingReasons": [{"reason": "TableReadProvisionedThroughputExceeded", "resource": "arn:aws:dynamodb:x"}]}, status=400, rid="T")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("provisioned_throughput_exceeded", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"__type": "com.amazonaws.dynamodb.v20120810#ProvisionedThroughputExceededException", "message": "Rate of requests exceeds the allowed throughput."}, status=400, rid="P")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_MAX_ATTEMPTS": "3"})
+p = ports(1)
+case("transaction_canceled_union_members", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"__type": "com.amazonaws.dynamodb.v20120810#TransactionCanceledException", "Message": "Transaction cancelled", "CancellationReasons": [{"Code": "None"}, {"Code": "ConditionalCheckFailed", "Item": {"id": {"S": "x"}, "n": {"N": "1"}, "l": {"L": [{"BOOL": True}, {"NULL": True}]}}}]}, status=400, rid="X")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("modeled_error_bad_member_type", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"__type": "com.amazonaws.dynamodb.v20120810#ResourceNotFoundException", "message": 7}, status=400, rid="X")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("error_code_from_header_and_code_key", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"code": "SomeCode", "Message": "m1"}, status=400, rid="X", extra=[["X-Amzn-ErrorType", "OtherCode:http://x"]])]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+p = ports(1)
+case("error_type_wrong_json_type", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"__type": 5, "message": "m"}, status=400, rid="X")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
+
+os.makedirs(out_dir, exist_ok=True)
+for n, c in cases.items():
+    with open(os.path.join(out_dir, n + ".json"), "w") as f:
+        json.dump(c, f, indent=1)
+        f.write("\n")
+print(len(cases), "cases")

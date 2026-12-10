@@ -1,0 +1,88 @@
+// Probe for drivers-dynamo-rs: runs tbls' datasource.Analyze for one dynamodb:// DSN with
+// aws-sdk-go-v2's clock and random source made deterministic, and prints
+// {"error": ..., "json": ...} (output/json, indented).
+//
+//	TBLS_PROBE_NOW=<unix seconds> probe <dsn>
+//
+// The SDK's clock (internal/sdk.NowTime) is fixed to TBLS_PROBE_NOW and its random reader
+// (internal/rand.Reader, used for invocation ids and retry jitter) yields bytes 0,1,2,...
+// (mod 256). Sleeping (internal/sdk.Sleep*) is kept, only shortened by TBLS_PROBE_NOSLEEP=1.
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"strconv"
+	"time"
+	_ "unsafe"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	jsonout "github.com/k1LoW/tbls/output/json"
+
+	_ "github.com/aws/aws-sdk-go-v2/aws/middleware"
+)
+
+//go:linkname sdkNowTime github.com/aws/aws-sdk-go-v2/internal/sdk.NowTime
+var sdkNowTime func() time.Time
+
+//go:linkname sdkSleepWithContext github.com/aws/aws-sdk-go-v2/internal/sdk.SleepWithContext
+var sdkSleepWithContext func(context.Context, time.Duration) error
+
+//go:linkname sdkSleep github.com/aws/aws-sdk-go-v2/internal/sdk.Sleep
+var sdkSleep func(time.Duration)
+
+//go:linkname randReader github.com/aws/aws-sdk-go-v2/internal/rand.Reader
+var randReader io.Reader
+
+type counter struct{ n byte }
+
+func (c *counter) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = c.n
+		c.n++
+	}
+	return len(p), nil
+}
+
+func main() {
+	secs, err := strconv.ParseInt(os.Getenv("TBLS_PROBE_NOW"), 10, 64)
+	if err != nil {
+		panic(err)
+	}
+	now := time.Unix(secs, 0)
+	sdkNowTime = func() time.Time { return now }
+	randReader = &counter{}
+	if os.Getenv("TBLS_PROBE_NOSLEEP") == "1" {
+		sdkSleepWithContext = func(context.Context, time.Duration) error { return nil }
+		sdkSleep = func(time.Duration) {}
+	}
+	res := map[string]any{"error": nil, "json": nil}
+	s, err := datasource.Analyze(config.DSN{URL: os.Args[1]})
+	if err != nil {
+		res["error"] = err.Error()
+	} else {
+		buf := &bytes.Buffer{}
+		if err := jsonout.New(false).OutputSchema(buf, s); err != nil {
+			res["error"] = "OUTPUT: " + err.Error()
+		} else {
+			res["json"] = buf.String()
+		}
+		if os.Getenv("TBLS_PROBE_INLINE") == "1" {
+			ibuf := &bytes.Buffer{}
+			if err := jsonout.New(true).OutputSchema(ibuf, s); err == nil {
+				res["json_inline"] = ibuf.String()
+			}
+		}
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(res); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}

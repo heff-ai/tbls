@@ -1,0 +1,251 @@
+// schemadump prints the smithy schemas (shapes, members, serde traits) of the operations
+// drivers-dynamo-rs calls, from the Go SDK's own generated schema values, as JSON.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+
+	ddb "github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	ddbs "github.com/aws/aws-sdk-go-v2/service/dynamodb/schemas"
+	sso "github.com/aws/aws-sdk-go-v2/service/sso"
+	ssos "github.com/aws/aws-sdk-go-v2/service/sso/schemas"
+	oidc "github.com/aws/aws-sdk-go-v2/service/ssooidc"
+	oidcs "github.com/aws/aws-sdk-go-v2/service/ssooidc/schemas"
+	sts "github.com/aws/aws-sdk-go-v2/service/sts"
+	stss "github.com/aws/aws-sdk-go-v2/service/sts/schemas"
+	smithy "github.com/aws/smithy-go"
+	"github.com/aws/smithy-go/traits"
+)
+
+var typeNames = map[smithy.ShapeType]string{
+	smithy.ShapeTypeBlob: "blob", smithy.ShapeTypeBoolean: "boolean", smithy.ShapeTypeString: "string",
+	smithy.ShapeTypeTimestamp: "timestamp", smithy.ShapeTypeByte: "byte", smithy.ShapeTypeShort: "short",
+	smithy.ShapeTypeInteger: "integer", smithy.ShapeTypeLong: "long", smithy.ShapeTypeFloat: "float",
+	smithy.ShapeTypeDocument: "document", smithy.ShapeTypeDouble: "double",
+	smithy.ShapeTypeBigDecimal: "bigDecimal", smithy.ShapeTypeBigInteger: "bigInteger",
+	smithy.ShapeTypeEnum: "enum", smithy.ShapeTypeIntEnum: "intEnum", smithy.ShapeTypeList: "list",
+	smithy.ShapeTypeSet: "set", smithy.ShapeTypeMap: "map", smithy.ShapeTypeStructure: "structure",
+	smithy.ShapeTypeUnion: "union", smithy.ShapeTypeMember: "member", smithy.ShapeTypeService: "service",
+	smithy.ShapeTypeResource: "resource", smithy.ShapeTypeOperation: "operation",
+}
+
+func traitsOf(s *smithy.Schema) map[string]any {
+	t := map[string]any{}
+	if v, ok := smithy.SchemaTrait[*traits.JSONName](s); ok {
+		t["jsonName"] = v.Name
+	}
+	if v, ok := smithy.SchemaTrait[*traits.TimestampFormat](s); ok {
+		t["timestampFormat"] = v.Format
+	}
+	if v, ok := smithy.SchemaTrait[*traits.XMLName](s); ok {
+		t["xmlName"] = v.Name
+	}
+	if _, ok := smithy.SchemaTrait[*traits.XMLFlattened](s); ok {
+		t["xmlFlattened"] = true
+	}
+	if _, ok := smithy.SchemaTrait[*traits.XMLAttribute](s); ok {
+		t["xmlAttribute"] = true
+	}
+	if v, ok := smithy.SchemaTrait[*traits.XMLNamespace](s); ok {
+		t["xmlNamespace"] = []string{v.URI, v.Prefix}
+	}
+	if v, ok := smithy.SchemaTrait[*traits.Error](s); ok {
+		t["error"] = v.Type
+	}
+	if v, ok := smithy.SchemaTrait[*traits.HTTPError](s); ok {
+		t["httpError"] = v.Code
+	}
+	if v, ok := smithy.SchemaTrait[*traits.HTTPHeader](s); ok {
+		t["httpHeader"] = v.Name
+	}
+	if v, ok := smithy.SchemaTrait[*traits.HTTPQuery](s); ok {
+		t["httpQuery"] = v.Name
+	}
+	if _, ok := smithy.SchemaTrait[*traits.HTTPLabel](s); ok {
+		t["httpLabel"] = true
+	}
+	if _, ok := smithy.SchemaTrait[*traits.HTTPPayload](s); ok {
+		t["httpPayload"] = true
+	}
+	if _, ok := smithy.SchemaTrait[*traits.HTTPResponseCode](s); ok {
+		t["httpResponseCode"] = true
+	}
+	if _, ok := smithy.SchemaTrait[*traits.HTTPQueryParams](s); ok {
+		t["httpQueryParams"] = true
+	}
+	if v, ok := smithy.SchemaTrait[*traits.HTTPPrefixHeaders](s); ok {
+		t["httpPrefixHeaders"] = v.Prefix
+	}
+	if v, ok := smithy.SchemaTrait[*traits.HTTP](s); ok {
+		t["http"] = []any{v.Method, v.URI, v.Code}
+	}
+	if _, ok := smithy.SchemaTrait[*traits.HostLabel](s); ok {
+		t["hostLabel"] = true
+	}
+	if _, ok := smithy.SchemaTrait[*traits.Sensitive](s); ok {
+		t["sensitive"] = true
+	}
+	if v, ok := smithy.SchemaTrait[*traits.AWSQueryError](s); ok {
+		t["awsQueryError"] = []any{v.ErrorCode, v.StatusCode}
+	}
+	if v, ok := smithy.SchemaTrait[*traits.EC2QueryName](s); ok {
+		t["ec2QueryName"] = v.Name
+	}
+	if _, ok := smithy.SchemaTrait[*traits.AWSQueryCompatible](s); ok {
+		t["awsQueryCompatible"] = true
+	}
+	if _, ok := smithy.SchemaTrait[*traits.Streaming](s); ok {
+		t["streaming"] = true
+	}
+	if _, ok := smithy.SchemaTrait[*traits.UnitShape](s); ok {
+		t["unit"] = true
+	}
+	if v, ok := smithy.SchemaTrait[*traits.MediaType](s); ok {
+		t["mediaType"] = v.Type
+	}
+	return t
+}
+
+type member struct {
+	Name   string         `json:"name"`
+	Target string         `json:"target"`
+	Traits map[string]any `json:"traits,omitempty"`
+}
+
+type shape struct {
+	Type    string         `json:"type"`
+	Traits  map[string]any `json:"traits,omitempty"`
+	Members []member       `json:"members,omitempty"`
+}
+
+var shapes = map[string]shape{}
+
+func add(s *smithy.Schema) string {
+	id := s.ID().String()
+	if _, ok := shapes[id]; ok {
+		return id
+	}
+	sh := shape{Type: typeNames[s.Type()], Traits: traitsOf(s)}
+	shapes[id] = sh
+	names := []string{}
+	for n := range s.Members() {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		m := s.Members()[n]
+		// The member's target: a schema with the target's ID (members alias the target's
+		// members map and traits).
+		tid := m.TargetID().String()
+		if _, ok := shapes[tid]; !ok {
+			shapes[tid] = shape{} // placeholder; filled by targets below
+		}
+		sh.Members = append(sh.Members, member{Name: n, Target: tid, Traits: traitsOf(m)})
+	}
+	shapes[id] = sh
+	return id
+}
+
+// targets: every schema value reachable, keyed by ID (member targets are only known by ID,
+// so the generator registers each package's exported schema values).
+func main() {
+	type op struct {
+		svc     string
+		name    string
+		op      *smithy.Schema
+		in, out *smithy.Schema
+	}
+	ops := []op{
+		{"dynamodb", "ListTables", ddbs.ListTables, ddbs.ListTablesInput, ddbs.ListTablesOutput},
+		{"dynamodb", "DescribeTable", ddbs.DescribeTable, ddbs.DescribeTableInput, ddbs.DescribeTableOutput},
+		{"dynamodb", "DescribeEndpoints", ddbs.DescribeEndpoints, ddbs.DescribeEndpointsRequest, ddbs.DescribeEndpointsResponse},
+		{"sts", "AssumeRole", stss.AssumeRole, stss.AssumeRoleRequest, stss.AssumeRoleResponse},
+		{"sts", "AssumeRoleWithWebIdentity", stss.AssumeRoleWithWebIdentity, stss.AssumeRoleWithWebIdentityRequest, stss.AssumeRoleWithWebIdentityResponse},
+		{"sso", "GetRoleCredentials", ssos.GetRoleCredentials, ssos.GetRoleCredentialsRequest, ssos.GetRoleCredentialsResponse},
+		{"ssooidc", "CreateToken", oidcs.CreateToken, oidcs.CreateTokenRequest, oidcs.CreateTokenResponse},
+	}
+	out := map[string]any{}
+	opsOut := []map[string]any{}
+	var walk func(s *smithy.Schema)
+	seen := map[*smithy.Schema]bool{}
+	walk = func(s *smithy.Schema) {
+		if s == nil || seen[s] {
+			return
+		}
+		seen[s] = true
+		add(s)
+		for _, m := range s.Members() {
+			walkMember(m, walk)
+		}
+	}
+	for _, o := range ops {
+		walk(o.in)
+		walk(o.out)
+		opsOut = append(opsOut, map[string]any{
+			"service": o.svc, "name": o.name, "id": o.op.ID().String(),
+			"traits": traitsOf(o.op), "input": o.in.ID().String(), "output": o.out.ID().String(),
+		})
+	}
+	errs := map[string][]string{}
+	for svc, reg := range map[string]*smithy.TypeRegistry{
+		"dynamodb": ddb.TypeRegistry, "sts": sts.TypeRegistry, "sso": sso.TypeRegistry, "ssooidc": oidc.TypeRegistry,
+	} {
+		for id, e := range reg.Entries {
+			walk(e.Schema)
+			if _, ok := smithy.SchemaTrait[*traits.Error](e.Schema); ok {
+				errs[svc] = append(errs[svc], id)
+			}
+		}
+		sort.Strings(errs[svc])
+	}
+	services := map[string]any{
+		"dynamodb": map[string]any{"id": ddbs.DynamoDB_20120810.ID().String(), "traits": traitsOf(ddbs.DynamoDB_20120810.Schema)},
+		"sts":      map[string]any{"id": stss.AWSSecurityTokenServiceV20110615.ID().String(), "traits": traitsOf(stss.AWSSecurityTokenServiceV20110615.Schema)},
+		"sso":      map[string]any{"id": ssos.SWBPortalService.ID().String(), "traits": traitsOf(ssos.SWBPortalService.Schema)},
+		"ssooidc":  map[string]any{"id": oidcs.AWSSSOOIDCService.ID().String(), "traits": traitsOf(oidcs.AWSSSOOIDCService.Schema)},
+	}
+	for id, sh := range shapes {
+		if sh.Type == "" {
+			fmt.Fprintln(os.Stderr, "unresolved target", id)
+		}
+	}
+	out["operations"] = opsOut
+	out["errors"] = errs
+	out["services"] = services
+	out["shapes"] = shapes
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", " ")
+	if err := enc.Encode(out); err != nil {
+		panic(err)
+	}
+}
+
+// walkMember registers a member's target. Members share the target's members map, so a
+// synthetic schema is not needed: the target schema itself is found through the member's
+// own members (for aggregates) and type (for simple shapes).
+func walkMember(m *smithy.Schema, walk func(*smithy.Schema)) {
+	tid := m.TargetID().String()
+	if sh, ok := shapes[tid]; ok && sh.Type != "" {
+		return
+	}
+	// Build the target's record from the member (same type, members, inherited traits
+	// minus member-only ones is not separable here; record the type and members).
+	sh := shape{Type: typeNames[m.Type()]}
+	shapes[tid] = sh
+	names := []string{}
+	for n := range m.Members() {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		mm := m.Members()[n]
+		sh.Members = append(sh.Members, member{Name: n, Target: mm.TargetID().String(), Traits: traitsOf(mm)})
+	}
+	shapes[tid] = sh
+	for _, n := range names {
+		walkMember(m.Members()[n], walk)
+	}
+}

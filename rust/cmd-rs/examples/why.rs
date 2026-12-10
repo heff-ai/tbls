@@ -12,6 +12,10 @@ fn main() {
     let a = match cmd.as_str() {
         "out" => cmd_rs::commands::out(&p),
         "ls" => cmd_rs::commands::ls(&p),
+        "lint" => cmd_rs::commands::lint(&p),
+        "diff" => cmd_rs::commands::diff(&p),
+        "doc" => cmd_rs::commands::doc(&p),
+        "coverage" => cmd_rs::commands::coverage(&p),
         _ => return,
     };
     match a {

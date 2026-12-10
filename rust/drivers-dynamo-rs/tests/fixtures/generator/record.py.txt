@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Record the Go probe's outcome for drivers-dynamo-rs AWS cases.
+
+record.py <crate dir> [case ...]: for each tests/fixtures/aws/cases/<case>.json, start the
+mock endpoints (cargo example mockserver), run the Go probe with a clean environment (the
+case's env; HOME=$TMP/home unless set), and write tests/fixtures/aws/expected/<case>.json:
+{"error", "json", "requests", "warnings"}; paths are written as $TMP / $FIXTURES.
+"""
+import json, os, re, shutil, subprocess, sys
+
+PROBE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe")
+crate = os.path.abspath(sys.argv[1])
+cases_dir = os.path.join(crate, "tests/fixtures/aws/cases")
+exp_dir = os.path.join(crate, "tests/fixtures/aws/expected")
+fixtures = os.path.join(crate, "tests/fixtures")
+mock = os.path.join(crate, "target/debug/examples/mockserver")
+names = sys.argv[2:] or sorted(f[:-5] for f in os.listdir(cases_dir) if f.endswith(".json"))
+
+def subst(s, tmp):
+    return s.replace("$TMP", tmp).replace("$FIXTURES", fixtures)
+
+for name in names:
+    case = json.load(open(os.path.join(cases_dir, name + ".json")))
+    tmp = "/tmp/tbls-ddb-" + name
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp + "/home")
+    for path, content in case.get("files", {}).items():
+        p = subst(path, tmp)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f:
+            f.write(subst(content, tmp))
+    env = {"PATH": "/usr/bin:/bin", "HOME": tmp + "/home"}
+    for k, v in case.get("env", {}).items():
+        env[k] = subst(v, tmp)
+    env["TBLS_PROBE_NOW"] = str(case["now"])
+    env["TBLS_PROBE_NOSLEEP"] = "1"
+    srv = subprocess.Popen([mock, os.path.join(cases_dir, name + ".json")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    assert srv.stdout.readline().strip() == "ready"
+    p = subprocess.run([PROBE, subst(case["dsn"], tmp)], env=env, capture_output=True, text=True, timeout=600)
+    srv.stdin.write("\n"); srv.stdin.flush()
+    log = json.loads(srv.stdout.readline())
+    srv.wait()
+    if p.returncode != 0:
+        print(name, "PROBE FAILED", p.stderr[-2000:]); continue
+    res = json.loads(p.stdout)
+    warnings = []
+    for line in p.stderr.splitlines():
+        m = re.match(r"^SDK \d{4}/\d\d/\d\d \d\d:\d\d:\d\d (.*)$", line)
+        if m:
+            warnings.append(m.group(1))
+        elif line.strip():
+            warnings.append("STDERR: " + line)
+    def norm(s):
+        return None if s is None else s.replace(tmp, "$TMP").replace(fixtures, "$FIXTURES")
+    out = {"error": norm(res["error"]), "json": norm(res["json"]), "requests": [norm(r) for r in log], "warnings": [norm(w) for w in warnings]}
+    if case.get("check_files"):
+        files = {}
+        for path in case["check_files"]:
+            p2 = subst(path, tmp)
+            files[path] = open(p2).read() if os.path.exists(p2) else "<missing>"
+        out["files"] = files
+        out["dir"] = sorted(os.listdir(os.path.dirname(subst(case["check_files"][0], tmp))))
+    with open(os.path.join(exp_dir, name + ".json"), "w") as f:
+        json.dump(out, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+    print(name, "error:", (res["error"] or "")[:300], "| requests:", len(log), "| warnings:", len(warnings))
