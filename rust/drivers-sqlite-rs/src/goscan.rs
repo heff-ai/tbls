@@ -2,11 +2,10 @@
 //! `db.Query` (prepare, bind, and the first `sqlite3_step`, taken eagerly by go-sqlite3
 //! v1.14.53), `rows.Next` (later step errors end the loop; the Go driver never checks
 //! `rows.Err()` except in `primaryKeyColumns`), and `rows.Scan` (`convertAssign` into
-//! `string`, `sql.NullString` and `int`).
+//! `string`, `sql.NullString` and `int`). The answers come from [`sqlite_catalog`].
 
-use rusqlite::types::ValueRef;
-use rusqlite::{Connection, ToSql};
 use schema_rs::{Error, Result};
+use sqlite_catalog::{Database, Value};
 
 /// One SQLite value as go-sqlite3 hands it to `database/sql`.
 #[derive(Debug, Clone, PartialEq)]
@@ -25,100 +24,44 @@ pub(crate) enum GoValue {
 pub(crate) struct GoRows {
     pub(crate) columns: Vec<String>,
     pub(crate) rows: Vec<Vec<GoValue>>,
-    /// The error that ended the iteration after the first step (`rows.Err()`), if any.
+    /// The error that ended the iteration after the first step (`rows.Err()`), if any. The
+    /// catalog statements report every error at the first step, so this stays `None`.
     pub(crate) err: Option<Error>,
 }
 
-/// Map a rusqlite error to what go-sqlite3's `lastError` gives `err.Error()`.
-///
-/// go-sqlite3 prints `sqlite3_errmsg` and, for `SQLITE_CANTOPEN` and `SQLITE_IOERR`, appends
-/// `": " + errno` from `sqlite3_system_errno`, which rusqlite does not expose: those are
-/// `Unsupported`. rusqlite-only errors (NUL in a string, ...) are `Unsupported` too.
-pub(crate) fn sqlite_error(e: rusqlite::Error) -> Error {
+/// Map a catalog error to what go-sqlite3's error gives `err.Error()`: SQLite's message, or
+/// `Unsupported` when the catalog cannot answer exactly like SQLite.
+pub(crate) fn catalog_error(e: sqlite_catalog::Error) -> Error {
     match e {
-        rusqlite::Error::SqliteFailure(code, msg) => {
-            if matches!(
-                code.code,
-                rusqlite::ErrorCode::CannotOpen | rusqlite::ErrorCode::SystemIoFailure
-            ) {
-                return Error::Unsupported(format!(
-                    "SQLite error with a system errno go-sqlite3 would append: {code}"
-                ));
-            }
-            match msg {
-                Some(m) => Error::Go(m),
-                None => Error::Unsupported(format!("SQLite error without a message: {code}")),
-            }
-        }
-        rusqlite::Error::SqlInputError { msg, error, .. } => {
-            if matches!(
-                error.code,
-                rusqlite::ErrorCode::CannotOpen | rusqlite::ErrorCode::SystemIoFailure
-            ) {
-                return Error::Unsupported(format!(
-                    "SQLite error with a system errno go-sqlite3 would append: {error}"
-                ));
-            }
-            Error::Go(msg)
-        }
-        other => Error::Unsupported(format!("rusqlite error: {other}")),
+        sqlite_catalog::Error::Sqlite(m) => Error::Go(m),
+        sqlite_catalog::Error::Unsupported(m) => Error::Unsupported(format!("sqlite-catalog: {m}")),
     }
 }
 
-fn go_value(v: ValueRef<'_>) -> Result<GoValue> {
+fn go_value(v: Value) -> Result<GoValue> {
     Ok(match v {
-        ValueRef::Null => GoValue::Null,
-        ValueRef::Integer(i) => GoValue::Int(i),
-        ValueRef::Real(f) => GoValue::Real(f),
-        ValueRef::Text(b) => GoValue::Text(
-            String::from_utf8(b.to_vec())
-                .map_err(|_| Error::Unsupported("invalid UTF-8 in a SQLite TEXT value".into()))?,
-        ),
-        ValueRef::Blob(b) => GoValue::Blob(
-            String::from_utf8(b.to_vec())
+        Value::Null => GoValue::Null,
+        Value::Integer(i) => GoValue::Int(i),
+        Value::Real(f) => GoValue::Real(f),
+        Value::Text(s) => GoValue::Text(s),
+        Value::Blob(b) => GoValue::Blob(
+            String::from_utf8(b)
                 .map_err(|_| Error::Unsupported("invalid UTF-8 in a SQLite BLOB value".into()))?,
         ),
     })
 }
 
 /// `db.Query(sql, args...)` and the whole `for rows.Next()` loop, read eagerly.
-///
-/// Errors from prepare, bind and the first step are the `Query` error; an error from a later
-/// step ends the rows (and is kept in `err`, which only `primaryKeyColumns` looks at).
-pub(crate) fn query(conn: &Connection, sql: &str, args: &[&str]) -> Result<GoRows> {
-    let mut stmt = conn.prepare(sql).map_err(sqlite_error)?;
-    let columns: Vec<String> = stmt.column_names().map(|c| c.to_string()).collect();
-    let params: Vec<&dyn ToSql> = args.iter().map(|a| a as &dyn ToSql).collect();
-    let mut rows = stmt.query(params.as_slice()).map_err(sqlite_error)?;
-    let mut out = Vec::new();
-    let mut first = true;
-    let mut err = None;
-    loop {
-        match rows.next() {
-            Ok(Some(row)) => {
-                let mut vals = Vec::with_capacity(columns.len());
-                for i in 0..columns.len() {
-                    let v = row.get_ref(i).map_err(sqlite_error)?;
-                    vals.push(go_value(v)?);
-                }
-                out.push(vals);
-            }
-            Ok(None) => break,
-            Err(e) => {
-                let e = sqlite_error(e);
-                if first {
-                    return Err(e);
-                }
-                err = Some(e);
-                break;
-            }
-        }
-        first = false;
+pub(crate) fn query(db: &Database, sql: &str, args: &[&str]) -> Result<GoRows> {
+    let rows = db.query(sql, args).map_err(catalog_error)?;
+    let mut out = Vec::with_capacity(rows.rows.len());
+    for r in rows.rows {
+        out.push(r.into_iter().map(go_value).collect::<Result<Vec<_>>>()?);
     }
     Ok(GoRows {
-        columns,
+        columns: rows.columns,
         rows: out,
-        err,
+        err: None,
     })
 }
 

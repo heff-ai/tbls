@@ -223,3 +223,16 @@ measured Graphviz's built-in Arial metrics while drawing with `er.font`. Arimo (
 the default when no `er.font` is set. Cosmetic layout differences are acceptable as long as the
 diagrams stay readable and semantically correct. SVG output is unchanged by `er.font`, as in Go
 (the font loader only affects raster output).
+
+## ADR-015: xlsx workbooks: same contents, pure-Rust zip container
+Status: accepted (2026-12-10) under ADR-011 (cosmetic container differences)
+Context: `output-xlsx-rs` ports `output/xlsx` and the part of loadoff/excl tbls uses. Go's
+workbook relationship ids come from the clock and a random number (they differ between two Go
+runs), and Go compresses with `compress/flate`.
+Decision: workbook contents are proved equal to Go part by part (every zip record field except
+compressed sizes and offsets, every uncompressed part byte for byte after renumbering
+relationship ids, CRCs): about 7,500 workbooks and 144 live runs, 0 mismatches. The zip is
+deflated with miniz_oxide (pure Rust), so compressed bytes, sizes and offsets differ from Go's.
+Go's temp-file leak (`$TMPDIR/tbls.xlsx<random>` left behind on every run) is reproduced, as a
+known Go bug kept by the faithful translation; removing it is a change for the user to approve.
+Consequences: no recorded case holds xlsx bytes; `out -t xlsx` is answered in Rust.

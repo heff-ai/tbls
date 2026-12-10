@@ -1,0 +1,1 @@
+{"name": "x", "tables": [{"name": "a", "type": "table", "comment": "", "columns": [{"name": "id", "type": "int", "nullable": false}], "triggers": [{"name": "t1", "def": "d1"}, {"name": "t2", "def": "d2"}]}], "relations": []}

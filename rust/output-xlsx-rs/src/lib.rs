@@ -71,11 +71,7 @@ fn excel_string(s: &str) -> String {
 /// `hyperlinkToSheet`.
 pub fn hyperlink_to_sheet(sheet_name: &str, display: &str) -> String {
     let r = format!("#'{}'!A1", sheet_name.replace('\'', "''"));
-    format!(
-        "HYPERLINK({},{})",
-        excel_string(&r),
-        excel_string(display)
-    )
+    format!("HYPERLINK({},{})", excel_string(&r), excel_string(display))
 }
 
 /// Go `fmt.Sprintf("%.1f", f)`.
@@ -83,7 +79,11 @@ fn go_percent(f: f64) -> String {
     if f.is_nan() {
         "NaN".into()
     } else if f.is_infinite() {
-        if f > 0.0 { "+Inf".into() } else { "-Inf".into() }
+        if f > 0.0 {
+            "+Inf".into()
+        } else {
+            "-Inf".into()
+        }
     } else {
         format!("{f:.1}")
     }
@@ -288,11 +288,16 @@ fn string_with_border(
 ///
 /// Call it once per `OutputSchema` with the bytes, between opening `-o` and writing.
 pub fn go_temp_files(bytes: &[u8]) -> Result<()> {
-    use std::io::Write;
     let dir = match std::env::var_os("TMPDIR") {
         Some(d) if !d.is_empty() => std::path::PathBuf::from(d),
         _ => std::path::PathBuf::from("/tmp"),
     };
+    go_temp_files_in(&dir, bytes)
+}
+
+/// [`go_temp_files`] with `os.TempDir()` given.
+pub fn go_temp_files_in(dir: &std::path::Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
     let unsupported = |what: &str, e: std::io::Error| {
         Error::Unsupported(format!(
             "xlsx: Go fails to {what} in {}: {e}",
@@ -374,5 +379,42 @@ mod tests {
         assert_eq!(table_sheet_name(&"あ".repeat(40)).chars().count(), 31);
         assert_eq!(go_percent(f64::INFINITY), "+Inf");
         assert_eq!(go_percent(0.25), "0.2");
+    }
+
+    #[test]
+    fn temp_files_like_go() {
+        let base = std::env::temp_dir().join(format!("output-xlsx-rs-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("mkdir");
+        go_temp_files_in(&base, b"PK").expect("temp files");
+        go_temp_files_in(&base, b"PK2").expect("temp files");
+        let mut names: Vec<String> = std::fs::read_dir(&base)
+            .expect("read_dir")
+            .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().to_string()))
+            .collect();
+        names.sort();
+        assert_eq!(names.len(), 2, "{names:?}");
+        for n in &names {
+            let digits = n.strip_prefix("tbls.xlsx").expect("prefix");
+            assert!(
+                !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()),
+                "{n}"
+            );
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let m = std::fs::metadata(base.join(n))
+                    .expect("meta")
+                    .permissions()
+                    .mode();
+                assert_eq!(m & 0o777, 0o600);
+            }
+        }
+        let missing = base.join("missing");
+        assert!(matches!(
+            go_temp_files_in(&missing, b"PK"),
+            Err(Error::Unsupported(_))
+        ));
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -23,18 +23,13 @@
         "ls",
         "doc",
         "lint",
-        "diff"
+        "diff",
+        "coverage",
+        "completion",
+        "help",
+        "tbls"
       ],
       "switch": "RUST_ANYTHING_UNIT_CMD"
-    },
-    {
-      "name": "cmdutil",
-      "crate": "cmdutil-rs",
-      "path": "../cmdutil-rs",
-      "commands": [
-        "coverage"
-      ],
-      "switch": "RUST_ANYTHING_UNIT_CMDUTIL"
     }
   ]
 }

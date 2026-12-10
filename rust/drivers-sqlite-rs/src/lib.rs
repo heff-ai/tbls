@@ -13,10 +13,12 @@
 //!
 //! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()`, and
 //! `Unsupported(reason)` means the caller must fall back to the Go original.
+//!
+//! The database is read by [`sqlite_catalog`], a pure-Rust reader of the SQLite file format
+//! that answers the driver's statements like SQLite 3.54.1 (the SQLite of the Go build); no C
+//! SQLite is linked.
 
 #![forbid(unsafe_code)]
-
-pub mod compat;
 
 /// The `ddl/` port (`rust/ddl-rs/src/port.rs`), compiled here rather than linked through the
 /// ddl-rs bridge crate, whose generated FFI symbols would clash with other bridges in one binary.
@@ -25,7 +27,9 @@ mod ddl;
 mod goscan;
 mod sqlite;
 
-pub use compat::{GO_COMPILE_OPTIONS, GO_SQLITE_VERSION, linked_sqlite};
-pub use rusqlite;
 pub use schema_rs::{Error, Result};
+
+/// `sqlite_version()` of the Go build (go-sqlite3 v1.14.53 bundles SQLite 3.54.1); it is
+/// printed as `driver.database_version`.
+pub const GO_SQLITE_VERSION: &str = sqlite_catalog::SQLITE_VERSION;
 pub use sqlite::{Sqlite, shadow_tables};

@@ -5,7 +5,6 @@ use std::process::ExitCode;
 use clap::ArgMatches;
 
 mod cmd;
-mod cmdutil;
 
 /// `RUST_ANYTHING_UNIT_<NAME>=original` sends that unit back to the original.
 fn sent_to_original(unit: &str) -> bool {
@@ -14,10 +13,12 @@ fn sent_to_original(unit: &str) -> bool {
 
 pub fn dispatch(command: &str, matches: &ArgMatches) -> Option<ExitCode> {
     match command {
-        "version" | "out" | "ls" | "doc" | "lint" | "diff" if !sent_to_original("CMD") => {
+        "version" | "out" | "ls" | "doc" | "lint" | "diff" | "coverage" | "completion" | "help"
+        | "tbls"
+            if !sent_to_original("CMD") =>
+        {
             Some(cmd::run(command, matches))
         }
-        "coverage" if !sent_to_original("CMDUTIL") => Some(cmdutil::run(command, matches)),
         _ => None,
     }
 }

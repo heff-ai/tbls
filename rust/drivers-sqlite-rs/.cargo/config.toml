@@ -1,7 +1,0 @@
-# Build the bundled SQLite (libsqlite3-sys) with the compile options of the Go build
-# (mattn/go-sqlite3 v1.14.53 with tags `sqlite_fts5 sqlite_json1`), so `PRAGMA compile_options`
-# is identical apart from nothing. See README.md ("SQLite build"). Any crate that links this one
-# (rust/app) must set the same variable; `Sqlite::new` checks the options at runtime and
-# answers Unsupported when they differ.
-[env]
-LIBSQLITE3_FLAGS = "-USQLITE_DEFAULT_FOREIGN_KEYS -USQLITE_ENABLE_API_ARMOR -USQLITE_ENABLE_COLUMN_METADATA -USQLITE_ENABLE_DBSTAT_VTAB -USQLITE_ENABLE_LOAD_EXTENSION -USQLITE_ENABLE_STAT4 -USQLITE_SOUNDEX -USQLITE_USE_URI -USQLITE_ENABLE_JSON1 -UHAVE_ISNAN -DSQLITE_TRACE_SIZE_LIMIT=15 -DSQLITE_OMIT_DEPRECATED -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_ENABLE_UPDATE_DELETE_LIMIT"

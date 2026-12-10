@@ -105,6 +105,7 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
         },
         "yaml" => output_yaml_rs::output_schema(&s).map(|b| bytes = b),
         "config" => output_yaml_rs::output_config(&c, &s).map(|b| bytes = b),
+        "xlsx" => output_xlsx_rs::output_schema(&c, &s).map(|b| bytes = b),
         "png" | "svg" | "jpg" => {
             c.er.format.clone_from(&format);
             output_gviz_rs::Gviz::new(&c).output_schema(&mut bytes, &s)
@@ -120,6 +121,16 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
     };
     let out_path = p.string("out");
     let mut stdout = Vec::new();
+    if format == "xlsx" && error.is_none() {
+        // Go opens `-o` first (an open error ends the command before excl runs), then excl
+        // leaves its workbook copy in the temp directory, then the bytes are written.
+        if !out_path.is_empty()
+            && let Err(e) = open_out(&out_path)
+        {
+            return open_error(&out_path, &e);
+        }
+        output_xlsx_rs::go_temp_files(&bytes)?;
+    }
     if out_path.is_empty() {
         stdout = bytes;
     } else if let Err(e) = write_file(&out_path, &bytes) {
@@ -156,6 +167,24 @@ fn go_errno_text(e: &std::io::Error) -> Option<&'static str> {
     {
         let _ = e;
         None
+    }
+}
+
+fn open_out(path: &str) -> std::io::Result<std::fs::File> {
+    #[cfg(unix)]
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    opts.mode(0o644);
+    opts.open(path)
+}
+
+fn open_error(out_path: &str, e: &std::io::Error) -> Result<Done, Fail> {
+    match go_errno_text(e) {
+        // errors.WithStack(*PathError): "open <path>: <errno text>".
+        Some(text) => Err(Fail::Go(format!("open {out_path}: {text}"))),
+        None => decline(format!("open {out_path}: {e}")),
     }
 }
 
@@ -445,4 +474,26 @@ fn diff_inner(p: &Parsed) -> Result<Done, Fail> {
     };
     let code = u8::from(!text.is_empty());
     Ok(Done { stdout: text, code })
+}
+
+/// `cmd/coverage.go`: `tbls coverage`.
+pub fn coverage(p: &Parsed) -> Answer {
+    finish(coverage_inner(p))
+}
+
+fn coverage_inner(p: &Parsed) -> Result<Done, Fail> {
+    if let Some(done) = when(p)? {
+        return Ok(done);
+    }
+    let mut c = Config::new()?;
+    let options = coverage_rs::load_args(&p.args, &p.string("dsn")).map_err(Fail::Go)?;
+    c.load(&p.string("config"), &options)?;
+    // getSchemaFromJSONorDSN runs ModifySchema on the DSN path; RunE runs it again, as Go does.
+    let mut s = schema_from_json_or_dsn(&mut c)?;
+    c.modify_schema(&mut s)?;
+    let o = coverage_rs::output(&s, &p.string("format"), coverage_rs::Style::from_process());
+    Ok(Done {
+        stdout: o.stdout,
+        code: o.code,
+    })
 }

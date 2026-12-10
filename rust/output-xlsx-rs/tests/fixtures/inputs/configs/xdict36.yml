@@ -1,0 +1,20 @@
+dict:
+  "Tables of": "Tables"
+  "Tables": "Tables"
+  "Name": "Tables"
+  "Columns": "Tables"
+  "Comment": "Tables"
+  "Type": "Tables"
+  "Default": "Tables"
+  "Nullable": "Tables"
+  "Extra Definition": "Tables"
+  "Occurrences": "Tables"
+  "Percents": "Tables"
+  "Children": "Tables"
+  "Parents": "Tables"
+  "Constraints": "Tables"
+  "Indexes": "Tables"
+  "Triggers": "Tables"
+  "Definition": "Tables"
+format:
+  hideColumnsWithoutValues: [Comment, Children, ExtraDef, Percents]

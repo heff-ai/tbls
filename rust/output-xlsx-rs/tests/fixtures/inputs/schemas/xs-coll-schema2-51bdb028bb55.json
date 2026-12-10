@@ -1,0 +1,1 @@
+{"name": "y", "tables": [{"name": "Tables of y", "type": "table", "comment": "", "columns": [{"name": "q", "type": "int", "nullable": false}]}], "relations": []}

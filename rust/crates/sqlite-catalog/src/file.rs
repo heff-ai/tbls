@@ -46,7 +46,12 @@ fn be16(b: &[u8], at: usize) -> Option<u32> {
 
 fn be32(b: &[u8], at: usize) -> Option<u32> {
     let x = b.get(at..at + 4)?;
-    Some(u32::from_be_bytes([*x.first()?, *x.get(1)?, *x.get(2)?, *x.get(3)?]))
+    Some(u32::from_be_bytes([
+        *x.first()?,
+        *x.get(1)?,
+        *x.get(2)?,
+        *x.get(3)?,
+    ]))
 }
 
 /// SQLite varint at `b[at..]`: (value, length).
@@ -101,7 +106,9 @@ impl Source {
                     .map_err(|e| Error::Unsupported(format!("disk I/O error: {e}")))?;
                 let mut got = 0;
                 while got < buf.len() {
-                    let Some(rest) = buf.get_mut(got..) else { break };
+                    let Some(rest) = buf.get_mut(got..) else {
+                        break;
+                    };
                     match f.read(rest) {
                         Ok(0) => break,
                         Ok(n) => got += n,
@@ -154,7 +161,10 @@ fn wal_recover(data: Vec<u8>) -> Result<Option<Wal>, Error> {
     let (Some(magic), Some(version), Some(sz_page)) = (be32(h, 0), be32(h, 4), be32(h, 8)) else {
         return Ok(None);
     };
-    if magic & 0xFFFF_FFFE != 0x377f_0682 || sz_page & sz_page.wrapping_sub(1) != 0 || sz_page > 65536 || sz_page < 512 {
+    if magic & 0xFFFF_FFFE != 0x377f_0682
+        || sz_page & sz_page.wrapping_sub(1) != 0
+        || !(512..=65536).contains(&sz_page)
+    {
         return Ok(None);
     }
     let big = magic & 1 == 1;
@@ -164,7 +174,9 @@ fn wal_recover(data: Vec<u8>) -> Result<Option<Wal>, Error> {
         return Ok(None);
     }
     if version != 3_007_000 {
-        return Err(Error::Unsupported("unable to open database file: unknown WAL version".into()));
+        return Err(Error::Unsupported(
+            "unable to open database file: unknown WAL version".into(),
+        ));
     }
     let salt = h.get(16..24).map(<[u8]>::to_vec).unwrap_or_default();
     let ps = sz_page as usize;
@@ -174,7 +186,9 @@ fn wal_recover(data: Vec<u8>) -> Result<Option<Wal>, Error> {
     let mut n_page = 0u32;
     let mut off = 32usize;
     while let Some(frame) = data.get(off..off + frame_len) {
-        let (Some(pgno), Some(commit)) = (be32(frame, 0), be32(frame, 4)) else { break };
+        let (Some(pgno), Some(commit)) = (be32(frame, 0), be32(frame, 4)) else {
+            break;
+        };
         if frame.get(8..16) != Some(salt.as_slice()) || pgno == 0 {
             break;
         }
@@ -195,7 +209,11 @@ fn wal_recover(data: Vec<u8>) -> Result<Option<Wal>, Error> {
     if frames.is_empty() {
         return Ok(None);
     }
-    Ok(Some(Wal { data, frames, n_page }))
+    Ok(Some(Wal {
+        data,
+        frames,
+        n_page,
+    }))
 }
 
 /// A database image opened for reading the schema.
@@ -217,7 +235,8 @@ impl Pager {
     /// Open `path` read-only, with its committed `-wal` frames. A hot rollback journal is
     /// `Unsupported` (SQLite would roll it back first).
     pub fn open(path: &Path) -> Result<Pager, Error> {
-        let f = File::open(path).map_err(|e| Error::Unsupported(format!("unable to open database file: {e}")))?;
+        let f = File::open(path)
+            .map_err(|e| Error::Unsupported(format!("unable to open database file: {e}")))?;
         let len = f
             .metadata()
             .map_err(|e| Error::Unsupported(format!("unable to open database file: {e}")))?
@@ -248,7 +267,7 @@ impl Pager {
         Pager::new(Source::Mem(db), wal.unwrap_or_default())
     }
 
-    fn new(mut src: Source, wal_data: Vec<u8>) -> Result<Pager, Error> {
+    fn new(src: Source, wal_data: Vec<u8>) -> Result<Pager, Error> {
         let file_len = src.len();
         let wal_len = wal_data.len() as u64;
         let mut p = Pager {
@@ -270,9 +289,16 @@ impl Pager {
         }
         // Page 1 as the pager sees it: from the WAL when a committed frame holds it.
         let mut h = vec![0u8; 100];
-        match p.wal.as_ref().and_then(|w| w.frames.get(&1).copied().map(|o| (w, o))) {
+        match p
+            .wal
+            .as_ref()
+            .and_then(|w| w.frames.get(&1).copied().map(|o| (w, o)))
+        {
             Some((w, o)) => {
-                let src = w.data.get(o..o + 100).ok_or_else(|| malformed("WAL frame"))?;
+                let src = w
+                    .data
+                    .get(o..o + 100)
+                    .ok_or_else(|| malformed("WAL frame"))?;
                 h.copy_from_slice(src);
             }
             None => p.src.read_at(0, &mut h)?,
@@ -291,12 +317,6 @@ impl Pager {
         let usable = page_size - u32::from(get(20));
         if usable < 480 {
             return Err(Error::Unsupported("file is not a database".into()));
-        }
-        if let Some(w) = &p.wal
-            && let Some(&o) = w.frames.values().next()
-            && w.data.len() < o
-        {
-            return Err(malformed("WAL"));
         }
         p.page_size = page_size as usize;
         p.usable = usable as usize;
@@ -318,7 +338,9 @@ impl Pager {
         if let Some(w) = &p.wal
             && p.page_size != w.data.get(8..12).and_then(|b| be32(b, 0)).unwrap_or(0) as usize
         {
-            return Err(Error::Unsupported("WAL page size differs from the database page size".into()));
+            return Err(Error::Unsupported(
+                "WAL page size differs from the database page size".into(),
+            ));
         }
         // sqlite3InitOne: schema format and text encoding.
         let file_format = be32(&h, 44).unwrap_or(0);
@@ -327,7 +349,9 @@ impl Pager {
         }
         let enc = be32(&h, 56).unwrap_or(0) & 3;
         p.encoding = if enc == 0 { 1 } else { enc };
-        p.fingerprint.0 = h.get(24..28).map(<[u8]>::to_vec).unwrap_or_default();
+        let mut fh = vec![0u8; 28];
+        p.src.read_at(0, &mut fh)?;
+        p.fingerprint.0 = fh.get(24..28).map(<[u8]>::to_vec).unwrap_or_default();
         Ok(p)
     }
 
@@ -339,8 +363,13 @@ impl Pager {
         }
         let mut p = path.as_os_str().to_os_string();
         p.push("-wal");
-        let wal_len = std::fs::metadata(std::path::PathBuf::from(p)).map(|m| m.len()).unwrap_or(0);
-        (head.get(24..28).map(<[u8]>::to_vec).unwrap_or_default(), wal_len)
+        let wal_len = std::fs::metadata(std::path::PathBuf::from(p))
+            .map(|m| m.len())
+            .unwrap_or(0);
+        (
+            head.get(24..28).map(<[u8]>::to_vec).unwrap_or_default(),
+            wal_len,
+        )
     }
 
     /// Page `n` (1-based).
@@ -355,10 +384,16 @@ impl Pager {
             self.cache.clear();
         }
         let mut buf = vec![0u8; self.page_size];
-        let from_wal = self.wal.as_ref().and_then(|w| w.frames.get(&n).map(|o| (w, *o)));
+        let from_wal = self
+            .wal
+            .as_ref()
+            .and_then(|w| w.frames.get(&n).map(|o| (w, *o)));
         match from_wal {
             Some((w, o)) => {
-                let src = w.data.get(o..o + self.page_size).ok_or_else(|| malformed("WAL frame"))?;
+                let src = w
+                    .data
+                    .get(o..o + self.page_size)
+                    .ok_or_else(|| malformed("WAL frame"))?;
                 buf.copy_from_slice(src);
             }
             None => {
@@ -372,9 +407,19 @@ impl Pager {
     }
 
     /// The payload of a cell: local bytes plus the overflow chain.
-    fn payload(&mut self, page: &[u8], at: usize, len: usize, index: bool) -> Result<Vec<u8>, Error> {
+    fn payload(
+        &mut self,
+        page: &[u8],
+        at: usize,
+        len: usize,
+        index: bool,
+    ) -> Result<Vec<u8>, Error> {
         let u = self.usable;
-        let max_local = if index { (u - 12) * 64 / 255 - 23 } else { u - 35 };
+        let max_local = if index {
+            (u - 12) * 64 / 255 - 23
+        } else {
+            u - 35
+        };
         let min_local = (u - 12) * 32 / 255 - 23;
         if len <= max_local {
             return page
@@ -383,7 +428,11 @@ impl Pager {
                 .ok_or_else(|| malformed("cell payload out of page"));
         }
         let surplus = min_local + (len - min_local) % (u - 4);
-        let local = if surplus <= max_local { surplus } else { min_local };
+        let local = if surplus <= max_local {
+            surplus
+        } else {
+            min_local
+        };
         let mut out = page
             .get(at..at + local)
             .map(<[u8]>::to_vec)
@@ -398,7 +447,10 @@ impl Pager {
             let ov = self.page(next)?;
             next = be32(&ov, 0).ok_or_else(|| malformed("overflow page"))?;
             let take = (len - out.len()).min(u - 4);
-            out.extend_from_slice(ov.get(4..4 + take).ok_or_else(|| malformed("overflow page"))?);
+            out.extend_from_slice(
+                ov.get(4..4 + take)
+                    .ok_or_else(|| malformed("overflow page"))?,
+            );
         }
         Ok(out)
     }
@@ -407,7 +459,9 @@ impl Pager {
     pub fn table_rows(&mut self, root: u32) -> Result<Vec<(i64, Vec<u8>)>, Error> {
         let mut out = Vec::new();
         let mut seen = HashSet::new();
-        self.walk(root, false, 0, &mut seen, &mut |rowid, payload| out.push((rowid, payload)))?;
+        self.walk(root, false, 0, &mut seen, &mut |rowid, payload| {
+            out.push((rowid, payload))
+        })?;
         Ok(out)
     }
 
@@ -415,7 +469,9 @@ impl Pager {
     pub fn index_rows(&mut self, root: u32) -> Result<Vec<Vec<u8>>, Error> {
         let mut out = Vec::new();
         let mut seen = HashSet::new();
-        self.walk(root, true, 0, &mut seen, &mut |_, payload| out.push(payload))?;
+        self.walk(root, true, 0, &mut seen, &mut |_, payload| {
+            out.push(payload)
+        })?;
         Ok(out)
     }
 
@@ -427,7 +483,7 @@ impl Pager {
         seen: &mut HashSet<u32>,
         emit: &mut dyn FnMut(i64, Vec<u8>),
     ) -> Result<(), Error> {
-        if depth > 20 || !seen.insert(pgno) {
+        if depth >= 20 || !seen.insert(pgno) {
             return Err(malformed("B-tree cycle or depth"));
         }
         let page = self.page(pgno)?;
@@ -440,16 +496,25 @@ impl Pager {
             _ => return Err(malformed(format!("page {pgno} has type {kind:#x}"))),
         };
         let cell_area = h + hdr + 2 * ncell;
-        if cell_area > self.usable {
+        if ncell > (self.page_size - 8) / 6 || cell_area > self.usable {
             return Err(malformed("too many cells"));
         }
+        if depth > 0 && ncell == 0 {
+            // getAndInitPage: a child page must hold at least one cell.
+            return Err(malformed(format!("empty child page {pgno}")));
+        }
         let content_start = be16(&page, h + 5).ok_or_else(|| malformed("page header"))? as usize;
-        let content_start = if content_start == 0 { 65536 } else { content_start };
+        let content_start = if content_start == 0 {
+            65536
+        } else {
+            content_start
+        };
         if ncell > 0 && content_start < cell_area {
             return Err(malformed("cell content area"));
         }
         for i in 0..ncell {
-            let cp = be16(&page, h + hdr + 2 * i).ok_or_else(|| malformed("cell pointer"))? as usize;
+            let cp =
+                be16(&page, h + hdr + 2 * i).ok_or_else(|| malformed("cell pointer"))? as usize;
             if cp < cell_area || cp >= self.usable {
                 return Err(malformed("cell pointer"));
             }
@@ -487,6 +552,34 @@ impl Pager {
         Ok(())
     }
 
+    /// Decode a record into values (text converted from the database encoding). When the
+    /// record has no more than `needed` fields, its body must end exactly at the end of the
+    /// payload (OP_Column's check).
+    pub fn record_n(&self, p: &[u8], needed: usize) -> Result<Vec<Value>, Error> {
+        let v = self.record(p)?;
+        if v.len() <= needed && self.record_len(p)? != p.len() {
+            return Err(malformed("record size"));
+        }
+        Ok(v)
+    }
+
+    fn record_len(&self, p: &[u8]) -> Result<usize, Error> {
+        let (hlen, mut i) = varint(p, 0).ok_or_else(|| malformed("record header"))?;
+        let mut d = usize::try_from(hlen).map_err(|_| malformed("record header"))?;
+        while i < usize::try_from(hlen).unwrap_or(0) {
+            let (t, n) = varint(p, i).ok_or_else(|| malformed("record header"))?;
+            i += n;
+            d += match t {
+                0 | 8 | 9 | 10 | 11 => 0,
+                1..=4 => usize::try_from(t).unwrap_or(0),
+                5 => 6,
+                6 | 7 => 8,
+                t => usize::try_from((t - 12) / 2).map_err(|_| malformed("record"))?,
+            };
+        }
+        Ok(d)
+    }
+
     /// Decode a record into values (text converted from the database encoding).
     pub fn record(&self, p: &[u8]) -> Result<Vec<Value>, Error> {
         let (hlen, mut i) = varint(p, 0).ok_or_else(|| malformed("record header"))?;
@@ -508,7 +601,11 @@ impl Pager {
         for t in types {
             let int = |n: usize| -> Result<i64, Error> {
                 let b = p.get(d..d + n).ok_or_else(|| malformed("record body"))?;
-                let mut v: i64 = if b.first().is_some_and(|c| c & 0x80 != 0) { -1 } else { 0 };
+                let mut v: i64 = if b.first().is_some_and(|c| c & 0x80 != 0) {
+                    -1
+                } else {
+                    0
+                };
                 for &c in b {
                     v = (v << 8) | i64::from(c);
                 }
@@ -525,7 +622,14 @@ impl Pager {
                 7 => {
                     let bits = int(8)? as u64;
                     let f = f64::from_bits(bits);
-                    (if f.is_nan() { Value::Null } else { Value::Real(f) }, 8)
+                    (
+                        if f.is_nan() {
+                            Value::Null
+                        } else {
+                            Value::Real(f)
+                        },
+                        8,
+                    )
                 }
                 8 => (Value::Integer(0), 0),
                 9 => (Value::Integer(1), 0),
@@ -550,16 +654,20 @@ impl Pager {
     }
 
     fn text(&self, b: &[u8]) -> Result<String, Error> {
-        let invalid = || Error::Unsupported("text that is not valid in the database encoding".into());
+        let invalid =
+            || Error::Unsupported("text that is not valid in the database encoding".into());
         match self.encoding {
             2 | 3 => {
-                if b.len() % 2 != 0 {
+                if !b.len().is_multiple_of(2) {
                     return Err(invalid());
                 }
                 let units: Vec<u16> = b
                     .chunks_exact(2)
                     .map(|c| {
-                        let pair = [c.first().copied().unwrap_or(0), c.get(1).copied().unwrap_or(0)];
+                        let pair = [
+                            c.first().copied().unwrap_or(0),
+                            c.get(1).copied().unwrap_or(0),
+                        ];
                         if self.encoding == 2 {
                             u16::from_le_bytes(pair)
                         } else {
@@ -581,7 +689,7 @@ impl Pager {
         let rows = self.table_rows(1)?;
         let mut out = Vec::with_capacity(rows.len());
         for (rowid, payload) in rows {
-            let mut v = self.record(&payload)?.into_iter();
+            let mut v = self.record_n(&payload, 5)?.into_iter();
             let mut next = || v.next().unwrap_or(Value::Null);
             out.push(MasterRow {
                 rowid,
@@ -612,6 +720,9 @@ mod tests {
     fn empty_and_garbage() {
         let p = Pager::from_bytes(Vec::new(), None);
         assert!(p.is_ok_and(|p| p.n_pages == 0));
-        assert!(matches!(Pager::from_bytes(b"hello".to_vec(), None), Err(Error::Unsupported(_))));
+        assert!(matches!(
+            Pager::from_bytes(b"hello".to_vec(), None),
+            Err(Error::Unsupported(_))
+        ));
     }
 }

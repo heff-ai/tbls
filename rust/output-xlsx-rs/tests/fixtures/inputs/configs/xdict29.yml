@@ -1,0 +1,20 @@
+dict:
+  "Name": "'q'Name"
+  "Columns": "'q'Columns"
+  "Comment": "'q'Comment"
+  "Type": "'q'Type"
+  "Default": "'q'Default"
+  "Nullable": "'q'Nullable"
+  "Extra Definition": "'q'Extra Definition"
+  "Occurrences": "'q'Occurrences"
+  "Percents": "'q'Percents"
+  "Children": "'q'Children"
+  "Parents": "'q'Parents"
+  "Constraints": "'q'Constraints"
+  "Indexes": "'q'Indexes"
+  "Triggers": "'q'Triggers"
+  "Definition": "'q'Definition"
+  "Tables of x": "MAPPED"
+  "Tables of ssssssssssssssssssssss": "short"
+format:
+  hideColumnsWithoutValues: [Comment, Children, ExtraDef, Percents]

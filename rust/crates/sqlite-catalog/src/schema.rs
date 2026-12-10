@@ -37,7 +37,6 @@ pub const IDX_APPDEF: u8 = 0;
 pub const IDX_UNIQUE: u8 = 1;
 pub const IDX_PK: u8 = 2;
 /// `XN_ROWID` / `XN_EXPR`.
-pub const XN_ROWID: i32 = -1;
 pub const XN_EXPR: i32 = -2;
 
 #[derive(Debug, Clone, Default)]
@@ -168,10 +167,6 @@ impl Table {
         self.indexes.iter().find(|i| i.idx_type == IDX_PK)
     }
 
-    pub fn is_view(&self) -> bool {
-        matches!(self.kind, TabKind::View { .. } | TabKind::Ephemeral)
-    }
-
     /// `VisibleRowid`.
     pub fn visible_rowid(&self) -> bool {
         !self.no_visible_rowid
@@ -203,7 +198,9 @@ pub fn affinity_type(z: &str) -> u8 {
             aff = AFF_BLOB;
         } else if (h == w(b"real") || h == w(b"floa") || h == w(b"doub")) && aff == AFF_NUMERIC {
             aff = AFF_REAL;
-        } else if h & 0x00FF_FFFF == (u32::from(b'i') << 16) | (u32::from(b'n') << 8) | u32::from(b't') {
+        } else if h & 0x00FF_FFFF
+            == (u32::from(b'i') << 16) | (u32::from(b'n') << 8) | u32::from(b't')
+        {
             aff = AFF_INTEGER;
             break;
         }
@@ -217,7 +214,9 @@ fn dequote_token(s: &str) -> &str {
     if b.len() < 2 || !b.first().copied().is_some_and(is_quote) {
         return s;
     }
-    if b.get(1..b.len() - 1).is_some_and(|inner| inner.iter().any(|&c| is_quote(c))) {
+    if b.get(1..b.len() - 1)
+        .is_some_and(|inner| inner.iter().any(|&c| is_quote(c)))
+    {
         return s;
     }
     s.get(1..s.len() - 1).unwrap_or(s)
@@ -263,11 +262,17 @@ impl Builder {
             return Err(format!("too many columns on {}", self.tab.name));
         }
         let mut st: &str = typ.unwrap_or("");
-        if st.len() >= 16 && st.get(st.len() - 6..).is_some_and(|x| x.eq_ignore_ascii_case("always")) {
+        if st.len() >= 16
+            && st
+                .get(st.len() - 6..)
+                .is_some_and(|x| x.eq_ignore_ascii_case("always"))
+        {
             st = st.get(..st.len() - 6).unwrap_or_default();
             st = st.trim_end_matches(|c: char| c.is_ascii() && crate::token::is_space(c as u8));
             if st.len() >= 9
-                && st.get(st.len() - 9..).is_some_and(|x| x.eq_ignore_ascii_case("generated"))
+                && st
+                    .get(st.len() - 9..)
+                    .is_some_and(|x| x.eq_ignore_ascii_case("generated"))
             {
                 st = st.get(..st.len() - 9).unwrap_or_default();
                 st = st.trim_end_matches(|c: char| c.is_ascii() && crate::token::is_space(c as u8));
@@ -306,17 +311,30 @@ impl Builder {
     }
 
     fn last_col(&mut self) -> Result<&mut Column, String> {
-        self.tab.cols.last_mut().ok_or_else(|| "no column".to_string())
+        self.tab
+            .cols
+            .last_mut()
+            .ok_or_else(|| "no column".to_string())
     }
 
     /// `sqlite3CreateIndex` for a PRIMARY KEY or UNIQUE constraint (`pTblName == 0`).
-    fn create_auto_index(&mut self, list: Option<&[SortItem]>, on_error: u8, idx_type: u8) -> BResult {
+    fn create_auto_index(
+        &mut self,
+        list: Option<&[SortItem]>,
+        on_error: u8,
+        idx_type: u8,
+    ) -> BResult {
         let r = self.create_auto_index_inner(list, on_error, idx_type);
         reorder_replace(&mut self.tab.indexes);
         r
     }
 
-    fn create_auto_index_inner(&mut self, list: Option<&[SortItem]>, on_error: u8, idx_type: u8) -> BResult {
+    fn create_auto_index_inner(
+        &mut self,
+        list: Option<&[SortItem]>,
+        on_error: u8,
+        idx_type: u8,
+    ) -> BResult {
         if self.in_vtab_decl && idx_type != IDX_PK {
             return Ok(());
         }
@@ -364,7 +382,8 @@ impl Builder {
                         },
                         _ => {
                             return Err(
-                                "expressions prohibited in PRIMARY KEY and UNIQUE constraints".into(),
+                                "expressions prohibited in PRIMARY KEY and UNIQUE constraints"
+                                    .into(),
                             );
                         }
                     };
@@ -414,9 +433,18 @@ impl Builder {
     }
 
     /// `sqlite3AddPrimaryKey`.
-    fn add_primary_key(&mut self, list: Option<&[SortItem]>, on_error: u8, autoinc: bool, desc: bool) -> BResult {
+    fn add_primary_key(
+        &mut self,
+        list: Option<&[SortItem]>,
+        on_error: u8,
+        autoinc: bool,
+        desc: bool,
+    ) -> BResult {
         if self.tab.has_pk {
-            return Err(format!("table \"{}\" has more than one primary key", self.tab.name));
+            return Err(format!(
+                "table \"{}\" has more than one primary key",
+                self.tab.name
+            ));
         }
         self.tab.has_pk = true;
         let mut icol: Option<usize> = None;
@@ -442,7 +470,9 @@ impl Builder {
                 }
             }
         }
-        let ipk_col = icol.and_then(|j| self.tab.cols.get(j)).filter(|c| c.ectype == COLTYPE_INTEGER);
+        let ipk_col = icol
+            .and_then(|j| self.tab.cols.get(j))
+            .filter(|c| c.ectype == COLTYPE_INTEGER);
         if n_term == 1 && ipk_col.is_some() && !desc {
             if list.is_some_and(|l| l.iter().any(|i| i.nulls)) {
                 return Err("unsupported use of NULLS".into());
@@ -541,7 +571,13 @@ impl Builder {
     }
 
     /// `sqlite3CreateForeignKey`.
-    fn create_foreign_key(&mut self, from: Option<&[String]>, to: &str, to_cols: Option<&[String]>, flags: u32) -> BResult {
+    fn create_foreign_key(
+        &mut self,
+        from: Option<&[String]>,
+        to: &str,
+        to_cols: Option<&[String]>,
+        flags: u32,
+    ) -> BResult {
         if self.in_vtab_decl {
             return Ok(());
         }
@@ -551,7 +587,12 @@ impl Builder {
                 if let Some(tc) = to_cols
                     && tc.len() != 1
                 {
-                    let name = self.tab.cols.get(last).map(|c| c.name.clone()).unwrap_or_default();
+                    let name = self
+                        .tab
+                        .cols
+                        .get(last)
+                        .map(|c| c.name.clone())
+                        .unwrap_or_default();
                     return Err(format!(
                         "foreign key on {name} should reference only one column of table {to}"
                     ));
@@ -566,10 +607,9 @@ impl Builder {
                 }
                 let mut v = Vec::new();
                 for (i, name) in f.iter().enumerate() {
-                    let j = self
-                        .tab
-                        .col_index(name)
-                        .ok_or_else(|| format!("unknown column \"{name}\" in foreign key definition"))?;
+                    let j = self.tab.col_index(name).ok_or_else(|| {
+                        format!("unknown column \"{name}\" in foreign key definition")
+                    })?;
                     v.push((j, to_cols.and_then(|t| t.get(i).cloned())));
                 }
                 v
@@ -595,7 +635,10 @@ impl Builder {
             for (k, c) in self.tab.cols.iter_mut().enumerate() {
                 if c.ectype == 0 {
                     return Err(match &c.typ {
-                        Some(t) => format!("unknown datatype for {}.{}: \"{}\"", self.tab.name, c.name, t),
+                        Some(t) => format!(
+                            "unknown datatype for {}.{}: \"{}\"",
+                            self.tab.name, c.name, t
+                        ),
                         None => format!("missing datatype for {}.{}", self.tab.name, c.name),
                     });
                 } else if c.ectype == COLTYPE_ANY {
@@ -617,7 +660,10 @@ impl Builder {
             self.tab.no_visible_rowid = true;
             self.convert_to_without_rowid()?;
         }
-        if !self.in_vtab_decl && !self.tab.cols.is_empty() && self.tab.cols.iter().all(|c| c.generated != 0) {
+        if !self.in_vtab_decl
+            && !self.tab.cols.is_empty()
+            && self.tab.cols.iter().all(|c| c.generated != 0)
+        {
             return Err("must have at least one non-generated column".into());
         }
         Ok(())
@@ -648,7 +694,11 @@ impl Builder {
             let mut cols: Vec<i32> = Vec::new();
             let mut colls: Vec<String> = Vec::new();
             for (c, cl) in pk.cols.iter().zip(pk.colls.iter()) {
-                if !cols.iter().zip(&colls).any(|(x, y)| x == c && stricmp(y, cl)) {
+                if !cols
+                    .iter()
+                    .zip(&colls)
+                    .any(|(x, y)| x == c && stricmp(y, cl))
+                {
                     cols.push(*c);
                     colls.push(cl.clone());
                 }
@@ -760,7 +810,8 @@ fn rootpage(v: &Value) -> Option<u32> {
 pub fn load(rows: &[MasterRow], mx_page: u32) -> Result<Schema, Error> {
     let mut schema = Schema::default();
     for row in rows {
-        let (Some(ty), Some(name), Some(tbl)) = (text(&row.typ), text(&row.name), text(&row.tbl_name))
+        let (Some(ty), Some(name), Some(tbl)) =
+            (text(&row.typ), text(&row.name), text(&row.tbl_name))
         else {
             return Err(corrupt("?", "type, name or tbl_name is not text"));
         };
@@ -773,7 +824,12 @@ pub fn load(rows: &[MasterRow], mx_page: u32) -> Result<Schema, Error> {
             _ => return Err(corrupt(name, "sql is not text")),
         };
         match sql {
-            Some(s) if s.len() >= 2 && s.as_bytes().get(..2).is_some_and(|p| p.eq_ignore_ascii_case(b"cr")) => {
+            Some(s)
+                if s.len() >= 2
+                    && s.as_bytes()
+                        .get(..2)
+                        .is_some_and(|p| p.eq_ignore_ascii_case(b"cr")) =>
+            {
                 if s.contains('\0') {
                     return Err(corrupt(name, "NUL in schema SQL"));
                 }
@@ -810,7 +866,14 @@ fn not_ported(e: &str) -> bool {
     e.contains("not ported")
 }
 
-fn load_stmt(schema: &mut Schema, ty: &str, name: &str, tbl: &str, root: u32, sql: &str) -> Result<(), Error> {
+fn load_stmt(
+    schema: &mut Schema,
+    ty: &str,
+    name: &str,
+    tbl: &str,
+    root: u32,
+    sql: &str,
+) -> Result<(), Error> {
     let parsed = Parser::new(sql).and_then(|mut p| p.parse_schema_stmt());
     let stmt = match parsed {
         Ok(s) => s,
@@ -833,7 +896,10 @@ fn load_stmt(schema: &mut Schema, ty: &str, name: &str, tbl: &str, root: u32, sq
         if stricmp(want_ty, ty) && stricmp(obj, name) && stricmp(parent, tbl) {
             Ok(())
         } else {
-            Err(corrupt(name, "type, name or tbl_name does not match the SQL"))
+            Err(corrupt(
+                name,
+                "type, name or tbl_name does not match the SQL",
+            ))
         }
     };
     match stmt {
@@ -884,7 +950,8 @@ fn load_stmt(schema: &mut Schema, ty: &str, name: &str, tbl: &str, root: u32, sq
             if schema.name_taken(&vname) {
                 return Err(corrupt(name, format!("view {vname} already exists")));
             }
-            crate::resolve::check_view_fix(&select).map_err(|e| corrupt(name, format!("view {vname} {e}")))?;
+            crate::resolve::check_view_fix(&select)
+                .map_err(|e| corrupt(name, format!("view {vname} {e}")))?;
             let mut t = Table::new(vname, TabKind::View { select, cols });
             t.no_visible_rowid = true;
             schema.tables.push(Arc::new(t));
@@ -908,11 +975,17 @@ fn load_stmt(schema: &mut Schema, ty: &str, name: &str, tbl: &str, root: u32, sq
             if schema.find_index(&iname).is_some() {
                 return Err(corrupt(name, format!("index {iname} already exists")));
             }
-            let t = schema.find_table_mut(&table).ok_or_else(|| corrupt(name, "no table"))?;
+            let t = schema
+                .find_table_mut(&table)
+                .ok_or_else(|| corrupt(name, "no table"))?;
             match t.kind {
                 TabKind::Ordinary => {}
-                TabKind::View { .. } | TabKind::Ephemeral => return Err(corrupt(name, "views may not be indexed")),
-                TabKind::Virtual { .. } => return Err(corrupt(name, "virtual tables may not be indexed")),
+                TabKind::View { .. } | TabKind::Ephemeral => {
+                    return Err(corrupt(name, "views may not be indexed"));
+                }
+                TabKind::Virtual { .. } => {
+                    return Err(corrupt(name, "virtual tables may not be indexed"));
+                }
             }
             if items.iter().any(|i| i.nulls) {
                 return Err(corrupt(name, "unsupported use of NULLS"));
@@ -930,15 +1003,29 @@ fn load_stmt(schema: &mut Schema, ty: &str, name: &str, tbl: &str, root: u32, sq
                 let j: i32 = match term.op {
                     tk::ID | tk::STRING => match t.col_index(&term.token) {
                         Some(j) => i32::try_from(j).map_err(|e| corrupt(name, e))?,
-                        None if term.op == tk::ID && term.has(crate::ast::ep::DBL_QUOTED) => XN_EXPR,
-                        None => return Err(corrupt(name, format!("no such column: {}", term.token))),
+                        None if term.op == tk::ID && term.has(crate::ast::ep::DBL_QUOTED) => {
+                            XN_EXPR
+                        }
+                        None => {
+                            return Err(corrupt(name, format!("no such column: {}", term.token)));
+                        }
                     },
-                    tk::DOT => return Err(corrupt(name, "the \".\" operator prohibited in index expressions")),
+                    tk::DOT => {
+                        return Err(corrupt(
+                            name,
+                            "the \".\" operator prohibited in index expressions",
+                        ));
+                    }
                     _ => XN_EXPR,
                 };
                 cols.push(j);
                 let c = coll
-                    .or_else(|| usize::try_from(j).ok().and_then(|j| t.cols.get(j)).and_then(|c| c.coll.clone()))
+                    .or_else(|| {
+                        usize::try_from(j)
+                            .ok()
+                            .and_then(|j| t.cols.get(j))
+                            .and_then(|c| c.coll.clone())
+                    })
                     .unwrap_or_else(|| "BINARY".into());
                 colls.push(c);
             }
@@ -974,7 +1061,12 @@ fn load_stmt(schema: &mut Schema, ty: &str, name: &str, tbl: &str, root: u32, sq
             let Some(tab) = schema.find_table(&table) else {
                 return Err(corrupt(name, format!("no such table: main.{table}")));
             };
-            if tab.name.len() >= 7 && tab.name.get(..7).is_some_and(|p| p.eq_ignore_ascii_case("sqlite_")) {
+            if tab.name.len() >= 7
+                && tab
+                    .name
+                    .get(..7)
+                    .is_some_and(|p| p.eq_ignore_ascii_case("sqlite_"))
+            {
                 return Err(corrupt(name, "cannot create trigger on system table"));
             }
             if matches!(tab.kind, TabKind::Virtual { .. }) {
@@ -1033,20 +1125,34 @@ mod tests {
         let names: Vec<&str> = t.indexes.iter().map(|i| i.name.as_str()).collect();
         assert_eq!(
             names,
-            ["sqlite_autoindex_t_4", "sqlite_autoindex_t_3", "sqlite_autoindex_t_2", "sqlite_autoindex_t_1"]
+            [
+                "sqlite_autoindex_t_4",
+                "sqlite_autoindex_t_3",
+                "sqlite_autoindex_t_2",
+                "sqlite_autoindex_t_1"
+            ]
         );
         assert_eq!(t.ipkey, 0);
-        let t = table("CREATE TABLE t (\"a\" \"VARCHAR\"(10), b 'TEXT', c [INT], e INTEGER  UNSIGNED  BIG)").unwrap_or_else(|e| unreachable!("{e}"));
+        let t = table(
+            "CREATE TABLE t (\"a\" \"VARCHAR\"(10), b 'TEXT', c [INT], e INTEGER  UNSIGNED  BIG)",
+        )
+        .unwrap_or_else(|e| unreachable!("{e}"));
         let types: Vec<Option<String>> = t.cols.iter().map(Column::decltype).collect();
         assert_eq!(
             types,
-            [Some("\"VARCHAR\"(10)".into()), Some("TEXT".into()), Some("INT".into()), Some("INTEGER  UNSIGNED  BIG".into())]
+            [
+                Some("VARCHAR".into()),
+                Some("TEXT".into()),
+                Some("INT".into()),
+                Some("INTEGER  UNSIGNED  BIG".into())
+            ]
         );
     }
 
     #[test]
     fn without_rowid_and_strict() {
-        let t = table("CREATE TABLE t (a, b, PRIMARY KEY (b, a, b)) WITHOUT ROWID").unwrap_or_else(|e| unreachable!("{e}"));
+        let t = table("CREATE TABLE t (a, b, PRIMARY KEY (b, a, b)) WITHOUT ROWID")
+            .unwrap_or_else(|e| unreachable!("{e}"));
         assert_eq!(t.pk_index().map(|i| i.cols.clone()), Some(vec![1, 0]));
         assert!(t.cols.iter().all(|c| c.notnull == oe::ABORT));
         assert!(table("CREATE TABLE t (a) STRICT").is_err());

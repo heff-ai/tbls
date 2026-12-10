@@ -4,14 +4,14 @@ use std::collections::BTreeMap;
 use std::sync::{LazyLock, Mutex};
 
 use regex::Regex;
-use rusqlite::{Connection, OpenFlags};
 use schema_rs::{
     Column, Constraint, Driver, Error, Index, Relation, Result, Schema, TYPE_FK, Table, TableId,
     Trigger,
 };
 
-use crate::compat::check_build;
-use crate::goscan::{GoRows, Scan, query};
+use crate::goscan::{GoRows, Scan, catalog_error, query};
+use sqlite_catalog::Database;
+use std::path::PathBuf;
 
 /// Go's `\s` (RE2, ASCII only): `[\t\n\f\r ]`. Rust's `\s` is Unicode-aware and its ASCII
 /// variant adds `\v`, so the class is spelled out.
@@ -50,10 +50,12 @@ pub fn shadow_tables() -> Result<Vec<String>> {
         .map_err(|_| Error::Unsupported("shadow table list lock poisoned".into()))
 }
 
-/// Go `sqlite.Sqlite`.
-#[derive(Debug)]
+/// Go `sqlite.Sqlite`: an opened database (the file is read when it is analyzed).
+#[derive(Debug, Clone)]
 pub struct Sqlite {
-    db: Connection,
+    /// The database file; `None` for an in-memory or temporary database (`:memory:` or an
+    /// empty DSN), which is always empty when it is first analyzed.
+    path: Option<PathBuf>,
 }
 
 /// Go `fk`.
@@ -69,17 +71,13 @@ struct Fk {
 }
 
 impl Sqlite {
-    /// Go `New(db)`.
-    pub fn new(db: Connection) -> Self {
-        Sqlite { db }
-    }
-
     /// Open a database the way `sql.Open("sqlite3", dsn)` + `db.Ping()` does with
-    /// go-sqlite3: `sqlite3_open_v2(dsn, FULLMUTEX | READWRITE | CREATE | URI)` (a missing
-    /// file is created) and `PRAGMA busy_timeout = 5000;`.
+    /// go-sqlite3: `sqlite3_open_v2(dsn, FULLMUTEX | READWRITE | CREATE | URI)` creates a
+    /// missing file (0 bytes, mode 0644 before the umask), which then analyzes as an empty
+    /// schema. The file is never written otherwise.
     ///
-    /// `Unsupported`: a DSN with go-sqlite3 parameters (`?` after the first byte), and every
-    /// open error (go-sqlite3 appends the OS errno, which rusqlite does not expose).
+    /// `Unsupported`: a DSN with go-sqlite3 parameters (`?` after the first byte), a `file:`
+    /// URI, and every open error (go-sqlite3 appends the OS errno to its message).
     pub fn open(dsn: &str) -> Result<Self> {
         let dsn = strip_loc_auto(dsn);
         if dsn.find('?').is_some_and(|p| p >= 1) {
@@ -90,20 +88,44 @@ impl Sqlite {
         if dsn.contains('\0') {
             return Err(Error::Unsupported("NUL in a SQLite DSN".into()));
         }
-        let flags = OpenFlags::SQLITE_OPEN_FULL_MUTEX
-            | OpenFlags::SQLITE_OPEN_READ_WRITE
-            | OpenFlags::SQLITE_OPEN_CREATE
-            | OpenFlags::SQLITE_OPEN_URI;
-        let db = Connection::open_with_flags(dsn, flags)
-            .map_err(|e| Error::Unsupported(format!("open {dsn}: {e}")))?;
-        db.execute_batch("PRAGMA busy_timeout = 5000;")
-            .map_err(|e| Error::Unsupported(format!("open {dsn}: {e}")))?;
-        Ok(Sqlite { db })
+        if dsn.starts_with("file:") {
+            return Err(Error::Unsupported(format!(
+                "SQLite URI DSNs are not ported: {dsn}"
+            )));
+        }
+        if dsn.is_empty() || dsn == ":memory:" {
+            return Ok(Sqlite { path: None });
+        }
+        let path = PathBuf::from(dsn);
+        match std::fs::metadata(&path) {
+            Ok(m) if m.is_file() => {}
+            Ok(_) => {
+                return Err(Error::Unsupported(format!(
+                    "open {dsn}: not a regular file"
+                )));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let mut o = std::fs::OpenOptions::new();
+                o.read(true).write(true).create_new(true);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::OpenOptionsExt;
+                    o.mode(0o644);
+                }
+                o.open(&path)
+                    .map_err(|e| Error::Unsupported(format!("open {dsn}: {e}")))?;
+            }
+            Err(e) => return Err(Error::Unsupported(format!("open {dsn}: {e}"))),
+        }
+        Ok(Sqlite { path: Some(path) })
     }
 
-    /// The connection (Go `l.db`).
-    pub fn connection(&self) -> &Connection {
-        &self.db
+    /// Read the database's schema (a snapshot, like one connection's view of it).
+    fn load(&self) -> Result<Database> {
+        match &self.path {
+            Some(p) => Database::open(p).map_err(catalog_error),
+            None => Database::from_bytes(&[], None).map_err(catalog_error),
+        }
     }
 
     /// Go `Analyze`, with Go's process-wide shadow-table list (see [`shadow_tables`]).
@@ -121,13 +143,13 @@ impl Sqlite {
         s: &mut Schema,
         shadow_tables: &mut Vec<String>,
     ) -> Result<()> {
-        check_build(&self.db)?;
-        let d = self.info()?;
+        let db = self.load()?;
+        let d = info(&db)?;
         s.driver = Some(d);
 
         // tables
         let table_rows = query(
-            &self.db,
+            &db,
             "\nSELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');",
             &[],
         )?;
@@ -176,7 +198,7 @@ impl Sqlite {
 
             // columns
             let column_rows = query(
-                &self.db,
+                &db,
                 &format!("PRAGMA table_xinfo(`{}`)", ident(&table_name)?),
                 &[],
             )?;
@@ -210,7 +232,7 @@ impl Sqlite {
             // foreign keys
             let mut fk_map: BTreeMap<String, Fk> = BTreeMap::new();
             let foreign_key_rows = query(
-                &self.db,
+                &db,
                 &format!("PRAGMA foreign_key_list(`{}`)", ident(&table_name)?),
                 &[],
             )?;
@@ -245,7 +267,7 @@ impl Sqlite {
                 if f.foreign_column_names.is_empty() {
                     // A foreign key without parent columns refers to the primary key of the
                     // parent table.
-                    let parent_pk_columns = self.primary_key_columns(&f.foreign_table_name)?;
+                    let parent_pk_columns = primary_key_columns(&db, &f.foreign_table_name)?;
                     if parent_pk_columns.len() != f.column_names.len() {
                         return Err(Error::Go(format!(
                             "can not resolve the parent key of foreign key ({}) on {}: the primary key of {} has {} columns",
@@ -282,7 +304,7 @@ impl Sqlite {
             let mut has_pk_index = false;
             // indexes and constraints(UNIQUE, PRIMARY KEY)
             let index_rows = query(
-                &self.db,
+                &db,
                 &format!("PRAGMA index_list(`{}`)", ident(&table_name)?),
                 &[],
             )?;
@@ -299,7 +321,7 @@ impl Sqlite {
                 // Go `var cols []string`: nil until a column is appended.
                 let mut cols: Option<Vec<String>> = None;
                 let info_rows = query(
-                    &self.db,
+                    &db,
                     &format!("PRAGMA index_info(`{}`)", ident(&index_name)?),
                     &[],
                 )?;
@@ -316,7 +338,7 @@ impl Sqlite {
                 match index_created_by.as_str() {
                     "c" => {
                         let def_rows = query(
-                            &self.db,
+                            &db,
                             "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;\n",
                             &[&table_name, &index_name],
                         )?;
@@ -376,7 +398,7 @@ impl Sqlite {
 
             // triggers
             let trigger_rows = query(
-                &self.db,
+                &db,
                 "\nSELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;\n",
                 &[&table_name],
             )?;
@@ -470,37 +492,42 @@ impl Sqlite {
 
     /// Go `Info`.
     pub fn info(&self) -> Result<Driver> {
-        check_build(&self.db)?;
-        let rows = query(&self.db, "SELECT sqlite_version();", &[])?;
-        // `QueryRow(...).Scan`: no row is `sql.ErrNoRows` (cannot happen for this query).
-        let row = rows
-            .rows
-            .first()
-            .ok_or_else(|| Error::Go("sql: no rows in result set".into()))?;
-        let v = Scan::new(&rows, row, 1)?.string(0)?;
-        Ok(Driver {
-            name: "sqlite".to_string(),
-            database_version: v,
-            meta: None,
-        })
+        info(&self.load()?)
     }
+}
 
-    /// Go `primaryKeyColumns`: the primary key columns of the table in key order.
-    fn primary_key_columns(&self, table_name: &str) -> Result<Vec<String>> {
-        let rows: GoRows = query(
-            &self.db,
-            "SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;",
-            &[table_name],
-        )?;
-        let mut columns = Vec::new();
-        for row in &rows.rows {
-            columns.push(Scan::new(&rows, row, 1)?.string(0)?);
-        }
-        if let Some(e) = rows.err {
-            return Err(e);
-        }
-        Ok(columns)
+/// Go `Info` on a loaded database (`SELECT sqlite_version()` reads the schema first, so a
+/// file SQLite cannot read fails here as it does in Go).
+fn info(db: &Database) -> Result<Driver> {
+    let rows = query(db, "SELECT sqlite_version();", &[])?;
+    // `QueryRow(...).Scan`: no row is `sql.ErrNoRows` (cannot happen for this query).
+    let row = rows
+        .rows
+        .first()
+        .ok_or_else(|| Error::Go("sql: no rows in result set".into()))?;
+    let v = Scan::new(&rows, row, 1)?.string(0)?;
+    Ok(Driver {
+        name: "sqlite".to_string(),
+        database_version: v,
+        meta: None,
+    })
+}
+
+/// Go `primaryKeyColumns`: the primary key columns of the table in key order.
+fn primary_key_columns(db: &Database, table_name: &str) -> Result<Vec<String>> {
+    let rows: GoRows = query(
+        db,
+        "SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;",
+        &[table_name],
+    )?;
+    let mut columns = Vec::new();
+    for row in &rows.rows {
+        columns.push(Scan::new(&rows, row, 1)?.string(0)?);
     }
+    if let Some(e) = rows.err {
+        return Err(e);
+    }
+    Ok(columns)
 }
 
 /// A name spliced into ``PRAGMA ...(`name`)``. Go builds the SQL with `fmt.Sprintf` and lets

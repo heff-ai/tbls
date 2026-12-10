@@ -112,8 +112,9 @@ pub struct External {
     schema_file: Option<PathBuf>,
 }
 
-/// `os.CreateTemp("", "TBLS_SCHEMA")`: the file and its path, or Go's error text.
-fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), Result<String, String>> {
+/// `os.CreateTemp("", "TBLS_SCHEMA")`: the file and its path. Its error names a random file,
+/// so it is not reproduced (the caller declines before anything is printed).
+fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), String> {
     use std::hash::{BuildHasher, Hasher};
     #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
@@ -145,14 +146,12 @@ fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), Result<String, Str
             Ok(f) => return Ok((f, PathBuf::from(name))),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => {
-                return Err(match e.raw_os_error() {
-                    Some(n) => Ok(format!("createtemp {prefix}*: {}", errno_text(n))),
-                    None => Err(format!("createtemp: {e}")),
-                });
+                // Go reports the random name it tried (`open /dir/TBLS_SCHEMA123: ...`).
+                return Err(format!("os.CreateTemp: {e}"));
             }
         }
     }
-    Err(Ok(format!("createtemp {prefix}*: file exists")))
+    Err("os.CreateTemp: no free name".to_string())
 }
 
 impl External {
@@ -205,8 +204,7 @@ impl External {
             Ok(s) => {
                 let (mut f, path) = match create_temp(env) {
                     Ok(v) => v,
-                    Err(Ok(message)) => return Err(print_error(env, &message)),
-                    Err(Err(reason)) => return Err(Outcome::Decline(reason)),
+                    Err(reason) => return Err(Outcome::Decline(reason)),
                 };
                 if let Err(e) = f.write_all(&s.to_json_output(true)) {
                     let _ = std::fs::remove_file(&path);

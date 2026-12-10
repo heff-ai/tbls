@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Generate the output-xlsx-rs differential corpus.
+
+Writes inputs into the crate's tests/fixtures/inputs and the case list
+tests/fixtures/cases.jsonl. Run the Go probe with run.py afterwards.
+FIX can point elsewhere (a scratch corpus); BIG=1 adds every real schema x every config.
+"""
+import glob, hashlib, json, os, random, subprocess
+
+REPO = "/home/user/tbls"
+FIX = os.environ.get("FIX", REPO + "/rust/output-xlsx-rs/tests/fixtures")
+BIG = os.environ.get("BIG") == "1"
+YAMLFIX = REPO + "/rust/output-yaml-rs/tests/fixtures"
+for d in ("schemas", "configs", "templates"):
+    os.makedirs(FIX + "/inputs/" + d, exist_ok=True)
+
+cases = []
+schema_files = {}
+
+
+def add_schema(text, hint):
+    if isinstance(text, (dict, list)):
+        text = json.dumps(text, ensure_ascii=False)
+    if isinstance(text, str):
+        text = text.encode()
+    h = hashlib.sha1(text).hexdigest()[:12]
+    if h in schema_files:
+        return schema_files[h]
+    name = f"inputs/schemas/{hint}-{h}.json"
+    with open(FIX + "/" + name, "wb") as f:
+        f.write(text)
+    schema_files[h] = name
+    return name
+
+
+def add_config(text, name):
+    rel = f"inputs/configs/{name}"
+    with open(FIX + "/" + rel, "w") as f:
+        f.write(text)
+    return rel
+
+
+def case(cid, schema, config=None, dsn="", modify=False, table=""):
+    cases.append(dict(id=cid, schema=schema, config=config, dsn=dsn, modify=modify, table=table))
+
+
+# ---------------------------------------------------------------- real schemas
+real = []
+for p in sorted(glob.glob(REPO + "/sample/*/schema.json")):
+    real.append((p.split("/")[-2], open(p).read()))
+# The recorded CLI cases, as committed (the working tree may be mid re-record).
+_ls = subprocess.run(["git", "-C", REPO, "ls-tree", "--name-only", "HEAD", "rust/app-cases/"],
+                     capture_output=True, text=True, check=True).stdout.split()
+for p in sorted(x for x in _ls if x.endswith(".stdout")):
+    t = subprocess.run(["git", "-C", REPO, "show", "HEAD:" + p], capture_output=True,
+                       check=True).stdout.decode("utf-8", "replace")
+    if t.startswith("{"):
+        real.append(("case-" + os.path.basename(p)[:-7], t))
+for p in sorted(glob.glob(REPO + "/testdata/*.json")):
+    real.append(("testdata-" + os.path.basename(p)[:-5], open(p).read()))
+for p in sorted(glob.glob(REPO + "/rust/schema-rs/tests/fixtures/roundtrip/*.input.json")):
+    real.append(("rt-" + os.path.basename(p)[:-11], open(p, "rb").read()))
+for p in sorted(glob.glob(REPO + "/rust/config-rs/tests/fixtures/schemas/*.json")):
+    real.append(("cfgrs-" + os.path.basename(p)[:-5], open(p).read()))
+seen = set()
+hint_map = {}
+real_files = []
+for hint, t in real:
+    f = add_schema(t, hint[:40])
+    hint_map[hint] = f
+    if f in seen:
+        continue
+    seen.add(f)
+    first = ""
+    try:
+        j = json.loads(t.decode() if isinstance(t, bytes) else t)
+        if j.get("tables"):
+            first = j["tables"][-1].get("name", "")
+    except Exception:
+        pass
+    real_files.append(f)
+    case("real-" + hint, f, table=first)
+
+# ---------------------------------------------------------------- testdata configs
+configs = []
+for p in sorted(glob.glob(REPO + "/testdata/*.yml")):
+    configs.append(add_config(open(p).read(), os.path.basename(p)))
+combo = [hint_map[h] for h in ("testdata-test_schema", "case-out-postgres-json",
+                               "case-out-mysql-json", "case-out-sqlite-json",
+                               "case-out-mssql-json", "case-out-dynamodb-json")]
+for cf in configs:
+    for si, sf in enumerate(combo):
+        case(f"cfg-{os.path.basename(cf)}-{si}", sf, config=cf, modify=True)
+for cf in [c for c in configs if "dict" in c or "hide" in c] if not BIG else configs:
+    for f in real_files:
+        case(f"cfgall-{os.path.basename(cf)}-{os.path.basename(f)}", f, config=cf, modify=True)
+
+# ---------------------------------------------------------------- tricky strings
+yc = [json.loads(l) for l in open(YAMLFIX + "/cases.jsonl")]
+T = []
+for c in yc:
+    if c["id"].startswith("str-") and c["id"].endswith("-all") and c["value"] not in T:
+        T.append(c["value"])
+fuzz = [c["value"] for c in yc if c["id"].startswith("fuzz-") and c["id"].endswith("-all")]
+X = [  # sheet names and hyperlinks
+    "a" * 31, "a" * 32, "b" * 40, "é" * 31, "é" * 32, "日本語" * 11, "😀" * 32,
+    "Users", "USERS", "ＵＳＥＲＳ", "ｱｲｳ", "İd", "ΣΑΣ", "σας", "a'b'c", "''", "a\"b",
+    "[x]", "a:b/c\\d?e*f", "History", " lead", "trail ", "\u0001\u0002", "￾", "퟿",
+    "\U0001dfcd", "x\U0001dfcdy", "՘", "a\r\nb", "#'x'!A1", "=1+1", "HYPERLINK(\"a\")",
+]
+T += X
+for name in ["all", "table.name", "schema.name", "table.comment", "table.type", "column.name",
+             "column.type", "column.default", "column.comment", "column.extra_def",
+             "constraint.name", "constraint.def", "index.name", "index.def", "trigger.name",
+             "trigger.def", "column2.comment"]:
+    with open(FIX + f"/inputs/templates/{name}.json", "w") as f:
+        f.write(open(YAMLFIX + f"/inputs/templates/{name}.json").read())
+    for i, v in enumerate(T):
+        cases.append(dict(id=f"str-{i}-{name}", template=name, value=v, config=None, dsn="",
+                          modify=False, table=(v if name in ("all", "table.name") else "")))
+for i, v in enumerate(fuzz[:400]):
+    cases.append(dict(id=f"fuzz-{i}-all", template="all", value=v, config=None, dsn="",
+                      modify=False, table=""))
+
+
+# ---------------------------------------------------------------- xlsx synthetic schemas
+def col(name, typ="int", nullable=False, **kw):
+    d = dict(name=name, type=typ, nullable=nullable)
+    d.update(kw)
+    return d
+
+
+def table(name, cols=None, typ="table", comment="", **kw):
+    d = dict(name=name, type=typ, comment=comment, columns=cols if cols is not None else [col("id")])
+    d.update(kw)
+    return d
+
+
+def schema(name, tables, relations=None):
+    return dict(name=name, tables=tables, relations=relations or [])
+
+
+full = dict(constraints=[dict(name="pk", type="PRIMARY KEY", def_="x")],
+            indexes=[dict(name="i", def_="CREATE INDEX i")],
+            triggers=[dict(name="t", def_="CREATE TRIGGER t")])
+
+
+def fix_def(o):
+    if isinstance(o, dict):
+        return {("def" if k == "def_" else k): fix_def(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [fix_def(v) for v in o]
+    return o
+
+
+S = {}
+S["coll-case"] = schema("x", [
+    table("Users", [col("id"), col("name", "text", True, comment="c")], **full),
+    table("users", [col("a")], comment="second"),
+    table("USERS", [col("a"), col("b"), col("c"), col("d"), col("e"), col("f"), col("g"),
+                    col("h", extra_def="auto_increment")], typ="view",
+          constraints=[dict(name="c1", type="CHECK", def_="CHECK (a > 0)")])])
+S["coll-nfkc"] = schema("x", [table("ＵＳＥＲＳ"), table("users", [col("a"), col("b")], **full),
+                              table("ｱｲｳ"), table("アイウ", comment="kana")])
+S["coll-trunc"] = schema("x", [table("t" * 31 + "_one"), table("t" * 31 + "_two", [col("x")] * 3),
+                               table("t" * 31), table("t" * 30)])
+S["coll-schema"] = schema("x", [table("a"), table("TABLES OF X", [col("q"), col("r")], **full),
+                                table("b")])
+S["coll-schema2"] = schema("y", [table("Tables of y", [col("q")])])
+S["long-schema"] = schema("s" * 30, [table("tables", [col("q")], **full), table("other")])
+S["long-schema2"] = schema("s" * 21, [table("x")])
+S["long-schema3"] = schema("s" * 22, [table("x"), table("TABLES")])
+S["dotted"] = schema("x", [table("İd"), table("id", [col("z")]), table("i̇d")])
+S["sigma"] = schema("x", [table("ΣΑΣ"), table("σας"), table("σασ")])
+S["disagree"] = schema("x", [table("a\U0001dfcd"), table("b")])
+S["empty"] = schema("x", [])
+S["nocols"] = schema("x", [table("a", []), table("b", [], **full)])
+S["triggers-only"] = schema("x", [table("a", triggers=[dict(name="t1", def_="d1"), dict(name="t2", def_="d2")])])
+S["many-rows"] = schema("x", [table("big", [col(f"c{i}", comment=f"comment {i}") for i in range(230)],
+                                    indexes=[dict(name=f"i{i}", def_=f"CREATE INDEX i{i}") for i in range(50)])]
+                       + [table(f"t{i}") for i in range(130)])
+S["percents"] = schema("x", [table("p", [col("a", occurrences=5, percents=0.05),
+                                          col("b", occurrences=0, percents=12.25),
+                                          col("c", occurrences=2147483647, percents=99.95),
+                                          col("d", percents=33.333333), col("e", occurrences=-3),
+                                          col("f", percents=1e-7), col("g", percents=1e20),
+                                          col("h", percents=0.25), col("i", percents=-0.05)])])
+S["relations"] = schema("x", [
+    table("parent", [col("id"), col("id2")]),
+    table("child1", [col("id"), col("pid"), col("pid2")]),
+    table("child2", [col("id"), col("pid")]),
+    table("self", [col("id"), col("sid")]),
+], relations=[
+    dict(table="child1", columns=["pid"], parent_table="parent", parent_columns=["id"], cardinality="zero_or_more", parent_cardinality="exactly_one", **{"def": "FK1"}),
+    dict(table="child2", columns=["pid"], parent_table="parent", parent_columns=["id"], cardinality="zero_or_more", parent_cardinality="exactly_one", **{"def": "FK2"}),
+    dict(table="child1", columns=["pid2"], parent_table="parent", parent_columns=["id2"], cardinality="zero_or_more", parent_cardinality="exactly_one", **{"def": "FK3"}),
+    dict(table="child1", columns=["pid", "pid2"], parent_table="parent", parent_columns=["id", "id2"], cardinality="zero_or_more", parent_cardinality="exactly_one", **{"def": "FK4"}),
+    dict(table="self", columns=["sid"], parent_table="self", parent_columns=["id"], cardinality="zero_or_more", parent_cardinality="zero_or_one", **{"def": "FK5"}),
+])
+S["reopen-formula"] = schema("x", [table("a", [col(f"c{i}") for i in range(6)]),
+                                   table("Tables of x", [col("p"), col("q")], **full),
+                                   table("b")])
+S["reopen-thrice"] = schema("x", [table("a", [col(f"c{i}") for i in range(9)], **full),
+                                  table("A", [col("z")]), table("Ａ", [], comment="third",
+                                                                     indexes=[dict(name="ix", def_="d")])])
+S["default-null"] = schema("x", [table("d", [col("a", default=None), col("b", default=""),
+                                              col("c", default=" spaced "), col("d", nullable=True)])])
+synth_files = {}
+for k, v in S.items():
+    synth_files[k] = add_schema(fix_def(v), "xs-" + k)
+    case("xs-" + k, synth_files[k], table=(v["tables"][0]["name"] if v["tables"] else ""))
+
+# ---------------------------------------------------------------- dict / hide configs
+def q(s):
+    return json.dumps(s, ensure_ascii=False)
+
+dict_keys = ["Tables of", "Tables", "Name", "Columns", "Comment", "Type", "Default", "Nullable",
+             "Extra Definition", "Occurrences", "Percents", "Children", "Parents",
+             "Constraints", "Indexes", "Triggers", "Definition"]
+dict_vals = ["", "x", "Tabellen von", "テーブル一覧", "a" * 25, "a" * 21, "a" * 22, " lead",
+             "a\nb", "'q'", "\"dq\"", "Users", "Tables", "Ｔａｂｌｅｓ"]
+base = [synth_files["coll-case"], synth_files["relations"], synth_files["percents"],
+        synth_files["long-schema"], synth_files["long-schema3"], synth_files["reopen-formula"],
+        hint_map["case-out-postgres-json"]]
+n = 0
+for i, v in enumerate(dict_vals):
+    for j in range(3):
+        keys = dict_keys if j == 0 else (dict_keys[:2] if j == 1 else dict_keys[2:])
+        y = ["dict:"] + [f"  {q(k)}: {q(v + (k if j == 2 else ''))}" for k in keys]
+        if i % 2:
+            y.append("  \"Tables of x\": \"MAPPED\"")
+            y.append("  \"Tables of " + "s" * 22 + "\": \"short\"")
+        if j == 1:
+            y.append("format:\n  hideColumnsWithoutValues: true")
+        elif i % 3 == 0:
+            y.append("format:\n  hideColumnsWithoutValues: [Comment, Children, ExtraDef, Percents]")
+        cf = add_config("\n".join(y) + "\n", f"xdict{n}.yml")
+        n += 1
+        for b, sf in enumerate(base):
+            case(f"xdict-{n}-{b}", sf, config=cf, modify=True, table="users")
+
+with open(FIX + "/cases.jsonl", "w") as f:
+    for c in cases:
+        f.write(json.dumps(c, ensure_ascii=False) + "\n")
+print(len(cases), "cases,", len(schema_files), "schemas,", len(configs), "testdata configs")

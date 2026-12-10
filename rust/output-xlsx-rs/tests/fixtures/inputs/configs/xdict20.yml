@@ -1,0 +1,18 @@
+dict:
+  "Name": "aaaaaaaaaaaaaaaaaaaaaaName"
+  "Columns": "aaaaaaaaaaaaaaaaaaaaaaColumns"
+  "Comment": "aaaaaaaaaaaaaaaaaaaaaaComment"
+  "Type": "aaaaaaaaaaaaaaaaaaaaaaType"
+  "Default": "aaaaaaaaaaaaaaaaaaaaaaDefault"
+  "Nullable": "aaaaaaaaaaaaaaaaaaaaaaNullable"
+  "Extra Definition": "aaaaaaaaaaaaaaaaaaaaaaExtra Definition"
+  "Occurrences": "aaaaaaaaaaaaaaaaaaaaaaOccurrences"
+  "Percents": "aaaaaaaaaaaaaaaaaaaaaaPercents"
+  "Children": "aaaaaaaaaaaaaaaaaaaaaaChildren"
+  "Parents": "aaaaaaaaaaaaaaaaaaaaaaParents"
+  "Constraints": "aaaaaaaaaaaaaaaaaaaaaaConstraints"
+  "Indexes": "aaaaaaaaaaaaaaaaaaaaaaIndexes"
+  "Triggers": "aaaaaaaaaaaaaaaaaaaaaaTriggers"
+  "Definition": "aaaaaaaaaaaaaaaaaaaaaaDefinition"
+format:
+  hideColumnsWithoutValues: [Comment, Children, ExtraDef, Percents]

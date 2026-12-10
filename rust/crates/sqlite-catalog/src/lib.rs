@@ -114,13 +114,15 @@ pub mod sql {
     pub const PK_COLUMNS: &str = "SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;";
 }
 
-/// A snapshot of a database's schema, loaded once.
-#[derive(Debug, Clone)]
+/// A snapshot of a database's schema, loaded once; it answers statements like one SQLite
+/// connection (view columns computed by one statement are remembered for the next).
+#[derive(Debug)]
 pub struct Database {
     master: Vec<MasterRow>,
     schema: Schema,
     /// xConnect result of every virtual table (lower-case name).
     vtabs: HashMap<String, Result<Vec<Column>>>,
+    views: std::sync::Mutex<resolve::ViewCache>,
 }
 
 struct PagerRows<'a>(std::cell::RefCell<&'a mut Pager>);
@@ -133,7 +135,9 @@ impl vtab::RowReader for PagerRows<'_> {
         if table.without_rowid {
             // Records hold the PRIMARY KEY columns, then the other non-VIRTUAL columns.
             let Some(pk) = table.pk_index() else {
-                return Err(Error::Unsupported("WITHOUT ROWID table without PRIMARY KEY".into()));
+                return Err(Error::Unsupported(
+                    "WITHOUT ROWID table without PRIMARY KEY".into(),
+                ));
             };
             let mut order: Vec<usize> = Vec::new();
             for &c in &pk.cols {
@@ -189,7 +193,9 @@ impl Database {
                 return Ok(db);
             }
         }
-        Err(Error::Unsupported("the database changed while it was read".into()))
+        Err(Error::Unsupported(
+            "the database changed while it was read".into(),
+        ))
     }
 
     /// Load from in-memory images of the database file and its `-wal` file.
@@ -206,7 +212,10 @@ impl Database {
             let reader = PagerRows(std::cell::RefCell::new(pager));
             for t in &schema.tables {
                 if let TabKind::Virtual { module, args } = &t.kind {
-                    vtabs.insert(t.name.to_ascii_lowercase(), vtab::connect(&schema, t, module, args, &reader));
+                    vtabs.insert(
+                        t.name.to_ascii_lowercase(),
+                        vtab::connect(&schema, t, module, args, &reader),
+                    );
                 }
             }
         }
@@ -214,6 +223,7 @@ impl Database {
             master,
             schema,
             vtabs,
+            views: std::sync::Mutex::new(resolve::ViewCache::default()),
         })
     }
 
@@ -224,7 +234,10 @@ impl Database {
 
     /// `SELECT sqlite_version();`
     pub fn sqlite_version(&self) -> Rows {
-        Rows::new(&["sqlite_version()"], vec![vec![Value::Text(SQLITE_VERSION.into())]])
+        Rows::new(
+            &["sqlite_version()"],
+            vec![vec![Value::Text(SQLITE_VERSION.into())]],
+        )
     }
 
     /// `SELECT name, type, sql FROM sqlite_master WHERE name != 'sqlite_sequence' AND (type =
@@ -263,7 +276,9 @@ impl Database {
         let rows = self
             .master
             .iter()
-            .filter(|m| m.typ == Value::Text("trigger".into()) && m.tbl_name == Value::Text(tbl_name.into()))
+            .filter(|m| {
+                m.typ == Value::Text("trigger".into()) && m.tbl_name == Value::Text(tbl_name.into())
+            })
             .map(|m| vec![m.name.clone(), m.sql.clone()])
             .collect();
         Rows::new(&["name", "sql"], rows)
@@ -276,11 +291,17 @@ impl Database {
             return Lookup::Table(t.clone());
         }
         let l = name.to_ascii_lowercase();
-        if matches!(l.as_str(), "sqlite_master" | "sqlite_schema" | "sqlite_temp_master" | "sqlite_temp_schema") {
+        if matches!(
+            l.as_str(),
+            "sqlite_master" | "sqlite_schema" | "sqlite_temp_master" | "sqlite_temp_schema"
+        ) {
             return Lookup::Table(std::sync::Arc::new(schema::schema_table()));
         }
         if l.starts_with("pragma_")
-            || matches!(l.as_str(), "json_each" | "json_tree" | "jsonb_each" | "jsonb_tree" | "fts3tokenize")
+            || matches!(
+                l.as_str(),
+                "json_each" | "json_tree" | "jsonb_each" | "jsonb_tree" | "fts3tokenize"
+            )
         {
             return Lookup::Eponymous;
         }
@@ -295,14 +316,25 @@ impl Database {
                 let pk = t.pk_index();
                 let mut out = Vec::new();
                 for (i, c) in t.cols.iter().enumerate() {
-                    let hidden = if c.generated != 0 { i64::from(c.generated) } else { i64::from(c.hidden) };
+                    let hidden = if c.generated != 0 {
+                        i64::from(c.generated)
+                    } else {
+                        i64::from(c.hidden)
+                    };
                     let k = if !c.primkey {
                         0
                     } else if let Some(pk) = pk {
-                        let pos = pk.cols.iter().position(|&x| usize::try_from(x).ok() == Some(i));
+                        let pos = pk
+                            .cols
+                            .iter()
+                            .position(|&x| usize::try_from(x).ok() == Some(i));
                         match pos {
                             Some(p) => i64::try_from(p + 1).unwrap_or(0),
-                            None => return Err(Error::Unsupported("PRIMARY KEY column outside the key".into())),
+                            None => {
+                                return Err(Error::Unsupported(
+                                    "PRIMARY KEY column outside the key".into(),
+                                ));
+                            }
                         }
                     } else {
                         1
@@ -320,7 +352,9 @@ impl Database {
                     .vtabs
                     .get(&t.name.to_ascii_lowercase())
                     .cloned()
-                    .unwrap_or_else(|| Err(Error::Unsupported("virtual table not connected".into())))?;
+                    .unwrap_or_else(|| {
+                        Err(Error::Unsupported("virtual table not connected".into()))
+                    })?;
                 Ok(cols
                     .into_iter()
                     .map(|c| {
@@ -330,10 +364,19 @@ impl Database {
                     .collect())
             }
             TabKind::View { .. } | TabKind::Ephemeral => {
-                if let Some((_, why)) = self.schema.opaque_views.iter().find(|(n, _)| stricmp(n, &t.name)) {
+                if let Some((_, why)) = self
+                    .schema
+                    .opaque_views
+                    .iter()
+                    .find(|(n, _)| stricmp(n, &t.name))
+                {
                     return Err(Error::Unsupported(format!("view {}: {why}", t.name)));
                 }
-                let cols = resolve::view_columns(&self.schema, &self.vtabs, t)?;
+                let mut cache = self
+                    .views
+                    .lock()
+                    .map_err(|_| Error::Unsupported("view cache lock poisoned".into()))?;
+                let cols = resolve::view_columns(&self.schema, &self.vtabs, &mut cache, t)?;
                 Ok(cols
                     .into_iter()
                     .map(|(name, decl)| {
@@ -357,7 +400,9 @@ impl Database {
         let t = match self.locate(name) {
             Lookup::Table(t) => t,
             Lookup::Eponymous => {
-                return Err(Error::Unsupported(format!("eponymous virtual table {name}")));
+                return Err(Error::Unsupported(format!(
+                    "eponymous virtual table {name}"
+                )));
             }
             Lookup::None => return Ok(Rows::new(&cols, Vec::new())),
         };
@@ -412,22 +457,40 @@ impl Database {
         let mut pks: Vec<i64> = keyed.iter().map(|(k, _)| *k).collect();
         pks.sort_unstable();
         if pks.windows(2).any(|w| w.first() == w.get(1)) {
-            return Err(Error::Unsupported("PRIMARY KEY positions tie (sorter order)".into()));
+            return Err(Error::Unsupported(
+                "PRIMARY KEY positions tie (sorter order)".into(),
+            ));
         }
         keyed.sort_by_key(|(k, _)| *k);
-        Ok(Rows::new(&["name"], keyed.into_iter().map(|(_, n)| vec![n]).collect()))
+        Ok(Rows::new(
+            &["name"],
+            keyed.into_iter().map(|(_, n)| vec![n]).collect(),
+        ))
     }
 
     /// ``PRAGMA foreign_key_list(`T`)``.
     pub fn foreign_key_list(&self, table: &str) -> Result<Rows> {
-        let cols = ["id", "seq", "table", "from", "to", "on_update", "on_delete", "match"];
+        let cols = [
+            "id",
+            "seq",
+            "table",
+            "from",
+            "to",
+            "on_update",
+            "on_delete",
+            "match",
+        ];
         let mut rows = Vec::new();
         if let Some(t) = self.schema.find_table(table)
             && matches!(t.kind, TabKind::Ordinary)
         {
             for (id, fk) in t.fks.iter().enumerate() {
                 for (seq, (from, to)) in fk.cols.iter().enumerate() {
-                    let from = t.cols.get(*from).map(|c| c.name.clone()).unwrap_or_default();
+                    let from = t
+                        .cols
+                        .get(*from)
+                        .map(|c| c.name.clone())
+                        .unwrap_or_default();
                     rows.push(vec![
                         Value::Integer(i64::try_from(id).unwrap_or(0)),
                         Value::Integer(i64::try_from(seq).unwrap_or(0)),
@@ -473,7 +536,9 @@ impl Database {
         let found = match self.schema.find_index(index) {
             Some((t, ix)) => Some((t.clone(), ix.clone())),
             None => match self.locate(index) {
-                Lookup::Table(t) if t.without_rowid => t.pk_index().cloned().map(|ix| (t.clone(), ix)),
+                Lookup::Table(t) if t.without_rowid => {
+                    t.pk_index().cloned().map(|ix| (t.clone(), ix))
+                }
                 _ => None,
             },
         };
@@ -485,7 +550,11 @@ impl Database {
                     .and_then(|c| t.cols.get(c))
                     .map(|c| Value::Text(c.name.clone()))
                     .unwrap_or(Value::Null);
-                rows.push(vec![Value::Integer(i64::try_from(k).unwrap_or(0)), Value::Integer(i64::from(c)), name]);
+                rows.push(vec![
+                    Value::Integer(i64::try_from(k).unwrap_or(0)),
+                    Value::Integer(i64::from(c)),
+                    name,
+                ]);
             }
             let _ = IDX_PK;
         }
@@ -553,10 +622,19 @@ fn parse_pragma(sql: &str) -> Option<(String, String)> {
     let kind = |i: usize| toks.get(i).map(|t| t.t);
     let is_nm = |t: Option<u8>| {
         t.is_some_and(|t| {
-            t == tk::ID || t == tk::STRING || t == tk::INDEXED || t == tk::JOIN_KW || token::falls_back_to_id(t)
+            t == tk::ID
+                || t == tk::STRING
+                || t == tk::INDEXED
+                || t == tk::JOIN_KW
+                || token::falls_back_to_id(t)
         })
     };
-    if kind(0) != Some(tk::PRAGMA) || !is_nm(kind(1)) || kind(2) != Some(tk::LP) || !is_nm(kind(3)) || kind(4) != Some(tk::RP) {
+    if kind(0) != Some(tk::PRAGMA)
+        || !is_nm(kind(1))
+        || kind(2) != Some(tk::LP)
+        || !is_nm(kind(3))
+        || kind(4) != Some(tk::RP)
+    {
         return None;
     }
     match toks.len() {

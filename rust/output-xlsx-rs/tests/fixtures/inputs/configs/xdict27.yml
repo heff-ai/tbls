@@ -1,0 +1,22 @@
+dict:
+  "Tables of": "'q'"
+  "Tables": "'q'"
+  "Name": "'q'"
+  "Columns": "'q'"
+  "Comment": "'q'"
+  "Type": "'q'"
+  "Default": "'q'"
+  "Nullable": "'q'"
+  "Extra Definition": "'q'"
+  "Occurrences": "'q'"
+  "Percents": "'q'"
+  "Children": "'q'"
+  "Parents": "'q'"
+  "Constraints": "'q'"
+  "Indexes": "'q'"
+  "Triggers": "'q'"
+  "Definition": "'q'"
+  "Tables of x": "MAPPED"
+  "Tables of ssssssssssssssssssssss": "short"
+format:
+  hideColumnsWithoutValues: [Comment, Children, ExtraDef, Percents]

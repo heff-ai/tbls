@@ -52,12 +52,12 @@ State: `open`, `claimed by <session> <date>`, `done` (gate + replay results).
 | 2 | `scripts/jsonschema/main.go` | out of scope | ADR-001 |
 | 3 | `drivers/mysql/` (+ `drivers/mariadb/`) | done: own pure-Rust protocol client, 0 mismatches vs Go on 5.6, 8, MariaDB 10.5; wired | |
 | 3 | `output/config/`, `output/dot/`, `output/mermaid/`, `output/plantuml/` | done: `output-yaml-rs` (config), `output-rs`; wired | 0 mismatches vs Go |
-| 3 | `output/xlsx/` | open | |
+| 3 | `output/xlsx/` | done: `rust/output-xlsx-rs` (contents equal to Go, ADR-015); wired | |
 | 4 | `output/md/` | done: `rust/output-md-rs` (incl. diff, go-difflib, go-runewidth); wired | 0 mismatches vs Go |
 | 4 | `output/gviz/` | in progress: `output-gviz-rs` on graphviz-pure (ADR-009, ADR-012) | |
-| 4 | `drivers/mariadb/`, `coverage/` | open (mariadb with the mysql driver work) | |
+| 4 | `coverage/` | done: `rust/coverage-rs` (0 mismatches vs Go); wired | |
 | 5 | `datasource/` | done: `rust/datasource-rs` (0 mismatches vs Go over 6,536 DSNs; dburlscheme folded in), used by wired `out`/`ls` | non-SQLite drivers return their connection parameters; commands decline them |
-| 6 | `cmd/` | in progress: `rust/cmd-rs` wired `version`, `out` (json, SQLite and `json://`), `ls` (SQLite and `json://`); replay 545/545, fallback 63.3% | other formats and sources decline |
+| 6 | `cmd/` | done: `rust/cmd-rs` (commands) + `rust/cobra-rs` (cobra/pflag surface, 740 command lines vs Go, 0 mismatches); replay 545/545, fallback 0.9% | |
 | 7 | `main.go` | open | |
 
 A CLI front door only stops falling back when a whole command is answered in Rust, so the

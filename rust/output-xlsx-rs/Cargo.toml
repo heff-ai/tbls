@@ -27,3 +27,7 @@ all = { level = "warn", priority = -1 }
 unsafe_code = "forbid"
 unused_lifetimes = "warn"
 trivial_numeric_casts = "warn"
+
+# The differential test deflates and inflates thousands of workbooks.
+[profile.dev.package.miniz_oxide]
+opt-level = 3

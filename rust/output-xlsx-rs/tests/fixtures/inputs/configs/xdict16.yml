@@ -1,0 +1,7 @@
+dict:
+  "Tables of": "aaaaaaaaaaaaaaaaaaaaa"
+  "Tables": "aaaaaaaaaaaaaaaaaaaaa"
+  "Tables of x": "MAPPED"
+  "Tables of ssssssssssssssssssssss": "short"
+format:
+  hideColumnsWithoutValues: true

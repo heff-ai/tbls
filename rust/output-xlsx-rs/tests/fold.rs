@@ -22,7 +22,9 @@ fn sheet_name_key_matches_go() {
         } else {
             Some(
                 k.split(' ')
-                    .map(|h| char::from_u32(u32::from_str_radix(h, 16).expect("hex")).expect("char"))
+                    .map(|h| {
+                        char::from_u32(u32::from_str_radix(h, 16).expect("hex")).expect("char")
+                    })
                     .collect::<String>(),
             )
         };
@@ -30,7 +32,9 @@ fn sheet_name_key_matches_go() {
     }
     let mut differ = Vec::new();
     for cp in 0..=0x10FFFFu32 {
-        let Some(c) = char::from_u32(cp) else { continue };
+        let Some(c) = char::from_u32(cp) else {
+            continue;
+        };
         let s = c.to_string();
         let rust_key = fold::key(&s);
         let rust_ccc = unicode_normalization::char::canonical_combining_class(c);
@@ -48,9 +52,16 @@ fn sheet_name_key_matches_go() {
         .map(|cp| format!("{cp:04X}"))
         .collect();
     eprintln!("{} scalar values differ from Go", differ.len());
-    assert!(unlisted.is_empty(), "not in DISAGREE: {}", unlisted.join(" "));
+    assert!(
+        unlisted.is_empty(),
+        "not in DISAGREE: {}",
+        unlisted.join(" ")
+    );
     // The list must not grow stale either: every listed range holds a disagreement.
     for &(lo, hi) in fold::DISAGREE {
-        assert!(differ.iter().any(|&cp| (lo..=hi).contains(&cp)), "{lo:04X}..{hi:04X} agrees");
+        assert!(
+            differ.iter().any(|&cp| (lo..=hi).contains(&cp)),
+            "{lo:04X}..{hi:04X} agrees"
+        );
     }
 }

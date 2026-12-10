@@ -7,12 +7,12 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
 
 - Recording: 545 CLI cases in [app-cases/](app-cases/) (inputs from
   [app-inputs/gen.py](app-inputs/gen.py)); the original replays 545/545.
-- Front door: [app/](app/), replay 545/545, fallback rate 7.5%.
-- Functional progress (`python3 rust/scripts/progress.py`, 2026-12-10), all 545 cases: 194
-  rust-success (35.6%), 310 rust-error (56.9%, mostly generated trap inputs), 41 fallback (7.5%).
-  The 223 cases from the DB matrix inputs: 187 rust-success, 20 rust-error, 16 fallback
-  (completion, coverage, xlsx, root usage/unknown command, cobra flag errors; all in progress).
-  Report this split, not only the fallback rate.
+- Front door: [app/](app/), replay 545/545, fallback rate 0.9%. Every command line goes through `cobra-rs` (routing, usage, help, flag errors, completion, version, external `tbls-<name>` subcommands) and `cmd-rs`; no bridge crate is linked into `rust/app`.
+- Functional progress (`python3 rust/scripts/progress.py`, 2026-12-10), all 545 cases: 210
+  rust-success (38.5%), 330 rust-error (60.6%, mostly generated trap inputs), 5 fallback (0.9%).
+  The 223 cases from the DB matrix inputs: 200 rust-success, 23 rust-error, 0 fallback. The 5
+  fallbacks are README examples/traps aimed at hosts that do not exist (DNS failure and refused
+  connection texts the drivers decline). Report this split, not only the fallback rate.
 - Wired via `cmd-rs`: `version`; `out` (json, yaml, config, md, dot, plantuml, mermaid), `ls`,
   `lint`, `diff`, and `doc` without ER images, for SQLite and `json://` sources. `coverage` only
   answers `--when` (via `cmdutil-rs`). Other sources (drivers in progress), ER images (gviz in

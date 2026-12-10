@@ -35,7 +35,7 @@ pub fn col_string(num: usize) -> String {
 }
 
 /// The fields of excl's `Style` that tbls can make non-zero.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 struct Style {
     font_id: usize,
     border_id: usize,
@@ -113,6 +113,8 @@ struct Styles {
     thin_borders: usize,
     /// `cellXfs` after the initial `<xf/>` (index 0, all zero).
     xfs: Vec<Style>,
+    /// The first index of each style in `xfs` (excl scans the list; same answer).
+    first: std::collections::HashMap<Style, usize>,
 }
 
 impl Styles {
@@ -129,10 +131,11 @@ impl Styles {
         if s == Style::default() {
             return 0;
         }
-        if let Some(i) = self.xfs.iter().position(|x| *x == s) {
-            return i + 1;
+        if let Some(&i) = self.first.get(&s) {
+            return i;
         }
         self.xfs.push(s);
+        self.first.insert(s, self.xfs.len());
         self.xfs.len()
     }
 
@@ -176,7 +179,8 @@ const WORKSHEET_OPEN: &str = "<worksheet xmlns=\"http://schemas.openxmlformats.o
 const WORKBOOK_OPEN: &str = "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x15\" xmlns:x15=\"http://schemas.microsoft.com/office/spreadsheetml/2010/11/main\">";
 const ROOT_RELS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>";
 const THEME1: &str = include_str!("theme1.xml");
-const WORKSHEET_TYPE: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
+const WORKSHEET_TYPE: &str =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
 const REL_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
 
 /// A cell reference returned by the setters, for the chained `SetFont`/`SetBorder`.
@@ -234,7 +238,8 @@ impl Workbook {
         // getSheetMaxIndex: sheets are only ever added, as sheet1.xml, sheet2.xml, ...
         let file = format!("sheet{}.xml", self.sheets.len() + 1);
         let id = self.ids.next();
-        self.rels.push((id, "worksheet", format!("worksheets/{file}")));
+        self.rels
+            .push((id, "worksheet", format!("worksheets/{file}")));
         self.sheets.push(Sheet {
             name: name.to_string(),
             key,

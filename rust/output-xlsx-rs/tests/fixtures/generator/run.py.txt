@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Run the Go probe over FIX/cases.jsonl; write FIX/expected.jsonl.
+
+Each Go workbook is read at the zip-record level: the record fields other than sizes and
+offsets make a "shape" string, each part is canonicalised (relationship ids, which Go makes
+from the clock and a random number, are numbered in order of first appearance in
+xl/_rels/workbook.xml.rels) and listed as "name<TAB>FNV-1a 64-length<TAB>CRC-32 or -" (the
+CRC-32 only for parts that hold no relationship id); a workbook is stored as the FNV of
+its shape string and of that listing (the listing itself for real-* and xs-* cases). The leaked tbls.xlsx* copies in TMPDIR are counted.
+"""
+import hashlib, json, os, re, shutil, struct, subprocess, sys, zlib
+
+P = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FIX = os.environ.get("FIX", "/home/user/tbls/rust/output-xlsx-rs/tests/fixtures")
+WORK = P + "/work-run-" + hashlib.sha1(FIX.encode()).hexdigest()[:8]
+TMP = WORK + "/tmp"
+shutil.rmtree(WORK, ignore_errors=True)
+os.makedirs(TMP)
+RID = re.compile(rb"rId[0-9]{15}[0-9a-z]{1,13}")
+
+
+def fnv(b):
+    h = 0xcbf29ce484222325
+    for x in b:
+        h ^= x
+        h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    return f"{h:016x}-{len(b)}"
+
+
+def read_zip(data):
+    """(shape string, [(name, bytes, crc)]) from the raw records."""
+    eocd = data.rindex(b"PK\x05\x06")
+    (sig, d1, d2, n1, n2, cdsize, cdoff, clen) = struct.unpack_from("<IHHHHIIH", data, eocd)
+    shape = [f"eocd|{d1}|{d2}|{n1}|{n2}|{clen}|{eocd + 22 == len(data)}|{cdoff + cdsize == eocd}"]
+    parts = []
+    off = cdoff
+    for _ in range(n1):
+        (sig, made, need, flags, meth, tm, dt, crc, cs, us, nl, el, cl, disk, ia, ea, lo) = \
+            struct.unpack_from("<IHHHHHHIIIHHHHHII", data, off)
+        assert sig == 0x02014b50
+        name = data[off + 46: off + 46 + nl].decode()
+        off += 46 + nl + el + cl
+        (lsig, lneed, lflags, lmeth, ltm, ldt, lcrc, lcs, lus, lnl, lel) = \
+            struct.unpack_from("<IHHHHHIIIHH", data, lo)
+        assert lsig == 0x04034b50
+        start = lo + 30 + lnl + lel
+        raw = data[start:start + cs]
+        body = zlib.decompress(raw, -15)
+        assert len(body) == us and zlib.crc32(body) == crc
+        dd = struct.unpack_from("<IIII", data, start + cs)
+        shape.append(f"{name}|{made}|{need}|{flags}|{meth}|{tm}|{dt}|{el}|{cl}|{disk}|{ia}|{ea}"
+                     f"|L{lneed}|{lflags}|{lmeth}|{ltm}|{ldt}|{lcrc}|{lcs}|{lus}|{lel}"
+                     f"|D{dd[0] == 0x08074b50}|{dd[1] == crc}|{dd[2] == cs}|{dd[3] == us}")
+        parts.append((name, body, crc))
+    return "\n".join(shape) + "\n", parts
+
+
+def canon(parts):
+    rels = dict((n, b) for n, b, _ in parts).get("xl/_rels/workbook.xml.rels", b"")
+    ids = {}
+    for m in RID.finditer(rels):
+        ids.setdefault(m.group(0), b"rId@%d" % len(ids))
+    out = []
+    for n, b, crc in parts:
+        c = RID.sub(lambda m: ids.get(m.group(0), b"rId@UNKNOWN"), b)
+        out.append([n, fnv(c), crc if c == b else None])
+    return out
+
+
+def listing(parts):
+    return "".join(f"{n}\t{h}\t{'-' if c is None else c}\n" for n, h, c in parts)
+
+
+def entry(path, err, detail):
+    if err is not None:
+        return {"e": err}
+    shape, parts = read_zip(open(path, "rb").read())
+    parts = canon(parts)
+    e = {"shape": fnv(shape.encode()), "digest": fnv(listing(parts).encode())}
+    if detail:
+        e["parts"] = parts
+    return e
+
+
+cases = [json.loads(l) for l in open(FIX + "/cases.jsonl")]
+templates = {}
+inp = []
+for i, c in enumerate(cases):
+    if "template" in c:
+        t = c["template"]
+        if t not in templates:
+            templates[t] = open(FIX + f"/inputs/templates/{t}.json").read()
+        text = templates[t].replace('"@@V@@"', json.dumps(c["value"], ensure_ascii=False))
+        path = f"{WORK}/s{i}.json"
+        with open(path, "w") as f:
+            f.write(text)
+    else:
+        path = FIX + "/" + c["schema"]
+    inp.append(json.dumps(dict(id=c["id"], schema=path,
+                               config=(FIX + "/" + c["config"]) if c.get("config") else "",
+                               use_config=bool(c.get("config")), dsn=c["dsn"],
+                               modify=c["modify"], table=c.get("table", ""),
+                               out=f"{WORK}/o{i}"), ensure_ascii=False))
+res = subprocess.run([P + "/probe/probe"], input=("\n".join(inp) + "\n").encode(),
+                     capture_output=True, env={"PATH": "/usr/bin:/bin", "TMPDIR": TMP}, cwd=WORK)
+if res.returncode != 0:
+    sys.stderr.write(res.stderr.decode()[-3000:])
+    sys.exit(1)
+outs = [json.loads(l) for l in res.stdout.split(b"\n") if l]
+assert len(outs) == len(cases)
+exp = []
+shapes = {}
+written = 0
+for i, (c, o) in enumerate(zip(cases, outs)):
+    assert c["id"] == o["id"]
+    e = {"id": c["id"]}
+    skip = [k for k in ("load_err", "schema_err", "modify_err") if k in o]
+    if skip:
+        e["skip"] = o[skip[0]]
+        exp.append(e)
+        continue
+    if "panic" in o:
+        e["panic"] = o["panic"]
+        exp.append(e)
+        continue
+    detail = c["id"].startswith(("real-", "xs-"))
+    e["schema"] = entry(f"{WORK}/o{i}.xlsx", o.get("schema_xlsx_err"), detail)
+    written += "e" not in e["schema"]
+    if o.get("table_found"):
+        e["table"] = entry(f"{WORK}/o{i}.table.xlsx", o.get("table_xlsx_err"), detail)
+        written += "e" not in e["table"]
+    for k in ("schema", "table"):
+        if k in e and "shape" in e[k]:
+            shapes[e[k]["shape"]] = shapes.get(e[k]["shape"], 0) + 1
+    exp.append(e)
+with open(FIX + "/expected.jsonl", "w") as f:
+    for e in exp:
+        f.write(json.dumps(e, ensure_ascii=False) + "\n")
+leaks = [n for n in os.listdir(TMP) if n.startswith("tbls.xlsx")]
+others = [n for n in os.listdir(TMP) if not n.startswith("tbls.xlsx")]
+print(len(exp), "cases;", sum(1 for e in exp if "skip" in e), "skipped;", written,
+      "workbooks;", len(leaks), "tbls.xlsx* copies left in TMPDIR;", len(others), "other entries")
+print(len(shapes), "distinct shape strings")

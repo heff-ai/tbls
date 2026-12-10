@@ -1,0 +1,20 @@
+dict:
+  "Name": "テーブル一覧Name"
+  "Columns": "テーブル一覧Columns"
+  "Comment": "テーブル一覧Comment"
+  "Type": "テーブル一覧Type"
+  "Default": "テーブル一覧Default"
+  "Nullable": "テーブル一覧Nullable"
+  "Extra Definition": "テーブル一覧Extra Definition"
+  "Occurrences": "テーブル一覧Occurrences"
+  "Percents": "テーブル一覧Percents"
+  "Children": "テーブル一覧Children"
+  "Parents": "テーブル一覧Parents"
+  "Constraints": "テーブル一覧Constraints"
+  "Indexes": "テーブル一覧Indexes"
+  "Triggers": "テーブル一覧Triggers"
+  "Definition": "テーブル一覧Definition"
+  "Tables of x": "MAPPED"
+  "Tables of ssssssssssssssssssssss": "short"
+format:
+  hideColumnsWithoutValues: [Comment, Children, ExtraDef, Percents]

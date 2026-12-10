@@ -142,7 +142,10 @@ pub fn get_int32(z: &str) -> Option<i32> {
         let mut u: u32 = 0;
         let mut n = 0;
         while n < 8 && b.get(k + n).is_some_and(u8::is_ascii_hexdigit) {
-            let d = b.get(k + n).map(|c| (*c as char).to_digit(16).unwrap_or(0)).unwrap_or(0);
+            let d = b
+                .get(k + n)
+                .map(|c| (*c as char).to_digit(16).unwrap_or(0))
+                .unwrap_or(0);
             u = u.wrapping_mul(16).wrapping_add(d);
             n += 1;
         }
@@ -661,11 +664,8 @@ impl<'a> Parser<'a> {
     }
 
     fn defer_subclause(&mut self) -> PResult<()> {
-        if self.eat(tk::NOT) {
-            self.expect(tk::DEFERRABLE)?;
-        } else {
-            self.expect(tk::DEFERRABLE)?;
-        }
+        self.eat(tk::NOT);
+        self.expect(tk::DEFERRABLE)?;
         if self.eat(tk::INITIALLY) && !self.eat(tk::DEFERRED) {
             self.expect(tk::IMMEDIATE)?;
         }
@@ -1027,7 +1027,9 @@ impl<'a> Parser<'a> {
                 }
                 self.expect(tk::INTO)?;
                 self.trigger_target()?;
-                if self.peek() == tk::LP && !matches!(self.peek_at(1), tk::SELECT | tk::WITH | tk::VALUES) {
+                if self.peek() == tk::LP
+                    && !matches!(self.peek_at(1), tk::SELECT | tk::WITH | tk::VALUES)
+                {
                     self.expect(tk::LP)?;
                     self.idlist()?;
                     self.expect(tk::RP)?;
@@ -1138,14 +1140,20 @@ impl<'a> Parser<'a> {
                 _ => break,
             };
             if sel.order_by.is_some() || sel.limit.is_some() {
-                let what = if sel.order_by.is_some() { "ORDER BY" } else { "LIMIT" };
+                let what = if sel.order_by.is_some() {
+                    "ORDER BY"
+                } else {
+                    "LIMIT"
+                };
                 let opname = match op {
                     tk::ALL => "UNION ALL",
                     tk::UNION => "UNION",
                     tk::EXCEPT => "EXCEPT",
                     _ => "INTERSECT",
                 };
-                return Err(format!("{what} clause should come after {opname} not before"));
+                return Err(format!(
+                    "{what} clause should come after {opname} not before"
+                ));
             }
             let mut right = self.oneselect()?;
             count += 1;
@@ -1202,7 +1210,8 @@ impl<'a> Parser<'a> {
         }
         if self.eat(tk::WINDOW) {
             loop {
-                let name = self.nm_text()?;
+                let t = self.nm()?;
+                let name = self.text_of(t).to_string();
                 self.expect(tk::AS)?;
                 self.expect(tk::LP)?;
                 let mut w = self.window()?;
@@ -1280,7 +1289,10 @@ impl<'a> Parser<'a> {
                     expr: Expr::new(tk::ASTERISK, ""),
                     ..Default::default()
                 });
-            } else if Self::is_nm(self.peek()) && self.peek_at(1) == tk::DOT && self.peek_at(2) == tk::STAR {
+            } else if Self::is_nm(self.peek())
+                && self.peek_at(1) == tk::DOT
+                && self.peek_at(2) == tk::STAR
+            {
                 let t = self.nm()?;
                 self.i += 2;
                 let left = Expr::new(tk::ID, dequote(self.text_of(t)));
@@ -1461,8 +1473,14 @@ impl<'a> Parser<'a> {
     /// `window ::= [nm] [PARTITION BY nexprlist] [ORDER BY sortlist] frame_opt`.
     fn window(&mut self) -> PResult<Window> {
         let mut w = Window::default();
-        if Self::is_nm(self.peek()) && !matches!(self.peek(), tk::RANGE | tk::ROWS | tk::GROUPS | tk::PARTITION) {
-            w.base = Some(self.nm_text()?);
+        if Self::is_nm(self.peek())
+            && !matches!(
+                self.peek(),
+                tk::RANGE | tk::ROWS | tk::GROUPS | tk::PARTITION
+            )
+        {
+            let t = self.nm()?;
+            w.base = Some(self.text_of(t).to_string());
         }
         if self.peek() == tk::PARTITION {
             self.i += 1;
@@ -1566,6 +1584,7 @@ impl<'a> Parser<'a> {
                         let mut f = Expr::new(tk::FUNCTION, name);
                         f.list = Some(args);
                         f.flags |= ep::INFIX_FUNC | ep::HAS_FUNC;
+                        f.propagate_list();
                         lhs = if not { Expr::unary(tk::NOT, f) } else { f };
                         continue;
                     }
@@ -1574,8 +1593,9 @@ impl<'a> Parser<'a> {
                         let a = self.expr_prec(3)?;
                         self.expect(tk::AND)?;
                         let b = self.expr_prec(5)?;
-                        let mut e = Expr::unary(tk::BETWEEN, lhs);
+                        let mut e = Expr::unary(tk::BETWEEN_E, lhs);
                         e.list = Some(vec![a, b]);
+                        e.propagate_list();
                         lhs = if not { Expr::unary(tk::NOT, e) } else { e };
                         continue;
                     }
@@ -1612,7 +1632,14 @@ impl<'a> Parser<'a> {
                     let rhs = self.expr_prec(5)?;
                     // binaryToUnaryIfNull
                     lhs = if rhs.op == tk::NULL {
-                        Expr::unary(if op == tk::IS { tk::ISNULL } else { tk::NOTNULL }, lhs)
+                        Expr::unary(
+                            if op == tk::IS {
+                                tk::ISNULL
+                            } else {
+                                tk::NOTNULL
+                            },
+                            lhs,
+                        )
                     } else {
                         Expr::binary(op, lhs, rhs)
                     };
@@ -1626,8 +1653,9 @@ impl<'a> Parser<'a> {
                     return self.err();
                 }
                 self.i += 1;
-                let mut e = Expr::unary(tk::COLLATE_E, lhs);
-                e.token = dequote(self.text_of(c));
+                let mut e = Expr::new(tk::COLLATE_E, dequote(self.text_of(c)));
+                e.left = Some(Box::new(lhs));
+                e.flags = ep::COLLATE;
                 lhs = e;
                 continue;
             }
@@ -1648,11 +1676,14 @@ impl<'a> Parser<'a> {
             let op_tok = self.tok();
             self.i += 1;
             let rhs = self.expr_prec(prec + 1)?;
-            if t == tk::PTR {
+            if t == tk::AND {
+                lhs = expr_and(lhs, rhs);
+            } else if t == tk::PTR {
                 let name = op_tok.map(|o| self.text_of(o)).unwrap_or("");
                 let mut f = Expr::new(tk::FUNCTION, name);
                 f.list = Some(vec![lhs, rhs]);
                 f.flags |= ep::INFIX_FUNC | ep::HAS_FUNC;
+                f.propagate_list();
                 lhs = f;
             } else {
                 lhs = Expr::binary(t, lhs, rhs);
@@ -1670,8 +1701,13 @@ impl<'a> Parser<'a> {
                 e.select = Some(Box::new(s));
                 e
             } else if self.eat(tk::RP) {
-                // `x IN ()` is the constant false (`x NOT IN ()` true); x is dropped.
-                int_expr(if not { "1" } else { "0" })
+                // `x IN ()` is the constant false (`x NOT IN ()` true); x is dropped unless it
+                // contains a function (which might be an aggregate).
+                let b = truefalse(not);
+                if !lhs.has(ep::HAS_FUNC) {
+                    return Ok(b);
+                }
+                return Ok(Expr::binary(if not { tk::OR } else { tk::AND }, b, lhs));
             } else {
                 let mut v = Vec::new();
                 loop {
@@ -1681,8 +1717,25 @@ impl<'a> Parser<'a> {
                     }
                 }
                 self.expect(tk::RP)?;
+                if lhs.op == tk::VECTOR {
+                    return Err("row-value IN list not ported".into());
+                }
+                if v.len() == 1 {
+                    let mut rhs = v.pop().unwrap_or_default();
+                    if rhs.op != tk::COLLATE_E && constant_walk(&mut rhs) {
+                        let e = Expr::binary(tk::EQ, lhs, Expr::unary(tk::UPLUS, rhs));
+                        return Ok(if not { Expr::unary(tk::NOT, e) } else { e });
+                    }
+                    if rhs.op == tk::SELECT_E {
+                        let mut e = Expr::unary(tk::IN_E, lhs);
+                        e.select = rhs.select.take();
+                        return Ok(if not { Expr::unary(tk::NOT, e) } else { e });
+                    }
+                    v.push(rhs);
+                }
                 let mut e = Expr::unary(tk::IN_E, lhs);
                 e.list = Some(v);
+                e.propagate_list();
                 e
             }
         } else {
@@ -1718,11 +1771,7 @@ impl<'a> Parser<'a> {
             }));
             e
         };
-        Ok(if not && e.op == tk::IN_E {
-            Expr::unary(tk::NOT, e)
-        } else {
-            e
-        })
+        Ok(if not { Expr::unary(tk::NOT, e) } else { e })
     }
 
     fn unary(&mut self) -> PResult<Expr> {
@@ -1741,7 +1790,11 @@ impl<'a> Parser<'a> {
             }
             tk::PLUS | tk::MINUS => {
                 self.i += 1;
-                let op = if t.t == tk::PLUS { tk::UPLUS } else { tk::UMINUS };
+                let op = if t.t == tk::PLUS {
+                    tk::UPLUS
+                } else {
+                    tk::UMINUS
+                };
                 return Ok(Expr::unary(op, self.expr_prec(12)?));
             }
             tk::LP => {
@@ -1762,8 +1815,8 @@ impl<'a> Parser<'a> {
                     return Ok(v.pop().unwrap_or_default());
                 }
                 let mut e = Expr::new(tk::VECTOR, "");
-                e.flags = v.iter().fold(0, |f, x| f | (x.flags & ep::HAS_FUNC));
                 e.list = Some(v);
+                e.propagate_list();
                 return Ok(e);
             }
             tk::INTEGER => {
@@ -1839,9 +1892,10 @@ impl<'a> Parser<'a> {
                 }
                 self.expect(tk::END)?;
                 let mut e = Expr::new(tk::CASE_E, "");
-                e.flags = list.iter().fold(0, |f, x| f | (x.flags & ep::HAS_FUNC));
+                e.flags = base.as_ref().map(|b| b.flags & ep::PROPAGATE).unwrap_or(0);
                 e.left = base;
                 e.list = Some(list);
+                e.propagate_list();
                 return Ok(e);
             }
             tk::EXISTS => {
@@ -1883,7 +1937,11 @@ impl<'a> Parser<'a> {
                 if self.eat(tk::DOT) {
                     let c = self.nm()?;
                     let right = id_expr(self.text_of(c));
-                    return Ok(Expr::binary(tk::DOT, left, Expr::binary(tk::DOT, mid, right)));
+                    return Ok(Expr::binary(
+                        tk::DOT,
+                        left,
+                        Expr::binary(tk::DOT, mid, right),
+                    ));
                 }
                 return Ok(Expr::binary(tk::DOT, left, mid));
             }
@@ -1927,6 +1985,7 @@ impl<'a> Parser<'a> {
             }
             if !args.is_empty() {
                 f.list = Some(args);
+                f.propagate_list();
             }
         }
         self.expect(tk::RP)?;
@@ -1950,8 +2009,9 @@ impl<'a> Parser<'a> {
                 self.expect(tk::RP)?;
                 w
             } else {
+                let t = self.nm()?;
                 Window {
-                    base: Some(self.nm_text()?),
+                    base: Some(self.text_of(t).to_string()),
                     over_name_only: true,
                     ..Default::default()
                 }
@@ -1966,7 +2026,10 @@ impl<'a> Parser<'a> {
                 return Err("DISTINCT is not supported for window functions".into());
             }
             if f.agg_order.is_some() && w.frame_type != tk::FILTER {
-                return Err(format!("ORDER BY may not be used with non-aggregate {}()", f.token));
+                return Err(format!(
+                    "ORDER BY may not be used with non-aggregate {}()",
+                    f.token
+                ));
             }
             f.flags |= ep::WIN_FUNC;
             f.win = Some(Box::new(w));
@@ -1975,13 +2038,83 @@ impl<'a> Parser<'a> {
     }
 }
 
+/// `sqlite3Expr(TK_STRING, "true"/"false")` + `sqlite3ExprIdToTrueFalse`.
+fn truefalse(v: bool) -> Expr {
+    let mut e = Expr::new(tk::TRUEFALSE, if v { "true" } else { "false" });
+    e.flags |= if v { ep::IS_TRUE } else { ep::IS_FALSE };
+    e
+}
+
+/// The `sqlite3ExprIsConstant` walk of a single `IN (...)` term: converts unquoted `true` /
+/// `false` identifiers it reaches into TK_TRUEFALSE (`sqlite3ExprIdToTrueFalse`) and tells
+/// whether the term is constant.
+fn constant_walk(e: &mut Expr) -> bool {
+    match e.op {
+        tk::ID => {
+            if e.flags & (ep::QUOTED | ep::INT_VALUE) == 0
+                && (e.token.eq_ignore_ascii_case("true") || e.token.eq_ignore_ascii_case("false"))
+            {
+                let v = e.token.eq_ignore_ascii_case("true");
+                e.op = tk::TRUEFALSE;
+                e.flags |= if v { ep::IS_TRUE } else { ep::IS_FALSE };
+                return true;
+            }
+            false
+        }
+        tk::DOT | tk::RAISE_E | tk::SELECT_E | tk::EXISTS_E => false,
+        tk::IN_E if e.select.is_some() => false,
+        tk::FUNCTION => {
+            if e.has(ep::WIN_FUNC) {
+                return false;
+            }
+            for a in e.list.iter_mut().flatten() {
+                if !constant_walk(a) {
+                    return false;
+                }
+            }
+            let n = i32::try_from(e.list.as_ref().map(Vec::len).unwrap_or(0)).unwrap_or(i32::MAX);
+            crate::functions::find(&e.token, n).is_some_and(|d| !d.is_agg && d.flags & 0x800 != 0)
+        }
+        _ => {
+            for x in [e.left.as_deref_mut(), e.right.as_deref_mut()]
+                .into_iter()
+                .flatten()
+            {
+                if !constant_walk(x) {
+                    return false;
+                }
+            }
+            for x in e.list.iter_mut().flatten() {
+                if !constant_walk(x) {
+                    return false;
+                }
+            }
+            true
+        }
+    }
+}
+
+/// `sqlite3ExprAnd` as the parser applies it to `expr AND expr`.
+fn expr_and(l: Expr, r: Expr) -> Expr {
+    let f = l.flags | r.flags;
+    if f & (ep::OUTER_ON | ep::INNER_ON | ep::IS_FALSE | ep::HAS_FUNC) == ep::IS_FALSE {
+        return int_expr("0");
+    }
+    Expr::binary(tk::AND, l, r)
+}
+
 /// `tokenExpr(TK_ID, token)`: dequoted, with EP_DblQuoted for "...".
 fn id_expr(text: &str) -> Expr {
     let mut e = Expr::new(tk::ID, dequote(text));
     if text.starts_with('"') {
         e.flags |= ep::DBL_QUOTED;
     }
-    if text.as_bytes().first().copied().is_some_and(crate::token::is_quote) {
+    if text
+        .as_bytes()
+        .first()
+        .copied()
+        .is_some_and(crate::token::is_quote)
+    {
         e.flags |= ep::QUOTED;
     }
     e
@@ -2000,7 +2133,11 @@ fn dequote_number(text: &str) -> PResult<Expr> {
                 op = tk::FLOAT;
             }
         } else {
-            let prev = k.checked_sub(1).and_then(|p| b.get(p)).copied().unwrap_or(0);
+            let prev = k
+                .checked_sub(1)
+                .and_then(|p| b.get(p))
+                .copied()
+                .unwrap_or(0);
             let next = b.get(k + 1).copied().unwrap_or(0);
             let ok = if hex {
                 prev.is_ascii_hexdigit() && next.is_ascii_hexdigit()
@@ -2093,7 +2230,12 @@ mod tests {
         let kinds: Vec<String> = t.actions.iter().map(|a| format!("{a:?}")).collect();
         assert!(kinds.iter().any(|k| k.contains("varchar (10)")));
         assert!(kinds.iter().any(|k| k.contains("Default(\"- 1\")")));
-        assert!(kinds.iter().any(|k| k.contains("Some(\"INT GENERATED ALWAYS\")") || k.contains("Generated(Some(\"STORED\"))")));
+        assert!(
+            kinds
+                .iter()
+                .any(|k| k.contains("Some(\"INT GENERATED ALWAYS\")")
+                    || k.contains("Generated(Some(\"STORED\"))"))
+        );
     }
 
     #[test]
@@ -2111,7 +2253,9 @@ mod tests {
         assert!(stmt("CREATE VIEW v AS SELECT a, count(*) OVER (PARTITION BY b ORDER BY c ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM t WHERE a LIKE 'x%' ESCAPE '\\' GROUP BY 1 HAVING 1 ORDER BY 2 LIMIT 3").is_ok());
         assert!(stmt("CREATE VIEW v AS SELECT a FROM t ORDER BY a UNION SELECT b FROM u").is_err());
         assert!(stmt("CREATE TRIGGER tr AFTER INSERT ON t FOR EACH ROW WHEN new.a > 0 BEGIN UPDATE u SET x = new.a WHERE id = 1; INSERT INTO log (a) VALUES (new.a); DELETE FROM z; SELECT 1; END").is_ok());
-        assert!(stmt("CREATE TRIGGER tr AFTER INSERT ON t BEGIN UPDATE main.u SET x = 1; END").is_err());
+        assert!(
+            stmt("CREATE TRIGGER tr AFTER INSERT ON t BEGIN UPDATE main.u SET x = 1; END").is_err()
+        );
         assert!(stmt("CREATE VIEW v AS SELECT ?").is_err());
     }
 }

@@ -1,0 +1,1 @@
+{"tables":[{"name":"a","columns":[{"name":"x"}]}],"relations":[{"table":"a","columns":["x"],"parent_table":"a","parent_columns":["x"],"cardinality":"bad","def":3}]}

@@ -1,0 +1,1 @@
+{"name": "x", "tables": [{"name": "a", "type": "table", "comment": "", "columns": []}, {"name": "b", "type": "table", "comment": "", "columns": [], "constraints": [{"name": "pk", "type": "PRIMARY KEY", "def": "x"}], "indexes": [{"name": "i", "def": "CREATE INDEX i"}], "triggers": [{"name": "t", "def": "CREATE TRIGGER t"}]}], "relations": []}

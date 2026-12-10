@@ -42,6 +42,27 @@ pub struct Parsed {
 }
 
 impl Parsed {
+    /// The flags cobra-rs parsed (only those given, as pflag's `Changed`) and its positionals.
+    pub fn from_cobra(p: &cobra_rs::pflag::Parsed) -> Self {
+        let mut values = BTreeMap::new();
+        for (name, value, given) in p.flags() {
+            if !given {
+                continue;
+            }
+            let v = match value {
+                cobra_rs::pflag::Value::String(s) => Value::String(s.clone()),
+                cobra_rs::pflag::Value::Bool(b) => Value::Bool(*b),
+                cobra_rs::pflag::Value::StringSlice(v) => Value::StringSlice(v.clone()),
+                cobra_rs::pflag::Value::Int(i) => Value::Int(*i),
+            };
+            values.insert(name, v);
+        }
+        Parsed {
+            values,
+            args: p.args.clone(),
+        }
+    }
+
     /// A string flag's value, `""` when not given (pflag's default for tbls' flags).
     pub fn string(&self, name: &str) -> String {
         match self.values.get(name) {

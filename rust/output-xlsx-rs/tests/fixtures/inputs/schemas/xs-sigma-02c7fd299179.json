@@ -1,0 +1,1 @@
+{"name": "x", "tables": [{"name": "ΣΑΣ", "type": "table", "comment": "", "columns": [{"name": "id", "type": "int", "nullable": false}]}, {"name": "σας", "type": "table", "comment": "", "columns": [{"name": "id", "type": "int", "nullable": false}]}, {"name": "σασ", "type": "table", "comment": "", "columns": [{"name": "id", "type": "int", "nullable": false}]}], "relations": []}

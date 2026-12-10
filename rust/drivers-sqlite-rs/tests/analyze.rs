@@ -1,7 +1,9 @@
-//! Byte-for-byte comparison with the Go driver: every `tests/fixtures/sql/<case>.sql` is
-//! built into a fresh database with rusqlite, analyzed, and written with `output/json`
-//! (`to_json_output`); the result must equal what the Go probe printed for the same script
-//! (`tests/fixtures/expected/<case>.golden`, `.inline.golden`, or `.error`).
+//! Byte-for-byte comparison with the Go driver: the database of every
+//! `tests/fixtures/sql/<case>.sql` (built by real SQLite, go-sqlite3 v1.14.53, and committed
+//! as `rust/crates/sqlite-catalog/tests/fixtures/drivers/<case>.db`) is copied, analyzed, and
+//! written with `output/json` (`to_json_output`); the result must equal what the Go probe
+//! printed for the same script (`tests/fixtures/expected/<case>.golden`, `.inline.golden`, or
+//! `.error`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,15 +22,18 @@ fn scratch(tag: &str) -> PathBuf {
     dir
 }
 
-/// Build `<dir>/<case>.db` from the case's script (what the probe does with `db.Exec`).
+/// The databases SQLite built from the scripts (see the sqlite-catalog crate's fixtures).
+fn databases() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/sqlite-catalog/tests/fixtures/drivers")
+}
+
+/// `<dir>/<case>.db`: a copy of the database SQLite built from the case's script (what the
+/// probe does with `db.Exec`).
 fn build(dir: &Path, case: &str) -> PathBuf {
-    let script = fs::read_to_string(fixtures().join("sql").join(format!("{case}.sql")))
-        .expect("read script");
     let path = dir.join(format!("{case}.db"));
     let _ = fs::remove_file(&path);
-    let conn = rusqlite::Connection::open(&path).expect("create db");
-    conn.execute_batch(&script)
-        .unwrap_or_else(|e| panic!("{case}: building the database failed: {e}"));
+    fs::copy(databases().join(format!("{case}.db")), &path)
+        .unwrap_or_else(|e| panic!("{case}: no database fixture: {e}"));
     path
 }
 
@@ -196,16 +201,16 @@ fn global_shadow_tables() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// The SQLite this crate links is the Go build's (version and compile options).
+/// `driver.database_version` is the version of the Go build's SQLite.
 #[test]
-fn linked_sqlite_is_the_go_build() {
-    let conn = rusqlite::Connection::open_in_memory().expect("memory db");
-    let (version, options) = drivers_sqlite_rs::linked_sqlite(&conn).expect("query");
-    assert_eq!(version, drivers_sqlite_rs::GO_SQLITE_VERSION);
-    let options: Vec<&str> = options
-        .iter()
-        .map(String::as_str)
-        .filter(|o| !o.starts_with("COMPILER="))
-        .collect();
-    assert_eq!(options, drivers_sqlite_rs::GO_COMPILE_OPTIONS);
+fn reports_the_go_build_version() {
+    assert_eq!(drivers_sqlite_rs::GO_SQLITE_VERSION, "3.54.1");
+    let dir = scratch("version");
+    let path = build(&dir, "empty");
+    let d = Sqlite::open(&path.to_string_lossy()).and_then(|d| d.info());
+    assert_eq!(
+        d.map(|d| d.database_version).ok().as_deref(),
+        Some("3.54.1")
+    );
+    let _ = fs::remove_dir_all(&dir);
 }

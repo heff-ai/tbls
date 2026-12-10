@@ -105,7 +105,6 @@ pub mod tk {
     pub const REINDEX: u8 = 99;
     pub const RENAME: u8 = 100;
     pub const CTIME_KW: u8 = 101;
-    pub const ANY: u8 = 102;
     pub const BITAND: u8 = 103;
     pub const BITOR: u8 = 104;
     pub const LSHIFT: u8 = 105;
@@ -365,11 +364,15 @@ const AI_CLASS: [u8; 256] = {
     ];
     let mut t = [27u8; 256];
     let mut i = 0;
+    #[allow(clippy::indexing_slicing)] // const context: the bounds are the array lengths
     while i < 128 {
         t[i] = head[i];
         i += 1;
     }
-    t[0xef] = 30;
+    #[allow(clippy::indexing_slicing)]
+    {
+        t[0xef] = 30;
+    }
     t
 };
 
@@ -520,7 +523,7 @@ pub fn get_token(z: &[u8]) -> (u8, usize) {
         CC_QUOTE => {
             let delim = c0;
             i = 1;
-            let mut c = 0u8;
+            let mut c;
             while {
                 c = at(i);
                 c != 0
@@ -621,7 +624,7 @@ pub fn get_token(z: &[u8]) -> (u8, usize) {
                 while at(i).is_ascii_hexdigit() {
                     i += 1;
                 }
-                if at(i) != b'\'' || i % 2 != 0 {
+                if at(i) != b'\'' || !i.is_multiple_of(2) {
                     t = tk::ILLEGAL;
                     while at(i) != 0 && at(i) != b'\'' {
                         i += 1;
@@ -861,7 +864,11 @@ mod tests {
     use super::*;
 
     fn kinds(s: &str) -> Vec<u8> {
-        tokenize(s).unwrap_or_default().iter().map(|t| t.t).collect()
+        tokenize(s)
+            .unwrap_or_default()
+            .iter()
+            .map(|t| t.t)
+            .collect()
     }
 
     #[test]
@@ -890,22 +897,26 @@ mod tests {
         assert!(tokenize("SELECT 12ab").is_err());
         assert_eq!(kinds("1_000"), [tk::QNUMBER]);
         assert_eq!(kinds("left LEFT cross"), [tk::JOIN_KW; 3]);
-        assert_eq!(kinds("x'0A' X'0' "), [tk::BLOB]);
+        assert_eq!(kinds("x'0A'"), [tk::BLOB]);
+        assert!(tokenize("X'0'").is_err());
     }
 
     #[test]
     fn window_over_filter() {
         assert_eq!(kinds("window w AS"), [tk::WINDOW, tk::ID, tk::AS]);
         assert_eq!(kinds("window , x"), [tk::ID, tk::COMMA, tk::ID]);
-        assert_eq!(kinds("f() over (x)"), [tk::ID, tk::LP, tk::RP, tk::OVER, tk::LP, tk::ID, tk::RP]);
+        assert_eq!(
+            kinds("f() over (x)"),
+            [tk::ID, tk::LP, tk::RP, tk::OVER, tk::LP, tk::ID, tk::RP]
+        );
         assert_eq!(kinds("a over"), [tk::ID, tk::ID]);
-        assert_eq!(kinds("f() filter (x)")[3], tk::FILTER);
+        assert_eq!(kinds("f() filter (x)").get(3), Some(&tk::FILTER));
     }
 
     #[test]
     fn dequote_and_span() {
         assert_eq!(dequote("\"a\"\"b\""), "a\"b");
-        assert_eq!(dequote("[a]]"), "a");
+        assert_eq!(dequote("[a]]"), "a]");
         assert_eq!(dequote("'it''s'"), "it's");
         assert_eq!(dequote("plain"), "plain");
         assert_eq!(span("  x /* c */ \n", 0, 13), "x /* c */");

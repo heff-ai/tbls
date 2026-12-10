@@ -1,0 +1,131 @@
+// Probe for rust/output-xlsx-rs: runs the real tbls output/xlsx.
+// Input: JSONL on stdin: {"id","schema":"<path>","config":"<path>","use_config":bool,"dsn","modify":bool,"table":"<name>","out":"<path prefix>"}
+// Writes <out>.xlsx (OutputSchema) and <out>.table.xlsx (OutputTable of `table`).
+// Output: JSONL {"id","load_err","schema_err","modify_err","schema_xlsx_err","table_xlsx_err","table_found"}
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"github.com/k1LoW/tbls/config"
+	ox "github.com/k1LoW/tbls/output/xlsx"
+	"github.com/k1LoW/tbls/schema"
+)
+
+type in struct {
+	ID     string `json:"id"`
+	Schema string `json:"schema"`
+	Config string `json:"config"`
+	UseCfg bool   `json:"use_config"`
+	DSN    string `json:"dsn"`
+	Modify bool   `json:"modify"`
+	Table  string `json:"table"`
+	Out    string `json:"out"`
+}
+
+type out struct {
+	ID         string  `json:"id"`
+	LoadErr    *string `json:"load_err,omitempty"`
+	SchemaErr  *string `json:"schema_err,omitempty"`
+	ModifyErr  *string `json:"modify_err,omitempty"`
+	SchemaXErr *string `json:"schema_xlsx_err,omitempty"`
+	TableXErr  *string `json:"table_xlsx_err,omitempty"`
+	TableFound bool    `json:"table_found,omitempty"`
+	Panic      *string `json:"panic,omitempty"`
+}
+
+func sp(s string) *string { return &s }
+
+func run(c in) (o out) {
+	o.ID = c.ID
+	phase := "load"
+	defer func() {
+		if r := recover(); r != nil {
+			if phase == "load" {
+				o.LoadErr = sp(fmt.Sprintf("PANIC: %v", r))
+			} else {
+				o.Panic = sp(fmt.Sprintf("%s: %v", phase, r))
+			}
+		}
+	}()
+	cfg, err := config.New()
+	if err != nil {
+		o.LoadErr = sp(err.Error())
+		return
+	}
+	if c.UseCfg {
+		opts := []config.Option{config.Distance(0), config.Include([]string{}), config.Exclude([]string{}), config.IncludeLabels([]string{})}
+		if c.DSN != "" {
+			opts = append(opts, config.DSNURL(c.DSN))
+		}
+		if err := cfg.Load(c.Config, opts...); err != nil {
+			o.LoadErr = sp(err.Error())
+			return
+		}
+	}
+	s := &schema.Schema{}
+	sb, err := os.ReadFile(c.Schema)
+	if err != nil {
+		o.SchemaErr = sp("READ: " + err.Error())
+		return
+	}
+	if err := json.NewDecoder(bytes.NewReader(sb)).Decode(s); err != nil {
+		o.SchemaErr = sp(err.Error())
+		return
+	}
+	if err := s.Repair(); err != nil {
+		o.SchemaErr = sp(err.Error())
+		return
+	}
+	if c.Modify {
+		if err := cfg.ModifySchema(s); err != nil {
+			o.ModifyErr = sp(err.Error())
+			return
+		}
+	}
+	phase = "schema"
+	buf := &bytes.Buffer{}
+	if err := ox.New(cfg).OutputSchema(buf, s); err != nil {
+		o.SchemaXErr = sp(err.Error())
+	} else if err := os.WriteFile(c.Out+".xlsx", buf.Bytes(), 0644); err != nil {
+		panic(err)
+	}
+	if c.Table != "" {
+		t, err := s.FindTableByName(c.Table)
+		if err == nil {
+			phase = "table"
+			o.TableFound = true
+			buf := &bytes.Buffer{}
+			if err := ox.New(cfg).OutputTable(buf, t); err != nil {
+				o.TableXErr = sp(err.Error())
+			} else if err := os.WriteFile(c.Out+".table.xlsx", buf.Bytes(), 0644); err != nil {
+				panic(err)
+			}
+		}
+	}
+	return
+}
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 64<<20), 64<<20)
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	for sc.Scan() {
+		var c in
+		if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
+			fmt.Fprintln(os.Stderr, "bad input:", err)
+			os.Exit(2)
+		}
+		if err := enc.Encode(run(c)); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+	}
+}

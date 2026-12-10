@@ -1,72 +1,70 @@
-//! Glue from the front door to `cmd-rs`: parse the arguments, call `cmd_rs`, print what the
-//! original prints and return its exit code. A case the port does not cover yet goes back with
-//! `crate::original::run(&argv[1..])`.
+//! Glue from the front door to the Rust port. Every command line goes through `cobra_rs::answer`,
+//! which reproduces cobra/pflag (routing, root usage, help, flag and argument errors,
+//! completion scripts, `version`, external `tbls-<name>` subcommands) and hands the commands that
+//! run (`doc out ls lint diff coverage`) to `cmd_rs::commands`. A case the port does not cover
+//! goes back to the original with `crate::original::run(&argv[1..])`.
 
 use std::ffi::OsString;
 use std::io::Write;
 use std::process::ExitCode;
 
 use clap::ArgMatches;
-use cmd_rs::answer::{Answer, Done};
+use cmd_rs::answer::Fail;
+use cobra_rs::Outcome;
 
-pub fn run(command: &str, _matches: &ArgMatches) -> ExitCode {
-    match answer(command) {
-        Some(Ok(done)) => print(&done),
-        _ => fallback(),
-    }
-}
-
-fn answer(command: &str) -> Option<Answer> {
-    let argv: Vec<String> = std::env::args_os()
+pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
+    let Some(argv) = std::env::args_os()
         .map(|a| a.into_string().ok())
-        .collect::<Option<_>>()?;
-    // Only `tbls <command> ...`: words before the command are the root's to parse.
-    if argv.get(1).map(String::as_str) != Some(command) {
-        return None;
-    }
-    let rest = &argv[2..];
-    match command {
-        // cobra's `version` takes no flags of its own; extra words, `-h` and unknown flags
-        // are the original's (help text, flag errors).
-        "version" if rest.is_empty() => {
-            let mut out = String::new();
-            cmd_rs::port::version(&mut out);
-            Some(Ok(Done::ok(out.into_bytes())))
+        .collect::<Option<Vec<String>>>()
+    else {
+        return fallback();
+    };
+    let env = cobra_rs::Env::from_process();
+    let mut loader = |c: &mut config_rs::Config| {
+        cmd_rs::source::schema_from_json_or_dsn(c).map_err(|f| match f {
+            Fail::Go(m) => schema_rs::Error::Go(m),
+            Fail::Decline(r) => schema_rs::Error::Unsupported(r),
+        })
+    };
+    match cobra_rs::answer(&argv, &env, &mut loader) {
+        Outcome::Done(done) => print(&done.stderr, &done.stdout, done.code),
+        Outcome::External(ext) => {
+            let done = ext.run();
+            print(&done.stderr, &done.stdout, done.code)
         }
-        "out" => Some(cmd_rs::commands::out(&cmd_rs::flags::parse(
-            cmd_rs::specs::OUT,
-            rest,
-        )?)),
-        "ls" => Some(cmd_rs::commands::ls(&cmd_rs::flags::parse(
-            cmd_rs::specs::LS,
-            rest,
-        )?)),
-        "doc" => Some(cmd_rs::commands::doc(&cmd_rs::flags::parse(
-            cmd_rs::specs::DOC,
-            rest,
-        )?)),
-        "lint" => Some(cmd_rs::commands::lint(&cmd_rs::flags::parse(
-            cmd_rs::specs::LINT,
-            rest,
-        )?)),
-        "diff" => Some(cmd_rs::commands::diff(&cmd_rs::flags::parse(
-            cmd_rs::specs::DIFF,
-            rest,
-        )?)),
-        _ => None,
+        Outcome::Run(r) => {
+            let p = cmd_rs::flags::Parsed::from_cobra(&r.parsed);
+            let answer = match r.command {
+                "doc" => cmd_rs::commands::doc(&p),
+                "out" => cmd_rs::commands::out(&p),
+                "ls" => cmd_rs::commands::ls(&p),
+                "lint" => cmd_rs::commands::lint(&p),
+                "diff" => cmd_rs::commands::diff(&p),
+                "coverage" => cmd_rs::commands::coverage(&p),
+                _ => return fallback(),
+            };
+            match answer {
+                Ok(done) => print(&[], &done.stdout, done.code),
+                Err(_) => fallback(),
+            }
+        }
+        Outcome::Decline(_) => fallback(),
     }
 }
 
-fn print(done: &Done) -> ExitCode {
-    let mut stdout = std::io::stdout().lock();
-    if stdout
-        .write_all(&done.stdout)
-        .and_then(|()| stdout.flush())
-        .is_err()
-    {
+/// cobra writes its stderr (usage after an error, warnings) before what goes to stdout.
+fn print(stderr: &[u8], stdout: &[u8], code: u8) -> ExitCode {
+    if !stderr.is_empty() {
+        let mut e = std::io::stderr().lock();
+        if e.write_all(stderr).and_then(|()| e.flush()).is_err() {
+            return ExitCode::FAILURE;
+        }
+    }
+    let mut o = std::io::stdout().lock();
+    if o.write_all(stdout).and_then(|()| o.flush()).is_err() {
         return ExitCode::FAILURE;
     }
-    ExitCode::from(done.code)
+    ExitCode::from(code)
 }
 
 fn fallback() -> ExitCode {

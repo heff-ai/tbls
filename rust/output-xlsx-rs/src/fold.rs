@@ -1,19 +1,20 @@
 //! excl `Workbook.OpenSheet` matches sheet names with
-//! `strings.ToLower(string(norm.NFKC.Bytes([]byte(name))))` (golang.org/x/text v0.44.0,
-//! Unicode 15.0.0): a second sheet whose key equals an earlier one's reopens that sheet.
+//! `strings.ToLower(string(norm.NFKC.Bytes([]byte(name))))` (golang.org/x/text v0.44.0
+//! normalization tables, Go 1.27's `unicode` case tables): a second sheet whose key equals
+//! an earlier one's reopens that sheet.
 //!
-//! The port computes the key with `unicode-normalization` and `char::to_lowercase`. Those
-//! tables follow a newer Unicode version; normalization and case stability make them agree
-//! with Go on every character Unicode 15.0 assigned, and `tests/fold.rs` checks every
-//! scalar value against a dump of Go's per-character key and combining class. The
-//! characters where they disagree are listed in [`DISAGREE`]: a sheet name holding one
-//! is refused (`Unsupported`) rather than risking a different reopen decision.
+//! The port computes the key with `unicode-normalization` and `char::to_lowercase`, whose
+//! tables follow other Unicode versions. Normalization and case stability make them agree
+//! on every character both versions assign; `tests/fold.rs` checks every scalar value
+//! against a dump of Go's per-character key and combining class (`tests/fixtures/
+//! go_fold.tsv`). The 102 characters where they disagree (assigned by only one side) are
+//! listed in [`DISAGREE`]: a sheet name holding one is refused (`Unsupported`) rather than
+//! risking a different reopen decision.
 
 use unicode_normalization::UnicodeNormalization;
 
 /// Scalar values (inclusive ranges) whose Go key or NFKC combining class differs from the
-/// Rust tables (characters Unicode assigned after 15.0). Kept in step with Go by
-/// `tests/fold.rs`.
+/// Rust tables. Kept in step with Go by `tests/fold.rs`.
 pub const DISAGREE: &[(u32, u32)] = &[
     (0x558, 0x558),
     (0x58B, 0x58C),

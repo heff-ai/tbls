@@ -29,6 +29,10 @@ pub mod ep {
     pub const HAS_FUNC: u32 = 1 << 12;
     /// A quoted identifier (`EP_Quoted`).
     pub const QUOTED: u32 = 1 << 13;
+    /// The expression contains a COLLATE operator (`EP_Collate`).
+    pub const COLLATE: u32 = 1 << 14;
+    /// `EP_Propagate` (copied from children to parents).
+    pub const PROPAGATE: u32 = HAS_FUNC | COLLATE;
 }
 
 /// A resolved column reference (`TK_COLUMN`): `iTable` (cursor), `iColumn` and `y.pTab` (an
@@ -80,6 +84,8 @@ pub struct Expr {
     pub agg_order: Option<Vec<SortItem>>,
     /// Resolved column (`TK_COLUMN`).
     pub col: Option<ColRef>,
+    /// `w.iJoin`: the cursor of the right table of the join whose ON clause this is.
+    pub join_cursor: i32,
     /// `affExpr`.
     pub aff: u8,
 }
@@ -97,8 +103,19 @@ impl Expr {
         self.flags & f != 0
     }
 
+    /// `sqlite3ExprSetHeightAndFlags` for a node whose `x.pList` was attached: copy the
+    /// propagated flags of the list items.
+    pub fn propagate_list(&mut self) {
+        let f = self
+            .list
+            .iter()
+            .flatten()
+            .fold(0, |f, x| f | (x.flags & ep::PROPAGATE));
+        self.flags |= f;
+    }
+
     pub fn unary(op: u8, e: Expr) -> Expr {
-        let flags = e.flags & ep::HAS_FUNC;
+        let flags = e.flags & ep::PROPAGATE;
         Expr {
             op,
             left: Some(Box::new(e)),
@@ -108,7 +125,7 @@ impl Expr {
     }
 
     pub fn binary(op: u8, l: Expr, r: Expr) -> Expr {
-        let flags = (l.flags | r.flags) & ep::HAS_FUNC;
+        let flags = (l.flags | r.flags) & ep::PROPAGATE;
         Expr {
             op,
             left: Some(Box::new(l)),
@@ -127,13 +144,10 @@ pub struct Item {
     pub ename: Option<String>,
     /// `fg.eEName`.
     pub ename_kind: u8,
-    pub using_term: bool,
-    pub no_expand: bool,
 }
 
 pub const ENAME_NAME: u8 = 0;
 pub const ENAME_SPAN: u8 = 1;
-pub const ENAME_TAB: u8 = 2;
 
 /// One ORDER BY / sortlist / index term.
 #[derive(Debug, Clone, Default)]
@@ -220,9 +234,9 @@ pub mod sf {
     pub const EXPANDED: u32 = 1 << 2;
     pub const RESOLVED: u32 = 1 << 3;
     pub const AGGREGATE: u32 = 1 << 4;
-    pub const CONVERTED: u32 = 1 << 5;
     pub const NESTED_FROM: u32 = 1 << 6;
     pub const RECURSIVE: u32 = 1 << 7;
     pub const HAS_TYPE_INFO: u32 = 1 << 8;
     pub const DISTINCT: u32 = 1 << 9;
+    pub const ON_TO_WHERE: u32 = 1 << 10;
 }

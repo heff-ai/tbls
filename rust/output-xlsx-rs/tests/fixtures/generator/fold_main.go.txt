@@ -1,0 +1,40 @@
+// Dumps, for every scalar value c, excl's OpenSheet key strings.ToLower(NFKC(c)) when it
+// is not c itself, and the NFKC canonical combining class when it is not 0.
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"strings"
+
+	"golang.org/x/text/unicode/norm"
+)
+
+func main() {
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	for c := rune(0); c <= 0x10FFFF; c++ {
+		if c >= 0xD800 && c <= 0xDFFF {
+			continue
+		}
+		s := string(c)
+		k := strings.ToLower(string(norm.NFKC.Bytes([]byte(s))))
+		ccc := norm.NFKC.PropertiesString(s).CCC()
+		if k == s && ccc == 0 {
+			continue
+		}
+		fmt.Fprintf(w, "%X\t", c)
+		if k != s {
+			for i, r := range []rune(k) {
+				if i > 0 {
+					fmt.Fprint(w, " ")
+				}
+				fmt.Fprintf(w, "%X", r)
+			}
+		} else {
+			fmt.Fprint(w, "=")
+		}
+		fmt.Fprintf(w, "\t%d\n", ccc)
+	}
+}

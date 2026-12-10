@@ -55,7 +55,10 @@ pub fn connect(
         m if m.starts_with("pragma_")
             || matches!(m, "json_each" | "json_tree" | "jsonb_each" | "jsonb_tree") =>
         {
-            return Err(unsupported(module, "eponymous module used as a declared table"));
+            return Err(unsupported(
+                module,
+                "eponymous module used as a declared table",
+            ));
         }
         _ => return Err(module_error(format!("no such module: {module}"))),
     };
@@ -66,7 +69,12 @@ pub fn connect(
 fn declare(module: &str, decl: &str) -> Result<Vec<Column>, Error> {
     let def = match Parser::new(decl).and_then(|mut p| p.parse_schema_stmt()) {
         Ok(Stmt::Table(d)) => d,
-        _ => return Err(unsupported(module, format!("declaration does not parse: {decl}"))),
+        _ => {
+            return Err(unsupported(
+                module,
+                format!("declaration does not parse: {decl}"),
+            ));
+        }
     };
     let t = build_table(&def, true, 0).map_err(|e| unsupported(module, e))?;
     let mut cols = t.cols;
@@ -195,7 +203,9 @@ fn fts3_tokenizer(spec: &str, module: &str) -> Result<(), Error> {
     let name = utf8(name, module)?;
     let mut args = Vec::new();
     while next < z.len() {
-        let Some((s, n)) = fts3_next_token(z, next) else { break };
+        let Some((s, n)) = fts3_next_token(z, next) else {
+            break;
+        };
         args.push(fts3_dequote(z.get(s..s + n).unwrap_or_default()));
         next = s + n + 1;
     }
@@ -209,7 +219,10 @@ fn fts3_tokenizer(spec: &str, module: &str) -> Result<(), Error> {
         "porter" => Ok(()),
         "unicode61" => {
             for a in &args {
-                if !matches!(a.as_slice(), b"remove_diacritics=0" | b"remove_diacritics=1" | b"remove_diacritics=2") {
+                if !matches!(
+                    a.as_slice(),
+                    b"remove_diacritics=0" | b"remove_diacritics=1" | b"remove_diacritics=2"
+                ) {
                     return Err(unsupported(module, "unicode61 tokenizer arguments"));
                 }
             }
@@ -253,14 +266,21 @@ fn fts3(table: &str, module: &str, args: &[String]) -> Result<String, Error> {
     let is_fts4 = module.as_bytes().get(3) == Some(&b'4');
     let mut tokenizer_seen = false;
     let mut cols: Vec<&str> = Vec::new();
-    let (mut prefix, mut compress, mut uncompress, mut content, mut languageid) =
-        (None::<String>, None::<String>, None::<String>, None::<String>, None::<String>);
+    let (mut prefix, mut compress, mut uncompress, mut content, mut languageid) = (
+        None::<String>,
+        None::<String>,
+        None::<String>,
+        None::<String>,
+        None::<String>,
+    );
     let mut notindexed: Vec<String> = Vec::new();
     for z in args {
         let zb = z.as_bytes();
         if !tokenizer_seen
             && zb.len() > 8
-            && zb.get(..8).is_some_and(|p| p.eq_ignore_ascii_case(b"tokenize"))
+            && zb
+                .get(..8)
+                .is_some_and(|p| p.eq_ignore_ascii_case(b"tokenize"))
             && !zb.get(8).copied().is_some_and(fts3_is_id_char)
         {
             tokenizer_seen = true;
@@ -268,7 +288,10 @@ fn fts3(table: &str, module: &str, args: &[String]) -> Result<String, Error> {
         } else if is_fts4 && z.contains('=') {
             let eq = z.find('=').unwrap_or(0);
             let key = z.get(..eq).unwrap_or_default();
-            let val = utf8(fts3_dequote(z.get(eq + 1..).unwrap_or_default().as_bytes()), module)?;
+            let val = utf8(
+                fts3_dequote(z.get(eq + 1..).unwrap_or_default().as_bytes()),
+                module,
+            )?;
             match key.to_ascii_lowercase().as_str() {
                 "matchinfo" => {
                     if !val.eq_ignore_ascii_case("fts3") {
@@ -296,7 +319,10 @@ fn fts3(table: &str, module: &str, args: &[String]) -> Result<String, Error> {
         compress = None;
         uncompress = None;
         if cols.is_empty() {
-            return Err(unsupported(module, "content= without columns reads the content table"));
+            return Err(unsupported(
+                module,
+                "content= without columns reads the content table",
+            ));
         }
     }
     let mut names: Vec<String> = Vec::new();
@@ -319,8 +345,14 @@ fn fts3(table: &str, module: &str, args: &[String]) -> Result<String, Error> {
         }
     }
     if compress.is_some() != uncompress.is_some() {
-        let miss = if compress.is_none() { "compress" } else { "uncompress" };
-        return Err(module_error(format!("missing {miss} parameter in fts4 constructor")));
+        let miss = if compress.is_none() {
+            "compress"
+        } else {
+            "uncompress"
+        };
+        return Err(module_error(format!(
+            "missing {miss} parameter in fts4 constructor"
+        )));
     }
     let mut z_cols = String::new();
     for n in &names {
@@ -391,7 +423,12 @@ fn skip_ws(z: &[u8], mut p: usize) -> usize {
     p
 }
 
-fn fts5(schema: &Schema, table: &str, args: &[String], reader: &dyn RowReader) -> Result<String, Error> {
+fn fts5(
+    schema: &Schema,
+    table: &str,
+    args: &[String],
+    reader: &dyn RowReader,
+) -> Result<String, Error> {
     const M: &str = "fts5";
     if stricmp(table, "rank") {
         return Err(module_error(format!("reserved fts5 table name: {table}")));
@@ -433,7 +470,12 @@ fn fts5(schema: &Schema, table: &str, args: &[String], reader: &dyn RowReader) -
         if option {
             let arg = utf8(two.unwrap_or_default(), M)?;
             let n = one.len();
-            let is = |w: &str| w.len() >= n && w.as_bytes().get(..n).is_some_and(|x| x.eq_ignore_ascii_case(one.as_bytes()));
+            let is = |w: &str| {
+                w.len() >= n
+                    && w.as_bytes()
+                        .get(..n)
+                        .is_some_and(|x| x.eq_ignore_ascii_case(one.as_bytes()))
+            };
             let bool_arg = |what: &str| -> Result<bool, Error> {
                 match arg.as_str() {
                     "0" => Ok(false),
@@ -483,7 +525,8 @@ fn fts5(schema: &Schema, table: &str, args: &[String], reader: &dyn RowReader) -
                     return Err(module_error("multiple tokenize=... directives"));
                 }
                 tokenize_seen = true;
-                let words = fts5_tokenize_words(&arg).ok_or_else(|| module_error("parse error in tokenize directive"))?;
+                let words = fts5_tokenize_words(&arg)
+                    .ok_or_else(|| module_error("parse error in tokenize directive"))?;
                 if words.first().is_some_and(|w| stricmp(w, "trigram")) {
                     trigram_args = Some(words.len() - 1);
                 }
@@ -529,13 +572,19 @@ fn fts5(schema: &Schema, table: &str, args: &[String], reader: &dyn RowReader) -
         }
     }
     if contentless_delete && !content_none {
-        return Err(module_error("contentless_delete=1 requires a contentless table"));
+        return Err(module_error(
+            "contentless_delete=1 requires a contentless table",
+        ));
     }
     if contentless_delete && !columnsize {
-        return Err(module_error("contentless_delete=1 is incompatible with columnsize=0"));
+        return Err(module_error(
+            "contentless_delete=1 is incompatible with columnsize=0",
+        ));
     }
     if contentless_unindexed && !content_none {
-        return Err(module_error("contentless_unindexed=1 requires a contentless table"));
+        return Err(module_error(
+            "contentless_unindexed=1 requires a contentless table",
+        ));
     }
     if cols.is_empty() {
         return Err(unsupported(M, "no columns"));
@@ -549,7 +598,10 @@ fn fts5(schema: &Schema, table: &str, args: &[String], reader: &dyn RowReader) -
         return Err(unsupported(M, format!("missing {cfg_name}")));
     };
     if !matches!(cfg.kind, TabKind::Ordinary) {
-        return Err(unsupported(M, format!("{cfg_name} is not an ordinary table")));
+        return Err(unsupported(
+            M,
+            format!("{cfg_name} is not an ordinary table"),
+        ));
     }
     let (Some(k), Some(v)) = (cfg.col_index("k"), cfg.col_index("v")) else {
         return Err(unsupported(M, format!("{cfg_name} lacks k or v")));
@@ -567,7 +619,10 @@ fn fts5(schema: &Schema, table: &str, args: &[String], reader: &dyn RowReader) -
         }
     }
     if version != 4 && version != 5 {
-        return Err(unsupported(M, format!("fts5 file format version {version}")));
+        return Err(unsupported(
+            M,
+            format!("fts5 file format version {version}"),
+        ));
     }
     let mut sql = String::from("CREATE TABLE x(");
     for (i, c) in cols.iter().enumerate() {
@@ -607,7 +662,12 @@ fn fts5_tokenize_words(arg: &str) -> Option<Vec<String>> {
             let (w, _) = fts5_dequote(b.get(start..p).unwrap_or_default());
             words.push(String::from_utf8(w).ok()?);
         } else {
-            let n = b.get(p..).unwrap_or_default().iter().take_while(|&&c| fts5_is_bareword(c)).count();
+            let n = b
+                .get(p..)
+                .unwrap_or_default()
+                .iter()
+                .take_while(|&&c| fts5_is_bareword(c))
+                .count();
             if n == 0 {
                 return None;
             }
@@ -635,7 +695,10 @@ fn fts5vocab(args: &[String]) -> Result<String, Error> {
     } else if stricmp(&ty, "instance") {
         Ok("CREATE TABlE vocab(term, doc, col, offset)".into())
     } else {
-        Err(module_error(format!("fts5vocab: unknown table type: {}", q(&ty))))
+        Err(module_error(format!(
+            "fts5vocab: unknown table type: {}",
+            q(&ty)
+        )))
     }
 }
 
@@ -646,10 +709,16 @@ fn token_len(z: &str) -> usize {
     get_token(z.as_bytes()).1
 }
 
-fn rtree(schema: &Schema, table: &str, args: &[String], int32: bool, reader: &dyn RowReader) -> Result<String, Error> {
+fn rtree(
+    schema: &Schema,
+    table: &str,
+    args: &[String],
+    int32: bool,
+    reader: &dyn RowReader,
+) -> Result<String, Error> {
     const M: &str = "rtree";
     let argc = args.len() + 3;
-    if argc < 6 || argc > 100 + 3 {
+    if !(6..=100 + 3).contains(&argc) {
         return Err(module_error(if argc >= 6 {
             "Too many columns for an rtree table"
         } else {
@@ -657,7 +726,10 @@ fn rtree(schema: &Schema, table: &str, args: &[String], int32: bool, reader: &dy
         }));
     }
     let first = args.first().map(String::as_str).unwrap_or("");
-    let mut sql = format!("CREATE TABLE x({} INT", first.get(..token_len(first)).unwrap_or(first));
+    let mut sql = format!(
+        "CREATE TABLE x({} INT",
+        first.get(..token_len(first)).unwrap_or(first)
+    );
     let (mut n_aux, mut n_dim2) = (0usize, 0usize);
     let mut stopped = false;
     for a in args.iter().skip(1) {
@@ -693,9 +765,13 @@ fn rtree(schema: &Schema, table: &str, args: &[String], int32: bool, reader: &dy
     // must be at least 448 bytes.
     let expect = |suffix: &str, names: &[String]| -> Result<&Table, Error> {
         let n = format!("{table}{suffix}");
-        let t = schema.find_table(&n).ok_or_else(|| unsupported(M, format!("missing {n}")))?;
+        let t = schema
+            .find_table(&n)
+            .ok_or_else(|| unsupported(M, format!("missing {n}")))?;
         let got: Vec<&str> = t.cols.iter().map(|c| c.name.as_str()).collect();
-        if !matches!(t.kind, TabKind::Ordinary) || t.ipkey != 0 || got.len() != names.len()
+        if !matches!(t.kind, TabKind::Ordinary)
+            || t.ipkey != 0
+            || got.len() != names.len()
             || got.iter().zip(names).any(|(a, b)| !stricmp(a, b))
         {
             return Err(unsupported(M, format!("unexpected {n}")));
@@ -730,24 +806,46 @@ mod tests {
 
     #[test]
     fn fts3_declarations() {
-        let d = fts3("f3", "fts3", &["a TEXT".into(), "\"b c\"".into(), "tokenize=simple".into()]);
+        let d = fts3(
+            "f3",
+            "fts3",
+            &["a TEXT".into(), "\"b c\"".into(), "tokenize=simple".into()],
+        );
         assert_eq!(
             d.ok().as_deref(),
             Some("CREATE TABLE x('a', 'b c',  'f3' HIDDEN, docid HIDDEN, '__langid' HIDDEN)")
         );
-        let d = fts3("f4", "fts4", &["x".into(), "y".into(), "languageid=\"lid\"".into(), "notindexed=y".into()]);
+        let d = fts3(
+            "f4",
+            "fts4",
+            &[
+                "x".into(),
+                "y".into(),
+                "languageid=\"lid\"".into(),
+                "notindexed=y".into(),
+            ],
+        );
         assert!(d.is_ok_and(|s| s.ends_with("'lid' HIDDEN)")));
-        assert!(matches!(fts3("f", "fts4", &["foo=1".into()]), Err(Error::Sqlite(m)) if m == "unrecognized parameter: foo=1"));
+        assert!(
+            matches!(fts3("f", "fts4", &["foo=1".into()]), Err(Error::Sqlite(m)) if m == "unrecognized parameter: foo=1")
+        );
         assert!(fts3_prefix_ok("2,3") && !fts3_prefix_ok("x"));
     }
 
     #[test]
     fn declare_hidden() {
         let cols = declare("t", "CREATE TABLE x('a', 'f' HIDDEN, rank HIDDEN)").unwrap_or_default();
-        let v: Vec<(String, bool, String)> = cols.iter().map(|c| (c.name.clone(), c.hidden, c.decltype().unwrap_or_default())).collect();
+        let v: Vec<(String, bool, String)> = cols
+            .iter()
+            .map(|c| (c.name.clone(), c.hidden, c.decltype().unwrap_or_default()))
+            .collect();
         assert_eq!(
             v,
-            [("a".into(), false, String::new()), ("f".into(), true, String::new()), ("rank".into(), true, String::new())]
+            [
+                ("a".into(), false, String::new()),
+                ("f".into(), true, String::new()),
+                ("rank".into(), true, String::new())
+            ]
         );
     }
 }

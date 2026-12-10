@@ -1,0 +1,5 @@
+dict:
+  "Tables of": "\"dq\""
+  "Tables": "\"dq\""
+format:
+  hideColumnsWithoutValues: true

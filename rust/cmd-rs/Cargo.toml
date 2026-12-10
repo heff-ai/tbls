@@ -25,6 +25,9 @@ output-rs = { path = "../output-rs" }
 output-md-rs = { path = "../output-md-rs" }
 output-yaml-rs = { path = "../output-yaml-rs" }
 output-gviz-rs = { path = "../output-gviz-rs" }
+output-xlsx-rs = { path = "../output-xlsx-rs" }
+coverage-rs = { path = "../coverage-rs" }
+cobra-rs = { path = "../cobra-rs" }
 
 
 # graphviz-pure-core 1.2.0 with the text-measurer patch output-gviz-rs needs (ADR-014,
