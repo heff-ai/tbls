@@ -1,0 +1,66 @@
+# Decisions for the tbls Rust port
+
+Each decision is a short ADR, numbered in order and never renumbered. A changed decision gets a
+new ADR that supersedes the old one.
+
+The user's request (2026-12-10) fixed the workflow: analyze, record `tbls doc`, `out`, `lint` and
+`diff` against every database in `compose.yml`, scaffold the front door, then port one unit at a
+time with `app wire`, `app replay` at 100%, and commit and push `rust/` after each unit. The
+grilling rounds of the whole-app guide were not held: the ADRs below marked
+"accepted (default, pending user review)" are the guide's recommended answers, taken so the work
+could go on overnight. Any of them can be superseded.
+
+## ADR-001: Port the CLI through a Rust front door
+Status: accepted (2026-12-10)
+Context: `analyze --whole-app` reads tbls as a CLI entered through `main.go` (cobra). A second
+entry point, `scripts/jsonschema/main.go`, is a developer tool that regenerates
+`spec/tbls.schema.json_schema.json`.
+Decision: `rust/app` is a clap front door that owns `tbls` argv and falls back to the original Go
+binary for every command no unit answers yet. `scripts/jsonschema` is out of scope for now.
+Consequences: the app stays runnable at every step; fallback rate is the progress measure.
+
+## ADR-002: Every unit is bridged with end state `scaffold`
+Status: accepted (default, pending user review) (2026-12-10)
+Context: the goal is a pure Rust app; no Go caller should keep importing Rust.
+Decision: `bridge --end-state scaffold` for every unit; the lift deletes the bindings.
+Consequences: binding surfaces are not public API and may change freely.
+
+## ADR-003: Equivalence bar is byte for byte
+Status: accepted (default, pending user review) (2026-12-10)
+Context: tbls output (Markdown, SVG, JSON, YAML, lint messages, diff text) is committed by users
+to their repositories and diffed in CI (`tbls diff`); any byte change shows up as a doc diff.
+Decision: stdout, stderr, exit code and every written file must match the recorded case byte for
+byte. Only noise `app record` found between two runs of the original is normalized, in the case,
+never in the port.
+Consequences: no float tolerance, no key-order relaxing, no message relaxing.
+
+## ADR-004: Compatibility surface stays the same
+Status: accepted (default, pending user review) (2026-12-10)
+Decision: config files (`.tbls.yml` and `-c`), CLI commands and flags, environment variables
+(`TBLS_DSN`, `TBLS_DOC_PATH`, `TBLS_CONFIG_PATH`, `TBLS_SCHEMA`, external subcommands
+`tbls-<name>` on PATH), DSN schemes and every output format keep their current behavior.
+
+## ADR-005: Replay environment
+Status: accepted (2026-12-10)
+Context: the cases read live databases.
+Decision: cases are recorded and replayed against the containers in `compose.yml`, loaded with
+`make db` (the SessionStart hook `scripts/cloud-dbs.sh` does both), plus
+`testdata/testdb.sqlite3`. The reference original is `./tbls` at the repo root, built with
+`go build -tags "timetzdata sqlite_fts5 sqlite_json1 minicore_disabled" -o tbls .` (gitignored;
+build it before `app record`, `app replay` or running the front door). The inputs are generated
+by `rust/app-inputs/gen.py` into `rust/app-inputs/cases.jsonl`.
+Consequences: replay needs the databases up and freshly loaded; a DB not loaded is a red replay,
+not a port bug.
+
+## ADR-006: Cloud-only drivers are not recorded yet
+Status: accepted (default, pending user review) (2026-12-10)
+Context: BigQuery, Spanner, Snowflake, Databricks and Redshift need cloud credentials; no
+container stands in for them.
+Decision: their units are ported last; their commands keep falling back to the original until
+the user decides how to prove them (recorded fixtures, emulators, or waive).
+Consequences: the lift cannot happen while they fall back; this is an open question in MAP.md.
+
+## ADR-007: Checkpoint after every unit
+Status: accepted (2026-12-10)
+Decision: after each unit passes gate and (where wired) replay is 100%, commit `rust/` and push
+branch `claude/admiring-noether-vmpswl`.

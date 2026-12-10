@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["completion", "zsh"]
+status.code = 0
+fs.sandbox = true

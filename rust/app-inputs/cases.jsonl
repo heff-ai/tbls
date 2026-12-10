@@ -1,0 +1,226 @@
+{"name": "doc-postgres95", "args": ["doc", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-f", "out/postgres95"]}
+{"name": "out-postgres95-json", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "json"]}
+{"name": "out-postgres95-yaml", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "yaml"]}
+{"name": "out-postgres95-md", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "md"]}
+{"name": "out-postgres95-dot", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "dot"]}
+{"name": "out-postgres95-plantuml", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "plantuml"]}
+{"name": "out-postgres95-mermaid", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "mermaid"]}
+{"name": "out-postgres95-config", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "config"]}
+{"name": "lint-postgres95", "args": ["lint", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml"]}
+{"name": "diff-postgres95", "args": ["diff", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "sample/postgres95"]}
+{"name": "doc-postgres", "args": ["doc", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-f", "out/postgres"]}
+{"name": "out-postgres-json", "args": ["out", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "json"]}
+{"name": "out-postgres-yaml", "args": ["out", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "yaml"]}
+{"name": "out-postgres-md", "args": ["out", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "md"]}
+{"name": "out-postgres-dot", "args": ["out", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "dot"]}
+{"name": "out-postgres-plantuml", "args": ["out", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "plantuml"]}
+{"name": "out-postgres-mermaid", "args": ["out", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "mermaid"]}
+{"name": "out-postgres-config", "args": ["out", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "config"]}
+{"name": "lint-postgres", "args": ["lint", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml"]}
+{"name": "diff-postgres", "args": ["diff", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "sample/postgres"]}
+{"name": "doc-postgres18", "args": ["doc", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-f", "out/postgres18"]}
+{"name": "out-postgres18-json", "args": ["out", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-t", "json"]}
+{"name": "out-postgres18-yaml", "args": ["out", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-t", "yaml"]}
+{"name": "out-postgres18-md", "args": ["out", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-t", "md"]}
+{"name": "out-postgres18-dot", "args": ["out", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-t", "dot"]}
+{"name": "out-postgres18-plantuml", "args": ["out", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-t", "plantuml"]}
+{"name": "out-postgres18-mermaid", "args": ["out", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-t", "mermaid"]}
+{"name": "out-postgres18-config", "args": ["out", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-t", "config"]}
+{"name": "lint-postgres18", "args": ["lint", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable"]}
+{"name": "doc-mysql56", "args": ["doc", "my://root:mypass@localhost:33306/testdb", "-c", "testdata/test_tbls.yml", "-f", "out/mysql56"]}
+{"name": "out-mysql56-json", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "testdata/test_tbls.yml", "-t", "json"]}
+{"name": "out-mysql56-yaml", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "testdata/test_tbls.yml", "-t", "yaml"]}
+{"name": "out-mysql56-md", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "testdata/test_tbls.yml", "-t", "md"]}
+{"name": "out-mysql56-dot", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "testdata/test_tbls.yml", "-t", "dot"]}
+{"name": "out-mysql56-plantuml", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "testdata/test_tbls.yml", "-t", "plantuml"]}
+{"name": "out-mysql56-mermaid", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "testdata/test_tbls.yml", "-t", "mermaid"]}
+{"name": "out-mysql56-config", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "testdata/test_tbls.yml", "-t", "config"]}
+{"name": "lint-mysql56", "args": ["lint", "my://root:mypass@localhost:33306/testdb", "-c", "testdata/test_tbls.yml"]}
+{"name": "diff-mysql56", "args": ["diff", "my://root:mypass@localhost:33306/testdb", "-c", "testdata/test_tbls.yml", "sample/mysql56"]}
+{"name": "doc-mysql", "args": ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-f", "out/mysql"]}
+{"name": "out-mysql-json", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "json"]}
+{"name": "out-mysql-yaml", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "yaml"]}
+{"name": "out-mysql-md", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "md"]}
+{"name": "out-mysql-dot", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "dot"]}
+{"name": "out-mysql-plantuml", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "plantuml"]}
+{"name": "out-mysql-mermaid", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "mermaid"]}
+{"name": "out-mysql-config", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "config"]}
+{"name": "lint-mysql", "args": ["lint", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml"]}
+{"name": "diff-mysql", "args": ["diff", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "sample/mysql"]}
+{"name": "doc-detect_relations", "args": ["doc", "my://root:mypass@localhost:33308/relations", "-c", "testdata/test_tbls_detect_relations.yml", "-f", "out/detect_relations"]}
+{"name": "out-detect_relations-json", "args": ["out", "my://root:mypass@localhost:33308/relations", "-c", "testdata/test_tbls_detect_relations.yml", "-t", "json"]}
+{"name": "out-detect_relations-yaml", "args": ["out", "my://root:mypass@localhost:33308/relations", "-c", "testdata/test_tbls_detect_relations.yml", "-t", "yaml"]}
+{"name": "out-detect_relations-md", "args": ["out", "my://root:mypass@localhost:33308/relations", "-c", "testdata/test_tbls_detect_relations.yml", "-t", "md"]}
+{"name": "out-detect_relations-dot", "args": ["out", "my://root:mypass@localhost:33308/relations", "-c", "testdata/test_tbls_detect_relations.yml", "-t", "dot"]}
+{"name": "out-detect_relations-plantuml", "args": ["out", "my://root:mypass@localhost:33308/relations", "-c", "testdata/test_tbls_detect_relations.yml", "-t", "plantuml"]}
+{"name": "out-detect_relations-mermaid", "args": ["out", "my://root:mypass@localhost:33308/relations", "-c", "testdata/test_tbls_detect_relations.yml", "-t", "mermaid"]}
+{"name": "out-detect_relations-config", "args": ["out", "my://root:mypass@localhost:33308/relations", "-c", "testdata/test_tbls_detect_relations.yml", "-t", "config"]}
+{"name": "lint-detect_relations", "args": ["lint", "my://root:mypass@localhost:33308/relations", "-c", "testdata/test_tbls_detect_relations.yml"]}
+{"name": "diff-detect_relations", "args": ["diff", "my://root:mypass@localhost:33308/relations", "-c", "testdata/test_tbls_detect_relations.yml", "sample/detect_relations"]}
+{"name": "doc-detect_relations_singular", "args": ["doc", "my://root:mypass@localhost:33308/relations_singular", "-c", "testdata/test_tbls_detect_relations_singular.yml", "-f", "out/detect_relations_singular"]}
+{"name": "out-detect_relations_singular-json", "args": ["out", "my://root:mypass@localhost:33308/relations_singular", "-c", "testdata/test_tbls_detect_relations_singular.yml", "-t", "json"]}
+{"name": "out-detect_relations_singular-yaml", "args": ["out", "my://root:mypass@localhost:33308/relations_singular", "-c", "testdata/test_tbls_detect_relations_singular.yml", "-t", "yaml"]}
+{"name": "out-detect_relations_singular-md", "args": ["out", "my://root:mypass@localhost:33308/relations_singular", "-c", "testdata/test_tbls_detect_relations_singular.yml", "-t", "md"]}
+{"name": "out-detect_relations_singular-dot", "args": ["out", "my://root:mypass@localhost:33308/relations_singular", "-c", "testdata/test_tbls_detect_relations_singular.yml", "-t", "dot"]}
+{"name": "out-detect_relations_singular-plantuml", "args": ["out", "my://root:mypass@localhost:33308/relations_singular", "-c", "testdata/test_tbls_detect_relations_singular.yml", "-t", "plantuml"]}
+{"name": "out-detect_relations_singular-mermaid", "args": ["out", "my://root:mypass@localhost:33308/relations_singular", "-c", "testdata/test_tbls_detect_relations_singular.yml", "-t", "mermaid"]}
+{"name": "out-detect_relations_singular-config", "args": ["out", "my://root:mypass@localhost:33308/relations_singular", "-c", "testdata/test_tbls_detect_relations_singular.yml", "-t", "config"]}
+{"name": "lint-detect_relations_singular", "args": ["lint", "my://root:mypass@localhost:33308/relations_singular", "-c", "testdata/test_tbls_detect_relations_singular.yml"]}
+{"name": "diff-detect_relations_singular", "args": ["diff", "my://root:mypass@localhost:33308/relations_singular", "-c", "testdata/test_tbls_detect_relations_singular.yml", "sample/detect_relations_singular"]}
+{"name": "doc-mariadb", "args": ["doc", "maria://root:mypass@localhost:33309/testdb", "-c", "testdata/test_tbls.yml", "-f", "out/mariadb"]}
+{"name": "out-mariadb-json", "args": ["out", "maria://root:mypass@localhost:33309/testdb", "-c", "testdata/test_tbls.yml", "-t", "json"]}
+{"name": "out-mariadb-yaml", "args": ["out", "maria://root:mypass@localhost:33309/testdb", "-c", "testdata/test_tbls.yml", "-t", "yaml"]}
+{"name": "out-mariadb-md", "args": ["out", "maria://root:mypass@localhost:33309/testdb", "-c", "testdata/test_tbls.yml", "-t", "md"]}
+{"name": "out-mariadb-dot", "args": ["out", "maria://root:mypass@localhost:33309/testdb", "-c", "testdata/test_tbls.yml", "-t", "dot"]}
+{"name": "out-mariadb-plantuml", "args": ["out", "maria://root:mypass@localhost:33309/testdb", "-c", "testdata/test_tbls.yml", "-t", "plantuml"]}
+{"name": "out-mariadb-mermaid", "args": ["out", "maria://root:mypass@localhost:33309/testdb", "-c", "testdata/test_tbls.yml", "-t", "mermaid"]}
+{"name": "out-mariadb-config", "args": ["out", "maria://root:mypass@localhost:33309/testdb", "-c", "testdata/test_tbls.yml", "-t", "config"]}
+{"name": "lint-mariadb", "args": ["lint", "maria://root:mypass@localhost:33309/testdb", "-c", "testdata/test_tbls.yml"]}
+{"name": "diff-mariadb", "args": ["diff", "maria://root:mypass@localhost:33309/testdb", "-c", "testdata/test_tbls.yml", "sample/mariadb"]}
+{"name": "doc-mssql", "args": ["doc", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", "-c", "testdata/test_tbls_mssql.yml", "-f", "out/mssql"]}
+{"name": "out-mssql-json", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", "-c", "testdata/test_tbls_mssql.yml", "-t", "json"]}
+{"name": "out-mssql-yaml", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", "-c", "testdata/test_tbls_mssql.yml", "-t", "yaml"]}
+{"name": "out-mssql-md", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", "-c", "testdata/test_tbls_mssql.yml", "-t", "md"]}
+{"name": "out-mssql-dot", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", "-c", "testdata/test_tbls_mssql.yml", "-t", "dot"]}
+{"name": "out-mssql-plantuml", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", "-c", "testdata/test_tbls_mssql.yml", "-t", "plantuml"]}
+{"name": "out-mssql-mermaid", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", "-c", "testdata/test_tbls_mssql.yml", "-t", "mermaid"]}
+{"name": "out-mssql-config", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", "-c", "testdata/test_tbls_mssql.yml", "-t", "config"]}
+{"name": "lint-mssql", "args": ["lint", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", "-c", "testdata/test_tbls_mssql.yml"]}
+{"name": "diff-mssql", "args": ["diff", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", "-c", "testdata/test_tbls_mssql.yml", "sample/mssql"]}
+{"name": "doc-azuresql", "args": ["doc", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true", "-c", "testdata/test_tbls_azuresql.yml", "-f", "out/azuresql"]}
+{"name": "out-azuresql-json", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true", "-c", "testdata/test_tbls_azuresql.yml", "-t", "json"]}
+{"name": "out-azuresql-yaml", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true", "-c", "testdata/test_tbls_azuresql.yml", "-t", "yaml"]}
+{"name": "out-azuresql-md", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true", "-c", "testdata/test_tbls_azuresql.yml", "-t", "md"]}
+{"name": "out-azuresql-dot", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true", "-c", "testdata/test_tbls_azuresql.yml", "-t", "dot"]}
+{"name": "out-azuresql-plantuml", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true", "-c", "testdata/test_tbls_azuresql.yml", "-t", "plantuml"]}
+{"name": "out-azuresql-mermaid", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true", "-c", "testdata/test_tbls_azuresql.yml", "-t", "mermaid"]}
+{"name": "out-azuresql-config", "args": ["out", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true", "-c", "testdata/test_tbls_azuresql.yml", "-t", "config"]}
+{"name": "lint-azuresql", "args": ["lint", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true", "-c", "testdata/test_tbls_azuresql.yml"]}
+{"name": "diff-azuresql", "args": ["diff", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true", "-c", "testdata/test_tbls_azuresql.yml", "sample/azuresql"]}
+{"name": "doc-mongo", "args": ["doc", "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin", "-f", "out/mongo"]}
+{"name": "out-mongo-json", "args": ["out", "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin", "-t", "json"]}
+{"name": "out-mongo-yaml", "args": ["out", "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin", "-t", "yaml"]}
+{"name": "out-mongo-md", "args": ["out", "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin", "-t", "md"]}
+{"name": "out-mongo-dot", "args": ["out", "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin", "-t", "dot"]}
+{"name": "out-mongo-plantuml", "args": ["out", "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin", "-t", "plantuml"]}
+{"name": "out-mongo-mermaid", "args": ["out", "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin", "-t", "mermaid"]}
+{"name": "out-mongo-config", "args": ["out", "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin", "-t", "config"]}
+{"name": "lint-mongo", "args": ["lint", "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin"]}
+{"name": "diff-mongo", "args": ["diff", "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin", "sample/mongo"]}
+{"name": "doc-dynamodb", "args": ["doc", "dynamodb://ap-northeast-1", "-c", "testdata/test_tbls_dynamodb.yml", "-f", "out/dynamodb"], "env": {"AWS_ENDPOINT_URL": "http://localhost:18000", "AWS_ACCESS_KEY_ID": "dummy", "AWS_SECRET_ACCESS_KEY": "dummy", "AWS_DEFAULT_REGION": "ap-northeast-1"}}
+{"name": "out-dynamodb-json", "args": ["out", "dynamodb://ap-northeast-1", "-c", "testdata/test_tbls_dynamodb.yml", "-t", "json"], "env": {"AWS_ENDPOINT_URL": "http://localhost:18000", "AWS_ACCESS_KEY_ID": "dummy", "AWS_SECRET_ACCESS_KEY": "dummy", "AWS_DEFAULT_REGION": "ap-northeast-1"}}
+{"name": "out-dynamodb-yaml", "args": ["out", "dynamodb://ap-northeast-1", "-c", "testdata/test_tbls_dynamodb.yml", "-t", "yaml"], "env": {"AWS_ENDPOINT_URL": "http://localhost:18000", "AWS_ACCESS_KEY_ID": "dummy", "AWS_SECRET_ACCESS_KEY": "dummy", "AWS_DEFAULT_REGION": "ap-northeast-1"}}
+{"name": "out-dynamodb-md", "args": ["out", "dynamodb://ap-northeast-1", "-c", "testdata/test_tbls_dynamodb.yml", "-t", "md"], "env": {"AWS_ENDPOINT_URL": "http://localhost:18000", "AWS_ACCESS_KEY_ID": "dummy", "AWS_SECRET_ACCESS_KEY": "dummy", "AWS_DEFAULT_REGION": "ap-northeast-1"}}
+{"name": "out-dynamodb-dot", "args": ["out", "dynamodb://ap-northeast-1", "-c", "testdata/test_tbls_dynamodb.yml", "-t", "dot"], "env": {"AWS_ENDPOINT_URL": "http://localhost:18000", "AWS_ACCESS_KEY_ID": "dummy", "AWS_SECRET_ACCESS_KEY": "dummy", "AWS_DEFAULT_REGION": "ap-northeast-1"}}
+{"name": "out-dynamodb-plantuml", "args": ["out", "dynamodb://ap-northeast-1", "-c", "testdata/test_tbls_dynamodb.yml", "-t", "plantuml"], "env": {"AWS_ENDPOINT_URL": "http://localhost:18000", "AWS_ACCESS_KEY_ID": "dummy", "AWS_SECRET_ACCESS_KEY": "dummy", "AWS_DEFAULT_REGION": "ap-northeast-1"}}
+{"name": "out-dynamodb-mermaid", "args": ["out", "dynamodb://ap-northeast-1", "-c", "testdata/test_tbls_dynamodb.yml", "-t", "mermaid"], "env": {"AWS_ENDPOINT_URL": "http://localhost:18000", "AWS_ACCESS_KEY_ID": "dummy", "AWS_SECRET_ACCESS_KEY": "dummy", "AWS_DEFAULT_REGION": "ap-northeast-1"}}
+{"name": "out-dynamodb-config", "args": ["out", "dynamodb://ap-northeast-1", "-c", "testdata/test_tbls_dynamodb.yml", "-t", "config"], "env": {"AWS_ENDPOINT_URL": "http://localhost:18000", "AWS_ACCESS_KEY_ID": "dummy", "AWS_SECRET_ACCESS_KEY": "dummy", "AWS_DEFAULT_REGION": "ap-northeast-1"}}
+{"name": "lint-dynamodb", "args": ["lint", "dynamodb://ap-northeast-1", "-c", "testdata/test_tbls_dynamodb.yml"], "env": {"AWS_ENDPOINT_URL": "http://localhost:18000", "AWS_ACCESS_KEY_ID": "dummy", "AWS_SECRET_ACCESS_KEY": "dummy", "AWS_DEFAULT_REGION": "ap-northeast-1"}}
+{"name": "diff-dynamodb", "args": ["diff", "dynamodb://ap-northeast-1", "-c", "testdata/test_tbls_dynamodb.yml", "sample/dynamodb"], "env": {"AWS_ENDPOINT_URL": "http://localhost:18000", "AWS_ACCESS_KEY_ID": "dummy", "AWS_SECRET_ACCESS_KEY": "dummy", "AWS_DEFAULT_REGION": "ap-northeast-1"}}
+{"name": "doc-clickhouse", "args": ["doc", "clickhouse://default@localhost:9000/testdb", "-f", "out/clickhouse"]}
+{"name": "out-clickhouse-json", "args": ["out", "clickhouse://default@localhost:9000/testdb", "-t", "json"]}
+{"name": "out-clickhouse-yaml", "args": ["out", "clickhouse://default@localhost:9000/testdb", "-t", "yaml"]}
+{"name": "out-clickhouse-md", "args": ["out", "clickhouse://default@localhost:9000/testdb", "-t", "md"]}
+{"name": "out-clickhouse-dot", "args": ["out", "clickhouse://default@localhost:9000/testdb", "-t", "dot"]}
+{"name": "out-clickhouse-plantuml", "args": ["out", "clickhouse://default@localhost:9000/testdb", "-t", "plantuml"]}
+{"name": "out-clickhouse-mermaid", "args": ["out", "clickhouse://default@localhost:9000/testdb", "-t", "mermaid"]}
+{"name": "out-clickhouse-config", "args": ["out", "clickhouse://default@localhost:9000/testdb", "-t", "config"]}
+{"name": "lint-clickhouse", "args": ["lint", "clickhouse://default@localhost:9000/testdb"]}
+{"name": "diff-clickhouse", "args": ["diff", "clickhouse://default@localhost:9000/testdb", "sample/clickhouse"]}
+{"name": "doc-sqlite", "args": ["doc", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-f", "out/sqlite"]}
+{"name": "out-sqlite-json", "args": ["out", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-t", "json"]}
+{"name": "out-sqlite-yaml", "args": ["out", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-t", "yaml"]}
+{"name": "out-sqlite-md", "args": ["out", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-t", "md"]}
+{"name": "out-sqlite-dot", "args": ["out", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-t", "dot"]}
+{"name": "out-sqlite-plantuml", "args": ["out", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-t", "plantuml"]}
+{"name": "out-sqlite-mermaid", "args": ["out", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-t", "mermaid"]}
+{"name": "out-sqlite-config", "args": ["out", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-t", "config"]}
+{"name": "lint-sqlite", "args": ["lint", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml"]}
+{"name": "diff-sqlite", "args": ["diff", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "sample/sqlite"]}
+{"name": "doc-exclude", "args": ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/exclude_test_tbls.yml", "-f", "out/exclude"]}
+{"name": "lint-exclude", "args": ["lint", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/exclude_test_tbls.yml"]}
+{"name": "diff-exclude", "args": ["diff", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/exclude_test_tbls.yml", "sample/exclude"]}
+{"name": "doc-dict", "args": ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/dict_test_tbls.yml", "-f", "out/dict"]}
+{"name": "lint-dict", "args": ["lint", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/dict_test_tbls.yml"]}
+{"name": "diff-dict", "args": ["diff", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/dict_test_tbls.yml", "sample/dict"]}
+{"name": "doc-font", "args": ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/font_test_tbls.yml", "-f", "out/font"]}
+{"name": "lint-font", "args": ["lint", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/font_test_tbls.yml"]}
+{"name": "doc-number", "args": ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/number_test_tbls.yml", "-f", "out/number"]}
+{"name": "lint-number", "args": ["lint", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/number_test_tbls.yml"]}
+{"name": "diff-number", "args": ["diff", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/number_test_tbls.yml", "sample/number"]}
+{"name": "doc-hide", "args": ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/hide_test_tbls.yml", "-f", "out/hide"]}
+{"name": "lint-hide", "args": ["lint", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/hide_test_tbls.yml"]}
+{"name": "diff-hide", "args": ["diff", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/hide_test_tbls.yml", "sample/hide"]}
+{"name": "doc-hide_not_related_column", "args": ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls_hide_not_related_column.yml", "-f", "out/hide_not_related_column"]}
+{"name": "lint-hide_not_related_column", "args": ["lint", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls_hide_not_related_column.yml"]}
+{"name": "diff-hide_not_related_column", "args": ["diff", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls_hide_not_related_column.yml", "sample/hide_not_related_column"]}
+{"name": "doc-viewpoints", "args": ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls_viewpoints.yml", "-f", "out/viewpoints"]}
+{"name": "lint-viewpoints", "args": ["lint", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls_viewpoints.yml"]}
+{"name": "diff-viewpoints", "args": ["diff", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls_viewpoints.yml", "sample/viewpoints"]}
+{"name": "doc-adjust", "args": ["doc", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-j", "-f", "out/adjust"]}
+{"name": "lint-adjust", "args": ["lint", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml"]}
+{"name": "diff-adjust", "args": ["diff", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-j", "sample/adjust"]}
+{"name": "doc-png", "args": ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "png", "-f", "out/png"]}
+{"name": "lint-png", "args": ["lint", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml"]}
+{"name": "doc-mermaid", "args": ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "mermaid", "-f", "out/mermaid"]}
+{"name": "lint-mermaid", "args": ["lint", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml"]}
+{"name": "out-mysql-xlsx-file", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "xlsx", "-o", "out/mysql.xlsx"]}
+{"name": "out-mysql-svg-file", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "svg", "-o", "out/schema.svg"]}
+{"name": "out-sqlite-png-file", "args": ["out", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-t", "png", "-o", "out/schema.png"]}
+{"name": "out-sqlite-json-file", "args": ["out", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-t", "json", "-o", "out/schema.json"]}
+{"name": "out-postgres-md-table", "args": ["out", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "md", "--table", "administrator.blogs"]}
+{"name": "out-sqlite-dot-table-distance", "args": ["out", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-t", "dot", "--table", "posts", "--distance", "1"]}
+{"name": "out-mysql-json-include-exclude", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "json", "--include", "user*", "--exclude", "user_options"]}
+{"name": "out-mysql-sort-json", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "json", "--sort"]}
+{"name": "out-viewpoints-md-0", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls_viewpoints.yml", "-t", "md", "--viewpoint", "0"]}
+{"name": "out-viewpoints-mermaid-1", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls_viewpoints.yml", "-t", "mermaid", "--viewpoint", "1"]}
+{"name": "out-mysql-label", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "json", "--label", "green"]}
+{"name": "out-sqlite-unknown-format", "args": ["out", "sq://testdata/testdb.sqlite3", "-t", "nosuchformat"]}
+{"name": "diff-postgres18-vs-postgres", "args": ["diff", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable"]}
+{"name": "diff-json-sqlite", "args": ["diff", "json://testdata/testdb.json", "sample/sqlite"]}
+{"name": "diff-mysql-sort", "args": ["diff", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "--sort", "sample/mysql"]}
+{"name": "doc-env-mysql56", "args": ["doc", "-c", "testdata/test_tbls.yml", "-f"], "env": {"TBLS_DSN": "my://root:mypass@localhost:33306/testdb", "TBLS_DOC_PATH": "out/env_mysql56"}}
+{"name": "diff-env-mysql56", "args": ["diff", "-c", "testdata/test_tbls.yml"], "env": {"TBLS_DSN": "my://root:mypass@localhost:33306/testdb", "TBLS_DOC_PATH": "sample/mysql56"}}
+{"name": "doc-sqlite-without-er", "args": ["doc", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "--without-er", "-f", "out/noer"]}
+{"name": "doc-sqlite-base-url", "args": ["doc", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-b", "https://example.com/docs", "-f", "out/baseurl"]}
+{"name": "doc-sqlite-table-filter", "args": ["doc", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "--table", "posts", "-f", "out/posts_only"]}
+{"name": "doc-exists-no-force", "args": ["doc", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "sample/sqlite"]}
+{"name": "doc-no-dsn", "args": ["doc", "-f", "out/nodsn"]}
+{"name": "out-bad-scheme", "args": ["out", "nosuchdb://x/y"]}
+{"name": "out-unreachable-pg", "args": ["out", "pg://postgres:pgpass@localhost:1/testdb?sslmode=disable"]}
+{"name": "lint-missing-config", "args": ["lint", "sq://testdata/testdb.sqlite3", "-c", "testdata/no_such_config.yml"]}
+{"name": "diff-missing-docpath", "args": ["diff", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "sample/no_such_dir"]}
+{"name": "out-mysql-bad-password", "args": ["out", "my://root:wrong@localhost:33308/testdb"]}
+{"name": "version", "args": ["version"]}
+{"name": "completion-bash", "args": ["completion", "bash"]}
+{"name": "completion-zsh", "args": ["completion", "zsh"]}
+{"name": "completion-fish", "args": ["completion", "fish"]}
+{"name": "completion-powershell", "args": ["completion", "powershell"]}
+{"name": "completion-bash-out-file", "args": ["completion", "bash", "-o", "completion.bash"]}
+{"name": "ls-sqlite", "args": ["ls", "--dsn", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml"]}
+{"name": "ls-sqlite-long", "args": ["ls", "--dsn", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-l"]}
+{"name": "ls-postgres-long", "args": ["ls", "--dsn", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "--long"]}
+{"name": "ls-mysql-table-distance", "args": ["ls", "--dsn", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "--table", "posts", "--distance", "1"]}
+{"name": "ls-mysql-include-exclude-label", "args": ["ls", "--dsn", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "--include", "user*", "--exclude", "user_options", "--label", "green"]}
+{"name": "coverage-sqlite", "args": ["coverage", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml"]}
+{"name": "coverage-sqlite-json", "args": ["coverage", "--dsn", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "--format", "json"]}
+{"name": "coverage-postgres", "args": ["coverage", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml"]}
+{"name": "coverage-postgres-json", "args": ["coverage", "--dsn", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "--format", "json"]}
+{"name": "coverage-mysql", "args": ["coverage", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml"]}
+{"name": "coverage-mysql-json", "args": ["coverage", "--dsn", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "--format", "json"]}
+{"name": "doc-sqlite-rm-dist", "args": ["doc", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "--rm-dist", "--er-format", "mermaid", "--force", "out/rmdist"]}
+{"name": "doc-sqlite-dsn-flag", "args": ["doc", "--dsn", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "--adjust-table", "--base-url", "https://example.com", "-f", "out/dsnflag"]}
+{"name": "out-sqlite-format-long", "args": ["out", "--dsn", "sq://testdata/testdb.sqlite3", "--config", "testdata/test_tbls.yml", "--format", "md", "--out", "README.out.md"]}
+{"name": "diff-sqlite-er-format", "args": ["diff", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "--er-format", "svg", "sample/sqlite"]}
+{"name": "doc-when-false", "args": ["doc", "sq://testdata/testdb.sqlite3", "--when", "false"]}
+{"name": "out-when-false", "args": ["out", "sq://testdata/testdb.sqlite3", "--when", "false"]}
+{"name": "lint-when-false", "args": ["lint", "sq://testdata/testdb.sqlite3", "--when", "false"]}
+{"name": "diff-when-false", "args": ["diff", "sq://testdata/testdb.sqlite3", "--when", "false"]}
+{"name": "ls-when-false", "args": ["ls", "sq://testdata/testdb.sqlite3", "--when", "false"]}
+{"name": "coverage-when-false", "args": ["coverage", "sq://testdata/testdb.sqlite3", "--when", "false"]}
+{"name": "lint-when-env-true", "args": ["lint", "--dsn", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "--when", "$TBLS_TEST_WHEN == 'yes'"], "env": {"TBLS_TEST_WHEN": "yes"}}
+{"name": "lint-when-env-false", "args": ["lint", "--dsn", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "--when", "$TBLS_TEST_WHEN == 'yes'"], "env": {"TBLS_TEST_WHEN": "no"}}
+{"name": "out-when-bad-expr", "args": ["out", "sq://testdata/testdb.sqlite3", "--when", "(("]}
+{"name": "root-when-false", "args": ["--when", "false", "doc"]}
+{"name": "root-no-args", "args": []}
+{"name": "root-unknown-command", "args": ["nosuchcommand"]}

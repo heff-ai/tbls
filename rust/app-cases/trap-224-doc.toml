@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["doc", "--dsn", "héllo wörld", "-c", "testdata/test_tbls.yml", "--adjust-table", "--base-url", "https://example.com", "-f", "out/dsnflag"]
+status.code = 1
+fs.sandbox = true

@@ -1,0 +1,25 @@
+comment_stars.user_id: column comment required.
+comment_stars.comment_post_id: column comment required.
+comment_stars.comment_user_id: column comment required.
+comments.post_id: column comment required.
+comments.user_id: column comment required.
+hyphen-table.hyphen-column: column comment required.
+logs.user_id: column comment required.
+logs.post_id: column comment required.
+logs.comment_id: column comment required.
+logs.comment_star_id: column comment required.
+logs.payload: column comment required.
+posts.user_id: column comment required.
+posts.title: column comment required.
+user_options.user_id: column comment required.
+user_options.show_email: column comment required.
+users.username: column comment required.
+users.password: column comment required.
+comment_stars: too many columns. [6/5]
+comments: too many columns. [6/5]
+logs: too many columns. [7/5]
+post_comments: too many columns. [7/5]
+posts: too many columns. [7/5]
+users: too many columns. [6/5]
+
+23 detected

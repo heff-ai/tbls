@@ -1,0 +1,41 @@
+public.users.username: column comment required.
+public.users.password: column comment required.
+public.user_options.user_id: column comment required.
+public.user_options.show_email: column comment required.
+public.posts.user_id: column comment required.
+public.posts.title: column comment required.
+public.posts.labels: column comment required.
+public.comments.post_id: column comment required.
+public.comments.user_id: column comment required.
+public.comments.post_id_desc: column comment required.
+public.comment_stars.user_id: column comment required.
+public.comment_stars.comment_post_id: column comment required.
+public.comment_stars.comment_user_id: column comment required.
+public.logs.user_id: column comment required.
+public.logs.post_id: column comment required.
+public.logs.comment_id: column comment required.
+public.logs.comment_star_id: column comment required.
+public.logs.payload: column comment required.
+public.post_comments.comment: column comment required.
+public.post_comment_stars.comment_user: column comment required.
+public.post_comment_stars.comment_star_user: column comment required.
+public.hyphen-table.hyphen-column: column comment required.
+public.hyphen-table.CamelizeTableId: column comment required.
+administrator.blogs.user_id: column comment required.
+administrator.blogs.name: column comment required.
+administrator.blogs.description: column comment required.
+backup.blogs.user_id: column comment required.
+backup.blogs.dump: column comment required.
+backup.blog_options.blog_id: column comment required.
+backup.blog_options.label: column comment required.
+time.referencing.bar_id: column comment required.
+time.referencing.ht_id: column comment required.
+public.users: too many columns. [6/5]
+public.posts: too many columns. [8/5]
+public.comments: too many columns. [7/5]
+public.comment_stars: too many columns. [6/5]
+public.logs: too many columns. [7/5]
+public.post_comments: too many columns. [7/5]
+administrator.blogs: too many columns. [6/5]
+
+39 detected

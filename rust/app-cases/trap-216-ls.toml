@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["ls", "--dsn", "héllo wörld", "-c", "testdata/test_tbls.yml", "--include", "user*", "--exclude", "user_options", "--label", "green"]
+status.code = 1
+fs.sandbox = true

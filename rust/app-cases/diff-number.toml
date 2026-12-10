@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/number_test_tbls.yml", "sample/number"]
+status.code = 0
+fs.sandbox = true

@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["completion", "bash", "-o", "completion.bash"]
+status.code = 0
+fs.sandbox = true

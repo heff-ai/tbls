@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-t", "dot", "--table", "posts", "--distance", "1"]
+status.code = 0
+fs.sandbox = true

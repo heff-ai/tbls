@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "png", "-f", "out/png"]
+status.code = 0
+fs.sandbox = true

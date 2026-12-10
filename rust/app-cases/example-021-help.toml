@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["help", "doc"]
+status.code = 0
+fs.sandbox = true

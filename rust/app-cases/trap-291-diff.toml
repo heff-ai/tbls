@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "my://root:mypass@localhost:33306/testdb", "-c", "héllo wörld", "sample/mysql56"]
+status.code = 1
+fs.sandbox = true

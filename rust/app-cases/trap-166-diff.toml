@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "héllo wörld", "-c", "testdata/number_test_tbls.yml", "sample/number"]
+status.code = 1
+fs.sandbox = true

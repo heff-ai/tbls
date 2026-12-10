@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "--dsn", "sq://testdata/testdb.sqlite3", "--config", "testdata/test_tbls.yml", "--format", "md", "--out", "README.out.md"]
+status.code = 0
+fs.sandbox = true

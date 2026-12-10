@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["lint", "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin"]
+status.code = 0
+fs.sandbox = true

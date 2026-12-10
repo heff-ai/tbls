@@ -1,0 +1,72 @@
+# tbls -> Rust: port map
+
+Goal: a standalone Rust `tbls` with the Go original kept only as reference (see
+[DECISIONS.md](DECISIONS.md), ADR-001..007). Measured state: `rust-anything map --write`
+writes [PORT_MAP.md](PORT_MAP.md); this file is the plan and the claims.
+Start a new session here, then [HANDOFF.md](HANDOFF.md) if present.
+
+## Files
+
+- [DECISIONS.md](DECISIONS.md): ADRs (source of truth).
+- [GLOSSARY.md](GLOSSARY.md): domain terms and their Rust names.
+- [RULES.md](RULES.md): behavior the user corrected (`rust-anything rules .`).
+- [research/](research/): dependency research, one file per topic.
+- [app-inputs/gen.py](app-inputs/gen.py): generates the `app record` inputs (DB matrix).
+- [app-cases/](app-cases/): recorded CLI cases (trycmd); last report `app-cases/replay-report.md`.
+- [unit-inputs/](unit-inputs/): `record --inputs` files for unit crates.
+- [app/](app/): the Rust front door (`tbls`).
+
+## Recording
+
+545 cases: `doc`, `out` (json, yaml, md, dot, plantuml, mermaid, config; xlsx, svg, png to
+files), `lint`, `diff` against every database in `compose.yml` (postgres 9.5/15/18, mysql
+5.6/8 incl. `relations` and `relations_singular`, mariadb, mssql `testdb` and `azuresqldb`,
+mongo, dynamodb local, clickhouse) plus SQLite, the Makefile config variants, the remaining
+commands (`ls`, `coverage`, `completion`, `version`), `--when`, error paths, 22 README
+examples and 300 traps. Two runs of the original agreed on every case (no noise).
+
+Re-record: build `./tbls` (ADR-005), load the DBs (`make db`, needs `aws` CLI for dynamodb),
+then
+`rust-anything app record . --inputs rust/app-inputs/cases.jsonl --fresh testdata --fresh sample/<each dir in gen.py> --timeout 180 -- ./tbls`.
+
+## Units (from `analyze --whole-app`; wave order)
+
+State: `open`, `claimed by <session> <date>`, `done` (gate + replay results).
+
+| Wave | Unit | State | Notes |
+| ---: | --- | --- | --- |
+| 0 | `ddl/` | open | |
+| 0 | `cmdutil/` | open | `--when` expression (expr-lang) |
+| 0 | `dict/` | open | |
+| 0 | `internal/dburlscheme/` | open | xo/dburl scheme registration |
+| 0 | `version/` | open | constants only; wires `tbls version` |
+| 1 | `schema/` | open | 1364 lines, core model |
+| 2 | `config/` | open | 1597 lines |
+| 2 | `drivers/` | open | |
+| 2 | `drivers/sqlite/`, `drivers/postgres/`, `drivers/mssql/`, `drivers/mongodb/`, `drivers/dynamo/`, `drivers/clickhouse/` | open | recorded DBs |
+| 2 | `drivers/bq/`, `drivers/spanner/`, `drivers/snowflake/`, `drivers/databricks/` | open | cloud only, ADR-006 |
+| 2 | `output/`, `output/json/`, `output/yaml/` | open | |
+| 2 | `testutil/` | out of scope | test helpers |
+| 2 | `scripts/jsonschema/main.go` | out of scope | ADR-001 |
+| 3 | `drivers/mysql/`, `drivers/redshift/` | open | redshift cloud only |
+| 3 | `output/config/`, `output/dot/`, `output/mermaid/`, `output/plantuml/`, `output/xlsx/` | open | |
+| 4 | `drivers/mariadb/`, `coverage/`, `output/gviz/`, `output/md/` | open | gviz renders SVG/PNG via go-graphviz |
+| 5 | `datasource/` | open | |
+| 6 | `cmd/` | open | the commands themselves |
+| 7 | `main.go` | open | |
+
+A CLI front door only stops falling back when a whole command is answered in Rust, so the
+fallback rate stays at 100% until `version` (wave 0) and then the `doc`/`out`/`lint`/`diff`
+pipeline (datasource + a driver + schema + config + output) is ported for at least one DB.
+
+## Open questions (for the user)
+
+1. ADR-002, ADR-003, ADR-004, ADR-006 were taken as defaults overnight: confirm or change.
+2. Cloud drivers (BigQuery, Spanner, Snowflake, Databricks, Redshift): how to prove them
+   (recorded fixtures, emulators, or keep falling back / waive)?
+3. SVG/PNG ER diagrams come from Graphviz (go-graphviz, WASM). A Rust port needs a Graphviz
+   that renders byte-identical SVG: link the C library, or shell out to `dot`?
+
+## Out of scope
+
+`testutil/` (test helpers), `scripts/jsonschema` (developer tool, ADR-001).

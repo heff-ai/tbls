@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["lint", "sq://testdata/testdb.sqlite3", "-c", "héllo wörld"]
+status.code = 1
+fs.sandbox = true

@@ -1,0 +1,120 @@
+name: ""
+desc: Sample database document.
+labels:
+- sample
+- tbls
+dsn: my://root:mypass@localhost:33308/relations_singular
+docPath: dbdoc
+er:
+  format: svg
+  distance: 1
+lint:
+  requireTableComment:
+    enabled: false
+    allOrNothing: false
+    exclude: []
+  requireColumnComment:
+    enabled: true
+    allOrNothing: false
+    exclude:
+    - id
+    - created
+    - updated
+    excludeTables: []
+  requireIndexComment:
+    enabled: false
+    allOrNothing: false
+    exclude: []
+    excludeTables: []
+  requireConstraintComment:
+    enabled: false
+    allOrNothing: false
+    exclude: []
+    excludeTables: []
+  requireTriggerComment:
+    enabled: false
+    allOrNothing: false
+    exclude: []
+    excludeTables: []
+  requireTableLabels:
+    enabled: false
+    allOrNothing: false
+    exclude: []
+  unrelatedTable:
+    enabled: false
+    allOrNothing: false
+    exclude: []
+  columnCount:
+    enabled: true
+    max: 5
+    exclude: []
+  requireColumns:
+    enabled: false
+    columns: []
+  duplicateRelations:
+    enabled: false
+  requireForeignKeyIndex:
+    enabled: false
+    exclude: []
+  labelStyleBigQuery:
+    enabled: false
+    exclude: []
+  requireViewpoints:
+    enabled: false
+    exclude: []
+comments:
+- table: post
+  columnComments:
+    body: post body
+    title: column comment required.
+    user_id: column comment required.
+  labels:
+  - green
+  - red
+  - blue
+- table: log
+  columnComments:
+    comment_id: column comment required.
+    comment_star_id: column comment required.
+    payload: column comment required.
+    post_id: column comment required.
+    user_id: column comment required.
+- table: post_comment
+  tableComment: post and comments View table
+  columnComments:
+    comment_user: comment.user.username
+    created: comment.created
+    id: comment.id
+    post_user: post.user.username
+    title: post.title
+    updated: comment.updated
+- table: CamelizeTable
+  tableComment: column comment required.
+- table: comment
+  tableComment: column comment required.
+  columnComments:
+    post_id: column comment required.
+    user_id: column comment required.
+- table: comment_star
+  tableComment: column comment required.
+  columnComments:
+    comment_post_id: column comment required.
+    comment_user_id: column comment required.
+    user_id: column comment required.
+- table: hyphen-table
+  tableComment: column comment required.
+  columnComments:
+    hyphen-column: column comment required.
+- table: user
+  tableComment: column comment required.
+  columnComments:
+    password: column comment required.
+    username: column comment required.
+- table: user_option
+  tableComment: column comment required.
+  columnComments:
+    show_email: column comment required.
+    user_id: column comment required.
+detectVirtualRelations:
+  enabled: true
+  strategy: singularTableName

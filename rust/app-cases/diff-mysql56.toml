@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "my://root:mypass@localhost:33306/testdb", "-c", "testdata/test_tbls.yml", "sample/mysql56"]
+status.code = 0
+fs.sandbox = true

@@ -1,0 +1,20 @@
+digraph "" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "test.restaurants" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">test.restaurants</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[collection]</font></td></tr>
+                 <tr><td port="_id" align="left">_id <font color="#666666">[objectId]</font></td></tr>
+                 <tr><td port="address" align="left">address <font color="#666666">[document]</font></td></tr>
+                 <tr><td port="borough" align="left">borough <font color="#666666">[string]</font></td></tr>
+                 <tr><td port="cuisine" align="left">cuisine <font color="#666666">[string]</font></td></tr>
+                 <tr><td port="grades" align="left">grades <font color="#666666">[array]</font></td></tr>
+                 <tr><td port="name" align="left">name <font color="#666666">[string]</font></td></tr>
+                 <tr><td port="restaurant_id" align="left">restaurant_id <font color="#666666">[string]</font></td></tr>
+              </table>>];
+
+  // Relations
+}

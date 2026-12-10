@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/exclude_test_tbls.yml", "sample/exclude"]
+status.code = 0
+fs.sandbox = true

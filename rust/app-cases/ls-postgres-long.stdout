@@ -1,0 +1,17 @@
+NAME                     	TYPE             	COMMENT                           
+public.users             	BASE TABLE       	Users table                      	
+public.user_options      	BASE TABLE       	User options table               	
+public.posts             	BASE TABLE       	Posts table                      	
+public.comments          	BASE TABLE       	Comments Multi-line table comment	
+public.comment_stars     	BASE TABLE       	                                 	
+public.logs              	BASE TABLE       	audit log table                  	
+public.post_comments     	VIEW             	post and comments View table     	
+public.post_comment_stars	MATERIALIZED VIEW	                                 	
+public.CamelizeTable     	BASE TABLE       	                                 	
+public.hyphen-table      	BASE TABLE       	                                 	
+administrator.blogs      	BASE TABLE       	admin blogs                      	
+backup.blogs             	BASE TABLE       	                                 	
+backup.blog_options      	BASE TABLE       	                                 	
+time.bar                 	BASE TABLE       	                                 	
+time.hyphenated-table    	BASE TABLE       	                                 	
+time.referencing         	BASE TABLE       	                                 	

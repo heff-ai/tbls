@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["doc", "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin", "-f", "out/mongo"]
+status.code = 0
+fs.sandbox = true

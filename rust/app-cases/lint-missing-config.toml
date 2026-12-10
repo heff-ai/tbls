@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["lint", "sq://testdata/testdb.sqlite3", "-c", "testdata/no_such_config.yml"]
+status.code = 1
+fs.sandbox = true

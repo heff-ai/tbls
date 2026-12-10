@@ -1,0 +1,17 @@
+name: ""
+dsn: mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin
+docPath: dbdoc
+er:
+  format: svg
+  distance: 1
+comments:
+- table: test.restaurants
+  tableComment: column comment required.
+  columnComments:
+    _id: column comment required.
+    address: column comment required.
+    borough: column comment required.
+    cuisine: column comment required.
+    grades: column comment required.
+    name: column comment required.
+    restaurant_id: column comment required.

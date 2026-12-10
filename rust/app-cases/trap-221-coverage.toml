@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["coverage", "my://root:mypass@localhost:33308/testdb", "-c", "héllo wörld"]
+status.code = 1
+fs.sandbox = true

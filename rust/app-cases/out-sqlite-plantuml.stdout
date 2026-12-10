@@ -1,0 +1,121 @@
+@startuml
+!define table(name, desc) entity name as "desc" << (T,#5DBCD2) >>
+!define view(name, desc) entity name as "desc" << (V,#C6EDDB) >>
+!define column(name, type, desc) name <font color="#666666">[type]</font><font color="#333333">desc</font>
+hide methods
+hide stereotypes
+
+skinparam class {
+  BackgroundColor White
+  BorderColor #6E6E6E
+  ArrowColor #6E6E6E
+}
+
+' tables
+table("users", "users") {
+  column("id", "INTEGER", "")
+  column("username", "TEXT", "")
+  column("password", "TEXT", "")
+  column("email", "TEXT", "")
+  column("created", "NUMERIC", "")
+  column("updated", "NUMERIC", "")
+}
+table("user_options", "user_options") {
+  column("# user_id", "INTEGER", "")
+  column("show_email", "INTEGER", "")
+  column("created", "NUMERIC", "")
+  column("updated", "NUMERIC", "")
+}
+table("posts", "posts") {
+  column("id", "INTEGER", "")
+  column("# user_id", "INTEGER", "")
+  column("title", "TEXT", "")
+  column("body", "TEXT", "")
+  column("created", "NUMERIC", "")
+  column("updated", "NUMERIC", "")
+}
+table("comments", "comments") {
+  column("id", "INTEGER", "")
+  column("# post_id", "INTEGER", "")
+  column("# user_id", "INTEGER", "")
+  column("comment", "TEXT", "")
+  column("created", "NUMERIC", "")
+  column("updated", "NUMERIC", "")
+}
+table("comment_stars", "comment_stars") {
+  column("id", "INTEGER", "")
+  column("user_id", "INTEGER", "")
+  column("# comment_post_id", "INTEGER", "")
+  column("# comment_user_id", "INTEGER", "")
+  column("created", "NUMERIC", "")
+  column("updated", "NUMERIC", "")
+}
+table("logs", "logs") {
+  column("id", "INTEGER", "")
+  column("user_id", "INTEGER", "")
+  column("post_id", "INTEGER", "")
+  column("comment_id", "INTEGER", "")
+  column("comment_star_id", "INTEGER", "")
+  column("payload", "TEXT", "")
+  column("created", "NUMERIC", "")
+}
+table("post_comments", "post_comments") {
+  column("id", "INTEGER", "")
+  column("title", "TEXT", "")
+  column("post_user", "TEXT", "")
+  column("comment", "TEXT", "")
+  column("comment_user", "TEXT", "")
+  column("created", "NUMERIC", "")
+  column("updated", "NUMERIC", "")
+}
+table("CamelizeTable", "CamelizeTable") {
+  column("id", "INTEGER", "")
+  column("created", "NUMERIC", "")
+}
+table("hyphen-table", "hyphen-table") {
+  column("id", "INTEGER", "")
+  column("hyphen-column", "TEXT", "")
+  column("created", "NUMERIC", "")
+}
+table("check_constraints", "check_constraints") {
+  column("id", "INTEGER", "")
+  column("col", "TEXT", "")
+  column("brackets", "TEXT", "")
+  column("checkcheck", "TEXT", "")
+  column("downcase", "TEXT", "")
+  column("nl", "TEXT", "")
+}
+table("syslog", "syslog") {
+  column("logs", "", "")
+}
+table("access_log", "access_log") {
+  column("logs", "", "")
+}
+table("search_posts", "search_posts") {
+  column("title", "", "")
+  column("body", "", "")
+}
+table("search_comments", "search_comments") {
+  column("comment", "", "")
+}
+table("search_logs", "search_logs") {
+  column("payload", "", "")
+}
+table("search_users", "search_users") {
+  column("username", "", "")
+  column("email", "", "")
+}
+
+' relations
+"user_options" |o--o| "users" : "FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+"posts" }o--|| "users" : "FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+"comments" }o--|| "users" : "FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"comments" }o--|| "posts" : "FOREIGN KEY (post_id) REFERENCES posts (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"comment_stars" }o--|| "users" : "FOREIGN KEY (comment_user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"comment_stars" }o--|| "comments" : "FOREIGN KEY (comment_post_id, comment_user_id) REFERENCES comments (post_id, user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"logs" }o--|| "users" : "logs-&gt;users"
+"logs" }o--o| "posts" : "Additional Relation"
+"logs" }o--o| "comments" : "Additional Relation"
+"logs" ||--|| "comment_stars" : "Additional Relation"
+
+@enduml

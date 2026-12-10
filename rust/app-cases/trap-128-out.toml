@@ -1,0 +1,8 @@
+bin.name = "tbls"
+args = ["out", "héllo wörld", "-c", "testdata/test_tbls_dynamodb.yml", "-t", "yaml"]
+env.add.AWS_ACCESS_KEY_ID = "dummy"
+env.add.AWS_DEFAULT_REGION = "ap-northeast-1"
+env.add.AWS_ENDPOINT_URL = "http://localhost:18000"
+env.add.AWS_SECRET_ACCESS_KEY = "dummy"
+status.code = 1
+fs.sandbox = true

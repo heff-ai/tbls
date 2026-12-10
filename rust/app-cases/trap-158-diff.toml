@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "héllo wörld", "-c", "testdata/exclude_test_tbls.yml", "sample/exclude"]
+status.code = 1
+fs.sandbox = true

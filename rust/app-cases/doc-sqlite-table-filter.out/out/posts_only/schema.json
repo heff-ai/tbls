@@ -1,0 +1,124 @@
+{
+  "name": "testdb.sqlite3",
+  "desc": "Sample database document.",
+  "tables": [
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "post body"
+        },
+        {
+          "name": "created",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_user_id_idx",
+          "def": "CREATE INDEX posts_user_id_idx ON posts(user_id)",
+          "table": "posts",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "posts",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "posts",
+          "referenced_table": "users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "update_posts_updated",
+          "def": "CREATE TRIGGER update_posts_updated AFTER UPDATE ON posts FOR EACH ROW\nBEGIN\n  UPDATE posts SET updated = current_timestamp WHERE id = OLD.id;\nEND"
+        },
+        {
+          "name": "posts_fts_insert",
+          "def": "CREATE TRIGGER posts_fts_insert AFTER INSERT ON posts BEGIN\n  INSERT INTO search_posts(rowid, title, body) VALUES (new.id, new.title, new.body);\nEND"
+        },
+        {
+          "name": "posts_fts_delete",
+          "def": "CREATE TRIGGER posts_fts_delete AFTER DELETE ON posts BEGIN\n  INSERT INTO search_posts(search_posts, rowid, title, body) VALUES('delete', old.id, old.title, old.body);\nEND"
+        },
+        {
+          "name": "posts_fts_update",
+          "def": "CREATE TRIGGER posts_fts_update AFTER UPDATE ON posts BEGIN\n  INSERT INTO search_posts(search_posts, rowid, title, body) VALUES('delete', old.id, old.title, old.body);\n  INSERT INTO search_posts(rowid, title, body) VALUES (new.id, new.title, new.body);\nEND"
+        }
+      ],
+      "def": "CREATE TABLE posts (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  user_id INTEGER NOT NULL,\n  title TEXT NOT NULL,\n  body TEXT NOT NULL,\n  created NUMERIC NOT NULL,\n  updated NUMERIC,\n  CONSTRAINT posts_user_id_fk FOREIGN KEY(user_id) REFERENCES users(id) MATCH NONE ON UPDATE NO ACTION ON DELETE CASCADE\n)",
+      "labels": [
+        {
+          "name": "green",
+          "virtual": true
+        },
+        {
+          "name": "red",
+          "virtual": true
+        },
+        {
+          "name": "blue",
+          "virtual": true
+        }
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  },
+  "labels": [
+    {
+      "name": "sample",
+      "virtual": true
+    },
+    {
+      "name": "tbls",
+      "virtual": true
+    }
+  ]
+}

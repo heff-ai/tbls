@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["lint", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", "-c", "testdata/test_tbls_mssql.yml"]
+status.code = 1
+fs.sandbox = true

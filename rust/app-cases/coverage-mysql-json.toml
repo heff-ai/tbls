@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["coverage", "--dsn", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "--format", "json"]
+status.code = 0
+fs.sandbox = true

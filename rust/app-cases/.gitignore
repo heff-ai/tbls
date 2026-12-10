@@ -1,0 +1,4 @@
+# Fixtures the root .gitignore would drop (*.sqlite3, tbls.yml, .tbls.yml)
+!files/**/*.sqlite3
+!files/**/tbls.yml
+!files/**/.tbls.yml

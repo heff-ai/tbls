@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "héllo wörld", "-c", "testdata/test_tbls_hide_not_related_column.yml", "sample/hide_not_related_column"]
+status.code = 1
+fs.sandbox = true

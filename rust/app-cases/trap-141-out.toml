@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "日本語", "-t", "plantuml"]
+status.code = 1
+fs.sandbox = true

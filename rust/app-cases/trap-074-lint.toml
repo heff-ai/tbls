@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["lint", "héllo wörld", "-c", "testdata/test_tbls_detect_relations.yml"]
+status.code = 1
+fs.sandbox = true

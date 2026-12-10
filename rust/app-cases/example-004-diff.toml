@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "postgres://dbuser:*****@local:5432/dbname", "postgres://dbuser:*****@production:5432/dbname"]
+status.code = 1
+fs.sandbox = true

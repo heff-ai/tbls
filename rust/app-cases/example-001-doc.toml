@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["doc", "postgres://dbuser:dbpass@hostname:5432/dbname"]
+status.code = 1
+fs.sandbox = true

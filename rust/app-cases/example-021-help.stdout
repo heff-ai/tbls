@@ -1,0 +1,21 @@
+'tbls doc' analyzes a database and generate document in GitHub Friendly Markdown format.
+
+Usage:
+  tbls doc [DSN] [DOC_PATH] [flags]
+
+Flags:
+  -j, --adjust-table       adjust column width of table
+  -b, --base-url string    base url for links
+  -c, --config string      config file path
+      --dsn string         data source name
+  -t, --er-format string   ER diagrams output format (png, jpg, svg, mermaid). default: svg
+      --exclude strings    tables to exclude
+  -f, --force              force
+  -h, --help               help for doc
+      --include strings    tables to include
+      --label strings      table labels to be included
+      --rm-dist            remove files in docPath before generating documents
+      --sort               sort
+      --table strings      target table (tables to include)
+      --when string        command execute condition
+      --without-er         no generate ER diagrams

@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "clickhouse://default@localhost:9000/testdb", "-t", "dot"]
+status.code = 0
+fs.sandbox = true

@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "héllo wörld", "sample/postgres95"]
+status.code = 1
+fs.sandbox = true

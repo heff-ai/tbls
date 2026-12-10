@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["ls", "héllo wörld", "--when", "false"]
+status.code = 1
+fs.sandbox = true

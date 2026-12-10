@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["ls", "--dsn", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "--table", "posts", "--distance", "1"]
+status.code = 0
+fs.sandbox = true

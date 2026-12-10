@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "sq://testdata/testdb.sqlite3", "-c", "héllo wörld", "-t", "plantuml"]
+status.code = 1
+fs.sandbox = true

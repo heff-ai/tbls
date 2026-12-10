@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["coverage", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml"]
+status.code = 0
+fs.sandbox = true

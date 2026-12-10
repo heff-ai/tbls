@@ -1,0 +1,140 @@
+@startuml
+!define table(name, desc) entity name as "desc" << (T,#5DBCD2) >>
+!define view(name, desc) entity name as "desc" << (V,#C6EDDB) >>
+!define column(name, type, desc) name <font color="#666666">[type]</font><font color="#333333">desc</font>
+hide methods
+hide stereotypes
+
+skinparam class {
+  BackgroundColor White
+  BorderColor #6E6E6E
+  ArrowColor #6E6E6E
+}
+
+' tables
+table("public.users", "public.users") {
+  column("id", "integer", "")
+  column("username", "varchar(50)", "")
+  column("password", "varchar(50)", "")
+  column("email", "varchar(355)", "")
+  column("created", "timestamp without time zone", "")
+  column("updated", "timestamp without time zone", "")
+}
+table("public.user_options", "public.user_options") {
+  column("# user_id", "integer", "")
+  column("show_email", "boolean", "")
+  column("created", "timestamp without time zone", "")
+  column("updated", "timestamp without time zone", "")
+}
+table("public.posts", "public.posts") {
+  column("id", "bigint", "")
+  column("# user_id", "integer", "")
+  column("title", "varchar(255)", "")
+  column("body", "text", "")
+  column("post_type", "post_types", "")
+  column("labels", "varchar(50)[]", "")
+  column("created", "timestamp without time zone", "")
+  column("updated", "timestamp without time zone", "")
+}
+table("public.comments", "public.comments") {
+  column("id", "bigint", "")
+  column("# post_id", "bigint", "")
+  column("# user_id", "integer", "")
+  column("comment", "text", "")
+  column("created", "timestamp without time zone", "")
+  column("updated", "timestamp without time zone", "")
+}
+table("public.comment_stars", "public.comment_stars") {
+  column("id", "uuid", "")
+  column("user_id", "integer", "")
+  column("# comment_post_id", "bigint", "")
+  column("# comment_user_id", "integer", "")
+  column("created", "timestamp without time zone", "")
+  column("updated", "timestamp without time zone", "")
+}
+table("public.logs", "public.logs") {
+  column("id", "uuid", "")
+  column("user_id", "integer", "")
+  column("post_id", "bigint", "")
+  column("comment_id", "bigint", "")
+  column("comment_star_id", "uuid", "")
+  column("payload", "text", "")
+  column("created", "timestamp without time zone", "")
+}
+view("public.post_comments", "public.post_comments") {
+  column("id", "bigint", "")
+  column("title", "varchar(255)", "")
+  column("post_user", "varchar(50)", "")
+  column("comment", "text", "")
+  column("comment_user", "varchar(50)", "")
+  column("created", "timestamp without time zone", "")
+  column("updated", "timestamp without time zone", "")
+}
+table("public.post_comment_stars", "public.post_comment_stars") {
+  column("id", "uuid", "")
+  column("comment_user", "varchar(50)", "")
+  column("comment_star_user", "varchar(50)", "")
+  column("created", "timestamp without time zone", "")
+  column("updated", "timestamp without time zone", "")
+}
+table("public.CamelizeTable", "public.CamelizeTable") {
+  column("id", "uuid", "")
+  column("created", "timestamp without time zone", "")
+}
+table("public.hyphen-table", "public.hyphen-table") {
+  column("id", "uuid", "")
+  column("hyphen-column", "text", "")
+  column("# CamelizeTableId", "uuid", "")
+  column("created", "timestamp without time zone", "")
+}
+table("administrator.blogs", "administrator.blogs") {
+  column("id", "integer", "")
+  column("# user_id", "integer", "")
+  column("name", "text", "")
+  column("description", "text", "")
+  column("created", "timestamp without time zone", "")
+  column("updated", "timestamp without time zone", "")
+}
+table("backup.blogs", "backup.blogs") {
+  column("id", "integer", "")
+  column("user_id", "integer", "")
+  column("dump", "text", "")
+  column("created", "timestamp without time zone", "")
+  column("updated", "timestamp without time zone", "")
+}
+table("backup.blog_options", "backup.blog_options") {
+  column("id", "integer", "")
+  column("# blog_id", "integer", "")
+  column("label", "text", "")
+  column("updated", "timestamp without time zone", "")
+}
+table("time.bar", "time.bar") {
+  column("id", "integer", "")
+}
+table("time.hyphenated-table", "time.hyphenated-table") {
+  column("id", "integer", "")
+}
+table("time.referencing", "time.referencing") {
+  column("id", "integer", "")
+  column("# bar_id", "integer", "")
+  column("# ht_id", "integer", "")
+}
+
+' relations
+"public.user_options" |o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.posts" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.comments" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id)"
+"public.comments" }o--|| "public.posts" : "FOREIGN KEY (post_id) REFERENCES posts(id)"
+"public.comment_stars" }o--|| "public.users" : "FOREIGN KEY (comment_user_id) REFERENCES users(id)"
+"public.comment_stars" }o--|| "public.comments" : "FOREIGN KEY (comment_post_id, comment_user_id) REFERENCES comments(post_id, user_id)"
+"public.hyphen-table" }o--|| "public.CamelizeTable" : "FOREIGN KEY (&#34;CamelizeTableId&#34;) REFERENCES &#34;CamelizeTable&#34;(id) ON DELETE CASCADE"
+"administrator.blogs" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"backup.blog_options" }o--|| "backup.blogs" : "FOREIGN KEY (blog_id) REFERENCES blogs(id) ON DELETE CASCADE"
+"time.referencing" }o--|| "time.bar" : "FOREIGN KEY (bar_id) REFERENCES &#34;time&#34;.bar(id)"
+"time.referencing" }o--|| "time.hyphenated-table" : "FOREIGN KEY (ht_id) REFERENCES &#34;time&#34;.&#34;hyphenated-table&#34;(id)"
+"public.logs" }o--|| "public.users" : "logs-&gt;users"
+"public.logs" }o--o| "public.posts" : "Additional Relation"
+"public.logs" }o--o| "public.comments" : "Additional Relation"
+"public.logs" }o--o| "public.comment_stars" : "Additional Relation"
+
+@enduml

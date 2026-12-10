@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls_hide_not_related_column.yml", "sample/hide_not_related_column"]
+status.code = 0
+fs.sandbox = true

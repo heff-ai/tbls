@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["lint", "clickhouse://default@localhost:9000/testdb"]
+status.code = 0
+fs.sandbox = true

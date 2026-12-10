@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "json://testdata/testdb.json", "sample/sqlite"]
+status.code = 1
+fs.sandbox = true

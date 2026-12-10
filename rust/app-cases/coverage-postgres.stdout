@@ -1,0 +1,18 @@
+Table                       Coverage
+All tables                  16.7%
+ public.users               20%
+ public.user_options        37.5%
+ public.posts               35.3%
+ public.comments            13.3%
+ public.comment_stars       0%
+ public.logs                12.5%
+ public.post_comments       87.5%
+ public.post_comment_stars  0%
+ public.CamelizeTable       0%
+ public.hyphen-table        0%
+ administrator.blogs        10%
+ backup.blogs               0%
+ backup.blog_options        0%
+ time.bar                   0%
+ time.hyphenated-table      0%
+ time.referencing           0%

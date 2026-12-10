@@ -1,0 +1,984 @@
+name: testdb
+tables:
+- name: public.rooms
+  type: BASE TABLE
+  comment: Rooms with a temporal primary key
+  columns:
+  - name: id
+    type: integer
+    nullable: false
+  - name: valid_at
+    type: daterange
+    nullable: false
+  - name: name
+    type: text
+    nullable: false
+  indexes:
+  - name: rooms_pk
+    def: CREATE UNIQUE INDEX rooms_pk ON public.rooms USING gist (id, valid_at)
+    table: public.rooms
+    columns:
+    - id
+    - valid_at
+  constraints:
+  - name: rooms_id_not_null
+    type: "n"
+    def: NOT NULL id
+    table: public.rooms
+    referencedTable: ""
+    columns:
+    - id
+  - name: rooms_name_not_null
+    type: "n"
+    def: NOT NULL name
+    table: public.rooms
+    referencedTable: ""
+    columns:
+    - name
+  - name: rooms_valid_at_not_null
+    type: "n"
+    def: NOT NULL valid_at
+    table: public.rooms
+    referencedTable: ""
+    columns:
+    - valid_at
+  - name: rooms_pk
+    type: PRIMARY KEY
+    def: PRIMARY KEY (id, valid_at WITHOUT OVERLAPS)
+    table: public.rooms
+    referencedTable: ""
+    columns:
+    - id
+    - valid_at
+- name: public.reservations
+  type: BASE TABLE
+  comment: Reservations with a temporal foreign key
+  columns:
+  - name: id
+    type: integer
+    nullable: false
+  - name: room_id
+    type: integer
+    nullable: false
+  - name: during
+    type: daterange
+    nullable: false
+  indexes:
+  - name: reservations_pk
+    def: CREATE UNIQUE INDEX reservations_pk ON public.reservations USING gist (id, during)
+    table: public.reservations
+    columns:
+    - id
+    - during
+  constraints:
+  - name: reservations_during_not_null
+    type: "n"
+    def: NOT NULL during
+    table: public.reservations
+    referencedTable: ""
+    columns:
+    - during
+  - name: reservations_id_not_null
+    type: "n"
+    def: NOT NULL id
+    table: public.reservations
+    referencedTable: ""
+    columns:
+    - id
+  - name: reservations_room_id_not_null
+    type: "n"
+    def: NOT NULL room_id
+    table: public.reservations
+    referencedTable: ""
+    columns:
+    - room_id
+  - name: reservations_room_id_fk
+    type: FOREIGN KEY
+    def: FOREIGN KEY (room_id, PERIOD during) REFERENCES rooms(id, PERIOD valid_at)
+    table: public.reservations
+    referencedTable: public.rooms
+    columns:
+    - room_id
+    - during
+    referencedColumns:
+    - id
+    - valid_at
+  - name: reservations_pk
+    type: PRIMARY KEY
+    def: PRIMARY KEY (id, during WITHOUT OVERLAPS)
+    table: public.reservations
+    referencedTable: ""
+    columns:
+    - id
+    - during
+relations:
+- table: public.reservations
+  columns:
+  - room_id
+  - during
+  cardinality: zero_or_more
+  parentTable: public.rooms
+  parentColumns:
+  - id
+  - valid_at
+  parentCardinality: exactly_one
+  def: FOREIGN KEY (room_id, PERIOD during) REFERENCES rooms(id, PERIOD valid_at)
+  virtual: false
+functions:
+- name: public.gbtreekey4_in
+  returnType: gbtreekey4
+  arguments: cstring
+  type: FUNCTION
+- name: public.gbtreekey4_out
+  returnType: cstring
+  arguments: gbtreekey4
+  type: FUNCTION
+- name: public.gbtreekey8_in
+  returnType: gbtreekey8
+  arguments: cstring
+  type: FUNCTION
+- name: public.gbtreekey8_out
+  returnType: cstring
+  arguments: gbtreekey8
+  type: FUNCTION
+- name: public.gbtreekey16_in
+  returnType: gbtreekey16
+  arguments: cstring
+  type: FUNCTION
+- name: public.gbtreekey16_out
+  returnType: cstring
+  arguments: gbtreekey16
+  type: FUNCTION
+- name: public.gbtreekey32_in
+  returnType: gbtreekey32
+  arguments: cstring
+  type: FUNCTION
+- name: public.gbtreekey32_out
+  returnType: cstring
+  arguments: gbtreekey32
+  type: FUNCTION
+- name: public.gbtreekey_var_in
+  returnType: gbtreekey_var
+  arguments: cstring
+  type: FUNCTION
+- name: public.gbtreekey_var_out
+  returnType: cstring
+  arguments: gbtreekey_var
+  type: FUNCTION
+- name: public.cash_dist
+  returnType: money
+  arguments: money, money
+  type: FUNCTION
+- name: public.date_dist
+  returnType: int4
+  arguments: date, date
+  type: FUNCTION
+- name: public.float4_dist
+  returnType: float4
+  arguments: real, real
+  type: FUNCTION
+- name: public.float8_dist
+  returnType: float8
+  arguments: double precision, double precision
+  type: FUNCTION
+- name: public.int2_dist
+  returnType: int2
+  arguments: smallint, smallint
+  type: FUNCTION
+- name: public.int4_dist
+  returnType: int4
+  arguments: integer, integer
+  type: FUNCTION
+- name: public.int8_dist
+  returnType: int8
+  arguments: bigint, bigint
+  type: FUNCTION
+- name: public.interval_dist
+  returnType: interval
+  arguments: interval, interval
+  type: FUNCTION
+- name: public.oid_dist
+  returnType: oid
+  arguments: oid, oid
+  type: FUNCTION
+- name: public.time_dist
+  returnType: interval
+  arguments: time without time zone, time without time zone
+  type: FUNCTION
+- name: public.ts_dist
+  returnType: interval
+  arguments: timestamp without time zone, timestamp without time zone
+  type: FUNCTION
+- name: public.tstz_dist
+  returnType: interval
+  arguments: timestamp with time zone, timestamp with time zone
+  type: FUNCTION
+- name: public.gbt_oid_consistent
+  returnType: bool
+  arguments: internal, oid, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_oid_distance
+  returnType: float8
+  arguments: internal, oid, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_oid_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_oid_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_decompress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_var_decompress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_var_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_oid_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_oid_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_oid_union
+  returnType: gbtreekey8
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_oid_same
+  returnType: internal
+  arguments: gbtreekey8, gbtreekey8, internal
+  type: FUNCTION
+- name: public.gbt_int2_consistent
+  returnType: bool
+  arguments: internal, smallint, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_int2_distance
+  returnType: float8
+  arguments: internal, smallint, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_int2_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_int2_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_int2_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_int2_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_int2_union
+  returnType: gbtreekey4
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_int2_same
+  returnType: internal
+  arguments: gbtreekey4, gbtreekey4, internal
+  type: FUNCTION
+- name: public.gbt_int4_consistent
+  returnType: bool
+  arguments: internal, integer, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_int4_distance
+  returnType: float8
+  arguments: internal, integer, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_int4_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_int4_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_int4_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_int4_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_int4_union
+  returnType: gbtreekey8
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_int4_same
+  returnType: internal
+  arguments: gbtreekey8, gbtreekey8, internal
+  type: FUNCTION
+- name: public.gbt_int8_consistent
+  returnType: bool
+  arguments: internal, bigint, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_int8_distance
+  returnType: float8
+  arguments: internal, bigint, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_int8_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_int8_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_int8_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_int8_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_int8_union
+  returnType: gbtreekey16
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_int8_same
+  returnType: internal
+  arguments: gbtreekey16, gbtreekey16, internal
+  type: FUNCTION
+- name: public.gbt_float4_consistent
+  returnType: bool
+  arguments: internal, real, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_float4_distance
+  returnType: float8
+  arguments: internal, real, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_float4_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_float4_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_float4_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_float4_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_float4_union
+  returnType: gbtreekey8
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_float4_same
+  returnType: internal
+  arguments: gbtreekey8, gbtreekey8, internal
+  type: FUNCTION
+- name: public.gbt_float8_consistent
+  returnType: bool
+  arguments: internal, double precision, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_float8_distance
+  returnType: float8
+  arguments: internal, double precision, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_float8_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_float8_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_float8_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_float8_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_float8_union
+  returnType: gbtreekey16
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_float8_same
+  returnType: internal
+  arguments: gbtreekey16, gbtreekey16, internal
+  type: FUNCTION
+- name: public.gbt_ts_consistent
+  returnType: bool
+  arguments: internal, timestamp without time zone, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_ts_distance
+  returnType: float8
+  arguments: internal, timestamp without time zone, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_tstz_consistent
+  returnType: bool
+  arguments: internal, timestamp with time zone, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_tstz_distance
+  returnType: float8
+  arguments: internal, timestamp with time zone, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_ts_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_tstz_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_ts_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_ts_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_ts_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_ts_union
+  returnType: gbtreekey16
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_ts_same
+  returnType: internal
+  arguments: gbtreekey16, gbtreekey16, internal
+  type: FUNCTION
+- name: public.gbt_time_consistent
+  returnType: bool
+  arguments: internal, time without time zone, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_time_distance
+  returnType: float8
+  arguments: internal, time without time zone, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_timetz_consistent
+  returnType: bool
+  arguments: internal, time with time zone, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_time_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_timetz_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_time_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_time_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_time_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_time_union
+  returnType: gbtreekey16
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_time_same
+  returnType: internal
+  arguments: gbtreekey16, gbtreekey16, internal
+  type: FUNCTION
+- name: public.gbt_date_consistent
+  returnType: bool
+  arguments: internal, date, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_date_distance
+  returnType: float8
+  arguments: internal, date, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_date_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_date_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_date_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_date_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_date_union
+  returnType: gbtreekey8
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_date_same
+  returnType: internal
+  arguments: gbtreekey8, gbtreekey8, internal
+  type: FUNCTION
+- name: public.gbt_intv_consistent
+  returnType: bool
+  arguments: internal, interval, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_intv_distance
+  returnType: float8
+  arguments: internal, interval, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_intv_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_intv_decompress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_intv_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_intv_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_intv_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_intv_union
+  returnType: gbtreekey32
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_intv_same
+  returnType: internal
+  arguments: gbtreekey32, gbtreekey32, internal
+  type: FUNCTION
+- name: public.gbt_cash_consistent
+  returnType: bool
+  arguments: internal, money, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_cash_distance
+  returnType: float8
+  arguments: internal, money, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_cash_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_cash_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_cash_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_cash_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_cash_union
+  returnType: gbtreekey16
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_cash_same
+  returnType: internal
+  arguments: gbtreekey16, gbtreekey16, internal
+  type: FUNCTION
+- name: public.gbt_macad_consistent
+  returnType: bool
+  arguments: internal, macaddr, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_macad_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_macad_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_macad_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_macad_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_macad_union
+  returnType: gbtreekey16
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_macad_same
+  returnType: internal
+  arguments: gbtreekey16, gbtreekey16, internal
+  type: FUNCTION
+- name: public.gbt_text_consistent
+  returnType: bool
+  arguments: internal, text, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_bpchar_consistent
+  returnType: bool
+  arguments: internal, character, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_text_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_bpchar_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_text_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_text_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_text_union
+  returnType: gbtreekey_var
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_text_same
+  returnType: internal
+  arguments: gbtreekey_var, gbtreekey_var, internal
+  type: FUNCTION
+- name: public.gbt_bytea_consistent
+  returnType: bool
+  arguments: internal, bytea, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_bytea_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_bytea_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_bytea_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_bytea_union
+  returnType: gbtreekey_var
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_bytea_same
+  returnType: internal
+  arguments: gbtreekey_var, gbtreekey_var, internal
+  type: FUNCTION
+- name: public.gbt_numeric_consistent
+  returnType: bool
+  arguments: internal, numeric, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_numeric_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_numeric_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_numeric_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_numeric_union
+  returnType: gbtreekey_var
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_numeric_same
+  returnType: internal
+  arguments: gbtreekey_var, gbtreekey_var, internal
+  type: FUNCTION
+- name: public.gbt_bit_consistent
+  returnType: bool
+  arguments: internal, bit, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_bit_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_bit_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_bit_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_bit_union
+  returnType: gbtreekey_var
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_bit_same
+  returnType: internal
+  arguments: gbtreekey_var, gbtreekey_var, internal
+  type: FUNCTION
+- name: public.gbt_inet_consistent
+  returnType: bool
+  arguments: internal, inet, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_inet_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_inet_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_inet_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_inet_union
+  returnType: gbtreekey16
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_inet_same
+  returnType: internal
+  arguments: gbtreekey16, gbtreekey16, internal
+  type: FUNCTION
+- name: public.gbt_uuid_consistent
+  returnType: bool
+  arguments: internal, uuid, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_uuid_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_uuid_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_uuid_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_uuid_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_uuid_union
+  returnType: gbtreekey32
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_uuid_same
+  returnType: internal
+  arguments: gbtreekey32, gbtreekey32, internal
+  type: FUNCTION
+- name: public.gbt_macad8_consistent
+  returnType: bool
+  arguments: internal, macaddr8, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_macad8_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_macad8_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_macad8_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_macad8_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_macad8_union
+  returnType: gbtreekey16
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_macad8_same
+  returnType: internal
+  arguments: gbtreekey16, gbtreekey16, internal
+  type: FUNCTION
+- name: public.gbt_enum_consistent
+  returnType: bool
+  arguments: internal, anyenum, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_enum_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_enum_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_enum_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_enum_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_enum_union
+  returnType: gbtreekey8
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_enum_same
+  returnType: internal
+  arguments: gbtreekey8, gbtreekey8, internal
+  type: FUNCTION
+- name: public.gbtreekey2_in
+  returnType: gbtreekey2
+  arguments: cstring
+  type: FUNCTION
+- name: public.gbtreekey2_out
+  returnType: cstring
+  arguments: gbtreekey2
+  type: FUNCTION
+- name: public.gbt_bool_consistent
+  returnType: bool
+  arguments: internal, boolean, smallint, oid, internal
+  type: FUNCTION
+- name: public.gbt_bool_compress
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_bool_fetch
+  returnType: internal
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_bool_penalty
+  returnType: internal
+  arguments: internal, internal, internal
+  type: FUNCTION
+- name: public.gbt_bool_picksplit
+  returnType: internal
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_bool_union
+  returnType: gbtreekey2
+  arguments: internal, internal
+  type: FUNCTION
+- name: public.gbt_bool_same
+  returnType: internal
+  arguments: gbtreekey2, gbtreekey2, internal
+  type: FUNCTION
+- name: public.gbt_bit_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_varbit_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_bool_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_bytea_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_cash_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_date_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_enum_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_float4_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_float8_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_inet_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_int2_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_int4_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_int8_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_intv_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_macaddr_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_macad8_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_numeric_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_oid_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_text_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_bpchar_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_time_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_ts_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gbt_uuid_sortsupport
+  returnType: void
+  arguments: internal
+  type: FUNCTION
+- name: public.gist_translate_cmptype_btree
+  returnType: int2
+  arguments: integer
+  type: FUNCTION
+driver:
+  name: postgres
+  databaseVersion: PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+  meta:
+    currentSchema: public
+    searchPaths:
+    - postgres
+    - public
+    dict: {}

@@ -1,0 +1,22 @@
+Usage:
+  tbls [command]
+
+Available Commands:
+  completion  output shell completion code
+  coverage    measure document coverage
+  diff        diff database and ( document or database )
+  doc         document a database
+  help        Help about any command
+  lint        check database document
+  ls          list schema resources
+  out         analyzes a database and output
+  version     print tbls version
+
+Flags:
+  -c, --config string   config file path
+      --dsn string      data source name
+  -h, --help            help for tbls
+      --when string     command execute condition
+
+Use "tbls [command] --help" for more information about a command.
+

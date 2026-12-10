@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "sample/no_such_dir"]
+status.code = 1
+fs.sandbox = true

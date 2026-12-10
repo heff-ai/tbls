@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "my://root:mypass@localhost:33308/relations", "-c", "testdata/test_tbls_detect_relations.yml", "-t", "config"]
+status.code = 0
+fs.sandbox = true

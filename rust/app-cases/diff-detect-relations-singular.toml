@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "my://root:mypass@localhost:33308/relations_singular", "-c", "testdata/test_tbls_detect_relations_singular.yml", "sample/detect_relations_singular"]
+status.code = 0
+fs.sandbox = true

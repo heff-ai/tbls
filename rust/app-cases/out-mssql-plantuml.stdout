@@ -1,0 +1,121 @@
+@startuml
+!define table(name, desc) entity name as "desc" << (T,#5DBCD2) >>
+!define view(name, desc) entity name as "desc" << (V,#C6EDDB) >>
+!define column(name, type, desc) name <font color="#666666">[type]</font><font color="#333333">desc</font>
+hide methods
+hide stereotypes
+
+skinparam class {
+  BackgroundColor White
+  BorderColor #6E6E6E
+  ArrowColor #6E6E6E
+}
+
+' tables
+table("tableWithOutClusterIndex", "tableWithOutClusterIndex") {
+  column("+ id", "int", "")
+  column("test1", "nvarchar(50)", "")
+  column("testIndex", "int", "")
+  column("comments", "nvarchar(255)", "")
+}
+table("users", "users") {
+  column("+ id", "int", "")
+  column("username", "varchar(50)", "")
+  column("password", "varchar(50)", "")
+  column("email", "varchar(355)", "")
+  column("created", "date", "")
+  column("updated", "date", "")
+}
+table("user_options", "user_options") {
+  column("+ user_id", "int", "")
+  column("show_email", "bit", "")
+  column("created", "date", "")
+  column("updated", "date", "")
+}
+table("posts", "posts") {
+  column("+ id", "int", "")
+  column("# user_id", "int", "")
+  column("title", "varchar(255)", "")
+  column("body", "text", "")
+  column("created", "date", "")
+  column("updated", "date", "")
+}
+table("comments", "comments") {
+  column("+ id", "int", "")
+  column("# post_id", "int", "")
+  column("# user_id", "int", "")
+  column("comment", "text", "")
+  column("created", "date", "")
+  column("updated", "date", "")
+}
+table("comment_stars", "comment_stars") {
+  column("id", "int", "")
+  column("user_id", "int", "")
+  column("# comment_post_id", "int", "")
+  column("# comment_user_id", "int", "")
+  column("created", "date", "")
+  column("updated", "date", "")
+}
+table("logs", "logs") {
+  column("id", "int", "")
+  column("user_id", "int", "")
+  column("post_id", "int", "")
+  column("comment_id", "int", "")
+  column("comment_star_id", "int", "")
+  column("payload", "text", "")
+  column("created", "date", "")
+}
+view("post_comments", "post_comments") {
+  column("id", "int", "")
+  column("title", "varchar(255)", "")
+  column("post_user", "varchar(50)", "")
+  column("comment", "text", "")
+  column("comment_user", "varchar(50)", "")
+  column("created", "date", "")
+  column("updated", "date", "")
+}
+table("CamelizeTable", "CamelizeTable") {
+  column("id", "int", "")
+  column("created", "date", "")
+}
+table("hyphen-table", "hyphen-table") {
+  column("id", "int", "")
+  column("hyphen-column", "text", "")
+  column("created", "date", "")
+}
+table("administrator.blogs", "administrator.blogs") {
+  column("+ id", "int", "")
+  column("# user_id", "int", "")
+  column("name", "text", "")
+  column("description", "text", "")
+  column("created", "date", "")
+  column("updated", "date", "")
+}
+view("name with spaces", "name with spaces") {
+  column("title", "varchar(255)", "")
+}
+table("Sales.Product", "Sales.Product") {
+  column("+ ProductID", "int", "")
+  column("SalesPersonID", "int", "")
+}
+table("Rabbits.Running", "Rabbits.Running") {
+  column("+ LocationID", "int", "")
+  column("# ProductID", "int", "")
+  column("EmployeeID", "int", "")
+}
+
+' relations
+"user_options" |o--|| "users" : ""
+"posts" }o--|| "users" : ""
+"comments" }o--|| "posts" : ""
+"comments" }o--|| "users" : ""
+"comment_stars" }o--|| "users" : ""
+"comment_stars" }o--|| "comments" : ""
+"administrator.blogs" }o--|| "users" : ""
+"Rabbits.Running" |o--o| "Sales.Product" : ""
+"logs" }o--|| "users" : "logs-&gt;users"
+"logs" }o--o| "posts" : "Additional Relation"
+"logs" }o--o| "comments" : "Additional Relation"
+"logs" }o--o| "comment_stars" : "Additional Relation"
+
+@enduml

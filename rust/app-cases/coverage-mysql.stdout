@@ -1,0 +1,12 @@
+Table                                                Coverage
+All tables                                           17.1%
+ CamelizeTable                                       0%
+ comment_stars                                       0%
+ comments                                            12.5%
+ hyphen-table                                        0%
+ logs                                                10%
+ long_long_long_long_long_long_long_long_table_name  0%
+ post_comments                                       100%
+ posts                                               20%
+ user_options                                        10%
+ users                                               14.3%

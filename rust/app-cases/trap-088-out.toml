@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "maria://root:mypass@localhost:33309/testdb", "-c", "héllo wörld", "-t", "yaml"]
+status.code = 1
+fs.sandbox = true

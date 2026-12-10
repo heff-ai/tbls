@@ -1,0 +1,50 @@
+erDiagram
+
+"user_options" |o--|| "users" : ""
+"orders" }o--|| "users" : ""
+"order_items" }o--|| "orders" : ""
+"order_items" }o--|| "products" : ""
+
+"users" {
+  int id PK
+  varchar_50_ username
+  varchar_355_ email
+  date created
+  date updated
+}
+"user_options" {
+  int user_id PK
+  bit show_email
+  date created
+  date updated
+}
+"products" {
+  int id PK
+  nvarchar_255_ name
+  decimal_10_2_ price
+  int stock_quantity
+  date created
+}
+"orders" {
+  int id PK
+  int user_id FK
+  decimal_12_2_ total_amount
+  varchar_20_ status
+  date created
+  date updated
+}
+"order_items" {
+  int id PK
+  int order_id FK
+  int product_id FK
+  int quantity
+  decimal_10_2_ unit_price
+  date created
+}
+"order_summary" {
+  int id
+  varchar_50_ username
+  decimal_12_2_ total_amount
+  varchar_20_ status
+  date created
+}

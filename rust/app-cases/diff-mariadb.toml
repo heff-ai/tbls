@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "maria://root:mypass@localhost:33309/testdb", "-c", "testdata/test_tbls.yml", "sample/mariadb"]
+status.code = 0
+fs.sandbox = true

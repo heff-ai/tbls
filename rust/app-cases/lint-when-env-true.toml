@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["lint", "--dsn", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "--when", "$TBLS_TEST_WHEN == 'yes'"]
+env.add.TBLS_TEST_WHEN = "yes"
+status.code = 1
+fs.sandbox = true

@@ -1,0 +1,18 @@
+Table               Coverage
+All tables          7.4%
+ users              0%
+ user_options       0%
+ posts              7.1%
+ comments           0%
+ comment_stars      0%
+ logs               0%
+ post_comments      87.5%
+ CamelizeTable      0%
+ hyphen-table       0%
+ check_constraints  0%
+ syslog             0%
+ access_log         0%
+ search_posts       0%
+ search_comments    0%
+ search_logs        0%
+ search_users       0%

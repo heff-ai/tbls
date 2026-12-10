@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "pg://postgres:pgpass@localhost:1/testdb?sslmode=disable"]
+status.code = 1
+fs.sandbox = true

@@ -1,0 +1,17 @@
+NAME             	TYPE         	COMMENT                      
+users            	table        	                            	
+user_options     	table        	                            	
+posts            	table        	                            	
+comments         	table        	                            	
+comment_stars    	table        	                            	
+logs             	table        	                            	
+post_comments    	view         	post and comments View table	
+CamelizeTable    	table        	                            	
+hyphen-table     	table        	                            	
+check_constraints	table        	                            	
+syslog           	virtual table	                            	
+access_log       	virtual table	                            	
+search_posts     	virtual table	                            	
+search_comments  	virtual table	                            	
+search_logs      	virtual table	                            	
+search_users     	virtual table	                            	

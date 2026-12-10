@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "héllo wörld", "-c", "testdata/test_tbls_azuresql.yml", "-t", "md"]
+status.code = 1
+fs.sandbox = true

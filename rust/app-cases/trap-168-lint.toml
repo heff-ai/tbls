@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["lint", "héllo wörld", "-c", "testdata/hide_test_tbls.yml"]
+status.code = 1
+fs.sandbox = true

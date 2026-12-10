@@ -1,0 +1,65 @@
+@startuml
+!define table(name, desc) entity name as "desc" << (T,#5DBCD2) >>
+!define view(name, desc) entity name as "desc" << (V,#C6EDDB) >>
+!define column(name, type, desc) name <font color="#666666">[type]</font><font color="#333333">desc</font>
+hide methods
+hide stereotypes
+
+skinparam class {
+  BackgroundColor White
+  BorderColor #6E6E6E
+  ArrowColor #6E6E6E
+}
+
+' tables
+table("users", "users") {
+  column("+ id", "int", "")
+  column("username", "varchar(50)", "")
+  column("email", "varchar(355)", "")
+  column("created", "date", "")
+  column("updated", "date", "")
+}
+table("user_options", "user_options") {
+  column("+ user_id", "int", "")
+  column("show_email", "bit", "")
+  column("created", "date", "")
+  column("updated", "date", "")
+}
+table("products", "products") {
+  column("+ id", "int", "")
+  column("name", "nvarchar(255)", "")
+  column("price", "decimal(10,2)", "")
+  column("stock_quantity", "int", "")
+  column("created", "date", "")
+}
+table("orders", "orders") {
+  column("+ id", "int", "")
+  column("# user_id", "int", "")
+  column("total_amount", "decimal(12,2)", "")
+  column("status", "varchar(20)", "")
+  column("created", "date", "")
+  column("updated", "date", "")
+}
+table("order_items", "order_items") {
+  column("+ id", "int", "")
+  column("# order_id", "int", "")
+  column("# product_id", "int", "")
+  column("quantity", "int", "")
+  column("unit_price", "decimal(10,2)", "")
+  column("created", "date", "")
+}
+view("order_summary", "order_summary") {
+  column("id", "int", "")
+  column("username", "varchar(50)", "")
+  column("total_amount", "decimal(12,2)", "")
+  column("status", "varchar(20)", "")
+  column("created", "date", "")
+}
+
+' relations
+"user_options" |o--|| "users" : ""
+"orders" }o--|| "users" : ""
+"order_items" }o--|| "orders" : ""
+"order_items" }o--|| "products" : ""
+
+@enduml

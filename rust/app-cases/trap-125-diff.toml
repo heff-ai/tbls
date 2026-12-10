@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "héllo wörld", "sample/mongo"]
+status.code = 1
+fs.sandbox = true

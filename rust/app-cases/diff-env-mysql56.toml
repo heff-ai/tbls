@@ -1,0 +1,6 @@
+bin.name = "tbls"
+args = ["diff", "-c", "testdata/test_tbls.yml"]
+env.add.TBLS_DOC_PATH = "sample/mysql56"
+env.add.TBLS_DSN = "my://root:mypass@localhost:33306/testdb"
+status.code = 0
+fs.sandbox = true

@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["lint", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true", "-c", "testdata/test_tbls_azuresql.yml"]
+status.code = 0
+fs.sandbox = true

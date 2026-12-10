@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "-t", "héllo wörld", "-o", "schema.json"]
+status.code = 1
+fs.sandbox = true

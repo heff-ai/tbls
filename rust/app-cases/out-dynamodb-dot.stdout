@@ -1,0 +1,30 @@
+digraph "Amazon DynamoDB (ap-northeast-1)" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "Forum" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">Forum</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASIC TABLE]</font></td></tr>
+                 <tr><td port="Name" align="left">Name <font color="#666666">[S]</font></td></tr>
+              </table>>];
+  "ProductCatalog" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">ProductCatalog</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASIC TABLE]</font></td></tr>
+                 <tr><td port="Id" align="left">Id <font color="#666666">[N]</font></td></tr>
+              </table>>];
+  "Reply" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">Reply</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASIC TABLE]</font></td></tr>
+                 <tr><td port="Id" align="left">Id <font color="#666666">[S]</font></td></tr>
+                 <tr><td port="ReplyDateTime" align="left">ReplyDateTime <font color="#666666">[S]</font></td></tr>
+                 <tr><td port="PostedBy" align="left">PostedBy <font color="#666666">[S]</font></td></tr>
+              </table>>];
+  "Thread" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">Thread</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASIC TABLE]</font></td></tr>
+                 <tr><td port="ForumName" align="left">ForumName <font color="#666666">[S]</font></td></tr>
+                 <tr><td port="Subject" align="left">Subject <font color="#666666">[S]</font></td></tr>
+              </table>>];
+
+  // Relations
+  "Thread":"ForumName" -> "Forum":"Name" [dir=back, arrowtail=crow, style="dashed", taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>Thread-&gt;Forum</td></tr></table>>];
+}

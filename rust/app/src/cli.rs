@@ -1,0 +1,144 @@
+use std::ffi::OsString;
+
+use clap::{Arg, ArgAction, Command, value_parser};
+
+/// The command `units::dispatch` gets when argv names no subcommand.
+pub const ROOT: &str = "tbls";
+
+fn rest() -> Arg {
+    Arg::new("args")
+        .num_args(0..)
+        .trailing_var_arg(true)
+        .allow_hyphen_values(true)
+        .value_parser(value_parser!(OsString))
+}
+
+/// Routes argv to a command. Anything this parser rejects runs the original, so it never
+/// has to match every way the original accepts its arguments.
+pub fn command() -> Command {
+    Command::new(ROOT)
+        .disable_help_flag(true)
+        .disable_version_flag(true)
+        .disable_help_subcommand(true)
+        .args_conflicts_with_subcommands(true)
+        .arg(Arg::new("when").long("when").action(ArgAction::Count))
+        .arg(rest())
+        .subcommand(
+            Command::new("completion")
+                .disable_help_flag(true)
+                .arg(Arg::new("short-o").short('o').action(ArgAction::Count))
+                .arg(rest()),
+        )
+        .subcommand(
+            Command::new("coverage")
+                .disable_help_flag(true)
+                .arg(Arg::new("dsn").long("dsn").action(ArgAction::Count))
+                .arg(Arg::new("format").long("format").action(ArgAction::Count))
+                .arg(Arg::new("short-c").short('c').action(ArgAction::Count))
+                .arg(Arg::new("when").long("when").action(ArgAction::Count))
+                .arg(rest()),
+        )
+        .subcommand(
+            Command::new("diff")
+                .disable_help_flag(true)
+                .arg(
+                    Arg::new("er-format")
+                        .long("er-format")
+                        .action(ArgAction::Count),
+                )
+                .arg(Arg::new("short-c").short('c').action(ArgAction::Count))
+                .arg(Arg::new("short-j").short('j').action(ArgAction::Count))
+                .arg(Arg::new("when").long("when").action(ArgAction::Count))
+                .arg(rest()),
+        )
+        .subcommand(
+            Command::new("doc")
+                .disable_help_flag(true)
+                .arg(
+                    Arg::new("adjust-table")
+                        .long("adjust-table")
+                        .action(ArgAction::Count),
+                )
+                .arg(
+                    Arg::new("base-url")
+                        .long("base-url")
+                        .action(ArgAction::Count),
+                )
+                .arg(Arg::new("dsn").long("dsn").action(ArgAction::Count))
+                .arg(
+                    Arg::new("er-format")
+                        .long("er-format")
+                        .action(ArgAction::Count),
+                )
+                .arg(Arg::new("force").long("force").action(ArgAction::Count))
+                .arg(Arg::new("rm-dist").long("rm-dist").action(ArgAction::Count))
+                .arg(Arg::new("short-b").short('b').action(ArgAction::Count))
+                .arg(Arg::new("short-c").short('c').action(ArgAction::Count))
+                .arg(Arg::new("short-f").short('f').action(ArgAction::Count))
+                .arg(Arg::new("short-j").short('j').action(ArgAction::Count))
+                .arg(Arg::new("short-t").short('t').action(ArgAction::Count))
+                .arg(Arg::new("table").long("table").action(ArgAction::Count))
+                .arg(Arg::new("when").long("when").action(ArgAction::Count))
+                .arg(
+                    Arg::new("without-er")
+                        .long("without-er")
+                        .action(ArgAction::Count),
+                )
+                .arg(rest()),
+        )
+        .subcommand(Command::new("help").disable_help_flag(true).arg(rest()))
+        .subcommand(
+            Command::new("lint")
+                .disable_help_flag(true)
+                .arg(Arg::new("dsn").long("dsn").action(ArgAction::Count))
+                .arg(Arg::new("short-c").short('c').action(ArgAction::Count))
+                .arg(Arg::new("when").long("when").action(ArgAction::Count))
+                .arg(rest()),
+        )
+        .subcommand(
+            Command::new("ls")
+                .disable_help_flag(true)
+                .arg(
+                    Arg::new("distance")
+                        .long("distance")
+                        .action(ArgAction::Count),
+                )
+                .arg(Arg::new("dsn").long("dsn").action(ArgAction::Count))
+                .arg(Arg::new("exclude").long("exclude").action(ArgAction::Count))
+                .arg(Arg::new("include").long("include").action(ArgAction::Count))
+                .arg(Arg::new("label").long("label").action(ArgAction::Count))
+                .arg(Arg::new("long").long("long").action(ArgAction::Count))
+                .arg(Arg::new("short-c").short('c').action(ArgAction::Count))
+                .arg(Arg::new("short-l").short('l').action(ArgAction::Count))
+                .arg(Arg::new("table").long("table").action(ArgAction::Count))
+                .arg(rest()),
+        )
+        .subcommand(
+            Command::new("out")
+                .disable_help_flag(true)
+                .arg(Arg::new("config").long("config").action(ArgAction::Count))
+                .arg(
+                    Arg::new("distance")
+                        .long("distance")
+                        .action(ArgAction::Count),
+                )
+                .arg(Arg::new("dsn").long("dsn").action(ArgAction::Count))
+                .arg(Arg::new("exclude").long("exclude").action(ArgAction::Count))
+                .arg(Arg::new("format").long("format").action(ArgAction::Count))
+                .arg(Arg::new("include").long("include").action(ArgAction::Count))
+                .arg(Arg::new("label").long("label").action(ArgAction::Count))
+                .arg(Arg::new("out").long("out").action(ArgAction::Count))
+                .arg(Arg::new("short-c").short('c').action(ArgAction::Count))
+                .arg(Arg::new("short-t").short('t').action(ArgAction::Count))
+                .arg(Arg::new("sort").long("sort").action(ArgAction::Count))
+                .arg(Arg::new("table").long("table").action(ArgAction::Count))
+                .arg(
+                    Arg::new("viewpoint")
+                        .long("viewpoint")
+                        .action(ArgAction::Count),
+                )
+                .arg(Arg::new("when").long("when").action(ArgAction::Count))
+                .arg(rest()),
+        )
+        .subcommand(Command::new("version").disable_help_flag(true).arg(rest()))
+}

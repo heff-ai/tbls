@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "clickhouse://default@localhost:9000/testdb", "sample/clickhouse"]
+status.code = 0
+fs.sandbox = true

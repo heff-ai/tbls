@@ -1,0 +1,6 @@
+bin.name = "tbls"
+args = ["doc", "-c", "héllo wörld", "-f"]
+env.add.TBLS_DOC_PATH = "out/env_mysql56"
+env.add.TBLS_DSN = "my://root:mypass@localhost:33306/testdb"
+status.code = 1
+fs.sandbox = true

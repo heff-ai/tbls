@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "-t", "svg", "--viewpoint", "comments-on-post", "-o", "comments-on-post.svg"]
+status.code = 1
+fs.sandbox = true

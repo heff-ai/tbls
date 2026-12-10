@@ -1,0 +1,12 @@
+erDiagram
+
+
+"test.restaurants" {
+  objectId _id
+  document address
+  string borough
+  string cuisine
+  array grades
+  string name
+  string restaurant_id
+}

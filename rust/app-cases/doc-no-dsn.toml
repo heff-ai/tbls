@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["doc", "-f", "out/nodsn"]
+status.code = 1
+fs.sandbox = true

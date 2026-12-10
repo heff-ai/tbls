@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "👍🏽 thumbs", "-t", "mermaid"]
+status.code = 1
+fs.sandbox = true

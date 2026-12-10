@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["lint", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable"]
+status.code = 0
+fs.sandbox = true

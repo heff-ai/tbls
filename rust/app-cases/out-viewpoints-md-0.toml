@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls_viewpoints.yml", "-t", "md", "--viewpoint", "0"]
+status.code = 0
+fs.sandbox = true

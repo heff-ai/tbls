@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/font_test_tbls.yml", "-f", "out/font"]
+status.code = 0
+fs.sandbox = true

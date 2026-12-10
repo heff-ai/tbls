@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "-t", "mermaid"]
+status.code = 0
+fs.sandbox = true

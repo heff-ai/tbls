@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "-t", "héllo wörld", "--table", "users", "--distance", "2", "-o", "users.svg"]
+status.code = 1
+fs.sandbox = true

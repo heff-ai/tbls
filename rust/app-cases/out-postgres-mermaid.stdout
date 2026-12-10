@@ -1,0 +1,126 @@
+erDiagram
+
+"public.user_options" |o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"public.posts" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL (user_id)"
+"public.comments" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id)"
+"public.comments" }o--|| "public.posts" : "FOREIGN KEY (post_id) REFERENCES posts(id)"
+"public.comment_stars" }o--|| "public.users" : "FOREIGN KEY (comment_user_id) REFERENCES users(id)"
+"public.comment_stars" }o--|| "public.comments" : "FOREIGN KEY (comment_post_id, comment_user_id) REFERENCES comments(post_id, user_id)"
+"public.hyphen-table" }o--|| "public.CamelizeTable" : "FOREIGN KEY (#quot;CamelizeTableId#quot;) REFERENCES #quot;CamelizeTable#quot;(id) ON DELETE CASCADE"
+"administrator.blogs" }o--|| "public.users" : "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+"backup.blog_options" }o--|| "backup.blogs" : "FOREIGN KEY (blog_id) REFERENCES blogs(id) ON DELETE CASCADE"
+"time.referencing" }o--|| "time.bar" : "FOREIGN KEY (bar_id) REFERENCES #quot;time#quot;.bar(id)"
+"time.referencing" }o--|| "time.hyphenated-table" : "FOREIGN KEY (ht_id) REFERENCES #quot;time#quot;.#quot;hyphenated-table#quot;(id)"
+"public.logs" }o--|| "public.users" : "logs->users"
+"public.logs" }o--o| "public.posts" : "Additional Relation"
+"public.logs" }o--o| "public.comments" : "Additional Relation"
+"public.logs" }o--o| "public.comment_stars" : "Additional Relation"
+
+"public.users" {
+  integer id
+  varchar_50_ username
+  varchar_50_ password
+  varchar_355_ email
+  timestamp_without_time_zone created
+  timestamp_without_time_zone updated
+}
+"public.user_options" {
+  integer user_id FK
+  boolean show_email
+  timestamp_without_time_zone created
+  timestamp_without_time_zone updated
+}
+"public.posts" {
+  bigint id
+  integer user_id FK
+  varchar_255_ title
+  text body
+  post_types post_type
+  varchar_50___ labels
+  timestamp_without_time_zone created
+  timestamp_without_time_zone updated
+}
+"public.comments" {
+  bigint id
+  bigint post_id FK
+  integer user_id FK
+  text comment
+  bigint post_id_desc
+  timestamp_without_time_zone created
+  timestamp_without_time_zone updated
+}
+"public.comment_stars" {
+  uuid id
+  integer user_id
+  bigint comment_post_id FK
+  integer comment_user_id FK
+  timestamp_without_time_zone created
+  timestamp_without_time_zone updated
+}
+"public.logs" {
+  uuid id
+  integer user_id
+  bigint post_id
+  bigint comment_id
+  uuid comment_star_id
+  text payload
+  timestamp_without_time_zone created
+}
+"public.post_comments" {
+  bigint id
+  varchar_255_ title
+  varchar_50_ post_user
+  text comment
+  varchar_50_ comment_user
+  timestamp_without_time_zone created
+  timestamp_without_time_zone updated
+}
+"public.post_comment_stars" {
+  uuid id
+  varchar_50_ comment_user
+  varchar_50_ comment_star_user
+  timestamp_without_time_zone created
+  timestamp_without_time_zone updated
+}
+"public.CamelizeTable" {
+  uuid id
+  timestamp_without_time_zone created
+}
+"public.hyphen-table" {
+  uuid id
+  text hyphen-column
+  uuid CamelizeTableId FK
+  timestamp_without_time_zone created
+}
+"administrator.blogs" {
+  integer id
+  integer user_id FK
+  text name
+  text description
+  timestamp_without_time_zone created
+  timestamp_without_time_zone updated
+}
+"backup.blogs" {
+  integer id
+  integer user_id
+  text dump
+  timestamp_without_time_zone created
+  timestamp_without_time_zone updated
+}
+"backup.blog_options" {
+  integer id
+  integer blog_id FK
+  text label
+  timestamp_without_time_zone updated
+}
+"time.bar" {
+  integer id
+}
+"time.hyphenated-table" {
+  integer id
+}
+"time.referencing" {
+  integer id
+  integer bar_id FK
+  integer ht_id FK
+}

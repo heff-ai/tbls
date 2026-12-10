@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["diff", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true", "-c", "testdata/test_tbls_azuresql.yml", "sample/azuresql"]
+status.code = 0
+fs.sandbox = true

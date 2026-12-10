@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["lint", "héllo wörld", "-c", "testdata/no_such_config.yml"]
+status.code = 1
+fs.sandbox = true
