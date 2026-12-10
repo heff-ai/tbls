@@ -7,3 +7,6 @@ description = "Rust port of tbls `cmd/` and `version/`: the command implementati
 
 [lib]
 crate-type = ["rlib"]
+
+[dev-dependencies]
+serde_json = "1"
