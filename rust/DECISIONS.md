@@ -204,3 +204,13 @@ Decisions:
 Consequences: `rust-anything app replay .` (no `--build`) now replays the front door. The
 `doc` cases for the other databases, PNG and font still hold go-graphviz images until their drivers
 are wired; they are re-recorded then, under the same check.
+
+## ADR-014: `er.font` draws all text, and the layout is measured with it
+Status: accepted (2026-12-10, by the user); supersedes the `er.font` part of ADR-013
+Decision: when `er.font` is set, every text of a PNG/JPG ER diagram is drawn with that font, as the
+Go original does; glyphs the font lacks fall back to the bundled faces. The layout measures text
+with the selected font (pure Rust), so text fits its cells: an improvement over Go, whose layout
+measured Graphviz's built-in Arial metrics while drawing with `er.font`. Arimo (Regular/Bold) stays
+the default when no `er.font` is set. Cosmetic layout differences are acceptable as long as the
+diagrams stay readable and semantically correct. SVG output is unchanged by `er.font`, as in Go
+(the font loader only affects raster output).

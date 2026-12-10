@@ -9,3 +9,4 @@ Behavior the port must keep exactly, learned from corrections. Every agent promp
 - Built-in functionality never runs external executables; only the approved extensibility features do (tbls-<name> subcommands, tbls-driver-<name> drivers).
 - ER diagram changes may be cosmetic, but a readability regression (a label overprinting text, missing glyphs, wrong font) must be fixed before fixtures are re-recorded (ADR-012).
 - Never rebuild or modify testdata/testdb.sqlite3 or other recorded inputs: they must equal the snapshots in rust/app-cases/files; build scratch databases elsewhere.
+- When er.font is set, all PNG/JPG diagram text uses that font and the layout measures text with it (ADR-014); Arimo is only the default and the glyph fallback.
