@@ -302,6 +302,15 @@ fn views3_corpus() {
 }
 
 #[test]
+fn journals_corpus() {
+    // Hot rollback journals (real ones and damaged variants): answered as SQLite answers after
+    // rolling the journal back.
+    let st = run_corpus("journals");
+    check("journals", &st, false);
+    assert_eq!(st.unsupported, 0, "journals: {:?}", st.unsupported_examples);
+}
+
+#[test]
 fn names_corpus() {
     // Names with a backtick or NUL spliced into the driver's PRAGMAs.
     let st = run_corpus("names");
