@@ -11,3 +11,4 @@ Behavior the port must keep exactly, learned from corrections. Every agent promp
 - Never rebuild or modify testdata/testdb.sqlite3 or other recorded inputs: they must equal the snapshots in rust/app-cases/files; build scratch databases elsewhere.
 - When er.font is set, all PNG/JPG diagram text uses that font and the layout measures text with it (ADR-014); Arimo is only the default and the glyph fallback.
 - Never create files under testdata/ or sample/ (they are snapshotted into the recording): run probes from a scratch copy; SQLite creates a missing database file on open.
+- No incidental telemetry (ADR-019): never reproduce upstream dependencies' background telemetry, analytics, usage reporting or monitoring unless user-facing functionality needs it; record each dropped behaviour in ADR-019 and the crate README. Keep authentication, diagnostics and user-configurable logging (they are features).
