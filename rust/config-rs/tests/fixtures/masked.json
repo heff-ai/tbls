@@ -1,0 +1,280 @@
+[
+ {
+  "masked": "pg://root:*****@localhost:5432/testdb?sslmode=disable",
+  "url": "pg://root:pgpass@localhost:5432/testdb?sslmode=disable"
+ },
+ {
+  "masked": "pg://root@localhost:5432/testdb?sslmode=disable",
+  "url": "pg://root@localhost:5432/testdb?sslmode=disable"
+ },
+ {
+  "masked": "pg://localhost:5432/testdb?sslmode=disable",
+  "url": "pg://localhost:5432/testdb?sslmode=disable"
+ },
+ {
+  "masked": "bq://project-id/dataset-id?creds=/path/to/google_application_credentials.json",
+  "url": "bq://project-id/dataset-id?creds=/path/to/google_application_credentials.json"
+ },
+ {
+  "masked": "azuresql://client-id%40tenant-id:*****@myworkspace.datawarehouse.fabric.microsoft.com/mydb",
+  "url": "azuresql://client-id@tenant-id:client-secret@myworkspace.datawarehouse.fabric.microsoft.com/mydb"
+ },
+ {
+  "masked": "my://root:*****@localhost:33306/testdb",
+  "url": "my://root:mypass@localhost:33306/testdb"
+ },
+ {
+  "masked": "maria://root:*****@localhost:33309/testdb",
+  "url": "maria://root:mypass@localhost:33309/testdb"
+ },
+ {
+  "masked": "ms://SA:*****@localhost:11433/testdb",
+  "url": "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb"
+ },
+ {
+  "masked": "ms://SA:*****@localhost:11433/azuresqldb?TrustServerCertificate=true",
+  "url": "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true"
+ },
+ {
+  "masked": "sq:///home/user/tbls/testdata/testdb.sqlite3",
+  "url": "sq:///home/user/tbls/testdata/testdb.sqlite3"
+ },
+ {
+  "masked": "dynamodb://ap-northeast-1",
+  "url": "dynamodb://ap-northeast-1"
+ },
+ {
+  "masked": "mongodb://mongoadmin:*****@localhost:27017/test",
+  "url": "mongodb://mongoadmin:secret@localhost:27017/test"
+ },
+ {
+  "masked": "clickhouse://default:*****@localhost:9000/testdb",
+  "url": "clickhouse://default:pass@localhost:9000/testdb"
+ },
+ {
+  "masked": "json://testdata/testdb.json",
+  "url": "json://testdata/testdb.json"
+ },
+ {
+  "masked": "",
+  "url": ""
+ },
+ {
+  "masked": "*",
+  "url": "*"
+ },
+ {
+  "masked": "x",
+  "url": "x"
+ },
+ {
+  "error": "parse \":foo\": missing protocol scheme",
+  "masked": ":foo",
+  "url": ":foo"
+ },
+ {
+  "error": "parse \"1http://x\": first path segment in URL cannot contain colon",
+  "masked": "1http://x",
+  "url": "1http://x"
+ },
+ {
+  "error": "parse \"http://u:p@h:x/\": invalid port \":x\" after host",
+  "masked": "http://u:p@h:x/",
+  "url": "http://u:p@h:x/"
+ },
+ {
+  "masked": "http://u:*****@[::1]:80/",
+  "url": "http://u:p@[::1]:80/"
+ },
+ {
+  "error": "parse \"http://u:p@h[1]/\": invalid IP-literal",
+  "masked": "http://u:p@h[1]/",
+  "url": "http://u:p@h[1]/"
+ },
+ {
+  "error": "parse \"pg://u:p%zz@h/\": invalid URL escape \"%zz\"",
+  "masked": "pg://u:p%zz@h/",
+  "url": "pg://u:p%zz@h/"
+ },
+ {
+  "masked": "pg://uA:*****@h/p%2Fq?x=%zz#f%20g",
+  "url": "pg://u%41:p%42@h/p%2Fq?x=%zz#f%20g"
+ },
+ {
+  "masked": "pg://u:*****@h/a%20b",
+  "url": "pg://u:p@h/a b"
+ },
+ {
+  "masked": "pg://u:*****@h/%C3%A9",
+  "url": "pg://u:p@h/é"
+ },
+ {
+  "masked": "pg://u:*****@h%C3%A9/",
+  "url": "pg://u:p@hé/"
+ },
+ {
+  "masked": "pg://u:*****@h/?",
+  "url": "pg://u:p@h/?"
+ },
+ {
+  "masked": "pg://u:*****@h?a=b?c",
+  "url": "pg://u:p@h?a=b?c"
+ },
+ {
+  "masked": "pg://u:*****@h",
+  "url": "pg://u:p@h#"
+ },
+ {
+  "masked": "pg://u:*****@h#frag%20ment",
+  "url": "pg://u:p@h#frag ment"
+ },
+ {
+  "error": "parse \"pg://u:p@h/#%zz\": invalid URL escape \"%zz\"",
+  "masked": "pg://u:p@h/#%zz",
+  "url": "pg://u:p@h/#%zz"
+ },
+ {
+  "error": "parse \"pg://u:p@h/\\x01\": net/url: invalid control character in URL",
+  "masked": "pg://u:p@h/\u0001",
+  "url": "pg://u:p@h/\u0001"
+ },
+ {
+  "masked": "pg://u:*****@h/",
+  "url": "pg://u:@h/"
+ },
+ {
+  "masked": "pg://:*****@h/",
+  "url": "pg://:p@h/"
+ },
+ {
+  "masked": "pg://u:*****@h/",
+  "url": "pg://u:p:q@h/"
+ },
+ {
+  "masked": "pg://u:*****@i/",
+  "url": "pg://u:p@h@i/"
+ },
+ {
+  "error": "parse \"pg://u p:x@h/\": net/url: invalid userinfo",
+  "masked": "pg://u p:x@h/",
+  "url": "pg://u p:x@h/"
+ },
+ {
+  "masked": "pg://u:*****@h:1:2/",
+  "url": "pg://u:p@h:1:2/"
+ },
+ {
+  "error": "parse \"http://u:p@h:1:2/\": invalid port \":1:2\" after host",
+  "masked": "http://u:p@h:1:2/",
+  "url": "http://u:p@h:1:2/"
+ },
+ {
+  "masked": "pg://u:*****@h,i:2/db",
+  "url": "pg://u:p@h,i:2/db"
+ },
+ {
+  "masked": "pg://u:*****@/db",
+  "url": "pg://u:p@/db"
+ },
+ {
+  "masked": "pg:///db",
+  "url": "pg:///db"
+ },
+ {
+  "masked": "pg:opaque",
+  "url": "pg:opaque"
+ },
+ {
+  "masked": "pg:u:p@h",
+  "url": "pg:u:p@h"
+ },
+ {
+  "masked": "//u:*****@h/x",
+  "url": "//u:p@h/x"
+ },
+ {
+  "masked": "///u:p@h/x",
+  "url": "///u:p@h/x"
+ },
+ {
+  "masked": "pg://U:*****@H/X",
+  "url": "PG://U:P@H/X"
+ },
+ {
+  "masked": "pg://u:*****@h/%2f",
+  "url": "pg://u:p@h/%2f"
+ },
+ {
+  "masked": "pg://u:*****@h/a%2Fb%41",
+  "url": "pg://u:p@h/a%2Fb%41"
+ },
+ {
+  "error": "parse \"pg://u:p@H%41/\": invalid URL escape \"%41\"",
+  "masked": "pg://u:p@H%41/",
+  "url": "pg://u:p@H%41/"
+ },
+ {
+  "error": "parse \"pg://u:p@h%2/\": invalid URL escape \"%2\"",
+  "masked": "pg://u:p@h%2/",
+  "url": "pg://u:p@h%2/"
+ },
+ {
+  "error": "parse \"pg://u:p@h%00/\": invalid URL escape \"%00\"",
+  "masked": "pg://u:p@h%00/",
+  "url": "pg://u:p@h%00/"
+ },
+ {
+  "masked": "pg://u:*****@h/",
+  "url": "pg://u:-----tbls-----@h/"
+ },
+ {
+  "masked": "a*****://u:-----tbls-----@h/",
+  "url": "a-----tbls-----://u:p@h/"
+ },
+ {
+  "masked": "pg://u:*****@h/[x]",
+  "url": "pg://u:p@h/[x]"
+ },
+ {
+  "masked": "pg://u:*****@h/a;b,c",
+  "url": "pg://u:p@h/a;b,c"
+ },
+ {
+  "masked": "pg://u:*****@h/a?b#c!d(e)'f",
+  "url": "pg://u:p@h/a?b#c!d(e)'f"
+ },
+ {
+  "masked": "pg://u:*****@h/%22q%22",
+  "url": "pg://u:p@h/\"q\""
+ },
+ {
+  "masked": "pg://u:*****@h/%3C%3E",
+  "url": "pg://u:p@h/<>"
+ },
+ {
+  "masked": "pg://u:*****@h:/db",
+  "url": "pg://u:p@h:/db"
+ },
+ {
+  "masked": "pg://user%40example.com:*****@h/db",
+  "url": "pg://user%40example.com:p%40ss@h/db"
+ },
+ {
+  "masked": "spanner://project/instance/db?creds=x.json",
+  "url": "spanner://project/instance/db?creds=x.json"
+ },
+ {
+  "masked": "pg://u:*****@h/%e3%81%82",
+  "url": "pg://u:p@h/%e3%81%82"
+ },
+ {
+  "error": "parse \"pg://u:pä@h/\": net/url: invalid userinfo",
+  "masked": "pg://u:pä@h/",
+  "url": "pg://u:pä@h/"
+ },
+ {
+  "error": "parse \"pg://ü:p@h/\": net/url: invalid userinfo",
+  "masked": "pg://ü:p@h/",
+  "url": "pg://ü:p@h/"
+ }
+]

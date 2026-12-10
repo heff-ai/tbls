@@ -1,0 +1,241 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/aquasecurity/go-version/pkg/version"
+	"github.com/gertd/go-pluralize"
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	tjson "github.com/k1LoW/tbls/output/json"
+	"github.com/k1LoW/tbls/schema"
+)
+
+var setEnv = map[string]bool{}
+
+func applyEnv(env map[string]string) {
+	for k := range setEnv {
+		os.Unsetenv(k)
+	}
+	setEnv = map[string]bool{}
+	os.Unsetenv("TBLS_DSN")
+	os.Unsetenv("TBLS_DOC_PATH")
+	for k, v := range env {
+		os.Setenv(k, v)
+		setEnv[k] = true
+	}
+}
+
+type loadCase struct {
+	ID   string            `json:"id"`
+	YAML string            `json:"yaml"`
+	Env  map[string]string `json:"env"`
+}
+
+func out(v any) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	os.Stdout.Write(b)
+	os.Stdout.Write([]byte("\n"))
+}
+
+func writeWork(id, y string) string {
+	dir := filepath.Join(os.Getenv("PROBE_WORK"))
+	os.MkdirAll(dir, 0o755)
+	p := filepath.Join(dir, id+".yml")
+	if err := os.WriteFile(p, []byte(y), 0o644); err != nil {
+		panic(err)
+	}
+	return p
+}
+
+func doLoad(full bool) {
+	b, _ := io.ReadAll(os.Stdin)
+	var cs []loadCase
+	if err := json.Unmarshal(b, &cs); err != nil {
+		panic(err)
+	}
+	for _, c := range cs {
+		applyEnv(c.Env)
+		config.DefaultERDistance = 1
+		cfg, err := config.New()
+		if err != nil {
+			panic(err)
+		}
+		if full {
+			p := writeWork(c.ID, c.YAML)
+			err = cfg.Load(p)
+			if cfg.Path == p {
+				cfg.Path = "<PATH>"
+			}
+		} else {
+			err = cfg.LoadConfig([]byte(c.YAML))
+		}
+		r := M{"id": c.ID}
+		if err != nil {
+			r["error"] = err.Error()
+		} else {
+			r["config"] = dumpConfig(cfg)
+		}
+		out(r)
+	}
+}
+
+type modCase struct {
+	ID     string            `json:"id"`
+	Schema string            `json:"schema"`
+	YAML   string            `json:"yaml"`
+	Env    map[string]string `json:"env"`
+}
+
+func schemaJSON(s *schema.Schema) string {
+	var buf bytes.Buffer
+	if err := tjson.New(false).OutputSchema(&buf, s); err != nil {
+		panic(err)
+	}
+	return buf.String()
+}
+
+func doModify() {
+	b, _ := io.ReadAll(os.Stdin)
+	var cs []modCase
+	if err := json.Unmarshal(b, &cs); err != nil {
+		panic(err)
+	}
+	for _, c := range cs {
+		applyEnv(c.Env)
+		config.DefaultERDistance = 1
+		r := M{"id": c.ID}
+		s, err := datasource.AnalyzeJSONStringOrFile(c.Schema)
+		if err != nil {
+			r["schemaError"] = err.Error()
+			out(r)
+			continue
+		}
+		cfg, _ := config.New()
+		p := writeWork(c.ID, c.YAML)
+		if err := cfg.Load(p); err != nil {
+			r["loadError"] = err.Error()
+			out(r)
+			continue
+		}
+		func() {
+			defer func() {
+				if e := recover(); e != nil {
+					r["panic"] = fmt.Sprint(e)
+				}
+			}()
+			if err := cfg.ModifySchema(s); err != nil {
+				r["modifyError"] = err.Error()
+			}
+		}()
+		if cfg.Path == p {
+			cfg.Path = "<PATH>"
+		}
+		if _, ok := r["panic"]; !ok {
+			r["json"] = schemaJSON(s)
+			r["hidden"] = hidden(s)
+			vs := []M{}
+			for _, v := range s.Viewpoints {
+				if v.Schema == nil {
+					vs = append(vs, M{"name": v.Name})
+					continue
+				}
+				vs = append(vs, M{"name": v.Name, "json": schemaJSON(v.Schema), "hidden": hidden(v.Schema)})
+			}
+			r["viewpoints"] = vs
+			r["config"] = dumpConfig(cfg)
+		}
+		out(r)
+	}
+}
+
+func doPluralize() {
+	b, _ := io.ReadAll(os.Stdin)
+	var ws []string
+	if err := json.Unmarshal(b, &ws); err != nil {
+		panic(err)
+	}
+	pc := pluralize.NewClient()
+	strategies := []string{"default", "singularTableName", "identical", "identicalSingularTableName", "invertedSingularTableName"}
+	for _, w := range ws {
+		r := M{"word": w, "plural": pc.Plural(w), "singular": pc.Singular(w)}
+		st := M{}
+		for _, n := range strategies {
+			ns, _ := config.SelectNamingStrategy(n)
+			st[n] = []string{ns.ParentTableName(w), ns.ParentColumnName(w)}
+		}
+		r["strategies"] = st
+		out(r)
+	}
+}
+
+type verCase struct {
+	C string `json:"c"`
+	V string `json:"v"`
+}
+
+func doVersion() {
+	b, _ := io.ReadAll(os.Stdin)
+	var cs []verCase
+	if err := json.Unmarshal(b, &cs); err != nil {
+		panic(err)
+	}
+	for _, c := range cs {
+		r := M{"c": c.C, "v": c.V}
+		cons, err := version.NewConstraints(c.C)
+		if err != nil {
+			r["consError"] = err.Error()
+		}
+		v, verr := version.Parse(c.V)
+		if verr != nil {
+			r["verError"] = verr.Error()
+		}
+		if err == nil && verr == nil {
+			r["check"] = cons.Check(v)
+		}
+		out(r)
+	}
+}
+
+func doMasked() {
+	b, _ := io.ReadAll(os.Stdin)
+	var us []string
+	if err := json.Unmarshal(b, &us); err != nil {
+		panic(err)
+	}
+	for _, u := range us {
+		cfg, _ := config.New()
+		cfg.DSN.URL = u
+		m, err := cfg.MaskedDSN()
+		r := M{"url": u, "masked": m}
+		if err != nil {
+			r["error"] = err.Error()
+		}
+		out(r)
+	}
+}
+
+func main() {
+	switch os.Args[1] {
+	case "loadconfig":
+		doLoad(false)
+	case "load":
+		doLoad(true)
+	case "modify":
+		doModify()
+	case "pluralize":
+		doPluralize()
+	case "version":
+		doVersion()
+	case "masked":
+		doMasked()
+	}
+}

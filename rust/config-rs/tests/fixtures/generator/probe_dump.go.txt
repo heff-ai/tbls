@@ -1,0 +1,156 @@
+package main
+
+import (
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/dict"
+	"github.com/k1LoW/tbls/schema"
+)
+
+type M = map[string]any
+
+func sl(x []string) []string {
+	if x == nil {
+		return []string{}
+	}
+	return x
+}
+
+func sm(x map[string]string) map[string]string {
+	if x == nil {
+		return map[string]string{}
+	}
+	return x
+}
+
+func dd(d *dict.Dict) map[string]string {
+	if d == nil {
+		return map[string]string{}
+	}
+	return d.Dump()
+}
+
+func dumpLint(l config.Lint) M {
+	cols := []M{}
+	for _, c := range l.RequireColumns.Columns {
+		cols = append(cols, M{"name": c.Name, "exclude": sl(c.Exclude)})
+	}
+	return M{
+		"requireTableComment":      M{"enabled": l.RequireTableComment.Enabled, "allOrNothing": l.RequireTableComment.AllOrNothing, "exclude": sl(l.RequireTableComment.Exclude)},
+		"requireColumnComment":     M{"enabled": l.RequireColumnComment.Enabled, "allOrNothing": l.RequireColumnComment.AllOrNothing, "exclude": sl(l.RequireColumnComment.Exclude), "excludeTables": sl(l.RequireColumnComment.ExcludeTables)},
+		"requireIndexComment":      M{"enabled": l.RequireIndexComment.Enabled, "allOrNothing": l.RequireIndexComment.AllOrNothing, "exclude": sl(l.RequireIndexComment.Exclude), "excludeTables": sl(l.RequireIndexComment.ExcludeTables)},
+		"requireConstraintComment": M{"enabled": l.RequireConstraintComment.Enabled, "allOrNothing": l.RequireConstraintComment.AllOrNothing, "exclude": sl(l.RequireConstraintComment.Exclude), "excludeTables": sl(l.RequireConstraintComment.ExcludeTables)},
+		"requireTriggerComment":    M{"enabled": l.RequireTriggerComment.Enabled, "allOrNothing": l.RequireTriggerComment.AllOrNothing, "exclude": sl(l.RequireTriggerComment.Exclude), "excludeTables": sl(l.RequireTriggerComment.ExcludeTables)},
+		"requireTableLabels":       M{"enabled": l.RequireTableLabels.Enabled, "allOrNothing": l.RequireTableLabels.AllOrNothing, "exclude": sl(l.RequireTableLabels.Exclude)},
+		"unrelatedTable":           M{"enabled": l.UnrelatedTable.Enabled, "allOrNothing": l.UnrelatedTable.AllOrNothing, "exclude": sl(l.UnrelatedTable.Exclude)},
+		"columnCount":              M{"enabled": l.ColumnCount.Enabled, "max": l.ColumnCount.Max, "exclude": sl(l.ColumnCount.Exclude)},
+		"requireColumns":           M{"enabled": l.RequireColumns.Enabled, "columns": cols},
+		"duplicateRelations":       M{"enabled": l.DuplicateRelations.Enabled},
+		"requireForeignKeyIndex":   M{"enabled": l.RequireForeignKeyIndex.Enabled, "exclude": sl(l.RequireForeignKeyIndex.Exclude)},
+		"labelStyleBigQuery":       M{"enabled": l.LabelStyleBigQuery.Enabled, "exclude": sl(l.LabelStyleBigQuery.Exclude)},
+		"requireViewpoints":        M{"enabled": l.RequireViewpoints.Enabled, "exclude": sl(l.RequireViewpoints.Exclude)},
+	}
+}
+
+func dumpConfig(c *config.Config) M {
+	var tls any
+	if c.DSN.TLS != nil {
+		tls = M{"ca": c.DSN.TLS.CA, "cert": c.DSN.TLS.Cert, "key": c.DSN.TLS.Key, "verify": c.DSN.TLS.Verify}
+	}
+	var sct any
+	if c.ER.ShowColumnTypes != nil {
+		sct = M{"related": c.ER.ShowColumnTypes.Related, "primary": c.ER.ShowColumnTypes.Primary}
+	}
+	var dist any
+	if c.ER.Distance != nil {
+		dist = *c.ER.Distance
+	}
+	vps := []M{}
+	for _, v := range c.Viewpoints {
+		gs := []M{}
+		for _, g := range v.Groups {
+			gs = append(gs, M{"name": g.Name, "desc": g.Desc, "labels": sl(g.Labels), "tables": sl(g.Tables), "color": g.Color})
+		}
+		vps = append(vps, M{"id": v.ID, "name": v.Name, "desc": v.Desc, "labels": sl(v.Labels), "tables": sl(v.Tables), "groups": gs, "distance": v.Distance})
+	}
+	rels := []M{}
+	for _, r := range c.Relations {
+		rels = append(rels, M{"table": r.Table, "columns": sl(r.Columns), "cardinality": r.Cardinality, "parentTable": r.ParentTable, "parentColumns": sl(r.ParentColumns), "parentCardinality": r.ParentCardinality, "def": r.Def, "override": r.Override})
+	}
+	cms := []M{}
+	for _, cm := range c.Comments {
+		cl := map[string][]string{}
+		for k, v := range cm.ColumnLabels {
+			cl[k] = sl(v)
+		}
+		cms = append(cms, M{"table": cm.Table, "tableComment": cm.TableComment, "columnComments": sm(cm.ColumnComments), "columnLabels": cl, "indexComments": sm(cm.IndexComments), "constraintComments": sm(cm.ConstraintComments), "triggerComments": sm(cm.TriggerComments), "labels": sl(cm.Labels)})
+	}
+	t := c.Templates
+	return M{
+		"name": c.Name, "desc": c.Desc, "labels": sl(c.Labels),
+		"dsn":     M{"url": c.DSN.URL, "headers": sm(c.DSN.Headers), "tls": tls},
+		"docPath": c.DocPath,
+		"format":  M{"adjust": c.Format.Adjust, "sort": c.Format.Sort, "number": c.Format.Number, "showOnlyFirstParagraph": c.Format.ShowOnlyFirstParagraph, "hideColumnsWithoutValues": sl(c.Format.HideColumnsWithoutValues)},
+		"er":      M{"skip": c.ER.Skip, "format": c.ER.Format, "comment": c.ER.Comment, "hideDef": c.ER.HideDef, "showColumnTypes": sct, "distance": dist, "font": c.ER.Font},
+		"include": sl(c.Include), "exclude": sl(c.Exclude), "distance": c.Distance,
+		"lint": dumpLint(c.Lint), "lintExclude": sl(c.LintExclude),
+		"viewpoints": vps, "relations": rels, "comments": cms,
+		"dict": dd(&c.Dict), "mergedDict": dd(&c.MergedDict),
+		"templates": M{
+			"md":      M{"index": t.MD.Index, "table": t.MD.Table, "viewpoint": t.MD.Viewpoint, "enum": t.MD.Enum},
+			"dot":     M{"schema": t.Dot.Schema, "table": t.Dot.Table},
+			"puml":    M{"schema": t.PUML.Schema, "table": t.PUML.Table},
+			"mermaid": M{"schema": t.Mermaid.Schema, "table": t.Mermaid.Table},
+		},
+		"detectVirtualRelations": M{"enabled": c.DetectVirtualRelations.Enabled, "strategy": c.DetectVirtualRelations.Strategy},
+		"baseUrl": c.BaseURL, "requiredVersion": c.RequiredVersion, "disableOutputSchema": c.DisableOutputSchema,
+		"path": c.Path,
+	}
+}
+
+func relDesc(r *schema.Relation) M {
+	cols := []string{}
+	for _, c := range r.Columns {
+		cols = append(cols, c.Name)
+	}
+	pcols := []string{}
+	for _, c := range r.ParentColumns {
+		pcols = append(pcols, c.Name)
+	}
+	tn, ptn := "<nil>", "<nil>"
+	if r.Table != nil {
+		tn = r.Table.Name
+	}
+	if r.ParentTable != nil {
+		ptn = r.ParentTable.Name
+	}
+	return M{"table": tn, "columns": cols, "parentTable": ptn, "parentColumns": pcols, "cardinality": string(r.Cardinality), "parentCardinality": string(r.ParentCardinality), "def": r.Def, "virtual": r.Virtual, "hideForER": r.HideForER}
+}
+
+// hidden: what the JSON output does not show (PK/FK/HideForER, column relation links, table viewpoints).
+func hidden(s *schema.Schema) M {
+	ts := []M{}
+	for _, t := range s.Tables {
+		cs := []M{}
+		for _, c := range t.Columns {
+			prs := []M{}
+			for _, r := range c.ParentRelations {
+				prs = append(prs, relDesc(r))
+			}
+			crs := []M{}
+			for _, r := range c.ChildRelations {
+				crs = append(crs, relDesc(r))
+			}
+			cs = append(cs, M{"name": c.Name, "pk": c.PK, "fk": c.FK, "hideForER": c.HideForER, "parentRelations": prs, "childRelations": crs})
+		}
+		tvs := []M{}
+		for _, v := range t.Viewpoints {
+			tvs = append(tvs, M{"index": v.Index, "id": v.ID, "name": v.Name, "desc": v.Desc})
+		}
+		ts = append(ts, M{"name": t.Name, "columns": cs, "viewpoints": tvs})
+	}
+	rs := []M{}
+	for _, r := range s.Relations {
+		rs = append(rs, relDesc(r))
+	}
+	return M{"tables": ts, "relations": rs}
+}

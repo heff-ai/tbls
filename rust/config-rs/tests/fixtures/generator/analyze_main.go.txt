@@ -1,0 +1,24 @@
+package main
+
+import (
+	_ "github.com/mattn/go-sqlite3"
+	"fmt"
+	"os"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	"github.com/k1LoW/tbls/output/json"
+)
+
+// analyze <dsn>: the driver's schema BEFORE config modification, as tbls' json output writes it.
+func main() {
+	s, err := datasource.Analyze(config.DSN{URL: os.Args[1]})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if err := json.New(false).OutputSchema(os.Stdout, s); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}

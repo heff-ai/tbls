@@ -1,0 +1,377 @@
+"""Corpus of config YAML documents for the load / loadconfig probes.
+
+Each case: id, yaml, env (dict), unsupported (True when the Rust port is expected to
+return Unsupported for it: YAML/expand features outside the reproduced subset).
+"""
+import glob, os
+
+ROOT = "/home/user/tbls"
+cases = []
+
+
+def add(id, yaml, env=None, unsupported=False):
+    cases.append({"id": id, "yaml": yaml, "env": env or {}, "unsupported": unsupported})
+
+
+# testdata configs (as the Makefile and Go tests use them)
+for p in sorted(glob.glob(ROOT + "/testdata/*.yml")) + sorted(glob.glob(ROOT + "/testdata/config/*")):
+    name = os.path.relpath(p, ROOT + "/testdata").replace("/", "__")
+    y = open(p, encoding="utf-8").read()
+    env = {}
+    if "config_test_tbls_2" in name:
+        env = {"TBLS_TEST_PG_PASS": "pgpass", "TBLS_TEST_PG_DOC_PATH": "sample/pg"}
+    add("testdata__" + name, y, env, unsupported=name == "spanner_tbls.yml")
+for p in sorted(glob.glob(ROOT + "/sample/*/tbls.yml")) + sorted(glob.glob(ROOT + "/*.yml")):
+    if os.path.basename(p) == "compose.yml":
+        continue
+    add("repo__" + os.path.relpath(p, ROOT).replace("/", "__"), open(p, encoding="utf-8").read())
+add("testdata__config_test_tbls_2_noenv", open(ROOT + "/testdata/config_test_tbls_2.yml").read())
+
+# --- scalars into string fields
+scalars = [
+    "foo", "123", "-7", "+7", "1.5", "1e6", "1E+3", ".5", "1.", "0x1F", "0o17", "017", "0b101",
+    "1_000", "true", "True", "TRUE", "false", "null", "Null", "NULL", "~", "yes", "no", "on", "off",
+    "y", "n", '"quoted"', "'single'", "'it''s'", '"tab\\tx"', '"uni \\u00e9 \\x41"', '"q \\" b \\\\"',
+    '""', "''", "a b c", "a:b", "a # not comment", "http://x/y?z=1#f", "-", "--", "a-b", "100%",
+    "0.1.2", "1e400", "99999999999999999999", "-0", "0.0", "1.0", "3.14159265358979", "123456789012",
+    "foo bar  ", "日本語", "'日本語'", '"\\U0001F600"', "@", "`x`", ".inf", "-.inf", ".nan",
+    "2001-01-01", "12:30", "1:2:3", "0x", "0b2", "08", "1e", "1__0", "_1", "1_", "!x", "%x", "&a x",
+    "*a", "|", ">", "[a]", "{a: b}", "'['", '"{"', "?x", "a?",
+]
+unsupported_scalars = {"-", ".inf", "-.inf", ".nan", "`x`", "@", "!x", "%x", "&a x", "*a", "|", ">",
+                       "[a]", "{a: b}", "?x"}
+for i, sc in enumerate(scalars):
+    add(f"scalar_name_{i:03d}", f"name: {sc}\n", unsupported=sc in unsupported_scalars)
+    add(f"scalar_desc_comment_{i:03d}", f"desc: {sc} # trailing\nname: x\n",
+        unsupported=sc in unsupported_scalars)
+
+# --- ints
+for i, v in enumerate(["3", "\"3\"", "'4'", "3.7", "-2", "null", "0x10", "0o10", "1e2", "\"1e2\"",
+                       "\"-1\"", "true", "abc", "\"\"", "~", "\" 3\"", "9223372036854775807",
+                       "1_0", "-3.9"]):
+    uns = v in ["true", "abc", "\"\"", "\"-1\"", "\" 3\""]
+    add(f"int_distance_{i:02d}", f"distance: {v}\n", unsupported=uns)
+    add(f"int_er_distance_{i:02d}", f"er:\n  distance: {v}\n", unsupported=uns)
+    add(f"int_lint_max_{i:02d}", f"lint:\n  columnCount:\n    enabled: true\n    max: {v}\n", unsupported=uns)
+
+# --- bools
+for i, v in enumerate(["true", "false", "True", "FALSE", "null", "~", "yes", "1", "\"true\""]):
+    uns = v in ["yes", "1", "\"true\""]
+    add(f"bool_{i:02d}", f"disableOutputSchema: {v}\nformat:\n  adjust: {v}\n", unsupported=uns)
+    add(f"bool_er_{i:02d}", f"er:\n  skip: {v}\n  comment: {v}\n  hideDef: {v}\n", unsupported=uns)
+
+# --- er
+for i, v in enumerate(["png", "jpg", "svg", "mermaid", "gif", "PNG", "''", "null"]):
+    add(f"er_format_{i}", f"er:\n  format: {v}\n")
+add("er_full", "er:\n  skip: true\n  format: mermaid\n  comment: true\n  hideDef: true\n  showColumnTypes:\n    related: true\n    primary: false\n  distance: 3\n  font: ./font.ttf\n")
+add("er_sct_null", "er:\n  showColumnTypes: null\n")
+add("er_sct_empty", "er:\n  showColumnTypes: {}\n")
+add("er_sct_flow", "er:\n  showColumnTypes: {related: true, primary: true}\n")
+add("er_null", "er: null\n")
+add("er_empty_map", "er: {}\n")
+add("er_distance_zero", "er:\n  distance: 0\n")
+
+# --- format
+for i, v in enumerate(["true", "false", "[Parents, Children]", "\n    - Comment\n    - Labels",
+                       "[1, Comment, true, null]", "x", "null", "[]", "{a: b}"]):
+    add(f"format_hide_{i}", f"format:\n  adjust: true\n  hideColumnsWithoutValues: {v}\n")
+add("format_all", "format:\n  adjust: true\n  sort: true\n  number: true\n  showOnlyFirstParagraph: true\n")
+add("format_partial", "format:\n  sort: true\n")
+add("format_null", "format: null\n")
+add("format_empty", "format: {}\n")
+
+# --- dsn
+add("dsn_string", "dsn: pg://root:pass@localhost:5432/db?sslmode=disable\n")
+add("dsn_quoted", "dsn: \"my://root:mypass@localhost:33306/testdb\"\n")
+add("dsn_map", "dsn:\n  url: https://example.com/schema.json\n  headers:\n    Authorization: token abc\n    X-Num: 1\n")
+add("dsn_map_tls", "dsn:\n  url: my://u:p@h/db\n  tls:\n    ca: /ca.pem\n    cert: /cert.pem\n    key: /key.pem\n    verify: \"false\"\n")
+add("dsn_map_tls_null", "dsn:\n  url: x\n  tls: null\n")
+add("dsn_map_tls_empty", "dsn:\n  url: x\n  tls: {}\n")
+add("dsn_map_no_url", "dsn:\n  headers:\n    A: b\n")
+add("dsn_null", "dsn: null\n")
+add("dsn_flow", "dsn: {url: 'x://y', headers: {a: b}}\n")
+add("dsn_int", "dsn: 123\n", unsupported=True)
+add("dsn_header_nullval", "dsn:\n  url: x\n  headers:\n    A:\n    B: ~\n    1: one\n")
+
+# --- lists
+add("lists", "include:\n  - users\n  - 'posts'\n  - \"pub.*\"\nexclude: [logs, \"comments\"]\nlabels:\n- a\n- b\nlintExclude:\n  - x\n")
+add("lists_null_items", "include:\n  -\n  - ~\n  - null\n  - a\n")
+add("lists_null", "include: null\nexclude: ~\n")
+add("lists_empty", "include: []\n")
+add("lists_scalar_items", "include:\n  - 1\n  - true\n  - 1.5\n  - 0x10\n")
+add("list_of_list", "include:\n  - [a]\n", unsupported=True)
+
+# --- lint
+add("lint_all", """lint:
+  requireTableComment:
+    enabled: true
+    allOrNothing: true
+    exclude: [a, b]
+  requireColumnComment:
+    enabled: true
+    allOrNothing: false
+    exclude:
+      - id
+    excludeTables:
+      - logs
+  requireIndexComment:
+    enabled: true
+    excludeTables: [x]
+    exclude: [y]
+  requireConstraintComment:
+    enabled: true
+    exclude: [c]
+  requireTriggerComment:
+    enabled: true
+    allOrNothing: true
+  requireTableLabels:
+    enabled: true
+    exclude: [t]
+  unrelatedTable:
+    enabled: true
+    allOrNothing: true
+    exclude: [u]
+  columnCount:
+    enabled: true
+    max: 10
+    exclude: [big]
+  requireColumns:
+    enabled: true
+    columns:
+      -
+        name: created
+        exclude: [logs, CamelizeTable]
+      -
+        name: updated
+  duplicateRelations:
+    enabled: true
+  requireForeignKeyIndex:
+    enabled: true
+    exclude: [f]
+  labelStyleBigQuery:
+    enabled: true
+    exclude: [l]
+  requireViewpoints:
+    enabled: true
+    exclude: [v]
+""")
+add("lint_unknown_rule", "lint:\n  noSuchRule:\n    enabled: true\n  requireTableComment:\n    enabled: true\n")
+add("lint_null", "lint: null\n")
+
+# --- viewpoints and validation
+add("vp_ok", """viewpoints:
+  - name: A
+    desc: a desc
+    tables: [users, posts]
+    labels: [x]
+    distance: 2
+    groups:
+      - name: G
+        desc: g desc
+        tables: [users]
+        labels: [y]
+        color: "#ff0000"
+  - id: second
+    name: B
+    desc: b
+""")
+add("vp_no_name", "viewpoints:\n  - desc: d\n")
+add("vp_no_desc", "viewpoints:\n  - name: n\n")
+add("vp_id_slash", "viewpoints:\n  - id: a/b\n    name: n\n    desc: d\n")
+add("vp_id_backslash", "viewpoints:\n  - id: 'a\\b'\n    name: n\n    desc: d\n")
+add("vp_dup_id", "viewpoints:\n  - id: x\n    name: n\n    desc: d\n  - id: x\n    name: m\n    desc: d\n")
+add("vp_name_conflict", "viewpoints:\n  - name: n\n    desc: d\n  - id: '0'\n    name: m\n    desc: d\n")
+add("vp_name_conflict2", "viewpoints:\n  - id: '1'\n    name: n\n    desc: d\n  - name: m\n    desc: d\n")
+add("vp_group_no_name", "viewpoints:\n  - name: n\n    desc: d\n    groups:\n      - desc: x\n")
+add("vp_group_no_desc", "viewpoints:\n  - name: n\n    desc: d\n    groups:\n      - name: x\n")
+add("vp_null_item", "viewpoints:\n  -\n  - name: n\n    desc: d\n")
+
+# --- relations / comments / dict / templates / misc
+add("relations", """relations:
+  - table: logs
+    columns: [user_id]
+    cardinality: zero or one
+    parentTable: users
+    parentColumns: [id]
+    parentCardinality: exactly one
+    def: custom
+    override: true
+  - table: a
+""")
+add("comments", """comments:
+  - table: posts
+    tableComment: Posts table
+    columnComments:
+      id: ID
+      title: Title
+      1: one
+      null_value:
+    columnLabels:
+      id: [pk, key]
+      title:
+        - text
+      none:
+    indexComments:
+      PRIMARY: pk
+    constraintComments:
+      fk: f
+    triggerComments:
+      t: tr
+    labels: [blue]
+""")
+add("dict", "dict:\n  Tables: テーブル一覧\n  Columns: カラム一覧\n  Indexes: ~\n")
+add("dict_null", "dict: null\n")
+add("dict_int_val", "dict:\n  A: 1\n  B: true\n")
+add("templates", """templates:
+  md:
+    index: 'templates/index.md.tmpl'
+    table: templates/table.md.tmpl
+    viewpoint: v.tmpl
+    enum: e.tmpl
+  dot:
+    schema: s.dot.tmpl
+    table: t.dot.tmpl
+  puml:
+    schema: s.puml.tmpl
+    table: t.puml.tmpl
+  mermaid:
+    schema: s.mmd
+    table: t.mmd
+""")
+add("dvr", "detectVirtualRelations:\n  enabled: true\n  strategy: singularTableName\n")
+add("misc", "baseUrl: https://example.com/doc\ndisableOutputSchema: true\nname: n\ndesc: d\ndocPath: out/doc\n")
+add("unknown_keys", "foo: bar\nnested:\n  a: [1, 2]\n  b: {c: d}\nname: x\n")
+for i, v in enumerate([">= 1.0.0", "< 1.0", ">= 1.97.0, < 2.0", "~> 1.97", "^1.0", "abc", "1.97.1",
+                       "> 1.97.1 || < 0.1", "= 2", "", "v1.97.1", "1.97.1-rc1", "<= 1.97.1+meta",
+                       "!= 1.97.1", ">1.2.3 <2", ">= 99999999999999999999", "1.x", "~ 1.97.0"]):
+    add(f"required_version_{i:02d}", f"requiredVersion: {v!r}\n".replace("'", '"'))
+
+# --- documents
+add("doc_empty", "")
+add("doc_dashes", "---\n")
+add("doc_comment_only", "# only a comment\n")
+add("doc_dashes_comment", "---\n# c\n")
+add("doc_null", "null\n", unsupported=True)
+add("doc_two_docs", "name: a\n---\nname: b\n", unsupported=True)
+add("doc_list_root", "- a\n", unsupported=True)
+add("doc_scalar_root", "foo\n", unsupported=True)
+add("doc_crlf", "name: a\r\ndesc: b\r\n", unsupported=True)
+add("doc_tab", "name:\ta\n", unsupported=True)
+add("doc_bom", "\ufeffname: a\n", unsupported=True)
+add("doc_dup_key", "name: a\nname: b\n", unsupported=True)
+add("doc_dup_nested_key", "er:\n  skip: true\n  skip: false\n", unsupported=True)
+add("doc_int_key", "name: a\n123: foo\n", unsupported=True)
+add("doc_anchor", "name: &a foo\ndesc: *a\n", unsupported=True)
+add("doc_tag", "name: !!str 123\n", unsupported=True)
+add("doc_multiline_plain", "name: a\n  b\n", unsupported=True)
+add("doc_indented_root", "  name: a\n  desc: b\n")
+add("doc_comments_everywhere", "# head\nname: a # c1\n\n# mid\ninclude: # c2\n  # inner\n  - x # c3\n\n  - y\n# tail\n")
+add("doc_seq_same_indent", "include:\n- a\n- b\nexclude:\n- c\n")
+add("doc_compact_seq_map", "relations:\n- table: a\n  columns:\n  - x\n  parentTable: b\n  parentColumns: [y]\n")
+add("doc_block_literal", "desc: |\n  line1\n  line2\n\n  line4\nname: n\n")
+add("doc_block_folded", "desc: >\n  folded\n  text\n\n  para\nname: n\n")
+add("doc_block_strip", "desc: |-\n  a\n  b\n\n\nname: n\n")
+add("doc_block_keep", "desc: |+\n  a\n\n\nname: n\n")
+add("doc_block_folded_strip", "desc: >-\n  a\n  b\n")
+add("doc_block_end", "desc: |\n  last\n")
+add("doc_block_in_list", "comments:\n  - table: t\n    tableComment: |-\n      multi\n      line\n")
+add("doc_quoted_keys", "\"name\": a\n'desc': b\n")
+add("doc_flow_multiline", "include: [a,\n  b]\n", unsupported=True)
+add("doc_double_quoted_multiline", "name: \"a\n  b\"\n", unsupported=True)
+add("doc_long_key", "name : a\n", unsupported=True)
+add("doc_explicit_end", "name: a\n...\n", unsupported=True)
+add("doc_directive", "%YAML 1.2\n---\nname: a\n", unsupported=True)
+add("doc_unicode_values", "name: データベース\ndesc: 'émoji 😀'\n")
+add("doc_colon_in_value", "baseUrl: http://localhost:8080/path\nname: a:b:c\n")
+add("doc_hash_no_space", "name: a#b\n")
+add("doc_trailing_spaces", "name: a   \ndesc: b  # c\n")
+add("doc_value_on_next_line", "name:\n  value\n", unsupported=True)
+add("doc_empty_values", "name:\ndesc:\ninclude:\ner:\n")
+
+# --- environment expansion (k1LoW/expand)
+E = {"NAME": "envname", "PASS": "p@ss:w/rd", "NUM": "123", "BOOL": "true", "EMPTY": "",
+     "COLON": "a: b", "HASH": "x # y", "QUOTE": "say \"hi\"", "SQ": "it's", "SPACE": " padded ",
+     "LIST": "- a", "BRACKET": "[x]", "DASH": "-", "STAR": "*", "NULLS": "null", "TILDE": "~",
+     "NL": "a\nb", "TAB": "a\tb", "UNI": "日本", "DOLLAR": "a$b", "BS": "a\\b", "PCT": "%x",
+     "AT": "@x", "BT": "`x`", "FLOAT": "1.5", "HEX": "0x10", "YES": "yes", "BRACE": "{a: b}"}
+exp = [
+    ("plain", "name: ${NAME}\n"),
+    ("bare_dollar", "name: $NAME\n"),
+    ("in_text", "name: pre-${NAME}-post\n"),
+    ("default_unset", "name: ${UNSET:-dflt}\n"),
+    ("default_empty", "name: ${EMPTY:-dflt}\n"),
+    ("dash_unset", "name: ${UNSET-dflt}\n"),
+    ("dash_empty", "name: ${EMPTY-dflt}\n"),
+    ("unset", "name: ${UNSET}\n"),
+    ("empty", "name: ${EMPTY}\n"),
+    ("dsn", "dsn: pg://root:${PASS}@localhost:5432/db\n"),
+    ("num", "name: ${NUM}\ndistance: ${NUM}\n"),
+    ("bool", "name: ${BOOL}\ndisableOutputSchema: ${BOOL}\n"),
+    ("colon", "name: ${COLON}\n"),
+    ("hash", "name: ${HASH}\n"),
+    ("quote", "name: ${QUOTE}\n"),
+    ("sq", "name: ${SQ}\n"),
+    ("space", "name: ${SPACE}\n"),
+    ("list", "name: ${LIST}\n"),
+    ("dash", "name: ${DASH}\n"),
+    ("star", "name: ${STAR}\n"),
+    ("nulls", "name: ${NULLS}\n"),
+    ("tilde", "name: ${TILDE}\n"),
+    ("uni", "name: ${UNI}\n"),
+    ("dollar", "name: ${DOLLAR}\n"),
+    ("bs", "name: ${BS}\n"),
+    ("pct", "name: ${PCT}\n"),
+    ("at", "name: ${AT}\n"),
+    ("float", "name: ${FLOAT}\n"),
+    ("hex", "name: ${HEX}\n"),
+    ("yes", "name: ${YES}\n"),
+    ("dq", "name: \"${NAME}\"\n"),
+    ("dq_colon", "name: \"${COLON}\"\n"),
+    ("dq_quote", "name: \"${QUOTE}\"\n"),
+    ("sq_wrap", "name: '${NAME}'\n"),
+    ("sq_quote", "name: '${SQ}'\n"),
+    ("escaped_dollar", "name: \\${NAME}\n"),
+    ("double_dollar", "name: $${NAME}\n"),
+    ("dollar_paren", "name: $(cmd) ${NAME}\n"),
+    ("two_vars", "name: ${NAME}${NUM}\n"),
+    ("nested_default", "name: ${UNSET:-${NAME}}\n"),
+    ("in_list", "include:\n  - ${NAME}\n  - ${COLON}\n  - ${NUM}\n"),
+    ("in_flow", "include: [${NAME}, ${NUM}]\n"),
+    ("in_key", "${NAME}: x\nname: y\n"),
+    ("in_comment", "name: a # ${NAME}\n"),
+    ("block", "desc: |\n  hello ${NAME}\n  ${COLON}\nname: n\n"),
+    ("block_folded", "desc: >\n  a ${NAME}\n  b\n"),
+    ("docpath", "docPath: ${NAME}/doc\n"),
+    ("trailing_comment", "name: ${NAME} # c\n"),
+    ("required_set", "name: ${NAME?missing}\n"),
+    ("brace_quote", "name: \"${BRACKET}\"\n"),
+    ("tab", "name: ${TAB}\n"),
+    ("bracket_in_text", "name: x${BRACKET}\n"),
+]
+exp_uns = {"nl": 1}
+for name, y in exp:
+    # '${SQ}' expands to 'it's' (a go-yaml error); a tab in a plain scalar is outside the
+    # reproduced YAML subset.
+    uns = name in {"in_flow", "sq_quote", "tab"}
+    add("expand_" + name, y, E, unsupported=uns)
+add("expand_nl", "name: ${NL}\n", E)
+add("expand_bt", "name: ${BT}\n", E)
+add("expand_bracket", "name: ${BRACKET}\n", E, unsupported=True)
+add("expand_brace", "name: ${BRACE}\n", E, unsupported=True)
+add("expand_required_unset", "name: ${UNSET?missing}\n", E, unsupported=True)
+add("expand_substring", "name: ${NAME:1:2}\n", E, unsupported=True)
+add("expand_bad", "name: ${NAME\n", E)
+add("expand_sq_newline_escape", "name: '\\n'\n", E)
+add("expand_dq_unknown_escape", "name: \"x\\ey\"\n", E)
+# environment overrides of Load
+add("environ_dsn", "dsn: a://b\ndocPath: x\n", {"TBLS_DSN": "my://env/db", "TBLS_DOC_PATH": "env/doc"})
+add("environ_dsn_only", "name: n\n", {"TBLS_DSN": "my://env/db"})
+
+# double-quoted escapes (go-yaml's lexer drops the hex digits of \x, \u, \U from the
+# token origin that expand rewrites)
+for i, v in enumerate([r'"\x41"', r'"\u00e9 x"', r'"\ud83d\ude00"', r'"\N"', r'"\_"', r'"a\/b"',
+                       r'"\e"', r'"\0"', r'"\a\b\v\f"', r'"\L\P"', r'"\U0001F600 tail"',
+                       r'"x \\ y"', r'"tab\there"', r'"\" quoted \""', r'"\"\""']):
+    add(f"dq_escape_{i:02d}", f"name: {v}\n")
+add("dq_escape_unknown", 'name: "bad \\q"\n', unsupported=True)
+add("dq_escape_bad_surrogate", 'name: "\\ud83d x"\n', unsupported=True)

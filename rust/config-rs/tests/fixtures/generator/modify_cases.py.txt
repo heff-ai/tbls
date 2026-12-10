@@ -1,0 +1,223 @@
+"""Corpus for the modify probe: (schema, config yaml, env)."""
+import glob, json, os
+
+ROOT = "/home/user/tbls"
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCHEMAS = os.path.join(HERE, "..", "schemas")
+cases = []
+
+
+def add(id, schema, yaml, env=None, unsupported=False):
+    cases.append({"id": id, "schema": schema, "yaml": yaml, "env": env or {}, "unsupported": unsupported})
+
+
+def td(name):
+    return open(os.path.join(ROOT, "testdata", name), encoding="utf-8").read()
+
+
+# Makefile pairings (doc / diff / out targets)
+pairs = [
+    ("postgres95", "test_tbls_postgres.yml"), ("postgres", "test_tbls_postgres.yml"),
+    ("mysql56", "test_tbls.yml"), ("mysql", "test_tbls.yml"),
+    ("detect_relations", "test_tbls_detect_relations.yml"),
+    ("detect_relations_singular", "test_tbls_detect_relations_singular.yml"),
+    ("mariadb", "test_tbls.yml"), ("mssql", "test_tbls_mssql.yml"),
+    ("azuresql", "test_tbls_azuresql.yml"), ("dynamodb", "test_tbls_dynamodb.yml"),
+    ("mysql", "exclude_test_tbls.yml"), ("mysql", "dict_test_tbls.yml"), ("mysql", "font_test_tbls.yml"),
+    ("mysql", "number_test_tbls.yml"), ("mysql", "hide_test_tbls.yml"),
+    ("mysql", "test_tbls_hide_not_related_column.yml"), ("mysql", "test_tbls_viewpoints.yml"),
+    ("sqlite", "test_tbls.yml"), ("mongo", "empty.yml"), ("clickhouse", "empty.yml"),
+    ("mongo", "test_tbls.yml"), ("clickhouse", "test_tbls.yml"),
+]
+for s, c in pairs:
+    add(f"make__{s}__{c[:-4]}", f"schemas/{s}.json", td(c))
+
+# every testdata config against the small test schema and the mysql schema
+for p in sorted(glob.glob(ROOT + "/testdata/*.yml")):
+    n = os.path.basename(p)
+    env = {}
+    if n == "config_test_tbls_2.yml":
+        env = {"TBLS_TEST_PG_PASS": "pgpass", "TBLS_TEST_PG_DOC_PATH": "sample/pg"}
+    y = open(p, encoding="utf-8").read()
+    u = n == "spanner_tbls.yml"  # duplicate mapping key: a go-yaml error message
+    add(f"all__test_schema__{n[:-4]}", "schemas/test_schema.json", y, env, u)
+    add(f"all__mysql__{n[:-4]}", "schemas/mysql.json", y, env, u)
+    add(f"all__sqlite__{n[:-4]}", "schemas/sqlite.json", y, env, u)
+
+# sample schemas with their configs
+for s, c in [("bigquery_crypto_zcash", "crypto_zcash_tbls.yml"), ("snowflake", "snowflake_tpch_sf1.yml"),
+             ("spanner", "spanner_tbls.yml"), ("viewpoints", "test_tbls_viewpoints.yml"),
+             ("postgres", "test_tbls_postgres.yml"), ("mysql", "test_tbls.yml")]:
+    if not os.path.exists(f"{ROOT}/sample/{s}/schema.json"):
+        continue
+    add(f"sample__{s}__{c[:-4]}", f"schemas/sample_{s}.json", td(c))
+for d in sorted(glob.glob(ROOT + "/sample/*/schema.json")):
+    s = os.path.basename(os.path.dirname(d))
+    add(f"sample__{s}__empty", f"schemas/sample_{s}.json", "")
+
+# --- synthetic configs
+VP = """viewpoints:
+  - name: Content
+    desc: Content tables
+    labels: [content]
+  - name: Ops
+    desc: ops
+    tables: [logs, users, posts]
+  - id: around
+    name: Around users
+    desc: around
+    tables: [users]
+    distance: 1
+    groups:
+      - name: Content
+        desc: c
+        labels: [content]
+      - name: Rest
+        desc: r
+        tables: ['*']
+"""
+syn = {
+    "name_desc_labels": "name: renamed\ndesc: new desc\nlabels: [a, b, a]\n",
+    "sort": "format:\n  sort: true\n",
+    "include": "include: [users, posts]\n",
+    "include_wild": "include: ['user*']\n",
+    "include_distance": "include: [users]\ndistance: 1\n",
+    "include_distance2": "include: [posts]\ndistance: 2\n",
+    "exclude": "exclude: [logs, 'comment*']\n",
+    "include_exclude": "include: ['*']\nexclude: [users]\n",
+    "include_exclude_specific": "include: [users]\nexclude: ['*']\n",
+    "include_missing": "include: [nosuch]\n",
+    "dvr_default": "detectVirtualRelations:\n  enabled: true\n",
+    "dvr_singular": "detectVirtualRelations:\n  enabled: true\n  strategy: singularTableName\n",
+    "dvr_identical": "detectVirtualRelations:\n  enabled: true\n  strategy: identical\n",
+    "dvr_identical_singular": "detectVirtualRelations:\n  enabled: true\n  strategy: identicalSingularTableName\n",
+    "dvr_inverted": "detectVirtualRelations:\n  enabled: true\n  strategy: invertedSingularTableName\n",
+    "dvr_bad": "detectVirtualRelations:\n  enabled: true\n  strategy: nope\n",
+    "dvr_disabled_bad": "detectVirtualRelations:\n  enabled: false\n  strategy: nope\n",
+    "sct_related": "er:\n  showColumnTypes:\n    related: true\n",
+    "sct_primary": "er:\n  showColumnTypes:\n    primary: true\n",
+    "sct_both": "er:\n  showColumnTypes:\n    related: true\n    primary: true\n",
+    "sct_none": "er:\n  showColumnTypes:\n    related: false\n",
+    "vp": VP,
+    "vp_sct": VP + "er:\n  showColumnTypes:\n    primary: true\n",
+    "vp_unknown_label": "viewpoints:\n  - name: X\n    desc: x\n    labels: [nosuchlabel]\n",
+    "vp_missing_table": "viewpoints:\n  - name: X\n    desc: x\n    tables: [nosuch]\n",
+    "vp_dup_groups": "viewpoints:\n  - name: X\n    desc: x\n    groups:\n      - name: A\n        desc: a\n        tables: ['*']\n      - name: B\n        desc: b\n        tables: [users, posts]\n",
+    "vp_same_name": "viewpoints:\n  - name: X\n    desc: first\n    tables: [users]\n  - name: X\n    desc: second\n    tables: [posts]\n",
+    "vp_wild": "viewpoints:\n  - name: W\n    desc: w\n    tables: ['user*', posts]\n",
+    "rel_add": "relations:\n  - table: posts\n    columns: [title]\n    parentTable: users\n    parentColumns: [username]\n",
+    "rel_card": "relations:\n  - table: posts\n    columns: [id]\n    parentTable: users\n    parentColumns: [id]\n    cardinality: zero or one\n    parentCardinality: '1'\n    def: d\n",
+    "rel_bad_card": "relations:\n  - table: posts\n    columns: [id]\n    parentTable: users\n    parentColumns: [id]\n    cardinality: lots\n",
+    "rel_bad_pcard": "relations:\n  - table: posts\n    columns: [id]\n    parentTable: users\n    parentColumns: [id]\n    parentCardinality: lots\n",
+    "rel_no_cols": "relations:\n  - table: posts\n    parentTable: users\n    parentColumns: [id]\n",
+    "rel_no_table": "relations:\n  - table: nosuch\n    columns: [id]\n    parentTable: users\n    parentColumns: [id]\n",
+    "rel_no_col": "relations:\n  - table: posts\n    columns: [nosuch]\n    parentTable: users\n    parentColumns: [id]\n",
+    "rel_no_ptable": "relations:\n  - table: posts\n    columns: [id]\n    parentTable: nosuch\n    parentColumns: [id]\n",
+    "rel_no_pcol": "relations:\n  - table: posts\n    columns: [id]\n    parentTable: users\n    parentColumns: [nosuch]\n",
+    "rel_override_existing": "relations:\n  - table: posts\n    columns: [user_id]\n    parentTable: users\n    parentColumns: [id]\n    override: true\n    cardinality: one or more\n",
+    "rel_override_existing_def": "relations:\n  - table: posts\n    columns: [user_id]\n    parentTable: users\n    parentColumns: [id]\n    override: true\n    def: overridden\n",
+    "rel_override_new": "relations:\n  - table: posts\n    columns: [title]\n    parentTable: users\n    parentColumns: [id]\n    override: true\n",
+    "rel_not_override_dup": "relations:\n  - table: posts\n    columns: [user_id]\n    parentTable: users\n    parentColumns: [id]\n",
+    "rel_multi_col": "relations:\n  - table: posts\n    columns: [id, user_id]\n    parentTable: users\n    parentColumns: [id, username]\n",
+    "rel_quote_nonascii": "relations:\n  - table: \"t\\u00e9\"\n    parentTable: users\n",
+    "rel_quote_ctrl": "relations:\n  - table: \"a\\tb\\\"c\"\n    parentTable: users\n",
+    "cm_table": "comments:\n  - table: users\n    tableComment: Users!\n    labels: [l1, l2]\n",
+    "cm_cols": "comments:\n  - table: users\n    columnComments:\n      id: the id\n      username: the name\n    columnLabels:\n      id: [pk, content]\n",
+    "cm_missing_table": "comments:\n  - table: nosuch\n",
+    "cm_missing_col1": "comments:\n  - table: users\n    columnComments:\n      nosuch: x\n      id: y\n",
+    "cm_missing_col2": "comments:\n  - table: users\n    columnComments:\n      nosuch: x\n      nosuch2: y\n",
+    "cm_missing_label_col": "comments:\n  - table: users\n    columnLabels:\n      nosuch: [x]\n",
+    "cm_missing_index": "comments:\n  - table: users\n    indexComments:\n      nosuch: x\n",
+    "cm_missing_constraint": "comments:\n  - table: users\n    constraintComments:\n      nosuch: x\n",
+    "cm_missing_trigger": "comments:\n  - table: users\n    triggerComments:\n      nosuch: x\n",
+    "labels_vp": "comments:\n  - table: users\n    labels: [content]\n  - table: posts\n    columnLabels:\n      title: [content]\n" + VP,
+    "dict": "dict:\n  Tables: TABLES\n  Functions: overridden\n",
+    "everything": "name: all\ndesc: everything\nlabels: [x]\nformat:\n  sort: true\ndetectVirtualRelations:\n  enabled: true\ner:\n  showColumnTypes:\n    related: true\ncomments:\n  - table: users\n    labels: [content]\n" + VP,
+}
+targets = ["mysql", "sqlite", "postgres", "detect_relations", "detect_relations_singular", "test_schema"]
+# Unsupported in the port: errors after which Go's state depends on map order or holds a
+# relation with a nil ParentTable. (The detect_relations schemas have no users table, so
+# these fail earlier, with a plain error.)
+uns = {"cm_missing_col1", "cm_missing_col2", "rel_no_ptable", "rel_multi_col_missing2"}
+uns_targets = {"mysql", "sqlite", "postgres", "test_schema"}
+syn["rel_multi_col_missing2"] = "relations:\n  - table: posts\n    columns: [id, nosuch]\n    parentTable: users\n    parentColumns: [id, username]\n"
+syn["rel_multi_pcol_missing2"] = "relations:\n  - table: posts\n    columns: [id, user_id]\n    parentTable: users\n    parentColumns: [id, nosuch]\n"
+for t in targets:
+    for k, y in syn.items():
+        yy = y
+        if t == "postgres":
+            yy = yy.replace("table: users", "table: public.users").replace("table: posts", "table: public.posts")
+        add(f"syn__{t}__{k}", f"schemas/{t}.json", yy, unsupported=k in uns and t in uns_targets)
+
+# component-wise index/constraint/trigger comments on real names
+add("syn__mysql__cm_index_constraint_trigger_missing", "schemas/mysql.json",
+    "comments:\n  - table: posts\n    constraintComments:\n      PRIMARY: pk constraint\n      posts_ibfk_1: fk\n", unsupported=True)
+add("syn__mysql__cm_index_constraint_trigger", "schemas/mysql.json",
+    "comments:\n  - table: posts\n    indexComments:\n      PRIMARY: pk index\n      posts_user_id_idx: by user\n    constraintComments:\n      PRIMARY: pk constraint\n      posts_user_id_fk: fk\n    triggerComments:\n      update_posts_updated: trig\n")
+
+# cardinality inference on a crafted schema
+card = {
+    "name": "card",
+    "tables": [
+        {"name": "p", "type": "TABLE", "columns": [
+            {"name": "id", "type": "int", "nullable": False},
+            {"name": "k1", "type": "int", "nullable": False},
+            {"name": "k2", "type": "int", "nullable": False}],
+         "indexes": [{"name": "pk", "def": "PRIMARY KEY (id)", "table": "p", "columns": ["id"]}],
+         "constraints": [], "triggers": []},
+        {"name": "c", "type": "TABLE", "columns": [
+            {"name": "id", "type": "int", "nullable": False},
+            {"name": "p_id", "type": "int", "nullable": True},
+            {"name": "u_id", "type": "int", "nullable": False},
+            {"name": "a", "type": "int", "nullable": True},
+            {"name": "b", "type": "int", "nullable": False},
+            {"name": "x", "type": "int", "nullable": True},
+            {"name": "y", "type": "int", "nullable": True}],
+         "indexes": [{"name": "c_pk", "def": "CREATE UNIQUE INDEX c_pk ON c (id) PRIMARY", "table": "c", "columns": ["id"]}],
+         "constraints": [
+             {"name": "u1", "type": "UNIQUE", "def": "unıque (u_id)", "table": "c", "columns": ["u_id"]},
+             {"name": "u2", "type": "UNIQUE", "def": "Primary Key (a, b)", "table": "c", "columns": ["b", "a"]},
+             {"name": "u3", "type": "CHECK", "def": "CHECK (x > 0)", "table": "c", "columns": ["x"]}],
+         "triggers": []},
+    ],
+    "relations": [
+        {"table": "c", "columns": ["p_id"], "parent_table": "p", "parent_columns": ["id"], "def": "FOREIGN KEY (p_id) REFERENCES p (id)"},
+        {"table": "c", "columns": ["u_id"], "parent_table": "p", "parent_columns": ["id"], "def": "FOREIGN KEY (u_id) REFERENCES p (id)"},
+        {"table": "c", "columns": ["a", "b"], "parent_table": "p", "parent_columns": ["k1", "k2"], "def": "FOREIGN KEY (a, b) REFERENCES p (k1, k2) MATCH FULL"},
+        {"table": "c", "columns": ["a", "b"], "parent_table": "p", "parent_columns": ["k2", "k1"], "def": "FOREIGN KEY (a, b) REFERENCES p (k2, k1) match\n  full ON DELETE CASCADE"},
+        {"table": "c", "columns": ["a", "b"], "parent_table": "p", "parent_columns": ["id", "k1"], "def": "FOREIGN KEY (\"MATCH FULL\", b) REFERENCES p (id, k1)"},
+        {"table": "c", "columns": ["x", "y"], "parent_table": "p", "parent_columns": ["id", "k2"], "def": "FOREIGN KEY (x, y) REFERENCES p (id, k2) MATCH FULLY"},
+        {"table": "c", "columns": ["x", "y"], "parent_table": "p", "parent_columns": ["k1", "id"], "def": "x MATCH FULL", "cardinality": "One or more", "parent_cardinality": "Zero or one"},
+        {"table": "c", "columns": ["x"], "parent_table": "p", "parent_columns": ["k1"], "def": "\"a\"\"MATCH FULL\"\"\" MATCH FULL"},
+    ],
+}
+cardj = json.dumps(card)
+for k in ["", "relations:\n  - table: c\n    columns: [b]\n    parentTable: p\n    parentColumns: [id]\n",
+          "relations:\n  - table: c\n    columns: [x, y]\n    parentTable: p\n    parentColumns: [id, k2]\n    override: true\n    def: 'MATCH FULL'\n",
+          "er:\n  showColumnTypes:\n    primary: true\n", "detectVirtualRelations:\n  enabled: true\n  strategy: identical\n"]:
+    add(f"card__{len(cases)}", cardj, k)
+
+# naming strategies on a crafted schema
+names = ["users", "user", "categories", "category", "people", "person", "boxes", "statuses", "status",
+         "data", "datum", "children", "child", "mice", "mouse", "Users", "USERS", "id_user"]
+tables = []
+for n in names:
+    cols = [{"name": "id", "type": "int", "nullable": False}]
+    for m in names:
+        if m != n:
+            for col in (f"{m}_id", f"id_{m}"):
+                cols.append({"name": col, "type": "int", "nullable": True})
+    tables.append({"name": n, "type": "TABLE", "columns": cols, "indexes": [], "constraints": [], "triggers": []})
+nj = json.dumps({"name": "naming", "tables": tables, "relations": []})
+for st in ["default", "singularTableName", "identical", "identicalSingularTableName", "invertedSingularTableName"]:
+    add(f"naming__{st}", nj, f"detectVirtualRelations:\n  enabled: true\n  strategy: {st}\n")
+
+# postgres normalization (current_schema)
+for k, y in {
+    "include_unqualified": "include: [users, posts]\n",
+    "exclude_unqualified": "exclude: [users, 'backup.*']\n",
+    "vp_unqualified": "viewpoints:\n  - name: V\n    desc: v\n    tables: [users]\n    groups:\n      - name: G\n        desc: g\n        tables: [users, posts]\n",
+    "comments_unqualified": "comments:\n  - table: users\n    tableComment: hi\n",
+    "relations_unqualified": "relations:\n  - table: posts\n    columns: [title]\n    parentTable: users\n    parentColumns: [username]\n",
+}.items():
+    add(f"pgnorm__{k}", "schemas/postgres.json", y)

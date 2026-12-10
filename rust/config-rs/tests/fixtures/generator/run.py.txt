@@ -1,0 +1,158 @@
+"""Regenerate the config-rs fixtures from the Go original (run from anywhere)."""
+import glob, json, os, re, shutil, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROBE = os.path.join(HERE, "..")
+ROOT = "/home/user/tbls"
+CRATE = ROOT + "/rust/config-rs"
+FIX = CRATE + "/tests/fixtures"
+sys.path.insert(0, HERE)
+import load_cases, modify_cases  # noqa: E402
+
+os.makedirs(FIX + "/schemas", exist_ok=True)
+shutil.copy(ROOT + "/testdata/test_schema.json", PROBE + "/schemas/test_schema.json")
+for d in sorted(glob.glob(ROOT + "/sample/*/schema.json")):
+    shutil.copy(d, PROBE + f"/schemas/sample_{os.path.basename(os.path.dirname(d))}.json")
+
+WORK = os.path.join(PROBE, "work")
+shutil.rmtree(WORK, ignore_errors=True)
+env = dict(os.environ, PROBE_WORK=WORK)
+
+
+def probe(cmd, data):
+    p = subprocess.run([PROBE + "/bin/probe", cmd], input=json.dumps(data).encode(), capture_output=True, env=env, cwd=PROBE)
+    if p.returncode != 0:
+        sys.stderr.write(p.stderr.decode())
+        raise SystemExit(f"probe {cmd} failed")
+    return [json.loads(l) for l in p.stdout.decode().splitlines() if l.strip()]
+
+
+def write(name, data):
+    with open(FIX + "/" + name, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+
+
+# load
+lc = load_cases.cases
+inp = [{"id": c["id"], "yaml": c["yaml"], "env": c["env"]} for c in lc]
+r1 = probe("loadconfig", inp)
+r2 = probe("load", inp)
+for c, a, b in zip(lc, r1, r2):
+    assert a["id"] == c["id"] and b["id"] == c["id"]
+    c["loadconfig"] = {k: v for k, v in a.items() if k != "id"}
+    c["load"] = {k: v for k, v in b.items() if k != "id"}
+write("load.json", lc)
+
+# modify
+mc = modify_cases.cases
+used = set()
+inp = []
+for c in mc:
+    s = c["schema"]
+    if not s.startswith("{"):
+        used.add(s)
+        s = os.path.join(PROBE, s)
+    inp.append({"id": c["id"], "schema": s, "yaml": c["yaml"], "env": c["env"]})
+res = probe("modify", inp)
+for c, r in zip(mc, res):
+    assert r["id"] == c["id"]
+    c["go"] = {k: v for k, v in r.items() if k != "id"}
+for s in used:
+    shutil.copy(os.path.join(PROBE, s), FIX + "/" + s)
+# Outputs repeat a lot between cases: store each distinct schema JSON / hidden dump once.
+blobs, index = [], {}
+
+
+def blob(v):
+    k = v if isinstance(v, str) else json.dumps(v, sort_keys=True, ensure_ascii=False)
+    if k not in index:
+        index[k] = len(blobs)
+        blobs.append(v)
+    return index[k]
+
+
+for c in mc:
+    g = c["go"]
+    if "json" in g:
+        g["json"] = blob(g["json"])
+        g["hidden"] = blob(g["hidden"])
+        for v in g["viewpoints"]:
+            if "json" in v:
+                v["json"] = blob(v["json"])
+                v["hidden"] = blob(v["hidden"])
+with open(FIX + "/modify.json", "w", encoding="utf-8") as f:
+    json.dump({"cases": mc, "blobs": blobs}, f, ensure_ascii=False, separators=(",", ":"))
+
+# pluralize
+words = set()
+for f in glob.glob(PROBE + "/schemas/*.json"):
+    s = json.load(open(f))
+    for t in s.get("tables") or []:
+        words.add(t["name"])
+        for col in t.get("columns") or []:
+            words.add(col["name"])
+src = open(glob.glob(os.path.expanduser("~/go/pkg/mod/github.com/gertd/go-pluralize@v0.2.1/pluralize_test.go"))[0]).read()
+for a, b in re.findall(r"\{`([^`]*)`, `([^`]*)`\}", src):
+    words.add(a)
+    words.add(b)
+extra = ["", "_id", "id", "id_", "user_id", "id_user", "id_users", "Users_ID", "USER_ID", "category_id",
+         "people_id", "a_b_id", "id_a_b", "x", "S", "s", "ss", "Status", "STATUS", "Person", "PERSON",
+         "Child", "mouse", "Mouse", "MOUSE", "thou", "Thou", "pokemon", "Pokémon", "café", "Ñandú", "naïve",
+         "datum_id", "medium_id", "post_comment_id", "comment_star_id", "logs_id", "Bus", "BUS", "quiz",
+         "Quiz", "ox", "Ox", "I", "i", "we", "We", "them", "eaux", "Eaux", "knife", "Knife", "wife_id",
+         "half_life", "afterlife", "agendum", "agenda", "alias", "aliases", "matrix", "matrices", "index",
+         "indices", "Index", "vertex", "1", "123_id", "id_123", "x y", "x-y_id", "ıd", "ſ", "Kelvin_K",
+         "ünit_id", "id_ünits", "ÜNIT", "Über", "straße", "ǅ", "ﬀ", "İstanbul", "İ", "ΣΑΣ", "σας"]
+words |= set(extra)
+words = sorted(words)
+write("pluralize.json", probe("pluralize", words))
+
+# versions
+gv = open(glob.glob(os.path.expanduser("~/go/pkg/mod/github.com/aquasecurity/go-version@v0.0.1/pkg/version/constraint_test.go"))[0]).read()
+pairs = re.findall(r'\{"([^"]*)", "([^"]*)", (?:true|false)\}', gv)
+vt = open(glob.glob(os.path.expanduser("~/go/pkg/mod/github.com/aquasecurity/go-version@v0.0.1/pkg/version/version_test.go"))[0]).read()
+vers = set(re.findall(r'\{"([^"]*)", (?:true|false)\}', vt))
+for a, b in re.findall(r'\{"([^"]*)", "([^"]*)", -?[01]\}', vt):
+    vers.add(a)
+    vers.add(b)
+cons = sorted({p[0] for p in pairs} | {">= 1.0", "< 1.0", "", " ", "||", ">= 1.0 ||", "1.0,", ",1.0", "x", "1.x",
+                                     "^*", "~*", "*", "> 1.0.0-x", "= 1.0-X", "v1", "V1", "=v1.97.1",
+                                     "> 18446744073709551616", "== 1.97.1+meta", ">=1.97.1-0", "1.97.1 1.97.1",
+                                     "1.0 2.0", ">=0.0.0\t", "\u00a0>= 1.0", ">= 1.0\u00a0", "> 1.0abc", "> 1.0-"})
+vlist = sorted(vers | {p[1] for p in pairs} | {"1.97.1", "dev", "1.97.1-rc.1", "v1.97", "0", "18446744073709551616", "1.0-x", "1.0-x.y", "1.0-*", "1.0-1.x"})
+vc = [{"c": c, "v": v} for c in cons for v in ["1.97.1", "1.0.0", "2.0.0-alpha", "0.0.1"]]
+vc += [{"c": c, "v": v} for c, v in pairs]
+vc += [{"c": ">= 1.0", "v": v} for v in vlist]
+vc += [{"c": c, "v": v} for c in ["~> 1.0", "^1.2", "~1.2.3", "!= 1.0-x", "= 1.0-1.x", "> 1.0-x"] for v in vlist]
+write("version.json", probe("version", vc))
+
+# masked DSN
+urls = ["pg://root:pgpass@localhost:5432/testdb?sslmode=disable", "pg://root@localhost:5432/testdb?sslmode=disable",
+        "pg://localhost:5432/testdb?sslmode=disable", "bq://project-id/dataset-id?creds=/path/to/google_application_credentials.json",
+        "azuresql://client-id@tenant-id:client-secret@myworkspace.datawarehouse.fabric.microsoft.com/mydb",
+        "my://root:mypass@localhost:33306/testdb", "maria://root:mypass@localhost:33309/testdb",
+        "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true",
+        "sq:///home/user/tbls/testdata/testdb.sqlite3", "dynamodb://ap-northeast-1", "mongodb://mongoadmin:secret@localhost:27017/test",
+        "clickhouse://default:pass@localhost:9000/testdb", "json://testdata/testdb.json", "", "*", "x", ":foo", "1http://x",
+        "http://u:p@h:x/", "http://u:p@[::1]:80/", "http://u:p@h[1]/", "pg://u:p%zz@h/", "pg://u%41:p%42@h/p%2Fq?x=%zz#f%20g",
+        "pg://u:p@h/a b", "pg://u:p@h/é", "pg://u:p@hé/", "pg://u:p@h/?", "pg://u:p@h?a=b?c", "pg://u:p@h#", "pg://u:p@h#frag ment",
+        "pg://u:p@h/#%zz", "pg://u:p@h/\x01", "pg://u:@h/", "pg://:p@h/", "pg://u:p:q@h/", "pg://u:p@h@i/", "pg://u p:x@h/",
+        "pg://u:p@h:1:2/", "http://u:p@h:1:2/", "pg://u:p@h,i:2/db", "pg://u:p@/db", "pg:///db", "pg:opaque", "pg:u:p@h",
+        "//u:p@h/x", "///u:p@h/x", "PG://U:P@H/X", "pg://u:p@h/%2f", "pg://u:p@h/a%2Fb%41", "pg://u:p@H%41/",
+        "pg://u:p@h%2/", "pg://u:p@h%00/", "pg://u:-----tbls-----@h/", "a-----tbls-----://u:p@h/", "pg://u:p@h/[x]",
+        "pg://u:p@h/a;b,c", "pg://u:p@h/a?b#c!d(e)'f", "pg://u:p@h/\"q\"", "pg://u:p@h/<>", "pg://u:p@h:/db",
+        "pg://user%40example.com:p%40ss@h/db", "spanner://project/instance/db?creds=x.json", "pg://u:p@h/%e3%81%82",
+        "pg://u:pä@h/", "pg://ü:p@h/"]
+write("masked.json", probe("masked", urls))
+print("ok", len(lc), len(mc))
+
+# inputs of the ported Go tests (config/*_test.go)
+GT = FIX + "/go_testdata"
+shutil.rmtree(GT, ignore_errors=True)
+os.makedirs(GT + "/config")
+for n in ["test_schema.json", "config_test_tbls.yml", "config_test_tbls_2.yml", "empty.yml"] + \
+        [os.path.basename(p) for p in glob.glob(ROOT + "/testdata/modify_schema_*.golden")]:
+    shutil.copy(ROOT + "/testdata/" + n, GT + "/" + n)
+for n in os.listdir(ROOT + "/testdata/config"):
+    shutil.copy(ROOT + "/testdata/config/" + n, GT + "/config/" + n)

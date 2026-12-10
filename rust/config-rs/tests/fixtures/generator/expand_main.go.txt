@@ -1,0 +1,27 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/k1LoW/expand"
+)
+
+type in struct {
+	Env  map[string]string `json:"env"`
+	YAML string            `json:"yaml"`
+}
+
+func main() {
+	b, _ := io.ReadAll(os.Stdin)
+	var ins []in
+	if err := json.Unmarshal(b, &ins); err != nil {
+		panic(err)
+	}
+	for _, i := range ins {
+		out := expand.ExpandYAML(i.YAML, func(k string) (string, bool) { v, ok := i.Env[k]; return v, ok })
+		fmt.Printf("=== %q\n%s\n", i.YAML, out)
+	}
+}
