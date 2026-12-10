@@ -18,7 +18,9 @@
       "crate": "cmd-rs",
       "path": "../cmd-rs",
       "commands": [
-        "version"
+        "version",
+        "out",
+        "ls"
       ],
       "switch": "RUST_ANYTHING_UNIT_CMD"
     },
@@ -28,7 +30,6 @@
       "path": "../cmdutil-rs",
       "commands": [
         "doc",
-        "out",
         "lint",
         "diff",
         "coverage"

@@ -81,6 +81,7 @@ impl Sqlite {
     /// `Unsupported`: a DSN with go-sqlite3 parameters (`?` after the first byte), and every
     /// open error (go-sqlite3 appends the OS errno, which rusqlite does not expose).
     pub fn open(dsn: &str) -> Result<Self> {
+        let dsn = strip_loc_auto(dsn);
         if dsn.find('?').is_some_and(|p| p >= 1) {
             return Err(Error::Unsupported(format!(
                 "go-sqlite3 DSN parameters are not ported: {dsn}"
@@ -449,7 +450,7 @@ impl Sqlite {
             .filter(|&t| s.table(t).r#type == "view")
             .collect();
         for t in views {
-            let names = ddl_rs::port::parse_referenced_tables(s.table(t).def.clone())
+            let names = crate::ddl::parse_referenced_tables(s.table(t).def.clone())
                 .map_err(|e| Error::Unsupported(format!("ddl.ParseReferencedTables: {e}")))?;
             for rts in names {
                 let rt = match s.find_table_by_name(&rts) {
@@ -611,6 +612,19 @@ fn parse_fk(def: &str) -> Result<(Vec<String>, String, Vec<String>)> {
     let str_parent_table = g(2).trim_matches('"').to_string();
     let str_parent_columns = g(3).split(", ").map(str::to_string).collect();
     Ok((str_columns, str_parent_table, str_parent_columns))
+}
+
+/// dburl appends `?_loc=auto` to every sqlite3 DSN. go-sqlite3 (v1.14.53, `sqlite3.go:1410-1438`,
+/// `1762`) reads `_loc` and, for a DSN that does not start with `file:`, opens the path without
+/// the query. `_loc` only changes values scanned into `time.Time`, from result columns declared
+/// `timestamp`, `datetime` or `date` (`sqlite3.go:3112-3170`); the driver reads only
+/// `sqlite_master`, `sqlite_version()` and pragmas, none declared that way, so the parameter
+/// changes nothing it reads. Any other parameter stays and is answered `Unsupported`.
+fn strip_loc_auto(dsn: &str) -> &str {
+    match dsn.strip_suffix("?_loc=auto") {
+        Some(path) if !path.is_empty() && !path.contains('?') && !dsn.starts_with("file:") => path,
+        _ => dsn,
+    }
 }
 
 #[cfg(test)]

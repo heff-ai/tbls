@@ -96,3 +96,15 @@ hold them are re-recorded from the Rust build. Markdown output stays byte for by
 Consequences: every user's committed diagrams change once on upgrade (`tbls diff` checks only
 Markdown, so CI keeps passing); no WASM runtime in the binary; same bytes on every platform.
 Rejected alternative stays open: the WASM route (ADR-003 unchanged).
+
+## ADR-010: The SQLite build flags live in the repository's root `.cargo/config.toml`
+Status: accepted (2026-12-10)
+Context: `drivers-sqlite-rs` needs the bundled SQLite built with the Go build's compile options
+(`LIBSQLITE3_FLAGS`); otherwise it answers Unsupported at run time and every SQLite command
+falls back. Cargo reads `[env]` only from config files in the directory it runs in and its
+parents, and `rust-anything` builds `rust/app` from the repository root, so a config under
+`rust/app/` was never read (replay stayed at the same fallback rate).
+Decision: one `.cargo/config.toml` at the repository root carries `LIBSQLITE3_FLAGS` for every
+cargo build in the repository. It is the only file of the port outside `rust/`.
+Consequences: any cargo build started outside the repository (e.g. `cargo install --path`) must
+set the variable itself; the lift checklist must keep it in the packaged build.

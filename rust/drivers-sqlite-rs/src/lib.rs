@@ -17,6 +17,11 @@
 #![forbid(unsafe_code)]
 
 pub mod compat;
+
+/// The `ddl/` port (`rust/ddl-rs/src/port.rs`), compiled here rather than linked through the
+/// ddl-rs bridge crate, whose generated FFI symbols would clash with other bridges in one binary.
+#[path = "../../ddl-rs/src/port.rs"]
+mod ddl;
 mod goscan;
 mod sqlite;
 

@@ -1,0 +1,66 @@
+//! What a command returns to the front door: an answer the original would give, or a decline
+//! that sends the command line to the original.
+
+/// A command the port answered: what the original prints on stdout and its exit code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Done {
+    pub stdout: Vec<u8>,
+    pub code: u8,
+}
+
+/// Why a command did not finish in Rust.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Fail {
+    /// The original fails with this error: `printError` prints it on stdout, exit 1.
+    Go(String),
+    /// The port does not reproduce this case: run the original instead.
+    Decline(String),
+}
+
+pub type Answer = Result<Done, Fail>;
+
+impl Done {
+    pub fn ok(stdout: Vec<u8>) -> Self {
+        Done { stdout, code: 0 }
+    }
+}
+
+/// An error result as `cmd.Execute` prints it (`printError`: `fmt.Println(err)`), unless
+/// `DEBUG` asks for Go stack traces, which the port cannot write.
+pub fn finish(result: Result<Done, Fail>) -> Answer {
+    match result {
+        Err(Fail::Go(message)) => {
+            if std::env::var("DEBUG")
+                .is_ok_and(|v| matches!(v.as_str(), "1" | "t" | "T" | "TRUE" | "true" | "True"))
+            {
+                return Err(Fail::Decline("DEBUG stack traces".into()));
+            }
+            let mut stdout = message.into_bytes();
+            stdout.push(b'\n');
+            Ok(Done { stdout, code: 1 })
+        }
+        other => other,
+    }
+}
+
+impl From<schema_rs::Error> for Fail {
+    fn from(e: schema_rs::Error) -> Self {
+        match e {
+            schema_rs::Error::Go(m) => Fail::Go(m),
+            schema_rs::Error::Unsupported(r) => Fail::Decline(r),
+        }
+    }
+}
+
+impl From<datasource_rs::Error> for Fail {
+    fn from(e: datasource_rs::Error) -> Self {
+        match e {
+            datasource_rs::Error::Go(m) => Fail::Go(m),
+            datasource_rs::Error::Unsupported(r) => Fail::Decline(r),
+        }
+    }
+}
+
+pub fn decline<T>(reason: impl Into<String>) -> Result<T, Fail> {
+    Err(Fail::Decline(reason.into()))
+}

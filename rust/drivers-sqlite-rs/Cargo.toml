@@ -12,7 +12,6 @@ crate-type = ["rlib"]
 
 [dependencies]
 schema-rs = { path = "../schema-rs" }
-ddl-rs = { path = "../ddl-rs" }
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled"] }
 libsqlite3-sys = { version = "=0.40.0", default-features = false, features = ["bundled"] }
 regex = "1"

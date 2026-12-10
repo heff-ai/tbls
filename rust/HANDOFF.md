@@ -7,11 +7,17 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
 
 - Recording: 545 CLI cases in [app-cases/](app-cases/) (inputs from
   [app-inputs/gen.py](app-inputs/gen.py)); the original replays 545/545.
-- Front door: [app/](app/), replay 545/545, fallback rate 97.2% (`version`, and `--when` false/errors on doc/out/lint/diff/coverage).
-- Done: `ddl-rs` (gate pass, not wired: helper), `cmd-rs` (`version` wired), `cmdutil-rs` (gate pass, wired).
-- In progress: `schema-rs`, then `config-rs`, `datasource-rs`, `drivers-sqlite-rs`, each proved
-  against Go probe programs (fixtures in each crate's `tests/`). Next after them: wire `out -t json`
-  and `ls` for SQLite and `json://` through `cmd-rs`.
+- Front door: [app/](app/), replay 545/545, fallback rate 63.3% (200 cases in Rust).
+- Wired: `version`; `--when` (false/errors) for doc/lint/diff/coverage via `cmdutil-rs`; `out -t json`
+  and `ls` for SQLite and `json://` via `cmd-rs` (on `schema-rs`, `config-rs`, `datasource-rs`,
+  `drivers-sqlite-rs`). Other formats and data sources decline to the original.
+- Library crates compile a bridge unit's `port.rs` through `#[path]` (see `cmd-rs/src/lib.rs`,
+  `drivers-sqlite-rs/src/lib.rs`): two bridge crates in one binary clash on their FFI symbols.
+- SQLite needs the root `.cargo/config.toml` (ADR-010).
+- Next: output formats (`output/yaml`, `output/config`, `output/dot`, `output/mermaid`,
+  `output/plantuml`, `output/md`), then `lint` (config/lint.go), then the other drivers.
+  Debug a decline with `cargo run --example why -- <command> <args>` in `rust/cmd-rs`, from a
+  copy of `rust/app-cases/files`.
 
 ## Before running anything
 

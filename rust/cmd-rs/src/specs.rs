@@ -67,6 +67,18 @@ pub const COVERAGE: &[Spec] = &[
     s("when", None),
 ];
 
+/// `cmd/ls.go:130-138`.
+pub const LS: &[Spec] = &[
+    s("dsn", None),
+    s("config", Some('c')),
+    ss("table"),
+    ss("include"),
+    ss("exclude"),
+    ss("label"),
+    Spec::new("distance", None, Kind::Int),
+    b("long", Some('l')),
+];
+
 /// The flags of a command, by name.
 pub fn of(command: &str) -> Option<&'static [Spec]> {
     match command {
@@ -75,6 +87,7 @@ pub fn of(command: &str) -> Option<&'static [Spec]> {
         "lint" => Some(LINT),
         "diff" => Some(DIFF),
         "coverage" => Some(COVERAGE),
+        "ls" => Some(LS),
         _ => None,
     }
 }
