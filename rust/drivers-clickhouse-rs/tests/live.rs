@@ -13,9 +13,23 @@ use std::fs;
 use common::{analyze, compare, dsns, fixtures, statements, unsupported_cases};
 use drivers_clickhouse_rs::{Conn, dsn};
 
+/// `TBLS_CH_PORT`: run against a throwaway server of the same version on another native
+/// port (the `-- dsn:` URLs are rewritten from `localhost:9000` to it) instead of the
+/// compose one, which must not be modified while other work uses it.
+fn port() -> String {
+    std::env::var("TBLS_CH_PORT").unwrap_or_else(|_| "9000".into())
+}
+
+fn rewrite(url: &str) -> String {
+    let p = port();
+    url.replace("@localhost:9000/", &format!("@localhost:{p}/"))
+        .replace("@localhost/", &format!("@localhost:{p}/"))
+}
+
 fn admin() -> Conn {
-    let opt = dsn::parse("clickhouse://default@localhost:9000/default").expect("dsn");
-    Conn::open(&opt).expect("connect to localhost:9000")
+    let addr = format!("localhost:{}", port());
+    let opt = dsn::parse(&format!("clickhouse://default@{addr}/default")).expect("dsn");
+    Conn::open(&opt, &addr, 1).expect("connect to the ClickHouse server")
 }
 
 fn quote_ident(n: &str) -> String {
@@ -77,7 +91,7 @@ fn live_cases_match_go() {
                 .unwrap_or_else(|e| panic!("{case}: setup failed: {st}: {e:?}"));
         }
         for (i, url) in dsns(&script).iter().enumerate() {
-            let (n, b) = compare(&format!("{case}.{i}"), analyze(url), &unsupported);
+            let (n, b) = compare(&format!("{case}.{i}"), analyze(&rewrite(url)), &unsupported);
             checks += n;
             bad.extend(b);
         }

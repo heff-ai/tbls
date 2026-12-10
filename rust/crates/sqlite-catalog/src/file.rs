@@ -485,21 +485,36 @@ impl Pager {
     /// Open `path` read-only, with its committed `-wal` frames. A hot rollback journal is
     /// played back in memory first, as SQLite would roll it back before reading (the files
     /// are never written).
-    pub fn open(path: &Path) -> Result<Pager, Error> {
+    ///
+    /// `opts.immutable` (the `immutable=1` URI parameter): SQLite treats the file like a
+    /// temporary database and reads it alone, without its `-wal` or `-journal`.
+    /// `opts.read_only`: a hot journal cannot be rolled back (`SQLITE_READONLY_ROLLBACK`).
+    pub fn open(path: &Path, opts: crate::OpenOptions) -> Result<Pager, Error> {
         let f = File::open(path)
             .map_err(|e| Error::Unsupported(format!("unable to open database file: {e}")))?;
+        if opts.immutable {
+            return Pager::new(Source::new(Base::File(f)), Vec::new(), None, false);
+        }
         let side = |suffix: &str| {
             let mut p = path.as_os_str().to_os_string();
             p.push(suffix);
             std::path::PathBuf::from(p)
         };
-        let journal = std::fs::read(side("-journal")).ok();
+        let journal = match std::fs::symlink_metadata(side("-journal")) {
+            Ok(m) if m.is_file() => std::fs::read(side("-journal")).ok(),
+            Ok(_) => {
+                return Err(Error::Unsupported(
+                    "the -journal is not a regular file".into(),
+                ));
+            }
+            Err(_) => None,
+        };
         let mut wal_data = Vec::new();
         if let Ok(mut w) = File::open(side("-wal")) {
             w.read_to_end(&mut wal_data)
                 .map_err(|e| Error::Unsupported(format!("disk I/O error: {e}")))?;
         }
-        Pager::new(Source::new(Base::File(f)), wal_data, journal)
+        Pager::new(Source::new(Base::File(f)), wal_data, journal, opts.read_only)
     }
 
     /// In-memory images of the database file, its `-wal` and its `-journal`.
@@ -508,7 +523,12 @@ impl Pager {
         wal: Option<Vec<u8>>,
         journal: Option<Vec<u8>>,
     ) -> Result<Pager, Error> {
-        Pager::new(Source::new(Base::Mem(db)), wal.unwrap_or_default(), journal)
+        Pager::new(
+            Source::new(Base::Mem(db)),
+            wal.unwrap_or_default(),
+            journal,
+            false,
+        )
     }
 
     /// An in-memory database image (and WAL image).
@@ -517,7 +537,12 @@ impl Pager {
         Pager::from_images(db, wal, None)
     }
 
-    fn new(mut src: Source, wal_data: Vec<u8>, journal: Option<Vec<u8>>) -> Result<Pager, Error> {
+    fn new(
+        mut src: Source,
+        wal_data: Vec<u8>,
+        journal: Option<Vec<u8>>,
+        read_only: bool,
+    ) -> Result<Pager, Error> {
         let wal_len = wal_data.len() as u64;
         let mut raw = vec![0u8; 28];
         src.read_at(0, &mut raw)?;
@@ -527,6 +552,13 @@ impl Pager {
             journal.as_ref().map(|j| j.len() as u64),
         );
         if let Some(j) = &journal {
+            // hasHotJournal: a non-empty database and a journal whose first byte is not 0;
+            // a read-only connection cannot roll it back (pagerSharedLock).
+            if read_only && src.len() > 0 && j.first().is_some_and(|&b| b != 0) {
+                return Err(Error::Sqlite(
+                    "attempt to write a readonly database".into(),
+                ));
+            }
             // sqlite3BtreeOpen read the header's page size (4096 when it is not valid).
             let b = |k: usize| u32::from(raw.get(k).copied().unwrap_or(0));
             let ps = (b(16) << 8) | (b(17) << 16);
@@ -626,7 +658,7 @@ impl Pager {
     }
 
     /// Re-read what identifies the snapshot (for detecting a concurrent writer).
-    pub fn current_fingerprint(path: &Path) -> Fingerprint {
+    pub fn current_fingerprint(path: &Path, opts: crate::OpenOptions) -> Fingerprint {
         let mut head = vec![0u8; 28];
         if let Ok(mut f) = File::open(path) {
             let _ = f.read(&mut head);
@@ -638,11 +670,12 @@ impl Pager {
                 .ok()
                 .map(|m| m.len())
         };
-        (
-            head.get(24..28).map(<[u8]>::to_vec).unwrap_or_default(),
-            side_len("-wal").unwrap_or(0),
-            side_len("-journal"),
-        )
+        let head = head.get(24..28).map(<[u8]>::to_vec).unwrap_or_default();
+        if opts.immutable {
+            // Pager::open read neither side file.
+            return (head, 0, None);
+        }
+        (head, side_len("-wal").unwrap_or(0), side_len("-journal"))
     }
 
     /// Page `n` (1-based).

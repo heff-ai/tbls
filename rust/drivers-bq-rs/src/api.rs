@@ -54,6 +54,8 @@ pub struct Api {
     /// and tbls' context never ends).
     pub max_attempts: Option<usize>,
     rng: Mutex<u64>,
+    /// `GOOGLE_SDK_GO_LOGGING_LEVEL` (the service's `internallog.New(nil)`).
+    pub log: goslog::internallog::Logger,
 }
 
 /// `resolvedDefaultEndpoint` with `basePathTemplate` and the universe domain
@@ -280,6 +282,7 @@ impl Api {
             sleep,
             max_attempts,
             rng: Mutex::new(seed),
+            log: goslog::internallog::Logger::off(),
         }
     }
 
@@ -346,9 +349,24 @@ impl Api {
     }
 
     /// One `call.Do()`.
-    fn attempt(&self, u: &gohttp::url::Url, root: usize) -> std::result::Result<Val, CallError> {
+    fn attempt(
+        &self,
+        u: &gohttp::url::Url,
+        root: usize,
+        rpc: &str,
+    ) -> std::result::Result<Val, CallError> {
         let url_s = u.string();
         let quoted = go_quote(&url_s).map_err(|e| CallError::Unsupported(format!("{e:?}")))?;
+        // doRequest: http.NewRequest, then the `api request` debug line.
+        let mut req = Request::new("GET", &url_s, None).map_err(|e| match e {
+            gohttp::Error::Go(t) => CallError::Go {
+                text: t,
+                retryable: false,
+            },
+            gohttp::Error::Unsupported(u) => CallError::Unsupported(u),
+        })?;
+        let api_client = format!("gl-go/{GO_VERSION} gccl/{BIGQUERY_VERSION}");
+        crate::logging::api_request(&self.log, rpc, &url_s, &api_client);
         // authTransport: token (cached / refreshed) and the universe-domain check first.
         let authz = match self.auth.authorization_ex() {
             Ok(a) => a,
@@ -366,18 +384,8 @@ impl Api {
                 });
             }
         };
-        let mut req = Request::new("GET", &url_s, None).map_err(|e| match e {
-            gohttp::Error::Go(t) => CallError::Go {
-                text: t,
-                retryable: false,
-            },
-            gohttp::Error::Unsupported(u) => CallError::Unsupported(u),
-        })?;
         req.url = u.clone();
-        req.header.set(
-            "X-Goog-Api-Client",
-            &format!("gl-go/{GO_VERSION} gccl/{BIGQUERY_VERSION}"),
-        );
+        req.header.set("X-Goog-Api-Client", &api_client);
         req.header.set(
             "User-Agent",
             &format!("gcloud-golang-bigquery/{BIGQUERY_VERSION}"),
@@ -460,6 +468,7 @@ impl Api {
             });
         }
         if status == 204 {
+            crate::logging::api_response(&self.log, rpc, status, &resp.header, None);
             return Ok(Val::Ptr(Box::new(Val::Zero)));
         }
         if std::str::from_utf8(&body).is_err() {
@@ -467,13 +476,15 @@ impl Api {
                 "a response body that is not valid UTF-8".into(),
             ));
         }
-        gojson::unmarshal(&body, root).map_err(|e| match e {
+        let v = gojson::unmarshal(&body, root).map_err(|e| match e {
             DecodeError::Go(text) => CallError::Go {
                 text,
                 retryable: false,
             },
             DecodeError::Unsupported(u) => CallError::Unsupported(u),
-        })
+        })?;
+        crate::logging::api_response(&self.log, rpc, status, &resp.header, Some(&body));
+        Ok(v)
     }
 
     /// `runWithRetry(ctx, func() { res, err = call.Do() })`.
@@ -490,7 +501,7 @@ impl Api {
         let mut attempts = 0usize;
         loop {
             attempts += 1;
-            match self.attempt(&u, root) {
+            match self.attempt(&u, root, crate::logging::rpc_name(template)) {
                 Ok(v) => return Ok(v),
                 Err(CallError::Go {
                     text,

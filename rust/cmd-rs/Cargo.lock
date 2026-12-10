@@ -15,7 +15,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1973cfbc1a2daf9cf550e74e1f088c28e7f7d8c1e1418fb6c9dc5184b7e84c99"
 dependencies = [
  "crypto-common 0.2.2",
- "inout",
+ "inout 0.2.6",
 ]
 
 [[package]]
@@ -24,7 +24,7 @@ version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc0fc36d7440d015b45468ba08a21e80e056ebbd014c611c6298bb7503e04bd1"
 dependencies = [
- "cipher",
+ "cipher 0.5.2",
  "cpubits",
  "cpufeatures 0.3.2",
 ]
@@ -37,7 +37,7 @@ checksum = "7f2b8006a0c83f52b62ba44a97b58bf76fe2f70a329e588f67f89691d93d498f"
 dependencies = [
  "aead",
  "aes",
- "cipher",
+ "cipher 0.5.2",
  "ctr",
  "ctutils",
  "ghash",
@@ -78,11 +78,24 @@ dependencies = [
  "gcpauth",
  "gohttp",
  "gonet",
+ "goslog",
  "hmac 0.12.1",
  "schema-rs",
  "serde_json",
  "sha1 0.10.7",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "azidentity"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.4.4",
+ "gohttp",
+ "gojson",
+ "rsa 0.10.0",
+ "serde_json",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -155,18 +168,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "byteorder"
-version = "1.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
-
-[[package]]
-name = "bytes"
-version = "1.12.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
-
-[[package]]
 name = "cc"
 version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -195,9 +196,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"
 dependencies = [
  "cfg-if",
- "cipher",
+ "cipher 0.5.2",
  "cpufeatures 0.3.2",
- "rand_core 0.10.1",
 ]
 
 [[package]]
@@ -208,8 +208,18 @@ checksum = "9b89e1c441e926b9c82a8d023f6e1b7ae0adcfaa7d621814e4d60789bac751cb"
 dependencies = [
  "aead",
  "chacha20",
- "cipher",
+ "cipher 0.5.2",
  "poly1305",
+]
+
+[[package]]
+name = "cipher"
+version = "0.4.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad"
+dependencies = [
+ "crypto-common 0.1.7",
+ "inout 0.1.4",
 ]
 
 [[package]]
@@ -220,8 +230,14 @@ checksum = "e8cf2a2c93cd704877c0858356ed03480ff301ee950b43f1cbe4573b088bfa6c"
 dependencies = [
  "block-buffer 0.12.2",
  "crypto-common 0.2.2",
- "inout",
+ "inout 0.2.6",
 ]
+
+[[package]]
+name = "cityhash-rs"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "93a719913643003b84bd13022b4b7e703c09342cd03b679c4641c7d2e50dc34d"
 
 [[package]]
 name = "cmd-rs"
@@ -244,6 +260,9 @@ dependencies = [
  "drivers-snowflake-rs",
  "drivers-spanner-rs",
  "drivers-sqlite-rs",
+ "gcpauth",
+ "goexec",
+ "goslog",
  "gosys",
  "output-gviz-rs",
  "output-md-rs",
@@ -267,6 +286,7 @@ version = "0.1.0"
 dependencies = [
  "config-rs",
  "datasource-rs",
+ "goslog",
  "gosys",
  "nix",
  "schema-rs",
@@ -393,7 +413,7 @@ version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "baaca1c4b237092596f64d571e9db6ce4109c4ef9742e27590f1709594461f21"
 dependencies = [
- "cipher",
+ "cipher 0.5.2",
 ]
 
 [[package]]
@@ -463,6 +483,7 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "goexec",
  "gosys",
  "schema-rs",
 ]
@@ -487,6 +508,15 @@ dependencies = [
  "const-oid 0.10.3",
  "pem-rfc7468 1.0.0",
  "zeroize",
+]
+
+[[package]]
+name = "des"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ffdd80ce8ce993de27e9f063a444a4d53ce8e8db4c1f00cc03af5ad5a9867a1e"
+dependencies = [
+ "cipher 0.4.4",
 ]
 
 [[package]]
@@ -520,6 +550,7 @@ version = "0.1.0"
 dependencies = [
  "gcpauth",
  "gohttp",
+ "goslog",
  "schema-rs",
 ]
 
@@ -527,8 +558,11 @@ dependencies = [
 name = "drivers-clickhouse-rs"
 version = "0.1.0"
 dependencies = [
+ "cityhash-rs",
  "datasource-rs",
+ "gohttp",
  "gonet",
+ "miniz_oxide 0.8.9",
  "schema-rs",
 ]
 
@@ -539,6 +573,9 @@ dependencies = [
  "datasource-rs",
  "getrandom 0.2.17",
  "gohttp",
+ "goslog",
+ "gosys",
+ "lz4_flex",
  "miniz_oxide 0.8.9",
  "schema-rs",
 ]
@@ -574,21 +611,31 @@ dependencies = [
 name = "drivers-mssql-rs"
 version = "0.1.0"
 dependencies = [
+ "azidentity",
  "datasource-rs",
+ "des",
  "gohttp",
  "gonet",
+ "hmac 0.12.1",
+ "md-5 0.10.6",
+ "md4",
  "regex",
  "rustls",
  "rustls-rustcrypto",
  "schema-rs",
+ "tbls-expr",
 ]
 
 [[package]]
 name = "drivers-mysql-rs"
 version = "0.1.0"
 dependencies = [
+ "curve25519-dalek",
  "gohttp",
+ "gojson",
  "gonet",
+ "goslog",
+ "miniz_oxide 0.8.9",
  "rand_core 0.6.4",
  "regex",
  "rsa 0.9.10",
@@ -601,13 +648,17 @@ dependencies = [
 name = "drivers-postgres-rs"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "datasource-rs",
+ "getrandom 0.4.4",
  "gohttp",
  "gonet",
- "postgres-protocol",
+ "goslog",
+ "hmac 0.13.0",
+ "md-5 0.11.0",
  "regex",
  "schema-rs",
- "stringprep",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -619,6 +670,7 @@ dependencies = [
  "getrandom 0.2.17",
  "gohttp",
  "gonet",
+ "goslog",
  "miniz_oxide 0.8.9",
  "regex",
  "rsa 0.9.10",
@@ -635,6 +687,7 @@ dependencies = [
  "getrandom 0.2.17",
  "gohttp",
  "gonet",
+ "goslog",
  "schema-rs",
 ]
 
@@ -642,6 +695,9 @@ dependencies = [
 name = "drivers-sqlite-rs"
 version = "0.1.0"
 dependencies = [
+ "datasource-rs",
+ "gosys",
+ "nix",
  "regex",
  "schema-rs",
  "sqlite-catalog",
@@ -725,12 +781,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fallible-iterator"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4443176a9f2c162692bd3d352d745ef9413eec5782a80d8fd6f8a1ac692a07f7"
-
-[[package]]
 name = "fdeflate"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -812,6 +862,7 @@ dependencies = [
  "gohttp",
  "gojson",
  "gonet",
+ "goslog",
  "rand_core 0.6.4",
  "rsa 0.9.10",
  "schema-rs",
@@ -861,6 +912,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "goexec"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+ "libc",
+ "nix",
+]
+
+[[package]]
 name = "gohttp"
 version = "0.1.0"
 dependencies = [
@@ -891,9 +951,17 @@ version = "0.1.0"
 name = "gonet"
 version = "0.1.0"
 dependencies = [
+ "goslog",
  "gosys",
  "libc",
  "nix",
+]
+
+[[package]]
+name = "goslog"
+version = "0.1.0"
+dependencies = [
+ "gojson",
 ]
 
 [[package]]
@@ -1063,6 +1131,15 @@ dependencies = [
 
 [[package]]
 name = "inout"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
+dependencies = [
+ "generic-array",
+]
+
+[[package]]
+name = "inout"
 version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
@@ -1142,6 +1219,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lz4_flex"
+version = "0.11.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13591d77a9b6d941f7e6fcade7f9dfd9e801308752bde50c0a9bb5852778c22c"
+dependencies = [
+ "twox-hash",
+]
+
+[[package]]
 name = "md-5"
 version = "0.10.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1159,6 +1245,15 @@ checksum = "69b6441f590336821bb897fb28fc622898ccceb1d6cea3fde5ea86b090c4de98"
 dependencies = [
  "cfg-if",
  "digest 0.11.3",
+]
+
+[[package]]
+name = "md4"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7da5ac363534dce5fabf69949225e174fbf111a498bf0ff794c8ea1fba9f3dda"
+dependencies = [
+ "digest 0.10.7",
 ]
 
 [[package]]
@@ -1245,7 +1340,7 @@ dependencies = [
  "num-integer",
  "num-iter",
  "num-traits",
- "rand 0.8.8",
+ "rand",
  "smallvec",
  "zeroize",
 ]
@@ -1318,6 +1413,7 @@ name = "output-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "gosys",
  "gotemplate",
  "schema-rs",
 ]
@@ -1497,24 +1593,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "postgres-protocol"
-version = "0.6.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "66fa7b6325c7a79f4910bff926c57c858fd5fcd64ce0d8e8da19ab0719466ce0"
-dependencies = [
- "base64 0.23.1",
- "byteorder",
- "bytes",
- "fallible-iterator",
- "hmac 0.13.0",
- "md-5 0.11.0",
- "memchr",
- "rand 0.10.5",
- "sha2 0.11.3",
- "stringprep",
-]
-
-[[package]]
 name = "ppv-lite86"
 version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1582,17 +1660,6 @@ checksum = "e058c7de0b26af77780c769414d6257830bb240f3c38477dbc2c16e5f54d6d4c"
 dependencies = [
  "rand_chacha",
  "rand_core 0.6.4",
-]
-
-[[package]]
-name = "rand"
-version = "0.10.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
-dependencies = [
- "chacha20",
- "getrandom 0.4.4",
- "rand_core 0.10.1",
 ]
 
 [[package]]
@@ -2094,17 +2161,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "stringprep"
-version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b4df3d392d81bd458a8a621b8bffbd2302a12ffe288a9d931670948749463b1"
-dependencies = [
- "unicode-bidi",
- "unicode-normalization",
- "unicode-properties",
-]
-
-[[package]]
 name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2182,6 +2238,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
+name = "twox-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2207,12 +2269,6 @@ checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
 dependencies = [
  "tinyvec",
 ]
-
-[[package]]
-name = "unicode-properties"
-version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
 
 [[package]]
 name = "unicode-script"

@@ -1,0 +1,183 @@
+identical json ch://default@127.0.0.1:19000/w7db #0    exit=0 go=0.1s rs=0.0s  {
+identical json ch://w7:p%40ss%3Aw%2Frd@127.0.0.1:19000 #1 exit=0 go=0.1s rs=0.0s  {
+identical json ch://w7:bad@127.0.0.1:19000/w7db #2     exit=1 go=0.1s rs=0.0s  code: 516, message: w7: Authentication failed: password is incorrect, or there is no user 
+identical json ch://default@127.0.0.1:19000/w7db?compr #3 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?compr #4 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?compr #5 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?compr #6 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?compr #7 exit=1 go=0.1s rs=0.0s  unsupported compression method for native protocol
+identical json ch://default@127.0.0.1:19000/w7db?compr #8 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?compr #9 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?compr #10 exit=1 go=0.1s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "300": value out of range
+identical json ch://default@127.0.0.1:19000/w7db?dial_ #11 exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "5"
+identical json ch://default@127.0.0.1:19000/w7db?dial_ #12 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?read_ #13 exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration "x"
+identical json ch://default@127.0.0.1:19000/w7db?block #14 exit=1 go=0.1s rs=0.0s  block_buffer_size must be greater than 0
+identical json ch://default@127.0.0.1:19000/w7db?block #15 exit=1 go=0.1s rs=0.0s  strconv.ParseUint: parsing "300": value out of range
+identical json ch://default@127.0.0.1:19000/w7db?block #16 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?max_e #17 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?max_e #18 exit=0 go=0.1s rs=0.1s  {
+identical json ch://default@127.0.0.1:19000/w7db?nosuc #19 exit=1 go=0.1s rs=0.0s  code: 115, message: Unknown setting 'nosuch_setting'
+declined  json ch://default@127.0.0.1:19000/w7db?nosuc #20 exit=1 go=0.1s rs=0.1s  code: 115, message: Unknown setting 'other_nosuch'
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?nosuch_setting=1&other_nosuch=2
+identical json ch://default@127.0.0.1:19000/w7db?max_e #21 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?debug #22 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?debug #23 exit=0 go=0.1s rs=0.0s  {
+declined  json ch://default@127.0.0.1:19000/w7db?debug #24 exit=0 go=0.1s rs=0.1s  time=2026-12-10T22:48:02.598Z level=DEBUG msg="handshake: sending client hello" conn_id=1 
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?debug=true
+identical json ch://default@127.0.0.1:19000/w7db?secur #25 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?secur #26 exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "maybe": invalid syntax
+identical json ch://default@127.0.0.1:19000/w7db?skip_ #27 exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "maybe": invalid syntax
+identical json ch://default@127.0.0.1:19000/w7db?tls_s #28 exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical json ch://default@127.0.0.1:19000/w7db?tls_s #29 exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name must not be empty
+identical json ch://default@localhost:19440/w7db?secur #30 exit=0 go=0.1s rs=0.1s  {
+identical json ch://default@localhost:19440/w7db?secur #31 exit=0 go=0.1s rs=0.1s  {
+identical json ch://default@127.0.0.1:19440/w7db?secur #32 exit=0 go=0.1s rs=0.1s  {
+identical json ch://default@127.0.0.1:19440/w7db?secur #33 exit=0 go=0.1s rs=0.1s  {
+identical json ch://default@127.0.0.1:19440/w7db?secur #34 exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate is valid for localhost, not wrong.exa
+identical json ch://default@127.0.0.1:19440/w7db?secur #35 exit=0 go=0.1s rs=0.1s  {
+identical json ch://default@localhost:19440/w7db?secur #36 exit=0 go=0.1s rs=0.1s  {
+identical json ch://default@localhost:19000/w7db?secur #37 exit=1 go=0.1s rs=0.0s  tls: first record does not look like a TLS handshake
+identical json ch://default@localhost:19440/w7db #38   exit=1 go=0.1s rs=0.0s  [handshake] unexpected packet [21] from server
+identical json ch://default@127.0.0.1:1,127.0.0.1:1900 #39 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000,127.0.0.1: #40 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:1,127.0.0.1:2/w7 #41 exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:2: connect: connection refused
+identical json ch://default@127.0.0.1:1/w7db?alt_hosts #42 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:1/w7db?hosts=127 #43 exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+declined  json ch://default@127.0.0.1:19000,127.0.0.1: #44 exit=0 go=0.1s rs=0.1s  {
+    reason: out -t json --dsn ch://default@127.0.0.1:19000,127.0.0.1:1/w7db?connection_open_strategy=random
+identical json ch://default@127.0.0.1:19000/w7db?conne #45 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?usern #46 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/nope?datab #47 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?clien #48 exit=0 go=0.1s rs=0.1s  {
+identical json ch://default@127.0.0.1:19000/w7db?max_o #49 exit=1 go=0.1s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "x": invalid syntax
+identical json ch://default@127.0.0.1:19000/w7db?max_i #50 exit=1 go=0.1s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "1.5": invalid syntax
+identical json ch://default@127.0.0.1:19000/w7db?conn_ #51 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?conn_ #52 exit=1 go=0.1s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration "x"
+declined  json ch://default@127.0.0.1:19000/w7db?conn_ #53 exit=1 go=0.1s rs=0.1s  driver: bad connection
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?conn_max_lifetime=1ns
+identical json ch://default@127.0.0.1:19000/w7db?max_c #54 exit=1 go=0.1s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "x": invalid syntax
+identical json ch://default@127.0.0.1:19000/w7db?http_ #55 exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u:xxxxx@a:b:c/": invalid port ":b:c" aft
+identical json ch://default@127.0.0.1:19000/w7db?http_ #56 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?http_ #57 exit=0 go=0.1s rs=0.0s  {
+declined  json ch://default@127.0.0.1:19000/w7db?secur #58 exit=1 go=0.1s rs=0.1s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "maybe": invalid syntax
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?secure=maybe&skip_verify=no
+identical json ch://default@127.0.0.1:19000/w7db#frag #59 exit=0 go=0.1s rs=0.0s  {
+declined  json ch://default@127.0.0.1/w7db #60         exit=1 go=0.1s rs=0.1s  code: 81, message: Database w7db does not exist
+    reason: out -t json --dsn ch://default@127.0.0.1/w7db
+identical json ch://default@nosuchhost.invalid:19000/w #61 exit=1 go=0.1s rs=0.0s  dial tcp: lookup nosuchhost.invalid on 203.0.113.53:53: no such host
+identical json ch+http://default@127.0.0.1:18123/w7db #62 exit=0 go=0.1s rs=0.0s  {
+identical json ch+http://w7:p%40ss%3Aw%2Frd@127.0.0.1: #63 exit=0 go=0.2s rs=0.0s  {
+identical json ch+http://w7:bad@127.0.0.1:18123/w7db #64 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical json ch+http://default@127.0.0.1:18123/nope #65 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] cod
+identical json ch+http://default@127.0.0.1:18123/w7db? #66 exit=0 go=0.1s rs=0.0s  {
+identical json ch+http://default@127.0.0.1:18123/w7db? #67 exit=0 go=0.1s rs=0.1s  {
+identical json ch+http://default@127.0.0.1:18123/w7db? #68 exit=0 go=0.1s rs=0.0s  {
+identical json ch+http://default@127.0.0.1:18123/w7db? #69 exit=0 go=0.1s rs=0.0s  {
+declined  json ch+http://default@127.0.0.1:18123/w7db? #70 exit=0 go=0.1s rs=0.2s  {
+    reason: out -t json --dsn ch+http://default@127.0.0.1:18123/w7db?compress=br
+identical json ch+http://default@127.0.0.1:18123/w7db? #71 exit=1 go=0.1s rs=0.0s  gzip: invalid compression level: 20
+identical json ch+http://default@127.0.0.1:18123/w7db? #72 exit=0 go=0.1s rs=0.0s  {
+identical json ch+http://default@127.0.0.1:18123/w7db? #73 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] cod
+identical json ch+http://default@127.0.0.1:18123/w7db? #74 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] cod
+identical json ch+http://default@127.0.0.1:18123/w7db? #75 exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: http with TLS specify
+identical json ch+http://default@127.0.0.1:1/w7db #76  exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical json ch+http://default@127.0.0.1:1,127.0.0.1 #77 exit=0 go=0.1s rs=0.0s  {
+identical json ch+http://default@127.0.0.1:18123/w7db? #78 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] res
+identical json ch+http://default@127.0.0.1:19000/w7db #79 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 400] res
+identical json ch+https://default@localhost:18443/w7db #80 exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: https without TLS
+identical json ch+https://default@localhost:18443/w7db #81 exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical json ch+https://w7:p%40ss%3Aw%2Frd@localhost #82 exit=0 go=0.2s rs=0.1s  {
+identical json ch+https://w7:p%40ss%3Aw%2Frd@127.0.0.1 #83 exit=0 go=0.2s rs=0.1s  {
+identical json ch+https://w7:p%40ss%3Aw%2Frd@localhost #84 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical json ch+http://default@127.0.0.1:18123/w7db? #85 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/w7db?compr #86 exit=0 go=0.2s rs=0.1s  {
+identical json ch://default@127.0.0.1:19000/testdb?com #87 exit=0 go=0.1s rs=0.0s  {
+identical json ch+http://default@127.0.0.1:18123/testd #88 exit=0 go=0.2s rs=0.1s  {
+identical json ch+http://default@127.0.0.1:18123/testd #89 exit=0 go=0.1s rs=0.0s  {
+identical json ch+http://default@127.0.0.1:18123/testd #90 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/testdb?sen #91 exit=0 go=0.2s rs=0.1s  {
+identical json ch://default@127.0.0.1:19000/testdb?sen #92 exit=0 go=0.1s rs=0.0s  {
+identical json ch+http://default@127.0.0.1:18123/testd #93 exit=0 go=0.1s rs=0.0s  {
+declined  json ch://default@127.0.0.1:19000/testdb?max #94 exit=0 go=0.1s rs=0.2s  {
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/testdb?max_result_rows=1
+identical json ch+http://default@127.0.0.1:18123/testd #95 exit=1 go=0.1s rs=0.0s  sendQuery: [HTTP 500] code: 396, message: Limit for result exceeded, max rows: 1.00, curre
+identical json ch://default@127.0.0.1:19000/testdb?rea #96 exit=0 go=0.2s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/testdb?rea #97 exit=1 go=0.1s rs=0.0s  code: 27, message: Cannot parse input: expected 'eof' before: 'x'
+identical json ch+http://default@127.0.0.1:18123/testd #98 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 400] cod
+identical json ch+http://default@127.0.0.1:18123/testd #99 exit=0 go=0.2s rs=0.1s  {
+identical json ch+http://default@127.0.0.1:18123/testd #100 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical json ch+http://default@127.0.0.1:1,127.0.0.1 #101 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical json ch+http://default:pw@127.0.0.1:1/testdb #102 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical json ch+https://default@localhost:18123/test #103 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical json ch+https://default@localhost:18443/test #104 exit=0 go=0.1s rs=0.1s  {
+identical json ch+https://default@localhost:18443/test #105 exit=1 go=0.1s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical json ch://default@127.0.0.1:19000/testdb?sec #106 exit=1 go=0.1s rs=0.0s  tls: first record does not look like a TLS handshake
+declined  json ch://default@localhost:19440/testdb?sec #107 exit=1 go=0.1s rs=0.1s  dial tcp: lookup localhost: i/o timeout
+    reason: out -t json --dsn ch://default@localhost:19440/testdb?secure=true&dial_timeout=-1s
+identical json ch://default@localhost:19440/testdb?sec #108 exit=0 go=0.1s rs=0.2s  {
+identical json ch://default@[::1]:19000/testdb #109    exit=1 go=0.1s rs=0.0s  dial tcp: address ::1:19000: too many colons in address
+identical json ch://default@localhost:19000/testdb?hos #110 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@localhost:19000/testdb?alt #111 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@localhost:19000/testdb?cli #112 exit=0 go=0.1s rs=0.0s  {
+identical json ch+http://default@127.0.0.1:18123/testd #113 exit=0 go=0.2s rs=0.1s  {
+identical json ch://default@localhost:19000/testdb?com #114 exit=0 go=0.1s rs=0.1s  {
+identical json ch://default@localhost:19000/testdb?com #115 exit=1 go=0.1s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "-129": value out of range
+identical json ch://default@localhost:19000/testdb?max #116 exit=0 go=0.1s rs=0.0s  {
+identical json ch://default@localhost:19000/testdb?max #117 exit=0 go=0.1s rs=0.1s  {
+identical json ch+http://default@127.0.0.1:18123/testd #118 exit=0 go=0.1s rs=0.0s  {
+declined  json ch+http://default@127.0.0.1:18123/?data #119 exit=1 go=0.1s rs=0.2s  invalid DSN: parse ch+http://default@127.0.0.1:18123/?database=testdb -> &dburl.URL{URL:ur
+    reason: out -t json --dsn ch+http://default@127.0.0.1:18123/?database=testdb
+declined  json ch://default@127.0.0.1:19000/?database= #120 exit=1 go=0.1s rs=0.2s  invalid DSN: parse ch://default@127.0.0.1:19000/?database=testdb -> &dburl.URL{URL:url.URL
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/?database=testdb
+identical json ch://w7:p%40ss%3Aw%2Frd@127.0.0.1:19000 #121 exit=1 go=0.2s rs=0.0s  code: 516, message: w7: Authentication failed: password is incorrect, or there is no user 
+identical json ch://default@127.0.0.1:19000/testdb?use #122 exit=0 go=0.2s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/testdb?dia #123 exit=0 go=0.2s rs=0.0s  {
+identical json ch://default@127.0.0.1:19000/testdb?blo #124 exit=1 go=0.1s rs=0.0s  strconv.ParseUint: parsing "+5": invalid syntax
+identical json ch://default@127.0.0.1:19000/testdb?x=% #125 exit=1 go=0.1s rs=0.0s  code: 115, message: Unknown setting 'y'
+identical json ch://default@127.0.0.1:19000/testdb?a;b #126 exit=0 go=0.1s rs=0.0s  {
+declined  json ch://default@127.0.0.1:19000/testdb?max #127 exit=1 go=0.1s rs=0.1s  code: 159, message: Timeout exceeded: elapsed 0.001121134 seconds, maximum: -9223372036854
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/testdb?max_execution_time=99999999999999999999
+identical json ch+http://default@127.0.0.1:18123,127.0 #128 exit=0 go=0.1s rs=0.0s  {
+identical json ch+https://default@localhost:1,localhos #129 exit=0 go=0.1s rs=0.1s  {
+identical out-md full#0                                exit=0 go=0.1s rs=0.0s  # w7db
+identical out-yaml full#0                              exit=0 go=0.1s rs=0.0s  name: w7db
+identical out-dot full#0                               exit=0 go=0.1s rs=0.0s  digraph "w7db" {
+identical out-mermaid full#0                           exit=0 go=0.1s rs=0.0s  erDiagram
+identical out-plantuml full#0                          exit=0 go=0.1s rs=0.0s  @startuml
+identical out-config full#0                            exit=0 go=0.2s rs=0.0s  name: ""
+identical ls full#0                                    exit=0 go=0.1s rs=0.0s  mv   	
+identical doc-mermaid full#0                           exit=0 go=0.1s rs=0.1s  dbdoc/README.md
+identical out-md full#1                                exit=0 go=0.2s rs=0.1s  # w7db
+identical out-yaml full#1                              exit=0 go=0.2s rs=0.1s  name: w7db
+identical out-dot full#1                               exit=0 go=0.1s rs=0.1s  digraph "w7db" {
+identical out-mermaid full#1                           exit=0 go=0.1s rs=0.1s  erDiagram
+identical out-plantuml full#1                          exit=0 go=0.1s rs=0.1s  @startuml
+identical out-config full#1                            exit=0 go=0.1s rs=0.1s  name: ""
+identical ls full#1                                    exit=0 go=0.1s rs=0.1s  mv   	
+identical doc-mermaid full#1                           exit=0 go=0.1s rs=0.1s  dbdoc/README.md
+identical out-md full#2                                exit=0 go=0.1s rs=0.0s  # testdb
+identical out-yaml full#2                              exit=0 go=0.1s rs=0.0s  name: testdb
+identical out-dot full#2                               exit=0 go=0.1s rs=0.0s  digraph "testdb" {
+identical out-mermaid full#2                           exit=0 go=0.1s rs=0.0s  erDiagram
+identical out-plantuml full#2                          exit=0 go=0.1s rs=0.0s  @startuml
+identical out-config full#2                            exit=0 go=0.1s rs=0.0s  name: ""
+identical ls full#2                                    exit=0 go=0.1s rs=0.0s  id_value_dictionary	
+identical doc-mermaid full#2                           exit=0 go=0.1s rs=0.0s  dbdoc/README.md
+identical out-md full#3                                exit=0 go=0.1s rs=0.1s  # testdb
+identical out-yaml full#3                              exit=0 go=0.1s rs=0.1s  name: testdb
+identical out-dot full#3                               exit=0 go=0.1s rs=0.1s  digraph "testdb" {
+identical out-mermaid full#3                           exit=0 go=0.1s rs=0.1s  erDiagram
+identical out-plantuml full#3                          exit=0 go=0.1s rs=0.1s  @startuml
+identical out-config full#3                            exit=0 go=0.1s rs=0.1s  name: ""
+identical ls full#3                                    exit=0 go=0.1s rs=0.1s  id_value_dictionary	
+identical doc-mermaid full#3                           exit=0 go=0.2s rs=0.1s  dbdoc/README.md
+identical out-md full#4                                exit=0 go=0.2s rs=0.1s  # testdb
+identical out-yaml full#4                              exit=0 go=0.1s rs=0.1s  name: testdb
+identical out-dot full#4                               exit=0 go=0.3s rs=0.2s  digraph "testdb" {
+identical out-mermaid full#4                           exit=0 go=0.1s rs=0.1s  erDiagram
+identical out-plantuml full#4                          exit=0 go=0.2s rs=0.1s  @startuml
+identical out-config full#4                            exit=0 go=0.2s rs=0.1s  name: ""
+identical ls full#4                                    exit=0 go=0.2s rs=0.0s  id_value_dictionary	
+identical doc-mermaid full#4                           exit=0 go=0.2s rs=0.1s  dbdoc/README.md
+{'identical': 158, 'declined': 12, 'mismatch': 0}

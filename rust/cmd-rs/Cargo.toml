@@ -14,6 +14,7 @@ tbls-expr = { path = "../crates/tbls-expr" }
 config-rs = { path = "../config-rs" }
 gosys = { path = "../crates/gosys" }
 datasource-rs = { path = "../datasource-rs" }
+goexec = { path = "../crates/goexec" }
 datasource-http-rs = { path = "../datasource-http-rs" }
 datasource-github-rs = { path = "../datasource-github-rs" }
 drivers-sqlite-rs = { path = "../drivers-sqlite-rs" }
@@ -27,6 +28,8 @@ drivers-bq-rs = { path = "../drivers-bq-rs" }
 drivers-spanner-rs = { path = "../drivers-spanner-rs" }
 drivers-snowflake-rs = { path = "../drivers-snowflake-rs" }
 drivers-databricks-rs = { path = "../drivers-databricks-rs" }
+goslog = { path = "../crates/goslog" }
+gcpauth = { path = "../crates/gcpauth", features = ["gohttp"] }
 schema-rs = { path = "../schema-rs" }
 output-rs = { path = "../output-rs" }
 output-md-rs = { path = "../output-md-rs" }

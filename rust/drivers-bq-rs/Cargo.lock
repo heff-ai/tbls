@@ -168,6 +168,7 @@ name = "config-rs"
 version = "0.1.0"
 dependencies = [
  "gojson",
+ "gosys",
  "goyaml",
  "regex",
  "schema-rs",
@@ -307,6 +308,8 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "goexec",
+ "gosys",
  "schema-rs",
 ]
 
@@ -363,6 +366,7 @@ dependencies = [
  "datasource-rs",
  "gcpauth",
  "gohttp",
+ "goslog",
  "output-md-rs",
  "schema-rs",
  "serde_json",
@@ -460,6 +464,7 @@ dependencies = [
  "gohttp",
  "gojson",
  "gonet",
+ "goslog",
  "rand_core 0.6.4",
  "rsa 0.9.10",
  "schema-rs",
@@ -509,6 +514,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "goexec"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+ "libc",
+ "nix",
+]
+
+[[package]]
 name = "gohttp"
 version = "0.1.0"
 dependencies = [
@@ -539,7 +553,31 @@ version = "0.1.0"
 name = "gonet"
 version = "0.1.0"
 dependencies = [
+ "goslog",
+ "gosys",
+ "libc",
  "nix",
+]
+
+[[package]]
+name = "goslog"
+version = "0.1.0"
+dependencies = [
+ "gojson",
+]
+
+[[package]]
+name = "gosys"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "gotemplate"
+version = "0.1.0"
+dependencies = [
+ "gojson",
 ]
 
 [[package]]
@@ -764,6 +802,7 @@ name = "output-md-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "gosys",
  "output-rs",
  "schema-rs",
 ]
@@ -773,6 +812,7 @@ name = "output-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "gotemplate",
  "schema-rs",
 ]
 
@@ -1039,7 +1079,7 @@ dependencies = [
  "getrandom 0.2.17",
  "libc",
  "untrusted",
- "windows-sys",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1421,12 +1461,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b"
 
 [[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
 name = "windows-sys"
 version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
 dependencies = [
  "windows-targets",
+]
+
+[[package]]
+name = "windows-sys"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+dependencies = [
+ "windows-link",
 ]
 
 [[package]]

@@ -38,6 +38,8 @@ V = [
     ('endpoint_upper_scheme', 'https_custom_endpoint', {'AWS_ENDPOINT_URL': 'HTTPS://localhost:PORT0'}, None),
     ('endpoint_userinfo', 'https_custom_endpoint', {'AWS_ENDPOINT_URL': 'https://u:p@localhost:PORT0'}, None),
     ('endpoint_query', 'https_custom_endpoint', {'AWS_ENDPOINT_URL': 'https://localhost:PORT0/?x=1'}, None),
+    ('endpoint_escaped_path', 'https_custom_endpoint', {'AWS_ENDPOINT_URL': 'https://localhost:PORT0/a%2Fb/'}, None),
+    ('endpoint_opaque_with_path', 'https_custom_endpoint', {'AWS_ENDPOINT_URL': 'localhost:PORT0/x?y=1#f'}, None),
     ('endpoint_ip_not_in_cert', 'https_custom_endpoint', {'AWS_ENDPOINT_URL': 'https://127.0.0.1:PORT0'}, None),
     ('endpoint_service_beats_global', 'https_custom_endpoint',
      {'AWS_ENDPOINT_URL': 'https://localhost:1', 'AWS_ENDPOINT_URL_DYNAMODB': 'https://localhost:PORT0'}, None),

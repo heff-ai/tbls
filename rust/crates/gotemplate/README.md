@@ -66,6 +66,13 @@ fields (promoted fields/methods), `fmt.Formatter`/`GoStringer`, `html/template`.
   interfaces, funcs, named types with value and pointer `String` methods, `error` values):
   40,123 identical (output and error), 202 declined (address printing, complex and hex
   float constants), 0 mismatched.
+- `tests/corpus.rs` `adversarial`: an independent verifier's 2,840 cases (probe
+  `tests/probes/adversarial.go.txt`, 362 templates x 8 roots, records over 20,000 bytes left
+  out): Unicode identifiers and non-ASCII spaces, CRLF and line numbers, number syntax,
+  range over integers, `break`/`continue`, `define`/`block` redefinition and recursion,
+  comparison corner cases, `printf` flags/widths/argument indexes, method and builtin
+  errors, trimming, syntax errors, large inputs: 0 mismatched (declined: `{{template}}`
+  recursion past 300, `0x_`, `%.1000001f`, address printing).
 - In `output-rs`/`output-md-rs` (the tbls value model on this engine): Go's own default
   templates run as user templates give exactly the hand-written ports' output on 75,699
   dot/plantuml/mermaid and 54,131 Markdown outputs; the user-template fixtures of the

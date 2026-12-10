@@ -64,24 +64,51 @@ impl Db {
     }
 
     /// `db.Query(query, args...)`.
+    ///
+    /// `DB.retry`: an error that is `driver.ErrBadConn` (an "Invalid SessionHandle" from the
+    /// server) closes that connection and runs the query again, twice with a cached or new
+    /// connection, then once with a new one.
     pub fn query(&mut self, q: &str, args: &[&str]) -> Result<DbRows> {
-        let mut conn = self.conn()?;
-        match self.connector.query(&mut conn, q, args) {
-            Ok(rows) => Ok(DbRows {
-                conn: Some(conn),
-                rows,
-                ncols: None,
-                columns: Vec::new(),
-                last: None,
-                lasterr: None,
-                closed: false,
-            }),
-            Err(e) => {
-                if e.is_unsupported() {
+        const MAX_BAD_CONN_RETRIES: usize = 2;
+        let mut attempt = 0;
+        loop {
+            let always_new = attempt == MAX_BAD_CONN_RETRIES;
+            let mut conn = if always_new {
+                self.connector.connect()?
+            } else {
+                self.conn()?
+            };
+            self.connector.take_bad_conn();
+            match self.connector.query(&mut conn, q, args) {
+                Ok(rows) => {
+                    return Ok(DbRows {
+                        conn: Some(conn),
+                        rows,
+                        ncols: None,
+                        columns: Vec::new(),
+                        last: None,
+                        lasterr: None,
+                        closed: false,
+                    });
+                }
+                Err(e) => {
+                    if e.is_unsupported() {
+                        return Err(e);
+                    }
+                    if self.connector.take_bad_conn() {
+                        // putConn(dc, ErrBadConn): the driver connection is closed.
+                        self.connector
+                            .close(&mut conn)
+                            .or_else(|e2| if e2.is_unsupported() { Err(e2) } else { Ok(()) })?;
+                        if always_new {
+                            return Err(e);
+                        }
+                        attempt += 1;
+                        continue;
+                    }
+                    self.put(conn)?;
                     return Err(e);
                 }
-                self.put(conn)?;
-                Err(e)
             }
         }
     }
@@ -181,10 +208,18 @@ impl DbRows {
         let Some(mut conn) = self.conn.take() else {
             return Ok(());
         };
+        db.connector.take_bad_conn();
         let r = self.rows.close(&db.connector, &mut conn);
         if let Err(e) = &r
             && e.is_unsupported()
         {
+            return r;
+        }
+        if r.is_err() && db.connector.take_bad_conn() {
+            // releaseConn(ErrBadConn): the connection is closed, not pooled.
+            db.connector
+                .close(&mut conn)
+                .or_else(|e2| if e2.is_unsupported() { Err(e2) } else { Ok(()) })?;
             return r;
         }
         db.put(conn)?;
@@ -247,6 +282,9 @@ fn go_type(v: &Value) -> &'static str {
         Value::Bytes(_) => "[]uint8",
         Value::Int(_) => "int64",
         Value::Bool(_) => "bool",
+        Value::Float64(_) => "float64",
+        Value::Float32(_) => "float32",
+        Value::Time(_) => "time.Time",
         Value::Unsupported(_) => "?",
     }
 }
@@ -263,6 +301,11 @@ fn convert_assign(d: &mut Dest<'_>, v: &Value) -> Result<()> {
                 .map_err(|_| Error::Unsupported("bytes that are not UTF-8".into()))?,
             Value::Int(i) => i.to_string(),
             Value::Bool(b) => b.to_string(),
+            Value::Float64(f) => crate::govalue::format_float_g(*f, false),
+            Value::Float32(f) => crate::govalue::format_float_g(f64::from(*f), true),
+            // A time.Time into a string: RFC3339Nano (asString's %v is used only for
+            // other destinations, rejected below).
+            Value::Time(t) => crate::govalue::format_rfc3339_nano_utc(*t),
             _ => String::new(),
         })
     };
@@ -283,6 +326,11 @@ fn convert_assign(d: &mut Dest<'_>, v: &Value) -> Result<()> {
         Dest::Int(i) => {
             if *v == Value::Nil {
                 return Err(Error::Go("converting NULL to int is unsupported".into()));
+            }
+            if matches!(v, Value::Time(_)) {
+                return Err(Error::Unsupported(
+                    "a time.Time scanned into an int (Go formats it with %v)".into(),
+                ));
             }
             let s = as_string(v)?;
             match crate::goutil::atoi(&s) {

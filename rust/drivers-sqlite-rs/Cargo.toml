@@ -14,6 +14,15 @@ crate-type = ["rlib"]
 schema-rs = { path = "../schema-rs" }
 sqlite-catalog = { path = "../crates/sqlite-catalog" }
 regex = "1"
+# url.ParseQuery and strconv.Quote of Go (the DSN parameters go-sqlite3 parses).
+datasource-rs = { path = "../datasource-rs" }
+# Go's syscall.Errno texts (open errors).
+gosys = { path = "../crates/gosys" }
+
+[target.'cfg(unix)'.dependencies]
+# F_GETLK and access(2) (whether another process holds SQLite's locks; whether SQLite could
+# create the -wal/-shm files): OS bindings only (libc), no C code.
+nix = { version = "0.31", default-features = false, features = ["fs"] }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

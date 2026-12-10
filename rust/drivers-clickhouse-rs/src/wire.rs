@@ -45,15 +45,23 @@ impl Buffer {
         self.buf.extend_from_slice(&v.to_le_bytes());
     }
 
+    pub(crate) fn extend(&mut self, b: &[u8]) {
+        self.buf.extend_from_slice(b);
+    }
+
     pub(crate) fn i64(&mut self, v: i64) {
         self.buf.extend_from_slice(&v.to_le_bytes());
     }
 }
 
 /// An incoming stream (`proto.Reader`). Any read error is `Unsupported`: clickhouse-go's
-/// texts for them carry connection ids and addresses.
+/// texts for them carry connection ids and addresses. With compression enabled, bytes come
+/// from ClickHouse compressed frames (`proto.Reader.EnableCompression`).
 pub(crate) struct Reader {
     r: BufReader<Box<dyn Read + Send>>,
+    compressed: bool,
+    frame: Vec<u8>,
+    pos: usize,
 }
 
 impl std::fmt::Debug for Reader {
@@ -62,17 +70,71 @@ impl std::fmt::Debug for Reader {
     }
 }
 
+/// Bytes read at most per step when the length comes from the stream.
+const CHUNK: usize = 1 << 16;
+
 impl Reader {
     pub(crate) fn new(r: impl Read + Send + 'static) -> Self {
         Reader {
             r: BufReader::new(Box::new(r)),
+            compressed: false,
+            frame: Vec::new(),
+            pos: 0,
         }
     }
 
+    /// `EnableCompression` / `DisableCompression`.
+    pub(crate) fn set_compressed(&mut self, on: bool) -> Result<()> {
+        if !on && self.pos < self.frame.len() {
+            return Err(unsupported("compressed frame not read to its end"));
+        }
+        self.compressed = on;
+        self.frame.clear();
+        self.pos = 0;
+        Ok(())
+    }
+
+    /// Nothing left to read (a clean end of stream).
+    pub(crate) fn at_eof(&mut self) -> Result<bool> {
+        if self.compressed && self.pos < self.frame.len() {
+            return Ok(false);
+        }
+        use std::io::BufRead;
+        Ok(self
+            .r
+            .fill_buf()
+            .map_err(|e| unsupported(format!("reading from the server: {e}")))?
+            .is_empty())
+    }
+
+    fn raw_fill(r: &mut BufReader<Box<dyn Read + Send>>, buf: &mut [u8]) -> Result<()> {
+        r.read_exact(buf).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::UnexpectedEof {
+                unsupported("reading from the server: unexpected EOF")
+            } else {
+                unsupported(format!("reading from the server: {e}"))
+            }
+        })
+    }
+
     fn fill(&mut self, buf: &mut [u8]) -> Result<()> {
-        self.r
-            .read_exact(buf)
-            .map_err(|e| unsupported(format!("reading from the server: {e}")))
+        if !self.compressed {
+            return Self::raw_fill(&mut self.r, buf);
+        }
+        let mut done = 0;
+        while done < buf.len() {
+            if self.pos >= self.frame.len() {
+                let r = &mut self.r;
+                self.frame = crate::compress::read_frame(&mut |b| Self::raw_fill(r, b))?;
+                self.pos = 0;
+                continue;
+            }
+            let n = (buf.len() - done).min(self.frame.len() - self.pos);
+            buf[done..done + n].copy_from_slice(&self.frame[self.pos..self.pos + n]);
+            done += n;
+            self.pos += n;
+        }
+        Ok(())
     }
 
     pub(crate) fn byte(&mut self) -> Result<u8> {
@@ -111,22 +173,23 @@ impl Reader {
     }
 
     pub(crate) fn bytes(&mut self, n: usize) -> Result<Vec<u8>> {
-        let mut v = Vec::new();
-        let got = (&mut self.r)
-            .take(n as u64)
-            .read_to_end(&mut v)
-            .map_err(|e| unsupported(format!("reading from the server: {e}")))?;
-        if got != n {
-            return Err(unsupported("reading from the server: unexpected EOF"));
+        let mut v = Vec::with_capacity(n.min(CHUNK));
+        while v.len() < n {
+            let start = v.len();
+            let step = (n - start).min(CHUNK);
+            v.resize(start + step, 0);
+            self.fill(&mut v[start..])?;
         }
         Ok(v)
     }
 
     pub(crate) fn skip(&mut self, n: usize) -> Result<()> {
-        let got = std::io::copy(&mut (&mut self.r).take(n as u64), &mut std::io::sink())
-            .map_err(|e| unsupported(format!("reading from the server: {e}")))?;
-        if got != n as u64 {
-            return Err(unsupported("reading from the server: unexpected EOF"));
+        let mut buf = vec![0u8; n.min(CHUNK)];
+        let mut left = n;
+        while left > 0 {
+            let step = left.min(CHUNK);
+            self.fill(&mut buf[..step])?;
+            left -= step;
         }
         Ok(())
     }
@@ -143,6 +206,12 @@ impl Reader {
         let mut b = [0u8; 4];
         self.fill(&mut b)?;
         Ok(i32::from_le_bytes(b))
+    }
+
+    pub(crate) fn u32(&mut self) -> Result<u32> {
+        let mut b = [0u8; 4];
+        self.fill(&mut b)?;
+        Ok(u32::from_le_bytes(b))
     }
 
     pub(crate) fn u64(&mut self) -> Result<u64> {

@@ -13,14 +13,24 @@ crate-type = ["rlib"]
 [dependencies]
 # Go's resolver and dialer (connection error texts), pure Rust.
 gonet = { path = "../crates/gonet" }
-# Go's crypto/tls and crypto/x509 for verifying TLS (TrustServerCertificate=false,
-# certificate=...), pure Rust.
+# Go's crypto/tls and crypto/x509 (rustls on the pure-Rust RustCrypto provider: no ring,
+# no aws-lc, no C), and net/http for Azure AD token requests.
 gohttp = { path = "../crates/gohttp" }
 schema-rs = { path = "../schema-rs" }
 datasource-rs = { path = "../datasource-rs" }
 regex = "1"
-# TLS (login packet, or the whole session with encrypt=true): rustls without its default
-# aws-lc-rs provider, on the pure-Rust RustCrypto provider. No ring, no aws-lc, no C.
+# Azure AD token flows (go-mssqldb azuread on azidentity / MSAL), pure Rust.
+azidentity = { path = "../crates/azidentity" }
+# time.LoadLocation (the `timezone` parameter), pure Rust.
+tbls-expr = { path = "../crates/tbls-expr" }
+# NTLM (go-mssqldb integratedauth/ntlm): RustCrypto, pure Rust.
+md4 = "0.10"
+md-5 = "0.10"
+hmac = "0.12"
+des = "0.8"
+
+# TLS with InsecureSkipVerify (TrustServerCertificate, servercertificate): rustls without its
+# default aws-lc-rs provider, on the pure-Rust RustCrypto provider. No ring, no aws-lc, no C.
 rustls = { version = "=0.23.48", default-features = false, features = ["std", "tls12"] }
 rustls-rustcrypto = { version = "=0.1.0-pre.0", default-features = false, features = ["std", "tls12"] }
 

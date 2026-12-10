@@ -218,11 +218,33 @@ struct Body {
     bytes: Vec<u8>,
     buffers: Vec<u8>,
     nodes: Vec<u8>,
+    /// LZ4_FRAME body compression: each non-empty buffer is its length and an LZ4
+    /// frame (`Some(true)`), or length -1 and the plain bytes (`Some(false)`).
+    lz4: Option<bool>,
 }
 
 impl Body {
     fn buffer(&mut self, data: &[u8]) {
         let off = self.bytes.len() as i64;
+        let enc;
+        let data: &[u8] = match self.lz4 {
+            Some(_) if data.is_empty() => data,
+            Some(true) => {
+                let mut e = lz4_flex::frame::FrameEncoder::new(Vec::new());
+                std::io::Write::write_all(&mut e, data).expect("lz4");
+                let mut v = (data.len() as i64).to_le_bytes().to_vec();
+                v.extend(e.finish().expect("lz4"));
+                enc = v;
+                &enc
+            }
+            Some(false) => {
+                let mut v = (-1i64).to_le_bytes().to_vec();
+                v.extend_from_slice(data);
+                enc = v;
+                &enc
+            }
+            None => data,
+        };
         self.bytes.extend_from_slice(data);
         while !self.bytes.len().is_multiple_of(8) {
             self.bytes.push(0);
@@ -271,10 +293,16 @@ fn utf8_buffers(body: &mut Body, vals: &[Option<String>]) {
 
 /// One record batch message with `rows`.
 pub fn batch_message(cols: &[(String, Ty)], rows: &[Vec<Cell>]) -> Vec<u8> {
+    batch_message_with(cols, rows, None)
+}
+
+/// A record batch message, optionally with LZ4_FRAME body compression.
+pub fn batch_message_with(cols: &[(String, Ty)], rows: &[Vec<Cell>], lz4: Option<bool>) -> Vec<u8> {
     let mut body = Body {
         bytes: Vec::new(),
         buffers: Vec::new(),
         nodes: Vec::new(),
+        lz4,
     };
     for (ci, (_, t)) in cols.iter().enumerate() {
         let cells: Vec<&Cell> = rows.iter().map(|r| &r[ci]).collect();
@@ -348,11 +376,16 @@ pub fn batch_message(cols: &[(String, Ty)], rows: &[Vec<Cell>]) -> Vec<u8> {
             }
         }
     }
-    let header = Obj::Table(vec![
+    let mut fields = vec![
         (0, Fv::I64(rows.len() as i64)),
         (1, Fv::Ref(Obj::Structs(body.nodes.clone(), 16))),
         (2, Fv::Ref(Obj::Structs(body.buffers.clone(), 16))),
-    ]);
+    ];
+    if lz4.is_some() {
+        // BodyCompression{codec: LZ4_FRAME, method: BUFFER} (both defaults).
+        fields.push((3, Fv::Ref(Obj::Table(vec![]))));
+    }
+    let header = Obj::Table(fields);
     let mut out = message(3, header, body.bytes.len() as i64);
     out.extend_from_slice(&body.bytes);
     out

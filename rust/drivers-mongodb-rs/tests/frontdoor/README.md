@@ -14,3 +14,12 @@ random order makes Go's own output vary between runs.
 Go `./tbls` on the scripted servers (2026-12-10: 131 cases, 129 identical, 2 declined
 (`web_string_expiration`, `adv_ecs_short_body`: the front door then ran the original, whose
 output matched; only the request logs show the port's attempt), 0 different).
+
+`adversarial.py` (independent verification, 2026-12-10; same containers): 15 DSNs run.py
+does not cover (missing CA file, CA path is a directory, TLS against the plain replica set,
+plain against the TLS server, `tlsInsecure` + `tlsAllowInvalidCertificates`, `tls=false`
+with a CA, X.509 with a mismatching or password user, a CA as client certificate, a dead
+seed member, `maxStalenessSeconds` with `nearest` / `primary`, `directConnection` with a
+replica set name or two hosts, an empty database, `diff` against json://). Result: 196
+steps, 177 identical, 19 declined (plain-to-TLS server: the driver declines network errors
+whose Go text names connection ids, 13; `lint -c` map order), 0 different.

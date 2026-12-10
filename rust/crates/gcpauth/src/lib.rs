@@ -20,6 +20,7 @@ pub mod gojson;
 pub mod goquote;
 pub mod gotime;
 pub mod http;
+pub mod internallog;
 pub mod keys;
 pub mod metadata;
 pub mod oauth2lib;
@@ -54,6 +55,10 @@ pub struct ProcessState {
     pub(crate) project_id: Mutex<Option<String>>,
     /// Linux DMI product name file read by `systemInfoSuggestsGCE`.
     pub product_name_path: String,
+    /// Where `GOOGLE_SDK_GO_LOGGING_LEVEL` lines go (stderr; tests capture them).
+    pub log_sink: goslog::Sink,
+    /// The time of a log line (`time.RFC3339`, local zone).
+    pub log_time: goslog::internallog::TimeFn,
 }
 
 impl ProcessState {
@@ -62,6 +67,8 @@ impl ProcessState {
             on_gce: OnceLock::new(),
             project_id: Mutex::new(None),
             product_name_path: "/sys/class/dmi/id/product_name".into(),
+            log_sink: goslog::Sink::Stderr,
+            log_time: internallog::default_time(),
         }
     }
 

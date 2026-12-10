@@ -18,7 +18,13 @@ fn run(url: &str) -> Result<Schema, Error> {
             driver.analyze(&mut s)?;
             Ok(s)
         }
-        Analysis::AzureSql { url, .. } => Mssql::open_azuresql(&url).map(|_| Schema::new()),
+        Analysis::AzureSql { url, schema_name } => {
+            let driver = Mssql::open_azuresql(&url)?;
+            let mut s = Schema::new();
+            s.name = schema_name;
+            driver.analyze(&mut s)?;
+            Ok(s)
+        }
         other => Err(Error::Unsupported(format!(
             "not a SQL Server DSN: {other:?}"
         ))),

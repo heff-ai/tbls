@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""Scripted SQL Server front for differential tests of tbls' SQL Server client.
+
+  fakesql.py PORT MODE [key=value ...]
+
+Speaks TDS PRELOGIN (with TLS inside PRELOGIN packets, or TDS 8 strict TLS first),
+reads LOGIN7, authenticates according to MODE, then logs in to a real SQL Server
+(UPSTREAM, plain TDS, SA) and relays packets both ways.
+
+MODE: sql (pass the client's login through), ntlm (SSPI challenge, NTLMv1/v2 checked
+against PASS), fedauth (FEDAUTHINFO, token must equal TOKEN), sectoken (token in LOGIN7
+must equal TOKEN), route (answer with a routing ENVCHANGE to ROUTE=host:port),
+garbage-sspi, badprelogin, ...
+"""
+import hashlib, hmac, os, socket, ssl, struct, sys, threading, time
+
+PORT = int(sys.argv[1])
+MODE = sys.argv[2]
+OPT = dict(a.split("=", 1) for a in sys.argv[3:])
+UP = OPT.get("upstream", "127.0.0.1:47433")
+PKI = OPT.get("pki", "/tmp/claude-0/s/471792556918/scratchpad/w7-mssql/pki")
+ENC = int(OPT.get("enc", "0"))  # server PRELOGIN encryption answer (0 off, 1 on, 2 not sup, 3 req)
+FEDREQ = OPT.get("fedreq")  # value of FEDAUTHREQUIRED in the reply (None: absent)
+LOG = open(OPT.get("log", "/dev/null"), "a")
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), MODE, *a, file=LOG, flush=True)
+
+
+def md4(msg):
+    def rol(x, n):
+        x &= 0xFFFFFFFF
+        return ((x << n) | (x >> (32 - n))) & 0xFFFFFFFF
+    ml = len(msg) * 8
+    msg = msg + b"\x80" + b"\x00" * ((55 - len(msg)) % 64) + struct.pack("<Q", ml)
+    h = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476]
+    for i in range(0, len(msg), 64):
+        X = struct.unpack("<16I", msg[i:i + 64])
+        a, b, c, d = h
+        F = lambda x, y, z: (x & y) | (~x & z)
+        G = lambda x, y, z: (x & y) | (x & z) | (y & z)
+        H = lambda x, y, z: x ^ y ^ z
+        for k, s in zip(range(16), [3, 7, 11, 19] * 4):
+            t = rol(a + F(b, c, d) + X[k], s); a, b, c, d = d, t, b, c
+        for j, s in zip([0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15], [3, 5, 9, 13] * 4):
+            t = rol(a + G(b, c, d) + X[j] + 0x5A827999, s); a, b, c, d = d, t, b, c
+        for j, s in zip([0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15], [3, 9, 11, 15] * 4):
+            t = rol(a + H(b, c, d) + X[j] + 0x6ED9EBA1, s); a, b, c, d = d, t, b, c
+        h = [(x + y) & 0xFFFFFFFF for x, y in zip(h, [a, b, c, d])]
+    return struct.pack("<4I", *h)
+
+
+class Raw:
+    def __init__(self, s):
+        self.s = s
+
+    def recv_exact(self, n):
+        b = b""
+        while len(b) < n:
+            c = self.s.recv(n - len(b))
+            if not c:
+                raise EOFError
+            b += c
+        return b
+
+    def send(self, b):
+        self.s.sendall(b)
+
+
+class TlsSock:
+    """TLS over a raw byte transport (after the handshake)."""
+
+    def __init__(self, raw, obj, inb, outb):
+        self.raw, self.obj, self.inb, self.outb = raw, obj, inb, outb
+
+    def flush(self):
+        d = self.outb.read()
+        if d:
+            self.raw.send(d)
+
+    def recv_exact(self, n):
+        b = b""
+        while len(b) < n:
+            try:
+                b += self.obj.read(n - len(b))
+            except ssl.SSLWantReadError:
+                c = self.raw.s.recv(16384)
+                if not c:
+                    raise EOFError
+                self.inb.write(c)
+        return b
+
+    def send(self, b):
+        self.obj.write(b)
+        self.flush()
+
+
+def read_packet(t):
+    h = t.recv_exact(8)
+    size = struct.unpack(">H", h[2:4])[0]
+    return h[0], h[1], t.recv_exact(size - 8)
+
+
+def read_message(t):
+    typ, body = None, b""
+    while True:
+        ty, st, b = read_packet(t)
+        typ = typ if typ is not None else ty
+        body += b
+        if st & 1:
+            return typ, body
+
+
+def packets(typ, payload, size=4096, status_extra=0):
+    out, chunks = b"", [payload[i:i + size - 8] for i in range(0, len(payload), size - 8)] or [b""]
+    for i, c in enumerate(chunks):
+        st = (1 if i == len(chunks) - 1 else 0) | status_extra
+        out += struct.pack(">BBHHBB", typ, st, len(c) + 8, 0, i + 1, 0) + c
+    return out
+
+
+def prelogin_body(fields):
+    off = 5 * len(fields) + 1
+    hdr, data = b"", b""
+    for k, v in fields:
+        hdr += struct.pack(">BHH", k, off + len(data), len(v))
+        data += v
+    return hdr + b"\xff" + data
+
+
+def parse_prelogin(b):
+    out, i = {}, 0
+    while b[i] != 0xFF:
+        k, off, ln = struct.unpack(">BHH", b[i:i + 5])
+        out[k] = b[off:off + ln]
+        i += 5
+    return out
+
+
+def server_ctx(alpn=None):
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(OPT.get("cert", PKI + "/server.pem"), OPT.get("key", PKI + "/server.key"))
+    if OPT.get("tls12"):
+        ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    ctx.num_tickets = 0
+    if alpn:
+        ctx.set_alpn_protocols(alpn)
+    return ctx
+
+
+def tls_in_prelogin(raw):
+    """Server side of go-mssqldb's TLS-in-PRELOGIN handshake; returns a TlsSock."""
+    inb, outb = ssl.MemoryBIO(), ssl.MemoryBIO()
+    obj = server_ctx().wrap_bio(inb, outb, server_side=True)
+    while True:
+        typ, body = read_message(raw)
+        inb.write(body)
+        try:
+            obj.do_handshake()
+            done = True
+        except ssl.SSLWantReadError:
+            done = False
+        d = outb.read()
+        if d:
+            raw.send(packets(0x12, d))
+        if done:
+            return TlsSock(raw, obj, inb, outb)
+
+
+def ucs2(s):
+    return s.encode("utf-16-le")
+
+
+def parse_login(b):
+    def field(off_at):
+        off, ln = struct.unpack("<HH", b[off_at:off_at + 4])
+        return off, ln
+    res = {}
+    names = ["host", "user", "password", "app", "server", "ext", "ctlint", "lang", "database"]
+    for i, n in enumerate(names):
+        off, ln = field(36 + 4 * i)
+        if n == "ext":
+            res["ext_off"], res["ext_len"] = off, ln
+            continue
+        raw = b[off:off + 2 * ln]
+        if n == "password":
+            raw = bytes((((c ^ 0xA5) << 4) & 0xF0) | ((c ^ 0xA5) >> 4) for c in raw)
+        res[n] = raw.decode("utf-16-le", "replace")
+    off, ln = field(78)
+    res["sspi"] = b[off:off + ln]
+    res["flags2"] = b[25]
+    res["flags3"] = b[27]
+    res["tds"] = struct.unpack("<I", b[4:8])[0]
+    off, ln = field(90)
+    res["changepw_len"] = ln
+    res["feature"] = b""
+    if res["flags3"] & 0x10:
+        fo = struct.unpack("<I", b[res["ext_off"]:res["ext_off"] + 4])[0]
+        res["feature"] = b[fo:]
+    return res
+
+
+def tok_error(number, msg, cls=14, state=1):
+    m = ucs2(msg)
+    srv = ucs2("fake")
+    body = struct.pack("<iBB", number, state, cls) + struct.pack("<H", len(msg)) + m + bytes([4]) + srv + b"\x00" + struct.pack("<I", 1)
+    return b"\xaa" + struct.pack("<H", len(body)) + body
+
+
+def tok_done(status=0):
+    return b"\xfd" + struct.pack("<HHQ", status, 0, 0)
+
+
+def upstream_login(login, client_t, server_enc):
+    host, port = UP.rsplit(":", 1)
+    u = socket.create_connection((host, int(port)))
+    ur = Raw(u)
+    ur.send(packets(0x12, prelogin_body([(0, b"\x0f\x00\x07\xd0\x00\x00"), (1, b"\x02"), (2, b"\x00"), (3, b"\x00\x00\x00\x00"), (4, b"\x00")])))
+    read_message(ur)
+    db = OPT.get("db", login.get("database", ""))
+    strs = [ucs2("fake"), ucs2("SA"), bytes(((c << 4) & 0xF0 | c >> 4) ^ 0xA5 for c in ucs2(OPT.get("sapass", "MSSQLServer-Passw0rd"))),
+            ucs2("fake"), ucs2(host), ucs2("go-mssqldb"), b"", ucs2(db)]
+    lens = [4, 2, len(OPT.get("sapass", "MSSQLServer-Passw0rd")), 4, len(host), 10, 0, len(db)]
+    off = 94
+    hdr = b""
+    offs = []
+    for s in strs:
+        offs.append(off)
+        off += len(s)
+    pairs = b""
+    for i in range(5):
+        pairs += struct.pack("<HH", offs[i], lens[i])
+    pairs += struct.pack("<HH", 0, 0)
+    for i in range(5, 8):
+        pairs += struct.pack("<HH", offs[i], lens[i])
+    pairs += b"\x00" * 6 + struct.pack("<HHHHHHI", off, 0, off, 0, off, 0, 0)
+    head = struct.pack("<IIIIII", off, 0x74000004, 4096, 0x010b0002, os.getpid(), 0) + bytes([0xA0, 0x02, 0, 0]) + struct.pack("<iI", 0, 0)
+    pkt = head + pairs + b"".join(strs)
+    ur.send(packets(0x10, pkt))
+    # Relay the upstream login response packets to the client as they are.
+    while True:
+        ty, st, b = read_packet(ur)
+        client_t.send(struct.pack(">BBHHBB", ty, st, len(b) + 8, 0, 1, 0) + b)
+        if st & 1:
+            break
+    return ur
+
+
+def relay(client_t, ur):
+    def up():
+        try:
+            while True:
+                ty, st, b = read_packet(client_t)
+                ur.send(struct.pack(">BBHHBB", ty, st, len(b) + 8, 0, 1, 0) + b)
+        except Exception:
+            pass
+        try:
+            ur.s.shutdown(socket.SHUT_RDWR)
+        except Exception:
+            pass
+
+    th = threading.Thread(target=up, daemon=True)
+    th.start()
+    try:
+        while True:
+            ty, st, b = read_packet(ur)
+            client_t.send(struct.pack(">BBHHBB", ty, st, len(b) + 8, 0, 1, 0) + b)
+    except Exception:
+        pass
+
+
+def ntlm_challenge(flags, target_info):
+    name = ucs2("DOM")
+    hdr_len = 56
+    msg = b"NTLMSSP\x00" + struct.pack("<I", 2)
+    msg += struct.pack("<HHI", len(name), len(name), hdr_len)
+    msg += struct.pack("<I", flags)
+    msg += CHALLENGE
+    msg += b"\x00" * 8
+    msg += struct.pack("<HHI", len(target_info), len(target_info), hdr_len + len(name))
+    msg += b"\x06\x01\xb1\x1d\x00\x00\x00\x0f"
+    return msg + name + target_info
+
+
+CHALLENGE = bytes(range(1, 9))
+
+
+def check_ntlm(auth, user, password):
+    def fld(at):
+        ln, _, off = struct.unpack("<HHI", auth[at:at + 8])
+        return auth[off:off + ln]
+    lm, nt, dom, usr = fld(12), fld(20), fld(28), fld(36)
+    dom, usr = dom.decode("utf-16-le"), usr.decode("utf-16-le")
+    if len(nt) > 24:
+        h = md4(ucs2(password))
+        v2 = hmac.new(h, ucs2(usr.upper() + dom), "md5").digest()
+        blob = nt[16:]
+        ok = hmac.new(v2, CHALLENGE + blob, "md5").digest() == nt[:16]
+        return ok, f"v2 dom={dom} user={usr} lm={len(lm)}"
+    # NTLM2 session response or v1: accept when the lengths are right (checked by tests).
+    return len(nt) == 24, f"v1 dom={dom} user={usr}"
+
+
+def handle(c):
+    raw = Raw(c)
+    try:
+        if MODE == "strict":
+            ctx = server_ctx(alpn=["tds/8.0"])
+            sc = ctx.wrap_socket(c, server_side=True)
+            log("strict alpn", sc.selected_alpn_protocol())
+            t = Raw(sc)
+        else:
+            t = raw
+        typ, body = read_message(t)
+        f = parse_prelogin(body)
+        client_enc = f.get(1, b"\x00")[0]
+        log("prelogin enc", client_enc, "inst", f.get(2), "fedreq", f.get(6))
+        if MODE == "badprelogin":
+            t.send(packets(0x04, OPT.get("body", "").encode()))
+            return
+        fields = [(0, b"\x0f\x00\x07\xd0\x00\x00"), (1, bytes([ENC]))]
+        if FEDREQ is not None:
+            fields.append((6, bytes.fromhex(FEDREQ)))
+        t.send(packets(0x04, prelogin_body(fields)))
+        login_t = t
+        full = False
+        if MODE != "strict" and (ENC in (1, 3) or (ENC != 2 and client_enc != 2)):
+            login_t = tls_in_prelogin(raw)
+            full = ENC in (1, 3) or client_enc in (1, 3)
+        typ, body = read_message(login_t)
+        sess_t = login_t if (full or MODE == "strict") else raw
+        login = parse_login(body)
+        log("login", {k: v for k, v in login.items() if k not in ("password",)}, "pwlen", len(login["password"]))
+        if MODE == "ntlm":
+            flags = int(OPT.get("flags", "0x00888201"), 0)
+            ti = bytes.fromhex(OPT.get("ti", "02000600440f004d000000000000"))
+            ch = ntlm_challenge(flags, ti)
+            sess_t.send(packets(0x04, b"\xed" + struct.pack("<H", len(ch)) + ch))
+            typ, auth = read_message(sess_t)
+            ok, info = check_ntlm(auth, login.get("user"), OPT.get("pass", "secret"))
+            log("ntlm", typ, ok, info)
+            if not ok:
+                sess_t.send(packets(0x04, tok_error(18456, "Login failed for user 'DOM\\u'.") + tok_done(2)))
+                return
+        elif MODE == "fedauth" and login["feature"][:1] == b"\x02" and (login["feature"][5] >> 1) == 1:
+            # FedAuthLibrarySecurityToken: the token is in LOGIN7.
+            f = login["feature"]
+            ln = struct.unpack("<I", f[6:10])[0]
+            token = f[10:10 + ln].decode("utf-16-le")
+            log("security token", token)
+            if token != OPT.get("token", "tok-1"):
+                sess_t.send(packets(0x04, tok_error(18456, "Login failed for user '<token-identified principal>'.") + tok_done(2)))
+                return
+        elif MODE in ("fedauth",):
+            sts = OPT.get("sts", "https://login.microsoftonline.com/tenant-abc")
+            spn = OPT.get("spn", "https://database.windows.net/")
+            data_sts, data_spn = ucs2(sts), ucs2(spn)
+            opts_len = 2 * 9
+            info = struct.pack("<I", 2)
+            info += struct.pack("<BII", 1, len(data_sts), 4 + opts_len)
+            info += struct.pack("<BII", 2, len(data_spn), 4 + opts_len + len(data_sts))
+            body2 = info + data_sts + data_spn
+            sess_t.send(packets(0x04, b"\xee" + struct.pack("<I", len(body2)) + body2))
+            typ, tokpkt = read_message(sess_t)
+            ln = struct.unpack("<I", tokpkt[4:8])[0]
+            token = tokpkt[8:8 + ln].decode("utf-16-le")
+            log("fedauth token", typ, token)
+            if token != OPT.get("token", "tok-1"):
+                sess_t.send(packets(0x04, tok_error(18456, "Login failed for user '<token-identified principal>'.") + tok_done(2)))
+                return
+        elif MODE == "sectoken":
+            log("feature", login["feature"].hex())
+        elif MODE == "route":
+            host, port = OPT["route"].rsplit(":", 1)
+            r = ucs2(host)
+            rd = struct.pack("<BH", 0, int(port)) + struct.pack("<H", len(host)) + r
+            rd = struct.pack("<H", len(rd)) + rd + b"\x00\x00"
+            env = b"\xe3" + struct.pack("<H", 1 + len(rd)) + b"\x14" + rd
+            ack = ucs2("Microsoft SQL Server")
+            la = b"\x01" + struct.pack(">I", 0x74000004) + bytes([len("Microsoft SQL Server")]) + ack + b"\x0f\x00\x07\xd0"
+            sess_t.send(packets(0x04, env + b"\xad" + struct.pack("<H", len(la)) + la + tok_done(0)))
+            return
+        elif MODE == "loginerr":
+            sess_t.send(packets(0x04, tok_error(18456, "Login failed for user 'x'.") + tok_done(2)))
+            return
+        ur = upstream_login(login, sess_t, ENC)
+        relay(sess_t, ur)
+    except Exception as e:
+        log("conn error", repr(e))
+    finally:
+        try:
+            c.close()
+        except Exception:
+            pass
+
+
+def main():
+    s = socket.socket(socket.AF_INET6 if ":" in OPT.get("bind", "127.0.0.1") else socket.AF_INET)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind((OPT.get("bind", "127.0.0.1"), PORT))
+    s.listen(16)
+    while True:
+        c, _ = s.accept()
+        threading.Thread(target=handle, args=(c,), daemon=True).start()
+
+
+main()

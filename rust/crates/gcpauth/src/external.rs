@@ -73,7 +73,7 @@ fn sts_request(
         profile: ClientProfile::AuthDefault,
         body_limit: Some(BODY_LIMIT),
     };
-    let resp = match ctx.http.round_trip(&req) {
+    let resp = match crate::internallog::round_trip_logged(ctx, &req, "sts token") {
         Ok(r) => r,
         Err(HttpError::NewRequest(t)) => {
             return Err(go(format!(
@@ -296,21 +296,22 @@ impl Subject {
                     profile: ClientProfile::AuthDefault,
                     body_limit: Some(BODY_LIMIT),
                 };
-                let resp = match ctx.http.round_trip(&req) {
-                    Ok(r) => r,
-                    Err(HttpError::NewRequest(t)) => {
-                        return Err(go(format!(
-                            "credentials: HTTP request for URL-sourced credential failed: {t}"
-                        ))
-                        .into());
-                    }
-                    Err(e) => {
-                        return Err(TokErr::transport(
-                            "credentials: invalid response when retrieving subject token: ",
-                            &e,
-                        ));
-                    }
-                };
+                let resp =
+                    match crate::internallog::round_trip_logged(ctx, &req, "url subject token") {
+                        Ok(r) => r,
+                        Err(HttpError::NewRequest(t)) => {
+                            return Err(go(format!(
+                                "credentials: HTTP request for URL-sourced credential failed: {t}"
+                            ))
+                            .into());
+                        }
+                        Err(e) => {
+                            return Err(TokErr::transport(
+                                "credentials: invalid response when retrieving subject token: ",
+                                &e,
+                            ));
+                        }
+                    };
                 if !(200..300).contains(&resp.status_code) {
                     return Err(go(format!(
                         "credentials: status code {}: {}",

@@ -382,7 +382,7 @@ impl Rest {
         let resp = self.post(full.clone(), headers, body.to_vec(), timeout, cfg)?;
         let sid = Some(tok.session_id);
         if resp.status == 200 {
-            let mut respd = match decode(&resp.body, &EXEC_RESPONSE_TYPE) {
+            let mut respd = match decode_resp(&resp, &EXEC_RESPONSE_TYPE) {
                 Ok(v) => v,
                 Err(Error::Go(m)) if m == "unexpected EOF" && !truncated_retry => {
                     return self.post_query(params, headers, body, timeout, request_id, cfg, true);
@@ -446,6 +446,7 @@ impl Rest {
             }
             return Ok(respd);
         }
+        self.read_body_or_log(&resp, "restful.go:328", sid)?;
         Err(SnowflakeError::with_state(
             ERR_FAILED_TO_POST_QUERY,
             SQL_STATE_CONNECTION_FAILURE,
@@ -478,7 +479,7 @@ impl Rest {
             }
             Err(e) => return Err(e),
         };
-        match decode(&resp.body, &EXEC_RESPONSE_TYPE) {
+        match decode_resp(&resp, &EXEC_RESPONSE_TYPE) {
             Ok(v) => Ok(v),
             Err(Error::Go(m)) => {
                 self.logger.error(
@@ -531,7 +532,7 @@ impl Rest {
             RetryCfg::Nil,
         )?;
         if resp.status == 200 {
-            let respd = match decode(&resp.body, &RENEW_SESSION_RESPONSE_TYPE) {
+            let respd = match decode_resp(&resp, &RENEW_SESSION_RESPONSE_TYPE) {
                 Ok(v) => v,
                 Err(Error::Go(m)) => {
                     self.logger.error(
@@ -562,6 +563,7 @@ impl Rest {
             );
             return Ok(());
         }
+        self.read_body_or_log(&resp, "restful.go:449", sid)?;
         Err(SnowflakeError::with_state(
             ERR_FAILED_TO_RENEW_SESSION,
             SQL_STATE_CONNECTION_FAILURE,
@@ -598,7 +600,7 @@ impl Rest {
             RetryCfg::Nil,
         )?;
         if resp.status == 200 {
-            let respd = match decode(&resp.body, &RENEW_SESSION_RESPONSE_TYPE) {
+            let respd = match decode_resp(&resp, &RENEW_SESSION_RESPONSE_TYPE) {
                 Ok(v) => v,
                 Err(Error::Go(m)) => {
                     self.logger.error(
@@ -623,6 +625,7 @@ impl Rest {
             }
             return Ok(());
         }
+        self.read_body_or_log(&resp, "restful.go:382", sid)?;
         Err(SnowflakeError::with_state(
             ERR_FAILED_TO_CLOSE_SESSION,
             SQL_STATE_CONNECTION_FAILURE,
@@ -638,6 +641,38 @@ impl Rest {
 
 fn is_login_path(path: &str) -> bool {
     path == LOGIN_REQUEST_PATH || path == TOKEN_REQUEST_PATH || path == AUTHENTICATOR_REQUEST_PATH
+}
+
+/// `json.NewDecoder(resp.Body).Decode(&v)`: a read error surfaces only when the decoder
+/// needs more bytes than were read before it (jsontext ignores an error that comes with
+/// data, and v1 returns read errors unwrapped).
+pub fn decode_resp(resp: &HttpResponse, t: &'static gojson::GoType) -> Result<Value> {
+    match decode(&resp.body, t) {
+        Err(Error::Go(m)) if m == "unexpected EOF" || m == "EOF" => match &resp.body_err {
+            Some(e) => Err(e.clone()),
+            None => Err(go(m)),
+        },
+        r => r,
+    }
+}
+
+impl Rest {
+    /// `b, err := io.ReadAll(resp.Body); if err != nil { logger.Errorf("failed to extract
+    /// HTTP response body. err: %v", err); return err }` at `source`.
+    pub fn read_body_or_log(&self, resp: &HttpResponse, source: &str, sid: Option<i64>) -> Result<()> {
+        match &resp.body_err {
+            None => Ok(()),
+            Some(Error::Go(m)) => {
+                self.logger.error(
+                    source,
+                    &format!("failed to extract HTTP response body. err: {m}"),
+                    sid,
+                );
+                Err(go(m.clone()))
+            }
+            Some(e) => Err(e.clone()),
+        }
+    }
 }
 
 /// `json.NewDecoder(body).Decode(&v)` with `v` of Go type `t`.

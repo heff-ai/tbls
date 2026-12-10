@@ -1,0 +1,122 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Adversarial cases added by the independent verifier (not in corpus_gen's hand-written set).
+func adversarial() []string {
+	t := []string{
+		// Unicode identifiers, spaces, odd characters
+		`{{.Ñame}}`, `{{$é := 1}}{{$é}}`, `{{$日本 := "x"}}{{$日本}}{{$日本 | len}}`,
+		`{{"\U0001F600"}} {{'\U0001F600'}} {{'\377'}} {{'\''}} {{"\a\b\f\v" | printf "%q"}}`,
+		"{{.Name}} {{- .N}}", "{{　.Name}}", "{{.Name\x00}}", "{{\ufeff}}", "{{1 ‐ 2}}",
+		"{{\"a b c\" | js}}", "{{printf \"%-6s|%6s|\" \"é\" \"日本\"}}", `{{printf "%5.1q|%.1s|%x|% X|%#X|%+q|%#+q" "日本" "日本" "日本" "日本" "ab" "\x7f" "日é"}}`,
+		`{{printf "%c|%q|%U|%#U|%c" 0x10FFFF 0xFFFD -1 0x10FFFF 0xDFFF}}`, "{{js \"  \\t\\r\\n<>&='\\\"\\\\\"}}", `{{html "\u0000<é>"}} {{urlquery "é ~!*()'-_.+%"}}`,
+		`{{len "日本"}} {{index "日本" 1}} {{slice "日本" 3}} {{printf "%v" (index "日本" 0)}}`,
+		`{{printf "%s|%v|%d" 'é' 'é' 'é'}}`, `{{print "a" 'b' "c"}}`, "{{\"tab\there\"}}",
+		// line counting: CRLF, comments, raw strings, newlines in actions
+		"a\r\nb\r\n{{.Name.X}}", "{{/* multi\nline\ncomment */}}\n{{.Name.X}}", "{{`raw\nstring`}}{{.Name.X}}",
+		"{{if .T}}\n{{else}}\n{{end}}\n{{end}}", "{{define \"x\"}}\n\n{{.Name.X}}{{end}}{{template \"x\" .}}",
+		"{{.Name\n}}", "{{\n.Name\n|\nprintf\n\"%s!\"\n}}", "{{\"a\nb\"}}", "{{/* c\n */}}x", "{{if\n.T}}y{{end}}",
+		"line1\nline2 {{.Nope.Deeper.X}}\n{{if}}", "\n\n\n{{range}}", "x\n{{template}}",
+		// numbers
+		`{{0x_1F}} {{1_2.3_4}} {{0X1F}} {{0B1}} {{.1e+2}} {{-0x10}} {{0e0}} {{0.}} {{00}} {{-0}} {{0O7}} {{1_0e1_0}}`,
+		`{{1e-400}}`, `{{-1e400}}`, `{{9223372036854775807 | printf "%T"}}`, `{{18446744073709551615 | printf "%T %v"}}`,
+		`{{printf "%d" 1e3}}`, `{{add 1e3 1}}`, `{{add 1.5 1}}`, `{{add 'a' 1}}`, `{{f64 'a'}}`, `{{u8 0x100}}`, `{{i8 -129}}`,
+		`{{add 0x7fffffffffffffff 1}}`, `{{printf "%v %v" 1_000.5 0x10}}`, `{{0_1}}`, `{{1_}}`, `{{0x_}}`, `{{1e}}`, `{{1e+}}`, `{{.5.5}}`, `{{-.5}}`, `{{+.5e1}}`, `{{--1}}`, `{{-+1}}`, `{{1-1}}`,
+		// range
+		`{{range 3}}{{.}}{{end}}`, `{{range $i := 3}}{{$i}}{{end}}`, `{{range $i, $e := 3}}{{end}}`, `{{range -2}}x{{else}}empty{{end}}`,
+		`{{range .N}}{{.}}{{end}}`, `{{range .U}}{{printf "%T" .}}{{end}}`, `{{range .F}}{{end}}`, `{{range .Name}}{{.}}{{end}}`,
+		`{{range .MM}}{{.}}{{end}}`, `{{range $k, $v := .MB}}{{$k}}={{$v}};{{end}}`,
+		`{{range .Strs}}{{if eq . "y"}}{{break}}{{end}}{{.}}{{end}}`, `{{range .Strs}}{{if eq . "y"}}{{continue}}{{end}}{{.}}{{end}}`,
+		`{{break}}`, `{{continue}}`, `{{if true}}{{break}}{{end}}`, `{{range .Strs}}{{define "x"}}{{end}}{{end}}`, `{{range .Strs}}{{range .}}{{.}}{{end}}{{end}}`,
+		`{{range .Strs}}{{with .}}{{break}}{{end}}{{.}}{{end}}`, `{{range .Strs}}{{break 1}}{{end}}`, `{{range .Strs}}{{continue x}}{{end}}`,
+		`{{range $x := .Strs}}{{end}}{{$x}}`, `{{range .Nil}}a{{else}}b{{end}}`, `{{range .NilS}}a{{else}}b{{end}}`,
+		`{{range .O.Inners}}{{.PtrM}}{{end}}`, `{{range .O.PInners}}{{.Name}}{{end}}`, `{{range $i, $e := .M}}{{$i}}{{end}}`,
+		`{{range .}}{{.}};{{end}}`, `{{range $k, $v := .}}{{$k}};{{end}}`, `{{range .Strs}}{{else}}{{break}}{{end}}`,
+		`{{range .Strs}}{{range $.Strs}}{{break}}{{end}}{{.}}{{end}}`, `{{range $i, $e := .Strs}}{{if eq $i 1}}{{continue}}{{end}}{{$e}}{{end}}`,
+		`{{range 0}}a{{else}}zero{{end}}`, `{{range .I8}}{{.}}{{end}}`, `{{range .Num}}{{printf "%T" .}}{{end}}`,
+		`{{range $i, $e := .O.S}}{{$i}}:{{$e}} {{end}}`, `{{range .Rows}}{{range .}}{{.}}{{end}}|{{end}}`,
+		// define / template / block
+		`{{define "a"}}A{{end}}{{define "a"}}B{{end}}{{template "a"}}`, `{{define "a"}}{{end}}{{define "a"}}B{{end}}{{template "a"}}`,
+		`{{template "nope"}}`, `{{template "a" 1 2}}`, `{{template .Name}}`, `{{block "b" .Name}}[{{.}}]{{end}}`,
+		`{{define "r"}}{{if .}}{{.}},{{template "r" (slice . 1)}}{{end}}{{end}}{{template "r" "abcd"}}`,
+		`{{define "x"}}{{$}}{{end}}{{template "x" 5}}`, `{{define ""}}e{{end}}{{template ""}}`, `{{define "a b"}}s{{end}}{{template "a b"}}`,
+		`{{define "日本"}}jp{{.}}{{end}}{{template "日本" 1}}`, `{{define "x"}}{{.Name.Bad}}{{end}}{{template "x" .}}`,
+		`{{define "tmpl"}}self{{end}}`, `{{define "x" 1}}{{end}}`, `{{define "x"}}`, `{{end}}`, `{{else}}`, `{{define "a"}}{{end}}{{template "a" | print}}`,
+		`{{define x}}{{end}}`, "{{define `raw`}}r{{end}}{{template `raw`}}", `{{template "a" .}}{{define "a"}}{{.N}}{{end}}`,
+		`{{block "b" .}}{{.N}}{{end}}{{define "b"}}over{{end}}`, `{{define "a"}}{{template "a" .}}{{end}}{{template "a"}}x`,
+		`{{define "a"}}{{template "b"}}{{end}}{{template "a"}}`, `{{with .}}{{define "a"}}{{end}}{{end}}`,
+		// comparison & logic
+		`{{eq 1.0 1}}`, `{{lt .U64 1}}`, `{{eq .U64 -1}}`, `{{eq "a" "b" "a"}}`, `{{eq .Strs .Strs}}`, `{{lt .Strs .Strs}}`,
+		`{{eq .O.In .OV.In}}`, `{{and 1 0 (fail)}}`, `{{or (fail) 1}}`, `{{not .O.In}}`, `{{eq nil .Nil}}`, `{{ne .Nil nil}}`,
+		`{{eq .N 3 4 5}}`, `{{eq .Col .Col "x"}}`, `{{lt .Num 6}}`, `{{gt .Num .N}}`, `{{eq .O.Card .Card}}`, `{{lt 'a' 98}}`,
+		`{{le 1.5 1}}`, `{{ge "b" "a"}}`, `{{gt .I8 .U}}`, `{{eq .I8 .U}}`, `{{lt .U .I8}}`, `{{eq .M .O.M}}`, `{{ne 1 1.0}}`,
+		`{{and .T .N .Name}}`, `{{or .Fl .Zero "" .Empty}}`, `{{and .T .NilS}}`, `{{or .Nil}}`, `{{not .O.Iface}}`, `{{not .O.NilI}}`,
+		`{{if and .T (eq .N 3)}}ok{{end}}`, `{{if or (fail) .T}}x{{end}}`, `{{eq .O.P .O.NilP}}`, `{{eq .O.Fn .O.Fn}}`,
+		// printf edges
+		`{{printf "%[0]d" 1}}`, `{{printf "%[x]d" 1}}`, `{{printf "%[1]" 1}}`, `{{printf "%-+# 0d" 5}}`, `{{printf "%.d|%.0d|%5.d|" 0 0 0}}`,
+		`{{printf "%#.0x|%#.0o" 0 0}}`, `{{printf "%6.3d|%-6.3d|%06.3d" -7 7 7}}`, `{{printf "%0-5d|" 3}}`, `{{printf "%9999999999d" 1}}`,
+		`{{printf "%.1000001f" 1.0}}`, `{{printf "%*d" 10000000 1}}`, `{{printf "%-*d|" -5 1}}`, `{{printf "%.*d|" -5 1}}`,
+		`{{printf "%v %v" .MB .MM}}`, `{{printf "%08.3s|%08s|%-08s|" "abcdef" "ab" "ab"}}`, `{{printf "%-08d|%+08d|% 08d" 5 5 5}}`,
+		`{{printf "%e|%g|%v" 0.0 -0.0 -0.0}}`, `{{printf "%.3g|%g|%g|%v" 1e100 1e-320 5e-324 1.7976931348623157e308}}`,
+		`{{printf "%x|%X|%#x|%.2x|%b" 3.0 -1e-10 1.0 1.0 0.1}}`, `{{printf "%#v|%#v|%#v|%#v|%#v|%#v" .MB .S .Name .U64 .F .Col}}`,
+		`{{printf "%+v|%#v" .O.Rows .O.Rows}}`, `{{printf "%s" .S}}`, `{{printf "%d" .MM}}`, `{{printf "%q|%q|%q" 'x' -1 0x110000}}`,
+		`{{printf "%t|%T|%T|%T" 1 .O.Fn nil .S}}`, `{{print 1 2 "a" "b" 3 .T .F}}`, `{{println "a" 1 .T}}`, `{{printf "%v" .In}}`,
+		`{{printf "%5t|%-7t|%q" true false true}}`, `{{printf "%.2v|%10.3v|%-10v|" "abcdef" 3.14159 .Strs}}`, `{{printf "%x|%X|% x" .Strs .Strs .S}}`,
+		`{{printf "%v|%d|%s" .Num .Num .Num}}`, `{{printf "%v|%s|%d" .O.Card .O.Card .O.Card}}`, `{{printf "%6.2f%%|%%d" 99.555}}`,
+		`{{printf "%[2]*[1]d|%[3]*.[2]*[1]f|" 12 2 6}}`, `{{printf "%[1]d %[1]x %[1]o %[1]b %[1]c %[1]q %[1]U" 9731}}`,
+		`{{printf "%.3e|%.0e|%#.0e|%10.2E|%-10.1e|" 123456.789 5.5 5.5 -0.000123 9.99}}`, `{{printf "%g|%G|%.4G|%#g" 1e-5 1e21 123456.0 123456.0}}`,
+		`{{printf "%v|%+v|%#v" .O.MI .O.MI .O.MI}}`, `{{printf "%s %d" "only"}}`, `{{printf "%d %d" 1 2 3 "x"}}`, `{{printf "%!%d%" 1}}`,
+		`{{printf "% d|% +d|%+ d" -1 1 1}}`, `{{printf "%#q|%#q|%#q" "\t" "a` + "`" + `b" "é"}}`, `{{printf "%U|%#U" 'é' '́'}}`,
+		`{{printf "%o|%O|%#o|%#O" -8 -8 -8 -8}}`, `{{printf "%b|%#b|%08b" -5 5 5}}`, `{{printf "%x|%#X|%#08x" -255 255 255}}`,
+		`{{printf "%.0f|%.0f|%.1f|%.15f|%.17g" 2.5 -2.5 0.05 0.1 0.1}}`, `{{printf "%20.10e|%-20.3g|" 1.0 1e-7}}`,
+		// fields / methods / builtins errors
+		`{{.O.In.Hello "a" | printf "%s"}}`, `{{.O.In.private}}`, `{{.O.M.x.y}}`, `{{index .O.M "zz"}}`, `{{.MI.nil.X}}`, `{{.O.Iface.Len}}`,
+		`{{$x := .O}}{{$x = 1}}{{$x}}`, `{{.O.In.Hello .O.In.N}}`, `{{.O.In.Sum 1 2 3}}`, `{{.O.In.Many 1 2}}`, `{{call .O.Fn .Nil}}`,
+		`{{index .MI "k" "x"}}`, `{{index .M 1}}`, `{{slice .M 1}}`, `{{len 3}}`, `{{index .Strs 9223372036854775807}}`, `{{slice .Name -1}}`,
+		`{{index .S 3 0}}`, `{{$1 := 2}}{{$1}}`, `{{$ := 1}}`, `{{$x := 1}}{{$x := 2}}{{$x}}`, `{{with $x := 1}}{{$x := 2}}{{end}}{{$x}}`,
+		`{{nil}}`, `{{.Name nil}}`, `{{if nil}}{{end}}`, `{{true.X}}`, `{{"a".X}}`, `{{$.}}`, `{{.Name|len}}`, `{{ .Name |  printf  "%s" }}`,
+		`{{print (.)}}`, `{{ $x := .Strs }}{{ index $x 0 | len }}`, `{{with .O}}{{.P.Name}}{{$.Name}}{{end}}`, `{{.O.P.Ptr.Self.Name}}`,
+		`{{(index .O.Inners 0).PtrM}}`, `{{(index .O.PInners 1).PtrM}}`, `{{(index .O.PInners 1).Hello "x"}}`, `{{.OV.P.PtrM}}`, `{{.OV.In.PtrM}}`,
+		`{{index .O.Rows 2 0}}`, `{{slice .O.S 1 2 2}}`, `{{slice .O.S 0 0 0 | len}}`, `{{(slice .Strs 1).Foo}}`, `{{len (slice .Name 2)}}`,
+		`{{index .MM -2}}`, `{{index .MB true}}`, `{{index .MB 1}}`, `{{index .MI nil}}`, `{{index .M .Nil}}`, `{{index nil 1}}`, `{{index .Nil}}`,
+		`{{.Fn}}`, `{{.Fn "q" "r"}}`, `{{call}}`, `{{call .Fn}}`, `{{call .Fn 1}}`, `{{call .O.In.Hello "x"}}`, `{{call .O.Iface}}`,
+		`{{.O.Labels.Contains}}`, `{{.O.Labels.Contains 1}}`, `{{.O.Labels.Merge}}`, `{{.Card.String 1}}`, `{{.Col.String}}`, `{{.O.PCol.String}}`, `{{.OV.PCol.String}}`,
+		`{{html .O.In}} {{js .O.Col}} {{urlquery .S}} {{html 1 "a" 2.5 nil}}`, `{{js "\x01\x1f\x7f "}}`, `{{html "'\"&<>\x00"}}`,
+		`{{upper .O.Col}}`, `{{colorize .O.PCol}}`, `{{colorize .Num}}`, `{{u8 .U}}`, `{{u8 .I8}}`, `{{f64 .U64}}`, `{{i8 .Num}}`, `{{isnil .O.Iface}}`,
+		`{{join "-" .Name .Name}}`, `{{join "-" (print 1) "x"}}`, `{{join 1}}`, `{{ident nil}}`, `{{(ident .O).P.Name}}`, `{{(ident .Nil).X}}`, `{{(nothing).X}}`,
+		`{{(errf "bad").Error}}`, `{{printf "%v|%s|%d" (errf "e") (errf "e") (errf "e")}}`, `{{eq (errf "a") (errf "a")}}`, `{{if errf ""}}t{{else}}f{{end}}`,
+		// whitespace trimming
+		"a \t\r\n{{- .Name -}} \r\n b", "{{- /* comment */ -}}", "x {{-/* c */}} y", "{{ /* c */ }}", "{{/* a */ -}}  x", "{{/* a */-}}", "x {{- 3 -}} y",
+		"{{-  .Name  -}}", "a\n\n{{- if .T -}}\n\n b \n\n{{- end -}}\n\nc", "{{.Name -}}\t\t{{- .N}}", "{{- -3}}", "{{-3}}", "{{3 -}}{{- 4}}", "{{ 3-}}",
+		// action / syntax errors
+		`{{.Name}`, `{{.Name}}}`, `{{{.Name}}`, `{{"a" "b"}}`, `{{.Name .N}}`, `{{(.Name}}`, `{{.Name)}}`, `{{$x}}`, `{{$x.y}}`, `{{$x := }}`, `{{:= 1}}`,
+		`{{$x = 1}}`, `{{$x :=1}}{{$x}}`, `{{$x:=1}}{{$x}}`, `{{.Name | | print}}`, `{{.Name |}}`, `{{range}}{{end}}`, `{{with}}{{end}}`, `{{if .T}}{{else if}}{{end}}`,
+		`{{if .T}}{{else with .N}}{{.}}{{end}}`, `{{with .N}}{{else if .T}}x{{end}}`, `{{with .Nil}}{{else with .Nil}}{{else}}z{{end}}`,
+		`{{if .T}}a{{else}}b{{else if .T}}c{{end}}`, `{{range .Strs}}{{else if .T}}{{end}}`, `{{.Name.}}`, `{{..Name}}`, `{{. Name}}`, `{{.0}}`, `{{.Name.0}}`,
+		`{{@}}`, `{{#}}`, `{{.Name;}}`, `{{"\z"}}`, `{{'\z'}}`, `{{'`, `{{"`, "{{`", `{{/*`, `{{/**/}}`, `{{/* */ }}`, `{{- /**/ -}}`,
+		`{{print .Name.}}`, `{{$x.Name}}`, `{{$.Name.X.Y}}`, `{{.O.P.Name.X}}`, `{{template "x" (print)}}{{define "x"}}{{.}}{{end}}`,
+	}
+	// large inputs
+	t = append(t, strings.Repeat("{{.N}}", 5000))
+	t = append(t, strings.Repeat("{{if .T}}", 400)+"deep"+strings.Repeat("{{end}}", 400))
+	t = append(t, "{{printf \"%q\" \""+strings.Repeat("é\\t", 30000)+"\"}}")
+	t = append(t, "{{range 20000}}{{.}},{{end}}")
+	t = append(t, "{{"+strings.Repeat("(", 200)+"1"+strings.Repeat(")", 200)+"}}")
+	t = append(t, `{{define "r"}}{{if lt . 250}}{{template "r" add . 1}}{{else}}{{.}}{{end}}{{end}}{{template "r" 0}}`)
+	t = append(t, `{{define "r"}}{{if lt . 120}}{{template "r" add . 1}}{{else}}{{.Bad}}{{end}}{{end}}{{template "r" 0}}`)
+	t = append(t, strings.Repeat("x", 100000)+"{{.Name.X}}")
+	t = append(t, strings.Repeat("\n", 3000)+"{{.Name.X}}")
+	t = append(t, "{{printf \"%s\" \""+strings.Repeat("日本語", 20000)+"\" | len}}")
+	var b strings.Builder
+	for i := 0; i < 300; i++ {
+		fmt.Fprintf(&b, "{{define \"d%d\"}}%d{{if lt . %d}}{{template \"d%d\" .}}{{end}}{{end}}", i, i, i, i+1)
+	}
+	b.WriteString(`{{template "d0" 150}}`)
+	t = append(t, b.String())
+	t = append(t, "{{.Name}}"+strings.Repeat("{{- \t\n }}", 1)+strings.Repeat(" \n\t", 1000)+"{{- .N}}")
+	return t
+}

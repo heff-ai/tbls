@@ -9,7 +9,9 @@
 pub mod array;
 pub mod config;
 pub mod conn;
+pub mod netip;
 pub mod scan;
+pub mod scram;
 pub(crate) mod ssl;
 pub(crate) mod strconv;
 

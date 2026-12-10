@@ -234,6 +234,7 @@ fn complete_run(name: &str, args: &[String], env: &Env) -> Outcome {
         complete::Answer::Completed(c) => {
             // fmt.Fprint ignores write errors.
             if !c.before.is_empty() {
+                goslog::prelude::flush();
                 let mut e = std::io::stderr().lock();
                 let _ = e.write_all(&c.before).and_then(|()| e.flush());
             }

@@ -32,16 +32,29 @@ use crate::token::{Arena, NumValue, TokId, number_value};
 pub struct Loc {
     pub line: i64,
     pub column: i64,
-    pub source: String,
+    pub source: Excerpt,
 }
 
+/// The source excerpt of a [`Loc`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Excerpt {
+    Text(String),
+    /// Still to be printed from this token (see [`DecErr::resolve`]).
+    Pending(TokId),
+}
+
+/// Go formats an error's source excerpt only when `Error()` is called, and the decoder
+/// keeps just the first of the errors it meets (one per element of a slice, for example).
+/// Printing every excerpt eagerly costs a pass over the error's lines each time, which is
+/// quadratic on a long line, so the excerpt is printed by [`DecErr::resolve`] when the
+/// error leaves [`unmarshal`].
 fn loc(a: &Arena, t: Option<TokId>) -> Option<Loc> {
     t.map(|t| {
         let p = a.get(t).pos;
         Loc {
             line: p.line,
             column: p.column,
-            source: print_error_token(a, t),
+            source: Excerpt::Pending(t),
         }
     })
 }
@@ -81,7 +94,13 @@ pub enum DecErr {
 fn format_error(msg: &str, at: &Option<Loc>) -> String {
     match at {
         None => msg.to_string(),
-        Some(l) => format!("[{}:{}] {msg}\n{}", l.line, l.column, l.source),
+        Some(l) => {
+            let src = match &l.source {
+                Excerpt::Text(s) => s.as_str(),
+                Excerpt::Pending(_) => "",
+            };
+            format!("[{}:{}] {msg}\n{src}", l.line, l.column)
+        }
     }
 }
 
@@ -119,6 +138,24 @@ impl DecErr {
             DecErr::Plain(m) => m.clone(),
             DecErr::Unsupported(m) => m.clone(),
         }
+    }
+
+    /// Prints the pending source excerpt (see [`loc`]) with the arena the error came from.
+    fn resolve(mut self, a: &Arena) -> Self {
+        let at = match &mut self {
+            DecErr::Syntax { at, .. }
+            | DecErr::Type { at, .. }
+            | DecErr::Overflow { at, .. }
+            | DecErr::Duplicate { at, .. }
+            | DecErr::UnexpectedNode { at, .. } => at,
+            DecErr::Plain(_) | DecErr::Unsupported(_) => return self,
+        };
+        if let Some(l) = at
+            && let Excerpt::Pending(t) = l.source
+        {
+            l.source = Excerpt::Text(print_error_token(a, t));
+        }
+        self
     }
 
     /// As the crate-wide [`Error`] (`Go(err.Error())` or `Unsupported`).
@@ -1570,7 +1607,9 @@ pub fn unmarshal(text: &str, ty: &Ty, dst: &mut Val) -> DResult<bool> {
     // dropped unless the body is a null node.
     let mut kept: Vec<&Node> = Vec::new();
     for body in docs.iter() {
-        let v = d.node_to_value(ctx, body.as_ref())?;
+        let v = d
+            .node_to_value(ctx, body.as_ref())
+            .map_err(|e| e.resolve(&arena))?;
         if let Some(b) = body
             && (v != Any::Nil || matches!(b, Node::Null(_)))
         {
@@ -1583,7 +1622,8 @@ pub fn unmarshal(text: &str, ty: &Ty, dst: &mut Val) -> DResult<bool> {
     };
     d.anchor_values.clear();
     d.depth = 0;
-    d.decode_value(ctx, dst, ty, body)?;
+    d.decode_value(ctx, dst, ty, body)
+        .map_err(|e| e.resolve(&arena))?;
     Ok(false)
 }
 

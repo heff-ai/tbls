@@ -32,6 +32,9 @@ fn client_for(kind: ClientKind) -> &'static gohttp::http::Client {
         }),
         // http.DefaultClient.
         ClientKind::Default => DEFAULT.get_or_init(gohttp::http::Client::default),
+        // azureTenantIdFetchClient: &http.Client{CheckRedirect: ErrUseLastResponse}
+        // (http.DefaultTransport); redirects are handled in gohttp_round_trip.
+        ClientKind::SdkNoRedirect => DEFAULT.get_or_init(gohttp::http::Client::default),
         // databricks-sdk-go defaultTransport: TLS handshake 30s.
         ClientKind::Sdk => SDK.get_or_init(|| gohttp::http::Client {
             transport: gohttp::http::Transport {
@@ -71,9 +74,17 @@ pub fn gohttp_round_trip(req: &HttpRequest) -> Result<HttpResponse, TransportErr
     for (k, v) in &req.headers {
         r.header.add(k, v);
     }
-    let mut resp = client_for(req.client)
-        .do_request(r)
-        .map_err(|e| from_gohttp(e, req))?;
+    let client = client_for(req.client);
+    let mut resp = if req.client == ClientKind::SdkNoRedirect {
+        // CheckRedirect returning http.ErrUseLastResponse: the first response is returned
+        // as is; a failed round trip is still a *url.Error.
+        client.transport.round_trip(&r).map_err(|e| match e {
+            gohttp::Error::Go(cause) => TransportError::Go(cause),
+            gohttp::Error::Unsupported(m) => TransportError::Unsupported(m),
+        })?
+    } else {
+        client.do_request(r).map_err(|e| from_gohttp(e, req))?
+    };
     let body = resp.body.read_all().map_err(|e| {
         TransportError::Unsupported(format!(
             "an error reading a response body (Go's caller-specific text is not reproduced): {e}"
@@ -133,6 +144,10 @@ pub fn serialize_request(req: &HttpRequest, add_gzip: bool) -> Option<Vec<u8>> {
         } else {
             out.extend_from_slice(format!("Content-Length: {}\r\n", b.len()).as_bytes());
         }
+    }
+    // Go's transferWriter: a body-less POST/PUT/PATCH says `Content-Length: 0`.
+    if req.body.is_none() && matches!(req.method.as_str(), "POST" | "PUT" | "PATCH") {
+        out.extend_from_slice(b"Content-Length: 0\r\n");
     }
     let mut keys: Vec<&(String, String)> = req
         .headers

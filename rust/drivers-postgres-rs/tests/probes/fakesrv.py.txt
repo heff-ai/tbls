@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Misbehaving PostgreSQL-ish servers on 127.0.0.1:45511-45526 for the connection-error probes."""
+import socket, struct, threading, time
+
+def msg(t, body=b""):
+    return t + struct.pack("!i", len(body) + 4) + body
+
+def auth(code, extra=b""):
+    return msg(b"R", struct.pack("!i", code) + extra)
+
+def read_startup(c):
+    """Reads the startup packet (answering an SSLRequest with N first)."""
+    while True:
+        hdr = c.recv(4, socket.MSG_WAITALL)
+        if len(hdr) < 4:
+            return None
+        n = struct.unpack("!i", hdr)[0]
+        body = c.recv(n - 4, socket.MSG_WAITALL)
+        if struct.unpack("!i", body[:4])[0] == 80877103:
+            c.sendall(b"N")
+            continue
+        return body
+
+def ready():
+    return msg(b"Z", b"I")
+
+BEHAVIOURS = {
+    45511: "close",          # read the first packet, then close
+    45512: "garbage",        # HTTP-ish bytes
+    45513: "fork",           # plain-text 'E' (could not fork)
+    45514: "silent",         # never answers
+    45515: "sspi",           # auth code 9
+    45516: "auth6",          # auth code 6
+    45517: "gss",            # auth code 7
+    45518: "unknownmsg",     # an unexpected message during startup
+    45519: "fatal",          # FATAL ErrorResponse during startup
+    45520: "midclose",       # half a message header then close
+    45521: "crypt",          # auth code 4
+    45522: "sasl-bad",       # SASL with a broken server-first message
+    45523: "negotiate",      # NegotiateProtocolVersion 3.0
+    45526: "keylong",        # BackendKeyData with a 300-byte key
+    45525: "ctrlmsg",        # message type 0x01
+    45527: "s-silent",       # answers the SSLRequest with S, then never speaks TLS
+    45528: "s-close",        # answers the SSLRequest with S, then closes
+}
+
+def serve(port, kind):
+    if isinstance(port, str):
+        s = socket.socket(socket.AF_UNIX)
+        s.bind(port)
+    else:
+        s = socket.socket()
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("127.0.0.1", port))
+    s.listen(16)
+    while True:
+        c, _ = s.accept()
+        threading.Thread(target=handle, args=(c, kind), daemon=True).start()
+
+def handle(c, kind):
+    try:
+        if kind == "close":
+            # Read what the client sent first: closing with unread data would send a RST.
+            c.recv(4096); time.sleep(0.2); c.close(); return
+        if kind in ("s-silent", "s-close"):
+            c.recv(8, socket.MSG_WAITALL); c.sendall(b"S")
+            if kind == "s-silent":
+                time.sleep(30)
+            else:
+                c.recv(4096); time.sleep(0.2)
+            c.close(); return
+        if kind == "silent":
+            time.sleep(30); c.close(); return
+        if kind == "midclose":
+            c.recv(4096); c.sendall(b"R\x00"); c.close(); return
+        if kind == "garbage":
+            c.recv(4096); c.sendall(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n"); c.close(); return
+        if kind == "fork":
+            c.recv(4096); c.sendall(b"Ecould not fork new process for connection: Cannot allocate memory\n\x00"); c.close(); return
+        if read_startup(c) is None:
+            c.close(); return
+        if kind == "sspi":
+            c.sendall(auth(9))
+        elif kind == "auth6":
+            c.sendall(auth(6))
+        elif kind == "crypt":
+            c.sendall(auth(4))
+        elif kind == "gss":
+            c.sendall(auth(7))
+        elif kind == "unknownmsg":
+            c.sendall(auth(0) + msg(b"D", b"\x00\x00"))
+        elif kind == "ctrlmsg":
+            c.sendall(auth(0) + msg(b"\x01", b""))
+        elif kind == "fatal":
+            c.sendall(msg(b"E", b"SFATAL\x00VFATAL\x00C53300\x00Msorry, too many clients already\x00\x00"))
+        elif kind == "sasl-bad":
+            c.sendall(auth(10, b"SCRAM-SHA-256\x00\x00"))
+            c.recv(4096)
+            c.sendall(auth(11, b"r=zzz,s=QUJD,i=4096"))
+        elif kind == "negotiate":
+            c.sendall(msg(b"v", struct.pack("!ii", 0, 0)) + auth(0) + msg(b"K", struct.pack("!ii", 1, 2)) + ready())
+            c.recv(4096)
+        elif kind == "keylong":
+            c.sendall(auth(0) + msg(b"K", struct.pack("!i", 1) + b"k" * 300) + ready())
+        time.sleep(1)
+        c.close()
+    except OSError:
+        pass
+
+# An abstract UNIX socket (lib/pq host=@w7pgabs): read the startup packet, then close.
+BEHAVIOURS["\0w7pgabs/.s.PGSQL.5432"] = "close"
+for p, k in BEHAVIOURS.items():
+    threading.Thread(target=serve, args=(p, k), daemon=True).start()
+while True:
+    time.sleep(3600)

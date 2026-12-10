@@ -35,6 +35,7 @@ version = "0.1.0"
 dependencies = [
  "config-rs",
  "datasource-rs",
+ "goslog",
  "gosys",
  "nix",
  "schema-rs",
@@ -57,13 +58,30 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "goexec",
  "gosys",
  "schema-rs",
 ]
 
 [[package]]
+name = "goexec"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+ "libc",
+ "nix",
+]
+
+[[package]]
 name = "gojson"
 version = "0.1.0"
+
+[[package]]
+name = "goslog"
+version = "0.1.0"
+dependencies = [
+ "gojson",
+]
 
 [[package]]
 name = "gosys"

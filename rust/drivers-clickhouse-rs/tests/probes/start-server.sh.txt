@@ -1,0 +1,61 @@
+#!/bin/sh
+# Throwaway ClickHouse servers for the differential cases (never the compose one):
+#   w7-ch   clickhouse-server:24.4  native 19000, http 18123, native TLS 19440, https 18443
+#   w7-ch25 clickhouse-server:25.8  native 29000, http 28124, native TLS 29440, https 28443
+# Both with a test CA (pki/), and a user w7 / password 'p@ss:w/rd'. The 24.4 one also gets
+# tbls' testdata/ddl/clickhouse/clickhouse.sql as testdb; types24.sql.txt / types25.sql.txt
+# create w7db (one statement per line, run through the HTTP port).
+set -e
+W=${W7:-/tmp/claude-0/s/471792556918/scratchpad/w7-ch}
+mkdir -p $W/pki $W/conf/config.d $W/conf/users.d
+cd $W/pki
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 30 -subj "/CN=w7 test CA"
+openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr -subj "/CN=localhost"
+printf "subjectAltName=DNS:localhost,IP:127.0.0.1\n" > ext.cnf
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out server.crt -days 30 -extfile ext.cnf
+chmod 644 server.key
+cd $W
+cat > conf/config.d/ssl.xml <<'X'
+<clickhouse>
+  <https_port>8443</https_port>
+  <tcp_port_secure>9440</tcp_port_secure>
+  <openSSL>
+    <server>
+      <certificateFile>/etc/clickhouse-server/certs/server.crt</certificateFile>
+      <privateKeyFile>/etc/clickhouse-server/certs/server.key</privateKeyFile>
+      <verificationMode>none</verificationMode>
+      <loadDefaultCAFile>false</loadDefaultCAFile>
+      <cacheSessions>true</cacheSessions>
+      <disableProtocols>sslv2,sslv3</disableProtocols>
+      <preferServerCiphers>true</preferServerCiphers>
+    </server>
+  </openSSL>
+</clickhouse>
+X
+cat > conf/users.d/w7.xml <<'X'
+<clickhouse>
+  <users>
+    <w7>
+      <password>p@ss:w/rd</password>
+      <networks><ip>::/0</ip></networks>
+      <profile>default</profile>
+      <quota>default</quota>
+      <access_management>1</access_management>
+    </w7>
+  </users>
+</clickhouse>
+X
+run() { # name image native http tls https
+  docker run -d --name $1 -p $3:9000 -p $4:8123 -p $5:9440 -p $6:8443 \
+    -v $W/conf/config.d/ssl.xml:/etc/clickhouse-server/config.d/ssl.xml:ro \
+    -v $W/conf/users.d/w7.xml:/etc/clickhouse-server/users.d/w7.xml:ro \
+    -v $W/pki:/etc/clickhouse-server/certs:ro $2
+}
+run w7-ch clickhouse/clickhouse-server:24.4 19000 18123 19440 18443
+run w7-ch25 clickhouse/clickhouse-server:25.8 29000 28124 29440 28443
+sleep 15
+docker exec w7-ch clickhouse-client -q "CREATE DATABASE IF NOT EXISTS testdb"
+docker exec -i w7-ch clickhouse-client --database testdb --multiquery < /home/user/tbls/testdata/ddl/clickhouse/clickhouse.sql
+S="allow_experimental_variant_type=1&allow_experimental_dynamic_type=1&allow_experimental_json_type=1&allow_experimental_object_type=1&enable_time_time64_type=1&allow_suspicious_low_cardinality_types=1"
+while IFS= read -r q; do curl -s "http://127.0.0.1:18123/?$S" --data-binary "$q"; done < types24.sql.txt
+while IFS= read -r q; do curl -s "http://w7:p%40ss%3Aw%2Frd@127.0.0.1:28124/?$S" --data-binary "$q"; done < types25.sql.txt

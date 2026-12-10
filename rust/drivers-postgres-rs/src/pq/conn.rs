@@ -1,26 +1,30 @@
-//! lib/pq `conn.go`, `ssl.go`, `error.go` and `rows.go` for one connection: dial, SSL
-//! negotiation and TLS (Go's `crypto/tls` and `crypto/x509` from `gohttp`), startup and authentication, `Ping`, and queries with the
-//! simple protocol (no arguments) or the extended protocol (`$n` arguments), all results in
+//! lib/pq `conn.go`, `ssl.go`, `error.go` and `rows.go` for one connection: dial (several
+//! hosts, `hostaddr`, `connect_timeout`), SSL negotiation (`postgres` or `direct`) and TLS
+//! (Go's `crypto/tls` and `crypto/x509` from `gohttp`), startup and authentication,
+//! `target_session_attrs`, `Ping`, and queries with the simple protocol (no arguments) or the
+//! extended protocol (`$n` arguments, or lib/pq's binary-parameters mode), all results in
 //! text format, exactly as lib/pq sends and reads them.
 
 use std::io::{BufReader, Read, Write};
-use std::net::TcpStream;
+use std::net::{SocketAddr, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use postgres_protocol::authentication::md5_hash;
-use postgres_protocol::authentication::sasl::{ChannelBinding, ScramSha256};
 use schema_rs::{Error, Result};
 
 use gohttp::tls;
 
-use crate::pq::config::{Config, Env, new_config};
+use crate::pq::config::{Config, Env, new_config, pq_home};
+use crate::pq::scram;
 use crate::pq::ssl::{from_http, tls_upgrade};
-use crate::pq::{go, unsupported};
+use crate::pq::{go, quote, unsupported};
 
 /// lib/pq `ErrSSLNotSupported`.
 const ERR_SSL_NOT_SUPPORTED: &str = "pq: SSL is not enabled on the server";
+
+/// lib/pq `proto.MaxErrlen`.
+const MAX_ERRLEN: usize = 30_000;
 
 /// Type OIDs lib/pq reads in binary format from prepared statements (`decideColumnFormats`).
 const BINARY_RESULT_OIDS: &[u32] = &[17, 20, 23, 21, 2950];
@@ -115,10 +119,78 @@ fn io_err(e: std::io::Error) -> Error {
     unsupported(format!("postgres connection I/O: {e}"))
 }
 
+/// A TCP stream with Go's connection deadline (`SetDeadline`, set while connecting when
+/// `connect_timeout` is given): every read and write gets the time left.
+#[derive(Debug)]
+pub(crate) struct DeadlineTcp {
+    stream: TcpStream,
+    addrs: Option<(SocketAddr, SocketAddr)>,
+    deadline: Option<Instant>,
+}
+
+impl DeadlineTcp {
+    fn new(stream: TcpStream) -> DeadlineTcp {
+        let addrs = match (stream.local_addr(), stream.peer_addr()) {
+            (Ok(l), Ok(r)) => Some((l, r)),
+            _ => None,
+        };
+        DeadlineTcp {
+            stream,
+            addrs,
+            deadline: None,
+        }
+    }
+
+    /// Sets the socket timeouts to what is left before the deadline; `Err` when it passed.
+    fn arm(&self) -> std::io::Result<()> {
+        let Some(d) = self.deadline else {
+            return Ok(());
+        };
+        let left = d.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::Error::from(std::io::ErrorKind::TimedOut));
+        }
+        self.stream.set_read_timeout(Some(left))?;
+        self.stream.set_write_timeout(Some(left))
+    }
+
+    fn set_deadline(&mut self, d: Option<Instant>) -> std::io::Result<()> {
+        self.deadline = d;
+        if d.is_none() {
+            self.stream.set_read_timeout(None)?;
+            self.stream.set_write_timeout(None)?;
+        }
+        Ok(())
+    }
+}
+
+impl Read for DeadlineTcp {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.arm()?;
+        self.stream.read(buf)
+    }
+}
+
+impl Write for DeadlineTcp {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.arm()?;
+        self.stream.write(buf)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.stream.flush()
+    }
+}
+
+impl tls::Socket for DeadlineTcp {
+    fn addrs(&self) -> Option<(SocketAddr, SocketAddr)> {
+        self.addrs
+    }
+}
+
 enum Stream {
-    Tcp(TcpStream),
+    Tcp(DeadlineTcp),
     Unix(UnixStream),
-    Tls(Box<tls::Conn<tls::TcpConn>>),
+    Tls(Box<tls::Conn<DeadlineTcp>>),
     /// Only while the TCP stream moves under TLS.
     Closed,
 }
@@ -139,23 +211,31 @@ fn closed() -> std::io::Error {
 }
 
 impl Stream {
-    fn set_timeouts(&self, t: Option<Duration>) -> std::io::Result<()> {
+    fn set_deadline(&mut self, d: Option<Instant>) -> std::io::Result<()> {
         match self {
-            Stream::Tcp(s) => {
-                s.set_read_timeout(t)?;
-                s.set_write_timeout(t)
-            }
+            Stream::Tcp(s) => s.set_deadline(d),
+            Stream::Tls(s) => s.get_mut().set_deadline(d),
             Stream::Unix(s) => {
-                s.set_read_timeout(t)?;
-                s.set_write_timeout(t)
-            }
-            Stream::Tls(s) => {
-                let tcp = s.get_ref().get_ref();
-                tcp.set_read_timeout(t)?;
-                tcp.set_write_timeout(t)
+                let left = d.map(|d| {
+                    d.saturating_duration_since(Instant::now())
+                        .max(Duration::from_nanos(1))
+                });
+                s.set_read_timeout(left)?;
+                s.set_write_timeout(left)
             }
             Stream::Closed => Err(closed()),
         }
+    }
+
+    /// Go's `net.OpError` prefix of a plain TCP stream (`read tcp L->R`).
+    fn op_prefix(&self, op: &str) -> Option<String> {
+        let Stream::Tcp(s) = self else { return None };
+        let (l, r) = s.addrs?;
+        Some(format!(
+            "{op} tcp {}->{}",
+            gonet::ip::sockaddr_string(&l),
+            gonet::ip::sockaddr_string(&r)
+        ))
     }
 }
 
@@ -189,28 +269,67 @@ impl Write for Stream {
     }
 }
 
-/// A result column (lib/pq `fieldDesc` + name).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Column {
-    pub name: String,
-    pub oid: u32,
+/// lib/pq `proto.ResponseCode.String()`.
+fn response_code(t: u8) -> String {
+    let name = match t {
+        b'1' => "ParseComplete",
+        b'2' => "BindComplete",
+        b'3' => "CloseComplete",
+        b'A' => "NotificationResponse",
+        b'C' => "CommandComplete",
+        b'D' => "DataRow",
+        b'E' => "ErrorResponse",
+        b'G' => "CopyInResponse",
+        b'H' => "CopyOutResponse",
+        b'I' => "EmptyQueryResponse",
+        b'K' => "BackendKeyData",
+        b'N' => "NoticeResponse",
+        b'R' => "AuthRequest",
+        b'S' => "ParamStatus",
+        b'T' => "RowDescription",
+        b'V' => "FunctionCallResponse",
+        b'W' => "CopyBothResponse",
+        b'Z' => "ReadyForQuery",
+        b'n' => "NoData",
+        b's' => "PortalSuspended",
+        b't' => "ParamDescription",
+        b'v' => "NegotiateProtocolVersion",
+        b'c' => "CopyDone",
+        b'd' => "CopyData",
+        _ => "<unknown>",
+    };
+    let c = if t <= 0x1f || t == 0x7f {
+        format!("0x{t:02x}")
+    } else {
+        // Go `string(r)` of a byte: the rune U+00XX.
+        char::from(t).to_string()
+    };
+    format!("({c}) {name}")
 }
 
-/// The rows of one query as Go's `rows.Next()` loop sees them.
-#[derive(Debug, Clone, Default)]
-pub struct Rows {
-    pub columns: Vec<Column>,
-    /// Text-format values; `None` is SQL NULL.
-    pub rows: Vec<Vec<Option<Vec<u8>>>>,
-    /// The error that ended `rows.Next()` early (Go's `rows.Err()`): a server error after
-    /// the first row. tbls' driver never checks it, so the rows read so far are all it sees.
-    pub err: Option<Error>,
+/// `%q` of a `proto.ResponseCode` (it has a `String` method).
+fn q_response_code(t: u8) -> Result<String> {
+    quote(&response_code(t))
 }
 
-/// One backend message.
-struct Msg {
-    t: u8,
-    body: Vec<u8>,
+/// lib/pq `proto.AuthCode.String()`.
+fn auth_code(code: i32) -> String {
+    let name = match code {
+        0 => "ok",
+        1 => "krb4",
+        2 => "krb5",
+        3 => "password",
+        4 => "crypt",
+        5 => "md5",
+        7 => "GDD",
+        8 => "GSSCont",
+        9 => "SSPI",
+        10 => "SASL",
+        11 => "SASLCont",
+        12 => "SASLFin",
+        _ => "<unknown>",
+    };
+    format!("{name} ({code})")
 }
 
 /// A lib/pq connection.
@@ -220,9 +339,18 @@ pub struct Conn {
     /// A TLS handshake error Go only sees when `startup` first writes (lib/pq's upgrade
     /// returns `tls.Client` without a handshake unless it verifies the CA itself).
     deferred: Option<Error>,
-    /// I/O errors of the TLS stream carry Go texts (`remote error: tls: ...`) while
-    /// `startup` runs.
-    tls_texts: bool,
+    /// While connecting (`ssl` and `startup`), Go's I/O error texts are reproduced for a
+    /// plain TCP stream; afterwards lib/pq's `errRecover` and database/sql's retries take
+    /// over, which this port declines.
+    connecting: bool,
+    /// `in_hot_standby` and `default_transaction_read_only` from ParameterStatus.
+    in_hot_standby: Option<bool>,
+    default_transaction_read_only: Option<bool>,
+    /// The `.pgpass` warnings the last `Connector.open` printed, in order (database/sql
+    /// opening another pooled connection prints them again).
+    warnings: Vec<String>,
+    /// lib/pq `binary_parameters`.
+    binary_parameters: bool,
 }
 
 /// Go `net.OpError` text for a failed connect (`syscall.Errno` text, from gonet).
@@ -230,29 +358,53 @@ fn errno_text(e: &std::io::Error) -> Option<String> {
     e.raw_os_error().map(gonet::errno::errno_text)
 }
 
-fn home(env: &Env) -> Result<String> {
-    let h = env
-        .vars
-        .iter()
-        .rev()
-        .find(|(k, _)| k == "HOME")
-        .map(|(_, v)| v.clone())
-        .unwrap_or_default();
-    if h.is_empty() {
-        return Err(unsupported(
-            "home directory from os/user.Current is not ported",
-        ));
+/// Where the `.pgpass` warnings go: stderr, like lib/pq's `pqutil.WarnFD`, unless a caller
+/// asked to collect them ([`defer_warnings`]).
+static WARNINGS: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new(None);
+
+/// Collect lib/pq's stderr warnings instead of printing them, so that a caller that may still
+/// decline (and run the Go original, which prints them itself) can print them only when it
+/// answers; [`take_warnings`] returns them.
+pub fn defer_warnings() {
+    if let Ok(mut w) = WARNINGS.lock() {
+        w.get_or_insert_with(Vec::new);
     }
-    Ok(h)
 }
 
-/// lib/pq `pqutil.Pgpass` + `pgpass.PasswordFromPgpass`.
-fn password_from_pgpass(cfg: &Config, env: &Env) -> Result<String> {
+/// The warnings collected since [`defer_warnings`] (each ends with a newline).
+pub fn take_warnings() -> Vec<String> {
+    WARNINGS
+        .lock()
+        .ok()
+        .and_then(|mut w| w.as_mut().map(std::mem::take))
+        .unwrap_or_default()
+}
+
+fn warn(msg: &str) {
+    if let Ok(mut w) = WARNINGS.lock()
+        && let Some(v) = w.as_mut()
+    {
+        v.push(msg.to_string());
+        return;
+    }
+    goslog::prelude::flush();
+    let mut e = std::io::stderr().lock();
+    let _ = e.write_all(msg.as_bytes());
+    let _ = e.flush();
+}
+
+/// lib/pq `pqutil.Pgpass` + `pgpass.PasswordFromPgpass`; a permission warning is printed
+/// (and recorded in `warnings`).
+fn password_from_pgpass(cfg: &Config, env: &Env, warnings: &mut Vec<String>) -> Result<String> {
     if !cfg.password.is_empty() {
         return Ok(cfg.password.clone());
     }
     let passfile = if cfg.passfile.is_empty() {
-        datasource_rs::gopath::join(&[&home(env)?, ".pgpass"])
+        let home = pq_home(env, false)?;
+        if home.is_empty() {
+            return Ok(String::new());
+        }
+        datasource_rs::gopath::join(&[&home, ".pgpass"])
     } else {
         cfg.passfile.clone()
     };
@@ -261,9 +413,13 @@ fn password_from_pgpass(cfg: &Config, env: &Env) -> Result<String> {
     };
     // Go checks `Perm() & 0x77` (sic: hex) and warns on stderr.
     if meta.permissions().mode() & 0x77 != 0 {
-        return Err(unsupported(
-            "lib/pq prints a .pgpass permission warning (not ported)",
-        ));
+        let w = format!(
+            "WARNING: password file {} has group or world access; permissions should be u=rw (0600) or less\n",
+            quote(&passfile)?
+        );
+        warn(&w);
+        warnings.push(w);
+        return Ok(String::new());
     }
     let Ok(data) = std::fs::read(&passfile) else {
         return Ok(String::new());
@@ -271,9 +427,15 @@ fn password_from_pgpass(cfg: &Config, env: &Env) -> Result<String> {
     let host = cfg.host.as_str();
     let port = cfg.port.to_string();
     let socket = host.is_empty() || host.starts_with('/') || host.starts_with('@');
-    for raw in data.split(|&b| b == b'\n') {
+    let mut rest: &[u8] = &data;
+    while !rest.is_empty() {
+        let (raw, next) = match rest.iter().position(|&b| b == b'\n') {
+            Some(i) => (&rest[..i], &rest[i + 1..]),
+            None => (rest, &rest[rest.len()..]),
+        };
+        rest = next;
         let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
-        if raw.len() > 64 * 1024 {
+        if raw.len() >= 64 * 1024 - 1 {
             return Err(unsupported(
                 ".pgpass line longer than bufio.Scanner's limit",
             ));
@@ -318,15 +480,38 @@ fn split_fields(s: &str) -> Vec<String> {
     fs
 }
 
+/// The `connect_timeout` as a `Duration` (none when zero or negative).
+fn connect_timeout(cfg: &Config) -> Option<Duration> {
+    (cfg.connect_timeout_ns > 0)
+        .then(|| Duration::from_nanos(u64::try_from(cfg.connect_timeout_ns).unwrap_or(0)))
+}
+
+#[cfg(target_os = "linux")]
+fn connect_abstract(name: &str) -> std::io::Result<UnixStream> {
+    use std::os::linux::net::SocketAddrExt;
+    let addr = std::os::unix::net::SocketAddr::from_abstract_name(name.as_bytes())?;
+    UnixStream::connect_addr(&addr)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn connect_abstract(_name: &str) -> std::io::Result<UnixStream> {
+    Err(std::io::Error::from_raw_os_error(22))
+}
+
+/// lib/pq `dial`: the stream (the deadline is set by the caller).
 fn dial(cfg: &Config) -> Result<Stream> {
-    let timeout = (cfg.connect_timeout_secs > 0)
-        .then(|| Duration::from_secs(u64::try_from(cfg.connect_timeout_secs).unwrap_or(0)));
+    let timeout = connect_timeout(cfg);
     let (network, address) = cfg.network();
     if network == "unix" {
-        if cfg.abstract_socket() {
-            return Err(unsupported("abstract UNIX sockets are not ported"));
-        }
-        return match UnixStream::connect(&address) {
+        let r = if let Some(name) = address.strip_prefix('@') {
+            if !cfg!(target_os = "linux") {
+                return Err(unsupported("abstract UNIX sockets outside Linux"));
+            }
+            connect_abstract(name)
+        } else {
+            UnixStream::connect(&address)
+        };
+        return match r {
             Ok(s) => Ok(Stream::Unix(s)),
             Err(e) => match errno_text(&e) {
                 Some(t) => Err(go(format!("dial unix {address}: connect: {t}"))),
@@ -334,13 +519,40 @@ fn dial(cfg: &Config) -> Result<Stream> {
             },
         };
     }
+    if cfg.hostaddr.as_ref().is_some_and(|a| !a.zone().is_empty()) {
+        return Err(unsupported("hostaddr with an IPv6 zone"));
+    }
     // `net.Dialer{}.DialContext` (with the `connect_timeout` context): Go's resolver,
     // address order and `net.OpError` texts, from gonet.
     match gonet::dial_tcp(&address, timeout) {
-        Ok(s) => Ok(Stream::Tcp(s)),
+        Ok(s) => Ok(Stream::Tcp(DeadlineTcp::new(s))),
         Err(gonet::Error::Go(t)) => Err(go(t)),
         Err(gonet::Error::Unsupported(t)) => Err(unsupported(t)),
     }
+}
+
+/// A result column (lib/pq `fieldDesc` + name).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Column {
+    pub name: String,
+    pub oid: u32,
+}
+
+/// The rows of one query as Go's `rows.Next()` loop sees them.
+#[derive(Debug, Clone, Default)]
+pub struct Rows {
+    pub columns: Vec<Column>,
+    /// Text-format values; `None` is SQL NULL.
+    pub rows: Vec<Vec<Option<Vec<u8>>>>,
+    /// The error that ended `rows.Next()` early (Go's `rows.Err()`): a server error after
+    /// the first row. tbls' driver never checks it, so the rows read so far are all it sees.
+    pub err: Option<Error>,
+}
+
+/// One backend message.
+struct Msg {
+    t: u8,
+    body: Vec<u8>,
 }
 
 fn put_cstr(b: &mut Vec<u8>, s: &str) -> Result<()> {
@@ -428,6 +640,11 @@ fn data_row(body: &[u8]) -> Result<Vec<Option<Vec<u8>>>> {
     Ok(row)
 }
 
+/// One failed attempt of `Connector.open`: Go's error, or a decline.
+enum Attempt {
+    Failed(String),
+}
+
 impl Conn {
     /// `sql.Open("postgres", dsn)` + `db.Ping()` with lib/pq: parse the DSN, connect
     /// (`Connector.open`), then `Ping` (`simpleQuery(";")`).
@@ -448,26 +665,99 @@ impl Conn {
         Ok(conn)
     }
 
-    /// lib/pq `Connector.open` for a single host.
+    /// What database/sql opening another pooled connection prints: lib/pq's `.pgpass`
+    /// warnings again (the port reads everything on one connection; Go opens a second one
+    /// for queries made while a result set is still open).
+    pub fn reprint_open_warnings(&self) {
+        for w in &self.warnings {
+            warn(w);
+        }
+    }
+
+    /// lib/pq `Connector.open`: every host in turn, with `sslmode` prefer/allow retries and
+    /// `target_session_attrs`.
     fn connect(cfg: &Config, env: &Env) -> Result<Conn> {
+        if cfg.load_balance_hosts == "random" && !cfg.multi.is_empty() {
+            return Err(unsupported(
+                "load_balance_hosts=random (Go shuffles the hosts at random)",
+            ));
+        }
+        let mut tsa = cfg.target_session_attrs.clone();
+        let mut warnings = Vec::new();
+        loop {
+            // (host, port, error) of each failed attempt.
+            let mut errs: Vec<(String, u16, String)> = Vec::new();
+            for host in cfg.hosts() {
+                match Self::connect_host(&host, env, &tsa, &mut warnings)? {
+                    Ok(mut conn) => {
+                        conn.warnings = warnings;
+                        return Ok(conn);
+                    }
+                    Err(Attempt::Failed(e)) => {
+                        errs.push((host.host.clone(), host.port, e));
+                    }
+                }
+            }
+            // prefer-standby is treated as standby in checkTSA; no host was a standby:
+            // try again in any mode.
+            if cfg.target_session_attrs == "prefer-standby" && tsa != "any" {
+                tsa = "any".into();
+                continue;
+            }
+            if cfg.multi.is_empty() {
+                // errors.Unwrap(errs[0]): the error without "connecting to ...".
+                let e = errs.into_iter().next().map(|(_, _, e)| e);
+                return Err(go(e.unwrap_or_default()));
+            }
+            let lines: Vec<String> = errs
+                .iter()
+                .map(|(h, p, e)| format!("connecting to {h}:{p}: {e}"))
+                .collect();
+            return Err(go(format!(
+                "pq: could not connect to any of the hosts:\n{}",
+                lines.join("\n")
+            )));
+        }
+    }
+
+    /// One host of `Connector.open` (`restartHost` included).
+    fn connect_host(
+        cfg: &Config,
+        env: &Env,
+        tsa: &str,
+        warnings: &mut Vec<String>,
+    ) -> Result<std::result::Result<Conn, Attempt>> {
         let mut mode = cfg.ssl_mode.clone();
         loop {
             let mut cfg = cfg.clone();
-            cfg.password = password_from_pgpass(&cfg, env)?;
-            let stream = dial(&cfg)?;
-            let timeout = (cfg.connect_timeout_secs > 0)
-                .then(|| Duration::from_secs(u64::try_from(cfg.connect_timeout_secs).unwrap_or(0)));
-            stream.set_timeouts(timeout).map_err(io_err)?;
+            cfg.password = password_from_pgpass(&cfg, env, warnings)?;
+            let timeout = connect_timeout(&cfg);
+            // Go takes the deadline before dialing.
+            let deadline = timeout.map(|t| Instant::now() + t);
+            let mut stream = match dial(&cfg) {
+                Ok(s) => s,
+                Err(Error::Go(e)) => return Ok(Err(Attempt::Failed(e))),
+                Err(e) => return Err(e),
+            };
+            if deadline.is_some() {
+                stream.set_deadline(deadline).map_err(io_err)?;
+            }
             let mut conn = Conn {
                 r: BufReader::new(stream),
                 deferred: None,
-                tls_texts: false,
+                connecting: true,
+                in_hot_standby: None,
+                default_transaction_read_only: None,
+                warnings: Vec::new(),
+                binary_parameters: cfg.binary_parameters,
             };
             match conn.ssl(&cfg, &mode, env) {
                 Err(Error::Go(_)) if mode == "prefer" => {
+                    // lib/pq leaves this connection open; the server sees it go away.
                     mode = "disable".into();
                     continue;
                 }
+                Err(Error::Go(e)) => return Ok(Err(Attempt::Failed(e))),
                 Err(e) => return Err(e),
                 Ok(()) => {}
             }
@@ -476,37 +766,143 @@ impl Conn {
                     mode = "require".into();
                     continue;
                 }
+                Err(Error::Go(e)) => return Ok(Err(Attempt::Failed(e))),
                 Err(e) => return Err(e),
                 Ok(()) => {}
             }
-            conn.r.get_ref().set_timeouts(None).map_err(io_err)?;
-            conn.tls_texts = false;
-            return Ok(conn);
+            conn.connecting = false;
+            conn.r.get_mut().set_deadline(None).map_err(io_err)?;
+            match conn.check_tsa(tsa)? {
+                Ok(()) => return Ok(Ok(conn)),
+                Err(e) => return Ok(Err(Attempt::Failed(e))),
+            }
         }
     }
 
+    /// lib/pq `getBool`: the first value of a one-row result, `true` for a `bool` column
+    /// that is true or a text column that is `on`.
+    fn get_bool(&mut self, q: &str) -> Result<bool> {
+        let rows = self.simple_query(q).map_err(|e| match e {
+            Error::Go(t) => unsupported(format!("{q}: {t} (lib/pq's simpleQuery path)")),
+            e => e,
+        })?;
+        if rows.err.is_some() {
+            return Err(unsupported(format!("{q}: error after the first row")));
+        }
+        let Some(row) = rows.rows.first() else {
+            return Err(unsupported(format!(
+                "{q}: no rows (rows.Next returns io.EOF)"
+            )));
+        };
+        let (Some(col), Some(v)) = (rows.columns.first(), row.first()) else {
+            return Err(unsupported(format!("{q}: no column")));
+        };
+        let Some(v) = v else {
+            return Err(unsupported(format!("{q}: NULL (parseBool of <nil>)")));
+        };
+        match col.oid {
+            16 => Ok(v.as_slice() == b"t"),
+            25 | 1043 | 19 | 1042 => Ok(v.as_slice() == b"on"),
+            o => Err(unsupported(format!("{q}: a column of type oid {o}"))),
+        }
+    }
+
+    /// lib/pq `checkTSA`: `Ok(Err(text))` when this server does not qualify.
+    fn check_tsa(&mut self, tsa: &str) -> Result<std::result::Result<(), String>> {
+        let fail = |s: &str| Ok(Err(s.to_string()));
+        match tsa {
+            "" | "any" => Ok(Ok(())),
+            "read-write" | "read-only" => {
+                // getro, then (lib/pq asks twice when the server did not report it).
+                let mut readonly = match self.default_transaction_read_only {
+                    Some(b) => b,
+                    None => self.get_bool("show transaction_read_only")?,
+                };
+                if self.default_transaction_read_only.is_none() {
+                    readonly = self.get_bool("show transaction_read_only")?;
+                }
+                if tsa == "read-only" {
+                    return if readonly {
+                        Ok(Ok(()))
+                    } else {
+                        fail("session is not read-only")
+                    };
+                }
+                if readonly {
+                    return fail("session is read-only");
+                }
+                let hs = match self.in_hot_standby {
+                    Some(b) => b,
+                    None => self.get_bool("select pg_catalog.pg_is_in_recovery()")?,
+                };
+                if hs {
+                    return fail("server is in hot standby mode");
+                }
+                Ok(Ok(()))
+            }
+            "primary" | "standby" | "prefer-standby" => {
+                let hs = match self.in_hot_standby {
+                    Some(b) => b,
+                    None => self.get_bool("select pg_catalog.pg_is_in_recovery()")?,
+                };
+                if (tsa == "standby" || tsa == "prefer-standby") && !hs {
+                    return fail("server is not in hot standby mode");
+                }
+                if tsa == "primary" && hs {
+                    return fail("server is in hot standby mode");
+                }
+                Ok(Ok(()))
+            }
+            other => Err(unsupported(format!("target_session_attrs {other}"))),
+        }
+    }
+
+    /// lib/pq `processParameterStatus` (the parameters this port uses).
+    fn parameter_status(&mut self, body: &[u8]) -> Result<()> {
+        let mut at = 0;
+        let name = cstr(body, &mut at)?;
+        let value = cstr(body, &mut at)?;
+        let b = match std::str::from_utf8(&value) {
+            Ok(v) => crate::pq::strconv::parse_bool(v)?.ok(),
+            Err(_) => None,
+        };
+        match name.as_slice() {
+            b"in_hot_standby" if b.is_some() => self.in_hot_standby = b,
+            b"default_transaction_read_only" if b.is_some() => {
+                self.default_transaction_read_only = b;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// lib/pq `conn.ssl`: `ssl(cfg, mode)` builds the `tls.Config` (certificate files are
-    /// read and checked first), the SSLRequest is answered, then the stream moves under TLS.
+    /// read and checked first), the SSLRequest is answered (unless `sslnegotiation=direct`),
+    /// then the stream moves under TLS.
     fn ssl(&mut self, cfg: &Config, mode: &str, env: &Env) -> Result<()> {
         let Some(up) = tls_upgrade(cfg, mode, env)? else {
             return Ok(());
         };
-        let mut req = Vec::with_capacity(8);
-        req.extend_from_slice(&8i32.to_be_bytes());
-        req.extend_from_slice(&80_877_103i32.to_be_bytes());
-        self.send(&req)?;
-        let mut b = [0u8; 1];
-        self.r.read_exact(&mut b).map_err(io_err)?;
-        if b[0] != b'S' {
-            return Err(go(ERR_SSL_NOT_SUPPORTED));
-        }
-        if !self.r.buffer().is_empty() {
-            return Err(unsupported("bytes after the SSLRequest answer"));
+        if cfg.ssl_negotiation != "direct" {
+            let mut req = Vec::with_capacity(8);
+            req.extend_from_slice(&8i32.to_be_bytes());
+            req.extend_from_slice(&80_877_103i32.to_be_bytes());
+            self.send(&req)?;
+            let mut b = [0u8; 1];
+            if let Err(e) = self.r.read_exact(&mut b) {
+                return Err(self.read_error(e, 0));
+            }
+            if b[0] != b'S' {
+                return Err(go(ERR_SSL_NOT_SUPPORTED));
+            }
+            if !self.r.buffer().is_empty() {
+                return Err(unsupported("bytes after the SSLRequest answer"));
+            }
         }
         let Stream::Tcp(tcp) = std::mem::replace(self.r.get_mut(), Stream::Closed) else {
             return Err(unsupported("TLS over a non-TCP stream"));
         };
-        let conn = match tls::client(tls::TcpConn::new(tcp), &up.cfg) {
+        let conn = match tls::client(tcp, &up.cfg) {
             Ok(c) => c,
             // `tls.Client` does not handshake: Go sees this error when `startup` writes,
             // unless the upgrade verifies the CA itself (it handshakes first then).
@@ -535,40 +931,131 @@ impl Conn {
             gohttp::x509::verify(&leaf, &opts).map_err(from_http)?;
         }
         *self.r.get_mut() = Stream::Tls(Box::new(conn));
-        self.tls_texts = true;
         Ok(())
     }
 
-    /// An I/O error of this connection: Go's text for a TLS alert during `startup`.
-    fn io_error(&self, e: std::io::Error) -> Error {
-        if self.tls_texts
-            && let gohttp::Error::Go(t) = gohttp::tls::go_error_of(&e)
-            && t.starts_with("remote error: tls: ")
-        {
-            return go(t);
+    /// A read error while connecting. `got` is how many bytes of the current `io.ReadFull`
+    /// had arrived: Go returns `EOF` for none and `unexpected EOF` for some (an end of the
+    /// stream is `Ok(0)` from every stream, TLS at a record boundary included).
+    fn read_error(&self, e: std::io::Error, got: usize) -> Error {
+        if !self.connecting {
+            return io_err(e);
         }
-        io_err(e)
+        if e.kind() == std::io::ErrorKind::UnexpectedEof && e.get_ref().is_none() {
+            return go(if got == 0 { "EOF" } else { "unexpected EOF" });
+        }
+        self.op_error("read", e)
+    }
+
+    /// Go's `net.OpError` for a plain TCP stream while connecting.
+    fn op_error(&self, op: &str, e: std::io::Error) -> Error {
+        if let Stream::Tls(_) = self.r.get_ref() {
+            // gohttp's TLS stream carries Go's texts (alerts, `unexpected EOF`, timeouts).
+            return match gohttp::tls::go_error_of(&e) {
+                gohttp::Error::Go(t) if self.connecting => go(t),
+                _ => io_err(e),
+            };
+        }
+        let Some(prefix) = self.r.get_ref().op_prefix(op) else {
+            return io_err(e);
+        };
+        if matches!(
+            e.kind(),
+            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+        ) && e.raw_os_error().is_none_or(|n| n == 11)
+        {
+            return go(format!("{prefix}: i/o timeout"));
+        }
+        match e.raw_os_error() {
+            Some(n) if self.connecting => {
+                go(format!("{prefix}: {op}: {}", gonet::errno::errno_text(n)))
+            }
+            _ => io_err(e),
+        }
     }
 
     fn send(&mut self, b: &[u8]) -> Result<()> {
         let s = self.r.get_mut();
-        s.write_all(b).map_err(io_err)?;
-        s.flush().map_err(io_err)
+        let r = s.write_all(b).and_then(|()| s.flush());
+        match r {
+            Ok(()) => Ok(()),
+            // The deferred TLS handshake runs on the first write.
+            Err(e) if self.connecting => Err(self.op_error("write", e)),
+            Err(e) => Err(io_err(e)),
+        }
+    }
+
+    /// `io.ReadFull` of `buf`, with the number of bytes read for Go's EOF texts.
+    fn read_full(&mut self, buf: &mut [u8]) -> std::result::Result<(), (std::io::Error, usize)> {
+        let mut got = 0;
+        while got < buf.len() {
+            match self.r.read(&mut buf[got..]) {
+                Ok(0) => {
+                    return Err((std::io::Error::from(std::io::ErrorKind::UnexpectedEof), got));
+                }
+                Ok(n) => got += n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err((e, got)),
+            }
+        }
+        Ok(())
     }
 
     fn recv_message(&mut self) -> Result<Msg> {
         let mut hdr = [0u8; 5];
-        if let Err(e) = self.r.read_exact(&mut hdr) {
-            return Err(self.io_error(e));
+        if let Err((e, got)) = self.read_full(&mut hdr) {
+            return Err(self.read_error(e, got));
         }
-        let len = i32::from_be_bytes([hdr[1], hdr[2], hdr[3], hdr[4]]);
-        let len = usize::try_from(len)
-            .ok()
-            .and_then(|l| l.checked_sub(4))
-            .ok_or_else(|| unsupported("bad message length"))?;
-        let mut body = vec![0u8; len];
-        self.r.read_exact(&mut body).map_err(io_err)?;
-        Ok(Msg { t: hdr[0], body })
+        let t = hdr[0];
+        // Go: int(binary.BigEndian.Uint32(x[1:])) - 4 on a 64-bit int.
+        let n = i64::from(u32::from_be_bytes([hdr[1], hdr[2], hdr[3], hdr[4]])) - 4;
+        if t == b'E' && !(4..=MAX_ERRLEN as i64).contains(&n) {
+            // "Ecould not fork new process [..]": plain text up to a NUL.
+            let mut msg = Vec::new();
+            loop {
+                let mut b = [0u8; 1];
+                match self.r.read(&mut b) {
+                    Ok(0) => break,
+                    Ok(_) if b[0] == 0 => break,
+                    Ok(_) => msg.push(b[0]),
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(_) => break,
+                }
+            }
+            let mut text = hdr[1..].to_vec();
+            text.extend_from_slice(&msg);
+            let text = String::from_utf8(text)
+                .map_err(|_| unsupported("pq: server error text is not UTF-8"))?;
+            return Err(go(format!("pq: server error: {text}")));
+        }
+        let n = usize::try_from(n).map_err(|_| unsupported("negative message length"))?;
+        if n > 64 << 20 {
+            // Go allocates and reads it all; only the end of the stream is reproduced.
+            let mut left = n;
+            let mut sink = vec![0u8; 1 << 16];
+            let mut got = 0usize;
+            while left > 0 {
+                let k = left.min(sink.len());
+                match self.r.read(&mut sink[..k]) {
+                    Ok(0) => {
+                        let e = std::io::Error::from(std::io::ErrorKind::UnexpectedEof);
+                        return Err(self.read_error(e, got));
+                    }
+                    Ok(m) => {
+                        left -= m;
+                        got += m;
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(e) => return Err(self.read_error(e, got)),
+                }
+            }
+            return Err(unsupported("a message longer than 64 MiB arrived whole"));
+        }
+        let mut body = vec![0u8; n];
+        if let Err((e, got)) = self.read_full(&mut body) {
+            return Err(self.read_error(e, got));
+        }
+        Ok(Msg { t, body })
     }
 
     /// lib/pq `recv`: an ErrorResponse becomes the error, notices are skipped.
@@ -589,7 +1076,8 @@ impl Conn {
         loop {
             let m = self.recv_message()?;
             match m.t {
-                b'N' | b'A' | b'S' => {}
+                b'N' | b'A' => {}
+                b'S' => self.parameter_status(&m.body)?,
                 _ => return Ok(m),
             }
         }
@@ -601,7 +1089,7 @@ impl Conn {
             return Err(e);
         }
         let mut b = Vec::new();
-        b.extend_from_slice(&196_608i32.to_be_bytes());
+        b.extend_from_slice(&cfg.max_protocol().to_be_bytes());
         if !cfg.user.is_empty() {
             put_cstr(&mut b, "user")?;
             put_cstr(&mut b, &cfg.user)?;
@@ -635,6 +1123,9 @@ impl Conn {
             let m = self.recv()?;
             match m.t {
                 b'K' => {
+                    if m.body.len() < 4 {
+                        return Err(unsupported("short BackendKeyData (Go panics)"));
+                    }
                     if m.body.len() > 4 + 256 {
                         return Err(go(format!(
                             "pq: cancellation key longer than 256 bytes: {} bytes",
@@ -642,17 +1133,23 @@ impl Conn {
                         )));
                     }
                 }
-                b'S' => {}
+                b'S' => self.parameter_status(&m.body)?,
                 b'R' => self.auth(&m.body, cfg)?,
-                b'Z' => return Ok(()),
                 b'v' => {
-                    return Err(unsupported(
-                        "NegotiateProtocolVersion during startup is not ported",
-                    ));
+                    let newest_minor = be_i32(&m.body, 0)?;
+                    let server = (196_608 & !0xFFFF) | newest_minor;
+                    if server < cfg.min_protocol() {
+                        return Err(go(format!(
+                            "pq: protocol version mismatch: min_protocol_version={}; server supports up to 3.{newest_minor}",
+                            cfg.min_protocol_version
+                        )));
+                    }
                 }
+                b'Z' => return Ok(()),
                 t => {
-                    return Err(unsupported(format!(
-                        "pq: unknown response for startup: {t:?}"
+                    return Err(go(format!(
+                        "pq: unknown response for startup: {}",
+                        q_response_code(t)?
                     )));
                 }
             }
@@ -669,61 +1166,74 @@ impl Conn {
                 self.send(&m)
             }
             5 => {
-                let salt: [u8; 4] = body
+                let salt = body
                     .get(4..8)
-                    .and_then(|s| s.try_into().ok())
                     .ok_or_else(|| unsupported("short MD5 salt"))?;
-                let h = md5_hash(cfg.user.as_bytes(), cfg.password.as_bytes(), salt);
+                let mut inner = cfg.password.as_bytes().to_vec();
+                inner.extend_from_slice(cfg.user.as_bytes());
+                let mut outer = scram::md5s(&inner).into_bytes();
+                outer.extend_from_slice(salt);
+                let h = format!("md5{}", scram::md5s(&outer));
                 let mut p = Vec::new();
                 put_cstr(&mut p, &h)?;
                 let m = frame(b'p', &p)?;
                 self.send(&m)
             }
+            code @ (1 | 2 | 4 | 9) => Err(go(format!(
+                "pq: unsupported authentication method: {}",
+                auth_code(code)
+            ))),
             7 => Err(go(
                 "pq: kerberos error: no GSSAPI provider registered (import github.com/lib/pq/auth/kerberos)",
             )),
             8 => Err(go("pq: GSSAPI protocol error")),
             10 => self.scram(cfg),
-            code => Err(unsupported(format!(
-                "authentication request {code} is not ported"
+            code => Err(go(format!(
+                "pq: unknown authentication response: {}",
+                auth_code(code)
             ))),
         }
     }
 
+    /// lib/pq's SASL branch of `auth` (SCRAM-SHA-256, the password as given).
     fn scram(&mut self, cfg: &Config) -> Result<()> {
-        // lib/pq does not SASLprep the password; postgres-protocol does (and falls back to
-        // the raw password when SASLprep fails). They differ only when SASLprep succeeds
-        // and changes the password.
-        if let Ok(prepped) = stringprep::saslprep(&cfg.password)
-            && prepped != cfg.password.as_str()
-        {
-            return Err(unsupported(
-                "SCRAM with a password SASLprep changes (lib/pq skips SASLprep)",
-            ));
+        let mut sc = scram::Client::new(&cfg.user, &cfg.password);
+        sc.step(&[]);
+        if let Some(e) = sc.err() {
+            return Err(go(format!("pq: SCRAM-SHA-256 error: {e}")));
         }
-        let mut sc = ScramSha256::new(cfg.password.as_bytes(), ChannelBinding::unsupported());
         let mut p = Vec::new();
         put_cstr(&mut p, "SCRAM-SHA-256")?;
-        let first = sc.message().to_vec();
+        let first = sc.out().to_vec();
         let n = i32::try_from(first.len()).map_err(|_| unsupported("SCRAM message"))?;
         p.extend_from_slice(&n.to_be_bytes());
         p.extend_from_slice(&first);
         let m = frame(b'p', &p)?;
         self.send(&m)?;
-        let m = self.recv()?;
-        if m.t != b'R' || be_i32(&m.body, 0)? != 11 {
-            return Err(unsupported("unexpected SCRAM response"));
+        for want in [11, 12] {
+            let m = self.recv()?;
+            if m.t != b'R' {
+                return Err(go(format!(
+                    "pq: unexpected password response: {}",
+                    q_response_code(m.t)?
+                )));
+            }
+            if be_i32(&m.body, 0)? != want {
+                return Err(go(format!(
+                    "pq: unexpected authentication response: {}",
+                    q_response_code(m.t)?
+                )));
+            }
+            sc.step(&m.body[4..]);
+            if let Some(e) = sc.err() {
+                return Err(go(format!("pq: SCRAM-SHA-256 error: {e}")));
+            }
+            if want == 11 {
+                let m = frame(b'p', sc.out())?;
+                self.send(&m)?;
+            }
         }
-        sc.update(&m.body[4..])
-            .map_err(|e| unsupported(format!("pq: SCRAM-SHA-256 error: {e}")))?;
-        let m = frame(b'p', sc.message())?;
-        self.send(&m)?;
-        let m = self.recv()?;
-        if m.t != b'R' || be_i32(&m.body, 0)? != 12 {
-            return Err(unsupported("unexpected SCRAM final response"));
-        }
-        sc.finish(&m.body[4..])
-            .map_err(|e| unsupported(format!("pq: SCRAM-SHA-256 error: {e}")))
+        Ok(())
     }
 
     /// Read up to ReadyForQuery (lib/pq `readReadyForQuery` after an error).
@@ -736,6 +1246,77 @@ impl Conn {
             "pq: unexpected message {:?}; expected ReadyForQuery",
             m.t as char
         )))
+    }
+
+    /// lib/pq's `binary_parameters` mode of `conn.query` (`sendBinaryModeQuery`: Parse,
+    /// Bind, Describe portal, Execute and Sync at once, every result column in text).
+    fn binary_mode_query(&mut self, q: &str, args: &[&str]) -> Result<Rows> {
+        if args.len() >= 65536 {
+            return Err(go(format!(
+                "pq: got {} parameters but PostgreSQL only supports 65535 parameters",
+                args.len()
+            )));
+        }
+        let mut p = Vec::new();
+        put_cstr(&mut p, "")?;
+        put_cstr(&mut p, q)?;
+        p.extend_from_slice(&0i16.to_be_bytes());
+        let mut msg = frame(b'P', &p)?;
+        let mut b = vec![0u8, 0u8];
+        // No []byte argument: no parameter format codes.
+        b.extend_from_slice(&0i16.to_be_bytes());
+        let n = i16::try_from(args.len()).unwrap_or(-1);
+        b.extend_from_slice(&n.to_be_bytes());
+        for a in args {
+            let l = i32::try_from(a.len()).map_err(|_| unsupported("parameter too long"))?;
+            b.extend_from_slice(&l.to_be_bytes());
+            b.extend_from_slice(a.as_bytes());
+        }
+        b.extend_from_slice(&0i16.to_be_bytes());
+        msg.extend(frame(b'B', &b)?);
+        msg.extend(frame(b'D', b"P\0")?);
+        let mut e = vec![0u8];
+        e.extend_from_slice(&0i32.to_be_bytes());
+        msg.extend(frame(b'E', &e)?);
+        msg.extend(frame(b'S', &[])?);
+        self.send(&msg)?;
+
+        // readParseResponse, readBindResponse
+        for (want, what) in [(b'1', "Parse"), (b'2', "Bind")] {
+            let m = self.recv1()?;
+            match m.t {
+                t if t == want => {}
+                b'E' => {
+                    let e = PgError::parse(&m.body);
+                    self.read_ready_for_query()?;
+                    return Err(server_error(&e, q));
+                }
+                t => {
+                    return Err(unsupported(format!(
+                        "pq: unexpected {what} response {:?}",
+                        t as char
+                    )));
+                }
+            }
+        }
+        // readPortalDescribeResponse
+        let m = self.recv1()?;
+        let columns = match m.t {
+            b'T' => row_description(&m.body)?,
+            b'n' => Vec::new(),
+            b'E' => {
+                let e = PgError::parse(&m.body);
+                self.read_ready_for_query()?;
+                return Err(server_error(&e, q));
+            }
+            t => {
+                return Err(unsupported(format!(
+                    "pq: unexpected Describe response {:?}",
+                    t as char
+                )));
+            }
+        };
+        self.post_execute(q, columns)
     }
 
     /// `db.Query(q)` or `db.Query(q, args...)` with lib/pq (`conn.query`); the arguments
@@ -849,6 +1430,9 @@ impl Conn {
 
     /// lib/pq `prepareTo(q, "")` + `stmt.exec(args)` + the `rows.Next()` loop.
     fn extended_query(&mut self, q: &str, args: &[&str]) -> Result<Rows> {
+        if self.binary_parameters {
+            return self.binary_mode_query(q, args);
+        }
         // Parse + Describe(statement) + Sync
         let mut p = Vec::new();
         put_cstr(&mut p, "")?;
@@ -958,7 +1542,11 @@ impl Conn {
                 )));
             }
         }
-        // postExecuteWorkaround
+        self.post_execute(q, columns)
+    }
+
+    /// lib/pq `postExecuteWorkaround`, then the `rows.Next()` loop.
+    fn post_execute(&mut self, q: &str, columns: Vec<Column>) -> Result<Rows> {
         let m = self.recv1()?;
         match m.t {
             b'E' => {

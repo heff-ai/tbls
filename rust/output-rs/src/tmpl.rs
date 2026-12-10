@@ -35,26 +35,29 @@ pub struct Rendered {
 // ---------------------------------------------------------------------------------------
 // reading and executing a template file
 
-fn errno_text(code: i32) -> Option<&'static str> {
-    Some(match code {
-        1 => "operation not permitted",
-        2 => "no such file or directory",
-        5 => "input/output error",
-        13 => "permission denied",
-        20 => "not a directory",
-        21 => "is a directory",
-        22 => "invalid argument",
-        24 => "too many open files",
-        36 => "file name too long",
-        40 => "too many levels of symbolic links",
-        _ => return None,
-    })
+/// The errnos `open(2)`/`read(2)` of a template file can return (the running OS's
+/// numbers, from `gosys`; on windows only the not-found ones can match).
+fn known_errnos() -> [i64; 10] {
+    use gosys::errno::consts::*;
+    [
+        EPERM,
+        ENOENT,
+        EIO,
+        EACCES,
+        ENOTDIR,
+        EISDIR,
+        EINVAL,
+        EMFILE,
+        ENAMETOOLONG,
+        ELOOP,
+    ]
 }
 
+/// Go `&PathError{Op, Path, Err}` (Go's `EINVAL` for a NUL byte in the path).
 fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
-    match e.raw_os_error().and_then(errno_text) {
-        Some(t) => Error::Go(format!("{op} {path}: {t}")),
-        None => Error::Unsupported(format!("{op} {path}: {e}")),
+    match gosys::oserror::path_error(op, path, e, &known_errnos()) {
+        Ok(t) => Error::Go(t),
+        Err(r) => Error::Unsupported(r),
     }
 }
 
@@ -62,10 +65,11 @@ fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
 /// working directory when `None`). A file that is not UTF-8 is not reproduced.
 pub fn read_template(path: &str, cwd: Option<&Path>) -> Result<String> {
     if path.contains('\0') {
-        return Err(Error::Go(format!("open {path}: invalid argument")));
+        let e = std::io::Error::from(std::io::ErrorKind::InvalidInput);
+        return Err(path_error("open", path, &e));
     }
     let p = match cwd {
-        Some(c) if !path.starts_with('/') => c.join(path),
+        Some(c) if !gosys::filepath::is_abs(path) => c.join(path),
         _ => Path::new(path).to_path_buf(),
     };
     let mut file = std::fs::File::open(&p).map_err(|e| path_error("open", path, &e))?;
@@ -119,10 +123,18 @@ fn str_func<'a>(imp: impl Fn(&str) -> String + 'a) -> Func<'a> {
     }
 }
 
+/// The `switch c` of Go's `lcardi`/`rcardi`: an exact comparison with the four
+/// `schema.Cardinality` constants (no alias or case folding, unlike
+/// `schema.ToCardinality`); any other string takes the `default` branch.
 fn cardinality_of(v: &V<'_>) -> Result<Cardinality, CallErr> {
     let s = v.as_ref().map(|v| v.str().to_string()).unwrap_or_default();
-    schema_rs::to_cardinality(&s)
-        .map_err(|_| CallErr::Unsupported(format!("cardinality value {s:?} outside the known set")))
+    Ok(match s.as_str() {
+        "zero_or_one" => Cardinality::ZeroOrOne,
+        "exactly_one" => Cardinality::ExactlyOne,
+        "zero_or_more" => Cardinality::ZeroOrMore,
+        "one_or_more" => Cardinality::OneOrMore,
+        _ => Cardinality::Unknown,
+    })
 }
 
 /// Go `output.Funcs(&config.MergedDict)`.
@@ -1489,3 +1501,20 @@ impl<'a> GoStruct<'a> {
 
 /// A Go value of the template data.
 pub type GoValue<'a> = Val<'a>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Go's `lcardi`/`rcardi` switch on the exact constant: aliases (`"1"`, `"*"`,
+    /// `"zero or one"`) and other cases take the `default` branch (Go 1.27.3 `./tbls`,
+    /// `{{ lcardi "1" }}|...` as an index template: `}|}||}||}|`).
+    #[test]
+    fn cardi_exact_constants() {
+        let dict = Dict::default();
+        let t = r#"{{ lcardi "1" }}|{{ lcardi "ZERO_OR_ONE" }}|{{ rcardi "*" }}|{{ lcardi "zero or more" }}|{{ rcardi "" }}|{{ lcardi "" }}|{{ lcardi "zero_or_one" }}{{ rcardi "one_or_more" }}"#;
+        let r = execute("index", t, &dict, Val::int(0)).unwrap();
+        assert!(r.err.is_none());
+        assert_eq!(r.out, "}|}||}||}||o|{");
+    }
+}

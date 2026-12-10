@@ -26,12 +26,16 @@ pub mod driver;
 pub mod env;
 pub mod gojson;
 pub mod goutil;
+pub mod govalue;
 pub mod queries;
 pub mod sdk;
+pub mod sdkauth;
+pub mod sdkcfg;
 pub mod sqldb;
 pub mod sqlgo;
 pub mod thrift;
 pub mod transport;
+pub mod zlog;
 
 use std::sync::Arc;
 
@@ -126,6 +130,16 @@ impl TablesApi for SdkTables {
 
 /// `datasource.AnalyzeDatabricks` in a given environment.
 pub fn analyze_databricks_with(t: &Target, env: Arc<dyn Env>, opts: Options) -> Result<Schema> {
+    if zlog::verbose(
+        env.getenv("DATABRICKS_LOG_LEVEL")
+            .as_deref()
+            .map(str::as_bytes),
+    ) {
+        return Err(Error::Unsupported(
+            "DATABRICKS_LOG_LEVEL at trace/debug/info: databricks-sql-go's info and debug events are not reproduced"
+                .into(),
+        ));
+    }
     let mut s = Schema::new();
     s.name = t.schema_name.clone();
     let creds = if !t.token.is_empty() {

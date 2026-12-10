@@ -297,6 +297,7 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "goexec",
  "gosys",
  "schema-rs",
 ]
@@ -356,6 +357,7 @@ dependencies = [
  "getrandom 0.2.17",
  "gohttp",
  "gonet",
+ "goslog",
  "miniz_oxide",
  "regex",
  "rsa 0.9.10",
@@ -503,6 +505,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "goexec"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+ "libc",
+ "nix",
+]
+
+[[package]]
 name = "gohttp"
 version = "0.1.0"
 dependencies = [
@@ -533,9 +544,17 @@ version = "0.1.0"
 name = "gonet"
 version = "0.1.0"
 dependencies = [
+ "goslog",
  "gosys",
  "libc",
  "nix",
+]
+
+[[package]]
+name = "goslog"
+version = "0.1.0"
+dependencies = [
+ "gojson",
 ]
 
 [[package]]

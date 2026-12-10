@@ -19,6 +19,10 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
     else {
         return fallback();
     };
+    // What Go's package init functions write to stderr comes before everything else.
+    if cmd_rs::golog::init().is_err() {
+        return fallback();
+    }
     let env = cobra_rs::Env::from_process();
     let mut loader = |c: &mut config_rs::Config| {
         cmd_rs::source::schema_from_json_or_dsn(c).map_err(|f| match f {
@@ -29,6 +33,7 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
     match cobra_rs::answer(&argv, &env, &mut loader) {
         Outcome::Done(done) => print(&done.stderr, &done.stdout, done.code),
         Outcome::External(ext) => {
+            cmd_rs::golog::flush();
             let done = ext.run();
             print(&done.stderr, &done.stdout, done.code)
         }
@@ -54,6 +59,7 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
 
 /// cobra writes its stderr (usage after an error, warnings) before what goes to stdout.
 fn print(stderr: &[u8], stdout: &[u8], code: u8) -> ExitCode {
+    cmd_rs::golog::flush();
     if !stderr.is_empty() {
         let mut e = std::io::stderr().lock();
         if e.write_all(stderr).and_then(|()| e.flush()).is_err() {
@@ -68,6 +74,7 @@ fn print(stderr: &[u8], stdout: &[u8], code: u8) -> ExitCode {
 }
 
 fn fallback() -> ExitCode {
+    cmd_rs::golog::discard();
     let argv: Vec<OsString> = std::env::args_os().collect();
     crate::original::run(&argv[1..])
 }

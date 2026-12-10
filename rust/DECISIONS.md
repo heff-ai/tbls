@@ -305,18 +305,67 @@ Dropped so far:
   logs to stderr when an upload fails.
 - Snowflake: gosnowflake's client telemetry to `/telemetry/send` (connection identifier shape,
   connection parameters, `client_sql_exception` with a stack trace, the minicore lines) when
-  the account enables `CLIENT_TELEMETRY_ENABLED` (`Options::skip_telemetry` in cmd-rs), and
-  with it gosnowflake's `telemetry.go` error lines on stderr when an upload fails. The
-  front door sends no request to `/telemetry/send` at all.
+  the account enables `CLIENT_TELEMETRY_ENABLED`, and with it gosnowflake's `telemetry.go`
+  error lines on stderr when an upload fails. `drivers-snowflake-rs` has no telemetry code
+  (2026-12-10): no request to `/telemetry/send` at all. Heartbeat and session renewal kept.
 - Snowflake: gosnowflake's platform detection (Azure IMDS instance and managed-identity token
   probes, GCE metadata probes, the AWS IMDS / credential chain with a signed STS
   `GetCallerIdentity`), whose only use is the login request's `CLIENT_ENVIRONMENT.PLATFORM`
-  list. The front door sends `"PLATFORM":["disabled"]`, as Go does with
-  `SNOWFLAKE_DISABLE_PLATFORM_DETECTION=true` (`Options::platforms` in cmd-rs; the library
-  default still detects). Saves up to 200 ms and several requests per run; never shown to the user.
+  list. `drivers-snowflake-rs` has no detection code (2026-12-10) and always sends
+  `"PLATFORM":["disabled"]`, as Go does with `SNOWFLAKE_DISABLE_PLATFORM_DETECTION=true`; the
+  login body is otherwise identical. Saves up to 200 ms and several requests per run, never
+  shown to the user, and removes the declines that existed only because detection needed
+  aws-sdk-go-v2 (IMDS answering, `AWS_EC2_METADATA_*`/`AWS_ENDPOINT_URL*`, AWS credentials
+  with a region).
 - Databricks: databricks-sql-go's feature-flag GET
   (`/api/2.0/connector-service/feature-flags/GOLANG/<version>`), whose only use in v1.19.0 is
-  deciding the telemetry upload (`TelemetryPolicy::Off` in cmd-rs; `Skip` still fetches).
+  deciding the telemetry upload (`TelemetryPolicy::Off` in cmd-rs; `Skip` still fetches), and
+  with it Go's retries of a failing (5xx) flag GET and the `RoundTripper returned a response &
+  error; ignoring response` lines `net/http` logs when they give up (fixture
+  `feature_flags_500`: two lines and the retry waits in Go, none in the front door).
+- Spanner, with `GOOGLE_SDK_GO_LOGGING_LEVEL=debug` (2026-12-10): the debug lines of the
+  dropped metrics exporter (`api request` / `api response` of `monitoring.googleapis.com`
+  `CreateServiceTimeSeries` and the exporter's own `created self-signed JWT`). Everything the
+  Spanner client itself logs is reproduced; the logging proof runs Go with
+  `SPANNER_DISABLE_BUILTIN_METRICS=true` on the live endpoint (drivers-spanner-rs README).
+
+User-configurable logging kept (2026-12-10, `crates/goslog`): `GOOGLE_SDK_GO_LOGGING_LEVEL`
+(BigQuery, Spanner, the auth library), Spanner's client-options log, `GRPC_GO_LOG_*` values
+that print nothing on the reproduced paths, Snowflake `tracing=error|fatal|off` and its
+unknown-level error, `DATABRICKS_LOG_LEVEL`'s init-time lines in every command, and
+`MONGODB_LOG_*` values that keep the logger off. Still declined, for the user's review:
+grpc-go `WARNING`/`INFO` diagnostics, gax's experimental `gcp.client.request` warnings,
+gosnowflake `tracing=trace|debug|info|warn` and easy logging, databricks-sql-go events at
+`info` and below, mongo-go-driver logger levels other than off, tbls' own `DEBUG` stack
+traces (Go runtime frames of the Go build), `GODEBUG=http2debug`.
+
+Audit of the port and of tbls' Go dependencies (2026-12-10), beyond the list above:
+- Go does, the port does not, nothing else to drop: OpenTelemetry tracing/metrics hooks in
+  the Google clients (otelhttp/otelgrpc), clickhouse-go (span context in the query packet,
+  sent empty) and gosnowflake (`traceparent` from a context span) only feed the global
+  providers, which tbls never sets (no-ops in Go too); gosnowflake's CRL telemetry (CRL is
+  Unsupported); Spanner's gRPC/AFE built-in metrics (part of the dropped metrics; the AFE
+  server-timing header is sent only when the user sets `SPANNER_DISABLE_AFE_SERVER_TIMING=false`).
+- Not present in Go either: aws-sdk-go-v2 has no client-side monitoring (`AWS_CSM_ENABLED`
+  is an SDK v1 feature, ignored by v2), grpc-go has no default stats export, and neither tbls
+  nor its dependencies check for updates, report crashes or ping usage endpoints. The Go
+  binaries do not upload Go toolchain telemetry (that is the `go` command only).
+- Kept as operational: credential discovery probes (GCE metadata in `crates/gcpauth`, AWS
+  IMDS/ECS in `crates/awscore` and the MONGODB-AWS chain), MongoDB server monitoring
+  heartbeats, Snowflake heartbeat/session renewal, retries and request ids, user-enabled
+  diagnostics (`SPANNER_ENABLE_END_TO_END_TRACING`), Databricks host-metadata discovery.
+- In-band client identification inside requests that are made anyway (no extra request), kept
+  identical to Go pending the user's decision (dropping any of them changes request bytes):
+  User-Agent / `x-goog-api-client` versions (BigQuery, Spanner, gcpauth's
+  `google-byoid-sdk source/... sa-impersonation/... config-lifetime/...` and `cred-type`
+  metrics on token requests), aws-sdk-go-v2's `m/...` business-metric ids in the User-Agent,
+  databricks-sdk-go's User-Agent (`auth/`, `cicd/` detection, `upstream/`), MongoDB's
+  handshake client metadata (FaaS and container detection), MySQL connection attributes
+  (`_client_name`, `_os`, `_platform`, `_pid`; note: the port sends `_client_name`
+  `tbls-drivers-mysql-rs` where Go sends `Go-MySQL-Driver`), ClickHouse and MSSQL client host names, and Snowflake's
+  `CLIENT_ENVIRONMENT` (see the drivers-snowflake-rs README: the `omitempty` descriptive
+  fields `OS_DETAILS`, `ISA`, `CGO_ENABLED`, `CORE_*`, `LINKING_MODE`, `LIBC_*` are not needed
+  operationally and could be dropped; `CLIENT_APP_ID`/`CLIENT_APP_VERSION` must stay).
 
 ## ADR-020 (proposed, awaiting the user's approval): authentication that needs an external program or the OS keychain
 
@@ -330,7 +379,11 @@ them today (they fall back to Go), so they block `app lift`:
 2. AWS `credential_process` (DynamoDB, MONGODB-AWS): runs the program named in the user's
    `~/.aws/config`.
 3. Databricks SDK default-chain strategies that run CLIs the user installed (`databricks auth
-   token`, `az account get-access-token`) when earlier strategies fail.
+   token`, `az account get-access-token`) when earlier strategies fail. Since 2026-12-10
+   `drivers-databricks-rs` reproduces every other strategy of the chain and looks the two CLIs
+   up on `PATH` without running them: absent (the common case), Go's behaviour is reproduced;
+   present, the run declines. The Google strategies (`google-credentials`, `google-id`) are not
+   ported yet (no external program involved).
 4. Snowflake MFA / ID-token cache on macOS and Windows: Go stores tokens in the OS keychain
    (Keychain Services, Windows Credential Manager). Reaching them needs OS API bindings
    (`security-framework` on macOS, which links the system framework but compiles no C;

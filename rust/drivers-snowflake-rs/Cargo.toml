@@ -11,6 +11,8 @@ name = "drivers_snowflake_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Go init-time stderr lines come first (goslog::prelude).
+goslog = { path = "../crates/goslog" }
 schema-rs = { path = "../schema-rs" }
 datasource-rs = { path = "../datasource-rs" }
 # Go's resolver and dialer (connection error texts), pure Rust.
@@ -31,6 +33,16 @@ regex = { version = "1", default-features = false, features = ["std", "unicode"]
 # gzip result chunks (pure-Rust inflate).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 
+# CLIENT_ENVIRONMENT.OS_VERSION outside Linux: `unix.Uname` (rustix, libc backend on
+# macOS), and the Windows registry (windows-sys raw-dylib bindings; Go's errno texts from
+# gosys). OS bindings only, no C.
+[target.'cfg(all(unix, not(target_os = "linux")))'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "system"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", default-features = false, features = ["Win32_Foundation", "Win32_System_Registry"] }
+gosys = { path = "../crates/gosys" }
+
 [dev-dependencies]
 base64 = "0.22"
 rsa = { version = "0.9", default-features = false, features = ["std"] }
@@ -43,6 +55,6 @@ serde_json = { version = "1", features = ["preserve_order"] }
 all = { level = "warn", priority = -1 }
 
 [lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 unused_lifetimes = "warn"
 trivial_numeric_casts = "warn"

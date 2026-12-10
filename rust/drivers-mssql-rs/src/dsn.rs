@@ -13,18 +13,47 @@ use std::time::Duration;
 use datasource_rs::neturl;
 use schema_rs::{Error, Result};
 
-/// go-mssqldb `msdsn.Encryption` (the values this client supports).
+/// go-mssqldb `msdsn.Encryption`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Encryption {
     /// `EncryptionOff`: the default; TLS for the login packet only (when the server can).
     Off,
     /// `EncryptionRequired` (`encrypt=true`): TLS for the whole session.
     Required,
-    /// `EncryptionDisabled` (`encrypt=disable`): no TLS at all.
+    /// `EncryptionDisabled` (`encrypt=disable`): no TLS unless the server requires it.
     Disabled,
+    /// `EncryptionStrict` (`encrypt=strict`): TDS 8.0, TLS before PRELOGIN (ALPN `tds/8.0`).
+    Strict,
 }
 
-/// The `msdsn.Config` fields this client uses.
+/// The `tls.Config` go-mssqldb's `SetupTLS` builds.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TlsSetup {
+    /// `ServerName` (`hostnameincertificate`, or the host).
+    pub server_name: String,
+    /// `InsecureSkipVerify` (`TrustServerCertificate`, or set by the callbacks below).
+    pub insecure_skip_verify: bool,
+    /// `MinVersion` (`tlsmin`; 0 = Go's default).
+    pub min_version: u16,
+    /// `RootCAs` from `certificate` (PEM).
+    pub root_cas: Option<Vec<u8>>,
+    /// `setupTLSCommonName` (a `ServerName` with `:` and a `certificate`): the leaf's common
+    /// name must equal the server name, and it must verify against the system roots with the
+    /// certificate file as intermediates (PEM).
+    pub common_name_intermediates: Option<Vec<u8>>,
+    /// `setupTLSServerCertificateOnly` (`servercertificate`): the leaf must be these DER bytes.
+    pub server_certificate: Option<Vec<u8>>,
+}
+
+/// The `protocol` a connection dials (`msdsn.ProtocolParsers`: `tcp`, `admin`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Protocol {
+    Tcp,
+    /// The dedicated administrator connection (SQL Browser `CLNT_UCAST_DAC`, port 1434).
+    Admin,
+}
+
+/// The `msdsn.Config` fields this client uses, plus the connection string parameters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub host: String,
@@ -34,12 +63,13 @@ pub struct Config {
     pub database: String,
     pub user: String,
     pub password: String,
+    /// `change password` (SQL Server authentication only).
+    pub change_password: String,
     pub encryption: Encryption,
-    /// `TrustServerCertificate` (`InsecureSkipVerify`); false: Go's chain and host name
-    /// verification (`crate::tls::go_config`).
-    pub trust_server_certificate: bool,
-    /// `certificate`: the PEM read by `readCertificate` (`RootCAs`), when given.
-    pub certificate_pem: Option<Vec<u8>>,
+    /// `TLSConfig` (`None`: `encrypt=disable`).
+    pub tls: Option<TlsSetup>,
+    /// `HostInCertificateProvided`: a routed connection keeps the `ServerName`.
+    pub host_in_certificate_provided: bool,
     pub app_name: String,
     pub workstation: String,
     /// 0 = default (4096).
@@ -51,52 +81,23 @@ pub struct Config {
     pub keep_alive: Duration,
     /// `notraceid`: no TRACEID in PRELOGIN.
     pub no_trace_id: bool,
-    /// `tlsmin=1.3`: TLS 1.3 only.
-    pub tls13_only: bool,
     /// `multiSubnetFailover` (default true): dial every address of the host at once.
     pub multi_subnet_failover: bool,
+    pub protocol: Protocol,
+    /// `failoverpartner` / `failoverport` (0 = keep the port).
+    pub failover_partner: String,
+    pub failover_port: u16,
+    /// `columnencryption` (Always Encrypted).
+    pub column_encryption: bool,
+    /// `epa enabled` / `MSSQL_USE_EPA` (channel binding for NTLM).
+    pub epa_enabled: bool,
+    /// The lower-cased connection string parameters (`msdsn.Config.Parameters`).
+    pub params: BTreeMap<String, String>,
 }
 
 /// Go `strconv.Quote`, as `datasource_rs` reproduces it.
 pub(crate) fn quote(s: &str) -> Result<String> {
     datasource_rs::goquote::go_quote(s).map_err(|e| Error::Unsupported(e.to_string()))
-}
-
-/// Go `strconv.ParseUint(s, 10, bits)`, with its error text.
-fn parse_uint10(s: &str, bits: u32) -> Result<std::result::Result<u64, String>> {
-    let syntax = || -> Result<std::result::Result<u64, String>> {
-        Ok(Err(format!(
-            "strconv.ParseUint: parsing {}: invalid syntax",
-            quote(s)?
-        )))
-    };
-    if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
-        return syntax();
-    }
-    let max: u64 = if bits >= 64 {
-        u64::MAX
-    } else {
-        (1u64 << bits) - 1
-    };
-    let mut n: u64 = 0;
-    let mut overflow = false;
-    for b in s.bytes() {
-        let d = u64::from(b - b'0');
-        match n.checked_mul(10).and_then(|x| x.checked_add(d)) {
-            Some(v) => n = v,
-            None => {
-                overflow = true;
-                break;
-            }
-        }
-    }
-    if overflow || n > max {
-        return Ok(Err(format!(
-            "strconv.ParseUint: parsing {}: value out of range",
-            quote(s)?
-        )));
-    }
-    Ok(Ok(n))
 }
 
 /// go-mssqldb `parseBoolParam` (`yes`/`no`, then `strconv.ParseBool`), with its error text.
@@ -213,11 +214,119 @@ fn split_url(dsn: &str) -> Result<BTreeMap<String, String>> {
     Ok(res)
 }
 
-fn unsupported_param(name: &str) -> Error {
-    Error::Unsupported(format!("go-mssqldb connection parameter {name:?}"))
+/// Go `strconv.ParseUint(s, base, bits)` for base 10 and base 0 (prefixes, underscores),
+/// with its error text.
+pub(crate) fn parse_uint(
+    s: &str,
+    base0: bool,
+    bits: u32,
+) -> Result<std::result::Result<u64, String>> {
+    let syntax = || -> Result<std::result::Result<u64, String>> {
+        Ok(Err(format!(
+            "strconv.ParseUint: parsing {}: invalid syntax",
+            quote(s)?
+        )))
+    };
+    let range = || -> Result<std::result::Result<u64, String>> {
+        Ok(Err(format!(
+            "strconv.ParseUint: parsing {}: value out of range",
+            quote(s)?
+        )))
+    };
+    if s.is_empty() {
+        return syntax();
+    }
+    let b = s.as_bytes();
+    let lower = |c: u8| c | 0x20;
+    let (base, digits): (u64, &[u8]) = if !base0 {
+        (10, b)
+    } else if b[0] == b'0' {
+        if b.len() >= 3 && lower(b[1]) == b'b' {
+            (2, &b[2..])
+        } else if b.len() >= 3 && lower(b[1]) == b'o' {
+            (8, &b[2..])
+        } else if b.len() >= 3 && lower(b[1]) == b'x' {
+            (16, &b[2..])
+        } else {
+            (8, &b[1..])
+        }
+    } else {
+        (10, b)
+    };
+    let max: u64 = if bits >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << bits) - 1
+    };
+    let cutoff = u64::MAX / base + 1;
+    let mut underscores = false;
+    let mut n: u64 = 0;
+    for &c in digits {
+        let d = match c {
+            b'_' if base0 => {
+                underscores = true;
+                continue;
+            }
+            b'0'..=b'9' => c - b'0',
+            _ if lower(c).is_ascii_lowercase() => lower(c) - b'a' + 10,
+            _ => return syntax(),
+        };
+        if u64::from(d) >= base {
+            return syntax();
+        }
+        if n >= cutoff {
+            return range();
+        }
+        n *= base;
+        let n1 = n.wrapping_add(u64::from(d));
+        if n1 < n || n1 > max {
+            return range();
+        }
+        n = n1;
+    }
+    if underscores && !underscore_ok(b) {
+        return syntax();
+    }
+    Ok(Ok(n))
 }
 
-/// go-mssqldb `msdsn.Parse` of a `sqlserver://` URL.
+/// Go `strconv.underscoreOK`.
+fn underscore_ok(mut s: &[u8]) -> bool {
+    let lower = |c: u8| c | 0x20;
+    let mut saw = b'^';
+    let mut i = 0;
+    if !s.is_empty() && (s[0] == b'-' || s[0] == b'+') {
+        s = &s[1..];
+    }
+    let mut hex = false;
+    if s.len() >= 2 && s[0] == b'0' && matches!(lower(s[1]), b'b' | b'o' | b'x') {
+        i = 2;
+        saw = b'0';
+        hex = lower(s[1]) == b'x';
+    }
+    while i < s.len() {
+        let c = s[i];
+        i += 1;
+        if c.is_ascii_digit() || hex && (b'a'..=b'f').contains(&lower(c)) {
+            saw = b'0';
+            continue;
+        }
+        if c == b'_' {
+            if saw != b'0' {
+                return false;
+            }
+            saw = b'_';
+            continue;
+        }
+        if saw == b'_' {
+            return false;
+        }
+        saw = b'!';
+    }
+    saw != b'_'
+}
+
+/// go-mssqldb `msdsn.Parse` of a `sqlserver://` URL (the only form tbls' dburl generates).
 pub fn parse(dsn: &str) -> Result<Config> {
     if !dsn.starts_with("sqlserver://") {
         return Err(Error::Unsupported(
@@ -227,43 +336,43 @@ pub fn parse(dsn: &str) -> Result<Config> {
     let params = split_url(dsn)?;
     let get = |k: &str| params.get(k).map(String::as_str);
 
-    if get("log").is_some_and(|l| l != "0") {
-        return Err(unsupported_param("log"));
+    if let Some(l) = get("log") {
+        // Only selects what go-mssqldb logs, and tbls sets no logger.
+        if let Err(e) = parse_uint(l, false, 64)? {
+            return Err(Error::Go(format!("invalid log parameter '{l}': {e}")));
+        }
     }
-    if get("timezone").is_some() {
-        return Err(unsupported_param("timezone"));
+    if let Some(tz) = get("timezone") {
+        // Only used to decode date/time values, which drivers/mssql never reads.
+        if std::env::var_os("ZONEINFO").is_some() {
+            return Err(Error::Unsupported("time.LoadLocation with ZONEINFO".into()));
+        }
+        if let Err(e) = tbls_expr::gotime::load_location_named(tz.as_bytes()) {
+            return Err(Error::Go(format!("invalid timezone '{tz}': {e}")));
+        }
     }
     let database = get("database").unwrap_or("").to_string();
     let user = get("user id").unwrap_or("").to_string();
     let password = get("password").unwrap_or("").to_string();
-    if get("change password").is_some_and(|s| !s.is_empty()) {
-        return Err(unsupported_param("change password"));
-    }
+    let change_password = get("change password").unwrap_or("").to_string();
     let mut port = 0u16;
     if let Some(p) = get("port") {
-        match parse_uint10(p, 16)? {
-            Ok(n) => port = u16::try_from(n).map_err(|_| unsupported_param("port"))?,
+        match parse_uint(p, false, 16)? {
+            Ok(n) => port = n as u16,
             Err(e) => return Err(Error::Go(format!("invalid tcp port '{p}': {e}"))),
         }
     }
     let mut packet_size = 0u16;
     if let Some(p) = get("packet size") {
-        // ParseUint(base 0): only plain decimal is reproduced.
-        if p.is_empty() || p.starts_with('0') || !p.bytes().all(|b| b.is_ascii_digit()) {
-            return Err(unsupported_param("packet size"));
-        }
-        match parse_uint10(p, 16)? {
-            Ok(n) => {
-                let n = u16::try_from(n).map_err(|_| unsupported_param("packet size"))?;
-                packet_size = n.clamp(512, 32767);
-            }
-            Err(_) => return Err(unsupported_param("packet size")),
+        match parse_uint(p, true, 16)? {
+            Ok(n) => packet_size = (n as u16).clamp(512, 32767),
+            Err(e) => return Err(Error::Go(format!("invalid packet size '{p}': {e}"))),
         }
     }
     let mut conn_timeout = Duration::ZERO;
     if let Some(t) = get("connection timeout") {
-        match parse_uint10(t, 64)? {
-            Ok(n) => conn_timeout = Duration::from_secs(n),
+        match parse_uint(t, false, 64)? {
+            Ok(n) => conn_timeout = go_seconds(n)?,
             Err(e) => {
                 return Err(Error::Go(format!("invalid connection timeout '{t}': {e}")));
             }
@@ -271,8 +380,8 @@ pub fn parse(dsn: &str) -> Result<Config> {
     }
     let mut keep_alive = Duration::from_secs(30);
     if let Some(t) = get("keepalive") {
-        match parse_uint10(t, 64)? {
-            Ok(n) => keep_alive = Duration::from_secs(n),
+        match parse_uint(t, false, 64)? {
+            Ok(n) => keep_alive = go_seconds(n)?,
             Err(e) => return Err(Error::Go(format!("invalid keepAlive value '{t}': {e}"))),
         }
     }
@@ -290,9 +399,12 @@ pub fn parse(dsn: &str) -> Result<Config> {
         }
         read_only_intent = true;
     }
-    for p in ["failoverpartner", "failoverport", "failoverpartnerspn"] {
-        if get(p).is_some() {
-            return Err(unsupported_param(p));
+    let failover_partner = get("failoverpartner").unwrap_or("").to_string();
+    let mut failover_port = 0u16;
+    if let Some(p) = get("failoverport") {
+        match parse_uint(p, true, 16)? {
+            Ok(n) => failover_port = n as u16,
+            Err(e) => return Err(Error::Go(format!("invalid failover port '{p}': {e}"))),
         }
     }
     if let Some(d) = get("disableretry")
@@ -300,11 +412,16 @@ pub fn parse(dsn: &str) -> Result<Config> {
     {
         return Err(Error::Go(format!("invalid disableRetry '{d}': {e}")));
     }
-    // `protocol=tcp` selects the default (and only) dialer.
-    if get("protocol").is_some_and(|p| p != "tcp") {
-        return Err(unsupported_param("protocol"));
-    }
-    // tcpParser.ParseServer
+    // ProtocolParsers (tcp, then the hidden admin), tcpParser.ParseServer.
+    let protocol = match get("protocol") {
+        None | Some("tcp") => Protocol::Tcp,
+        Some("admin") => Protocol::Admin,
+        Some(other) => {
+            return Err(Error::Go(format!(
+                "No protocol handler is available for protocol: '{other}'"
+            )));
+        }
+    };
     let server = get("server").unwrap_or("");
     let (mut host, instance) = match server.split_once('\\') {
         Some((h, i)) => (h.to_string(), i.to_string()),
@@ -313,70 +430,30 @@ pub fn parse(dsn: &str) -> Result<Config> {
     if host == "." || host.to_uppercase() == "(LOCAL)" || host.is_empty() {
         host = "localhost".to_string();
     }
+    if protocol == Protocol::Admin && instance.is_empty() {
+        port = 1434;
+    }
     let mut dial_timeout = Duration::from_secs(15);
     if let Some(t) = get("dial timeout") {
-        match parse_uint10(t, 64)? {
-            Ok(n) => dial_timeout = Duration::from_secs(n),
+        match parse_uint(t, false, 64)? {
+            Ok(n) => dial_timeout = go_seconds(n)?,
             Err(e) => return Err(Error::Go(format!("invalid dial timeout '{t}': {e}"))),
         }
     }
-    if get("hostnameincertificate").is_some() {
-        return Err(unsupported_param("hostnameincertificate"));
-    }
-    // parseTLS
-    let mut trust = false;
-    let encryption = match get("encrypt") {
-        Some(e) => match e.to_lowercase().as_str() {
-            "mandatory" | "yes" | "1" | "t" | "true" => Encryption::Required,
-            "disable" => Encryption::Disabled,
-            "strict" => return Err(unsupported_param("encrypt=strict")),
-            "optional" | "no" | "0" | "f" | "false" => Encryption::Off,
-            other => return Err(Error::Go(format!("invalid encrypt '{other}'"))),
-        },
-        None => {
-            trust = true;
-            Encryption::Off
-        }
-    };
-    if let Some(t) = get("trustservercertificate") {
-        match parse_bool_param(t)? {
-            Ok(b) => trust = b,
+    let host_in_certificate_provided = get("hostnameincertificate").is_some();
+    let host_in_certificate = get("hostnameincertificate").unwrap_or(&host).to_string();
+    let (encryption, tls) = parse_tls(&params, &host_in_certificate)?;
+    let mut column_encryption = false;
+    if let Some(c) = get("columnencryption") {
+        column_encryption = match parse_bool_param(c)? {
+            Ok(b) => b,
+            Err(_) if c.eq_ignore_ascii_case("enabled") => true,
+            Err(_) if c.eq_ignore_ascii_case("disabled") => false,
             Err(e) => {
-                return Err(Error::Go(format!(
-                    "invalid trust server certificate '{t}': {e}"
-                )));
+                // Go prints the zero bool, not the text.
+                return Err(Error::Go(format!("invalid columnencryption 'false' : {e}")));
             }
-        }
-    }
-    // TLSVersionFromString: 1.0 / 1.1 / 1.2 lower Go's TLS 1.2 minimum (a server this
-    // client cannot reach without them gives an Unsupported handshake error); anything
-    // else is the default.
-    let tls13_only = get("tlsmin") == Some("1.3");
-    if get("servercertificate").is_some() {
-        return Err(unsupported_param("servercertificate"));
-    }
-    // SetupTLS (only when encryption is not disabled): the certificate file is read even
-    // when TrustServerCertificate skips verification.
-    let mut certificate_pem = None;
-    if encryption != Encryption::Disabled
-        && let Some(path) = get("certificate").filter(|p| !p.is_empty())
-    {
-        certificate_pem = Some(read_certificate(path).map_err(|e| match e {
-            Error::Go(m) => Error::Go(format!(
-                "failed to setup TLS: cannot read certificate {}: {m}",
-                quote(path).unwrap_or_default()
-            )),
-            u => u,
-        })?);
-    }
-    if encryption != Encryption::Disabled && !trust && host.contains(':') {
-        // setupTLSCommonName (a ServerName with ':').
-        return Err(Error::Unsupported(
-            "TLS verification against an IPv6 host name (setupTLSCommonName)".into(),
-        ));
-    }
-    if get("columnencryption").is_some() {
-        return Err(unsupported_param("columnencryption"));
+        };
     }
     let mut multi_subnet_failover = true;
     if let Some(m) = get("multisubnetfailover") {
@@ -405,27 +482,14 @@ pub fn parse(dsn: &str) -> Result<Config> {
         Some(e) => Some(e.to_string()),
         None => std::env::var("MSSQL_USE_EPA").ok(),
     };
+    let mut epa_enabled = false;
     if let Some(e) = epa.filter(|e| !e.is_empty()) {
         match parse_bool_param(&e)? {
-            Ok(_) => {}
+            Ok(b) => epa_enabled = b,
             Err(err) => {
                 return Err(Error::Go(format!("invalid epa enabled value '{e}': {err}")));
             }
         }
-    }
-    // Not part of msdsn.Parse, but decided at connect time.
-    if get("authenticator").is_some() {
-        return Err(unsupported_param("authenticator"));
-    }
-    if user.contains('\\') {
-        return Err(Error::Unsupported(
-            "integrated (NTLM) authentication for a DOMAIN\\user login".into(),
-        ));
-    }
-    if !instance.is_empty() && port == 0 {
-        return Err(Error::Unsupported(
-            "instance name without a port (SQL Server Browser lookup)".into(),
-        ));
     }
     Ok(Config {
         host,
@@ -434,9 +498,10 @@ pub fn parse(dsn: &str) -> Result<Config> {
         database,
         user,
         password,
+        change_password,
         encryption,
-        trust_server_certificate: trust,
-        certificate_pem,
+        tls,
+        host_in_certificate_provided,
         app_name,
         workstation,
         packet_size,
@@ -445,9 +510,133 @@ pub fn parse(dsn: &str) -> Result<Config> {
         dial_timeout,
         keep_alive,
         no_trace_id,
-        tls13_only,
         multi_subnet_failover,
+        protocol,
+        failover_partner,
+        failover_port,
+        column_encryption,
+        epa_enabled,
+        params,
     })
+}
+
+/// `time.Duration(n) * time.Second` (Go wraps on overflow: decline instead).
+fn go_seconds(n: u64) -> Result<Duration> {
+    if n > (i64::MAX as u64) / 1_000_000_000 {
+        return Err(Error::Unsupported(format!(
+            "a timeout of {n} seconds overflows Go's time.Duration"
+        )));
+    }
+    Ok(Duration::from_secs(n))
+}
+
+/// go-mssqldb `parseTLS` + `SetupTLS`.
+fn parse_tls(
+    params: &BTreeMap<String, String>,
+    host: &str,
+) -> Result<(Encryption, Option<TlsSetup>)> {
+    let get = |k: &str| params.get(k).map(String::as_str);
+    let mut trust = false;
+    let mut strict = false;
+    let encryption = match get("encrypt") {
+        Some(e) => match e.to_lowercase().as_str() {
+            "mandatory" | "yes" | "1" | "t" | "true" => Encryption::Required,
+            "disable" => Encryption::Disabled,
+            "strict" => {
+                strict = true;
+                Encryption::Strict
+            }
+            "optional" | "no" | "0" | "f" | "false" => Encryption::Off,
+            other => return Err(Error::Go(format!("invalid encrypt '{other}'"))),
+        },
+        None => {
+            trust = true;
+            Encryption::Off
+        }
+    };
+    if let Some(t) = get("trustservercertificate") {
+        match parse_bool_param(t)? {
+            Ok(b) => trust = b,
+            Err(e) => {
+                return Err(Error::Go(format!(
+                    "invalid trust server certificate '{t}': {e}"
+                )));
+            }
+        }
+    }
+    let certificate = get("certificate").unwrap_or("");
+    let server_certificate = get("servercertificate").unwrap_or("");
+    let host_in_certificate = get("hostnameincertificate").unwrap_or("");
+    if !server_certificate.is_empty() {
+        if !certificate.is_empty() {
+            return Err(Error::Go(
+                "cannot specify both 'certificate' and 'serverCertificate' parameters".into(),
+            ));
+        }
+        if !host_in_certificate.is_empty() {
+            return Err(Error::Go(
+                "cannot specify both 'serverCertificate' and 'hostnameincertificate' parameters"
+                    .into(),
+            ));
+        }
+    }
+    if encryption == Encryption::Disabled {
+        return Ok((encryption, None));
+    }
+    if strict {
+        trust = false;
+    }
+    let setup_err = |m: String| Error::Go(format!("failed to setup TLS: {m}"));
+    let mut t = TlsSetup {
+        server_name: host.to_string(),
+        insecure_skip_verify: trust,
+        min_version: match get("tlsmin").unwrap_or("") {
+            "1.0" => 0x0301,
+            "1.1" => 0x0302,
+            "1.2" => 0x0303,
+            "1.3" => 0x0304,
+            _ => 0,
+        },
+        ..TlsSetup::default()
+    };
+    if !server_certificate.is_empty() {
+        let pem = read_certificate(server_certificate).map_err(|e| match e {
+            Error::Go(m) => setup_err(format!(
+                "cannot read server certificate {}: {m}",
+                quote(server_certificate).unwrap_or_default()
+            )),
+            u => u,
+        })?;
+        // pem.Decode: the first block, whatever its type.
+        let (block, _) = gohttp::pem::decode(&pem);
+        let Some(block) = block else {
+            return Err(setup_err("failed to decode PEM certificate".into()));
+        };
+        t.insecure_skip_verify = true;
+        t.server_certificate = Some(block.bytes);
+        return Ok((encryption, Some(t)));
+    }
+    if certificate.is_empty() {
+        return Ok((encryption, Some(t)));
+    }
+    let pem = read_certificate(certificate).map_err(|e| match e {
+        Error::Go(m) => setup_err(format!(
+            "cannot read certificate {}: {m}",
+            quote(certificate).unwrap_or_default()
+        )),
+        u => u,
+    })?;
+    if t.server_name.contains(':') && !trust {
+        // setupTLSCommonName (an IPv6 host or a `hostnameincertificate` with ':'): the check
+        // is ported (`TlsSetup::common_name_intermediates`, `connect.rs`), but there was no
+        // IPv6 here to prove it against Go.
+        return Err(Error::Unsupported(
+            "TLS verification with a ServerName containing ':' (setupTLSCommonName, unproved)"
+                .into(),
+        ));
+    }
+    t.root_cas = Some(pem);
+    Ok((encryption, Some(t)))
 }
 
 /// go-mssqldb `readCertificate`: `.pem` files as they are, `.der` files PEM-encoded.
@@ -468,9 +657,14 @@ fn read_certificate(path: &str) -> Result<Vec<u8>> {
         ".der" => {
             let der = read(path)?;
             // x509.ParseCertificate's asn1 texts are not reproduced.
-            gohttp::x509::parse_certificate(&der)
+            let cert = gohttp::x509::parse_certificate(&der)
                 .map_err(|e| Error::Unsupported(format!("certificate {path}: x509 parse: {e}")))?;
-            Ok(pem_encode_certificate(&der))
+            if let Some(why) = cert.unverified {
+                return Err(Error::Unsupported(format!(
+                    "certificate {path}: Go's x509 parser checks {why}"
+                )));
+            }
+            Ok(pem_encode_certificate(&cert.raw))
         }
         other => Err(Error::Go(format!(
             "certificate type {other} is not supported"
@@ -531,7 +725,7 @@ mod tests {
         assert_eq!(c.user, "SA");
         assert_eq!(c.password, "pw");
         assert_eq!(c.encryption, Encryption::Off);
-        assert!(c.trust_server_certificate);
+        assert!(c.tls.as_ref().unwrap().insecure_skip_verify);
         assert_eq!(c.app_name, "go-mssqldb");
     }
 
@@ -543,14 +737,12 @@ mod tests {
         assert_eq!(c.encryption, Encryption::Required);
         // Verifying setups (Go's crypto/tls from gohttp).
         let c = parse("sqlserver://h:1/?encrypt=true").unwrap();
-        assert!(!c.trust_server_certificate);
+        assert!(!c.tls.as_ref().unwrap().insecure_skip_verify);
         let c = parse("sqlserver://h:1/?TrustServerCertificate=false").unwrap();
-        assert!(!c.trust_server_certificate);
-        assert!(
-            parse("sqlserver://[::1]:1/?encrypt=true")
-                .unwrap_err()
-                .is_unsupported()
-        );
+        assert!(!c.tls.as_ref().unwrap().insecure_skip_verify);
+        let c = parse("sqlserver://h:1/?encrypt=true&hostnameincertificate=x").unwrap();
+        assert_eq!(c.tls.as_ref().unwrap().server_name, "x");
+        assert!(c.host_in_certificate_provided);
         assert_eq!(
             parse("sqlserver://h:1/?encrypt=true&certificate=/x/ca.crt").unwrap_err(),
             Error::Go(
@@ -558,10 +750,40 @@ mod tests {
                     .into()
             )
         );
-        assert!(
-            parse("sqlserver://h:1/?encrypt=strict")
-                .unwrap_err()
-                .is_unsupported()
+        let c = parse("sqlserver://h:1/?encrypt=strict&trustservercertificate=true").unwrap();
+        assert_eq!(c.encryption, Encryption::Strict);
+        assert!(!c.tls.as_ref().unwrap().insecure_skip_verify);
+        assert_eq!(
+            go_err("sqlserver://h:1/?servercertificate=a.pem&certificate=b.pem"),
+            "cannot specify both 'certificate' and 'serverCertificate' parameters"
+        );
+    }
+
+    #[test]
+    fn parse_uint_base0() {
+        let ok = |s: &str| parse_uint(s, true, 16).unwrap().unwrap();
+        let err = |s: &str| parse_uint(s, true, 16).unwrap().unwrap_err();
+        assert_eq!(ok("0x10"), 16);
+        assert_eq!(ok("010"), 8);
+        assert_eq!(ok("0b11"), 3);
+        assert_eq!(ok("0o17"), 15);
+        assert_eq!(ok("1_000"), 1000);
+        assert_eq!(ok("0"), 0);
+        assert_eq!(
+            err("0x"),
+            "strconv.ParseUint: parsing \"0x\": invalid syntax"
+        );
+        assert_eq!(
+            err("_1"),
+            "strconv.ParseUint: parsing \"_1\": invalid syntax"
+        );
+        assert_eq!(
+            err("70000"),
+            "strconv.ParseUint: parsing \"70000\": value out of range"
+        );
+        assert_eq!(
+            err("08"),
+            "strconv.ParseUint: parsing \"08\": invalid syntax"
         );
     }
 
@@ -610,11 +832,17 @@ mod tests {
         assert_eq!((c.host.as_str(), c.port), ("::1", 5));
         let c = parse("sqlserver://:5").unwrap();
         assert_eq!(c.host, "localhost");
-        assert!(parse("sqlserver://h/inst").unwrap_err().is_unsupported());
-        assert!(
-            parse("sqlserver://dom%5Cu:p@h:1/")
-                .unwrap_err()
-                .is_unsupported()
+        let c = parse("sqlserver://h/inst").unwrap();
+        assert_eq!((c.instance.as_str(), c.port), ("inst", 0));
+        let c = parse("sqlserver://h/?protocol=admin").unwrap();
+        assert_eq!(c.port, 1434);
+        assert_eq!(
+            go_err("sqlserver://h/?protocol=np"),
+            "No protocol handler is available for protocol: 'np'"
+        );
+        assert_eq!(
+            go_err("sqlserver://h/?log=x"),
+            "invalid log parameter 'x': strconv.ParseUint: parsing \"x\": invalid syntax"
         );
     }
 }

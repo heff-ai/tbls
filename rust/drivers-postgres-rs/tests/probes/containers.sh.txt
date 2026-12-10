@@ -1,0 +1,21 @@
+#!/bin/sh
+# Throwaway servers for pg_cases.py (never the shared compose databases, which are only read).
+# PKI: rust/datasource-http-rs/tests/probes/pki.go.txt into $P, plus enckey.go.txt
+# (client-enc.key) and `openssl pkcs8 -topk8 -in client.key -out client-pk8enc.key
+# -passout pass:secret`; pg-start.sh.txt as $P/pg-start.sh.
+P=/tmp/claude-0/s/471792556918/scratchpad/w7-pg/pki
+run() { docker run -d --name $1 -p 127.0.0.1:$3:5432 -e POSTGRES_PASSWORD=pgpass -e POSTGRES_DB=testdb \
+  -e PGDATA=/pgdata --tmpfs /pgdata:uid=999,gid=999 -e CERT=$4 -e SSL=$5 -v $P:/pki:ro \
+  --entrypoint /pki/pg-start.sh $2; }
+run w7-pg15 postgres:15 45501 server on
+run w7-pg18 postgres:18 45502 server on
+run w7-pg18self postgres:18 45503 other-ca on
+run w7-pg15nossl postgres:15 45504 server off
+sleep 8
+for c in w7-pg15 w7-pg18 w7-pg18self w7-pg15nossl; do docker exec -i $c psql -q -U postgres -d testdb < setup.sql; done
+# hot standby of w7-pg15
+docker run -d --name w7-pg15sb -p 127.0.0.1:45505:5432 -e PGDATA=/pgdata --tmpfs /pgdata:uid=999,gid=999 \
+  --link w7-pg15:primary --user postgres --entrypoint sh postgres:15 \
+  -c 'pg_basebackup -h primary -U postgres -D /pgdata -R -X stream && chmod 700 /pgdata && exec postgres -D /pgdata -c hot_standby=on -c listen_addresses="*"'
+python3 -I fakesrv.py &
+# then: python3 -I run.py pg_cases.py   (run.py.txt, pg_cases.py.txt, fakesrv.py.txt renamed)

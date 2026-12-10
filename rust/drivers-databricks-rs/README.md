@@ -15,7 +15,10 @@ The Go original goes through two Databricks libraries; the parts it uses are por
 | databricks-sql-go v1.19.0 (Thrift backend): DSN parsing, retryablehttp client + retry policy + error handler, PAT, OAuth M2M (host metadata, go-oidc discovery, golang.org/x/oauth2 client credentials with auth-style probing), TCLIService calls, direct results, polling, paging, CloseOperation/CloseSession, feature flags, column-based / inline-Arrow / CloudFetch results, Arrow complex values rendered as JSON | `src/sqlgo.rs`, `src/arrow.rs` |
 | Apache Thrift v0.24.0 `TBinaryProtocol` over `THttpClient` | `src/thrift.rs` (hand-written; dynamic values, fields written in the generated code's order) |
 | Arrow IPC (arrow/go v12 reader) | `src/arrow.rs` (flatbuffers read by hand) |
-| databricks-sdk-go v0.199.0: `NewWorkspaceClient` (config resolution, host metadata, eager credential configuration), PAT / OAuth M2M, `Tables.Get`, `apierr` messages, user agent, traceparent | `src/sdk.rs` |
+| databricks-sdk-go v0.199.0: `NewWorkspaceClient`, host metadata, `Tables.Get` (path escaping through Go's `url.Parse`), `apierr` parsers (JSON, `CODE: msg`, HTML `<pre>`, SCIM), user agent, traceparent | `src/sdk.rs` |
+| databricks-sdk-go config: attribute table, `environment` loader (`DATABRICKS_*`, `ARM_*`, `GOOGLE_CREDENTIALS`, `ACTIONS_*`), `config-file` loader (`DATABRICKS_CONFIG_PROFILE` / `DATABRICKS_CONFIG_FILE`, `[__settings__]`), gopkg.in/ini.v1 v1.67.0 parser, `Validate`, `DebugString`, environments / clouds | `src/sdkcfg.rs` |
+| databricks-sdk-go `httpclient.ApiClient` (retries for `RetryTimeout`, default 5 min, `retries.backoff` with jitter; rate limiter; `refreshTokenErrorMapper` incl. Azure AD errors; the body-reset failure of OAuth form posts), `auth.NewRetryingTokenSource`, `cachedTokenSource` (async refresh run in line), the default credential chain: `pat`, `basic`, `oauth-m2m` (workspace, account and unified hosts), `databricks-cli` (PATH lookup only), `metadata-service`, `github-oidc`, `azure-devops-oidc`, `env-oidc`, `file-oidc`, `github-oidc-azure`, `azure-msi`, `azure-client-secret`, `azure-cli` (tenant lookup, PATH lookup only), `google-*` (detection only) | `src/sdkauth.rs` |
+| `database/sql` `convertAssign` of float64/float32/`time.Time`, arrow-go `decimal128.ToFloat64`, `strconv.FormatFloat`, RFC3339Nano, `rowscanner.HandleDateTime`, sql-go `jsonfmt`/`decimalfmt` for nested values | `src/govalue.rs` |
 | `encoding/json` behaviors used (struct field case folding, last duplicate wins, `json.Marshal` escaping) | `src/gojson.rs` |
 | `net/http` + `crypto/tls` | `crates/gohttp` through `src/transport.rs` |
 
@@ -71,6 +74,12 @@ deciding it (ADR-019, approved policy; see below).
   `CloseOperation` exactly when Go sends it, `CloseSession` per pooled session in pool order.
 - database/sql pool effects: a `SHOW CREATE TABLE` inside the tables loop opens a second
   session; sessions whose OpenSession status is SUCCESS_WITH_INFO are closed after each use.
+- database/sql's bad-connection retry: a TCLIService call failing with "Invalid SessionHandle"
+  (`handleClientMethodError` -> `BadConnectionError`) closes the session; `db.Query` runs again
+  twice with a cached or new connection, then once with a new one; a failing `rows.Close`
+  closes the connection instead of pooling it.
+- Arrow IPC record batches with `BodyCompression` LZ4_FRAME (arrow-go v12 `ipcSource.buffer`:
+  per-buffer `int64` length, -1 = stored) through pure-Rust `lz4_flex`.
 - Retries: retryablehttp's policy (5 attempts, 1/2/4/8 s backoff or `Retry-After`, ExecuteStatement
   never retried, 429/503 not retried for the feature-flag fetch) and its error-handler texts
   (`request error after N attempt(s): ...`, reason-phrase headers, `rate limit exceeded (HTTP 429)`).
@@ -99,18 +108,32 @@ TLS terminator with a throw-away CA; the Rust port runs against the same mock th
 plain-HTTP test transport. Outputs (tbls `output/json`) and the requests the mock received are
 compared.
 
-- `tests/fixtures/` - 93 cases, replayed by `tests/replay.rs` without Go or network:
-  55 scenario variations (PAT/M2M, explicit schema/catalog mode, Arrow/column/CloudFetch results,
-  direct/open/paged/polled operations, protocol V1/V4/V7, retries, HTTP and Thrift errors, scan
-  errors, NULLs, special characters, nested types with every odd `type_json`, host metadata,
-  agent env), the two samples, and 36 `databricks://` URL/DSN-parsing cases. **Output and
-  requests equal Go's in 87 cases, 0 mismatches**; 6 cases are expected `Unsupported`
-  (listed below).
+- `tests/fixtures/` - 203 cases, replayed by `tests/replay.rs` without Go or network (result,
+  every request, and Go's stderr lines with time stamps removed): 55 scenario variations
+  (PAT/M2M, explicit schema/catalog mode, Arrow/column/CloudFetch results, direct/open/paged/
+  polled operations, protocol V1/V4/V7, retries, HTTP and Thrift errors, scan errors, NULLs,
+  special characters, nested types with every odd `type_json`, host metadata, agent env), the
+  two samples, 36 `databricks://` URL/DSN-parsing cases, and 110 `sdk_*` cases (2026-12-10,
+  `tests/tools/gen_sdk.py` / `run_sdk.py` / `export_sdk.py`, config files in `tests/sdkfiles/`):
+  SDK configuration from the environment and profiles (conflicts, bad bool/int values,
+  missing/reserved profiles, ini syntax errors, a directory, `~` without a file), every
+  credential strategy listed above with its success and error paths (`DATABRICKS_AUTH_TYPE`
+  and chain fall-through, Azure hosts with and without a port, account/unified hosts, group
+  role assumption), the 5-minute and profile `retry_timeout_seconds` retry windows, 429/502/
+  503/504 on API and token requests, HTML/string/SCIM error bodies, Unity Catalog names with
+  spaces, `%`, `?`, Unicode and control bytes, Invalid SessionHandle retries, LZ4-compressed
+  Arrow (inline, paged, CloudFetch). **198 equal Go's result, requests and stderr; 5 are
+  expected `Unsupported`; 0 mismatches.** One case (`sdk_tables_503_retry_5min`) runs for five
+  minutes in Go: Go sent 34 `Tables.Get` attempts, the port 33 (random jitter; the replay
+  allows one retried request more or less, and `sdkauth::tests::five_minute_retry_window`
+  checks the count for fixed jitter). The Go probe ran 111 cases: 109 identical, that one, and
+  `bad_session_fetch` declined (nil-table relation, below).
 - `tests/recorded/` - 12 real Databricks warehouse responses (the recordings shipped in
   databricks-sql-go's testdata, converted back to Thrift by `tests/tools/rec2thrift.py`), read
   through `database/sql` by Go and by the port (`tests/recorded.rs`): 131,704 cells,
-  43,949 equal, 87,755 `Unsupported` (floats, decimals, dates, timestamps converted to strings),
-  **0 different**; requests equal in all 12.
+  131,699 equal (floats, decimals, dates, timestamps and nested values included, 2026-12-10),
+  5 `Unsupported` (maps keyed by complex values, invalid UTF-8 binary), **0 different**;
+  requests equal in all 12.
 - `tests/transport.rs` - the gohttp transport sends byte-for-byte the requests of the plain
   test transport.
 - Samples: `sample/databricks` (TPC-H) and `sample/databricks_nested_types` are reproduced by
@@ -129,7 +152,7 @@ compared.
   the requests the mock saw and the CONNECT targets compared. Result (2026-12-10): 1,321
   steps: 1,253 identical, 68 declined, 0 different. Declines: the expected `Unsupported`
   fixtures (`dsn_31`, `dsn_32`, `host_metadata_bad_type`, `unsupported_fk_unknown_parent`,
-  `unsupported_sdk_m2m_chain`: 12 each), `lint -c` with `unrelatedTable` over two or more
+  `unsupported_sdk_m2m_chain` (now `sdk_m2m_chain_fallthrough`, answered): 12 each), `lint -c` with `unrelatedTable` over two or more
   tables (Go's random map order, 6), `ls` of `special_chars*` (go-runewidth table cells, 2).
   `unsupported_telemetry_enabled` succeeds and differs from Go only in the 270 `/telemetry-ext`
   uploads (and their 270 `RoundTripper returned ...` stderr lines) Go made and the front
@@ -140,6 +163,16 @@ compared.
   This run found and fixed two stderr gaps of the port: databricks-sdk-go's `[WARN]` host
   metadata lines and Go's `RoundTripper returned a response & error; ignoring response` line
   when sql-go's retrying client gives up with a response (see stderr).
+  Re-run by an independent verifier (2026-12-10) with `TelemetryPolicy::Off` (no feature-flag
+  GET, ADR-019; the harness leaves Go's 894 flag GETs out and checks the front door sent none,
+  and drops Go's `RoundTripper ...` lines when the scenario's flag GET fails with a 5xx):
+  1,321 steps, 1,255 identical, 66 declined, 0 different.
+  @@FRONTDOOR@@
+- `tests/tools/adversarial.py` (same harness): 17 scenario/environment variants
+  frontdoor.py does not cover: host metadata 500 with an API error, HTML 403, `{account_id}`
+  templates with and without an account, `{}` and `null` documents; feature flags malformed,
+  429, 502/503, `flags` not an array; telemetry on with a 401 session and with M2M; refused and
+  lower-case proxies, an untrusted CA; `dsn.tls` config and `diff` against json://. 0 different.
 
 Re-run: `tests/tools/runall.py`, `run_dsn.py`, `run_recorded.py` (need the Go probe built in
 scratch), then `export.py` / `export_recorded.py` to refresh the fixtures.
@@ -158,6 +191,19 @@ retries, or one it does not retry), its error handler returns the response and t
 and Go's `net/http` client logs `RoundTripper returned a response & error; ignoring
 response`: reproduced (`sqlgo.rs`, `http_do`).
 
+`DATABRICKS_LOG_LEVEL` (databricks-sql-go's zerolog logger, user-configurable logging kept
+per ADR-019; `src/zlog.rs`): the package `init` runs in every tbls process, whatever the
+command, so an unknown value prints `{"level":"error","time":"<RFC 3339>","message":"log
+level <v> not recognized"}` and a level at or below `info` (names in any case, or `int8`
+numbers) prints `{"level":"info",...,"message":"setting log level to <level>"}` first on
+stderr: reproduced for every command the front door answers (`cmd_rs::golog`,
+`goslog::prelude`; stdout on a terminal, where zerolog's colour `ConsoleWriter` is used,
+falls back). A Databricks run at `trace`/`debug`/`info` declines (the driver's info and
+debug events are not ported); higher levels only silence lines the port does not write.
+Proof: 27 values (names, cases, numbers and bounds, empty, escapes, invalid UTF-8) × 9
+commands (`version`, `--help`, `out`, `ls`, a flag error, a json:// error, `completion`,
+`__complete`, `diff`): 243 identical to Go `./tbls`, 0 declined, 0 mismatches.
+
 ## Unsupported (declined, never silently different)
 
 - **Usage telemetry** (ADR-019): when the server's feature flag
@@ -165,26 +211,39 @@ response`: reproduced (`sqlgo.rs`, `http_do`).
   `/telemetry-ext` (and Go's `net/http` logs `RoundTripper returned a response & error;
   ignoring response` for each failed upload). Never reproduced: `TelemetryPolicy::Off` (no
   upload and no feature-flag GET `/api/2.0/connector-service/feature-flags/GOLANG/<version>`,
-  whose only use in v1.19.0 is deciding the upload; same output and all other requests; what
-  the front door uses), `TelemetryPolicy::Skip` (no upload, the feature-flag GET still sent)
+  whose only use in v1.19.0 is deciding the upload; same output and all other requests, except
+  that a failing (5xx) flag GET's retries and Go's `RoundTripper returned ...` lines are gone
+  too; what the front door uses), `TelemetryPolicy::Skip` (no upload, the feature-flag GET still sent)
   or the library default `TelemetryPolicy::Unsupported`.
 - A `/.well-known/databricks-config` document Go fails to decode (see stderr).
 - **OAuth U2M** (`authType=OauthU2M`): opens a browser - needs the user's approval; declined.
-- SDK: configuration from `DATABRICKS_*`, `ARM_*`, `GOOGLE_CREDENTIALS`, `ACTIONS_ID_TOKEN_*`
-  environment variables (and therefore profiles from `~/.databrickscfg`); M2M failure in the SDK's
-  default credential chain (Go then tries the other strategies, including running the
-  `databricks` CLI); SDK transient-error retries (Go retries for up to 5 minutes); M2M against
-  account/unified hosts; Unity Catalog table names needing URL escaping; HTML error pages.
+- SDK strategies that run an external program (ADR-020, user approval needed): `databricks-cli`
+  when the `databricks` CLI is found on `PATH` (or `DATABRICKS_CLI_PATH`), `azure-cli` when `az`
+  is found (Go runs `databricks auth token` / `az account get-access-token`). Not found: Go's
+  behaviour (skipped in the chain, `databricks CLI not found` / `not configured`) is reproduced;
+  only the lookup is done, nothing is executed.
+- SDK `google-credentials` / `google-id` when configured on a GCP workspace
+  (google.golang.org/api `idtoken` and `impersonate` ID tokens are not ported; detection and
+  the "not configured" paths are). `skip_verify` in a profile. Config values Go reads with
+  `%(name)s` interpolation (`[__settings__] default_profile`), non-UTF-8 config files.
+- SDK: a JSON response Go fails to unmarshal into its struct (Go appends a request/response
+  dump; HTML bodies are reproduced: `received HTML response instead of JSON`), HTTP redirects
+  in the plain test transport, Azure Resource Manager errors (only reached by resource-ID host
+  resolution, which tbls never needs), `Retry-After` dates.
 - sql-go: DSN driver options and more than one session parameter (Go sends the map in random
   order) - tbls only builds such DSNs when a catalog/schema value contains `&`; Reyden/real-time
   warehouses that reject Thrift (KP001: Go tries the kernel backend, not compiled into tbls);
-  "Invalid SessionHandle" bad-connection retries; staging operations; malformed Thrift or Arrow
-  responses (Go's protocol error texts); dictionary-encoded or compressed Arrow bodies; HTTP
-  redirects in the plain test transport (gohttp follows them like Go).
-- Driver values whose `database/sql` string conversion is not ported: floats, decimals, dates,
-  timestamps, invalid UTF-8 (they never appear in the columns tbls scans).
+  staging operations; malformed Thrift or Arrow responses (Go's protocol error texts);
+  dictionary-encoded Arrow fields (Go: `arrow row scanner unhandled type dictionary<...>`, text
+  not reproduced) and ZSTD-compressed bodies; HTTP redirects in the plain test transport.
+- Driver values whose `database/sql` string conversion is not ported: map values keyed by
+  complex values, invalid UTF-8, a TIMESTAMP/DATE string Go cannot parse (it logs and returns a
+  zero time), time values with a session `timezone` other than UTC (none of them appear in the
+  columns tbls scans).
 - A foreign key whose table or referenced table is not among the analyzed tables while a column
-  matches (Go keeps a relation with a nil table on the column; later output code dereferences it).
+  matches (Go keeps a relation with a nil table on the column; `out -t json` works in Go, but
+  `doc`, ER and filters dereference it and panic). Reproducing it needs a relation without a
+  table in `schema-rs`'s model; it stays declined (fixture `sdk_bad_session_fetch` reaches it).
 
 ## Deviations to approve
 
@@ -194,6 +253,13 @@ response`: reproduced (`sqlgo.rs`, `http_do`).
   `Content-Length` instead of `Transfer-Encoding: chunked`. Same requests otherwise.
 - User agents claim the Go runtime the original reports (`go/1.27.3` in the SDK's user agent),
   as the faithful translation does.
+- `cachedTokenSource`'s asynchronous refresh (a goroutine started when half the token's life,
+  at most 20 minutes, is left) runs to completion before the request that triggered it; the
+  request still uses the cached token, as in Go. Go races the refresh with the request, so the
+  request order around a refresh can differ; tokens and outcomes are the same.
+- Retry jitter (`retries.backoff`, the token sources' backoff) uses the OS random source; the
+  number of attempts inside a retry window can differ by one from a Go run, as between two Go
+  runs.
 
 ## Requires live-account verification
 
@@ -212,10 +278,20 @@ recorded server responses; the following could only be checked against a real wo
    gohttp (system roots, proxies), HTTP/1.1 acceptance by the warehouse endpoint.
 5. Error texts of real failures (wrong token, missing warehouse, permission errors) - the mock
    covers their shapes, not the servers' wording.
+6. SDK credential strategies against the real services (scripted from the Go source and
+   checked against Go on the mock only): Azure AD client-secret and managed-identity (IMDS)
+   tokens, GitHub Actions and Azure DevOps OIDC token requests and the Databricks token
+   exchange, the VS Code metadata service, account/unified-host M2M, `/aad/auth` tenant
+   discovery; `~/.databrickscfg` files written by the databricks CLI; LZ4-compressed Arrow
+   batches from a warehouse (Go never asks for them; only a server that compresses anyway
+   sends them).
 
 ## Dependencies (ADR-011)
 
-`cargo tree -e normal,build --target all`: 81 crates, no `*-sys`, no `cc`/`bindgen`/`cmake`
-build scripts, no `ring`/`aws-lc-rs`/`openssl`/`native-tls`, no WASM (`cargo tree -i ring` and
-`-i cc`: nothing). Direct dependencies: `schema-rs`, `datasource-rs`, `gohttp` (rustls +
-RustCrypto), `miniz_oxide`, `getrandom` (OS randomness through libc). Dev: `serde_json`, `sha2`.
+`cargo tree -e normal,build --target all` (2026-12-10): no `*-sys` crate except `windows-sys`
+(OS bindings of `crates/gosys`, allowed like `libc`), no `cc`/`bindgen`/`cmake` build scripts,
+no `ring`/`aws-lc-rs`/`openssl`/`native-tls`, no WASM. Direct dependencies: `schema-rs`,
+`datasource-rs`, `gohttp` (rustls + RustCrypto), `gosys` (Go's `os.PathError` texts and
+`path/filepath`), `miniz_oxide`, `lz4_flex` (pure-Rust LZ4 frames, decode only), `getrandom`
+(OS randomness through libc). Dev: `serde_json`, `sha2`, `lz4_flex` (frame encoder for the
+mock).

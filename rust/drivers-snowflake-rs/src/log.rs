@@ -9,9 +9,66 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use regex::Regex;
 
 /// `ERROR` lines are the only ones tbls' default level (`error`) prints, unless
-/// `GITHUB_ACTIONS` is set (level `fatal`: nothing).
+/// `GITHUB_ACTIONS` is set (level `fatal`: nothing), or the DSN's `tracing` set the global
+/// level since (see [`set_tracing_level`]).
 fn enabled() -> bool {
-    std::env::var_os("GITHUB_ACTIONS").is_none_or(|v| v.is_empty())
+    match TRACING.load(std::sync::atomic::Ordering::Relaxed) {
+        TRACING_ERROR => true,
+        TRACING_OFF => false,
+        _ => std::env::var_os("GITHUB_ACTIONS").is_none_or(|v| v.is_empty()),
+    }
+}
+
+const TRACING_UNSET: u8 = 0;
+const TRACING_ERROR: u8 = 1;
+const TRACING_OFF: u8 = 2;
+/// The level `logger.SetLogLevel(config.Tracing)` left on gosnowflake's global logger (it
+/// outlives the connection, as in Go).
+static TRACING: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(TRACING_UNSET);
+
+/// What a DSN's `tracing` does to the global logger (`rawLogger.SetLogLevel`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Tracing {
+    /// `ERROR`: the default lines, also under `GITHUB_ACTIONS`.
+    Error,
+    /// `FATAL` / `OFF`: no line on the reproduced paths.
+    Off,
+    /// `TRACE` / `DEBUG` / `INFO` / `WARN`: gosnowflake's other lines (not reproduced).
+    Verbose,
+    /// `sflog.ParseLevel` fails: the error `OpenWithConfig` returns.
+    Unknown(String),
+}
+
+/// `sflog.ParseLevel(strings.ToUpper(level))` (Go's per-rune simple upper case mapping).
+pub fn parse_tracing(level: &str) -> Tracing {
+    let upper: String = level
+        .chars()
+        .map(|c| {
+            let mut u = c.to_uppercase();
+            match (u.next(), u.next()) {
+                (Some(x), None) => x,
+                _ => c,
+            }
+        })
+        .collect();
+    match upper.as_str() {
+        "ERROR" => Tracing::Error,
+        "FATAL" | "OFF" => Tracing::Off,
+        "TRACE" | "DEBUG" | "INFO" | "WARN" => Tracing::Verbose,
+        _ => Tracing::Unknown(format!(
+            "error while setting log level. unknown log level: {upper}"
+        )),
+    }
+}
+
+/// Applies a supported `tracing` level process-wide.
+pub fn set_tracing_level(t: &Tracing) {
+    let v = match t {
+        Tracing::Error => TRACING_ERROR,
+        Tracing::Off => TRACING_OFF,
+        _ => return,
+    };
+    TRACING.store(v, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// Where log lines go: stderr (as gosnowflake), or a buffer (tests).
@@ -52,6 +109,7 @@ impl Logger {
                 Err(p) => p.into_inner().push(line),
             },
             None => {
+                goslog::prelude::flush();
                 let mut e = std::io::stderr().lock();
                 let _ = e.write_all(line.as_bytes());
             }

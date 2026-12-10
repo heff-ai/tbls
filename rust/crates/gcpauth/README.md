@@ -106,6 +106,19 @@ client the library uses (auth `DefaultClient` 30s timeout + proxy env; oauth2
   in 1.27.3): syntax errors, `UnmarshalTypeError` texts (root type name, JSON-path fields,
   array-index form), case-insensitive field matching, invalid UTF-8 handling are those of v2.
 
+## Logging (`GOOGLE_SDK_GO_LOGGING_LEVEL`, ADR-019)
+
+`src/internallog.rs` (on `crates/goslog`): the auth library's debug lines, `<what> request`
+before `client.Do` (method, URL, the headers the library set, the body) and `<what>
+response` once the body was read, whatever the status: `2LO token`, `3LO token`,
+`impersonated token`, `sts token`, `url subject token`, and `metadata` for each attempt of
+the auth library's metadata client (`get_logged`: compute token, universe domain; the
+default client used by x/oauth2 and `metadata.ProjectID()` logs nothing), plus `created
+self-signed JWT` with the token. x/oauth2 and `google.golang.org/api/impersonate` log
+nothing. An `http.NewRequest` failure precedes Go's request line, so none is written then.
+`ProcessState::log_sink` / `log_time` are the seams (stderr and local time by default).
+Proved end to end through drivers-bq-rs and drivers-spanner-rs (their READMEs).
+
 ## Unsupported (declines)
 
 gdch_service_account; external_account with AWS, executable or X.509 sources (their

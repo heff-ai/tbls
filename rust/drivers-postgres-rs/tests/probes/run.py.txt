@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Differential runner: Go ./tbls vs the Rust front door on PostgreSQL connections.
+
+Usage: run.py cases.py [filter]
+Each case: name, url (the dsn) or config (whole .tbls.yml text), optional args, env (None
+removes a variable), files ({relative path: (mode, text)} written into a fresh HOME), timeout.
+The front door's fallbacks are counted with RUST_ANYTHING_FALLBACK_LOG.
+"""
+import json, os, re, shutil, subprocess, sys, tempfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GO = "/home/user/tbls/tbls"
+RS = "/home/user/tbls/rust/app/target/debug/tbls"
+
+
+def run(binary, case, workdir, home, fallback_log=None):
+    env = {"PATH": "/usr/bin:/bin", "HOME": home, "USER": "postgres"}
+    for k, v in case.get("env", {}).items():
+        v = v.replace("{HOME}", home).replace("{WD}", workdir) if isinstance(v, str) else v
+        if v is None:
+            env.pop(k, None)
+        else:
+            env[k] = v
+    if fallback_log:
+        env["RUST_ANYTHING_FALLBACK_LOG"] = fallback_log
+    args = [a.replace("{WD}", workdir) for a in case.get("args", ["out", "-t", "json"])]
+    cmd = [binary] + args + ["-c", os.path.join(workdir, "cfg.yml")]
+    t = time.time()
+    try:
+        p = subprocess.run(cmd, cwd=workdir, env=env, capture_output=True, timeout=case.get("timeout", 60))
+        rc, out, err = p.returncode, p.stdout, p.stderr
+    except subprocess.TimeoutExpired as e:
+        rc, out, err = "timeout", e.stdout or b"", e.stderr or b""
+
+    def norm(b):
+        b = re.sub(rb"(read|write) tcp (127\.0\.0\.1|\[::1\]):\d+->", rb"\1 tcp \2:PORT->", b)
+        b = re.sub(rb"current time \S+ is after", rb"current time NOW is after", b)
+        # lib/pq's random SCRAM client nonce
+        b = re.sub(rb'want "[A-Za-z0-9+/=]{24}"\+', rb'want "NONCE"+', b)
+        return b.replace(home.encode(), b"{HOME}").replace(workdir.encode(), b"{WD}")
+    return rc, norm(out), norm(err), time.time() - t
+
+
+def setup_home(case, base):
+    home = os.path.join(base, "home")
+    os.makedirs(home)
+    for rel, (mode, text) in case.get("files", {}).items():
+        path = os.path.join(home, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if text.startswith("@copy:"):
+            shutil.copy(text[6:], path)
+        else:
+            with open(path, "w") as f:
+                f.write(text.replace("{HOME}", home))
+        os.chmod(path, mode)
+    return home
+
+
+def main():
+    cases = {}
+    exec(open(sys.argv[1]).read(), cases)
+    cases = cases["CASES"]
+    flt = sys.argv[2] if len(sys.argv) > 2 else ""
+    stats = {"identical": 0, "declined": 0, "mismatch": 0}
+    results = []
+    for case in cases:
+        if flt and not re.search(flt, case["name"]):
+            continue
+        outs = []
+        for binary in (GO, RS):
+            with tempfile.TemporaryDirectory(dir="/tmp/claude-0/s/471792556918/scratchpad/w7-pg") as wd:
+                home = setup_home(case, wd)
+                text = case.get("config") or ("dsn: " + json.dumps(case["url"]) + "\n")
+                with open(os.path.join(wd, "cfg.yml"), "w") as f:
+                    f.write(text.replace("{HOME}", home))
+                fl = os.path.join(wd, "fallback.log") if binary == RS else None
+                r = run(binary, case, wd, home, fl)
+                declined = bool(fl) and os.path.exists(fl) and os.path.getsize(fl) > 0
+                reason = open(fl).read() if declined else ""
+                outs.append((r, declined, reason))
+        (go, _, _), (rs, declined, reason) = outs
+        same = go[:3] == rs[:3]
+        kind = "declined" if declined else ("identical" if same else "mismatch")
+        stats[kind] += 1
+        first = (go[1] or go[2]).decode(errors="replace").splitlines()[:1]
+        print(f"{kind:9} {case['name']:34} exit={go[0]} go={go[3]:.1f}s rs={rs[3]:.1f}s  {first[0][:140] if first else ''}")
+        if not same:
+            print("   GO:", go[0], go[1][:500], go[2][:500])
+            print("   RS:", rs[0], rs[1][:500], rs[2][:500])
+        results.append({"name": case["name"], "kind": kind, "exit": go[0]})
+    print(json.dumps(stats))
+
+
+main()

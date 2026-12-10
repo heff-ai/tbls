@@ -331,8 +331,10 @@ pub enum ColData {
         values: Vec<i128>,
         scale: i32,
     },
-    Date,
-    Timestamp,
+    /// Date32 days.
+    Date(Vec<i32>),
+    /// Timestamp values (databricks-sql-go reads every unit as microseconds).
+    Timestamp(Vec<i64>),
     List {
         offsets: Vec<i32>,
         child: Box<Column>,
@@ -558,13 +560,21 @@ impl<'a> BatchCtx<'a> {
                 if *unit != 0 {
                     return unsupported("Date64 column (Go: unhandled type)");
                 }
-                self.buffer()?;
-                data = ColData::Date;
+                data = ColData::Date(
+                    self.fixed::<4>(len)?
+                        .into_iter()
+                        .map(i32::from_le_bytes)
+                        .collect(),
+                );
             }
             DataType::Timestamp => {
                 validity = self.validity(len, nulls)?;
-                self.buffer()?;
-                data = ColData::Timestamp;
+                data = ColData::Timestamp(
+                    self.fixed::<8>(len)?
+                        .into_iter()
+                        .map(i64::from_le_bytes)
+                        .collect(),
+                );
             }
             DataType::List(child) => {
                 validity = self.validity(len, nulls)?;
@@ -664,14 +674,28 @@ pub fn read_records(stream: &[u8]) -> Result<(Vec<Field>, Vec<Record>)> {
             buf: m.meta,
             pos: m.header_pos,
         };
-        if t.field(3).is_some() {
-            return unsupported("compressed record batch body");
-        }
         let length = t.i64_or(0, 0);
         let nodes = struct_vec(&t, 1)?;
-        let buffers = struct_vec(&t, 2)?;
+        let mut buffers = struct_vec(&t, 2)?;
+        let owned;
+        let body: &[u8] = match t.table(3) {
+            None => m.body,
+            Some(c) => {
+                // BodyCompression{codec, method}: LZ4_FRAME (0), per BUFFER (0).
+                if c.u8_or(0, 0) != 0 {
+                    return unsupported("ZSTD-compressed record batch body");
+                }
+                if c.u8_or(1, 0) != 0 {
+                    return unsupported("record batch body compression method");
+                }
+                let (b, list) = decompress_buffers(m.body, &buffers)?;
+                owned = b;
+                buffers = list;
+                &owned
+            }
+        };
         let mut ctx = BatchCtx {
-            body: m.body,
+            body,
             nodes,
             buffers,
             inode: 0,
@@ -693,6 +717,52 @@ pub fn read_records(stream: &[u8]) -> Result<(Vec<Field>, Vec<Record>)> {
         });
     }
     Ok((fields, out))
+}
+
+/// arrow-go v12 `ipcSource.buffer` with a codec: every non-empty buffer is an `int64`
+/// uncompressed length (-1: stored as is) and an LZ4 frame. Returns a new body holding the
+/// plain buffers (8-byte aligned) and their (offset, length) list.
+/// A decompressed body and its buffer list.
+type PlainBody = (Vec<u8>, Vec<(i64, i64)>);
+
+fn decompress_buffers(body: &[u8], bufs: &[(i64, i64)]) -> Result<PlainBody> {
+    let mut out = Vec::new();
+    let mut list = Vec::with_capacity(bufs.len());
+    for &(off, len) in bufs {
+        while out.len() % 8 != 0 {
+            out.push(0);
+        }
+        let start = out.len() as i64;
+        if len == 0 {
+            list.push((start, 0));
+            continue;
+        }
+        let (Ok(o), Ok(l)) = (usize::try_from(off), usize::try_from(len)) else {
+            return unsupported("negative buffer");
+        };
+        let Some(raw) = body.get(o..o.saturating_add(l)) else {
+            return unsupported("buffer outside the body");
+        };
+        let Some((head, rest)) = raw.split_first_chunk::<8>() else {
+            return unsupported("compressed buffer without its length prefix (Go panics)");
+        };
+        let size = i64::from_le_bytes(*head);
+        if size == -1 {
+            out.extend_from_slice(rest);
+        } else {
+            let Ok(size) = usize::try_from(size) else {
+                return unsupported("negative uncompressed buffer length");
+            };
+            let mut dec = lz4_flex::frame::FrameDecoder::new(rest);
+            let mut plain = vec![0u8; size];
+            if std::io::Read::read_exact(&mut dec, &mut plain).is_err() {
+                return unsupported("a malformed LZ4 frame (Go panics in arrow/ipc)");
+            }
+            out.extend_from_slice(&plain);
+        }
+        list.push((start, out.len() as i64 - start));
+    }
+    Ok((out, list))
 }
 
 fn struct_vec(t: &Table<'_>, i: usize) -> Result<Vec<(i64, i64)>> {
@@ -723,8 +793,11 @@ pub enum Value {
     Bytes(Vec<u8>),
     Int(i64),
     Bool(bool),
-    /// A value (float, decimal, time, invalid UTF-8 string) whose conversion by
-    /// `database/sql` is not reproduced.
+    Float64(f64),
+    Float32(f32),
+    /// A `time.Time` in UTC (Unix nanoseconds).
+    Time(i128),
+    /// A value whose conversion by `database/sql` is not reproduced.
     Unsupported(String),
 }
 
@@ -738,12 +811,30 @@ pub fn column_value(c: &Column, i: usize, is_timestamp_db: bool) -> Value {
         ColData::Null => Value::Nil,
         ColData::Bool(v) => v.get(i).map_or(Value::Nil, |b| Value::Bool(*b)),
         ColData::Int(v) => v.get(i).map_or(Value::Nil, |x| Value::Int(*x)),
-        ColData::F32(_) | ColData::F64(_) | ColData::Decimal { .. } => {
-            Value::Unsupported("a float/decimal value".into())
-        }
+        ColData::F32(v) => v.get(i).map_or(Value::Nil, |x| Value::Float32(*x)),
+        ColData::F64(v) => v.get(i).map_or(Value::Nil, |x| Value::Float64(*x)),
+        // UseArrowNativeDecimal is false: the decimal128 holder's float64.
+        ColData::Decimal { values, scale } => match values.get(i) {
+            None => Value::Nil,
+            Some(x) => match crate::govalue::decimal_to_f64(*x, *scale) {
+                Some(f) => Value::Float64(f),
+                None => Value::Unsupported("a decimal scale outside [-38, 38]".into()),
+            },
+        },
         ColData::Utf8(v) => {
             if is_timestamp_db {
-                return Value::Unsupported("a TIMESTAMP string value".into());
+                // timestampStringValueContainer: HandleDateTime(.., "TIMESTAMP", .., UTC).
+                return match v.get(i).map(|b| std::str::from_utf8(b)) {
+                    None => Value::Nil,
+                    Some(Ok(s)) => match crate::govalue::parse_datetime_utc(s, true) {
+                        Some(t) => Value::Time(t),
+                        None => Value::Unsupported(
+                            "a TIMESTAMP string Go cannot parse (it logs and returns a zero time)"
+                                .into(),
+                        ),
+                    },
+                    Some(Err(_)) => Value::Unsupported("a string that is not valid UTF-8".into()),
+                };
             }
             match v.get(i) {
                 None => Value::Nil,
@@ -754,7 +845,13 @@ pub fn column_value(c: &Column, i: usize, is_timestamp_db: bool) -> Value {
             }
         }
         ColData::Binary(v) => v.get(i).map_or(Value::Nil, |b| Value::Bytes(b.clone())),
-        ColData::Date | ColData::Timestamp => Value::Unsupported("a date/time value".into()),
+        // Date32.ToTime().In(UTC); a timestamp through the microsecond toTimestampFn.
+        ColData::Date(v) => v.get(i).map_or(Value::Nil, |d| {
+            Value::Time(i128::from(*d) * 86_400 * 1_000_000_000)
+        }),
+        ColData::Timestamp(v) => v
+            .get(i)
+            .map_or(Value::Nil, |t| Value::Time(i128::from(*t) * 1_000)),
         ColData::List { .. } | ColData::Struct { .. } | ColData::Map { .. } => {
             match complex_value(c, i) {
                 Ok(s) => Value::Str(s),
@@ -880,6 +977,40 @@ fn scalar_json(c: &Column, i: usize) -> std::result::Result<String, String> {
             let s = String::from_utf8(b.clone()).map_err(|_| "invalid UTF-8 string in a list")?;
             Ok(marshal_string(&s))
         }
+        ColData::F32(v) => {
+            let f = f64::from(*v.get(i).ok_or("index")?);
+            if !f.is_finite() {
+                return Err("a non-finite nested float (json.Marshal error)".into());
+            }
+            Ok(crate::govalue::format_float_json(f, true))
+        }
+        ColData::F64(v) => {
+            let f = *v.get(i).ok_or("index")?;
+            if !f.is_finite() {
+                return Err("a non-finite nested float (json.Marshal error)".into());
+            }
+            Ok(crate::govalue::format_float_json(f, false))
+        }
+        ColData::Decimal { values, scale } => Ok(crate::govalue::decimal_exact(
+            *values.get(i).ok_or("index")?,
+            *scale,
+        )),
+        // json.Marshal([]byte): standard base64 in quotes.
+        ColData::Binary(v) => Ok(format!(
+            "\"{}\"",
+            crate::goutil::base64_std(v.get(i).ok_or("index")?)
+        )),
+        // marshalScalar: a time.Time as "<t.String()>" (UTC).
+        ColData::Date(v) => Ok(format!(
+            "\"{}\"",
+            crate::govalue::format_time_string_utc(
+                i128::from(*v.get(i).ok_or("index")?) * 86_400 * 1_000_000_000
+            )
+        )),
+        ColData::Timestamp(v) => Ok(format!(
+            "\"{}\"",
+            crate::govalue::format_time_string_utc(i128::from(*v.get(i).ok_or("index")?) * 1_000)
+        )),
         _ => Err("a nested value type whose JSON form is not reproduced".into()),
     }
 }

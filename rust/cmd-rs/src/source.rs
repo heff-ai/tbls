@@ -85,8 +85,13 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
                     driver.analyze(&mut s)?
                 }
                 DriverKind::Mssql => {
-                    drivers_mssql_rs::Mssql::open_sql(&t.sql_driver, &t.driver_dsn)?
-                        .analyze(&mut s)?
+                    // `fedauth=` (the azuresql driver) reads AZURE_* through os.Getenv.
+                    drivers_mssql_rs::Mssql::open_sql_env(
+                        &t.sql_driver,
+                        &t.driver_dsn,
+                        go_getenv(),
+                    )?
+                    .analyze(&mut s)?
                 }
                 DriverKind::Clickhouse => {
                     drivers_clickhouse_rs::ClickHouse::open_target(&t)?.analyze(&mut s)?
@@ -144,9 +149,32 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
             let env = setenv(env);
             return Ok(drivers_spanner_rs::analyze_spanner(&db, &env)?);
         }
+        Analysis::ExtDriver { bin, url } => {
+            // tbls-driver-<scheme>: sees what earlier DSNs set with os.Setenv.
+            return crate::extdriver::analyze(&bin, &url, &setenv(Vec::new()));
+        }
+        Analysis::AzureSql { url, schema_name } => {
+            // datasource.AnalyzeAzureSQL: go-mssqldb's azuread connector (Azure AD tokens
+            // from crates/azidentity; az/azd CLI and browser sign-in decline, ADR-020).
+            s.name = schema_name;
+            drivers_mssql_rs::Mssql::open_azuresql_env(&url, go_getenv())?.analyze(&mut s)?;
+        }
         _ => return decline("data source not ported yet"),
     }
     Ok(s)
+}
+
+/// Go's `os.Getenv` as drivers see it: what earlier DSNs set with `os.Setenv`, then the
+/// process environment.
+fn go_getenv() -> drivers_mssql_rs::GoEnv {
+    let set = setenv(Vec::new());
+    Box::new(move |k: &str| {
+        set.iter()
+            .rev()
+            .find(|(key, _)| key == k)
+            .map(|(_, v)| v.clone())
+            .or_else(|| std::env::var(k).ok())
+    })
 }
 
 /// Go's `os.Setenv` calls in `datasource` last for the whole process: the second DSN of

@@ -1,0 +1,3 @@
+<T> [WARN] Failed to resolve host metadata: fetching host metadata from "https://dbc-mock.cloud.databricks.com:443/.well-known/databricks-config": . Falling back to user config.
+<T> RoundTripper returned a response & error; ignoring response
+<T> RoundTripper returned a response & error; ignoring response

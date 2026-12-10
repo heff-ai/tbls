@@ -1,0 +1,21 @@
+"""Random multi-document configs (verification pass): `...`/`---`/directive separators
+between documents with implicit nulls, so Go's shared document array is exercised.
+python3 verify_docs.py N SEED > cases.jsonl (loadb input)."""
+import base64, json, random, sys
+R=random.Random(int(sys.argv[2]) if len(sys.argv)>2 else 5)
+N=int(sys.argv[1]) if len(sys.argv)>1 else 5000
+LINES=["name:","desc:","name: x","desc: y","labels:","- a","- ","-","  - b","  c:","  d: 1"," e:","er:","er:\n  distance:","format:\n  adjust:","x: &a","y: *a","&b z:","? k","? k\n: v",": v","dict:\n  a:\n  b:","dict: {a: , b}","labels: [a, ]","k: [","k: {","!!str","name: !!str","t: |","  lit","nclude:","b:\n c\nd","\"q\":","'s':","a: b: c","%YAML 1.2","%TAG !e! tag:e:","--- x","--- |\n  y","...","---","... ",". . .","a","1","~","null","*a","&c"]
+SEPS=["...\n","---\n","...\n---\n","--- \n","... \n","---\n...\n","%YAML 1.2\n---\n","...\n%YAML 1.1\n---\n","...",  "---"]
+for n in range(N):
+    docs=[]
+    for d in range(R.randint(1,4)):
+        k=R.randint(0,5)
+        docs.append("\n".join(R.choice(LINES) for _ in range(k)))
+    y=""
+    if R.random()<0.2: y+=R.choice(["---\n","%YAML 1.2\n---\n","...\n"])
+    for i,d in enumerate(docs):
+        y+=d+("\n" if d else "")
+        if i<len(docs)-1: y+=R.choice(SEPS)
+    if R.random()<0.3: y+=R.choice(SEPS)
+    for mode in ["load","loadconfig"] if R.random()<0.3 else ["load"]:
+        print(json.dumps({"id":"d%d%s"%(n,mode[4:]),"b64":base64.b64encode(y.encode()).decode(),"env":{},"mode":mode}))

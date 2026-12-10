@@ -1,0 +1,47 @@
+U = "w7:p%40ss%3Aw%2Frd"
+DSNS = [
+    f"ch://{U}@127.0.0.1:29000/w7db",
+    f"ch://{U}@127.0.0.1:29000/w7db?compress=lz4",
+    f"ch://{U}@127.0.0.1:29000/w7db?compress=zstd",
+    f"ch://{U}@127.0.0.1:29000/w7db?compress=lz4&max_block_size=1",
+    f"ch://{U}@localhost:29440/w7db?secure=true",
+    f"ch://{U}@127.0.0.1:29440/w7db?secure=true&skip_verify=true&compress=lz4",
+    f"ch://{U}@127.0.0.1:29000/w7db?max_execution_time=60",
+    f"ch://{U}@127.0.0.1:29000/w7db?nosuch_setting=1",
+    f"ch://{U}@127.0.0.1:29000/w7db?send_logs_level=debug",
+    f"ch://{U}@127.0.0.1:29000/w7db?client_info_product=tbls/1.0",
+    f"ch://{U}@127.0.0.1:29000/default",
+    f"ch://{U}@127.0.0.1:29000/system",
+    "ch://default@127.0.0.1:29000/w7db",
+    "ch://w7:bad@127.0.0.1:29000/w7db",
+    f"ch+http://{U}@127.0.0.1:28124/w7db",
+    f"ch+http://{U}@127.0.0.1:28124/w7db?compress=lz4",
+    f"ch+http://{U}@127.0.0.1:28124/w7db?compress=zstd",
+    f"ch+http://{U}@127.0.0.1:28124/w7db?compress=gzip",
+    f"ch+http://{U}@127.0.0.1:28124/w7db?compress=deflate",
+    f"ch+http://{U}@127.0.0.1:28124/w7db?max_block_size=1",
+    f"ch+http://{U}@127.0.0.1:28124/nope",
+    f"ch+http://{U}@127.0.0.1:28124/w7db?nosuch_setting=1",
+    f"ch+http://{U}@127.0.0.1:28124/w7db?max_result_rows=1",
+    f"ch+http://{U}@127.0.0.1:28124/w7db?compress=lz4&max_result_rows=1",
+    "ch+http://default@127.0.0.1:28124/w7db",
+    "ch+http://w7:bad@127.0.0.1:28124/w7db",
+    f"ch+https://{U}@localhost:28443/w7db?secure=true",
+    f"ch+https://{U}@localhost:28443/w7db?secure=true&compress=gzip",
+    "ch+https://default@localhost:28443/w7db?secure=true",
+    f"ch://{U}@127.0.0.1:29000/nope",
+]
+CASES = [{"name": f"json25 #{i} {d[-30:]}", "args": ["out", "-t", "json", "--dsn", d]} for i, d in enumerate(DSNS)]
+for i, d in enumerate(DSNS[:1] + DSNS[14:15]):
+    for t in ("md", "yaml", "dot", "mermaid", "plantuml", "config"):
+        CASES.append({"name": f"out25-{t} #{i}", "args": ["out", "-t", t, "--dsn", d]})
+    CASES.append({"name": f"ls25 #{i}", "args": ["ls", "--dsn", d]})
+    CASES.append({"name": f"doc25-mermaid #{i}", "args": ["doc", "-t", "mermaid", "--dsn", d, "docs"]})
+DSNS2 = [
+    f"ch://{U}@127.0.0.1:29000/w7db?network_compression_method=ZSTD&compress=lz4",
+    f"ch://{U}@127.0.0.1:29000/w7db?network_compression_method=ZSTD",
+    f"ch+http://{U}@127.0.0.1:28124/w7db?compress=zstd&compress_level=3",
+    f"ch+http://{U}@127.0.0.1:28124/w7db?wait_end_of_query=1",
+    f"ch+http://{U}@127.0.0.1:28124/w7db?http_path=/x",
+]
+CASES += [{"name": f"json25b #{i} {d[-40:]}", "args": ["out", "-t", "json", "--dsn", d]} for i, d in enumerate(DSNS2)]

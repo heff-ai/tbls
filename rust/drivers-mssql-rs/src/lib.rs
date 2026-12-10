@@ -20,6 +20,9 @@
 
 #![forbid(unsafe_code)]
 
+pub mod azuread;
+mod connect;
+mod cp;
 /// The `ddl/` port (`rust/ddl-rs/src/port.rs`), compiled here rather than linked through the
 /// ddl-rs bridge crate, whose generated FFI symbols would clash with other bridges in one binary.
 #[path = "../../ddl-rs/src/port.rs"]
@@ -27,10 +30,14 @@ mod ddl;
 pub mod dsn;
 mod goscan;
 mod mssql;
+mod ntlm;
 mod queries;
 pub mod tds;
 mod tls;
 
 pub use mssql::Mssql;
 pub use schema_rs::{Error, Result};
-pub use tds::{Conn, Negotiated};
+pub use tds::{Conn, FedAuth, Negotiated, TokenProvider};
+
+/// Go's view of the environment (`os.Getenv` after earlier `os.Setenv` calls).
+pub type GoEnv = Box<dyn Fn(&str) -> Option<String>>;

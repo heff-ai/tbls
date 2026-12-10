@@ -1,0 +1,1 @@
+<T> [WARN] Failed to resolve host metadata: fetching host metadata from "https://dbc-mock.cloud.databricks.com:443/.well-known/databricks-config": received HTML response instead of JSON. Falling back to user config.

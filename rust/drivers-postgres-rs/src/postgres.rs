@@ -292,6 +292,9 @@ impl Postgres {
         let mut tables: Vec<TableId> = Vec::new();
 
         let table_rows = self.query(QUERY_TABLES, &[])?;
+        // Go queries each table while the table list is still open: database/sql opens a
+        // second pooled connection at the first of those queries.
+        let mut second_connection = false;
         for row in &table_rows.rows {
             let sc = Row::new(&table_rows, row, 5)?;
             let table_oid = sc.uint64(0)?;
@@ -310,6 +313,11 @@ impl Postgres {
                 comment: table_comment.unwrap_or_default(),
                 ..Default::default()
             };
+
+            if !second_connection {
+                second_connection = true;
+                self.conn()?.reprint_open_warnings();
+            }
 
             // (materialized) view definition
             if table_type == "VIEW" || table_type == "MATERIALIZED VIEW" {

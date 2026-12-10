@@ -10,7 +10,8 @@ use schema_rs::{
 };
 
 use crate::goscan::{GoRows, Scan, catalog_error, query};
-use sqlite_catalog::Database;
+use crate::open::Target;
+use sqlite_catalog::{Database, OpenOptions};
 use std::path::PathBuf;
 
 /// Go's `\s` (RE2, ASCII only): `[\t\n\f\r ]`. Rust's `\s` is Unicode-aware and its ASCII
@@ -56,6 +57,8 @@ pub struct Sqlite {
     /// The database file; `None` for an in-memory or temporary database (`:memory:` or an
     /// empty DSN), which is always empty when it is first analyzed.
     path: Option<PathBuf>,
+    /// How the connection reads the file (read-only, `immutable`).
+    opts: OpenOptions,
 }
 
 /// Go `fk`.
@@ -72,58 +75,25 @@ struct Fk {
 
 impl Sqlite {
     /// Open a database the way `sql.Open("sqlite3", dsn)` + `db.Ping()` does with
-    /// go-sqlite3: `sqlite3_open_v2(dsn, FULLMUTEX | READWRITE | CREATE | URI)` creates a
-    /// missing file (0 bytes, mode 0644 before the umask), which then analyzes as an empty
-    /// schema. The file is never written otherwise.
-    ///
-    /// `Unsupported`: a DSN with go-sqlite3 parameters (`?` after the first byte), a `file:`
-    /// URI, and every open error (go-sqlite3 appends the OS errno to its message).
+    /// go-sqlite3 (see `open.rs`): the DSN parameters and their errors, `file:` URIs
+    /// (`mode`, `cache`, `vfs`, `immutable`, `nolock`), the open errors with their OS
+    /// error texts, and a missing file created (0 bytes, mode 0644 before the umask), which
+    /// then analyzes as an empty schema. The files are never written otherwise.
     pub fn open(dsn: &str) -> Result<Self> {
-        let dsn = strip_loc_auto(dsn);
-        if dsn.find('?').is_some_and(|p| p >= 1) {
-            return Err(Error::Unsupported(format!(
-                "go-sqlite3 DSN parameters are not ported: {dsn}"
-            )));
-        }
-        if dsn.contains('\0') {
-            return Err(Error::Unsupported("NUL in a SQLite DSN".into()));
-        }
-        if dsn.starts_with("file:") {
-            return Err(Error::Unsupported(format!(
-                "SQLite URI DSNs are not ported: {dsn}"
-            )));
-        }
-        if dsn.is_empty() || dsn == ":memory:" {
-            return Ok(Sqlite { path: None });
-        }
-        let path = PathBuf::from(dsn);
-        match std::fs::metadata(&path) {
-            Ok(m) if m.is_file() => {}
-            Ok(_) => {
-                return Err(Error::Unsupported(format!(
-                    "open {dsn}: not a regular file"
-                )));
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                let mut o = std::fs::OpenOptions::new();
-                o.read(true).write(true).create_new(true);
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::OpenOptionsExt;
-                    o.mode(0o644);
-                }
-                o.open(&path)
-                    .map_err(|e| Error::Unsupported(format!("open {dsn}: {e}")))?;
-            }
-            Err(e) => return Err(Error::Unsupported(format!("open {dsn}: {e}"))),
-        }
-        Ok(Sqlite { path: Some(path) })
+        let o = crate::open::open(dsn)?;
+        Ok(Sqlite {
+            path: match o.target {
+                Target::File(p) => Some(p),
+                Target::Memory => None,
+            },
+            opts: o.opts,
+        })
     }
 
     /// Read the database's schema (a snapshot, like one connection's view of it).
     fn load(&self) -> Result<Database> {
         match &self.path {
-            Some(p) => Database::open(p).map_err(catalog_error),
+            Some(p) => Database::open_with(p, self.opts).map_err(catalog_error),
             None => Database::from_bytes(&[], None).map_err(catalog_error),
         }
     }
@@ -641,13 +611,6 @@ fn parse_fk(def: &str) -> Result<(Vec<String>, String, Vec<String>)> {
 /// `timestamp`, `datetime` or `date` (`sqlite3.go:3112-3170`); the driver reads only
 /// `sqlite_master`, `sqlite_version()` and pragmas, none declared that way, so the parameter
 /// changes nothing it reads. Any other parameter stays and is answered `Unsupported`.
-fn strip_loc_auto(dsn: &str) -> &str {
-    match dsn.strip_suffix("?_loc=auto") {
-        Some(path) if !path.is_empty() && !path.contains('?') && !dsn.starts_with("file:") => path,
-        _ => dsn,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

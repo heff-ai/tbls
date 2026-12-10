@@ -126,3 +126,47 @@ fn recorded_go_completions() {
         "identical {identical}, declined {declined}"
     );
 }
+
+/// A `PATH` that is valid UTF-8 but holds U+FFFD is answered (Go: `zz\ttbls-zz`); one that is
+/// not UTF-8 is declined (`Env.path` is its lossy text).
+#[cfg(unix)]
+#[test]
+fn path_with_replacement_character() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::PermissionsExt;
+    let base: PathBuf =
+        std::env::temp_dir().join(format!("cobra-rs-complete-fffd-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    for (dir, want) in [
+        (&b"u\xef\xbf\xbd"[..], Some(&b"zz\ttbls-zz\n:4\n"[..])),
+        (&b"u\xff"[..], None),
+    ] {
+        let d = base.join(OsStr::from_bytes(dir));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("tbls-zz");
+        std::fs::write(&p, "#!/bin/sh\nprintf 'x\\n:4\\n'\n").unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut path = d.as_os_str().as_bytes().to_vec();
+        path.extend_from_slice(b":/usr/bin:/bin");
+        let out = Command::new(env!("CARGO_BIN_EXE_cobra-rs-probe"))
+            .args(["__complete", "z"])
+            .env_clear()
+            .env("PATH", OsStr::from_bytes(&path))
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        match want {
+            Some(w) => {
+                assert_eq!(out.stdout, w);
+                assert_eq!(
+                    out.stderr,
+                    b"Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+                );
+                assert_eq!(out.status.code(), Some(0));
+            }
+            None => assert_eq!(out.status.code(), Some(100)),
+        }
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}

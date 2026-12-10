@@ -123,6 +123,18 @@ impl std::error::Error for Error {}
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// How the SQLite connection that reads the file was opened.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OpenOptions {
+    /// The connection is read-only (`mode=ro`, or a file the process may not write): a hot
+    /// rollback journal makes every statement fail with `attempt to write a readonly
+    /// database` (`SQLITE_READONLY_ROLLBACK`) instead of being rolled back.
+    pub read_only: bool,
+    /// The `immutable=1` URI parameter: SQLite reads the database file like a temporary file,
+    /// ignoring its `-wal` and `-journal` files (and takes no locks).
+    pub immutable: bool,
+}
+
 /// The answer to one statement: column names (as SQLite names them) and rows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rows {
@@ -220,14 +232,19 @@ impl vtab::RowReader for PagerRows<'_> {
 impl Database {
     /// Open the database at `path` read-only (with its `-wal`) and load its schema.
     pub fn open(path: impl AsRef<Path>) -> Result<Database> {
+        Database::open_with(path, OpenOptions::default())
+    }
+
+    /// [`Database::open`] for a connection opened with `opts` (see [`OpenOptions`]).
+    pub fn open_with(path: impl AsRef<Path>, opts: OpenOptions) -> Result<Database> {
         let path = path.as_ref();
         for _ in 0..3 {
             let (db, fingerprint, empty) = on_deep_stack(|| {
-                let mut pager = Pager::open(path)?;
+                let mut pager = Pager::open(path, opts)?;
                 let db = Database::load(&mut pager)?;
                 Ok((db, pager.fingerprint.clone(), pager.n_pages == 0))
             })?;
-            if Pager::current_fingerprint(path) == fingerprint || empty {
+            if Pager::current_fingerprint(path, opts) == fingerprint || empty {
                 return Ok(db);
             }
         }

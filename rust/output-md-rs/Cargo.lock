@@ -103,6 +103,7 @@ name = "output-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "gosys",
  "gotemplate",
  "schema-rs",
 ]

@@ -80,10 +80,12 @@ impl Bigquery {
         opts: Options,
     ) -> Result<Bigquery> {
         let ctx = opts.ctx.clone().unwrap_or_else(|| process_ctx(env));
-        let level = ctx.env.get("GOOGLE_SDK_GO_LOGGING_LEVEL").to_lowercase();
-        if matches!(level.as_str(), "debug" | "info" | "warn" | "error") {
+        // GOOGLE_SDK_GO_LOGGING_LEVEL: the client's and the auth library's internallog
+        // loggers (BigQuery's reachable paths log at debug level only).
+        let log = gcpauth::internallog::logger(&ctx);
+        if log.on() && !gcpauth::internallog::local_zone_supported() {
             return Err(Error::Unsupported(
-                "GOOGLE_SDK_GO_LOGGING_LEVEL: the Go client logs requests to stderr".into(),
+                "GOOGLE_SDK_GO_LOGGING_LEVEL with a local time zone the port cannot read".into(),
             ));
         }
         if ctx.env.non_utf8("GOOGLE_CLOUD_UNIVERSE_DOMAIN") {
@@ -106,8 +108,10 @@ impl Bigquery {
             .sleeper
             .clone()
             .unwrap_or_else(|| Arc::new(|d: Duration| std::thread::sleep(d)));
+        let mut api = Api::new(base, auth, sleeper, opts.max_attempts);
+        api.log = log;
         Ok(Bigquery {
-            api: Api::new(base, auth, sleeper, opts.max_attempts),
+            api,
             project_id: project_id.to_string(),
             dataset_id: dataset_id.to_string(),
         })

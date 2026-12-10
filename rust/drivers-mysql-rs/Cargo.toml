@@ -11,16 +11,24 @@ name = "drivers_mysql_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Go init-time stderr lines come first (goslog::prelude).
+goslog = { path = "../crates/goslog" }
 schema-rs = { path = "../schema-rs" }
 # Go's resolver and dialer (connection error texts), pure Rust.
 gonet = { path = "../crates/gonet" }
 # Go's crypto/tls and crypto/x509 (tls DSN parameter, dsn.tls), pure Rust.
 gohttp = { path = "../crates/gohttp" }
+# Go's strconv.Quote with Go's printability tables.
+gojson = { path = "../crates/gojson" }
 regex = "1"
 sha1 = { version = "0.10", default-features = false }
 sha2 = { version = "0.10", default-features = false }
 rsa = { version = "0.9", default-features = false, features = ["std", "pem", "u64_digit"] }
 rand_core = { version = "0.6", default-features = false, features = ["getrandom"] }
+# MariaDB client_ed25519 (already in the tree through rustls-rustcrypto), pure Rust.
+curve25519-dalek = "5"
+# go-sql-driver `compress=true` (zlib), pure Rust.
+miniz_oxide = "0.8"
 
 [dev-dependencies]
 datasource-rs = { path = "../datasource-rs" }

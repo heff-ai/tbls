@@ -15,6 +15,7 @@ crate-type = ["rlib"]
 schema-rs = { path = "../schema-rs" }
 gcpauth = { path = "../crates/gcpauth", features = ["gohttp"] }
 gohttp = { path = "../crates/gohttp" }
+goslog = { path = "../crates/goslog" }
 
 [dev-dependencies]
 datasource-rs = { path = "../datasource-rs" }

@@ -1,11 +1,12 @@
 //! TLS for the TDS connection: rustls with the pure-Rust RustCrypto provider
 //! (`rustls-rustcrypto`: no ring, no aws-lc-rs, no C or assembly).
 //!
-//! The only TLS setups this crate supports are the ones go-mssqldb configures with
-//! `InsecureSkipVerify` (`TrustServerCertificate`, the default when `encrypt` is not given):
-//! the certificate chain and the host name are not checked, but, as Go's `crypto/tls` still
-//! does, the handshake signature is verified with the certificate's public key. Any setup
-//! that verifies the certificate is `Unsupported` (see [`crate::dsn`]).
+//! Used for the setups go-mssqldb configures with `InsecureSkipVerify` (`TrustServerCertificate`,
+//! the default when `encrypt` is not given, and `servercertificate`): the certificate chain
+//! and the host name are not checked, but, as Go's `crypto/tls` still does, the handshake
+//! signature is verified with the certificate's public key, also for the v1 certificates SQL
+//! Server generates for itself (which `gohttp`'s verifier, used for every verifying setup,
+//! does not accept).
 
 use std::sync::Arc;
 
@@ -17,18 +18,23 @@ use schema_rs::{Error, Result};
 
 /// `tls.Config{InsecureSkipVerify: true}` on the RustCrypto provider, TLS 1.2 and 1.3 (Go's
 /// client defaults).
-pub(crate) fn skip_verify_config(tls13_only: bool) -> Result<Arc<ClientConfig>> {
+pub(crate) fn skip_verify_config(min_version: u16, alpn: &[&str]) -> Result<Arc<ClientConfig>> {
     static TLS13: &[&rustls::SupportedProtocolVersion] = &[&rustls::version::TLS13];
     static TLS12_13: &[&rustls::SupportedProtocolVersion] =
         &[&rustls::version::TLS13, &rustls::version::TLS12];
     let provider = Arc::new(rustls_rustcrypto::provider());
     let algs = provider.signature_verification_algorithms;
-    let config = ClientConfig::builder_with_provider(provider)
-        .with_protocol_versions(if tls13_only { TLS13 } else { TLS12_13 })
+    let mut config = ClientConfig::builder_with_provider(provider)
+        .with_protocol_versions(if min_version >= 0x0304 {
+            TLS13
+        } else {
+            TLS12_13
+        })
         .map_err(|e| Error::Unsupported(format!("TLS setup: {e}")))?
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(SkipChainVerifier { algs }))
         .with_no_client_auth();
+    config.alpn_protocols = alpn.iter().map(|p| p.as_bytes().to_vec()).collect();
     Ok(Arc::new(config))
 }
 
@@ -207,8 +213,8 @@ mod tests {
 
     #[test]
     fn config_builds() {
-        assert!(skip_verify_config(false).is_ok());
-        assert!(skip_verify_config(true).is_ok());
+        assert!(skip_verify_config(0, &[]).is_ok());
+        assert!(skip_verify_config(0x0304, &["tds/8.0"]).is_ok());
         assert!(server_name("localhost").is_ok());
         assert!(server_name("127.0.0.1").is_ok());
     }

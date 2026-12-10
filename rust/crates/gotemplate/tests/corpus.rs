@@ -426,6 +426,22 @@ struct Stats {
 
 #[test]
 fn corpus() {
+    run_corpus("tests/fixtures/corpus.jsonl");
+}
+
+/// Independent verifier's adversarial cases (probe `tests/probes/adversarial.go.txt` with
+/// `corpus_{data,dump,main}.go.txt`, `main` changed to `tmpls := adversarial()`, every
+/// template over the 8 roots, written to `adversarial.jsonl`; records over 20,000 bytes
+/// left out of the fixture): Unicode identifiers and spaces, CRLF and line
+/// counting, number syntax, range over integers and `break`/`continue`, `define`/`block`
+/// redefinition and recursion, comparison corner cases, `printf` flags/widths/indexes,
+/// method and builtin errors, whitespace trimming, syntax errors.
+#[test]
+fn adversarial() {
+    run_corpus("tests/fixtures/adversarial.jsonl");
+}
+
+fn run_corpus(path: &str) {
     let data: J =
         serde_json::from_str(&std::fs::read_to_string("tests/fixtures/data.json").unwrap())
             .unwrap();
@@ -462,10 +478,7 @@ fn corpus() {
     let mut st = Stats::default();
     let mut failures = Vec::new();
     let mut declines: HashMap<String, usize> = HashMap::new();
-    for line in std::fs::read_to_string("tests/fixtures/corpus.jsonl")
-        .unwrap()
-        .lines()
-    {
+    for line in std::fs::read_to_string(path).unwrap().lines() {
         let c: J = serde_json::from_str(line).unwrap();
         st.cases += 1;
         if c.get("x").is_some_and(|x| !x.is_null()) || !c["u8"].as_bool().unwrap() {

@@ -19,6 +19,7 @@ gohttp = ["dep:gohttp"]
 schema-rs = { path = "../../schema-rs" }
 gonet = { path = "../gonet" }
 gojson = { path = "../gojson" }
+goslog = { path = "../goslog" }
 gohttp = { path = "../gohttp", optional = true }
 # RS256 (RSASSA-PKCS1-v1_5 with SHA-256) for service-account JWTs: RustCrypto, pure Rust.
 rsa = { version = "0.9", default-features = false, features = ["std", "u64_digit"] }

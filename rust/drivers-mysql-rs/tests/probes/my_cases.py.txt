@@ -1,0 +1,209 @@
+# Cases for run.py.txt: go-sql-driver DSN parameters, authentication plugins, unix sockets,
+# compression, TLS and connection errors. Servers: throwaway w7my-84 (MySQL 8.4, 47301),
+# w7my-57 (MySQL 5.7, 47302), w7my-maria (MariaDB 10.5, 47303), all with TLS (start-servers.sh.txt);
+# fakemy.py.txt (47311-47333); the shared compose servers (33306 5.6, 33308 8.4, 33309
+# MariaDB 10.5), only connected to.
+W = "/tmp/claude-0/s/471792556918/scratchpad/w7-mysql"
+P = W + "/pki"
+CASES = []
+FLUSH84 = "docker exec w7my-84 mysql -uroot -pmypass -e 'FLUSH PRIVILEGES' 2>/dev/null"
+
+
+def u(port=47301, host="localhost", user="root:mypass", q="", scheme="my", db="testdb"):
+    return f"{scheme}://{user}@{host}:{port}/{db}" + (("?" + q) if q else "")
+
+
+def c(name, url, tls=None, env=None, args=None, pre=None, timeout=60):
+    dsn = {"url": url}
+    if tls is not None:
+        dsn["tls"] = tls
+    case = {"name": name, "dsn": dsn, "env": env or {}, "timeout": timeout}
+    if args:
+        case["args"] = args
+    if pre:
+        case["pre"] = pre
+    CASES.append(case)
+
+
+SERVERS = [("84", 47301, "my"), ("57", 47302, "my"), ("maria", 47303, "maria")]
+
+# --- every server: plain, params --------------------------------------------------------
+for tag, port, scheme in SERVERS:
+    def s(name, q="", **kw):
+        c(f"{tag}-{name}", u(port=port, scheme=scheme, q=q, **{k: v for k, v in kw.items() if k in ("user", "host", "db")}),
+          **{k: v for k, v in kw.items() if k not in ("user", "host", "db")})
+    s("plain")
+    s("ls", args=["ls"])
+    s("charset-utf8mb4", "charset=utf8mb4")
+    s("charset-latin1", "charset=latin1")
+    s("charset-utf8", "charset=utf8")
+    s("charset-binary", "charset=binary")
+    s("charset-nosuch", "charset=nosuch")
+    s("charset-list", "charset=nosuch,utf8mb4")
+    s("charset-collation", "charset=utf8mb4&collation=utf8mb4_bin")
+    s("charset-collation-mismatch", "charset=latin1&collation=utf8mb4_bin")
+    s("collation-only", "collation=utf8mb4_unicode_ci")
+    s("collation-latin1", "collation=latin1_swedish_ci")
+    s("collation-unknown", "collation=nosuch")
+    s("collation-unknown-charset", "collation=nosuch&charset=utf8mb4")
+    s("timeout", "timeout=5s")
+    s("timeout-bad", "timeout=5")
+    s("read-write-timeout", "readTimeout=30s&writeTimeout=30s")
+    s("parseTime", "parseTime=true")
+    s("parseTime-loc", "parseTime=true&loc=Asia%2FTokyo")
+    s("loc-bad", "loc=Nowhere")
+    s("loc-local", "loc=Local")
+    s("multiStatements", "multiStatements=true")
+    s("clientFoundRows", "clientFoundRows=true")
+    s("columnsWithAlias", "columnsWithAlias=true")
+    s("interpolateParams", "interpolateParams=true")
+    s("interpolate-nobackslash", "interpolateParams=true&sql_mode=%27NO_BACKSLASH_ESCAPES%27")
+    s("compress", "compress=true")
+    s("compress-interpolate", "compress=true&interpolateParams=true")
+    s("compress-ls", "compress=true", args=["ls"])
+    s("compress-tls", "compress=true&tls=skip-verify")
+    s("maxAllowedPacket-0", "maxAllowedPacket=0")
+    s("maxAllowedPacket-10", "maxAllowedPacket=10")
+    s("maxAllowedPacket-100000", "maxAllowedPacket=100000")
+    s("maxAllowedPacket-bad", "maxAllowedPacket=x")
+    s("sql_mode-ansi", "sql_mode=%27ANSI_QUOTES%27")
+    s("time_zone", "time_zone=%27%2B09%3A00%27")
+    s("two-vars", "sql_mode=%27ANSI_QUOTES%27&time_zone=%27%2B09%3A00%27")
+    s("var-unknown", "nosuchvar=1")
+    s("var-bad-value", "sql_mode=nosuchmode")
+    s("autocommit", "autocommit=1")
+    s("connectionAttributes", "connectionAttributes=app:tbls,env:test")
+    s("rejectReadOnly", "rejectReadOnly=true&checkConnLiveness=false&allowAllFiles=true")
+    s("serverPubKey", "serverPubKey=k")
+    s("strict", "strict=true")
+    s("bool-bad", "compress=yes")
+    s("native-user", user="nativeuser:natpass")
+    s("native-disallowed", "allowNativePasswords=false", user="nativeuser:natpass")
+    s("wrong-password", user="root:nope")
+    s("unknown-db", db="nosuchdb")
+    s("tls-skip", "tls=skip-verify")
+    s("tls-true", "tls=true")
+    s("tls-preferred", "tls=preferred")
+    s("tls-fallback", "tls=true&allowFallbackToPlaintext=true")
+    s("dbname-escaped", db="test%2564b")
+
+# --- authentication plugins ----------------------------------------------------------
+c("84-sha2-full-plain", u(user="shauser:shapass"), pre=FLUSH84)
+c("84-sha2-full-tls", u(user="shauser:shapass", q="tls=skip-verify"), pre=FLUSH84)
+c("84-sha2-fast", u(user="shauser:shapass"))
+c("84-sha2-wrong", u(user="shauser:bad"), pre=FLUSH84)
+c("84-sha256-plain", u(user="sha256user:shapass"))
+c("84-sha256-tls", u(user="sha256user:shapass", q="tls=skip-verify"))
+c("84-sha256-compress", u(user="sha256user:shapass", q="compress=true"))
+c("84-nopass", u(user="nopass"))
+c("84-unknown-user", u(user="ghost:x"))
+c("84-native-compress", u(user="nativeuser:natpass", q="compress=true"))
+c("57-sha256-plain", u(port=47302, user="sha256user:shapass"))
+c("57-sha256-tls", u(port=47302, user="sha256user:shapass", q="tls=skip-verify"))
+c("57-native-disallowed-root", u(port=47302, q="allowNativePasswords=false"))
+c("maria-ed25519", u(port=47303, scheme="maria", user="eduser:edpass"))
+c("maria-ed25519-wrong", u(port=47303, scheme="maria", user="eduser:nope"))
+c("maria-ed25519-tls", u(port=47303, scheme="maria", user="eduser:edpass", q="tls=skip-verify"))
+c("maria-ed25519-compress", u(port=47303, scheme="maria", user="eduser:edpass", q="compress=true"))
+c("maria-ed25519-nopass", u(port=47303, scheme="maria", user="eduser"))
+
+# --- unix sockets ------------------------------------------------------------------------
+for tag, sock, scheme in [("84", "sock84", "my"), ("57", "sock57", "my"), ("maria", "sockmaria", "maria")]:
+    path = f"{W}/{sock}/mysqld.sock"
+    c(f"unix-{tag}", f"{scheme}+unix://root:mypass@{path}/testdb")
+    c(f"unix-{tag}-native", f"{scheme}+unix://nativeuser:natpass@{path}/testdb")
+    c(f"unix-{tag}-compress", f"{scheme}+unix://root:mypass@{path}/testdb?compress=true")
+    c(f"unix-{tag}-tls-skip", f"{scheme}+unix://root:mypass@{path}/testdb?tls=skip-verify")
+    c(f"unix-{tag}-tls-true", f"{scheme}+unix://root:mypass@{path}/testdb?tls=true")
+c("unix-84-sha2-full", f"my+unix://shauser:shapass@{W}/sock84/mysqld.sock/testdb", pre=FLUSH84)
+c("unix-84-sha256", f"my+unix://sha256user:shapass@{W}/sock84/mysqld.sock/testdb")
+c("unix-maria-ed25519", f"maria+unix://eduser:edpass@{W}/sockmaria/mysqld.sock/testdb")
+c("unix-missing", "my+unix://root:mypass@/nonexistent/mysqld.sock/testdb")
+c("unix-regular-file", f"my+unix://root:mypass@{P}/ca.crt/testdb")
+c("unix-dir", f"my+unix://root:mypass@{W}/sock84/testdb")
+c("unix-too-long", "my+unix://root:mypass@/" + "a" * 120 + "/testdb")
+
+# --- scripted servers --------------------------------------------------------------------
+F = "fakeuser:fakepass"
+c("fake-clear-allowed", u(port=47311, host="127.0.0.1", user=F, q="allowCleartextPasswords=true"))
+c("fake-clear-denied", u(port=47311, host="127.0.0.1", user=F))
+c("fake-clear-wrong", u(port=47311, host="127.0.0.1", user="fakeuser:x", q="allowCleartextPasswords=1"))
+c("fake-old-allowed", u(port=47312, host="127.0.0.1", user=F, q="allowOldPasswords=true"))
+c("fake-old-denied", u(port=47312, host="127.0.0.1", user=F))
+c("fake-old-nopass", u(port=47312, host="127.0.0.1", user="fakeuser", q="allowOldPasswords=true"))
+c("fake-dialog", u(port=47313, host="127.0.0.1", user=F))
+c("fake-initial-gssapi", u(port=47314, host="127.0.0.1", user=F))
+c("fake-close-at-once", u(port=47315, host="127.0.0.1", user=F))
+c("fake-close-after-response", u(port=47316, host="127.0.0.1", user=F))
+c("fake-partial-handshake", u(port=47317, host="127.0.0.1", user=F))
+c("fake-proto9", u(port=47318, host="127.0.0.1", user=F))
+c("fake-no41", u(port=47319, host="127.0.0.1", user=F))
+c("fake-zero-packet", u(port=47320, host="127.0.0.1", user=F))
+c("fake-too-many", u(port=47321, host="127.0.0.1", user=F))
+c("fake-initial-ed25519", u(port=47322, host="127.0.0.1", user=F))
+c("fake-rst-at-once", u(port=47323, host="127.0.0.1", user=F))
+c("fake-rst-after-response", u(port=47324, host="127.0.0.1", user=F))
+c("fake-initial-clear-allowed", u(port=47325, host="127.0.0.1", user=F, q="allowCleartextPasswords=true"))
+c("fake-initial-clear-denied", u(port=47325, host="127.0.0.1", user=F))
+c("fake-switch-twice", u(port=47326, host="127.0.0.1", user=F))
+c("fake-eof-after-switch", u(port=47327, host="127.0.0.1", user=F))
+c("fake-sha2-weird", u(port=47328, host="127.0.0.1", user=F))
+c("fake-sha2-nopem", u(port=47329, host="127.0.0.1", user=F))
+c("fake-sha256-nopem", u(port=47330, host="127.0.0.1", user=F))
+c("fake-close-after-ok", u(port=47331, host="127.0.0.1", user=F))
+c("fake-native", u(port=47332, host="127.0.0.1", user=F))
+c("fake-native-nopass-tls-pref", u(port=47332, host="127.0.0.1", user="fakeuser", q="tls=preferred"))
+c("fake-native-tls", u(port=47332, host="127.0.0.1", user=F, q="tls=true"))
+c("fake-native-disallowed", u(port=47332, host="127.0.0.1", user=F, q="allowNativePasswords=0"))
+c("fake-sha2-badresp", u(port=47333, host="127.0.0.1", user=F))
+
+# --- connection errors -----------------------------------------------------------------
+c("refused", u(port=47399, host="127.0.0.1"))
+c("refused-localhost", u(port=47399))
+c("unknown-host", u(host="nosuchhost.invalid"))
+c("dial-timeout", u(host="192.0.2.1", q="timeout=200ms"), timeout=30)
+
+# --- shared compose servers (connect only) ---------------------------------------------
+c("shared-56-params", "my://root:mypass@localhost:33306/testdb?charset=utf8&compress=true&interpolateParams=true")
+c("shared-56-native-off", "my://root:mypass@localhost:33306/testdb?allowNativePasswords=false")
+c("shared-8-params", "my://root:mypass@localhost:33308/testdb?charset=utf8mb4&collation=utf8mb4_bin&compress=true&multiStatements=true")
+c("shared-maria-params", "maria://root:mypass@localhost:33309/testdb?compress=true&columnsWithAlias=true&interpolateParams=true")
+c("shared-8-show-ai", "my://root:mypass@localhost:33308/testdb?show_auto_increment&compress=true")
+c("shared-8-hide-ai", "my://root:mypass@localhost:33308/testdb?hide_auto_increment&interpolateParams=true")
+
+# --- dsn.tls with parameters -----------------------------------------------------------
+c("dsntls-ca-compress", u(q="compress=true"), tls={"ca": P + "/ca.crt"})
+c("dsntls-ca-charset", u(q="charset=utf8mb4"), tls={"ca": P + "/ca.crt"})
+c("dsntls-unix", f"my+unix://root:mypass@{W}/sock84/mysqld.sock/testdb", tls={"ca": P + "/ca.crt"})
+c("dsntls-maria-ed25519", u(port=47303, scheme="maria", user="eduser:edpass"), tls={"ca": P + "/ca.crt"})
+c("dsntls-57", u(port=47302), tls={"ca": P + "/ca.crt"})
+
+# --- more ------------------------------------------------------------------------------
+c("84-readTimeout-tiny", u(q="readTimeout=1ns"))
+c("84-writeTimeout-tiny", u(q="writeTimeout=1ns"))
+c("84-tls-true-system-roots", u(q="tls=true"), env={"SSL_CERT_FILE": None})
+c("84-tls-true-ip", u(host="127.0.0.1", q="tls=true"))
+c("84-tls-unknown-name", u(q="tls=custom"))
+c("84-udp", "my+udp://root:mypass@localhost:47301/testdb")
+c("84-maxAllowedPacket-500", u(q="maxAllowedPacket=500"))
+c("84-maxAllowedPacket-2000", u(q="maxAllowedPacket=2000"))
+c("84-maxAllowedPacket-500-interpolate", u(q="maxAllowedPacket=500&interpolateParams=true"))
+c("84-parseTime-utc", u(q="parseTime=true&loc=UTC"))
+c("maria-doc-compress", u(port=47303, scheme="maria", q="compress=true&interpolateParams=true"), args=["doc", "--force", "out"])
+c("maria-lint-compress", u(port=47303, scheme="maria", q="compress=true"), args=["lint"])
+c("84-doc-params", u(q="compress=true&charset=utf8mb4&collation=utf8mb4_bin&sql_mode=%27ANSI_QUOTES%27"), args=["doc", "--force", "out"])
+c("84-diff-params", u(q="compress=true&interpolateParams=true"), args=["diff"])
+c("84-coverage", u(q="columnsWithAlias=true"), args=["coverage"])
+c("maria-unix-ls", f"maria+unix://root:mypass@{W}/sockmaria/mysqld.sock/testdb?compress=true", args=["ls"])
+c("84-unix-timeout", f"my+unix://root:mypass@{W}/sock84/mysqld.sock/testdb?timeout=1s&readTimeout=10s")
+c("84-show-ai-params", u(q="show_auto_increment&compress=true&charset=utf8mb4"))
+c("84-hide-ai-params", u(q="hide_auto_increment&interpolateParams=true"))
+c("84-loc-dir", u(q="loc=America"))
+c("84-loc-escape-bad", u(q="loc=%zz"))
+c("84-tls-escape-bad", u(q="tls=%zz"))
+c("84-dbname-bad-escape", u(db="te%25zzst"))
+c("84-dsntls-cert-other", u(user="certuser"), tls={"cert": P + "/client-other.crt", "key": P + "/client-other.key"})
+c("maria-dsntls-cert-other", u(port=47303, scheme="maria", user="certuser"), tls={"cert": P + "/client-other.crt", "key": P + "/client-other.key"})
+c("84-dsntls-cert", u(user="certuser", q="compress=true"), tls={"cert": P + "/client.crt", "key": P + "/client.key"})
+c("maria-dsntls-cert", u(port=47303, scheme="maria", user="certuser"), tls={"cert": P + "/client.crt", "key": P + "/client.key"})
+c("84-certuser-notls", u(user="certuser"))

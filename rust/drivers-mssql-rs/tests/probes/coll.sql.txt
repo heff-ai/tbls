@@ -1,0 +1,30 @@
+CREATE DATABASE w7ja COLLATE Japanese_CI_AS;
+GO
+CREATE DATABASE w7latin COLLATE SQL_Latin1_General_CP1_CI_AS;
+GO
+CREATE DATABASE w7cyr COLLATE Cyrillic_General_CI_AS;
+GO
+CREATE DATABASE w7utf8 COLLATE Latin1_General_100_CI_AS_SC_UTF8;
+GO
+USE w7ja;
+GO
+CREATE TABLE [ユーザー] (id int PRIMARY KEY, [名前] varchar(50) DEFAULT 'デフォルト値', note nvarchar(20));
+GO
+EXEC sp_addextendedproperty 'MS_Description', N'利用者テーブル', 'SCHEMA', 'dbo', 'TABLE', N'ユーザー';
+GO
+CREATE VIEW [ビュー] AS SELECT id, [名前] FROM [ユーザー] WHERE [名前] <> 'ｱｲｳ';
+GO
+USE w7latin;
+GO
+CREATE TABLE café (id int PRIMARY KEY, nom varchar(20) DEFAULT 'crème brûlée €');
+GO
+CREATE VIEW vue AS SELECT id FROM café WHERE nom <> 'Ünïcödé';
+GO
+USE w7cyr;
+GO
+CREATE TABLE таблица (id int PRIMARY KEY, имя varchar(20) DEFAULT 'привет');
+GO
+USE w7utf8;
+GO
+CREATE TABLE t (id int PRIMARY KEY, s varchar(40) DEFAULT 'utf8 日本 😀');
+GO

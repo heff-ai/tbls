@@ -11,6 +11,8 @@ name = "awscore"
 crate-type = ["rlib"]
 
 [dependencies]
+# Go init-time stderr lines come first (goslog::prelude).
+goslog = { path = "../goslog" }
 schema-rs = { path = "../../schema-rs" }
 # Go's net/http, crypto/tls, crypto/x509, url and httpproxy in pure Rust (TLS: rustls with
 # the RustCrypto provider).

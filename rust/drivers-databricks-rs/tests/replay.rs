@@ -38,14 +38,22 @@ fn run_case(dir: &Path) -> Result<(), String> {
     let go_requests = read("go_requests.json");
     let dsn = case["dsn"].as_str().unwrap();
     let vars: BTreeMap<String, String> = serde_json::from_value(case["env"].clone()).unwrap();
+    let files = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/sdkfiles");
 
     let m = mock::Mock::start(scenario.clone(), 0);
+    // @MOCK@: the mock's address (a localhost metadata service); @FILES@: tests/sdkfiles.
+    let vars: BTreeMap<String, String> = vars
+        .into_iter()
+        .map(|(k, v)| (k, v.replace("@MOCK@", &m.addr).replace("@FILES@", files)))
+        .collect();
+    let go: J = serde_json::from_str(&go.to_string().replace("@FILES@", files)).unwrap();
     m.state.lock().unwrap().self_url = scenario
         .get("self_url")
         .and_then(J::as_str)
         .unwrap_or("https://dbc-mock.cloud.databricks.com")
         .to_string();
     let env = Arc::new(testenv::TestEnv::new(&m.addr, vars));
+    let logs_env = env.clone();
     let res = match datasource_rs::analyze_with_path(&datasource_rs::Dsn::new(dsn), "") {
         // Errors of the DSN layer (datasource-rs) before any request.
         Err(datasource_rs::Error::Go(e)) => Err(Error::Go(e)),
@@ -76,10 +84,56 @@ fn run_case(dir: &Path) -> Result<(), String> {
         }
         (r, w) => return Err(format!("{name}: result {r:?} vs Go {w:?}")),
     }
+    // stderr (Go's standard logger lines, time stamps removed).
+    if let Ok(want) = std::fs::read_to_string(dir.join("go_stderr.txt")) {
+        let want = want.replace("@FILES@", files);
+        let got: String = logs_env
+            .logs
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|l| format!("<T> {l}\n"))
+            .collect();
+        if got != want {
+            return Err(format!(
+                "{name}: stderr differs\n got {got:?}\nwant {want:?}"
+            ));
+        }
+    }
     // Requests.
     std::thread::sleep(std::time::Duration::from_millis(50));
     let mut got: Vec<J> = m.log().iter().map(mock::Logged::to_json).collect();
     let mut want = go_requests.as_array().cloned().unwrap_or_default();
+    let mock_addr = J::String("@MOCK@".into());
+    for r in got.iter_mut() {
+        if r["headers"]["Host"] == J::String(m.addr.clone()) {
+            r["headers"]["Host"] = mock_addr.clone();
+        }
+    }
+    if case["retry_jitter"].as_bool().unwrap_or(false) {
+        // Go's retry jitter is random: the number of attempts in the window varies by one.
+        if got.len().abs_diff(want.len()) > 1 {
+            return Err(format!(
+                "{name}: {} requests, Go sent {}",
+                got.len(),
+                want.len()
+            ));
+        }
+        // Drop one repeated (retried) request from the longer list.
+        let shorter = got.len().min(want.len());
+        let longer = if got.len() > want.len() {
+            &mut got
+        } else {
+            &mut want
+        };
+        if longer.len() != shorter
+            && let Some(i) = (1..longer.len())
+                .rev()
+                .find(|&i| longer[i] == longer[i - 1])
+        {
+            longer.remove(i);
+        }
+    }
     if case["unordered"].as_bool().unwrap_or(false) {
         got.sort_by_key(J::to_string);
         want.sort_by_key(J::to_string);

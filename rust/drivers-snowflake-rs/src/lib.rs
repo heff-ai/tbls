@@ -28,6 +28,8 @@ pub mod rng;
 pub mod snowflake;
 pub mod transport;
 pub mod tz;
+#[cfg(windows)]
+pub mod winreg;
 
 use std::sync::Arc;
 

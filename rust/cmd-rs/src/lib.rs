@@ -4,7 +4,9 @@ pub mod answer;
 #[path = "../../cmdutil-rs/src/port.rs"]
 pub mod cmdutil;
 pub mod commands;
+pub mod extdriver;
 pub mod flags;
+pub mod golog;
 pub mod port;
 pub mod source;
 pub mod specs;

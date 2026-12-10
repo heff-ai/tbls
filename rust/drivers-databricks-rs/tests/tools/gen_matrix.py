@@ -110,7 +110,7 @@ mm = copy.deepcopy(m); mm['token'] = {"status": 200, "body": "access_token=form-
 add("m2m_form_token", mm, dsn(M2M_S))
 add("m2m_unknown_cloud", m, dsn(M2M_S, host="dbc-mock.example.com"))
 ms = copy.deepcopy(m); del ms['oauth_server']
-add("unsupported_sdk_m2m_chain", ms, dsn(M2M_S))
+add("sdk_m2m_chain_fallthrough", ms, dsn(M2M_S))
 add("m2m_azure", m, dsn(M2M_S, host="adb-12.azuredatabricks.net"))
 # nested types (SDK)
 nested = json.load(open('scen/sample_nested.json'))

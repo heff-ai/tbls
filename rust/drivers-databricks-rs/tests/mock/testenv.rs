@@ -15,6 +15,12 @@ pub struct TestEnv {
     pub now: i64,
     pub sleeps: Mutex<Vec<Duration>>,
     counter: Mutex<u8>,
+    /// Virtual clock (nanoseconds since the epoch), advanced by `sleep`.
+    clock: Mutex<i128>,
+    /// Lines written through `Env::log` (Go's standard logger), without time stamps.
+    pub logs: Mutex<Vec<String>>,
+    /// Also print logged lines on stderr (probes), as the real environment does.
+    pub echo_logs: bool,
 }
 
 impl TestEnv {
@@ -25,6 +31,9 @@ impl TestEnv {
             now: 1_765_000_000,
             sleeps: Mutex::new(Vec::new()),
             counter: Mutex::new(0),
+            clock: Mutex::new(1_765_000_000 * 1_000_000_000),
+            logs: Mutex::new(Vec::new()),
+            echo_logs: false,
         }
     }
 }
@@ -35,12 +44,16 @@ impl Env for TestEnv {
     }
     fn sleep(&self, d: Duration) {
         self.sleeps.lock().expect("lock").push(d);
+        *self.clock.lock().expect("lock") += d.as_nanos() as i128;
     }
     fn getenv(&self, key: &str) -> Option<String> {
         self.vars.get(key).cloned()
     }
     fn now_unix(&self) -> i64 {
         self.now
+    }
+    fn now_nanos(&self) -> i128 {
+        *self.clock.lock().expect("lock")
     }
     fn random_bytes(&self, buf: &mut [u8]) {
         let mut c = self.counter.lock().expect("lock");
@@ -51,5 +64,14 @@ impl Env for TestEnv {
     }
     fn file_exists(&self, _path: &str) -> bool {
         false
+    }
+    fn log(&self, msg: &str) {
+        self.logs.lock().expect("lock").push(msg.to_string());
+        if self.echo_logs {
+            eprintln!(
+                "{} {msg}",
+                drivers_databricks_rs::goutil::log_stamp(self.now_unix())
+            );
+        }
     }
 }

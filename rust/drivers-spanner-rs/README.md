@@ -148,10 +148,12 @@ BigQuery front-door harness (`drivers-bq-rs/tests/probes/frontdoor.py --spanner`
   `connection error: desc = "transport: authentication handshake failed: …"` text; other TLS
   failures are retried until the 30 s deadline, which is reproduced).
 - Environment: `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS=true` (DirectPath/ALTS),
-  `GOOGLE_SPANNER_EXPERIMENTAL_LOCATION_API=true`, client-options logging
-  (`GOOGLE_CLOUD_SPANNER_ENABLE_LOG_CLIENT_OPTIONS=true` / `…DISABLE…=false`),
-  `SPANNER_ENABLE_AUTO_TAGGING=true`, `GRPC_GO_LOG_SEVERITY_LEVEL`,
-  `GRPC_GO_LOG_VERBOSITY_LEVEL`, `GOOGLE_SDK_GO_LOGGING_LEVEL`, a non-default
+  `GOOGLE_SPANNER_EXPERIMENTAL_LOCATION_API=true`,
+  `SPANNER_ENABLE_AUTO_TAGGING=true`, `GRPC_GO_LOG_SEVERITY_LEVEL=WARNING|warning|INFO|info`
+  (grpc-go's channel diagnostics from several goroutines: subchannel reconnect loops with
+  jittered backoff, channel ids taken in a racy order), `GOOGLE_SDK_GO_EXPERIMENTAL_LOGGING`
+  (or `GOOGLE_SDK_GO_LOGGING`) `=true` with the logging level at warn or below (gax's
+  `gcp.client.request` warnings), a local time zone the port cannot read while logging, a non-default
   `GOOGLE_CLOUD_UNIVERSE_DOMAIN`, non-UTF-8 values, `SPANNER_EMULATOR_HOST` with only a
   scheme, proxies that are not `http://host:port` (SOCKS, `https://`, no port) or a proxy
   configuration error (CGI rule).
@@ -163,6 +165,39 @@ Supported from the environment: `SPANNER_EMULATOR_HOST` (with `http://`, `https:
 `SPANNER_OPTIMIZER_STATISTICS_PACKAGE`, `SPANNER_ENABLE_END_TO_END_TRACING`,
 `SPANNER_DISABLE_AFE_SERVER_TIMING=false`, `HTTPS_PROXY`/`NO_PROXY` (CONNECT, Basic auth), and
 all of gcp.go's credential variables (via gcpauth).
+
+## Logging (ADR-019: user-configurable logging is kept; `src/logging.rs`, `crates/goslog`)
+
+- `GOOGLE_SDK_GO_LOGGING_LEVEL=debug|info|warn|error`: gax-go's JSON logger on stderr.
+  WARN: `DirectPath is disabled. To enable, ...` once per process when grpctransport dials
+  with credentials (not with the emulator). DEBUG: per `CreateSession` attempt `api request`
+  (outgoing metadata without the request id, the request as protojson through
+  `map[string]any`) and, on success, `api response` (the `Session`: name, labels, createTime
+  / approximateLastUseTime in protojson's RFC 3339, creatorRole, multiplexed); per
+  `ExecuteStreamingSql` attempt `api streaming client request` / `... response` around the
+  stream's creation; gcpauth's `created self-signed JWT` and token request lines. The
+  built-in metrics exporter's `monitoring.googleapis.com` lines are not printed: the export is
+  not reproduced (ADR-019).
+- `GOOGLE_CLOUD_SPANNER_ENABLE_LOG_CLIENT_OPTIONS` / `..._DISABLE_...` (`strconv.ParseBool`):
+  NewClient's `log.Printf` block (`-----Client Options--------`, project, 4 channels, LAR,
+  DirectPath false, end-to-end tracing false (the config field, not the variable), built-in
+  metrics from `SPANNER_DISABLE_BUILTIN_METRICS`, gRPC metrics from
+  `SPANNER_DISABLE_DIRECT_ACCESS_GRPC_BUILTIN_METRICS`), before the session's CreateSession.
+- `GRPC_GO_LOG_SEVERITY_LEVEL` `""`/`ERROR`/`error` (the default) and every other value but
+  WARNING/INFO (which switch grpc-go's logger off), with any `GRPC_GO_LOG_VERBOSITY_LEVEL`
+  and `GRPC_GO_LOG_FORMATTER`: nothing is printed on the reproduced paths, as in Go.
+
+Proof: `tests/fixtures/probes/logcmp.py` (Go `./tbls` vs the front door): the emulator (5
+DSNs × 6 levels, 7 client-options variants, 6 gRPC logger variants, `diff` of two DSNs)
+and the scripted server (every scenario incl. CreateSession and stream retries, at debug and
+with client options): 363 identical, 5 declined (3 intended: gRPC INFO/WARNING, experimental
+logging; 2 pre-existing `q-wrong-kind`), 0 mismatches, 2,655 stderr lines; real
+spanner.googleapis.com with fake credentials (service account, authorized user; debug, warn,
+client options, `diff`; `SPANNER_DISABLE_BUILTIN_METRICS=true`): 10 identical, 0 mismatches.
+Normalized: timestamps and `log.Printf` dates (shape checked), header member order, the
+process's request-id part, server clock values, session numbers, JWT claims' times, and the
+token endpoint's response headers on the live runs (Go speaks HTTP/2 to Google, gohttp
+HTTP/1.1).
 
 ## Deliberately not reproduced (no output effect; for the user's review)
 

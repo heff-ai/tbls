@@ -1,0 +1,179 @@
+//! The Unix side: `faccessat`, `posix_spawn`, the pipe and `waitpid`. The only `unsafe` code of
+//! the crate (two libc calls nix has no safe form for: a signal set holding real-time
+//! signals, and `waitpid` keeping the raw status for signals outside nix's `Signal`).
+#![allow(unsafe_code)]
+
+use std::ffi::CString;
+use std::io::Read;
+use std::os::fd::{AsRawFd, OwnedFd};
+
+use nix::errno::Errno;
+use nix::fcntl::OFlag;
+use nix::spawn::{PosixSpawnAttr, PosixSpawnFileActions, PosixSpawnFlags, posix_spawn};
+use nix::sys::signal::SigSet;
+
+use crate::{EnvEntry, Error, Result};
+
+pub(crate) fn find_executable(path: &str) -> bool {
+    use nix::fcntl::{AT_FDCWD, AtFlags};
+    use nix::unistd::{AccessFlags, faccessat};
+    use std::os::unix::fs::PermissionsExt;
+    let Ok(md) = std::fs::metadata(path) else {
+        return false;
+    };
+    if md.is_dir() {
+        return false;
+    }
+    match faccessat(AT_FDCWD, path, AccessFlags::X_OK, AtFlags::AT_EACCESS) {
+        Ok(()) => true,
+        Err(Errno::ENOSYS | Errno::EPERM) => md.permissions().mode() & 0o111 != 0,
+        Err(_) => false,
+    }
+}
+
+/// The signals the Go runtime installs its handler for at startup (`initsig`: flags set,
+/// neither `_SigDefault` nor `_SigSetStack`), which `clearSignalHandlers` resets to
+/// `SIG_DFL` in the child. `SIGHUP` and `SIGINT` are left out: Go keeps them ignored when
+/// they were ignored at startup and handles them otherwise, so the child inherits whatever
+/// tbls started with, as here.
+#[cfg(target_os = "linux")]
+const GO_HANDLED: &[i32] = &[
+    3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 23, 24, 25, 26, 27, 28, 29, 30, 31, 35, 36,
+    37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,
+    61, 62, 63, 64,
+];
+
+/// darwin's `sigtable` (`runtime/signal_darwin.go`), same rule.
+#[cfg(not(target_os = "linux"))]
+const GO_HANDLED: &[i32] = &[
+    3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 20, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+];
+
+/// [`GO_HANDLED`] as a signal set (real-time signals included, which nix's `Signal` lacks).
+fn go_handled_set() -> SigSet {
+    let mut raw: libc::sigset_t = *SigSet::empty().as_ref();
+    for &sig in GO_HANDLED {
+        // SAFETY: `raw` is an initialized sigset_t; sigaddset only writes inside it and
+        // rejects numbers outside the platform's range with EINVAL (ignored: none are).
+        unsafe {
+            libc::sigaddset(&mut raw, sig);
+        }
+    }
+    // SAFETY: `raw` was initialized by sigemptyset (SigSet::empty) and sigaddset.
+    unsafe { SigSet::from_sigset_t_unchecked(raw) }
+}
+
+/// `waitpid(pid, &status, 0)`, retried on `EINTR`; the raw wait status.
+fn wait_raw(pid: nix::unistd::Pid) -> std::result::Result<i32, Errno> {
+    loop {
+        let mut status: libc::c_int = 0;
+        // SAFETY: `status` is a valid out pointer for the duration of the call.
+        let r = unsafe { libc::waitpid(pid.as_raw(), &mut status, 0) };
+        if r == pid.as_raw() {
+            return Ok(status);
+        }
+        match Errno::last() {
+            Errno::EINTR => continue,
+            e => return Err(e),
+        }
+    }
+}
+
+fn errno_text(e: Errno) -> Result<String> {
+    gosys::errno::errno_text(e as i64)
+        .ok_or_else(|| Error::Unsupported(format!("errno {} text", e as i32)))
+}
+
+fn io_text(e: &std::io::Error) -> Result<String> {
+    gosys::errno::io_errno_text(e).ok_or_else(|| Error::Unsupported(format!("error text: {e}")))
+}
+
+/// Moves `fd` to a number of at least 3 (`F_DUPFD_CLOEXEC`), so that the dup2 actions onto
+/// 0 and 1 cannot overwrite a source; Go's child does the same shuffle (`nextfd`).
+fn above_stdio(fd: OwnedFd) -> std::io::Result<OwnedFd> {
+    if fd.as_raw_fd() >= 3 {
+        Ok(fd)
+    } else {
+        fd.try_clone()
+    }
+}
+
+pub(crate) fn run(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
+    let (goos, goarch) = gosys::platform()
+        .ok_or_else(|| Error::Unsupported("Go's texts on this platform".into()))?;
+    if !bin.contains('/') {
+        return Err(Error::Unsupported("a bare command name".into()));
+    }
+    // childStdin: os.Open(os.DevNull).
+    let devnull = std::fs::File::open("/dev/null").map_err(|e| {
+        io_text(&e).map_or_else(|u| u, |t| Error::Go(format!("open /dev/null: {t}")))
+    })?;
+    // childStdout: os.Pipe (pipe2 with O_CLOEXEC).
+    let (r, w) = nix::unistd::pipe2(OFlag::O_CLOEXEC)
+        .map_err(|e| errno_text(e).map_or_else(|u| u, |t| Error::Go(format!("pipe2: {t}"))))?;
+    // environ: dedupEnv.
+    let (env, env_err) = crate::dedup_env(env);
+    if let Some(m) = env_err {
+        return Err(Error::Go(m));
+    }
+    let unsupported = |what: &str, e: Errno| Error::Unsupported(format!("{what}: {e}"));
+    let devnull: OwnedFd =
+        above_stdio(devnull.into()).map_err(|e| Error::Unsupported(format!("dup: {e}")))?;
+    let w = above_stdio(w).map_err(|e| Error::Unsupported(format!("dup: {e}")))?;
+
+    let mut actions = PosixSpawnFileActions::init().map_err(|e| unsupported("file actions", e))?;
+    actions
+        .add_dup2(devnull.as_raw_fd(), 0)
+        .and_then(|()| actions.add_dup2(w.as_raw_fd(), 1))
+        // fd[2] == 2: Go clears close-on-exec (posix_spawn does the same for equal fds).
+        .and_then(|()| actions.add_dup2(2, 2))
+        .map_err(|e| unsupported("file actions", e))?;
+    let mut attr = PosixSpawnAttr::init().map_err(|e| unsupported("spawn attr", e))?;
+    let mask = SigSet::thread_get_mask().map_err(|e| unsupported("sigprocmask", e))?;
+    attr.set_sigmask(&mask)
+        .and_then(|()| attr.set_sigdefault(&go_handled_set()))
+        .and_then(|()| {
+            attr.set_flags(
+                PosixSpawnFlags::POSIX_SPAWN_SETSIGMASK | PosixSpawnFlags::POSIX_SPAWN_SETSIGDEF,
+            )
+        })
+        .map_err(|e| unsupported("spawn attr", e))?;
+
+    let argv0 = CString::new(bin).map_err(|_| Error::Unsupported("NUL in the path".into()))?;
+    let envp: Vec<CString> = env
+        .into_iter()
+        .map(CString::new)
+        .collect::<std::result::Result<_, _>>()
+        .map_err(|_| Error::Unsupported("NUL in the environment".into()))?;
+    let pid = match posix_spawn(bin, &actions, &attr, std::slice::from_ref(&argv0), &envp) {
+        Ok(pid) => pid,
+        Err(e) => {
+            // os.StartProcess: &PathError{Op: "fork/exec", Path: name, Err: errno}.
+            return Err(Error::Go(format!("fork/exec {bin}: {}", errno_text(e)?)));
+        }
+    };
+    drop(w);
+    drop(devnull);
+    let mut stdout = Vec::new();
+    let read = std::fs::File::from(r).read_to_end(&mut stdout);
+    let status = wait_raw(pid).map_err(|e| unsupported("waitpid", e))?;
+    let wait = if libc::WIFEXITED(status) {
+        gosys::process::Wait::Exited(libc::WEXITSTATUS(status) as u32)
+    } else if libc::WIFSIGNALED(status) {
+        gosys::process::Wait::Signaled(i64::from(libc::WTERMSIG(status)), libc::WCOREDUMP(status))
+    } else {
+        return Err(Error::Unsupported(format!("wait status {status:#x}")));
+    };
+    if wait != gosys::process::Wait::Exited(0) {
+        return Err(Error::Go(gosys::process::process_state_text_for(
+            goos, goarch, wait,
+        )));
+    }
+    // A failed copy is reported after the exit status (`Wait`: copyError).
+    if let Err(e) = read {
+        return Err(Error::Unsupported(format!(
+            "reading the driver's stdout: {e}"
+        )));
+    }
+    Ok(stdout)
+}

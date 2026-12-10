@@ -13,6 +13,8 @@ crate-type = ["rlib"]
 [dependencies]
 schema-rs = { path = "../schema-rs" }
 gosys = { path = "../crates/gosys" }
+# os/exec findExecutable for the external-driver lookup.
+goexec = { path = "../crates/goexec" }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

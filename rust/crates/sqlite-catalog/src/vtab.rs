@@ -823,8 +823,19 @@ fn fts5(
             } else if is("locale") {
                 bool_arg("locale")?;
             } else if is("detail") {
-                if !["none", "full", "columns"].iter().any(|d| stricmp(d, &arg)) {
-                    return Err(unsupported(M, "detail= value"));
+                // fts5ConfigSetEnum: the value names exactly one of the words by a
+                // case-insensitive prefix (`detail=col` is `columns`; `detail=` is ambiguous).
+                let matches = ["none", "full", "columns"]
+                    .iter()
+                    .filter(|w| {
+                        arg.len() <= w.len()
+                            && w.as_bytes()
+                                .get(..arg.len())
+                                .is_some_and(|x| x.eq_ignore_ascii_case(arg.as_bytes()))
+                    })
+                    .count();
+                if matches != 1 {
+                    return Err(module_error("malformed detail=... directive"));
                 }
             } else if is("tokendata") {
                 bool_arg("tokendata")?;

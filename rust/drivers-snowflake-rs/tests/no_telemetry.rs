@@ -43,7 +43,14 @@ fn no_telemetry_and_no_platform_detection() {
         let log = mock.log();
         let paths: Vec<&str> = log
             .iter()
-            .map(|r| r["target"].as_str().unwrap_or("").split('?').next().unwrap_or(""))
+            .map(|r| {
+                r["target"]
+                    .as_str()
+                    .unwrap_or("")
+                    .split('?')
+                    .next()
+                    .unwrap_or("")
+            })
             .collect();
         assert!(
             !paths.iter().any(|p| p.ends_with("/telemetry/send")),
@@ -61,7 +68,10 @@ fn no_telemetry_and_no_platform_detection() {
             .collect();
         assert!(!logins.is_empty(), "{scenario}");
         for b in logins {
-            assert!(b.contains(r#","PLATFORM":["disabled"],"#), "{scenario}: {b}");
+            assert!(
+                b.contains(r#","PLATFORM":["disabled"],"#),
+                "{scenario}: {b}"
+            );
         }
         let stderr = lines.lock().unwrap().concat();
         assert!(!stderr.contains("telemetry.go"), "{scenario}: {stderr}");

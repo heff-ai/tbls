@@ -259,10 +259,7 @@ fn ls_inner(p: &Parsed) -> Result<Done, Fail> {
     } else {
         &[]
     };
-    match table::render(header, &rows) {
-        Some(text) => Ok(Done::ok(text.into_bytes())),
-        None => decline("a cell needs go-runewidth widths"),
-    }
+    Ok(Done::ok(table::render(header, &rows).into_bytes()))
 }
 
 /// `cmd/doc.go`: `tbls doc`. ER images are not ported yet: when the config needs them the

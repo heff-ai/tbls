@@ -1,0 +1,31 @@
+{
+ "name": "log_ext_subject_500",
+ "args": [
+  "out",
+  "bq://proj/ds?creds={{W}}/home/creds.json"
+ ],
+ "scenario": {
+  "routes": [
+   {
+    "uri": "/subject",
+    "body": "oops",
+    "status": 500
+   },
+   {
+    "body": "{\"kind\":\"bigquery#dataset\",\"id\":\"proj:ds\",\"description\":\"desc\",\"labels\":{\"b\":\"2\",\"a\":\"1\"},\"datasetReference\":{\"projectId\":\"proj\",\"datasetId\":\"ds\"}}",
+    "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"tables\":[{\"tableReference\":{\"projectId\":\"proj\",\"datasetId\":\"ds\",\"tableId\":\"t1\"}}]}",
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=&prettyPrint=false"
+   },
+   {
+    "body": "{\"id\":\"proj:ds.t1\",\"type\":\"TABLE\",\"schema\":{\"fields\":[{\"name\":\"a\",\"type\":\"STRING\",\"mode\":\"REQUIRED\",\"description\":\"aa\"},{\"name\":\"r\",\"type\":\"RECORD\",\"fields\":[{\"name\":\"x\",\"type\":\"INTEGER\"}]}]}}",
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t1?alt=json&prettyPrint=false"
+   }
+  ]
+ },
+ "files": {
+  "home/creds.json": "{\"type\": \"external_account\", \"audience\": \"//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/x\", \"subject_token_type\": \"urn:ietf:params:oauth:token-type:jwt\", \"token_url\": \"https://sts.googleapis.com/v1/token\", \"credential_source\": {\"url\": \"http://{{PLAIN}}/subject\", \"headers\": {\"Metadata\": \"True\"}}}"
+ }
+}

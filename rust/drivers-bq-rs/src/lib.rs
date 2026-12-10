@@ -28,6 +28,7 @@ mod bq;
 mod ddl;
 pub mod gojson;
 mod gotypes;
+pub mod logging;
 pub mod model;
 
 pub use bq::{Bigquery, Options, analyze_bigquery, analyze_bigquery_with, info, process_ctx};

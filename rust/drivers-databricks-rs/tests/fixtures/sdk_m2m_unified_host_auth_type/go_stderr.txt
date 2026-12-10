@@ -1,0 +1,1 @@
+<T> [WARN] Host metadata missing oidc_endpoint; skipping discovery URL resolution

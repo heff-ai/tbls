@@ -80,6 +80,9 @@ def hook_for(scenario, unordered):
                 break
             time.sleep(0.01)
         a = dict(x.split('=', 1) for x in open(af).read().split())
+        # SDK fixtures: @MOCK@ (a localhost metadata service), @FILES@ (tests/sdkfiles).
+        for k, v in list(env.items()):
+            env[k] = v.replace('@MOCK@', addr).replace('@FILES@', os.path.join(CRATE, 'tests/sdkfiles'))
         env['HTTPS_PROXY'] = env['HTTP_PROXY'] = 'http://' + a['proxy']
         env['SSL_CERT_FILE'] = ca
 
@@ -117,6 +120,11 @@ def hook_for(scenario, unordered):
     return hook
 
 
+def flags_failing(scen):
+    ff = json.load(open(scen)).get('feature_flags')
+    return ff is not None and ff.get('status', 200) >= 500
+
+
 def cases():
     out = []
     for name in sorted(os.listdir(FX)):
@@ -132,6 +140,9 @@ def cases():
         flags = flags if isinstance(flags, dict) else {}
         telemetry = any(f.get('name', '').endswith('enableTelemetryForGoDriver') and f.get('value') == 'true'
                         for f in (flags.get('flags') or []) if isinstance(f, dict))
+        # A failing feature-flag GET makes Go's net/http log the same RoundTripper line when
+        # the retrying client gives up; the front door sends no such GET (ADR-019).
+        telemetry = telemetry or flags_failing(scen)
         out.append(fc.Case(name, steps, files, dict(c.get('env', {})),
                            hook_for(scen, c.get('unordered')),
                            telemetry_norm if telemetry else norm, 240))

@@ -6,8 +6,64 @@ use std::sync::{Mutex, MutexGuard};
 use schema_rs::{Column, Constraint, Dict, Driver, DriverMeta, Error, Function, Index, Result};
 use schema_rs::{Schema, Table, TableId};
 
-use crate::dsn::{self, Protocol};
+use crate::dsn::{self, OpenStrategy, Options, Protocol};
+use crate::http::HttpConn;
 use crate::native::{Conn, QueryResult, Row};
+
+/// A `stdConnect`: native or HTTP.
+#[derive(Debug)]
+pub enum Transport {
+    Native(Box<Conn>),
+    Http(Box<HttpConn>),
+}
+
+impl Transport {
+    fn query(&mut self, q: &str, args: &[&str]) -> Result<QueryResult> {
+        match self {
+            Transport::Native(c) => c.query(q, args),
+            Transport::Http(c) => c.query(q, args),
+        }
+    }
+
+    fn ping(&mut self) -> Result<()> {
+        match self {
+            Transport::Native(c) => c.ping(),
+            Transport::Http(c) => c.ping(),
+        }
+    }
+}
+
+/// `stdConnOpener.Connect` for tbls' first connection (`connID` 1): try the addresses in
+/// the strategy's order; the last error is returned.
+pub fn connect(opt: &Options) -> Result<Transport> {
+    const CONN_ID: usize = 1;
+    let n = opt.addrs.len();
+    if opt.open_strategy == OpenStrategy::Random && n > 1 {
+        return Err(unsupported(
+            "connection_open_strategy=random with several hosts",
+        ));
+    }
+    let mut last = Error::Go("clickhouse: no valid address supplied".into());
+    for i in 0..n {
+        let num = match opt.open_strategy {
+            OpenStrategy::InOrder | OpenStrategy::Random => i,
+            OpenStrategy::RoundRobin => (CONN_ID + i) % n,
+        };
+        let addr = &opt.addrs[num];
+        let r = match opt.protocol {
+            Protocol::Native => {
+                Conn::open(opt, addr, CONN_ID as u64).map(|c| Transport::Native(Box::new(c)))
+            }
+            Protocol::Http => HttpConn::open(opt, addr).map(|c| Transport::Http(Box::new(c))),
+        };
+        match r {
+            Ok(t) => return Ok(t),
+            Err(Error::Go(e)) => last = Error::Go(e),
+            Err(e) => return Err(e),
+        }
+    }
+    Err(last)
+}
 
 fn unsupported(msg: impl Into<String>) -> Error {
     Error::Unsupported(msg.into())
@@ -76,7 +132,7 @@ WHERE origin = 'SQLUserDefined'
 /// Go `clickhouse.ClickHouse`.
 #[derive(Debug)]
 pub struct ClickHouse {
-    db: Mutex<Conn>,
+    db: Mutex<Transport>,
 }
 
 /// `rows.Scan(...)`: the column count must match.
@@ -100,7 +156,7 @@ fn scan_row<'a>(
 
 impl ClickHouse {
     /// Go `New(db)`.
-    pub fn new(db: Conn) -> Self {
+    pub fn new(db: Transport) -> Self {
         ClickHouse { db: Mutex::new(db) }
     }
 
@@ -108,16 +164,16 @@ impl ClickHouse {
     /// `dburl.Open` (= `sql.Open("clickhouse", driver_dsn)`) and `db.Ping()`, i.e.
     /// clickhouse-go's DSN parsing, dial, hello, addendum and ping.
     ///
-    /// `Unsupported`: the HTTP protocol (`ch+http://`), DSN parameters, several hosts, and
+    /// `Unsupported`: what [`dsn::parse`], [`connect`] and the transports decline, and
     /// connection errors whose Go text cannot be reproduced (see [`crate::native`]).
     pub fn open(driver_dsn: &str) -> Result<Self> {
         let opt = dsn::parse(driver_dsn)?;
-        if opt.protocol == Protocol::Http {
+        if opt.conn_max_lifetime_ns < 1_000_000_000 {
             return Err(unsupported(
-                "clickhouse-go's HTTP protocol (ch+http://) is not ported",
+                "conn_max_lifetime under a second: Go's health checks at Ping and each query race with it",
             ));
         }
-        let mut conn = Conn::open(&opt)?;
+        let mut conn = connect(&opt)?;
         conn.ping()?;
         Ok(Self::new(conn))
     }
@@ -133,7 +189,7 @@ impl ClickHouse {
         Self::open(&t.driver_dsn)
     }
 
-    fn conn(&self) -> Result<MutexGuard<'_, Conn>> {
+    fn conn(&self) -> Result<MutexGuard<'_, Transport>> {
         self.db
             .lock()
             .map_err(|_| unsupported("connection lock poisoned"))

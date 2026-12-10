@@ -485,6 +485,7 @@ fn print_once(warnings: &[Vec<u8>]) {
     if warnings.is_empty() || DONE.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;
     }
+    goslog::prelude::flush();
     let mut e = std::io::stderr().lock();
     for w in warnings {
         let _ = e.write_all(w);

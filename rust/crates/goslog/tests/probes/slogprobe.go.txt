@@ -1,0 +1,59 @@
+// slogprobe: gax-go internallog HTTPRequest / HTTPResponse lines (GOOGLE_SDK_GO_LOGGING_LEVEL
+// must be set by the caller). Input: JSON lines {"kind":"req"|"resp","msg":..,"method":..,
+// "url":..,"status":N,"headers":[[k,v],...],"payload":base64|null}. Output: the log lines on
+// stderr, one per input line (header maps have at most one key, so Go's random map order does
+// not matter).
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"os"
+
+	"github.com/googleapis/gax-go/v2/internallog"
+)
+
+type in struct {
+	Kind    string      `json:"kind"`
+	Msg     string      `json:"msg"`
+	Method  string      `json:"method"`
+	URL     string      `json:"url"`
+	Status  int         `json:"status"`
+	Headers [][2]string `json:"headers"`
+	Payload *string     `json:"payload"`
+}
+
+func main() {
+	l := internallog.New(nil)
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 1<<24), 1<<24)
+	for sc.Scan() {
+		var c in
+		if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
+			panic(err)
+		}
+		var body []byte
+		if c.Payload != nil {
+			body, _ = base64.StdEncoding.DecodeString(*c.Payload)
+		}
+		h := http.Header{}
+		for _, kv := range c.Headers {
+			h[kv[0]] = append(h[kv[0]], kv[1])
+		}
+		if c.Kind == "req" {
+			u, err := url.Parse(c.URL)
+			if err != nil {
+				panic(err)
+			}
+			req := &http.Request{Method: c.Method, URL: u, Header: h}
+			l.DebugContext(context.Background(), c.Msg, "serviceName", "svc", "request", internallog.HTTPRequest(req, body))
+		} else {
+			resp := &http.Response{StatusCode: c.Status, Header: h}
+			l.DebugContext(context.Background(), c.Msg, "response", internallog.HTTPResponse(resp, body))
+		}
+	}
+}

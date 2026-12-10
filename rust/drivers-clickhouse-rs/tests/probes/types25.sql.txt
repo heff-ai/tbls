@@ -1,0 +1,6 @@
+CREATE DATABASE IF NOT EXISTS w7db
+CREATE TABLE w7db.types (id UInt64 COMMENT 'pk', v Variant(String, UInt64, Array(String)), dyn Dynamic, dyn2 Dynamic(max_types=4), j JSON, j2 JSON(a.b UInt32, SKIP c, max_dynamic_paths=10), lcn LowCardinality(Nullable(String)), m Map(String, Array(Tuple(a UInt8, b String))), t Tuple(name String, age UInt8), e16 Enum16('a' = 1, 'b' = 1000), dt64 DateTime64(6, 'Asia/Tokyo') DEFAULT now64(6), d256 Decimal256(20), ip4 IPv4, ip6 IPv6, p Point, r Ring, ls LineString, mls MultiLineString, pg Polygon, mp MultiPolygon, n Nested(x String, y Int32), fs FixedString(3), u UUID, i256 Int256, b Bool, a Array(Nullable(Float64)), t32 Time, t64 Time64(3), bf BFloat16, lc LowCardinality(String) MATERIALIZED toString(id), al ALIAS id + 1, INDEX idx1 lcn TYPE bloom_filter GRANULARITY 1) ENGINE = MergeTree ORDER BY id PARTITION BY id % 4 SAMPLE BY id COMMENT 'all the types'
+CREATE TABLE w7db.plain (s String) ENGINE = Memory
+CREATE MATERIALIZED VIEW w7db.mv ENGINE = MergeTree ORDER BY s AS SELECT s FROM w7db.plain
+CREATE VIEW w7db.v AS SELECT id, t FROM w7db.types
+CREATE FUNCTION w7_f AS (x) -> x + 1

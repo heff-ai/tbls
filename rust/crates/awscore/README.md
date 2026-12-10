@@ -56,3 +56,9 @@ The differential proofs run in `drivers-dynamo-rs` (`tests/aws.rs`: 157 cases ag
 Go SDK on scripted endpoints, 154 identical, 3 declined, 0 different; `tests/analyze.rs`
 against DynamoDB Local). The unit tests here (`cargo test`) cover SigV4 vectors from Go, the
 INI parser, endpoint rules, retries and the JSON / XML deserializers.
+
+Request URL (`client.rs`): as aws-sdk-go-v2's `resolveEndpointV2Middleware`, only the
+endpoint's scheme, host, path (`smithyhttp.JoinPath`) and raw path go into the operation's
+empty request URL; an endpoint Go parses as opaque (`AWS_ENDPOINT_URL=localhost:8000`) gives
+`localhost:///` in Go's error text. Found and proved through the front door by
+`drivers-dynamo-rs/tests/frontdoor/adversarial.py` (2026-12-10).

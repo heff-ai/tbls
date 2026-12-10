@@ -7,7 +7,11 @@ Pure Rust, no dependencies besides `schema-rs` (for the shared `Error` type).
 ## Modules
 
 - `token`, `scanner` (`lexer.Tokenize`), `parser` (`parser.ParseBytes(src, 0)`: comment
-  tokens are dropped before grouping but stay linked in the token arena, as in Go), `ast`
+  tokens are dropped before grouping but stay linked in the token arena, as in Go; Go's
+  document groups are slices of one array, so the implicit nulls a document gets are
+  written over the `...` that ended it and over the next document's first tokens, which
+  that document then parses: `DocArray` reproduces this; `parseMap`'s recursion once per
+  entry is a loop, so wide maps parse), `ast`
   (nodes and `String()`), `printer` (`FormatError` / `PrintErrorToken`), `encoder`,
   `gostr` (`strconv.Quote` with Go's `IsPrint` tables, `ParseInt/ParseUint/ParseFloat`
   incl. hex floats and underscores, `fmt` `%v` of a float64, `time.Parse` acceptance).
@@ -41,11 +45,14 @@ Pure Rust, no dependencies besides `schema-rs` (for the shared `Error` type).
   `time.Local`); a year with a sign.
 - An alias that would make a pointer field point at another field's storage.
 - `[]byte` (`!!binary`) that is not UTF-8 converted to a string.
-- Nesting deeper than this port recurses (parser 200 levels, decoder 2000).
+- Nesting deeper than this port recurses (parser 200 levels, decoder 2000), e.g. ~100
+  nested flow collections or ~150 nested block mappings.
 
 ## Proof
 
-Through `config-rs/tests/corpus.rs` (39,920 configs, `config.Load` in Go vs Rust: 39,090
-identical, 820 Go panics declined, 10 time-zone declines, 0 mismatches) and the scratch runs
+Through `config-rs/tests/corpus.rs` (43,658 configs, `config.Load` in Go vs Rust; the
+first 39,920: 39,090 identical, 820 Go panics declined, 10 time-zone declines, 0
+mismatches; the last 3,738 from a verification pass: 3,733 identical, 5 deep-nesting
+declines, 0 mismatches) and the scratch runs
 listed in the config-rs README (249,920 configs, 0 mismatches); `output-yaml-rs`'s gates
 (25,108 encoder cases) are unchanged.

@@ -1,0 +1,48 @@
+#!/bin/sh
+# Throwaway servers for my_cases.py.txt (never the shared compose ones). Data dirs on tmpfs.
+# W: scratch directory; $W/pki holds the certificates made by
+# rust/datasource-http-rs/tests/probes/pki.go.txt (ca, server, server-rsa, client*, other-ca).
+set -e
+W=${W:-/tmp/claude-0/s/471792556918/scratchpad/w7-mysql}
+mkdir -p $W/sock84 $W/sock57 $W/sockmaria && chmod 777 $W/sock84 $W/sock57 $W/sockmaria
+cp my-start.sh.txt $W/my-start.sh && chmod +x $W/my-start.sh
+run() { # name port image cert sockdir sockmount args...
+  n=$1 p=$2 img=$3 cert=$4 sd=$5 sm=$6; shift 6
+  docker run -d --name $n -e CERT=$cert -p $p:3306 -e MYSQL_ROOT_PASSWORD=mypass \
+    -e MYSQL_DATABASE=testdb -e LANG=C.UTF-8 --tmpfs /var/lib/mysql:rw,size=700m \
+    -v $W/pki:/pki:ro -v $W/my-start.sh:/my-start.sh:ro -v $W/$sd:$sm \
+    --entrypoint /my-start.sh $img mysqld "$@"
+}
+run w7my-84 47301 mysql:8 server sock84 /var/run/mysqld --mysql-native-password=ON
+run w7my-57 47302 mysql:5.7 server-rsa sock57 /var/run/mysqld
+run w7my-maria 47303 mariadb:10.5 server sockmaria /run/mysqld
+sleep 40
+T=/home/user/tbls/testdata/ddl
+docker exec -i w7my-84 mysql --default-character-set=utf8mb4 -uroot -pmypass testdb < $T/mysql/mysql.sql
+(echo "SET SESSION sql_mode='NO_ENGINE_SUBSTITUTION', SESSION explicit_defaults_for_timestamp=0;"; cat $T/mysql56.sql) \
+  | docker exec -i w7my-57 mysql --default-character-set=utf8mb4 -uroot -pmypass testdb
+docker exec -i w7my-maria mysql --default-character-set=utf8mb4 -uroot -pmypass testdb < $T/maria.sql
+docker exec w7my-84 mysql -uroot -pmypass -e "
+CREATE USER shauser@'%' IDENTIFIED WITH caching_sha2_password BY 'shapass';
+CREATE USER sha256user@'%' IDENTIFIED WITH sha256_password BY 'shapass';
+CREATE USER nativeuser@'%' IDENTIFIED WITH mysql_native_password BY 'natpass';
+CREATE USER nopass@'%' IDENTIFIED WITH caching_sha2_password;
+CREATE USER shauser@'localhost' IDENTIFIED WITH caching_sha2_password BY 'shapass';
+CREATE USER nativeuser@'localhost' IDENTIFIED WITH mysql_native_password BY 'natpass';
+CREATE USER certuser@'%' REQUIRE X509;
+GRANT ALL ON testdb.* TO shauser@'%', sha256user@'%', nativeuser@'%', nopass@'%', shauser@'localhost', nativeuser@'localhost', certuser@'%';"
+docker exec w7my-57 mysql -uroot -pmypass -e "
+CREATE USER sha256user@'%' IDENTIFIED WITH sha256_password BY 'shapass';
+CREATE USER nativeuser@'%' IDENTIFIED WITH mysql_native_password BY 'natpass';
+CREATE USER nativeuser@'localhost' IDENTIFIED WITH mysql_native_password BY 'natpass';
+GRANT ALL ON testdb.* TO sha256user@'%', nativeuser@'%', nativeuser@'localhost';"
+docker exec w7my-maria mysql -uroot -pmypass -e "
+INSTALL SONAME 'auth_ed25519';
+CREATE USER eduser@'%' IDENTIFIED VIA ed25519 USING PASSWORD('edpass');
+CREATE USER eduser@'localhost' IDENTIFIED VIA ed25519 USING PASSWORD('edpass');
+CREATE USER nativeuser@'%' IDENTIFIED BY 'natpass';
+CREATE USER nativeuser@'localhost' IDENTIFIED BY 'natpass';
+CREATE USER certuser@'%' REQUIRE X509;
+GRANT ALL ON testdb.* TO eduser@'%', eduser@'localhost', nativeuser@'%', nativeuser@'localhost', certuser@'%';"
+# Scripted servers (47311-47333):  python3 -I fakemy.py.txt &
+# Cleanup: docker rm -f w7my-84 w7my-57 w7my-maria

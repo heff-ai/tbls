@@ -13,7 +13,7 @@ through the Rust port and require byte equality (or, only for cases flagged
 | `pluralize.json` | 1589 words | go-pluralize `Plural`/`Singular` and every naming strategy |
 | `version.json` | 1720 | go-version constraint parse/check, `checkVersion` |
 | `masked.json` | 66 | `MaskedDSN` (net/url Parse/String) |
-| `corpus.jsonl` | 39,920 | `config.New()` + `Load(path)` of generated and mutated configs (`tests/corpus.rs`); Go's result as an FNV-1a hash |
+| `corpus.jsonl` | 43,658 | `config.New()` + `Load(path)` of generated and mutated configs (`tests/corpus.rs`); Go's result as an FNV-1a hash. The last 3,738 lines come from a verification pass (`generator/verify_adv.py.txt`, `generator/verify_docs.py.txt` seed 5, maps of 199 to 1,000 entries; env `"v"`) |
 | `schemas/` | | schemas used by `modify.json` (copies of `sample/*/schema.json`, `testdata/test_schema.json`) |
 | `go_testdata/` | | copies of the repo `testdata/` inputs and goldens of the Go tests ported in `tests/go_tests.rs` |
 

@@ -99,6 +99,27 @@ fn random_below(n: u64) -> u64 {
 
 /// `Client.GetWithContext(ctx, suffix)` on the default client.
 pub fn get(ctx: &Ctx, suffix: &str, profile: ClientProfile) -> Result<String, MdError> {
+    get_with(ctx, suffix, profile, false)
+}
+
+/// [`get`] on the client `cloud.google.com/go/auth` creates with its logger
+/// (`metadata.NewWithOptions(&Options{Logger: ...})`): `metadata request` / `metadata
+/// response` debug lines for every attempt (`GOOGLE_SDK_GO_LOGGING_LEVEL`).
+pub fn get_logged(ctx: &Ctx, suffix: &str, profile: ClientProfile) -> Result<String, MdError> {
+    get_with(ctx, suffix, profile, true)
+}
+
+fn get_with(
+    ctx: &Ctx,
+    suffix: &str,
+    profile: ClientProfile,
+    logged: bool,
+) -> Result<String, MdError> {
+    let log = if logged {
+        crate::internallog::logger(ctx)
+    } else {
+        goslog::internallog::Logger::off()
+    };
     let mut host = ctx.env.get("GCE_METADATA_HOST");
     if host.is_empty() {
         host = METADATA_IP.to_string();
@@ -123,7 +144,28 @@ pub fn get(ctx: &Ctx, suffix: &str, profile: ClientProfile) -> Result<String, Md
     let mut attempts = 0;
     let mut cur: u64 = 100_000_000; // 100ms in ns
     loop {
+        let t = log.now();
         let r = ctx.http.round_trip(&req);
+        if log.enabled(goslog::Level::Debug) && !matches!(r, Err(HttpError::NewRequest(_))) {
+            log.log_at(
+                &t,
+                goslog::Level::Debug,
+                "metadata request",
+                &[goslog::Attr {
+                    key: "request".into(),
+                    value: crate::internallog::request_value(&req),
+                }],
+            );
+            if let Ok(resp) = &r {
+                log.debug(
+                    "metadata response",
+                    &[goslog::Attr {
+                        key: "response".into(),
+                        value: crate::internallog::response_value(resp),
+                    }],
+                );
+            }
+        }
         let (code, retryable) = match &r {
             Ok(resp) => (resp.status_code, false),
             Err(HttpError::Do { retryable, .. }) => (0, *retryable),
@@ -223,7 +265,7 @@ impl ComputeUniverseDomain {
     pub fn get(&self, ctx: &Ctx) -> Result<String, MdError> {
         self.once
             .get_or_init(|| {
-                match get(
+                match get_logged(
                     ctx,
                     "universe/universe-domain",
                     ClientProfile::MetadataCtx1s,

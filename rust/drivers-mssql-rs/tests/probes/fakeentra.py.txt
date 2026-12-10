@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Fake Microsoft Entra ID (login.microsoftonline.com), IMDS / App Service managed identity
+endpoints and a forward proxy, for request-for-request comparisons of Azure AD flows.
+
+  fakeentra.py TLSPORT PROXYPORT LOGFILE SCENARIOFILE
+
+TLSPORT: HTTPS (cert for login.microsoftonline.com, localhost, 127.0.0.1).
+PROXYPORT: HTTP proxy: CONNECT host:443 is tunneled to TLSPORT; absolute-form http requests
+(IMDS at 169.254.169.254, App Service) are answered here.
+Every request is appended to LOGFILE as JSON (method, target, headers, body).
+SCENARIOFILE (JSON, re-read per request) maps a key to a canned answer
+[status, headers, body]; keys: "discovery", "oidc", "token", "realm", "imds", "appservice",
+"pipelines", plus "<key>#<n>" for the n-th request of that kind (retries).
+"""
+import json, os, socket, ssl, sys, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+TLSPORT, PROXYPORT, LOGF, SCEN = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], sys.argv[4]
+PKI = "/tmp/claude-0/s/471792556918/scratchpad/w7-mssql/pki"
+COUNT = {}
+LOCK = threading.Lock()
+
+
+def scenario():
+    try:
+        return json.load(open(SCEN))
+    except Exception:
+        return {}
+
+
+def default_answer(kind, host, path):
+    tenant = path.split("/")[1] if path.count("/") > 1 else "common"
+    if kind == "discovery":
+        return [200, {}, json.dumps({"tenant_discovery_endpoint": f"https://{host}/{tenant}/v2.0/.well-known/openid-configuration", "api-version": "1.1", "metadata": [{"preferred_network": "login.microsoftonline.com", "preferred_cache": "login.windows.net", "aliases": ["login.microsoftonline.com", "login.windows.net", "login.microsoft.com", "sts.windows.net"]}]})]
+    if kind == "oidc":
+        return [200, {}, json.dumps({"token_endpoint": f"https://{host}/{tenant}/oauth2/v2.0/token", "authorization_endpoint": f"https://{host}/{tenant}/oauth2/v2.0/authorize", "issuer": f"https://{host}/{tenant}/v2.0", "device_authorization_endpoint": f"https://{host}/{tenant}/oauth2/v2.0/devicecode"})]
+    if kind == "token":
+        return [200, {}, json.dumps({"token_type": "Bearer", "expires_in": 3599, "ext_expires_in": 3599, "access_token": "tok-1"})]
+    if kind == "realm":
+        return [200, {}, json.dumps({"ver": "1.0", "account_type": "Managed", "domain_name": "contoso.com", "cloud_instance_name": "microsoftonline.com", "cloud_audience_urn": "urn:federation:MicrosoftOnline"})]
+    if kind in ("imds", "appservice"):
+        return [200, {}, json.dumps({"access_token": "tok-1", "expires_on": str(int(time.time()) + 3600), "resource": "https://database.windows.net/", "token_type": "Bearer", "expires_in": "3599"})]
+    return [404, {}, "{}"]
+
+
+def kind_of(path):
+    if "/discovery/instance" in path:
+        return "discovery"
+    if "openid-configuration" in path:
+        return "oidc"
+    if path.split("?")[0].endswith("/token") and "/oauth2/" in path and "/metadata/" not in path:
+        return "token"
+    if "/userrealm/" in path.lower():
+        return "realm"
+    if path.startswith("/metadata/identity"):
+        return "imds"
+    if path.startswith("/msi/"):
+        return "appservice"
+    if path.startswith("/oidc"):
+        return "pipelines"
+    return "other"
+
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def handle_any(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(n).decode("utf-8", "replace") if n else ""
+        target = self.path
+        host = self.headers.get("Host", "")
+        path = target
+        if target.startswith("http://"):
+            rest = target[len("http://"):]
+            host, _, p = rest.partition("/")
+            path = "/" + p
+        kind = kind_of(path)
+        with LOCK:
+            COUNT[kind] = COUNT.get(kind, 0) + 1
+            nth = COUNT[kind]
+            rec = {"method": self.command, "target": target, "headers": [[k, v] for k, v in self.headers.items()], "body": body, "tls": isinstance(self.connection, ssl.SSLSocket)}
+            with open(LOGF, "a") as f:
+                f.write(json.dumps(rec) + "\n")
+        sc = scenario()
+        ans = sc.get(f"{kind}#{nth}") or sc.get(kind) or default_answer(kind, host, path)
+        status, hdrs, text = ans
+        if status == "close":
+            self.close_connection = True
+            self.connection.shutdown(socket.SHUT_RDWR)
+            return
+        if status == "sleep":
+            time.sleep(float(text))
+            status, hdrs, text = 200, {}, "{}"
+        b = text.encode()
+        self.send_response(status)
+        if "Content-Type" not in hdrs:
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+        for k, v in hdrs.items():
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    do_GET = do_POST = do_PUT = handle_any
+
+    def do_CONNECT(self):
+        with open(LOGF, "a") as f:
+            f.write(json.dumps({"method": "CONNECT", "target": self.path}) + "\n")
+        try:
+            up = socket.create_connection(("127.0.0.1", TLSPORT))
+        except Exception:
+            self.send_error(502)
+            return
+        self.send_response(200, "Connection established")
+        self.end_headers()
+        self.close_connection = True
+        c = self.connection
+
+        def pump(a, b):
+            try:
+                while True:
+                    d = a.recv(65536)
+                    if not d:
+                        break
+                    b.sendall(d)
+            except Exception:
+                pass
+            for s in (a, b):
+                try:
+                    s.shutdown(socket.SHUT_RDWR)
+                except Exception:
+                    pass
+
+        t = threading.Thread(target=pump, args=(up, c), daemon=True)
+        t.start()
+        pump(c, up)
+        t.join()
+
+
+def tls_server():
+    srv = ThreadingHTTPServer(("127.0.0.1", TLSPORT), H)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(PKI + "/entra.pem", PKI + "/entra.key")
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    srv.serve_forever()
+
+
+threading.Thread(target=tls_server, daemon=True).start()
+ThreadingHTTPServer(("127.0.0.1", PROXYPORT), H).serve_forever()

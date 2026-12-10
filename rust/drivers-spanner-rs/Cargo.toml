@@ -17,6 +17,7 @@ gohttp = { path = "../crates/gohttp" }
 gonet = { path = "../crates/gonet" }
 # Google credentials exactly as gcp.go / cloud.google.com/go/auth obtain them.
 gcpauth = { path = "../crates/gcpauth", features = ["gohttp"] }
+goslog = { path = "../crates/goslog" }
 # randIDForProcess (crypto/rand) and gax backoff jitter; OS randomness, pure Rust.
 getrandom = { version = "0.2", default-features = false, features = ["std"] }
 

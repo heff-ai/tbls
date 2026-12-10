@@ -1,0 +1,4 @@
+#!/bin/sh
+mkdir -p /tls && cp /pki/${CERT:-server}.crt /tls/server.crt && cp /pki/${CERT:-server}.key /tls/server.key && cp /pki/ca.crt /tls/ca.crt
+chown -R mysql /tls 2>/dev/null; chmod 644 /tls/server.key
+exec docker-entrypoint.sh "$@" --ssl-ca=/tls/ca.crt --ssl-cert=/tls/server.crt --ssl-key=/tls/server.key

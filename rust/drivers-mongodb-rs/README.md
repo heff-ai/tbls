@@ -122,8 +122,14 @@ DSNs in one `tbls diff`. No telemetry is involved (ADR-019: nothing dropped).
 - Encrypted client keys with a password (`tlsCertificateKeyFilePassword`: legacy `DEK-Info`
   PEM and PKCS#8 PBES2 decryption not ported); without a password Go's error is reproduced.
 - Wire compression (a compressor in `compressors` that the server also supports).
-- `loadBalanced=true`, `timeoutMS` (client-side operation timeouts), `MONGODB_LOG_*` set (Go
-  logs to stderr), Unix domain socket addresses (tbls' URL parsing never yields one), TLS to an
+- `loadBalanced=true`, `timeoutMS` (client-side operation timeouts), `MONGODB_LOG_*` turning a
+  logger level on (Go writes JSON events from its monitoring goroutines: topology,
+  heartbeats, pool, commands with timings; their order and values are not reproduced), or a
+  component variable set together with a `MONGODB_LOG_PATH` that names a file (Go opens or
+  creates it). Supported (nothing is logged, as in Go): no component variable set (then
+  `MONGODB_LOG_PATH` / `MONGODB_LOG_MAX_DOCUMENT_LENGTH` do nothing), and component values
+  that `logger.ParseLevel` maps to off (`off`, unknown words; `MONGODB_LOG_ALL` overrides the
+  others) with the path empty, `stderr` or `stdout`, Unix domain socket addresses (tbls' URL parsing never yields one), TLS to an
   IPv6 literal.
 - MONGODB-AWS: a non-number `Expiration` in the STS reply (Go's float64 type error with the
   JSON path as sent), a non-string ECS / EC2 `Expiration`; a credential response body that

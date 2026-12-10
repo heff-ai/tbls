@@ -57,6 +57,7 @@ dependencies = [
  "gcpauth",
  "gohttp",
  "gonet",
+ "goslog",
  "hmac 0.12.1",
  "schema-rs",
  "serde_json",
@@ -303,6 +304,8 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "goexec",
+ "gosys",
  "schema-rs",
 ]
 
@@ -465,6 +468,7 @@ dependencies = [
  "base64",
  "gojson",
  "gonet",
+ "goslog",
  "rand_core 0.6.4",
  "rsa 0.9.10",
  "schema-rs",
@@ -514,6 +518,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "goexec"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+ "libc",
+ "nix",
+]
+
+[[package]]
 name = "gohttp"
 version = "0.1.0"
 dependencies = [
@@ -544,9 +557,17 @@ version = "0.1.0"
 name = "gonet"
 version = "0.1.0"
 dependencies = [
+ "goslog",
  "gosys",
  "libc",
  "nix",
+]
+
+[[package]]
+name = "goslog"
+version = "0.1.0"
+dependencies = [
+ "gojson",
 ]
 
 [[package]]

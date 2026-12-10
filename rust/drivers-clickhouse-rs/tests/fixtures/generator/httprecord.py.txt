@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Recording proxy for the HTTP protocol transcripts (tests/fixtures/http/<name>/).
+
+    python3 httprecord.py <listen port> <server port> <out dir>
+
+Accepts one client connection, forwards each HTTP/1.1 request to 127.0.0.1:<server port>
+and writes <n>.req / <n>.resp: the exact request and response bytes (Content-Length or
+chunked bodies). Then run the Go reference against 127.0.0.1:<listen port>, e.g.
+`./tbls out -t json --dsn ch+http://default@127.0.0.1:<listen port>/testdb`.
+"""
+import os, socket, sys
+
+
+def read_until(s, buf, sep):
+    while sep not in buf:
+        d = s.recv(65536)
+        if not d:
+            return None, buf
+        buf += d
+    i = buf.index(sep) + len(sep)
+    return buf[:i], buf[i:]
+
+
+def read_n(s, buf, n):
+    while len(buf) < n:
+        d = s.recv(65536)
+        if not d:
+            raise EOFError
+        buf += d
+    return buf[:n], buf[n:]
+
+
+def read_message(s, buf, response):
+    head, buf = read_until(s, buf, b"\r\n\r\n")
+    if head is None:
+        return None, buf
+    lower = head.lower()
+    if b"transfer-encoding: chunked" in lower:
+        body = b""
+        while True:
+            line, buf = read_until(s, buf, b"\r\n")
+            n = int(line.strip().split(b";")[0], 16)
+            chunk, buf = read_n(s, buf, n + 2)
+            body += line + chunk
+            if n == 0:
+                break
+        return head + body, buf
+    n = 0
+    for l in lower.split(b"\r\n"):
+        if l.startswith(b"content-length:"):
+            n = int(l.split(b":")[1])
+    body, buf = read_n(s, buf, n)
+    return head + body, buf
+
+
+def main():
+    port, sport, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+    os.makedirs(out, exist_ok=True)
+    l = socket.socket()
+    l.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    l.bind(("127.0.0.1", port))
+    l.listen(1)
+    c, _ = l.accept()
+    srv = socket.create_connection(("127.0.0.1", sport))
+    cb, sb, i = b"", b"", 0
+    while True:
+        req, cb = read_message(c, cb, False)
+        if req is None:
+            break
+        srv.sendall(req)
+        resp, sb = read_message(srv, sb, True)
+        c.sendall(resp)
+        open(os.path.join(out, f"{i}.req"), "wb").write(req)
+        open(os.path.join(out, f"{i}.resp"), "wb").write(resp)
+        i += 1
+    print(i, "exchanges")
+
+
+if __name__ == "__main__":
+    main()

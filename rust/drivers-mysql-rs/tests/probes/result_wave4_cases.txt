@@ -1,0 +1,62 @@
+identical plain                              exit=0 go=0.1s rs=0.0s  {
+identical tls-true-system                    exit=0 go=0.1s rs=0.1s  {
+identical tls-true-ours                      exit=0 go=0.1s rs=0.1s  {
+identical tls-TRUE-ours                      exit=0 go=0.1s rs=0.1s  {
+identical tls-1-ours                         exit=0 go=0.1s rs=0.1s  {
+identical tls-true-ip                        exit=0 go=0.1s rs=0.1s  {
+identical tls-true-mismatch                  exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate is valid for 127.0.0.1, not 192.0.2.2
+identical tls-skip-verify                    exit=0 go=0.1s rs=0.1s  {
+identical tls-Skip-Verify                    exit=0 go=0.1s rs=0.1s  {
+identical tls-preferred                      exit=0 go=0.1s rs=0.1s  {
+identical tls-false                          exit=0 go=0.1s rs=0.0s  {
+identical tls-empty                          exit=0 go=0.1s rs=0.0s  {
+identical tls-unknown                        exit=1 go=0.1s rs=0.0s  invalid value / unknown config name: nosuchconfig
+identical tls-unknown-plus                   exit=1 go=0.0s rs=0.0s  invalid value / unknown config name: a b
+identical tls-ls                             exit=0 go=0.1s rs=0.1s  CamelizeTable                                     	
+identical tls-show-ai                        exit=0 go=0.1s rs=0.1s  {
+identical sha2-full-tls                      exit=0 go=0.1s rs=0.1s  {
+identical sha2-fast-tls                      exit=0 go=0.1s rs=0.1s  {
+identical sha2-full-plain                    exit=0 go=0.1s rs=0.0s  {
+identical sha256-tls                         exit=0 go=0.1s rs=0.1s  {
+identical sha256-plain                       exit=0 go=0.1s rs=0.0s  {
+identical sha2-wrongpass-tls                 exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'shauser'@'172.17.0.1' (using password: YES)
+identical certuser-nocert                    exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using password: NO)
+identical maria-tls-true                     exit=0 go=0.1s rs=0.2s  {
+identical maria-tls-skip                     exit=0 go=0.1s rs=0.1s  {
+identical maria-dsn-ca                       exit=0 go=0.1s rs=0.1s  {
+identical mysql56-tls-true                   exit=1 go=0.1s rs=0.0s  TLS requested but server does not support TLS
+identical mysql56-tls-preferred              exit=0 go=0.1s rs=0.1s  {
+identical mariadb-shared-tls-true            exit=1 go=0.0s rs=0.0s  TLS requested but server does not support TLS
+identical mariadb-shared-preferred           exit=0 go=0.1s rs=0.1s  {
+identical mysql8-shared-skip                 exit=0 go=0.1s rs=0.1s  {
+identical mysql8-shared-true                 exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match localhost
+identical dsn-ca                             exit=0 go=0.1s rs=0.1s  {
+identical dsn-ca-ip-mismatch-ok              exit=0 go=0.1s rs=0.1s  {
+identical dsn-ca-other                       exit=1 go=0.1s rs=0.0s  failed to verify server certificate against dsn.tls.ca: x509: certificate signed by unknown authority
+identical dsn-ca-identity                    exit=0 go=0.1s rs=0.1s  {
+identical dsn-ca-identity-mismatch           exit=1 go=0.1s rs=0.0s  tls: failed to verify certificate: x509: certificate is valid for 127.0.0.1, not 192.0.2.2
+identical dsn-identity-system                exit=0 go=0.1s rs=0.1s  {
+identical dsn-identity-system-ours           exit=0 go=0.1s rs=0.1s  {
+identical dsn-cert                           exit=0 go=0.1s rs=0.1s  {
+identical dsn-cert-rsa                       exit=0 go=0.2s rs=0.1s  {
+identical dsn-all                            exit=0 go=0.1s rs=0.1s  {
+identical dsn-cert-inter                     exit=1 go=0.1s rs=0.1s  invalid connection
+identical dsn-tls-true                       exit=0 go=0.2s rs=0.1s  {
+identical dsn-tls-true-mismatch              exit=1 go=0.1s rs=0.0s  tls: failed to verify certificate: x509: certificate is valid for 127.0.0.1, not 192.0.2.2
+identical dsn-tls-skip                       exit=0 go=0.1s rs=0.1s  {
+identical dsn-tls-false                      exit=1 go=0.1s rs=0.0s  cannot combine tls=false with dsn.tls
+identical dsn-tls-preferred                  exit=1 go=0.1s rs=0.0s  cannot combine tls=preferred with dsn.tls
+identical dsn-tls-named                      exit=1 go=0.1s rs=0.0s  cannot combine tls=custom with dsn.tls
+identical dsn-ca-missing                     exit=1 go=0.1s rs=0.0s  failed to read dsn.tls.ca: open /nonexistent.crt: no such file or directory
+identical dsn-ca-dir                         exit=1 go=0.1s rs=0.0s  failed to read dsn.tls.ca: read /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/pki: is a directory
+identical dsn-ca-notpem                      exit=1 go=0.1s rs=0.0s  failed to read dsn.tls.ca: open /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/pki/main.go: no such file or directory
+identical dsn-key-missing                    exit=1 go=0.1s rs=0.0s  failed to load dsn.tls.cert/dsn.tls.key: open /nonexistent.key: no such file or directory
+identical dsn-cert-notpem                    exit=1 go=0.1s rs=0.0s  failed to load dsn.tls.cert/dsn.tls.key: open /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/pki/main.go: no such file or directory
+identical dsn-key-mismatch                   exit=1 go=0.1s rs=0.0s  failed to load dsn.tls.cert/dsn.tls.key: tls: private key does not match public key
+identical dsn-cert-only                      exit=1 go=0.1s rs=0.0s  dsn.tls.cert and dsn.tls.key must be set together
+identical dsn-no-tls-server                  exit=1 go=0.1s rs=0.0s  TLS requested but server does not support TLS
+identical dsn-show-ai                        exit=0 go=0.1s rs=0.1s  {
+identical dsn-diff                           exit=1 go=0.1s rs=0.1s  open /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpvx21q65o/dbdoc: no such file or directory
+identical dsn-cert-other                     exit=1 go=0.1s rs=0.1s  invalid connection
+identical tls-true-ours-127-maria            exit=0 go=0.2s rs=0.2s  {
+{"identical": 61, "declined": 0, "mismatch": 0}

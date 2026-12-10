@@ -1,0 +1,15 @@
+POST /?client_protocol_version=54460&database=testdb&default_format=Native HTTP/1.1
+Host: 127.0.0.1:28123
+User-Agent: clickhouse-go/2.51.0 (database/sql; lv:go/1.27.3; os:linux)
+Content-Length: 128
+Authorization: Basic ZGVmYXVsdDo=
+
+
+SELECT
+    table,
+    name,
+    type_full,
+    expr
+FROM system.data_skipping_indices
+WHERE database = 'testdb'
+ORDER BY table

@@ -43,6 +43,10 @@ struct PTok {
 struct Group {
     typ: GT,
     tokens: Vec<PT>,
+    /// For a document group: the offset of `tokens` in the array that
+    /// `createDocumentTokens` sliced it from, when Go's group is such a slice (see
+    /// [`DocArray`]); `None` when Go's group has an array of its own.
+    base: Option<usize>,
 }
 
 fn new_pt(token: Option<TokId>, group: Option<GroupRef>) -> PT {
@@ -50,7 +54,14 @@ fn new_pt(token: Option<TokId>, group: Option<GroupRef>) -> PT {
 }
 
 fn grp(typ: GT, tokens: Vec<PT>) -> PT {
-    new_pt(None, Some(Rc::new(RefCell::new(Group { typ, tokens }))))
+    new_pt(
+        None,
+        Some(Rc::new(RefCell::new(Group {
+            typ,
+            tokens,
+            base: None,
+        }))),
+    )
 }
 
 fn raw(t: &PT) -> Option<TokId> {
@@ -484,14 +495,25 @@ fn create_directive_token_groups(a: &Arena, tokens: Vec<PT>) -> Result<Vec<PT>> 
     Ok(ret)
 }
 
-fn create_document_tokens(a: &Arena, tokens: &[PT]) -> Result<Vec<PT>> {
+/// A document group that is Go's `tokens[off:off+len]` slice of the grouped token array.
+fn doc_slice(typ: GT, tokens: &[PT], off: usize) -> PT {
+    let pt = grp(typ, tokens.to_vec());
+    if let Some(g) = group_of(&pt) {
+        g.borrow_mut().base = Some(off);
+    }
+    pt
+}
+
+/// `off` is the offset of `tokens` in the grouped token array (Go slices it, see
+/// [`DocArray`]).
+fn create_document_tokens(a: &Arena, tokens: &[PT], off: usize) -> Result<Vec<PT>> {
     let mut ret: Vec<PT> = Vec::new();
     for i in 0..tokens.len() {
         let t = &tokens[i];
         match typ(a, Some(t)) {
             TT::DocumentHeader => {
                 if i != 0 {
-                    ret.push(grp(GT::None, tokens[..i].to_vec()));
+                    ret.push(doc_slice(GT::None, &tokens[..i], off));
                 }
                 if i + 1 == tokens.len() {
                     ret.push(grp(GT::Document, vec![t.clone()]));
@@ -513,13 +535,15 @@ fn create_document_tokens(a: &Arena, tokens: &[PT]) -> Result<Vec<PT>> {
                         ));
                     }
                 }
-                let tks = create_document_tokens(a, &tokens[i + 1..])?;
+                let tks = create_document_tokens(a, &tokens[i + 1..], off + i + 1)?;
                 if let Some(first) = tks.first() {
                     let g = group_of(first).ok_or_else(panic_unsupported)?;
                     {
                         let mut gb = g.borrow_mut();
                         gb.typ = GT::Document;
+                        // `append([]*Token{tk}, ...)`: an array of its own.
                         gb.tokens.insert(0, t.clone());
+                        gb.base = None;
                     }
                     ret.extend(tks);
                     return Ok(ret);
@@ -529,7 +553,7 @@ fn create_document_tokens(a: &Arena, tokens: &[PT]) -> Result<Vec<PT>> {
             }
             TT::DocumentEnd => {
                 if i != 0 {
-                    ret.push(grp(GT::Document, tokens[..=i].to_vec()));
+                    ret.push(doc_slice(GT::Document, &tokens[..=i], off));
                 }
                 if i + 1 == tokens.len() {
                     return Ok(ret);
@@ -537,15 +561,34 @@ fn create_document_tokens(a: &Arena, tokens: &[PT]) -> Result<Vec<PT>> {
                 if is_scalar_type(a, &tokens[i + 1]) {
                     return Err(syntax(a, "unexpected end content", raw(&tokens[i + 1])));
                 }
-                let tks = create_document_tokens(a, &tokens[i + 1..])?;
+                let tks = create_document_tokens(a, &tokens[i + 1..], off + i + 1)?;
                 ret.extend(tks);
                 return Ok(ret);
             }
             _ => {}
         }
     }
-    ret.push(grp(GT::Document, tokens.to_vec()));
+    ret.push(doc_slice(GT::Document, tokens, off));
     Ok(ret)
+}
+
+/// Go's document groups are slices of one array (`createDocumentTokens` slices the
+/// grouped tokens; their capacity reaches the end of the array, whose capacity is the
+/// length of `createDirectiveTokenGroups`' input), and the parser appends the implicit
+/// null tokens it inserts to the document's slice. While that fits the capacity, `append`
+/// writes in place: over a `...` that ended the document, then over the tokens of the
+/// documents after it, which those documents then parse. This is that array.
+struct DocArray {
+    slots: Vec<Option<PT>>,
+}
+
+/// The document-level token slice of [`DocArray`] a [`TokenRef`] stands for.
+struct Alias {
+    off: usize,
+    cap: usize,
+    /// The tokens when an `append` first outgrew `cap` (Go copied them to a new array, and
+    /// the shared one kept this state).
+    frozen: Option<Vec<PT>>,
 }
 
 // ---------------------------------------------------------------------------------------
@@ -554,6 +597,19 @@ fn create_document_tokens(a: &Arena, tokens: &[PT]) -> Result<Vec<PT>> {
 struct TokenRef {
     tokens: Vec<PT>,
     idx: usize,
+    alias: Option<Alias>,
+}
+
+impl TokenRef {
+    /// Before an `append` that makes the slice `len` long (see [`DocArray`]).
+    fn grow_to(&mut self, len: usize) {
+        if let Some(al) = &mut self.alias
+            && al.frozen.is_none()
+            && len > al.cap
+        {
+            al.frozen = Some(self.tokens.clone());
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -584,7 +640,11 @@ impl Ctx {
     }
     fn with_tokens(&self, tokens: Vec<PT>) -> Ctx {
         Ctx {
-            tref: Rc::new(RefCell::new(TokenRef { tokens, idx: 0 })),
+            tref: Rc::new(RefCell::new(TokenRef {
+                tokens,
+                idx: 0,
+                alias: None,
+            })),
             path: self.path.clone(),
             is_flow: self.is_flow,
         }
@@ -661,6 +721,7 @@ impl Ctx {
             return Ok(());
         }
         let tid = raw(t).ok_or_else(panic_unsupported)?;
+        r.grow_to(size + 1);
         if size == idx {
             let cur = r
                 .tokens
@@ -691,6 +752,8 @@ impl Ctx {
         let tid = raw(t).ok_or_else(panic_unsupported)?;
         a.get_mut(lid).next = Some(tid);
         a.get_mut(tid).prev = Some(lid);
+        let size = r.tokens.len();
+        r.grow_to(size + 1);
         r.tokens.push(t.clone());
         Ok(())
     }
@@ -718,32 +781,66 @@ fn str_node(a: &Arena, id: TokId) -> Node {
 }
 
 impl Parser<'_> {
-    fn parse_document(&mut self, ctx: &Ctx, doc: &GroupRef) -> Result<Option<Node>> {
-        let tokens = doc.borrow().tokens.clone();
+    fn parse_document(
+        &mut self,
+        ctx: &Ctx,
+        doc: &GroupRef,
+        array: &mut DocArray,
+    ) -> Result<Option<Node>> {
+        let (mut tokens, base) = {
+            let g = doc.borrow();
+            (g.tokens.clone(), g.base)
+        };
+        // A slice of the shared array reads what earlier documents wrote over it.
+        if let Some(off) = base {
+            tokens = array
+                .slots
+                .get(off..off + tokens.len())
+                .ok_or_else(panic_unsupported)?
+                .iter()
+                .map(|t| t.clone().ok_or_else(panic_unsupported))
+                .collect::<Result<_>>()?;
+        }
         if tokens.is_empty() {
             return Ok(None);
         }
         self.path_map.clear();
         let mut toks = tokens.clone();
+        let mut alias = base.map(|off| Alias {
+            off,
+            cap: array.slots.len() - off,
+            frozen: None,
+        });
         if typ(self.a, tokens.first()) == TT::DocumentHeader {
             toks.remove(0);
+            if let Some(al) = &mut alias {
+                al.off += 1;
+                al.cap -= 1;
+            }
         }
         let has_end = typ(self.a, tokens.last()) == TT::DocumentEnd;
         if has_end {
             toks.pop();
         }
-        let res = self.parse_document_tokens(ctx, toks);
+        let res = self.parse_document_tokens(ctx, toks, alias, array);
         if has_end {
             self.yaml_version.clear();
         }
         res
     }
 
-    fn parse_document_tokens(&mut self, ctx: &Ctx, toks: Vec<PT>) -> Result<Option<Node>> {
+    fn parse_document_tokens(
+        &mut self,
+        ctx: &Ctx,
+        toks: Vec<PT>,
+        alias: Option<Alias>,
+        array: &mut DocArray,
+    ) -> Result<Option<Node>> {
         if toks.is_empty() {
             return Ok(None);
         }
         let c = ctx.with_tokens(toks);
+        c.tref.borrow_mut().alias = alias;
         let node = self.parse_token(&c, c.current())?;
         if c.next() {
             let cur = c.current();
@@ -752,6 +849,16 @@ impl Parser<'_> {
                 "value is not allowed in this context",
                 raw_opt(cur.as_ref()),
             ));
+        }
+        // What the document's appends left in the shared array.
+        let mut r = c.tref.borrow_mut();
+        if let Some(al) = r.alias.take() {
+            let written = al.frozen.unwrap_or_else(|| r.tokens.clone());
+            for (i, t) in written.into_iter().enumerate() {
+                if let Some(slot) = array.slots.get_mut(al.off + i) {
+                    *slot = Some(t);
+                }
+            }
         }
         Ok(Some(node))
     }
@@ -1032,6 +1139,53 @@ impl Parser<'_> {
 
     fn parse_map_inner(&mut self, ctx: &Ctx) -> Result<MappingNode> {
         let key_tk = ctx.current().ok_or_else(panic_unsupported)?;
+        let key_value_node = self.parse_map_entry(ctx, &key_tk)?;
+        let mut map_node = MappingNode {
+            start: key_value_node.start,
+            end: None,
+            is_flow: false,
+            values: vec![key_value_node],
+        };
+        // Go's parseMap parses each further entry by calling itself, and every nested call
+        // keeps looping over the following entries of the same column, so Go recurses once
+        // per entry. This loop is that recursion unrolled: `frames` counts the active Go
+        // calls. A column change or a flow `]` ends every call at once (each re-checks the
+        // same token); a `}` ends only the innermost one (it consumes the token).
+        let key_col = column(self.a, Some(&key_tk));
+        let mut frames = 1usize;
+        let mut t = ctx.current();
+        while column(self.a, t.as_ref()) == key_col {
+            let cur = t.clone().ok_or_else(panic_unsupported)?;
+            let ty = typ(self.a, Some(&cur));
+            if ctx.is_flow && ty == TT::SequenceEnd {
+                break;
+            }
+            if !self.is_map_token(&cur) {
+                return Err(syntax(self.a, "non-map value is specified", raw(&cur)));
+            }
+            if ty == TT::MappingEnd {
+                ctx.go_next();
+                frames -= 1;
+                if frames == 0 {
+                    break;
+                }
+                t = ctx.current();
+                continue;
+            }
+            // The nested Go call: same depth bookkeeping as `parse_map`.
+            self.enter()?;
+            let r = self.parse_map_entry(ctx, &cur);
+            self.depth -= 1;
+            map_node.values.push(r?);
+            frames += 1;
+            t = ctx.current();
+        }
+        Ok(map_node)
+    }
+
+    /// The first part of Go's parseMap: the key-value entry at the current token.
+    fn parse_map_entry(&mut self, ctx: &Ctx, key_tk: &PT) -> Result<MappingValueNode> {
+        let key_tk = key_tk.clone();
         let Some(key_group) = group_of(&key_tk) else {
             return Err(syntax(self.a, "unexpected map key", raw(&key_tk)));
         };
@@ -1064,32 +1218,7 @@ impl Parser<'_> {
                 value: Box::new(value),
             }
         };
-        let mut map_node = MappingNode {
-            start: key_value_node.start,
-            end: None,
-            is_flow: false,
-            values: vec![key_value_node],
-        };
-        let key_col = column(self.a, Some(&key_tk));
-        let mut t = ctx.current();
-        while column(self.a, t.as_ref()) == key_col {
-            let cur = t.clone().ok_or_else(panic_unsupported)?;
-            let ty = typ(self.a, Some(&cur));
-            if ctx.is_flow && ty == TT::SequenceEnd {
-                break;
-            }
-            if !self.is_map_token(&cur) {
-                return Err(syntax(self.a, "non-map value is specified", raw(&cur)));
-            }
-            if ty == TT::MappingEnd {
-                ctx.go_next();
-                break;
-            }
-            let node = self.parse_map(ctx)?;
-            map_node.values.extend(node.values);
-            t = ctx.current();
-        }
-        Ok(map_node)
+        Ok(key_value_node)
     }
 
     fn validate_map_key_value_next_token(
@@ -1804,12 +1933,18 @@ pub fn parse_tokens(a: &mut Arena, ids: &[TokId]) -> Result<Vec<Option<Node>>> {
     let pts = create_map_key_by_mapping_key(a, pts)?;
     let pts = create_map_key_by_mapping_value(a, pts)?;
     let pts = create_map_key_value_token_groups(a, pts);
+    let cap = pts.len();
     let pts = create_directive_token_groups(a, pts)?;
-    let docs = create_document_tokens(a, &pts)?;
+    let docs = create_document_tokens(a, &pts, 0)?;
+    let mut array = DocArray {
+        slots: pts.iter().cloned().map(Some).collect(),
+    };
+    array.slots.resize(cap.max(pts.len()), None);
     let root = Ctx {
         tref: Rc::new(RefCell::new(TokenRef {
             tokens: Vec::new(),
             idx: 0,
+            alias: None,
         })),
         path: "$".into(),
         is_flow: false,
@@ -1824,7 +1959,7 @@ pub fn parse_tokens(a: &mut Arena, ids: &[TokId]) -> Result<Vec<Option<Node>>> {
     let mut bodies = Vec::new();
     for d in &docs {
         let g = group_of(d).ok_or_else(panic_unsupported)?;
-        bodies.push(p.parse_document(&root, &g)?);
+        bodies.push(p.parse_document(&root, &g, &mut array)?);
     }
     Ok(bodies)
 }
@@ -1848,11 +1983,30 @@ mod tests {
     fn deep_nesting_is_unsupported_not_a_crash() {
         let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
         assert!(matches!(parse(&deep), Err(Error::Unsupported(_))));
+        // Go's parseMap recurses once per entry; the port loops, so wide maps parse.
         let keys: String = (0..100_000).map(|i| format!("k{i}:\n")).collect();
-        assert!(matches!(parse(&keys), Err(Error::Unsupported(_))));
+        assert!(parse(&keys).is_ok());
         let docs = "---\na\n".repeat(100_000);
         assert!(matches!(parse(&docs), Err(Error::Unsupported(_))));
         let shallow = format!("{}{}", "[".repeat(150), "]".repeat(150));
         assert!(parse(&shallow).is_ok());
+    }
+
+    /// Go's document groups share one array: the implicit nulls that `a:` and `b:` get
+    /// overwrite the `...` slot and the first token of the next document, which then
+    /// starts with a null and leaves `c:` over (go-yaml v1.19.2 reports this error).
+    #[test]
+    fn documents_share_the_token_array() {
+        let mut a = Arena::new();
+        let e = match parse_bytes(&mut a, "a:\nb:\n...\nc:\nd:\n") {
+            Err(Error::Go(e)) => e,
+            other => panic!("{other:?}"),
+        };
+        assert!(
+            e.starts_with("[5:1] value is not allowed in this context"),
+            "{e}"
+        );
+        let mut a = Arena::new();
+        assert!(parse_bytes(&mut a, "a:\n...\nc:\nd:\n").is_ok());
     }
 }

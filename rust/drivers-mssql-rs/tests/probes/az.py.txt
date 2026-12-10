@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Run Go ./tbls (or the Rust example) for an azuresql URL with the fakes; print output and
+the requests the fakes saw.  az.py go|rs URL [ENV=V ...] [--scen JSON]"""
+import json, os, subprocess, sys
+H = os.path.dirname(os.path.abspath(__file__))
+who, url = sys.argv[1], sys.argv[2]
+env = {"PATH": "/usr/bin:/bin", "HOME": "/root", "SSL_CERT_FILE": H + "/../pki/ca.pem",
+       "HTTPS_PROXY": "http://127.0.0.1:47480", "HTTP_PROXY": "http://127.0.0.1:47480"}
+scen = "{}"
+for a in sys.argv[3:]:
+    if a.startswith("--scen="):
+        scen = a[len("--scen="):]
+        continue
+    k, v = a.split("=", 1)
+    if v == "-":
+        env.pop(k, None)
+    else:
+        env[k] = v
+open(H + "/scen.json", "w").write(scen)
+log = H + "/entra.log"
+open(log, "w").close()
+binp = "/home/user/tbls/tbls" if who == "go" else "/home/user/tbls/rust/drivers-mssql-rs/target/debug/examples/analyze"
+args = [binp, "out", "-t", "json", url] if who == "go" else [binp, url]
+p = subprocess.run(args, capture_output=True, env=env, timeout=300)
+out = (p.stdout or b"").decode(errors="replace")
+err = (p.stderr or b"").decode(errors="replace")
+print("EXIT", p.returncode)
+print("OUT", out[:200].replace("\n", " "))
+print("ERR", err[:3000])
+for l in open(log):
+    r = json.loads(l)
+    hs = r.get("headers") or []
+    print(r["method"], r["target"])
+    for k, v in hs:
+        if k.lower() in ("client-request-id", "x-ms-client-request-id"):
+            v = "<uuid>"
+        print("   ", k + ":", v)
+    if r.get("body"):
+        print("   BODY", r["body"][:600])

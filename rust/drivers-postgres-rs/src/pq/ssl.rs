@@ -12,7 +12,7 @@ use gohttp::tls;
 use gohttp::x509::CertPool;
 use schema_rs::{Error, Result};
 
-use crate::pq::config::{Config, Env};
+use crate::pq::config::{Config, Env, pq_home};
 use crate::pq::{go, unsupported};
 
 /// What lib/pq's upgrade function does: `tls.Client(conn, cfg)` and, for verify-ca (or
@@ -53,24 +53,6 @@ fn read_file(path: &str) -> Result<Vec<u8>> {
     })
 }
 
-/// `pqutil.Home(true)`: `$HOME/.postgresql` (`os.UserHomeDir`); an empty `HOME` makes Go
-/// ask `os/user`, which is not ported.
-fn pq_home(env: &Env) -> Result<String> {
-    let h = env
-        .vars
-        .iter()
-        .rev()
-        .find(|(k, _)| k == "HOME")
-        .map(|(_, v)| v.clone())
-        .unwrap_or_default();
-    if h.is_empty() {
-        return Err(unsupported(
-            "home directory from os/user.Current is not ported",
-        ));
-    }
-    Ok(datasource_rs::gopath::join(&[&h, ".postgresql"]))
-}
-
 const ERR_SSL_KEY_HAS_WORLD_PERMISSIONS: &str = "pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less";
 
 /// `pqutil.SSLKeyPermissions`.
@@ -88,12 +70,15 @@ fn ssl_key_permissions(key: &str) -> Result<()> {
 
 /// lib/pq `ssl(cfg, mode)`: `None` when no upgrade takes place.
 pub(crate) fn tls_upgrade(cfg: &Config, mode: &str, env: &Env) -> Result<Option<Upgrade>> {
-    let home = pq_home(env)?;
+    if matches!(mode, "disable" | "allow") {
+        return Ok(None);
+    }
+    let home = pq_home(env, true)?;
     let mut cfg = cfg.clone();
     let mut t = tls::Config::default();
     let mut verify_ca_only = false;
     let use_ssl = matches!(mode, "prefer" | "require" | "verify-ca" | "verify-full");
-    if use_ssl && !cfg.ssl_inline && cfg.ssl_root_cert.is_empty() {
+    if use_ssl && !cfg.ssl_inline && cfg.ssl_root_cert.is_empty() && !home.is_empty() {
         let f = datasource_rs::gopath::join(&[&home, "root.crt"]);
         if std::fs::metadata(&f).is_ok() {
             cfg.ssl_root_cert = f;
@@ -146,23 +131,29 @@ fn ssl_client_certificates(cfg: &Config, home: &str) -> Result<Option<tls::Certi
             .map(Some)
             .map_err(from_http);
     }
-    let cert = if cfg.ssl_cert.is_empty() {
+    // Only load client certificate and key if the setting is not blank, like libpq.
+    let cert = if cfg.ssl_cert.is_empty() && !home.is_empty() {
         datasource_rs::gopath::join(&[home, "postgresql.crt"])
     } else {
         cfg.ssl_cert.clone()
     };
+    if cert.is_empty() {
+        return Ok(None);
+    }
     if let Err(e) = std::fs::metadata(&cert) {
         if not_exists(&e) {
             return Ok(None);
         }
         return Err(path_error("stat", &cert, &e));
     }
-    let key = if cfg.ssl_key.is_empty() {
+    let key = if cfg.ssl_key.is_empty() && !home.is_empty() {
         datasource_rs::gopath::join(&[home, "postgresql.key"])
     } else {
         cfg.ssl_key.clone()
     };
-    ssl_key_permissions(&key)?;
+    if !key.is_empty() {
+        ssl_key_permissions(&key)?;
+    }
     tls::load_x509_key_pair(&cert, &key)
         .map(Some)
         .map_err(from_http)

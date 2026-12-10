@@ -1,0 +1,98 @@
+H = "/tmp/claude-0/s/471792556918/scratchpad/w7-mssql/h"
+P = "/tmp/claude-0/s/471792556918/scratchpad/w7-mssql/pki"
+CASES = []
+T = "TrustServerCertificate=true"
+
+
+def c(name, url, env=None, scen=None):
+    CASES.append({"name": name, "url": url, "env": env or {}, "scen": scen or {}})
+
+
+def err(status, body, headers=None):
+    return [status, headers or {}, body]
+
+
+S = "azuresql://cid:sec@localhost:47520/master"
+INV = '{"error":"invalid_client","error_description":"AADSTS7000215: Invalid client secret provided.","error_codes":[7000215],"timestamp":"2026-01-01 00:00:00Z"}'
+c("sp-secret", f"{S}?{T}")
+c("sp-secret-verify", S)
+c("sp-secret-tenant", f"azuresql://cid%40tenant-x:sec@localhost:47520/master?{T}")
+c("sp-secret-401", f"{S}?{T}", scen={"token": err(401, INV)})
+c("sp-secret-400-text", f"{S}?{T}", scen={"token": err(400, "bad request\n")})
+c("sp-secret-400-empty", f"{S}?{T}", scen={"token": err(400, "")})
+c("sp-secret-500-retry", f"{S}?{T}", scen={"token": err(503, '{"error":"temporarily_unavailable"}')})
+c("sp-secret-500-then-ok", f"{S}?{T}", scen={"token#1": err(500, "{}")})
+c("sp-secret-retry-after", f"{S}?{T}", scen={"token#1": err(429, "{}", {"Retry-After": "1"})})
+c("sp-oidc-404", f"{S}?{T}", scen={"oidc": err(404, '{"error":"invalid_tenant","error_description":"AADSTS90002: Tenant not found."}')})
+c("sp-oidc-missing-token-ep", f"{S}?{T}", scen={"oidc": err(200, '{"authorization_endpoint":"https://login.microsoftonline.com/x/oauth2/v2.0/authorize","issuer":"https://login.microsoftonline.com/x/v2.0"}')})
+c("sp-oidc-bad-issuer", f"{S}?{T}", scen={"oidc": err(200, '{"authorization_endpoint":"https://a/x","token_endpoint":"https://login.microsoftonline.com/tenant-abc/oauth2/v2.0/token","issuer":"https://evil.example.com/x/v2.0"}')})
+c("sp-discovery-invalid-instance", f"{S}?{T}", scen={"discovery": err(400, '{"error":"invalid_instance","error_description":"AADSTS50049: Unknown or invalid instance."}')})
+c("sp-discovery-500", f"{S}?{T}", scen={"discovery": err(500, "{}")})
+c("sp-discovery-disabled", f"{S}?{T}&disableinstancediscovery=true")
+c("sp-token-missing", f"{S}?{T}", scen={"token": err(200, '{"token_type":"Bearer","expires_in":3599}')})
+c("sp-token-error-200", f"{S}?{T}", scen={"token": err(200, '{"error":"x","error_description":"y"}')})
+c("sp-token-wrong", f"{S}?{T}", scen={"token": err(200, '{"token_type":"Bearer","expires_in":3599,"access_token":"tok-2"}')})
+c("sp-token-declined-scope", f"{S}?{T}", scen={"token": err(200, '{"access_token":"tok-1","scope":"other"}')})
+c("sp-token-declined-scope2", f"{S}?{T}", scen={"token": err(200, '{"access_token":"tok-1","expires_in":3599,"scope":"other"}')})
+c("sp-token-ext-only", f"{S}?{T}", scen={"token": err(200, '{"access_token":"tok-1","expires_on":"1999999999"}')})
+c("sp-authority-host-custom", f"{S}?{T}", env={"AZURE_AUTHORITY_HOST": "https://127.0.0.1:47443/", "NO_PROXY": "127.0.0.1"})
+c("sp-authority-host-http", f"{S}?{T}", env={"AZURE_AUTHORITY_HOST": "http://127.0.0.1:47443/"})
+c("sp-invalid-tenant", f"azuresql://cid%40bad%2Ftenant:sec@localhost:47520/master?{T}")
+c("sp-no-password", f"azuresql://cid@localhost:47520/master?{T}")
+c("sp-cert", f"azuresql://cid@localhost:47520/master?{T}&clientcertpath={P}/server-full.pem")
+c("sp-cert-x5c", f"azuresql://cid@localhost:47520/master?{T}&clientcertpath={P}/server-full.pem&sendcertificatechain=true")
+c("sp-cert-missing", f"azuresql://cid@localhost:47520/master?{T}&clientcertpath={P}/nope.pem")
+c("sp-cert-nokey", f"azuresql://cid@localhost:47520/master?{T}&clientcertpath={P}/server.pem")
+c("sp-lowercase-default", f"{S}?{T}&fedauth=activedirectoryserviceprincipal", env={"AZURE_TENANT_ID": "tenant-e", "AZURE_CLIENT_ID": "cid-e", "AZURE_CLIENT_SECRET": "sec-e"})
+c("access-token", f"azuresql://x:tok-1@localhost:47520/master?{T}&fedauth=ActiveDirectoryServicePrincipalAccessToken")
+c("access-token-missing", f"azuresql://localhost:47520/master?{T}&fedauth=ActiveDirectoryServicePrincipalAccessToken")
+M = f"azuresql://localhost:47520/master?{T}&fedauth=ActiveDirectoryManagedIdentity"
+c("mi-system", M)
+c("mi-msi-client", f"azuresql://uami@localhost:47520/master?{T}&fedauth=ActiveDirectoryMSI")
+c("mi-resource", f"{M}&resource+id=/sub/x/rg/id1")
+c("mi-400-system", M, scen={"imds": err(400, '{"error":"invalid_request","error_description":"Identity not found"}')})
+c("mi-400-user", f"azuresql://uami@localhost:47520/master?{T}&fedauth=ActiveDirectoryMSI", scen={"imds": err(400, '{"error":"invalid_request","error_description":"Identity not found"}')})
+c("mi-403-unreachable", M, scen={"imds": err(403, 'A socket operation was attempted to an unreachable network')})
+c("mi-401", M, scen={"imds": err(401, '{"error":"unauthorized"}')})
+c("mi-appservice", M, env={"IDENTITY_ENDPOINT": "http://127.0.0.1:47480/msi/token", "IDENTITY_HEADER": "sekret"})
+c("mi-appservice-client", f"azuresql://uami@localhost:47520/master?{T}&fedauth=ActiveDirectoryMSI", env={"IDENTITY_ENDPOINT": "http://127.0.0.1:47480/msi/token", "IDENTITY_HEADER": "sekret"})
+c("mi-appservice-401", M, env={"IDENTITY_ENDPOINT": "http://127.0.0.1:47480/msi/token", "IDENTITY_HEADER": "sekret"}, scen={"appservice": err(401, '{"error":"nope"}')})
+c("mi-token-wrong", M, scen={"imds": err(200, '{"access_token":"tok-9","expires_on":"1999999999","resource":"x"}')})
+PW = f"azuresql://user%40contoso.com:pw@localhost:47520/master?{T}&fedauth=ActiveDirectoryPassword&applicationclientid=app-1"
+c("password", PW)
+c("password-no-appid", f"azuresql://user%40contoso.com:pw@localhost:47520/master?{T}&fedauth=ActiveDirectoryPassword")
+c("password-realm-unknown", PW, scen={"realm": err(200, '{"ver":"1.0","account_type":"Unknown","domain_name":"contoso.com","cloud_instance_name":"microsoftonline.com","cloud_audience_urn":"urn:federation:MicrosoftOnline"}')})
+c("password-realm-404", PW, scen={"realm": err(404, '{"error":"not_found"}')})
+c("password-token-400", PW, scen={"token": err(400, '{"error":"invalid_grant","error_description":"AADSTS50126: Error validating credentials due to invalid username or password."}')})
+W = f"azuresql://localhost:47520/master?{T}&fedauth=ActiveDirectoryWorkloadIdentity"
+WENV = {"AZURE_CLIENT_ID": "wcid", "AZURE_TENANT_ID": "wtenant", "AZURE_FEDERATED_TOKEN_FILE": H + "/tokfile.txt"}
+c("workload", W, env=WENV)
+c("workload-userid", f"azuresql://ucid%40utenant@localhost:47520/master?{T}&fedauth=ActiveDirectoryWorkloadIdentity", env={"AZURE_FEDERATED_TOKEN_FILE": H + "/tokfile.txt"})
+c("workload-tokenfilepath", f"{W}&tokenfilepath={H}/tokfile.txt", env={"AZURE_CLIENT_ID": "wcid", "AZURE_TENANT_ID": "wtenant"})
+c("workload-no-client", W, env={"AZURE_TENANT_ID": "wtenant", "AZURE_FEDERATED_TOKEN_FILE": H + "/tokfile.txt"})
+c("workload-no-file", W, env={"AZURE_CLIENT_ID": "wcid", "AZURE_TENANT_ID": "wtenant"})
+c("workload-missing-file", W, env={"AZURE_CLIENT_ID": "wcid", "AZURE_TENANT_ID": "wtenant", "AZURE_FEDERATED_TOKEN_FILE": H + "/nope.txt"})
+c("assertion", f"azuresql://acid%40atenant@localhost:47520/master?{T}&fedauth=ActiveDirectoryClientAssertion&clientassertion=eyJ.x.y")
+c("assertion-missing", f"azuresql://acid@localhost:47520/master?{T}&fedauth=ActiveDirectoryClientAssertion")
+E = f"azuresql://localhost:47520/master?{T}&fedauth=ActiveDirectoryEnvironment"
+c("env-secret", E, env={"AZURE_TENANT_ID": "tenant-e", "AZURE_CLIENT_ID": "cid-e", "AZURE_CLIENT_SECRET": "sec-e"})
+c("env-cert", E, env={"AZURE_TENANT_ID": "tenant-e", "AZURE_CLIENT_ID": "cid-e", "AZURE_CLIENT_CERTIFICATE_PATH": P + "/server-full.pem"})
+c("env-password", E, env={"AZURE_TENANT_ID": "tenant-e", "AZURE_CLIENT_ID": "cid-e", "AZURE_USERNAME": "u@contoso.com", "AZURE_PASSWORD": "pw"})
+c("env-no-password", E, env={"AZURE_TENANT_ID": "tenant-e", "AZURE_CLIENT_ID": "cid-e", "AZURE_USERNAME": "u@contoso.com"})
+c("env-incomplete", E, env={"AZURE_TENANT_ID": "tenant-e", "AZURE_CLIENT_ID": "cid-e"})
+c("env-no-tenant", E)
+D = f"azuresql://localhost:47520/master?{T}"
+c("default-env", D, env={"AZURE_TENANT_ID": "tenant-e", "AZURE_CLIENT_ID": "cid-e", "AZURE_CLIENT_SECRET": "sec-e"})
+c("default-env-401", D, env={"AZURE_TENANT_ID": "tenant-e", "AZURE_CLIENT_ID": "cid-e", "AZURE_CLIENT_SECRET": "sec-e"}, scen={"token": err(401, INV)})
+c("default-workload", D, env=WENV)
+c("default-mi", D)
+c("default-mi-prod", D, env={"AZURE_TOKEN_CREDENTIALS": "prod"}, scen={"imds": err(400, '{"error":"invalid_request","error_description":"Identity not found"}')})
+c("default-mi-only", D, env={"AZURE_TOKEN_CREDENTIALS": "ManagedIdentityCredential"})
+c("default-bad-atc", D, env={"AZURE_TOKEN_CREDENTIALS": "bogus"})
+c("default-reaches-cli", D, scen={"imds": err(400, '{"error":"invalid_request","error_description":"Identity not found"}')})
+c("integrated", f"{D}&fedauth=ActiveDirectoryIntegrated", env={"AZURE_TENANT_ID": "tenant-e", "AZURE_CLIENT_ID": "cid-e", "AZURE_CLIENT_SECRET": "sec-e"})
+c("interactive-no-appid", f"{D}&fedauth=ActiveDirectoryInteractive")
+c("bad-fedauth", f"{D}&fedauth=Kerberos")
+c("ms-fedauth", f"ms://cid:sec@localhost:47520/master?{T}&fedauth=ActiveDirectoryServicePrincipal")
+c("no-fedauth-required", "azuresql://cid:sec@localhost:47501/master?" + T)
+c("no-db", "azuresql://cid:sec@localhost:47520/?" + T)

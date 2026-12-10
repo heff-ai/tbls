@@ -1,13 +1,13 @@
-//! lib/pq `connector.go`: `NewConfig` (defaults, environment, DSN, service file) and
-//! `convertURL`, with Go's error texts. What tbls never needs and this port does not
-//! reproduce (multiple hosts, `hostaddr`, service files, TLS settings, Kerberos, protocol
-//! 3.2, `target_session_attrs`, `binary_parameters`) is answered `Unsupported`.
+//! lib/pq `connector.go`: `NewConfig` (defaults, environment, DSN, service file
+//! `pgservice.FindService`), several hosts / `hostaddr` / ports (`Multi`), and `convertURL`,
+//! with Go's error texts.
 
 use std::collections::BTreeMap;
 
 use datasource_rs::neturl;
 use schema_rs::Result;
 
+use crate::pq::netip::{Addr, parse_addr};
 use crate::pq::strconv::{parse_bool, parse_int64, parse_uint};
 use crate::pq::{go, quote, unsupported};
 
@@ -128,10 +128,20 @@ const FIELDS: &[Field] = &[
     f("-", "PGSERVICEFILE", Kind::Str),
 ];
 
+/// lib/pq `ConfigMultihost`: one more server to try.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MultiHost {
+    pub host: String,
+    pub hostaddr: Option<Addr>,
+    pub port: u16,
+}
+
 /// lib/pq `Config` (the fields this port uses).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub host: String,
+    /// `hostaddr` (Go's zero `netip.Addr` is `None`).
+    pub hostaddr: Option<Addr>,
     pub port: u16,
     pub database: String,
     pub user: String,
@@ -147,22 +157,27 @@ pub struct Config {
     pub ssl_inline: bool,
     /// `sslsni` (default true).
     pub ssl_sni: bool,
-    /// `connect_timeout` in seconds (Go keeps a `time.Duration`; zero or negative: none).
-    pub connect_timeout_secs: i64,
+    /// `connect_timeout` as Go's `time.Duration` (nanoseconds, wrapping like Go's
+    /// `time.Duration(n) * time.Second`); zero or negative: none.
+    pub connect_timeout_ns: i64,
     pub binary_parameters: bool,
     pub client_encoding: String,
     pub datestyle: String,
     pub target_session_attrs: String,
+    pub load_balance_hosts: String,
     pub min_protocol_version: String,
     pub max_protocol_version: String,
     /// Unrecognized DSN keys: sent as run-time parameters in the startup message.
     pub runtime: BTreeMap<String, String>,
+    /// The other hosts (lib/pq `Multi`).
+    pub multi: Vec<MultiHost>,
     /// Names given (Go `set`).
     set: Vec<String>,
-    // Values only validated or only needed to decide `Unsupported`.
-    hostaddr: bool,
-    multi: bool,
+    multi_host: Vec<String>,
+    multi_hostaddr: Vec<Option<Addr>>,
+    multi_port: Vec<u16>,
     service: String,
+    service_file: String,
     fallback_application_name: String,
     other: BTreeMap<&'static str, String>,
 }
@@ -171,6 +186,7 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             host: "localhost".into(),
+            hostaddr: None,
             port: 5432,
             database: String::new(),
             user: String::new(),
@@ -185,18 +201,22 @@ impl Default for Config {
             ssl_root_cert: String::new(),
             ssl_inline: false,
             ssl_sni: true,
-            connect_timeout_secs: 0,
+            connect_timeout_ns: 0,
             binary_parameters: false,
             client_encoding: String::new(),
             datestyle: String::new(),
             target_session_attrs: String::new(),
+            load_balance_hosts: String::new(),
             min_protocol_version: "3.0".into(),
             max_protocol_version: "3.0".into(),
             runtime: BTreeMap::new(),
+            multi: Vec::new(),
             set: Vec::new(),
-            hostaddr: false,
-            multi: false,
+            multi_host: Vec::new(),
+            multi_hostaddr: Vec::new(),
+            multi_port: Vec::new(),
             service: String::new(),
+            service_file: String::new(),
             fallback_application_name: String::new(),
             other: BTreeMap::new(),
         }
@@ -217,7 +237,8 @@ impl Env {
         let mut vars = Vec::new();
         for (k, v) in std::env::vars_os() {
             let Some(k) = k.to_str() else { continue };
-            let relevant = k.starts_with("PG") || k.starts_with("SSLPG") || k == "USER";
+            let relevant =
+                k.starts_with("PG") || k.starts_with("SSLPG") || k == "USER" || k == "HOME";
             match v.into_string() {
                 Ok(v) => vars.push((k.to_string(), v)),
                 Err(_) if relevant => {
@@ -231,7 +252,7 @@ impl Env {
         Ok(Env { vars })
     }
 
-    fn get(&self, k: &str) -> &str {
+    pub(crate) fn get(&self, k: &str) -> &str {
         self.vars
             .iter()
             .rev()
@@ -261,6 +282,12 @@ impl Config {
 
     /// lib/pq `Config.network()`: ("tcp" | "unix", address).
     pub fn network(&self) -> (&'static str, String) {
+        if let Some(a) = &self.hostaddr {
+            return (
+                "tcp",
+                join_host_port(&a.go_string(), &self.port.to_string()),
+            );
+        }
         if self.host.starts_with('/') || self.host.starts_with('@') {
             let sock =
                 datasource_rs::gopath::join(&[&self.host, &format!(".s.PGSQL.{}", self.port)]);
@@ -269,9 +296,35 @@ impl Config {
         ("tcp", join_host_port(&self.host, &self.port.to_string()))
     }
 
-    /// Whether the host is a UNIX socket in the abstract name space (`@...`).
-    pub fn abstract_socket(&self) -> bool {
-        self.host.starts_with('@')
+    /// lib/pq `Config.hosts()`: one copy per host, in order (`load_balance_hosts=random`
+    /// shuffles them; the caller declines that).
+    pub fn hosts(&self) -> Vec<Config> {
+        let mut out = vec![self.clone()];
+        for m in &self.multi {
+            let mut c = self.clone();
+            c.host.clone_from(&m.host);
+            c.hostaddr.clone_from(&m.hostaddr);
+            c.port = m.port;
+            out.push(c);
+        }
+        out
+    }
+
+    /// `max_protocol_version` as the startup protocol number (`ProtocolVersion.proto`).
+    pub fn max_protocol(&self) -> i32 {
+        proto_of(&self.max_protocol_version)
+    }
+
+    /// `min_protocol_version` as a protocol number.
+    pub fn min_protocol(&self) -> i32 {
+        proto_of(&self.min_protocol_version)
+    }
+}
+
+fn proto_of(v: &str) -> i32 {
+    match v {
+        "3.2" | "latest" => 196_610,
+        _ => 196_608,
     }
 }
 
@@ -289,15 +342,45 @@ pub fn new_config(dsn: &str, env: &Env) -> Result<Config> {
     let mut cfg = Config::default();
     from_env(&mut cfg, env)?;
     from_dsn(&mut cfg, dsn)?;
-    if !cfg.service.is_empty() {
-        return Err(unsupported("lib/pq service files are not ported"));
+    from_service(&mut cfg, env)?;
+
+    // Need to have exactly the same number of host and hostaddr, or only specify one.
+    if cfg.isset("host")
+        && !cfg.host.is_empty()
+        && cfg.hostaddr.is_some()
+        && cfg.multi_host.len() != cfg.multi_hostaddr.len()
+    {
+        return Err(go(format!(
+            "pq: could not match {} host names to {} hostaddr values",
+            cfg.multi_host.len() + 1,
+            cfg.multi_hostaddr.len() + 1
+        )));
     }
-    if cfg.hostaddr {
-        return Err(unsupported("lib/pq hostaddr is not ported"));
+    // Need one port that applies to all or exactly the same number of ports as hosts.
+    let (l, ll) = (
+        cfg.multi_host.len().max(cfg.multi_hostaddr.len()),
+        cfg.multi_port.len(),
+    );
+    if l > 0 && ll > 0 && l != ll {
+        return Err(go(format!(
+            "pq: could not match {} port numbers to {} hosts",
+            ll + 1,
+            l + 1
+        )));
     }
-    if cfg.multi {
-        return Err(unsupported("lib/pq multiple hosts are not ported"));
+    if cfg.multi_hostaddr.len() > cfg.multi_host.len() {
+        cfg.multi_host = vec![String::new(); cfg.multi_hostaddr.len()];
     }
+    for (i, h) in cfg.multi_host.iter().enumerate() {
+        let port = cfg.multi_port.get(i).copied().unwrap_or(cfg.port);
+        let hostaddr = cfg.multi_hostaddr.get(i).cloned().flatten();
+        cfg.multi.push(MultiHost {
+            host: h.clone(),
+            hostaddr,
+            port,
+        });
+    }
+
     if cfg.isset("fallback_application_name") && !cfg.isset("application_name") {
         cfg.application_name = cfg.fallback_application_name.clone();
     }
@@ -319,12 +402,12 @@ pub fn new_config(dsn: &str, env: &Env) -> Result<Config> {
         // pqutil.User: $USER, else os/user.Current().Username.
         let u = env.get("USER");
         cfg.user = if u.is_empty() {
-            current_user_name()?
+            current_user()?.0
         } else {
             u.to_string()
         };
     }
-    if cfg.network().0 == "unix" || cfg.abstract_socket() {
+    if cfg.network().0 == "unix" {
         cfg.ssl_mode = "disable".into();
     }
     if cfg.min_protocol_version > cfg.max_protocol_version {
@@ -334,14 +417,13 @@ pub fn new_config(dsn: &str, env: &Env) -> Result<Config> {
             quote(&cfg.max_protocol_version)?
         )));
     }
-    if cfg.ssl_negotiation == "direct" {
-        if matches!(cfg.ssl_mode.as_str(), "disable" | "allow" | "prefer") {
-            return Err(go(format!(
-                "pq: weak sslmode {} may not be used with sslnegotiation=direct (use \"require\", \"verify-ca\", or \"verify-full\")",
-                quote(&cfg.ssl_mode)?
-            )));
-        }
-        return Err(unsupported("sslnegotiation=direct needs TLS (not ported)"));
+    if cfg.ssl_negotiation == "direct"
+        && matches!(cfg.ssl_mode.as_str(), "disable" | "allow" | "prefer")
+    {
+        return Err(go(format!(
+            "pq: weak sslmode {} may not be used with sslnegotiation=direct (use \"require\", \"verify-ca\", or \"verify-full\")",
+            quote(&cfg.ssl_mode)?
+        )));
     }
     if cfg.ssl_root_cert == "system" {
         if !cfg.isset("sslmode") {
@@ -354,15 +436,6 @@ pub fn new_config(dsn: &str, env: &Env) -> Result<Config> {
             )));
         }
     }
-    if cfg.max_protocol_version != "3.0" {
-        return Err(unsupported("PostgreSQL protocol 3.2 is not ported"));
-    }
-    if !matches!(cfg.target_session_attrs.as_str(), "" | "any") {
-        return Err(unsupported("target_session_attrs is not ported"));
-    }
-    if cfg.binary_parameters {
-        return Err(unsupported("binary_parameters is not ported"));
-    }
     if cfg.runtime.contains_key("") || cfg.runtime.keys().any(|k| k.contains('\0')) {
         return Err(unsupported("empty run-time parameter name"));
     }
@@ -370,10 +443,11 @@ pub fn new_config(dsn: &str, env: &Env) -> Result<Config> {
     Ok(cfg)
 }
 
-/// Go `user.Current().Username` for the process's uid, read from `/etc/passwd` (what the
-/// pure-Go `os/user` does; the cgo build asks NSS, whose `files` source is the same file).
-/// A uid not found there is `Unsupported` (NSS may know it from elsewhere).
-fn current_user_name() -> Result<String> {
+/// Go `user.Current()` for the process's uid: (`Username`, `HomeDir`), read from
+/// `/etc/passwd` (what the pure-Go `os/user` does; the cgo build asks NSS, whose `files`
+/// source is the same file). A uid not found there is `Unsupported` (NSS may know it from
+/// elsewhere).
+pub(crate) fn current_user() -> Result<(String, String)> {
     use std::os::unix::fs::MetadataExt;
     let uid = std::fs::metadata("/proc/self")
         .map_err(|e| unsupported(format!("uid of the process: {e}")))?
@@ -382,11 +456,145 @@ fn current_user_name() -> Result<String> {
         .map_err(|e| unsupported(format!("/etc/passwd: {e}")))?;
     for line in passwd.lines() {
         let f: Vec<&str> = line.split(':').collect();
-        if f.len() >= 3 && f[2].parse::<u32>().ok() == Some(uid) && !f[0].is_empty() {
-            return Ok(f[0].to_string());
+        if f.len() >= 7 && f[2].parse::<u32>().ok() == Some(uid) && !f[0].is_empty() {
+            return Ok((f[0].to_string(), f[5].to_string()));
         }
     }
     Err(unsupported(format!("uid {uid} is not in /etc/passwd")))
+}
+
+/// lib/pq `pqutil.Home(subdir)`: `$HOME` (`os.UserHomeDir`), else `user.Current().HomeDir`;
+/// empty when neither is known.
+pub(crate) fn pq_home(env: &Env, subdir: bool) -> Result<String> {
+    let mut home = env.get("HOME").to_string();
+    if home.is_empty() {
+        home = current_user()?.1;
+        if home.is_empty() {
+            return Ok(String::new());
+        }
+    }
+    if subdir {
+        home = datasource_rs::gopath::join(&[&home, ".postgresql"]);
+    }
+    Ok(home)
+}
+
+/// lib/pq `fromService`.
+fn from_service(cfg: &mut Config, env: &Env) -> Result<()> {
+    if cfg.service.is_empty() {
+        return Ok(());
+    }
+    if !cfg.isset("PGSERVICEFILE") {
+        let home = pq_home(env, false)?;
+        if !home.is_empty() {
+            cfg.service_file = datasource_rs::gopath::join(&[&home, ".pg_service.conf"]);
+        }
+    }
+    let opts = match find_service(&cfg.service_file, &cfg.service)? {
+        Ok(o) => o,
+        Err(e) => return Err(go(format!("pq: {e}"))),
+    };
+    set_from_tag(cfg, opts, Tag::Service)
+}
+
+/// Go `bufio.Scanner` with `ScanLines` over a whole file: the lines, or Go's error text when
+/// a line does not fit in the scanner's 64 KiB buffer.
+fn scan_lines(data: &[u8]) -> std::result::Result<Vec<&[u8]>, String> {
+    let mut out = Vec::new();
+    let mut rest = data;
+    while !rest.is_empty() {
+        let (line, next) = match rest.iter().position(|&b| b == b'\n') {
+            Some(i) => (&rest[..i], &rest[i + 1..]),
+            None => (rest, &rest[rest.len()..]),
+        };
+        // The token plus its newline must fit in the 64 KiB buffer.
+        if line.len() >= 64 * 1024 {
+            return Err("bufio.Scanner: token too long".into());
+        }
+        out.push(line.strip_suffix(b"\r").unwrap_or(line));
+        rest = next;
+    }
+    Ok(out)
+}
+
+/// Go `strings.TrimSpace`.
+fn trim_space(s: &str) -> &str {
+    s.trim_matches(go_is_space)
+}
+
+/// lib/pq `pgservice.FindService`; the inner error is what lib/pq wraps with `pq: `.
+fn find_service(
+    path: &str,
+    service: &str,
+) -> Result<std::result::Result<BTreeMap<String, String>, String>> {
+    let data = match std::fs::read(path) {
+        Ok(d) => d,
+        Err(e) if matches!(e.raw_os_error(), Some(2 | 20)) => {
+            return Ok(Err(format!("service file {} not found", quote(path)?)));
+        }
+        Err(e) if e.raw_os_error() == Some(21) => {
+            // os.Open succeeds on a directory; the scanner's read fails.
+            return Ok(Err(format!("read {path}: is a directory")));
+        }
+        Err(e) => match e.raw_os_error() {
+            Some(n) => {
+                return Ok(Err(format!("open {path}: {}", gonet::errno::errno_text(n))));
+            }
+            None => return Err(unsupported(format!("open {path}: {e}"))),
+        },
+    };
+    let lines = match scan_lines(&data) {
+        Ok(l) => l,
+        Err(e) => {
+            // The scanner fails when it reaches the long line; whatever precedes it is
+            // only decisive if the service section ends before it.
+            return Err(unsupported(format!("service file: {e}")));
+        }
+    };
+    let text = |b: &[u8]| -> Result<String> {
+        String::from_utf8(b.to_vec()).map_err(|_| unsupported("service file is not UTF-8"))
+    };
+    let header = |line: &str| line.starts_with('[') && line.ends_with(']');
+    let mut i = 0usize;
+    let mut it = lines.iter();
+    while let Some(raw) = it.next() {
+        i += 1;
+        let owned = text(raw)?;
+        let line = trim_space(&owned);
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if header(line) && line.len() >= 2 && trim_space(&line[1..line.len() - 1]) == service {
+            let mut opts = BTreeMap::new();
+            for raw in it.by_ref() {
+                i += 1;
+                let owned = text(raw)?;
+                let line = trim_space(&owned);
+                if line.is_empty() || line.starts_with('#') {
+                    continue;
+                }
+                if header(line) {
+                    return Ok(Ok(opts));
+                }
+                let Some((k, v)) = line.split_once('=') else {
+                    return Ok(Err(format!("line {i}: missing '=' in {}", quote(line)?)));
+                };
+                let (k, v) = (trim_space(k), trim_space(v));
+                if k.is_empty() {
+                    return Ok(Err(format!(
+                        "line {i}: no value before '=' in {}",
+                        quote(line)?
+                    )));
+                }
+                opts.insert(k.to_string(), v.to_string());
+            }
+            return Ok(Ok(opts));
+        }
+    }
+    Ok(Err(format!(
+        "definition of service {} not found",
+        quote(service)?
+    )))
 }
 
 /// lib/pq `isUTF8`.
@@ -423,7 +631,7 @@ fn from_env(cfg: &mut Config, env: &Env) -> Result<()> {
         }
         e.insert(k.clone(), v.clone());
     }
-    set_from_tag(cfg, e, false)
+    set_from_tag(cfg, e, Tag::Env)
 }
 
 /// lib/pq `fromDSN`.
@@ -436,7 +644,7 @@ fn from_dsn(cfg: &mut Config, dsn: &str) -> Result<()> {
         dsn
     };
     let opt = parse_kv(dsn)?;
-    set_from_tag(cfg, opt, true)
+    set_from_tag(cfg, opt, Tag::Dsn)
 }
 
 /// The key=value parser of lib/pq `fromDSN` (after libpq's `conninfo_parse`).
@@ -543,17 +751,28 @@ fn go_is_space(c: char) -> bool {
     }
 }
 
-/// lib/pq `setFromTag` (tag "postgres" when `dsn`, else "env"; never a service file).
-fn set_from_tag(cfg: &mut Config, mut o: BTreeMap<String, String>, dsn: bool) -> Result<()> {
+/// Which struct tag `setFromTag` reads.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tag {
+    /// `env` tag (`$PGHOST`, ...).
+    Env,
+    /// `postgres` tag from the DSN (unknown keys become run-time parameters).
+    Dsn,
+    /// `postgres` tag from a service file (unknown keys are an error).
+    Service,
+}
+
+/// lib/pq `setFromTag`.
+fn set_from_tag(cfg: &mut Config, mut o: BTreeMap<String, String>, tag: Tag) -> Result<()> {
     let prefix = |k: &str| -> Result<String> {
-        Ok(if dsn {
-            format!("pq: wrong value for {}: ", quote(k)?)
-        } else {
+        Ok(if tag == Tag::Env {
             format!("pq: wrong value for ${k}: ")
+        } else {
+            format!("pq: wrong value for {}: ", quote(k)?)
         })
     };
     for field in FIELDS {
-        let k = if dsn { field.pg } else { field.env };
+        let k = if tag == Tag::Env { field.env } else { field.pg };
         if k.is_empty() || k == "-" {
             continue;
         }
@@ -562,7 +781,22 @@ fn set_from_tag(cfg: &mut Config, mut o: BTreeMap<String, String>, dsn: bool) ->
         cfg.set.push(set_name.to_string());
         match field.kind {
             Kind::Addr => {
-                cfg.hostaddr = true;
+                let mut parts = val.split(',');
+                let first = parts.next().unwrap_or("").to_string();
+                for p in parts {
+                    if p.is_empty() {
+                        cfg.multi_hostaddr.push(None);
+                    } else {
+                        match parse_addr(p)? {
+                            Ok(a) => cfg.multi_hostaddr.push(Some(a)),
+                            Err(e) => return Err(go(format!("{}{e}", prefix(k)?))),
+                        }
+                    }
+                }
+                match parse_addr(&first)? {
+                    Ok(a) => cfg.hostaddr = Some(a),
+                    Err(e) => return Err(go(format!("{}{e}", prefix(k)?))),
+                }
             }
             Kind::Str => {
                 if let Some(allowed) = field.values
@@ -580,22 +814,26 @@ fn set_from_tag(cfg: &mut Config, mut o: BTreeMap<String, String>, dsn: bool) ->
                 if field.pg == "host" {
                     let mut parts = val.split(',');
                     let first = parts.next().unwrap_or("").to_string();
-                    if parts.next().is_some() {
-                        cfg.multi = true;
+                    for p in parts {
+                        cfg.multi_host.push(if p.is_empty() {
+                            "localhost".to_string()
+                        } else {
+                            p.to_string()
+                        });
                     }
                     val = first;
                 }
-                set_str(cfg, field.pg, val);
+                set_str(cfg, field.pg, field.env, val);
             }
             Kind::Port => {
                 let mut parts = val.split(',');
                 let first = parts.next().unwrap_or("");
                 for p in parts {
                     let p = if p.is_empty() { "5432" } else { p };
-                    if let Err(e) = parse_uint("ParseUint", p, 16)? {
-                        return Err(go(format!("{}{e}", prefix(k)?)));
+                    match parse_uint("ParseUint", p, 16)? {
+                        Ok(n) => cfg.multi_port.push(u16::try_from(n).unwrap_or(u16::MAX)),
+                        Err(e) => return Err(go(format!("{}{e}", prefix(k)?))),
                     }
-                    cfg.multi = true;
                 }
                 match parse_uint("ParseUint", first, 16)? {
                     Ok(n) => cfg.port = u16::try_from(n).unwrap_or(u16::MAX),
@@ -603,7 +841,7 @@ fn set_from_tag(cfg: &mut Config, mut o: BTreeMap<String, String>, dsn: bool) ->
                 }
             }
             Kind::Timeout => match parse_int64(&val)? {
-                Ok(n) => cfg.connect_timeout_secs = n,
+                Ok(n) => cfg.connect_timeout_ns = n.wrapping_mul(1_000_000_000),
                 Err(e) => return Err(go(format!("{}{e}", prefix(k)?))),
             },
             Kind::Bool => match parse_bool(&val)? {
@@ -617,16 +855,33 @@ fn set_from_tag(cfg: &mut Config, mut o: BTreeMap<String, String>, dsn: bool) ->
             },
         }
     }
-    if dsn {
-        if let Some(d) = o.remove("database") {
-            cfg.database = d;
+    match tag {
+        Tag::Service if !o.is_empty() => {
+            if o.len() > 1 {
+                // Go names whichever unknown key its map iteration yields first.
+                return Err(unsupported(
+                    "several unknown settings in a service file (Go picks one at random)",
+                ));
+            }
+            let key = o.keys().next().cloned().unwrap_or_default();
+            return Err(go(format!(
+                "pq: unknown setting {} in service file for service {}",
+                quote(&key)?,
+                quote(&cfg.service)?
+            )));
         }
-        cfg.runtime = o;
+        Tag::Dsn => {
+            if let Some(d) = o.remove("database") {
+                cfg.database = d;
+            }
+            cfg.runtime = o;
+        }
+        _ => {}
     }
     Ok(())
 }
 
-fn set_str(cfg: &mut Config, pg: &'static str, val: String) {
+fn set_str(cfg: &mut Config, pg: &'static str, env: &'static str, val: String) {
     match pg {
         "host" => cfg.host = val,
         "dbname" => cfg.database = val,
@@ -644,9 +899,11 @@ fn set_str(cfg: &mut Config, pg: &'static str, val: String) {
         "client_encoding" => cfg.client_encoding = val,
         "datestyle" => cfg.datestyle = val,
         "target_session_attrs" => cfg.target_session_attrs = val,
+        "load_balance_hosts" => cfg.load_balance_hosts = val,
         "min_protocol_version" => cfg.min_protocol_version = val,
         "max_protocol_version" => cfg.max_protocol_version = val,
         "service" => cfg.service = val,
+        "-" if env == "PGSERVICEFILE" => cfg.service_file = val,
         other => {
             cfg.other.insert(other, val);
         }
@@ -830,10 +1087,39 @@ mod tests {
             e("user=u sslinline=maybe", &[]),
             Some("pq: wrong value for \"sslinline\": strconv.ParseBool: parsing \"maybe\": invalid syntax".into())
         );
-        assert!(matches!(
-            new_config("host=a,b user=u", &env(&[])),
-            Err(schema_rs::Error::Unsupported(_))
-        ));
+        let multi = new_config("host=a,,c port=1,2,3 user=u", &env(&[])).unwrap_or_default();
+        assert_eq!(
+            multi.multi,
+            vec![
+                MultiHost {
+                    host: "localhost".into(),
+                    hostaddr: None,
+                    port: 2
+                },
+                MultiHost {
+                    host: "c".into(),
+                    hostaddr: None,
+                    port: 3
+                }
+            ]
+        );
+        assert_eq!(
+            e("host=a,b port=1,2,3 user=u", &[]),
+            Some("pq: could not match 3 port numbers to 2 hosts".into())
+        );
+        assert_eq!(
+            e("hostaddr=1.2.3 user=u", &[]),
+            Some(
+                "pq: wrong value for \"hostaddr\": ParseAddr(\"1.2.3\"): IPv4 address too short"
+                    .into()
+            )
+        );
+        assert_eq!(
+            e("host=a,b hostaddr=1.2.3.4 user=u", &[]),
+            Some("pq: could not match 2 host names to 1 hostaddr values".into())
+        );
+        let ha = new_config("hostaddr=::1 port=7 user=u", &env(&[])).unwrap_or_default();
+        assert_eq!(ha.network(), ("tcp", "[::1]:7".to_string()));
         let cfg = new_config("dbname=d", &env(&[("USER", "me"), ("PGPASSWORD", "pw")]))
             .unwrap_or_default();
         assert_eq!(cfg.user, "me");
@@ -848,5 +1134,47 @@ mod tests {
                 "disable".to_string()
             )
         );
+    }
+}
+
+#[cfg(test)]
+mod service_tests {
+    use super::*;
+
+    #[test]
+    fn service_file_like_lib_pq() {
+        let dir = std::env::temp_dir().join(format!("pq-svc-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let f = dir.join("svc.conf");
+        let path = f.to_string_lossy().to_string();
+        let _ = std::fs::write(
+            &f,
+            "# c\n[a]\nhost = h1\nport=6000\n\n[ b ]\ndbname=x\nbogus\n[c]\nfoo=1\n",
+        );
+        let env = Env {
+            vars: vec![
+                ("PGSERVICEFILE".into(), path.clone()),
+                ("USER".into(), "u".into()),
+            ],
+        };
+        let cfg = new_config("service=a", &env).unwrap_or_default();
+        assert_eq!((cfg.host.as_str(), cfg.port), ("h1", 6000));
+        // The service file is applied after the DSN.
+        let cfg = new_config("service=a port=1", &env).unwrap_or_default();
+        assert_eq!(cfg.port, 6000);
+        let e = |dsn: &str| new_config(dsn, &env).err().map(|e| e.to_string());
+        assert_eq!(
+            e("service=b"),
+            Some("pq: line 8: missing '=' in \"bogus\"".into())
+        );
+        assert_eq!(
+            e("service=c"),
+            Some("pq: unknown setting \"foo\" in service file for service \"c\"".into())
+        );
+        assert_eq!(
+            e("service=zz"),
+            Some("pq: definition of service \"zz\" not found".into())
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -18,7 +18,9 @@ fn main() {
         Some(p) => serde_json::from_slice(&std::fs::read(p).expect("env")).expect("json"),
         None => BTreeMap::new(),
     };
-    let env = Arc::new(testenv::TestEnv::new(&args[1], vars));
+    let mut env = testenv::TestEnv::new(&args[1], vars);
+    env.echo_logs = true;
+    let env = Arc::new(env);
     if args[2] == "rows" {
         println!(
             "{}",

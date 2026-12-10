@@ -136,6 +136,7 @@ impl Runtime {
             TEST_LOG.with(|l| l.borrow_mut().push(format!("WARN {msg}")));
         } else {
             let stamp = log_stamp(system_now());
+            goslog::prelude::flush();
             eprintln!("SDK {stamp} WARN {msg}");
         }
     }

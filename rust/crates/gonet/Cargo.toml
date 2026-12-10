@@ -11,6 +11,8 @@ license = "MIT"
 name = "gonet"
 
 [dependencies]
+# Go init-time stderr lines come first (goslog::prelude).
+goslog = { path = "../goslog" }
 # Go's syscall.Errno texts per GOOS/GOARCH (zerrors_*), shared with the other crates.
 gosys = { path = "../gosys" }
 

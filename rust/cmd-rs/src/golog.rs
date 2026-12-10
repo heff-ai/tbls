@@ -1,0 +1,42 @@
+//! What Go's package `init` functions write to stderr before tbls' `main` runs (user-
+//! configurable logging, ADR-019), for the front door to write first when it answers a
+//! command: databricks-sql-go's logger reports `DATABRICKS_LOG_LEVEL`
+//! (`drivers_databricks_rs::zlog`). No other linked package writes at init.
+
+use std::io::IsTerminal;
+
+/// Sets the init-time lines (`goslog::prelude`). Err (decline) when they would not be
+/// reproduced: with stdout on a terminal databricks-sql-go switches to zerolog's colour
+/// `ConsoleWriter`.
+pub fn init() -> Result<(), String> {
+    let v = std::env::var_os("DATABRICKS_LOG_LEVEL");
+    let bytes = v.as_ref().map(|v| v.as_encoded_bytes());
+    if bytes.is_none_or(|b| b.is_empty()) {
+        goslog::prelude::discard();
+        return Ok(());
+    }
+    let time = (gcpauth::internallog::default_time())();
+    let lines = drivers_databricks_rs::zlog::init_lines(bytes, &time);
+    if !lines.is_empty() {
+        if std::io::stdout().is_terminal() {
+            return Err(
+                "DATABRICKS_LOG_LEVEL with stdout on a terminal (zerolog ConsoleWriter)".into(),
+            );
+        }
+        if !gcpauth::internallog::local_zone_supported() {
+            return Err("DATABRICKS_LOG_LEVEL with a local time zone the port cannot read".into());
+        }
+    }
+    goslog::prelude::set(lines);
+    Ok(())
+}
+
+/// Writes the pending init-time lines (before the command's own stderr and stdout).
+pub fn flush() {
+    goslog::prelude::flush();
+}
+
+/// Drops them (the command falls back to the original, which writes its own).
+pub fn discard() {
+    goslog::prelude::discard();
+}

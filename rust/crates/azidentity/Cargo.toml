@@ -1,0 +1,29 @@
+[package]
+name = "azidentity"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Pure-Rust port of the Azure AD (Microsoft Entra ID) token flows go-mssqldb's azuread connector uses: azidentity v1.14.1, azcore v1.23.1 and microsoft-authentication-library-for-go v1.8.0, on crates/gohttp"
+
+[lib]
+name = "azidentity"
+
+[dependencies]
+# Go's net/http, crypto/tls, crypto/x509, encoding/pem (pure Rust: rustls on RustCrypto).
+gohttp = { path = "../gohttp" }
+# encoding/json syntax checks (json.Indent of error bodies).
+gojson = { path = "../gojson" }
+serde_json = { version = "1", features = ["preserve_order"] }
+# PS256 client assertions (RSA-PSS, SHA-256): RustCrypto, the versions gohttp already uses.
+rsa = { version = "0.10", default-features = false, features = ["std", "encoding"] }
+sha2 = "0.11"
+getrandom = { version = "0.4", features = ["sys_rng"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

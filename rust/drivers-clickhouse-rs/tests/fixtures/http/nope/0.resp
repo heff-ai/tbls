@@ -1,0 +1,15 @@
+HTTP/1.1 404 Not Found
+Date: Thu, 10 Dec 2026 22:41:37 GMT
+Connection: Keep-Alive
+Content-Type: text/plain; charset=UTF-8
+X-ClickHouse-Server-Display-Name: 07945da8fe98
+Transfer-Encoding: chunked
+X-ClickHouse-Exception-Code: 81
+Keep-Alive: timeout=10
+X-ClickHouse-Summary: {"read_rows":"0","read_bytes":"0","written_rows":"0","written_bytes":"0","total_rows_to_read":"0","result_rows":"0","result_bytes":"0","elapsed_ns":"211346"}
+
+70
+Code: 81. DB::Exception: Database nope does not exist. (UNKNOWN_DATABASE) (version 24.4.4.113 (official build))
+
+0
+

@@ -14,6 +14,7 @@ use crate::wire::Reader;
 pub(crate) enum ColType {
     String,
     UInt8,
+    UInt32,
     Bool,
     Uuid,
     /// Any other fixed-width type, by its width in bytes (numbers, dates, enums, ...).
@@ -32,6 +33,7 @@ pub(crate) enum ColType {
 pub(crate) enum ColData {
     Strings(Vec<Vec<u8>>),
     UInt8(Vec<u8>),
+    UInt32(Vec<u32>),
     Bool(Vec<u8>),
     Uuid(Vec<[u8; 16]>),
     ArrayStrings(Vec<Vec<Vec<u8>>>),
@@ -44,6 +46,7 @@ impl ColData {
         match self {
             ColData::Strings(v) => v.len(),
             ColData::UInt8(v) | ColData::Bool(v) => v.len(),
+            ColData::UInt32(v) => v.len(),
             ColData::Uuid(v) => v.len(),
             ColData::ArrayStrings(v) => v.len(),
             ColData::Skipped(n) => *n,
@@ -136,9 +139,8 @@ impl ColType {
             "UUID" => ColType::Uuid,
             "Int8" | "Enum8" => ColType::Fixed(1),
             "UInt16" | "Int16" | "Date" | "Enum16" => ColType::Fixed(2),
-            "UInt32" | "Int32" | "Float32" | "Date32" | "DateTime" | "IPv4" | "Decimal32" => {
-                ColType::Fixed(4)
-            }
+            "UInt32" => ColType::UInt32,
+            "Int32" | "Float32" | "Date32" | "DateTime" | "IPv4" | "Decimal32" => ColType::Fixed(4),
             "UInt64" | "Int64" | "Float64" | "DateTime64" | "Decimal64" => ColType::Fixed(8),
             "UInt128" | "Int128" | "IPv6" | "Decimal128" => ColType::Fixed(16),
             "UInt256" | "Int256" | "Decimal256" => ColType::Fixed(32),
@@ -219,6 +221,13 @@ impl ColType {
         Ok(match self {
             ColType::String => ColData::Strings(read_strings(r, rows)?),
             ColType::UInt8 => ColData::UInt8(r.bytes(rows)?),
+            ColType::UInt32 => {
+                let mut v = Vec::with_capacity(rows.min(1 << 16));
+                for _ in 0..rows {
+                    v.push(r.u32()?);
+                }
+                ColData::UInt32(v)
+            }
             ColType::Bool => ColData::Bool(r.bytes(rows)?),
             ColType::Uuid => {
                 let mut v = Vec::with_capacity(rows.min(1 << 16));

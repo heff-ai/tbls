@@ -1,0 +1,15 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&token=dapi123",
+ "env": {
+  "HOME": "@FILES@/home-unused",
+  "SYSTEM_ACCESSTOKEN": "ado-tok",
+  "SYSTEM_TEAMFOUNDATIONCOLLECTIONURI": "https://devops.example.com/org",
+  "SYSTEM_PLANID": "plan",
+  "SYSTEM_JOBID": "job",
+  "SYSTEM_TEAMPROJECTID": "proj",
+  "SYSTEM_HOSTTYPE": "build",
+  "DATABRICKS_AUTH_TYPE": "azure-devops-oidc"
+ },
+ "unordered": false,
+ "expect_unsupported": false
+}

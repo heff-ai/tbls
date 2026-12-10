@@ -34,6 +34,8 @@ V = [
     ('ff_malformed', 'basic', {'feature_flags': {'status': 200, 'body': '{"flags": ['}}, {}, None),
     ('ff_429', 'basic', {'feature_flags': {'status': 429, 'body': ''}}, {}, None),
     ('ff_flags_not_array', 'basic', {'feature_flags': {'status': 200, 'body': {'flags': 'x'}}}, {}, None),
+    ('ff_503', 'basic', {'feature_flags': {'status': 503, 'body': 'busy'}}, {}, None),
+    ('ff_502_nested', 'nested', {'feature_flags': {'status': 502, 'body': ''}}, {}, None),
     ('telemetry_on_open_session_401', 'err_open_session_401', {'feature_flags': TELE_ON}, {}, None),
     ('telemetry_on_m2m', 'm2m', {'feature_flags': TELE_ON}, {}, None),
     ('proxy_refused', 'basic', {}, {'PROXY_OVERRIDE': 'http://127.0.0.1:1'}, None),
@@ -80,7 +82,8 @@ def cases(tmp):
             files['s.json'] = '{"name":"x","tables":[]}'
             files['cfg3.yml'] = 'dsn:\n  url: %s\n  tls:\n    ca: nope.pem\n' % json.dumps(dsn)
             steps.append(('cfg-dsn-tls', ['out', '-t', 'json', '-c', 'cfg3.yml']))
-        telemetry = changes.get('feature_flags') is TELE_ON or fixture == 'unsupported_telemetry_enabled'
+        telemetry = (changes.get('feature_flags') is TELE_ON or fixture == 'unsupported_telemetry_enabled'
+                     or base.flags_failing(sp))
         hook = wrap_hook(base.hook_for(sp, case.get('unordered')), envd)
         out.append(fc.Case(name, steps, files, dict(case.get('env', {})), hook,
                            base.telemetry_norm if telemetry else base.norm, 240))

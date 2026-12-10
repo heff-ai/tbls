@@ -1,0 +1,218 @@
+"""Hand-written adversarial configs for the config corpus (verification pass): Unicode line
+breaks, BOMs, invalid UTF-8, escapes, typed scalars in every kind of field, block scalars,
+flow, explicit/duplicate keys, merge keys, anchors, documents, directives, comments,
+indentation, reserved indicators, CR/CRLF, control characters, env expansion forms,
+requiredVersion, deep and wide inputs. python3 verify_adv.py > cases.jsonl (loadb input)."""
+import base64, json, sys
+cases=[]
+def add(y, env=None, mode="load"):
+    if isinstance(y,str): y=y.encode('utf-8','surrogatepass')
+    cases.append({"id":"adv%04d"%len(cases),"b64":base64.b64encode(y).decode(),"env":env or {},"mode":mode})
+def both(y, env=None):
+    add(y,env,"load"); add(y,env,"loadconfig")
+
+# 1. unicode line breaks / exotic whitespace
+for ch in ["\u0085","\u2028","\u2029","\u00a0","\u3000","\ufeff","\u200b","\u000b","\u000c"]:
+    both("name: a"+ch+"b\ndsn: sq://x\n")
+    both("name: ab\n"+ch+"dsn: sq://x\n")
+    both("name:"+ch+"ab\n")
+# BOMs
+both(b"\xef\xbb\xbf\xef\xbb\xbfname: a\n")
+both(b"\xff\xfen\x00a\x00m\x00e\x00:\x00 \x00a\x00\n\x00")
+both(b"\xfe\xff\x00n\x00a\x00m\x00e\x00:\x00 \x00a\x00\n")
+both(b"name: a\n\xef\xbb\xbfdesc: b\n")
+both(b"---\n\xef\xbb\xbfname: a\n")
+# invalid utf8 in various places
+for bad in [b"\xff", b"\xc3", b"\xed\xa0\x80", b"\xf4\x90\x80\x80", b"\xe0\x80\xaf", b"\xc0\xaf"]:
+    both(b"name: a"+bad+b"b\n")
+    both(b"name: \"a"+bad+b"b\"\n")
+    both(b"na"+bad+b"me: x\n")
+    both(b"# c"+bad+b"\nname: x\n")
+    both(b"desc: |\n  x"+bad+b"\n  y\nname: n\n")
+# non BMP / combining / RTL
+both("name: \U0001F600\U0001F468\u200d\U0001F469\ndesc: \u05e9\u05dc\u05d5\u05dd \u0301e\u0301\n")
+both("\U0001F600: x\nname: y\n")
+both("name: \"\\U0001F600\\u00e9\\x41\\N\\_\\L\\P\\e\\a\\0\\/\\t\\ \"\n")
+for esc in ["\\ud800","\\udfff","\\U00110000","\\x","\\u12","\\q","\\U0000D800","\\u0000","\\x80","\\xff","\\8","\\"]:
+    both('name: "a'+esc+'b"\n')
+both("name: 'it''s'\ndesc: 'a\n\n  b\n   c'\n")
+both('name: "a\n\n  b\\\n   c"\n')
+# numbers into int fields
+for v in ["0o17","0x1F","0b101","+1","-0","1_000","._5",".5","1e3","1E+2","0.0",".inf","-.Inf",".NaN","0x8000000000000000","-9223372036854775808","9223372036854775807","9223372036854775808","-9223372036854775809","1.5","-1.5","\"1\"","'2'","true","null","~","","0777","08","0o8","0x","1e400","4.9e-324","2.5e9","-2147483649","99999999999999999999","[1]","{a: 1}","!!int 1","!!int '3'","!!float 3","!!str 3","!!bool true","!!null ''","0X1F","0B11","0O7","+0x10","-0b1","1__0","_1","1_"]:
+    both("distance: "+v+"\n")
+    both("er:\n  distance: "+v+"\n")
+    both("viewpoints:\n  - name: v\n    distance: "+v+"\n")
+# bool fields
+for v in ["yes","no","on","off","y","n","True","TRUE","tRue","False","1","0","\"true\"","'false'","~","null","1.0","[]","{}","!!bool yes","!!bool 'true'","!!str true"]:
+    both("disableOutputSchema: "+v+"\n")
+    both("format:\n  adjust: "+v+"\n")
+    both("er:\n  showColumnTypes:\n    related: "+v+"\n")
+# strings given other kinds
+for v in ["1","1.0","1e3",".inf","true","null","~","0x10","-0","[a, b]","{a: b}","!!binary aGVsbG8=","!!binary aGVsbG8","!!timestamp 2001-12-14","2001-12-14t21:59:43.10-05:00","2001-12-14","!!float 1","!!int 0x10","&a x","*a","!!str","!custom x","!<tag:yaml.org,2002:str> 5","! 5","!!map {}","!!seq []","!!set {a, b}","!!omap [a: 1]"]:
+    both("name: "+v+"\n")
+    both("labels:\n  - "+v+"\n")
+    both("dict:\n  k: "+v+"\n")
+    both("dsn: "+v+"\n")
+    both("format: "+v+"\n")
+# dsn forms
+both("dsn:\n  url: sq://a\n  headers:\n    A: b\n    C: 1\n  tls:\n    ca: x\n    verify: false\n")
+both("dsn:\n  url: [a]\n")
+both("dsn:\n  headers: x\n")
+both("dsn:\n  tls: x\n")
+both("dsn:\n  tls: ~\n")
+both("dsn:\n  url: a\n  url: b\n")
+both("dsn: {url: x, headers: {a: [1]}}\n")
+both("dsn:\n  - a\n")
+both("dsn: &d sq://x\nname: *d\n")
+# block scalars
+for hdr in ["|","|-","|+",">",">-",">+","|2","|1-","|+2",">9","|0","|10","|-+","| #c","|x"]:
+    both("desc: "+hdr+"\n  a\n   b\n\n  c\n\n\nname: x\n")
+both("desc: |\n\tx\n")
+both("desc: |\n  x\n\ty\n")
+both("desc: >\n  a\n  b\n\n  c\n   d\n  e\n")
+both("desc: |\n")
+both("desc: |")
+both("desc: >-\n\n\n")
+# flow
+for f in ["[a, b, ]","[a,,b]","[,a]","[a: b]","[a: b, c]","[? a : b]","[[a]]","[{a: b}]","[a\n, b]","[a, b","{a: b,}","{a, b: c}","{? a}","{a: b, a: c}","{\"a\":b}","{a:b}","[\"a\":b]","[a]]","{}}","[*x]","[&x a, *x]"]:
+    both("labels: "+f+"\n")
+    both("dict: "+f+"\n")
+# explicit keys
+both("? name\n: x\n? desc\n: y\n")
+both("? [a]\n: x\nname: y\n")
+both("? |\n  name\n: x\n")
+# duplicate keys
+both("name: a\nname: b\n")
+both("name: a\nNAME: b\nName: c\n")
+both("format:\n  adjust: true\n  adjust: false\n")
+both("dict:\n  a: b\n  a: c\n")
+both("comments:\n  - table: t\n    columnComments:\n      a: b\n      a: c\n")
+both("\"name\": a\n'name': b\n")
+# unknown fields
+both("nme: a\nfoo: {bar: [1,2]}\nname: n\n")
+both("er:\n  bogus: 1\n  distance: 3\n")
+# merge keys
+both("base: &b\n  adjust: true\n  sort: true\nformat:\n  <<: *b\n  sort: false\n")
+both("a: &a {table: t, columns: [c]}\nrelations:\n  - <<: *a\n    parentTable: p\n    parentColumns: [x]\n")
+both("a: &a [1]\nformat:\n  <<: *a\n")
+both("a: &a x\nformat:\n  <<: *a\n")
+both("format:\n  <<: {adjust: true}\n  <<: {sort: true}\n")
+both("x: &x {adjust: true}\ny: &y {adjust: false, sort: true}\nformat:\n  <<: [*x, *y]\n")
+both("format:\n  <<: ~\n")
+both("format:\n  <<: *undefined\n")
+both("dict:\n  <<: {a: b}\n  c: d\n")
+both("<<: {name: merged, desc: d}\nname: own\n")
+both("x: &x {name: m}\n<<: *x\n")
+# anchors/aliases
+both("name: &n hello\ndesc: *n\nlabels: [*n, *n]\n")
+both("name: *n\n")
+both("name: &n\ndesc: *n\n")
+both("&top\nname: x\n")
+both("labels: &l [a, b]\nexclude: *l\ninclude: *l\n")
+both("*a: b\n")
+both("&k name: x\ndesc: *k\n")
+both("name: &a &b x\n")
+both("name: & x\n")
+both("name: &a\n")
+both("name: *\n")
+# documents
+for y in ["","\n","   \n","---","---\n","...\n","---\n...\n","# only\n","---\nname: a\n---\nname: b\n","name: a\n---\nname: b\n","name: a\n...\nname: b\n","---\n---\nname: x\n","--- name: a\n","--- |\n  x\n","name: a\n--- \n","name: a\n----\n","name: a\n---x\n", "name: a\n...\n...\n", "...\nname: x\n", "--- >\n a\n"]:
+    both(y)
+# directives
+for d in ["%YAML 1.1","%YAML 1.2","%YAML 2.0","%YAML","%YAML 1.1\n%YAML 1.1","%TAG ! tag:example.com,2000:","%TAG !e! tag:e.com:","%FOO bar","%TAG !! tag:yaml.org,2002:"]:
+    both(d+"\n---\nname: !e!x a\n")
+    both(d+"\nname: a\n")
+# comments
+both("name: a#b\ndesc: a #b\nlabels: [a#b, c] #x\n")
+both("name: #c\n  x\n")
+both("name:#c\n")
+both("name: 'a'#c\n")
+both("name: \"a\"#c\n")
+both("#\n#\n  #\nname: x #\n#")
+# indentation
+both("name: a\n desc: b\n")
+both("format:\n  adjust: true\n sort: true\n")
+both("labels:\n- a\n- b\nname: x\n")
+both("labels:\n  - a\n - b\n")
+both("labels:\n  - - a\n    - b\n")
+both("relations:\n  - table: t\n    columns:\n    - a\n    parentTable: p\n")
+both("viewpoints:\n-   name: v\n    tables: [a]\n")
+both("name:\n  a\n  b\n")
+both("name: a\n  b\n c\n")
+both("name:\n\tx\n")
+both("name:\tx\n")
+both("\tname: x\n")
+both("name: x\t\n")
+both("labels:\n  -\ta\n")
+# reserved indicators
+for v in ["@x","`x","%x","|x x",">x","!x","&x","*x","-x","- x","? x",": x",":x","a:b","a: b","a :b","--- x","...","'x","\"x","x'","x\"","[x","]x","{x","}x",",x","x,y","#x","a #b","-","?",":"]:
+    both("name: "+v+"\n")
+# line endings
+both("name: a\r\ndesc: b\r\nlabels:\r\n  - c\r\n")
+both("name: a\rdesc: b\r")
+both("name: a\r\ndesc: b\nlabels: [x]\r")
+both("desc: |\r\n  a\r\n  b\r\nname: n\r\n")
+both("desc: \"a\r\n  b\"\r\n")
+# control chars
+for c in ["\x00","\x01","\x07","\x1b","\x7f","\x80","\x9f","\x08"]:
+    both("name: a"+c+"b\n")
+    both("name: \"a"+c+"b\"\n")
+# env expansion
+E={"ZZA":"hello","ZZN":"","ZZC":"a: b","ZZQ":"it's \"q\"","ZZNL":"line1\nline2","ZZH":"x # y","ZZU":"\u00e9\U0001F600","ZZL":"[1, 2]","ZZT":"\ttab","ZZD":"$ZZA","ZZB":"${ZZA}","ZZBS":"a\\nb","ZZCOLON":"x:y","ZZDASH":"- x"}
+for v in ["${ZZA}","$ZZA","${ZZN}","${ZZMISSING}","${ZZMISSING:-def}","${ZZN:-def}","${ZZN-def}","${ZZMISSING-def}","${ZZA:1}","${ZZA:1:2}","${ZZA:-1}","${ZZA: -2}","${ZZA:10}","${ZZA:1:-1}","${ZZMISSING?err}","${ZZMISSING?}","${ZZN?}","${ZZN:?x}","$$ZZA","$$","$","${","${}","${ZZA","${ZZA:-${ZZB}}","${ZZA:-$ZZB}","${ZZ A}","${1}","$1","${ZZA}${ZZA}","\"${ZZQ}\"","'${ZZQ}'","${ZZQ}","${ZZC}","${ZZNL}","\"${ZZNL}\"","${ZZH}","${ZZU}","${ZZL}","${ZZT}","${ZZD}","${ZZB}","\"${ZZBS}\"","${ZZCOLON}","${ZZDASH}","${é}","$é","${ZZA:a}","${ZZA:1:b}","${ZZA:99999999999999999999}","\\${ZZA}","$ {ZZA}","${ZZA}x$ZZAy"]:
+    both("name: "+v+"\n", E)
+    both("dsn: "+v+"\n", E)
+both("# ${ZZMISSING?boom}\nname: x\n", E)
+both("${ZZA}: x\nname: y\n", E)
+both("desc: |\n  ${ZZNL}\n  ${ZZQ}\nname: n\n", E)
+both("desc: >\n  ${ZZA}\n", E)
+both("labels: [${ZZL}]\n", E)
+both("name: x\n", {"TBLS_DSN":"sq://from-env","TBLS_DOC_PATH":"docs/env"})
+both("dsn: sq://file\ndocPath: d\n", {"TBLS_DSN":"sq://from-env","TBLS_DOC_PATH":"docs/env"})
+both("dsn: ${TBLS_DSN}\n", {"TBLS_DSN":"sq://${ZZA}"})
+both("name: ${ZZA}\n", {"ZZA":"\xff"} if False else {"ZZA":"\u0000x"})
+# requiredVersion
+for rv in [">= 1.0","< 0.1","~> 1.2","^1.0",">= 1.0, < 2.0",">= 1.0 || < 0.5","= 1.97.1","!= 1.97.1","1.97.1","v1.0","abc",">=","",">= 1.0.0-beta","> 999",">= 1.2.3.4","1.x","*", ">= ${ZZA}"]:
+    both("requiredVersion: \""+rv+"\"\n", E)
+# templates / misc structs
+both("templates:\n  md:\n    index: i\n    table: t\n  dot: {schema: s}\n  puml: x\n")
+both("lint:\n  requireColumns:\n    enabled: true\n    columns:\n      - name: id\n        exclude: [a]\n  columnCount: {enabled: true, max: 1.0}\n")
+both("lint:\n  columnCount:\n    max: x\n")
+both("lint:\n  unrelatedTable:\n    allOrNothing: yes\n")
+both("detectVirtualRelations:\n  enabled: true\n  strategy: [x]\n")
+both("comments:\n  - table: t\n    columnLabels:\n      c: x\n")
+both("comments:\n  - table: t\n    columnLabels:\n      c: [a, 1, true]\n    labels: x\n")
+both("comments: {}\n")
+both("comments: x\n")
+both("viewpoints:\n  - name: v\n    groups:\n      - name: g\n        color: '#fff'\n        tables: [a]\n")
+both("er:\n  showColumnTypes: ~\n  distance: ~\n")
+both("er:\n  showColumnTypes: {}\n  distance: 0\n")
+both("er:\n  showColumnTypes: true\n")
+both("er:\n  format: svg\n  font: ''\n")
+# whole-doc non-map
+for y in ["x\n","[1, 2]\n","- a\n- b\n","1\n","null\n","~\n","\"str\"\n","!!map\n","!!str x\n","&a\n",":\n","- name: x\n","{name: x}\n","{name: x\n","name\n","name:\n"]:
+    both(y)
+# deep nesting / big
+both("labels: "+"["*150+"a"+"]"*150+"\n")
+both("labels: "+"["*199+"a"+"]"*199+"\n")
+both("labels: "+"["*201+"a"+"]"*201+"\n")
+both("labels: "+"["*1000+"a"+"]"*1000+"\n")
+both("dict: "+"{a: "*300+"b"+"}"*300+"\n")
+both("x:\n"+"".join("  "*i+"a:\n" for i in range(1,250))+"name: n\n")
+add("name: "+"x"*1000000+"\n")
+add("labels:\n"+"".join("  - l%d\n"%i for i in range(100000)))
+add("dict:\n"+"".join("  k%d: v%d\n"%(i,i) for i in range(50000)))
+add("dict:\n"+"".join("  k: v%d\n"%(i) for i in range(5)) + "name: dup-end\n")
+add("desc: |\n"+"".join("  line %d \u00e9\n"%i for i in range(50000)))
+add("# "+"c"*200000+"\nname: x\n")
+add("name: x\n"+"\n"*100000+"desc: y\n")
+add("a: &a [x, y]\n"+"b: &b ["+", ".join(["*a"]*50)+"]\n"+"labels: *b\n")
+# alias bomb (billion laughs-ish)
+add("a: &a [x,x,x,x,x,x,x,x,x,x]\nb: &b [*a,*a,*a,*a,*a,*a,*a,*a,*a,*a]\nc: &c [*b,*b,*b,*b,*b,*b,*b,*b,*b,*b]\nd: &d [*c,*c,*c,*c,*c,*c,*c,*c,*c,*c]\nname: bomb\n")
+# error position in long line / multi-byte column
+both("name: \u00e9\u00e9\u00e9\u00e9 [\n")
+both("desc: \U0001F600\U0001F600 x: y\n")
+both("desc: \u6f22\u5b57\u6f22\u5b57: a: b\n")
+both("labels:\n  - \u00e9\u00e9\n  -\u00e9\n  - [\n")
+for l in sys.stdin if False else []: pass
+for c in cases: print(json.dumps(c))

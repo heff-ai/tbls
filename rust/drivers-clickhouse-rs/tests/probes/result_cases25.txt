@@ -1,0 +1,54 @@
+identical json25 #0 %3Aw%2Frd@127.0.0.1:29000/w7db     exit=0 go=0.1s rs=0.0s  {
+identical json25 #1 .0.0.1:29000/w7db?compress=lz4     exit=0 go=0.1s rs=0.0s  {
+identical json25 #2 0.0.1:29000/w7db?compress=zstd     exit=0 go=0.1s rs=0.0s  {
+identical json25 #3 ?compress=lz4&max_block_size=1     exit=0 go=0.1s rs=0.0s  {
+identical json25 #4 calhost:29440/w7db?secure=true     exit=0 go=0.1s rs=0.1s  {
+identical json25 #5 &skip_verify=true&compress=lz4     exit=0 go=0.1s rs=0.1s  {
+identical json25 #6 000/w7db?max_execution_time=60     exit=0 go=0.1s rs=0.0s  {
+identical json25 #7 .1:29000/w7db?nosuch_setting=1     exit=1 go=0.1s rs=0.0s  code: 115, message: Unknown setting 'nosuch_setting'
+identical json25 #8 000/w7db?send_logs_level=debug     exit=0 go=0.1s rs=0.0s  {
+identical json25 #9 b?client_info_product=tbls/1.0     exit=0 go=0.1s rs=0.0s  {
+identical json25 #10 w%2Frd@127.0.0.1:29000/default    exit=0 go=0.1s rs=0.0s  {
+identical json25 #11 Aw%2Frd@127.0.0.1:29000/system    exit=0 go=0.2s rs=0.1s  {
+identical json25 #12 //default@127.0.0.1:29000/w7db    exit=1 go=0.1s rs=0.0s  code: 516, message: default: Authentication failed: password is incorrect, or there is no 
+identical json25 #13 ://w7:bad@127.0.0.1:29000/w7db    exit=1 go=0.2s rs=0.0s  code: 516, message: w7: Authentication failed: password is incorrect, or there is no user 
+identical json25 #14 %3Aw%2Frd@127.0.0.1:28124/w7db    exit=0 go=0.2s rs=0.0s  {
+identical json25 #15 .0.0.1:28124/w7db?compress=lz4    exit=0 go=0.1s rs=0.0s  {
+identical json25 #16 0.0.1:28124/w7db?compress=zstd    exit=0 go=0.2s rs=0.0s  {
+identical json25 #17 0.0.1:28124/w7db?compress=gzip    exit=0 go=0.3s rs=0.0s  {
+identical json25 #18 .1:28124/w7db?compress=deflate    exit=0 go=0.1s rs=0.0s  {
+identical json25 #19 .1:28124/w7db?max_block_size=1    exit=0 go=0.1s rs=0.0s  {
+identical json25 #20 %3Aw%2Frd@127.0.0.1:28124/nope    exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] cod
+identical json25 #21 .1:28124/w7db?nosuch_setting=1    exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] cod
+identical json25 #22 1:28124/w7db?max_result_rows=1    exit=1 go=0.1s rs=0.0s  sendQuery: [HTTP 500] code: 396, message: Limit for result exceeded, max rows: 1.00, curre
+identical json25 #23 compress=lz4&max_result_rows=1    exit=1 go=0.1s rs=0.0s  sendQuery: [HTTP 500] code: 396, message: Limit for result exceeded, max rows: 1.00, curre
+identical json25 #24 //default@127.0.0.1:28124/w7db    exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 401] cod
+identical json25 #25 ://w7:bad@127.0.0.1:28124/w7db    exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical json25 #26 calhost:28443/w7db?secure=true    exit=0 go=0.1s rs=0.1s  {
+identical json25 #27 w7db?secure=true&compress=gzip    exit=0 go=0.1s rs=0.1s  {
+identical json25 #28 calhost:28443/w7db?secure=true    exit=1 go=0.1s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical json25 #29 %3Aw%2Frd@127.0.0.1:29000/nope    exit=1 go=0.1s rs=0.0s  code: 81, message: Database nope does not exist
+identical out25-md #0                                  exit=0 go=0.2s rs=0.1s  # w7db
+identical out25-yaml #0                                exit=0 go=0.1s rs=0.0s  name: w7db
+identical out25-dot #0                                 exit=0 go=0.2s rs=0.0s  digraph "w7db" {
+identical out25-mermaid #0                             exit=0 go=0.1s rs=0.0s  erDiagram
+identical out25-plantuml #0                            exit=0 go=0.1s rs=0.0s  @startuml
+identical out25-config #0                              exit=0 go=0.1s rs=0.0s  name: ""
+identical ls25 #0                                      exit=0 go=0.1s rs=0.0s  mv   	
+identical doc25-mermaid #0                             exit=0 go=0.1s rs=0.1s  dbdoc/README.md
+identical out25-md #1                                  exit=0 go=0.1s rs=0.0s  # w7db
+identical out25-yaml #1                                exit=0 go=0.1s rs=0.0s  name: w7db
+identical out25-dot #1                                 exit=0 go=0.1s rs=0.0s  digraph "w7db" {
+identical out25-mermaid #1                             exit=0 go=0.1s rs=0.0s  erDiagram
+identical out25-plantuml #1                            exit=0 go=0.1s rs=0.0s  @startuml
+identical out25-config #1                              exit=0 go=0.1s rs=0.0s  name: ""
+identical ls25 #1                                      exit=0 go=0.1s rs=0.0s  mv   	
+identical doc25-mermaid #1                             exit=0 go=0.1s rs=0.0s  dbdoc/README.md
+{'identical': 46, 'declined': 0, 'mismatch': 0}
+declined  json25b #0 ork_compression_method=ZSTD&compress=lz4 exit=0 go=0.1s rs=0.1s  {
+    reason: out -t json --dsn ch://w7:p%40ss%3Aw%2Frd@127.0.0.1:29000/w7db?network_compression_method=ZSTD&compress=lz4
+identical json25b #1 000/w7db?network_compression_method=ZSTD exit=0 go=0.1s rs=0.0s  {
+identical json25b #2 8124/w7db?compress=zstd&compress_level=3 exit=0 go=0.1s rs=0.0s  {
+identical json25b #3 127.0.0.1:28124/w7db?wait_end_of_query=1 exit=0 go=0.1s rs=0.0s  {
+identical json25b #4 w%2Frd@127.0.0.1:28124/w7db?http_path=/x exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] res
+{'identical': 4, 'declined': 1, 'mismatch': 0}

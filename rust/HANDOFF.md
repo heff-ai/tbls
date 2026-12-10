@@ -37,6 +37,13 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   syntax check, `json.Decoder` read-buffer model and `strconv.IsPrint` tables; `schema-rs`
   reproduces `json://` decode errors and duplicate-key merges (0 mismatches over 12,455
   mutations, see its README).
+- External database drivers `tbls-driver-<scheme>` (2026-12-10) run in Rust
+  (`cmd-rs/src/extdriver.rs` on `crates/goexec`: Go's argv, environment order and bytes,
+  stdin/stdout/stderr, signal mask and dispositions, `fork/exec`/exit/signal texts); 80 scripted
+  driver cases vs `./tbls` identical (`cmd-rs/tests/probes/extdriver_e2e.py`). `DEBUG=1` and
+  `GODEBUG=execerrdot` decline. A command that declines after the driver ran (e.g. ER images)
+  runs the driver again in the Go fallback. `tbls ls` measures any Unicode with go-runewidth
+  (`cmd-rs/src/table.rs`, tablewriter v0.0.5; `tests/probes/ls_corpus.py`).
 - `github://` (`datasource-github-rs`: ghfs, go-github-client, go-gh auth, go-github v90 on
   `crates/gohttp`) is wired (2026-12-10); proved against `./tbls` on a scripted fake GitHub API
   (`tests/probes/e2e.py`). Declines: gh config files, `gh auth token` (ADR-020 item 5), GitHub
@@ -49,6 +56,16 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   proved through the front door against Go `./tbls` (2026-12-10, 0 different; harnesses
   `tests/frontdoor/` or `tests/tools/frontdoor.py` in each crate, on
   `scripts/frontdoor_cloud.py` + `scripts/tlsfront.go.txt`); live accounts still unverified.
+- Databricks SDK (2026-12-10, `drivers-databricks-rs` `src/sdkcfg.rs`, `src/sdkauth.rs`):
+  `DATABRICKS_*`/`ARM_*`/`ACTIONS_*` configuration, `~/.databrickscfg` profiles, the default
+  credential chain without external programs, 5-minute retries, Invalid SessionHandle retries,
+  float/decimal/date/timestamp scanning and LZ4 Arrow run in Rust (203 replay fixtures vs Go,
+  0 mismatches); the databricks/az CLIs (only when found on `PATH`) and Google strategies
+  decline (ADR-020).
+- ADR-019 (no incidental telemetry) applied across the port (2026-12-10): `drivers-snowflake-rs`
+  has no client telemetry and no cloud platform detection (login `"PLATFORM":["disabled"]`);
+  the audit of every crate and of tbls' Go dependencies is in ADR-019 (in-band client
+  identification fields await the user's decision).
 - User templates (`templates:` in the config, README "Personalized Templates") run in Rust
   (2026-12-10) on `crates/gotemplate`, a port of Go's `text/template` (lexer, parser, exec,
   builtins, `fmt`) with a `reflect`-like value model, and `output-rs/src/tmpl.rs` (the Go
@@ -67,12 +84,16 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   Debug a decline with `cargo run --example why -- <command> <args>` in `rust/cmd-rs`, from a
   copy of `rust/app-cases/files`.
 
-## Pending: user-configurable logging (ADR-019)
+## User-configurable logging (ADR-019), 2026-12-10
 
-ADR-019 keeps user-configurable logging as a feature. These are declined (fall back) today and
-must be implemented before `app lift`: `GOOGLE_SDK_GO_LOGGING_LEVEL` (BigQuery, Spanner),
-`GRPC_GO_LOG_*`, Spanner client-options logging and `GODEBUG=http2debug=1|2` (x/net/http2's
-verbose logs; `crates/gohttp` declines https requests with HTTP/2 enabled). Check other drivers' READMEs for the same.
+Reproduced (`crates/goslog`; proofs in each README): `GOOGLE_SDK_GO_LOGGING_LEVEL` for BigQuery,
+Spanner and gcpauth's token/metadata requests, Spanner's client-options log, the
+`GRPC_GO_LOG_*` values that print nothing, Snowflake `tracing=error|fatal|off|<unknown>`,
+`DATABRICKS_LOG_LEVEL`'s init-time lines (every command; `cmd_rs::golog`), `MONGODB_LOG_*`
+values that leave the logger off. Still declined (listed in ADR-019 for the user): grpc-go
+WARNING/INFO, gax experimental logging, gosnowflake info/debug tracing and easy logging,
+databricks-sql-go at info and below, mongo-go-driver logging on, `DEBUG` stack traces,
+`GODEBUG=http2debug=1|2`.
 
 ## Pending: benchmark Go vs Rust after the migration (user request, 2026-12-10)
 

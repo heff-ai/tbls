@@ -122,16 +122,10 @@ fn check_transport(cfg: &Config) -> Result<()> {
             "certRevocationCheckMode (CRL validation and caches)",
         ));
     }
-    if !cfg.proxy_host.is_empty() {
-        return Err(unsupported("proxyHost (connection proxy)"));
-    }
     if cfg.connection_diagnostics_enabled {
         return Err(unsupported(
             "connectionDiagnosticsEnabled (exits the process)",
         ));
-    }
-    if !cfg.tracing.is_empty() {
-        return Err(unsupported("tracing (changes gosnowflake's log level)"));
     }
     Ok(())
 }
@@ -152,12 +146,27 @@ impl Conn {
     pub fn open(cfg: Config, opts: &crate::Options) -> Result<Conn> {
         let started = Instant::now();
         config::validate(&cfg)?;
+        // `logger.SetLogLevel(config.Tracing)` (user-configurable logging, ADR-019).
+        if !cfg.tracing.is_empty() {
+            match crate::log::parse_tracing(&cfg.tracing) {
+                crate::log::Tracing::Unknown(e) => return Err(go(e)),
+                crate::log::Tracing::Verbose => {
+                    return Err(unsupported(
+                        "tracing=trace/debug/info/warn: gosnowflake's info and debug lines are not reproduced",
+                    ));
+                }
+                t => crate::log::set_tracing_level(&t),
+            }
+        }
         auth::check_supported(&cfg)?;
         check_easy_logging(&cfg)?;
         check_transport(&cfg)?;
         let transport: Arc<dyn crate::transport::Transport> = match &opts.transport {
             Some(t) => Arc::clone(t),
-            None => Arc::new(crate::transport::GoHttp::new()?),
+            None => Arc::new(crate::transport::GoHttp::with(
+                crate::transport::TransportKind::Snowflake,
+                crate::transport::DsnProxy::from_config(&cfg).as_ref(),
+            )?),
         };
         check_ocsp(&cfg)?;
         let env = crate::env::client_env()?;
@@ -726,7 +735,7 @@ fn heartbeat_main(rest: &Rest) -> Result<()> {
     )?;
     let sid = Some(t.session_id);
     if resp.status == 200 {
-        let respd = match crate::rest::decode(&resp.body, &crate::responses::EXEC_RESPONSE_TYPE) {
+        let respd = match crate::rest::decode_resp(&resp, &crate::responses::EXEC_RESPONSE_TYPE) {
             Ok(v) => v,
             Err(Error::Go(m)) => {
                 rest.logger.error(
@@ -743,6 +752,7 @@ fn heartbeat_main(rest: &Rest) -> Result<()> {
         }
         return Ok(());
     }
+    rest.read_body_or_log(&resp, "heartbeat.go:121", sid)?;
     Err(SnowflakeError::with_state(
         crate::errors::ERR_FAILED_TO_HEARTBEAT,
         crate::errors::SQL_STATE_CONNECTION_FAILURE,

@@ -1,0 +1,109 @@
+# SQL Server (go-mssqldb) cases for run.py: throwaway SQL Server 2019 "w7-ms" on 47433 (TLS
+# certificate from ../pki, databases from coll.sql) and the scripted fronts of fakesql.py /
+# fakebrowser.py (see README in this directory).
+P = "/tmp/claude-0/s/471792556918/scratchpad/w7-mssql/pki"
+H = "/tmp/claude-0/s/471792556918/scratchpad/w7-mssql/h"
+CASES = []
+PW = "MSSQLServer-Passw0rd"
+
+
+def c(name, url, env=None, args=None, tls=None, timeout=120):
+    dsn = {"url": url}
+    if tls is not None:
+        dsn["tls"] = tls
+    case = {"name": name, "dsn": dsn, "env": env or {}, "timeout": timeout}
+    if args:
+        case["args"] = args
+    CASES.append(case)
+
+
+R = f"ms://SA:{PW}@localhost:47433"
+R4 = f"ms://SA:{PW}@127.0.0.1:47433"
+# TLS: verification, hostnameincertificate, servercertificate, strict
+c("verify-ca", f"{R}/master?encrypt=true&certificate={P}/ca.pem")
+c("verify-system-ours", f"{R}/master?encrypt=true", env={"SSL_CERT_FILE": P + "/ca.pem"})
+c("verify-system-other", f"{R}/master?encrypt=true", env={"SSL_CERT_FILE": P + "/other-ca.pem"})
+c("verify-ip", f"{R4}/master?encrypt=true&certificate={P}/ca.pem")
+c("hostname-in-cert", f"{R4}/master?encrypt=true&certificate={P}/ca.pem&hostnameincertificate=w7ms.test")
+c("hostname-in-cert-wrong", f"{R4}/master?encrypt=true&certificate={P}/ca.pem&hostnameincertificate=nope.test")
+c("hostname-in-cert-empty", f"{R4}/master?encrypt=true&certificate={P}/ca.pem&hostnameincertificate=")
+c("hostname-in-cert-trust", f"{R4}/master?encrypt=true&trustservercertificate=true&hostnameincertificate=nope.test")
+c("servercert-pem", f"{R4}/master?encrypt=true&servercertificate={P}/server.pem")
+c("servercert-der", f"{R4}/master?encrypt=true&servercertificate={P}/server.der")
+c("servercert-mismatch", f"{R4}/master?encrypt=true&servercertificate={P}/ca.pem")
+c("servercert-login-only", f"{R4}/master?servercertificate={P}/ca.pem")
+c("servercert-missing", f"{R4}/master?encrypt=true&servercertificate={P}/nope.pem")
+c("servercert-badext", f"{R4}/master?encrypt=true&servercertificate={P}/server.key")
+c("servercert-notpem", f"{R4}/master?encrypt=true&servercertificate={H}/tokfile.pem")
+c("servercert-and-cert", f"{R4}/master?encrypt=true&servercertificate={P}/server.pem&certificate={P}/ca.pem")
+c("servercert-and-hostname", f"{R4}/master?encrypt=true&servercertificate={P}/server.pem&hostnameincertificate=x")
+c("strict-real-2019", f"{R}/master?encrypt=strict&certificate={P}/ca.pem")
+c("strict-fake", f"ms://SA:x@localhost:47507/master?encrypt=strict&certificate={P}/ca.pem")
+c("strict-fake-unverified", "ms://SA:x@localhost:47507/master?encrypt=strict")
+c("strict-fake-trust-ignored", "ms://SA:x@localhost:47507/master?encrypt=strict&trustservercertificate=true")
+c("strict-fake-servercert", f"ms://SA:x@localhost:47507/master?encrypt=strict&servercertificate={P}/server.pem")
+c("strict-fake-hostname", f"ms://SA:x@127.0.0.1:47507/master?encrypt=strict&certificate={P}/ca.pem&hostnameincertificate=w7ms.test")
+c("tlsmin13-real-12", f"{R}/master?encrypt=true&certificate={P}/ca.pem&tlsmin=1.3")
+c("tlsmin12", f"{R}/master?encrypt=true&certificate={P}/ca.pem&tlsmin=1.2")
+c("disable-server-requires", "ms://SA:x@localhost:47502/master?encrypt=disable")
+c("disable-server-requires-ours", "ms://SA:x@localhost:47502/master?encrypt=disable", env={"SSL_CERT_FILE": P + "/ca.pem"})
+c("dsn-tls-ca", f"{R}/master", tls={"ca": P + "/ca.pem"})
+c("dsn-tls-ca-other", f"{R}/master", tls={"ca": P + "/other-ca.pem"})
+# NTLM (fakesql.py ntlm: NTLMv2, NTLM2 session response, NTLMv1)
+c("ntlm-v2", "ms://DOM%5Cu:secret@localhost:47503/master")
+c("ntlm-v2-wrong", "ms://DOM%5Cu:wrong@localhost:47503/master")
+c("ntlm-session", "ms://DOM%5Cu:secret@localhost:47504/master")
+c("ntlm-v1", "ms://DOM%5Cu:secret@localhost:47505/master")
+c("ntlm-no-tls", "ms://DOM%5Cu:secret@localhost:47508/master")
+c("ntlm-authenticator", "ms://DOM%5Cu:secret@localhost:47503/master?authenticator=ntlm")
+c("ntlm-authenticator-bad-user", "ms://u:secret@localhost:47503/master?authenticator=ntlm")
+c("ntlm-authenticator-krb5", "ms://u:secret@localhost:47503/master?authenticator=krb5")
+c("ntlm-epa-tls13", "ms://DOM%5Cu:secret@localhost:47503/master?epa+enabled=true")
+c("ntlm-epa-bad", "ms://DOM%5Cu:secret@localhost:47503/master?epa+enabled=maybe")
+c("ntlm-unicode", "ms://D%C3%96M%5C%C3%BC:s%C3%A9cret@localhost:47503/master")
+c("sql-auth-real-ntlm-user", f"ms://DOM%5Cu:x@localhost:47433/master")
+# SQL Server Browser (fakebrowser.py on UDP 1434: INSTX, SqlExpress -> 47510; OTHER -> "0x")
+c("browser-found", "ms://SA:x@localhost/INSTX?database=master")
+c("browser-lower", "ms://SA:x@localhost/instx")
+c("browser-case-mismatch", "ms://SA:x@localhost/sqlexpress")
+c("browser-bad-port", "ms://SA:x@localhost/OTHER")
+c("browser-missing", "ms://SA:x@localhost/NOPE")
+c("browser-dac", "ms://SA:x@localhost/INSTX?protocol=admin")
+c("browser-dac-missing", "ms://SA:x@localhost/NOPE?protocol=admin")
+c("browser-no-answer", "ms://SA:x@127.0.0.2/INSTX?dial+timeout=2")
+# Routing ENVCHANGE (fakesql.py route)
+c("route-host", "ms://SA:x@localhost:47506/master")
+c("route-instance", "ms://SA:x@localhost:47509/master")
+# Collations (varchar in non-UTF-8 code pages)
+c("coll-japanese", f"{R}/w7ja")
+c("coll-latin1", f"{R}/w7latin")
+c("coll-cyrillic", f"{R}/w7cyr")
+c("coll-utf8", f"{R}/w7utf8")
+c("coll-japanese-md", f"{R}/w7ja", args=["ls"])
+# msdsn parameters
+c("log-63", f"{R}/master?log=63")
+c("log-bad", f"{R}/master?log=x")
+c("timezone", f"{R}/master?timezone=Asia/Tokyo")
+c("timezone-bad", f"{R}/master?timezone=Mars/Base")
+c("timezone-dotdot", f"{R}/master?timezone=../etc")
+c("packet-hex", f"{R}/master?packet+size=0x2000")
+c("packet-octal", f"{R}/master?packet+size=010000")
+c("packet-underscore", f"{R}/master?packet+size=8_192")
+c("packet-bad", f"{R}/master?packet+size=8k")
+c("packet-range", f"{R}/master?packet+size=70000")
+c("failover-partner", f"ms://SA:{PW}@localhost:47999/master?failoverpartner=localhost&failoverport=47433")
+c("failover-partner-down", f"ms://SA:{PW}@localhost:47999/master?failoverpartner=localhost&failoverport=47998")
+c("failover-port-bad", f"{R}/master?failoverport=x")
+c("protocol-tcp", f"{R}/master?protocol=tcp")
+c("protocol-np", f"{R}/master?protocol=np")
+c("protocol-empty", f"{R}/master?protocol=")
+c("protocol-admin-port", "ms://SA:x@localhost:47433/master?protocol=admin")
+c("columnencryption-false", f"{R}/master?columnencryption=false")
+c("columnencryption-bad", f"{R}/master?columnencryption=perhaps")
+c("change-password-fake", "ms://SA:x@localhost:47501/master?change+password=newpw")
+c("emoji-password-fake", "ms://SA:p%F0%9F%98%80@localhost:47501/master")
+c("serverspn", f"{R}/master?serverspn=MSSQLSvc/x")
+c("disableretry-bad", f"{R}/master?disableretry=x")
+# Protocol errors (fakesql.py badprelogin)
+c("prelogin-empty", "ms://SA:x@localhost:47511/master")
+c("prelogin-bad-option", "ms://SA:x@localhost:47512/master")

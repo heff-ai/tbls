@@ -353,18 +353,6 @@ impl ClientCredentials {
         }
     }
 
-    pub(crate) fn new_in_header(
-        token_url: String,
-        id: String,
-        secret: String,
-        scopes: Vec<String>,
-        kind: ClientKind,
-    ) -> Self {
-        let mut c = Self::new_autodetect(token_url, id, secret, scopes, kind);
-        c.fixed_style = Some(AuthStyle::Header);
-        c
-    }
-
     fn valid(&self, env: &dyn Env) -> Option<&Token> {
         let t = self.token.as_ref()?;
         if t.access.is_empty() {
@@ -454,91 +442,98 @@ impl ClientCredentials {
     ) -> Result<Token> {
         let req = self.request(style);
         let r = send(req).map_err(go)?;
-        let mut body = r.body.clone();
-        body.truncate(1 << 20);
-        let failure = !(200..=299).contains(&r.status_code);
-        let retrieve_error = |code: &str, desc: &str, uri: &str| -> Error {
-            if !code.is_empty() {
-                let mut s = format!("oauth2: {}", go_quote(code));
-                if !desc.is_empty() {
-                    s.push_str(&format!(" {}", go_quote(desc)));
-                }
-                if !uri.is_empty() {
-                    s.push_str(&format!(" {}", go_quote(uri)));
-                }
-                go(s)
-            } else {
-                match String::from_utf8(body.clone()) {
-                    Ok(b) => go(format!(
-                        "oauth2: cannot fetch token: {}\nResponse: {b}",
-                        r.status
-                    )),
-                    Err(_) => unsupported("token response body that is not UTF-8"),
-                }
-            }
-        };
-        let content = media_type(r.header("Content-Type")).unwrap_or_default();
-        let (access, ttype, expires, code, desc, uri);
-        if content == "application/x-www-form-urlencoded" || content == "text/plain" {
-            let text = String::from_utf8(body.clone())
-                .map_err(|_| unsupported("token response body that is not UTF-8"))?;
-            let (vals, err) = neturl::parse_query(&text).map_err(crate::ds_err)?;
-            if err.is_some() {
-                if failure {
-                    return Err(retrieve_error("", "", ""));
-                }
-                return Err(unsupported("unparsable form-encoded token response"));
-            }
-            let get = |k: &str| neturl::values_get(&vals, k).to_string();
-            access = get("access_token");
-            ttype = get("token_type");
-            expires = atoi(&get("expires_in")).unwrap_or(0);
-            code = get("error");
-            desc = get("error_description");
-            uri = get("error_uri");
-        } else {
-            let Some(j) = gojson::parse(&body) else {
-                if failure {
-                    return Err(retrieve_error("", "", ""));
-                }
-                return Err(unsupported(
-                    "oauth2: cannot parse json (Go's json error text is not reproduced)",
-                ));
-            };
-            let s = |k: &str| -> Result<String> {
-                gojson::string_field(&j, k)
-                    .map(Option::unwrap_or_default)
-                    .map_err(|_| unsupported("token JSON field of the wrong type"))
-            };
-            access = s("access_token")?;
-            ttype = s("token_type")?;
-            code = s("error")?;
-            desc = s("error_description")?;
-            uri = s("error_uri")?;
-            expires = match j.field("expires_in") {
-                None | Some(JValue::Null) => 0,
-                Some(JValue::Num(n)) => match n.parse::<i64>() {
-                    Ok(v) => v.min(i64::from(i32::MAX)),
-                    Err(_) => return Err(unsupported("non-integer expires_in")),
-                },
-                Some(_) => return Err(unsupported("expires_in that is not a number")),
-            };
-            if !matches!(j, JValue::Obj(_)) {
-                return Err(unsupported("token JSON that is not an object"));
-            }
-        }
-        if failure || !code.is_empty() {
-            return Err(retrieve_error(&code, &desc, &uri));
-        }
-        if access.is_empty() {
-            return Err(go("oauth2: server response missing access_token"));
-        }
+        let (access, ttype, expires) = parse_token_response(&r)?;
         Ok(Token {
             access,
             ttype,
             expiry: (expires > 0).then(|| env.now_unix() + expires),
         })
     }
+}
+
+/// golang.org/x/oauth2 `internal.doTokenRoundTrip`'s response handling: (access token,
+/// token type, `expires_in`).
+pub(crate) fn parse_token_response(r: &HttpResponse) -> Result<(String, String, i64)> {
+    let mut body = r.body.clone();
+    body.truncate(1 << 20);
+    let failure = !(200..=299).contains(&r.status_code);
+    let retrieve_error = |code: &str, desc: &str, uri: &str| -> Error {
+        if !code.is_empty() {
+            let mut s = format!("oauth2: {}", go_quote(code));
+            if !desc.is_empty() {
+                s.push_str(&format!(" {}", go_quote(desc)));
+            }
+            if !uri.is_empty() {
+                s.push_str(&format!(" {}", go_quote(uri)));
+            }
+            go(s)
+        } else {
+            match String::from_utf8(body.clone()) {
+                Ok(b) => go(format!(
+                    "oauth2: cannot fetch token: {}\nResponse: {b}",
+                    r.status
+                )),
+                Err(_) => unsupported("token response body that is not UTF-8"),
+            }
+        }
+    };
+    let content = media_type(r.header("Content-Type")).unwrap_or_default();
+    let (access, ttype, expires, code, desc, uri);
+    if content == "application/x-www-form-urlencoded" || content == "text/plain" {
+        let text = String::from_utf8(body.clone())
+            .map_err(|_| unsupported("token response body that is not UTF-8"))?;
+        let (vals, err) = neturl::parse_query(&text).map_err(crate::ds_err)?;
+        if err.is_some() {
+            if failure {
+                return Err(retrieve_error("", "", ""));
+            }
+            return Err(unsupported("unparsable form-encoded token response"));
+        }
+        let get = |k: &str| neturl::values_get(&vals, k).to_string();
+        access = get("access_token");
+        ttype = get("token_type");
+        expires = atoi(&get("expires_in")).unwrap_or(0);
+        code = get("error");
+        desc = get("error_description");
+        uri = get("error_uri");
+    } else {
+        let Some(j) = gojson::parse(&body) else {
+            if failure {
+                return Err(retrieve_error("", "", ""));
+            }
+            return Err(unsupported(
+                "oauth2: cannot parse json (Go's json error text is not reproduced)",
+            ));
+        };
+        let s = |k: &str| -> Result<String> {
+            gojson::string_field(&j, k)
+                .map(Option::unwrap_or_default)
+                .map_err(|_| unsupported("token JSON field of the wrong type"))
+        };
+        access = s("access_token")?;
+        ttype = s("token_type")?;
+        code = s("error")?;
+        desc = s("error_description")?;
+        uri = s("error_uri")?;
+        expires = match j.field("expires_in") {
+            None | Some(JValue::Null) => 0,
+            Some(JValue::Num(n)) => match n.parse::<i64>() {
+                Ok(v) => v.min(i64::from(i32::MAX)),
+                Err(_) => return Err(unsupported("non-integer expires_in")),
+            },
+            Some(_) => return Err(unsupported("expires_in that is not a number")),
+        };
+        if !matches!(j, JValue::Obj(_)) {
+            return Err(unsupported("token JSON that is not an object"));
+        }
+    }
+    if failure || !code.is_empty() {
+        return Err(retrieve_error(&code, &desc, &uri));
+    }
+    if access.is_empty() {
+        return Err(go("oauth2: server response missing access_token"));
+    }
+    Ok((access, ttype, expires))
 }
 
 /// `oauth.InferCloudFromHost`.
@@ -790,6 +785,10 @@ pub struct Connector {
     flags: Mutex<FlagCache>,
     telemetry: TelemetryPolicy,
     user_agent: String,
+    /// A TCLIService call failed with "Invalid SessionHandle" since the last
+    /// [`Connector::take_bad_conn`] (`handleClientMethodError` wraps it in a
+    /// `BadConnectionError`, which is `driver.ErrBadConn` for `database/sql`).
+    bad_conn: std::sync::atomic::AtomicBool,
 }
 
 #[derive(Debug, Default)]
@@ -821,7 +820,14 @@ impl Connector {
             flags: Mutex::new(FlagCache::default()),
             telemetry,
             user_agent,
+            bad_conn: std::sync::atomic::AtomicBool::new(false),
         }
+    }
+
+    /// Whether a call failed with a bad-connection error since the last call (and reset).
+    pub fn take_bad_conn(&self) -> bool {
+        self.bad_conn
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
     }
 
     pub fn env(&self) -> &dyn Env {
@@ -1181,9 +1187,8 @@ impl Connector {
             Ok(r) => r,
             Err(Error::Go(e)) => {
                 if e.contains("Invalid SessionHandle") {
-                    return Err(unsupported(
-                        "an invalid-session error (database/sql's bad-connection retry is not ported)",
-                    ));
+                    self.bad_conn
+                        .store(true, std::sync::atomic::Ordering::SeqCst);
                 }
                 return Err(go(request_error(method.request_error_msg(), Some(&e))));
             }
@@ -1980,9 +1985,18 @@ fn column_value(col: &TStruct, desc: &ColumnDesc, r: usize) -> Result<arrow::Val
         };
         return Ok(match (id, v) {
             (7, TValue::Binary(b)) => {
-                // DATE / TIMESTAMP strings are parsed into time.Time by Go.
+                // DATE / TIMESTAMP strings are parsed into time.Time by Go
+                // (rowscanner.HandleDateTime in UTC).
                 if desc.type_id == 8 || desc.type_id == 17 {
-                    Value::Unsupported("a date/time string".into())
+                    match std::str::from_utf8(b)
+                        .ok()
+                        .and_then(|s| crate::govalue::parse_datetime_utc(s, desc.type_id == 8))
+                    {
+                        Some(t) => Value::Time(t),
+                        None => Value::Unsupported(
+                            "a date/time string Go cannot parse (it returns an error)".into(),
+                        ),
+                    }
                 } else {
                     match String::from_utf8(b.clone()) {
                         Ok(s) => Value::Str(s),
@@ -1995,7 +2009,7 @@ fn column_value(col: &TStruct, desc: &ColumnDesc, r: usize) -> Result<arrow::Val
             (4, TValue::I32(x)) => Value::Int(i64::from(*x)),
             (5, TValue::I64(x)) => Value::Int(*x),
             (1, TValue::Bool(x)) => Value::Bool(*x),
-            (6, TValue::Double(_)) => Value::Unsupported("a float value".into()),
+            (6, TValue::Double(x)) => Value::Float64(*x),
             (8, TValue::Binary(b)) => Value::Bytes(b.clone()),
             _ => return Err(unsupported("column value of an unexpected type")),
         });

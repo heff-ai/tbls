@@ -370,7 +370,11 @@ fn gen_valid_args(
 ) -> Result<(Vec<Vec<u8>>, u32), String> {
     let to_c = args.first().map_or(to_complete, |a| a.as_str());
     let path = st.env.path.clone().unwrap_or_default();
-    if path.contains('\u{fffd}') {
+    // `Env.path` is PATH's lossy text: a U+FFFD there may stand for bytes that are not UTF-8,
+    // unless the process's PATH is exactly that (valid UTF-8) text.
+    if path.contains('\u{fffd}')
+        && std::env::var_os("PATH").and_then(|p| p.into_string().ok()) != Some(path.clone())
+    {
         return Err("PATH is not valid UTF-8".into());
     }
     let subs = st.ext.get_or_insert_with(|| ext_sub_cmds(&path)).clone();

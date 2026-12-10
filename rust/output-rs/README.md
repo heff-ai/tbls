@@ -15,6 +15,9 @@ packages byte for byte (ADR-003). Built on `schema-rs` and `config-rs`.
 type names, field order, method sets (`FindTableByName`, `FindColumnByName`,
 `ShowColumn`, `Labels.Contains`, `Cardinality.String`, `sql.NullString.Value`,
 `dict.Dict.Lookup`, ...) and pointer identity. `GoData` builds them for output-md-rs.
+`lcardi`/`rcardi` compare their argument with the four `schema.Cardinality` constants
+exactly, like Go's `switch` (an alias such as `"1"` or `"zero or one"` takes the default
+branch); read errors use `gosys`'s errno texts of the running OS.
 
 ## API (`output_rs`)
 

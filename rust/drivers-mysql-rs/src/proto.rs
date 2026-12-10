@@ -1,24 +1,33 @@
-//! A minimal MySQL client/server protocol implementation, written after go-sql-driver/mysql
-//! v1.10.1 (`connector.go`, `packets.go`, `auth.go`, `connection.go`, `statement.go`) so the
-//! server sees the same session and answers the same way:
+//! The MySQL client/server protocol as go-sql-driver/mysql v1.10.1 speaks it
+//! (`connector.go`, `packets.go`, `auth.go`, `connection.go`, `compress.go`,
+//! `statement.go`), so the server sees the same session and answers the same way:
 //!
-//! - handshake v10, the same client capability flags, collation id 45
-//!   (`utf8mb4_general_ci`), TLS after the SSL request packet (`crate::tls`);
-//! - authentication: `mysql_native_password`, `caching_sha2_password` (fast path, and the
-//!   full path over plain TCP by requesting the server's RSA public key and sending the
-//!   password RSA-OAEP encrypted, exactly as go-sql-driver does), `sha256_password` (same
-//!   public-key request; MySQL 8.4 switches unknown users to it), the plugin switch request;
-//! - `COM_PING`, `COM_QUERY` (text result sets) for queries without arguments,
-//!   `COM_STMT_PREPARE` / `COM_STMT_EXECUTE` / `COM_STMT_CLOSE` (binary result sets) for
-//!   queries with arguments, as `database/sql` does with go-sql-driver's default
-//!   `interpolateParams=false`, `COM_QUIT` on drop.
+//! - TCP (`tcp`, `tcp4`, `tcp6` through gonet) or unix sockets, `timeout`, `readTimeout`,
+//!   `writeTimeout` (a timeout that fires declines);
+//! - handshake v10, the same client capability flags (`clientFoundRows`, `compress`,
+//!   `multiStatements`), the `collation` id, connection attributes, TLS after the SSL
+//!   request packet (`crate::tls`);
+//! - authentication: `mysql_native_password` (`allowNativePasswords`),
+//!   `caching_sha2_password` (fast path; full path in clear text over TLS or a unix socket,
+//!   else with the server's RSA public key, RSA-OAEP), `sha256_password`,
+//!   `mysql_clear_password` (`allowCleartextPasswords`), `mysql_old_password`
+//!   (`allowOldPasswords`), MariaDB `client_ed25519`, the plugin switch request, unknown
+//!   plugins (with go-sql-driver's log lines);
+//! - zlib compression (`compress=true`), `maxAllowedPacket` (also `SELECT
+//!   @@max_allowed_packet`), `SET NAMES <charset> [COLLATE <collation>]`, the system
+//!   variables of the DSN (`SET k = v, ...`);
+//! - `COM_PING`, `COM_QUERY` (text result sets) for queries without arguments or with
+//!   `interpolateParams`, `COM_STMT_PREPARE` / `COM_STMT_EXECUTE` / `COM_STMT_CLOSE`
+//!   (binary result sets) for queries with arguments, `COM_QUIT` on drop.
 //!
 //! Server errors become `Error::Go` with `MySQLError.Error()`'s text (`Error 1045 (28000):
-//! ...`). Anything go-sql-driver would report with a text this module does not reproduce
-//! (I/O errors, malformed packets, other auth plugins, LOCAL INFILE) is `Unsupported`.
+//! ...`); a connection the server closes prints go-sql-driver's log line and `invalid
+//! connection`. Whatever go-sql-driver would report with a text this module does not
+//! reproduce (other I/O errors, malformed packets, LOCAL INFILE, multiple result sets) is
+//! `Unsupported`.
 
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{SocketAddr, TcpStream};
 
 use gohttp::tls;
 
@@ -26,10 +35,11 @@ use schema_rs::{Error, Result};
 
 use crate::auth;
 use crate::dsn::{Config, split_host_port};
+use crate::golog;
 use crate::tls::{TlsSetup, from_http, verify_server_certificate};
+use crate::unixsock::{self, UnixSock, UnixStream};
 
 const MAX_PACKET_SIZE: usize = (1 << 24) - 1;
-const DEFAULT_COLLATION_ID: u8 = 45; // utf8mb4_general_ci
 
 const I_OK: u8 = 0x00;
 const I_AUTH_MORE_DATA: u8 = 0x01;
@@ -190,11 +200,6 @@ impl<'a> Buf<'a> {
         let n = usize::try_from(n).map_err(|_| malformed())?;
         self.take(n).map(Some)
     }
-    fn rest(&mut self) -> &'a [u8] {
-        let s = self.data.get(self.pos..).unwrap_or_default();
-        self.pos = self.data.len();
-        s
-    }
 }
 
 fn append_lenenc_int(b: &mut Vec<u8>, n: u64) {
@@ -232,7 +237,7 @@ fn mysql_error(errno: u16, sql_state: Option<&[u8]>, message: &[u8]) -> Error {
     }
 }
 
-/// `handleErrorPacket` (rejectReadOnly is never set here).
+/// `handleErrorPacket` (without `rejectReadOnly`, see `Conn::error_packet`).
 fn handle_error_packet(data: &[u8]) -> Error {
     if data.first() != Some(&I_ERR) || data.len() < 4 {
         return malformed();
@@ -253,51 +258,87 @@ fn handle_error_packet(data: &[u8]) -> Error {
     mysql_error(errno, state, msg)
 }
 
-/// The connection's stream: TCP, or TLS over it.
+/// `Read + Write + Send` (the TLS stream).
+trait RwStream: Read + Write + Send {}
+impl<T: Read + Write + Send> RwStream for T {}
+
+/// The connection's stream: TCP, a unix socket, or TLS over either.
 enum Stream {
     Tcp(TcpStream),
-    Tls(Box<tls::Conn<tls::TcpConn>>),
-    /// Only while the TCP stream moves under TLS.
+    Unix(UnixStream),
+    Tls(Box<dyn RwStream>),
+    /// Only while the socket moves under TLS.
     Closed,
 }
 
-impl Read for Stream {
+impl Stream {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         match self {
             Stream::Tcp(s) => s.read(buf),
+            Stream::Unix(s) => s.read(buf),
             Stream::Tls(s) => s.read(buf),
             Stream::Closed => Err(std::io::Error::other("closed")),
         }
     }
+
+    fn write_all(&mut self, buf: &[u8]) -> std::io::Result<()> {
+        match self {
+            Stream::Tcp(s) => s.write_all(buf),
+            Stream::Unix(s) => s.write_all(buf),
+            Stream::Tls(s) => s.write_all(buf).and_then(|()| s.flush()),
+            Stream::Closed => Err(std::io::Error::other("closed")),
+        }
+    }
 }
 
-impl Write for Stream {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        match self {
-            Stream::Tcp(s) => s.write(buf),
-            Stream::Tls(s) => s.write(buf),
-            Stream::Closed => Err(std::io::Error::other("closed")),
-        }
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        match self {
-            Stream::Tcp(s) => s.flush(),
-            Stream::Tls(s) => s.flush(),
-            Stream::Closed => Err(std::io::Error::other("closed")),
-        }
-    }
+/// Why a read failed.
+enum ReadFail {
+    /// The peer closed the stream (Go: `io.ErrUnexpectedEOF` from `buffer.fill`).
+    Eof,
+    Io(std::io::Error),
+    Other(Error),
 }
+
+/// `ErrPktTooLarge`.
+const ERR_PKT_TOO_LARGE: &str =
+    "packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`";
+/// `ErrInvalidConn`.
+const ERR_INVALID_CONN: &str = "invalid connection";
+/// `ErrMalformPkt`.
+const ERR_MALFORM_PKT: &str = "malformed packet";
+
+const STATUS_NO_BACKSLASH_ESCAPES: u16 = 0x0200;
+const CLIENT_FOUND_ROWS: u32 = 1 << 1;
+const CLIENT_COMPRESS: u32 = 1 << 5;
+const CLIENT_MULTI_STATEMENTS: u32 = 1 << 16;
+/// `minCompressLength`.
+const MIN_COMPRESS_LENGTH: usize = 150;
+/// `maxPayloadLen`.
+const MAX_PAYLOAD_LEN: usize = MAX_PACKET_SIZE - 4;
 
 /// An open connection (go-sql-driver `mysqlConn`).
 pub struct Conn {
     stream: Stream,
-    /// `mc.cfg.TLS` (cleared when `tls=preferred` falls back to plain text).
+    cfg: Config,
+    /// `mc.cfg.TLS` (cleared when the server has no TLS and fallback is allowed).
     tls: Option<TlsSetup>,
+    /// (local, remote) of a plain TCP connection, for Go's `read tcp L->R` texts.
+    tcp_addrs: Option<(SocketAddr, SocketAddr)>,
     sequence: u8,
+    compress_sequence: u8,
+    compress: bool,
+    /// Decompressed bytes not read yet (`compIO.buff`).
+    comp_buf: Vec<u8>,
+    comp_pos: usize,
     capabilities: u32,
-    parse_time: bool,
-    passwd: String,
+    /// `mc.status` (server status flags of the last OK / EOF packet).
+    status: u16,
+    /// `mc.maxAllowedPacket`.
+    max_allowed_packet: usize,
     closed: bool,
+    /// go-sql-driver log lines not printed yet: printed when the operation ends with a
+    /// result Go also reaches, dropped when it declines (Go prints them itself then).
+    logs: Vec<String>,
 }
 
 impl std::fmt::Debug for Conn {
@@ -315,53 +356,274 @@ impl Drop for Conn {
             // `db.Close()`: COM_QUIT; errors are ignored like Go's deferred `_ = db.Close()`.
             let _ = self.write_command(COM_QUIT, &[]);
         }
+        self.flush_logs();
     }
 }
 
 impl Conn {
-    /// `connector.Connect`: dial (`net.Dialer{}.DialContext(ctx, "tcp", addr)`, through
-    /// gonet: Go's resolver and `net.OpError` texts), handshake, authenticate.
-    pub fn connect(cfg: &Config) -> Result<Conn> {
-        let tls = cfg.tls.setup(&cfg.addr)?;
-        let stream = gonet::dial_tcp(&cfg.addr, None).map_err(|e| match e {
-            gonet::Error::Go(t) => Error::Go(t),
-            gonet::Error::Unsupported(t) => Error::Unsupported(t),
-        })?;
-        let (host, _) = split_host_port(&cfg.addr)
-            .ok_or_else(|| Error::Unsupported(format!("address {:?}", cfg.addr)))?;
-        let _ = stream.set_nodelay(true);
-        let mut mc = Conn {
-            stream: Stream::Tcp(stream),
-            tls,
-            sequence: 0,
-            capabilities: 0,
-            parse_time: cfg.parse_time,
-            passwd: cfg.passwd.clone(),
-            closed: false,
-        };
-        let r = mc.handshake(cfg, &host);
-        if r.is_err() {
-            // `mc.cleanup()`: close without COM_QUIT.
-            mc.closed = true;
-        }
-        r.map(|()| mc)
+    /// `connector.Connect` with go-sql-driver's log lines left pending (in the connection,
+    /// or with the error).
+    fn connect_unsettled(cfg: &Config) -> std::result::Result<Conn, (Error, Vec<String>)> {
+        Self::dial(cfg)
+            .map_err(|e| (e, Vec::new()))
+            .and_then(Self::finish_connect)
     }
 
-    fn handshake(&mut self, cfg: &Config, server_host: &str) -> Result<()> {
-        let (auth_data, server_caps, mut plugin) = self.read_handshake_packet()?;
-        if server_caps & CLIENT_SSL == 0 && self.tls.is_some() {
-            if self.tls.as_ref().is_some_and(|t| t.fallback) {
-                self.tls = None;
-            } else {
-                return Err(Error::Go(
-                    "TLS requested but server does not support TLS".into(),
+    /// Dial and wrap the stream.
+    fn dial(cfg: &Config) -> Result<Conn> {
+        // Go sets a deadline of now + timeout before each read / write: one shorter than
+        // the code path to the syscall has already passed (Go fails at random).
+        for t in [cfg.read_timeout, cfg.write_timeout].into_iter().flatten() {
+            if t < std::time::Duration::from_millis(1) {
+                return Err(Error::Unsupported(format!(
+                    "I/O timeout {t:?} shorter than 1ms: Go's deadline races the syscall"
+                )));
+            }
+        }
+        let stream = match cfg.net.as_str() {
+            "tcp" | "tcp4" | "tcp6" => {
+                let s = gonet::Dialer {
+                    timeout: cfg.timeout,
+                    ..gonet::Dialer::default()
+                }
+                .dial(&cfg.net, &cfg.addr)
+                .map_err(|e| match e {
+                    gonet::Error::Go(t) => Error::Go(t),
+                    gonet::Error::Unsupported(t) => Error::Unsupported(t),
+                })?;
+                let _ = s.set_nodelay(true);
+                s.set_read_timeout(cfg.read_timeout).map_err(io_err)?;
+                s.set_write_timeout(cfg.write_timeout).map_err(io_err)?;
+                Stream::Tcp(s)
+            }
+            "unix" => {
+                let s = unixsock::dial(&cfg.addr)?;
+                s.set_read_timeout(cfg.read_timeout).map_err(io_err)?;
+                s.set_write_timeout(cfg.write_timeout).map_err(io_err)?;
+                Stream::Unix(s)
+            }
+            n if n.starts_with("ip")
+                || matches!(n, "udp" | "udp4" | "udp6" | "unixgram" | "unixpacket") =>
+            {
+                return Err(Error::Unsupported(format!("network {n}")));
+            }
+            n if n.contains(':') => {
+                return Err(Error::Unsupported(format!("network {n}")));
+            }
+            n => return Err(Error::Go(format!("dial {n}: unknown network {n}"))),
+        };
+        let tcp_addrs = match &stream {
+            Stream::Tcp(s) => match (s.local_addr(), s.peer_addr()) {
+                (Ok(l), Ok(r)) => Some((l, r)),
+                _ => None,
+            },
+            _ => None,
+        };
+        Ok(Conn {
+            stream,
+            cfg: cfg.clone(),
+            tls: cfg.tls_setup.clone(),
+            tcp_addrs,
+            sequence: 0,
+            compress_sequence: 0,
+            compress: false,
+            comp_buf: Vec::new(),
+            comp_pos: 0,
+            capabilities: 0,
+            status: 0,
+            max_allowed_packet: MAX_PACKET_SIZE,
+            closed: false,
+            logs: Vec::new(),
+        })
+    }
+
+    /// Handshake and session setup; on error the pending log lines go with it.
+    fn finish_connect(mut mc: Conn) -> std::result::Result<Conn, (Error, Vec<String>)> {
+        match mc.handshake() {
+            Ok(()) => Ok(mc),
+            Err(e) => {
+                let logs = std::mem::take(&mut mc.logs);
+                Err((e, logs))
+            }
+        }
+    }
+
+    /// `connector.Connect`: dial (`net.Dialer{}.DialContext(ctx, net, addr)`; TCP through
+    /// gonet: Go's resolver and `net.OpError` texts), handshake, authenticate, then the
+    /// session setup (`max_allowed_packet`, `SET NAMES`, system variables). go-sql-driver's
+    /// log lines are printed unless it declines.
+    pub fn connect(cfg: &Config) -> Result<Conn> {
+        match Self::connect_unsettled(cfg) {
+            Ok(mut mc) => {
+                mc.flush_logs();
+                Ok(mc)
+            }
+            Err((e, logs)) => {
+                if !matches!(e, Error::Unsupported(_)) {
+                    for l in logs {
+                        goslog::prelude::flush();
+                        eprintln!("{l}");
+                    }
+                }
+                Err(e)
+            }
+        }
+    }
+
+    /// Prints the pending log lines unless `r` declines.
+    fn settle<T>(&mut self, r: Result<T>) -> Result<T> {
+        if matches!(r, Err(Error::Unsupported(_))) {
+            self.logs.clear();
+            // Go reruns everything: nothing more may reach the server from this side.
+            self.closed = true;
+        } else {
+            self.flush_logs();
+        }
+        r
+    }
+
+    fn flush_logs(&mut self) {
+        for l in self.logs.drain(..) {
+            goslog::prelude::flush();
+            eprintln!("{l}");
+        }
+    }
+
+    /// `mc.log(...)` / `Logger.Print(...)`.
+    fn log(&mut self, msg: &str) -> Result<()> {
+        let l = golog::line(msg)?;
+        self.logs.push(l);
+        Ok(())
+    }
+
+    fn handshake(&mut self) -> Result<()> {
+        let r = self.handshake_auth();
+        if r.is_err() {
+            // `mc.cleanup()`: close without COM_QUIT.
+            self.closed = true;
+            return r;
+        }
+        // From here on errors `mc.Close()` (COM_QUIT).
+        if self.capabilities & CLIENT_COMPRESS != 0 {
+            self.compress = true;
+        }
+        if self.cfg.max_allowed_packet > 0 {
+            self.max_allowed_packet = usize::try_from(self.cfg.max_allowed_packet)
+                .map_err(|_| Error::Unsupported("maxAllowedPacket".into()))?;
+        } else {
+            let v = self.get_system_var("max_allowed_packet")?;
+            let n = crate::dsn::atoi(&v).map_err(|e| match e {
+                Error::Go(t) => Error::Go(format!(
+                    "invalid max_allowed_packet value ({}): {t}",
+                    crate::dsn::go_quote(&v)
+                )),
+                u => u,
+            })?;
+            self.max_allowed_packet = usize::try_from(n - 1)
+                .map_err(|_| Error::Unsupported(format!("max_allowed_packet {n}")))?;
+        }
+        if !self.cfg.charsets.is_empty() {
+            let charsets = self.cfg.charsets.clone();
+            let mut err = None;
+            for (i, cs) in charsets.iter().enumerate() {
+                let q = if self.cfg.collation.is_empty() {
+                    format!("SET NAMES {cs}")
+                } else {
+                    format!("SET NAMES {cs} COLLATE {}", self.cfg.collation)
+                };
+                match self.exec_inner(&q) {
+                    Ok(()) => {
+                        err = None;
+                        break;
+                    }
+                    Err(Error::Go(t)) if t.starts_with("Error ") || i + 1 == charsets.len() => {
+                        err = Some(Error::Go(t));
+                    }
+                    Err(Error::Go(t)) => {
+                        return Err(Error::Unsupported(format!(
+                            "SET NAMES failed without a server error ({t}), more charsets follow"
+                        )));
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+            if let Some(e) = err {
+                return Err(e);
+            }
+        }
+        self.handle_params()
+    }
+
+    /// `mc.handleParams`: one `SET k = v, ...` for the system variables. Go builds it in
+    /// random map order: with two or more variables an error (it names the first failing
+    /// one) or a pair whose order matters (character set and collation variables) declines.
+    fn handle_params(&mut self) -> Result<()> {
+        let params = self.cfg.params.clone();
+        if params.is_empty() {
+            return Ok(());
+        }
+        if params.len() > 1 {
+            let order_sensitive = params
+                .iter()
+                .filter(|(k, _)| {
+                    let k = k.to_ascii_lowercase();
+                    k.starts_with("character_set") || k.starts_with("collation") || k == "names"
+                })
+                .count();
+            if order_sensitive > 1 {
+                return Err(Error::Unsupported(
+                    "several charset/collation system variables: Go sets them in random order"
+                        .into(),
                 ));
             }
         }
+        let set = params
+            .iter()
+            .map(|(k, v)| format!("{k} = {v}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        match self.exec_inner(&format!("SET {set}")) {
+            Err(Error::Go(t)) if params.len() > 1 => Err(Error::Unsupported(format!(
+                "SET of several system variables failed ({t}); Go's order is random"
+            ))),
+            r => r,
+        }
+    }
+
+    /// `mc.getSystemVar(name)`.
+    fn get_system_var(&mut self, name: &str) -> Result<String> {
+        let rows = self.query_inner(&format!("SELECT @@{name}"))?;
+        let Some(row) = rows.rows.first() else {
+            return Err(rows
+                .err
+                .unwrap_or_else(|| Error::Unsupported("SELECT @@var returned no row".into())));
+        };
+        match row.first() {
+            Some(Value::Bytes(b)) => String::from_utf8(b.clone())
+                .map_err(|_| Error::Unsupported("system variable is not UTF-8".into())),
+            Some(Value::Int(n)) => Ok(n.to_string()),
+            Some(Value::Uint(n)) => Ok(n.to_string()),
+            _ => Err(Error::Unsupported("system variable value".into())),
+        }
+    }
+
+    /// From the handshake packet to the end of authentication.
+    fn handshake_auth(&mut self) -> Result<()> {
+        let (auth_data, server_caps, mut plugin) = self.read_handshake_packet()?;
         if plugin.is_empty() {
             plugin = DEFAULT_AUTH_PLUGIN.to_string();
         }
-        let auth_resp = self.auth(&auth_data, &plugin)?;
+        let auth_resp = match self.auth(&auth_data, &plugin) {
+            Ok(r) => r,
+            Err(Error::Go(t)) => {
+                self.log(&format!(
+                    "could not use requested auth plugin '{plugin}': {t}"
+                ))?;
+                plugin = DEFAULT_AUTH_PLUGIN.to_string();
+                self.auth(&auth_data, &plugin)?
+            }
+            Err(e) => return Err(e),
+        };
         // initCapabilities
         let mut client = CLIENT_MYSQL
             | CLIENT_LONG_FLAG
@@ -374,38 +636,60 @@ impl Conn {
             | CLIENT_MULTI_RESULTS
             | CLIENT_CONNECT_ATTRS
             | CLIENT_DEPRECATE_EOF;
+        if self.cfg.client_found_rows {
+            client |= CLIENT_FOUND_ROWS;
+        }
+        if self.cfg.compress {
+            client |= CLIENT_COMPRESS;
+        }
         if self.tls.is_some() {
             client |= CLIENT_SSL;
         }
-        if !cfg.db_name.is_empty() {
+        if self.cfg.multi_statements {
+            client |= CLIENT_MULTI_STATEMENTS;
+        }
+        if !self.cfg.db_name.is_empty() {
             client |= CLIENT_CONNECT_WITH_DB;
         }
         self.capabilities = client & server_caps;
-        self.write_handshake_response(cfg, server_host, &auth_resp, &plugin)?;
+        self.write_handshake_response(&auth_resp, &plugin)?;
         self.handle_auth_result(auth_data, &plugin)
     }
 
-    /// `readHandshakePacket`: (20-byte scramble, server capabilities, plugin).
+    /// `readHandshakePacket`: (scramble, server capabilities, plugin).
     fn read_handshake_packet(&mut self) -> Result<(Vec<u8>, u32, String)> {
         let data = self.read_packet()?;
         if data.first() == Some(&I_ERR) {
-            return Err(handle_error_packet(&data));
+            return Err(self.error_packet(&data));
         }
         let mut b = Buf::new(&data);
         let proto = b.u8()?;
         if proto < 10 {
-            return Err(Error::Unsupported(format!("protocol version {proto}")));
+            return Err(Error::Go(format!(
+                "unsupported protocol version {proto}. Version 10 or higher is required"
+            )));
         }
-        let rest = &data[1..];
-        let nul = rest.iter().position(|&c| c == 0).ok_or_else(malformed)?;
+        let nul = data[1..]
+            .iter()
+            .position(|&c| c == 0)
+            .ok_or_else(malformed)?;
         b.pos = 1 + nul + 1 + 4;
         let mut auth_data = b.take(8)?.to_vec();
         b.pos += 1;
         let mut caps = u32::from(b.u16()?);
         if caps & CLIENT_PROTOCOL_41 == 0 {
-            return Err(Error::Unsupported(
-                "server does not speak protocol 4.1".into(),
+            return Err(Error::Go(
+                "MySQL server does not support required protocol 41+".into(),
             ));
+        }
+        if caps & CLIENT_SSL == 0 && self.tls.is_some() {
+            if self.tls.as_ref().is_some_and(|t| t.fallback) {
+                self.tls = None;
+            } else {
+                return Err(Error::Go(
+                    "TLS requested but server does not support TLS".into(),
+                ));
+            }
         }
         let mut plugin = String::new();
         if data.len() > b.pos {
@@ -414,90 +698,137 @@ impl Conn {
             b.pos += 7 + 4;
             auth_data.extend_from_slice(b.take(12)?);
             b.pos += 1;
-            let tail = b.rest();
+            let tail = data.get(b.pos..).ok_or_else(malformed)?;
             let end = tail.iter().position(|&c| c == 0).unwrap_or(tail.len());
-            plugin = String::from_utf8_lossy(&tail[..end]).into_owned();
+            plugin = String::from_utf8(tail[..end].to_vec())
+                .map_err(|_| Error::Unsupported("auth plugin name is not UTF-8".into()))?;
         }
         Ok((auth_data, caps, plugin))
     }
 
-    /// `mc.auth`: the auth response for a plugin. Plugins other than the two the test
-    /// servers use are `Unsupported` (go-sql-driver logs and retries with the default
-    /// plugin, or fails with texts this crate does not reproduce).
-    fn auth(&self, auth_data: &[u8], plugin: &str) -> Result<Vec<u8>> {
+    /// `mc.auth`: the auth response for a plugin.
+    fn auth(&mut self, auth_data: &[u8], plugin: &str) -> Result<Vec<u8>> {
+        let passwd = self.cfg.passwd.clone();
         match plugin {
-            "caching_sha2_password" => Ok(auth::scramble_sha256_password(auth_data, &self.passwd)),
+            "caching_sha2_password" => Ok(auth::scramble_sha256_password(auth_data, &passwd)),
+            "mysql_old_password" => {
+                if !self.cfg.allow_old_passwords {
+                    return Err(Error::Go("this user requires old password authentication. If you still want to use it, please add 'allowOldPasswords=1' to your DSN. See also https://github.com/go-sql-driver/mysql/wiki/old_passwords".into()));
+                }
+                if passwd.is_empty() {
+                    return Ok(Vec::new());
+                }
+                let s = auth_data
+                    .get(..8)
+                    .ok_or_else(|| Error::Unsupported("short scramble (Go panics)".into()))?;
+                let mut r = auth::scramble_old_password(s, &passwd);
+                r.push(0);
+                Ok(r)
+            }
+            "mysql_clear_password" => {
+                if !self.cfg.allow_cleartext_passwords {
+                    return Err(Error::Go("this user requires clear text authentication. If you still want to use it, please add 'allowCleartextPasswords=1' to your DSN".into()));
+                }
+                let mut p = passwd.into_bytes();
+                p.push(0);
+                Ok(p)
+            }
+            "mysql_native_password" => {
+                if !self.cfg.allow_native_passwords {
+                    return Err(Error::Go(
+                        "this user requires mysql native password authentication".into(),
+                    ));
+                }
+                let s = auth_data
+                    .get(..20)
+                    .ok_or_else(|| Error::Unsupported("short scramble (Go panics)".into()))?;
+                Ok(auth::scramble_password(s, &passwd))
+            }
             "sha256_password" => {
-                if self.passwd.is_empty() {
+                if passwd.is_empty() {
                     return Ok(vec![0]);
                 }
                 if self.tls.is_some() {
                     // cleartext over TLS
-                    let mut p = self.passwd.as_bytes().to_vec();
+                    let mut p = passwd.into_bytes();
                     p.push(0);
                     return Ok(p);
                 }
-                // No configured server key: request the public key.
+                // No registered server key (tbls never registers one): request it.
                 Ok(vec![1])
             }
-            "mysql_native_password" => {
-                let s = auth_data.get(..20).ok_or_else(malformed)?;
-                Ok(auth::scramble_password(s, &self.passwd))
+            "client_ed25519" => {
+                if auth_data.len() != 32 {
+                    return Err(Error::Go(ERR_MALFORM_PKT.into()));
+                }
+                Ok(auth::auth_ed25519(auth_data, &passwd))
             }
-            other => Err(Error::Unsupported(format!(
-                "MySQL auth plugin {other:?} is not ported"
-            ))),
+            other => {
+                self.log(&format!("auth.go:341 unknown auth plugin:{other}"))?;
+                Err(Error::Go(
+                    "this authentication plugin is not supported".into(),
+                ))
+            }
         }
     }
 
     /// `writeHandshakeResponsePacket`: with TLS, the first 32 bytes go first as the SSL
     /// request packet, then the handshake, then the whole packet over TLS.
-    fn write_handshake_response(
-        &mut self,
-        cfg: &Config,
-        server_host: &str,
-        auth_resp: &[u8],
-        plugin: &str,
-    ) -> Result<()> {
+    fn write_handshake_response(&mut self, auth_resp: &[u8], plugin: &str) -> Result<()> {
         let mut data = Vec::with_capacity(128);
         data.extend_from_slice(&self.capabilities.to_le_bytes());
         data.extend_from_slice(&0u32.to_le_bytes());
-        data.push(DEFAULT_COLLATION_ID);
+        data.push(crate::dsn::handshake_collation(&self.cfg)?);
         // filler (23 bytes; for MariaDB 19 bytes + extended capabilities, none requested)
         data.extend_from_slice(&[0u8; 23]);
         if self.tls.is_some() {
             self.write_packet(&data)?;
             self.start_tls()?;
         }
-        data.extend_from_slice(cfg.user.as_bytes());
+        data.extend_from_slice(self.cfg.user.as_bytes());
         data.push(0);
         append_lenenc_int(&mut data, auth_resp.len() as u64);
         data.extend_from_slice(auth_resp);
         if self.capabilities & CLIENT_CONNECT_WITH_DB != 0 {
-            data.extend_from_slice(cfg.db_name.as_bytes());
+            data.extend_from_slice(self.cfg.db_name.as_bytes());
             data.push(0);
         }
         data.extend_from_slice(plugin.as_bytes());
         data.push(0);
         if self.capabilities & CLIENT_CONNECT_ATTRS != 0 {
-            let mut attrs = Vec::new();
-            for (k, v) in [
-                ("_client_name", "tbls-drivers-mysql-rs"),
-                ("_os", std::env::consts::OS),
-                ("_platform", std::env::consts::ARCH),
-                ("_pid", &std::process::id().to_string()),
-                ("_server_host", server_host),
-            ] {
-                if k == "_server_host" && v.is_empty() {
-                    continue;
-                }
-                append_lenenc_str(&mut attrs, k.as_bytes());
-                append_lenenc_str(&mut attrs, v.as_bytes());
-            }
+            let attrs = self.connection_attributes();
             append_lenenc_int(&mut data, attrs.len() as u64);
             data.extend_from_slice(&attrs);
         }
         self.write_packet(&data)
+    }
+
+    /// `encodeConnectionAttributes`.
+    fn connection_attributes(&self) -> Vec<u8> {
+        let mut attrs = Vec::new();
+        let pid = std::process::id().to_string();
+        for (k, v) in [
+            ("_client_name", "tbls-drivers-mysql-rs"),
+            ("_os", std::env::consts::OS),
+            ("_platform", std::env::consts::ARCH),
+            ("_pid", pid.as_str()),
+        ] {
+            append_lenenc_str(&mut attrs, k.as_bytes());
+            append_lenenc_str(&mut attrs, v.as_bytes());
+        }
+        if let Some((host, _)) = split_host_port(&self.cfg.addr)
+            && !host.is_empty()
+        {
+            append_lenenc_str(&mut attrs, b"_server_host");
+            append_lenenc_str(&mut attrs, host.as_bytes());
+        }
+        for a in self.cfg.connection_attributes.split(',') {
+            if let Some((k, v)) = a.split_once(':') {
+                append_lenenc_str(&mut attrs, k.as_bytes());
+                append_lenenc_str(&mut attrs, v.as_bytes());
+            }
+        }
+        attrs
     }
 
     /// `tls.Client(mc.netConn, mc.cfg.TLS).Handshake()` (and `VerifyConnection`).
@@ -505,14 +836,24 @@ impl Conn {
         let Some(setup) = self.tls.clone() else {
             return Ok(());
         };
-        let Stream::Tcp(tcp) = std::mem::replace(&mut self.stream, Stream::Closed) else {
-            return Err(Error::Unsupported("TLS over a non-TCP stream".into()));
+        let (stream, peer) = match std::mem::replace(&mut self.stream, Stream::Closed) {
+            Stream::Tcp(tcp) => {
+                let conn = tls::client(tls::TcpConn::new(tcp), &setup.cfg).map_err(from_http)?;
+                let peer = conn.peer_certificates();
+                (Stream::Tls(Box::new(conn)), peer)
+            }
+            Stream::Unix(u) => {
+                let conn = tls::client(UnixSock(u), &setup.cfg).map_err(from_http)?;
+                let peer = conn.peer_certificates();
+                (Stream::Tls(Box::new(conn)), peer)
+            }
+            _ => return Err(Error::Unsupported("TLS over TLS".into())),
         };
-        let conn = tls::client(tls::TcpConn::new(tcp), &setup.cfg).map_err(from_http)?;
         if let Some(pool) = &setup.verify_ca {
-            verify_server_certificate(pool, &conn.peer_certificates())?;
+            verify_server_certificate(pool, &peer)?;
         }
-        self.stream = Stream::Tls(Box::new(conn));
+        self.stream = stream;
+        self.tcp_addrs = None;
         Ok(())
     }
 
@@ -520,33 +861,73 @@ impl Conn {
     fn read_auth_result(&mut self) -> Result<(Option<Vec<u8>>, String)> {
         let data = self.read_packet()?;
         match data.first() {
-            Some(&I_OK) => Ok((None, String::new())),
+            Some(&I_OK) => {
+                self.handle_ok_packet(&data)?;
+                Ok((None, String::new()))
+            }
             Some(&I_AUTH_MORE_DATA) => Ok((Some(data[1..].to_vec()), String::new())),
             Some(&I_EOF) => {
                 if data.len() == 1 {
-                    return Err(Error::Unsupported(
-                        "old password authentication requested".into(),
-                    ));
+                    return Ok((None, "mysql_old_password".to_string()));
                 }
-                let end = data.iter().position(|&c| c == 0).ok_or_else(malformed)?;
-                let plugin = String::from_utf8_lossy(&data[1..end]).into_owned();
+                let Some(end) = data.iter().position(|&c| c == 0) else {
+                    return Err(Error::Go(ERR_MALFORM_PKT.into()));
+                };
+                let plugin = String::from_utf8(data[1..end].to_vec())
+                    .map_err(|_| Error::Unsupported("auth plugin name is not UTF-8".into()))?;
                 let mut auth_data = data[end + 1..].to_vec();
                 if auth_data.last() == Some(&0) {
                     auth_data.pop();
                 }
                 Ok((Some(auth_data), plugin))
             }
-            _ => Err(handle_error_packet(&data)),
+            _ => Err(self.error_packet(&data)),
         }
+    }
+
+    /// `handleOkPacket`: the server status.
+    fn handle_ok_packet(&mut self, data: &[u8]) -> Result<()> {
+        let mut b = Buf::new(data);
+        b.pos = 1;
+        b.lenenc_int()?;
+        b.lenenc_int()?;
+        self.status = b.u16()?;
+        Ok(())
     }
 
     /// `readResultOK`.
     fn read_result_ok(&mut self) -> Result<()> {
         let data = self.read_packet()?;
         if data.first() == Some(&I_OK) {
-            return Ok(());
+            return self.handle_ok_packet(&data);
         }
-        Err(handle_error_packet(&data))
+        Err(self.error_packet(&data))
+    }
+
+    /// `handleErrorPacket`, with `rejectReadOnly`.
+    fn error_packet(&mut self, data: &[u8]) -> Error {
+        if data.first() == Some(&I_ERR) && data.len() >= 3 && self.cfg.reject_read_only {
+            let errno = u16::from_le_bytes([data[1], data[2]]);
+            if matches!(errno, 1792 | 1290 | 1836) {
+                // driver.ErrBadConn: database/sql retries on new connections.
+                return Error::Unsupported(format!("rejectReadOnly error {errno}"));
+            }
+        }
+        handle_error_packet(data)
+    }
+
+    /// The public key a `caching_sha2_password` / `sha256_password` server sent:
+    /// `pem.Decode` + `x509.ParsePKIXPublicKey`.
+    fn pem_public_key(data: &[u8], no_pem: &str, whole: bool) -> Result<rsa::RsaPublicKey> {
+        let (block, rest) = gohttp::pem::decode(data);
+        let Some(block) = block else {
+            let shown = if whole { data } else { rest };
+            return Err(match std::str::from_utf8(shown) {
+                Ok(d) => Error::Go(format!("{no_pem}{d}")),
+                Err(_) => Error::Unsupported("server public key data is not UTF-8".into()),
+            });
+        };
+        auth::parse_pkix_rsa(&block.bytes)
     }
 
     /// `handleAuthResult`.
@@ -568,54 +949,145 @@ impl Conn {
             self.write_packet(&auth_resp)?;
             let (d, p) = self.read_auth_result()?;
             if !p.is_empty() {
-                return Err(malformed());
+                return Err(Error::Go(ERR_MALFORM_PKT.into()));
             }
             auth_data = d;
         }
-        if plugin == "sha256_password" {
-            let auth_data = auth_data.unwrap_or_default();
-            if auth_data.is_empty() {
-                return Ok(());
-            }
-            if !auth_data.windows(10).any(|w| w == b"-----BEGIN") {
-                return Err(match std::str::from_utf8(&auth_data) {
-                    Ok(d) => Error::Go(format!("no Pem data found, data: {d}")),
-                    Err(_) => Error::Unsupported("sha256_password: no PEM data".into()),
-                });
-            }
-            let pub_key = auth::parse_public_key(&auth_data)?;
-            let enc = auth::encrypt_password(&self.passwd, &old_auth_data, &pub_key)?;
-            self.write_packet(&enc)?;
-            return self.read_result_ok();
-        }
-        if plugin != "caching_sha2_password" {
-            return Ok(());
-        }
         let auth_data = auth_data.unwrap_or_default();
-        match auth_data.as_slice() {
-            [] => Ok(()),
-            [CACHING_SHA2_FAST_AUTH_SUCCESS] => self.read_result_ok(),
-            [CACHING_SHA2_PERFORM_FULL_AUTHENTICATION] if self.tls.is_some() => {
-                // cleartext over TLS
-                let mut p = self.passwd.as_bytes().to_vec();
-                p.push(0);
-                self.write_packet(&p)?;
-                self.read_result_ok()
-            }
-            [CACHING_SHA2_PERFORM_FULL_AUTHENTICATION] => {
-                // Plain TCP without a configured server key: request the public key.
-                self.write_packet(&[CACHING_SHA2_REQUEST_PUBLIC_KEY])?;
-                let data = self.read_packet()?;
-                if data.first() != Some(&I_AUTH_MORE_DATA) {
-                    return Err(Error::Go("unexpected resp from server for caching_sha2_password, perform full authentication".into()));
+        match plugin.as_str() {
+            "caching_sha2_password" => match auth_data.as_slice() {
+                [] => Ok(()),
+                [CACHING_SHA2_FAST_AUTH_SUCCESS] => self.read_result_ok(),
+                [CACHING_SHA2_PERFORM_FULL_AUTHENTICATION] => {
+                    if self.tls.is_some() || self.cfg.net == "unix" {
+                        // cleartext auth packet
+                        let mut p = self.cfg.passwd.as_bytes().to_vec();
+                        p.push(0);
+                        self.write_packet(&p)?;
+                    } else {
+                        // No registered server key: request the public key.
+                        self.write_packet(&[CACHING_SHA2_REQUEST_PUBLIC_KEY])?;
+                        let data = self.read_packet()?;
+                        if data.first() != Some(&I_AUTH_MORE_DATA) {
+                            return Err(Error::Go("unexpected resp from server for caching_sha2_password, perform full authentication".into()));
+                        }
+                        let pub_key =
+                            Self::pem_public_key(&data[1..], "no pem data found, data: ", false)?;
+                        let enc =
+                            auth::encrypt_password(&self.cfg.passwd, &old_auth_data, &pub_key)?;
+                        self.write_packet(&enc)?;
+                    }
+                    self.read_result_ok()
                 }
-                let pub_key = auth::parse_public_key(&data[1..])?;
-                let enc = auth::encrypt_password(&self.passwd, &old_auth_data, &pub_key)?;
+                _ => Err(Error::Go(ERR_MALFORM_PKT.into())),
+            },
+            "sha256_password" => {
+                if auth_data.is_empty() {
+                    return Ok(());
+                }
+                let pub_key = Self::pem_public_key(&auth_data, "no Pem data found, data: ", true)?;
+                let enc = auth::encrypt_password(&self.cfg.passwd, &old_auth_data, &pub_key)?;
                 self.write_packet(&enc)?;
                 self.read_result_ok()
             }
-            _ => Err(malformed()),
+            _ => Ok(()),
         }
+    }
+
+    /// The error for a failed read (`readPacket`: `mc.log(err)` at `packets.go:<line>`,
+    /// `ErrInvalidConn`), where Go's text is reproduced; `Unsupported` otherwise.
+    fn read_error(&mut self, f: ReadFail, line: u32) -> Error {
+        self.closed = true;
+        let text = match f {
+            ReadFail::Other(e) => return e,
+            ReadFail::Eof => "unexpected EOF".to_string(),
+            ReadFail::Io(e) => {
+                if matches!(self.stream, Stream::Tls(_)) {
+                    // gohttp's Go text of the TLS read error.
+                    match gohttp::tls::go_error_of(&e) {
+                        gohttp::Error::Go(t) => t,
+                        u => return from_http(u),
+                    }
+                } else {
+                    match (e.raw_os_error(), self.tcp_addrs) {
+                        // EAGAIN: a read timeout (Go's deadline races ours): decline.
+                        (Some(n), Some((l, r))) if n != 11 && n != 4 => format!(
+                            "read tcp {}->{}: read: {}",
+                            gonet::ip::sockaddr_string(&l),
+                            gonet::ip::sockaddr_string(&r),
+                            gonet::errno::errno_text(n)
+                        ),
+                        _ => {
+                            return Error::Unsupported(format!("MySQL connection I/O error: {e}"));
+                        }
+                    }
+                }
+            }
+        };
+        match self.log(&format!("packets.go:{line} {text}")) {
+            Ok(()) => Error::Go(ERR_INVALID_CONN.into()),
+            Err(e) => e,
+        }
+    }
+
+    /// Read exactly `buf.len()` bytes from the stream.
+    fn raw_read_exact(&mut self, buf: &mut [u8]) -> std::result::Result<(), ReadFail> {
+        let mut n = 0;
+        while n < buf.len() {
+            match self.stream.read(&mut buf[n..]) {
+                Ok(0) => return Err(ReadFail::Eof),
+                Ok(k) => n += k,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(ReadFail::Io(e)),
+            }
+        }
+        Ok(())
+    }
+
+    /// `mc.readNext(n)` / `compIO.readNext(n)`.
+    fn read_next(&mut self, n: usize) -> std::result::Result<Vec<u8>, ReadFail> {
+        if !self.compress {
+            let mut b = vec![0u8; n];
+            self.raw_read_exact(&mut b)?;
+            return Ok(b);
+        }
+        while self.comp_buf.len() - self.comp_pos < n {
+            self.read_compressed_packet()?;
+        }
+        let out = self.comp_buf[self.comp_pos..self.comp_pos + n].to_vec();
+        self.comp_pos += n;
+        if self.comp_pos == self.comp_buf.len() {
+            self.comp_buf.clear();
+            self.comp_pos = 0;
+        }
+        Ok(out)
+    }
+
+    /// `compIO.readCompressedPacket`.
+    fn read_compressed_packet(&mut self) -> std::result::Result<(), ReadFail> {
+        let mut header = [0u8; 7];
+        self.raw_read_exact(&mut header)?;
+        let compr_len =
+            usize::from(header[0]) | usize::from(header[1]) << 8 | usize::from(header[2]) << 16;
+        self.compress_sequence = header[3].wrapping_add(1);
+        let uncompr_len =
+            usize::from(header[4]) | usize::from(header[5]) << 8 | usize::from(header[6]) << 16;
+        let mut data = vec![0u8; compr_len];
+        self.raw_read_exact(&mut data)?;
+        if uncompr_len == 0 {
+            self.comp_buf.extend_from_slice(&data);
+            return Ok(());
+        }
+        let out = miniz_oxide::inflate::decompress_to_vec_zlib(&data).map_err(|e| {
+            ReadFail::Other(Error::Unsupported(format!("zlib decompression: {e:?}")))
+        })?;
+        if out.len() != uncompr_len {
+            return Err(ReadFail::Other(Error::Unsupported(
+                "invalid compressed packet length".into(),
+            )));
+        }
+        self.comp_buf.extend_from_slice(&out);
+        Ok(())
     }
 
     /// `readPacket`.
@@ -623,23 +1095,30 @@ impl Conn {
         let mut out: Vec<u8> = Vec::new();
         let mut first = true;
         loop {
-            let mut header = [0u8; 4];
-            self.stream.read_exact(&mut header).map_err(io_err)?;
+            let header = match self.read_next(4) {
+                Ok(h) => h,
+                Err(f) => return Err(self.read_error(f, 58)),
+            };
             let len =
                 usize::from(header[0]) | usize::from(header[1]) << 8 | usize::from(header[2]) << 16;
             if header[3] != self.sequence {
+                // Go logs a warning and fails later (or, compressed, goes on).
                 return Err(Error::Unsupported("MySQL packet out of sequence".into()));
             }
             self.sequence = self.sequence.wrapping_add(1);
             if len == 0 {
                 if first {
-                    return Err(Error::Unsupported("empty MySQL packet".into()));
+                    self.closed = true;
+                    self.log(&format!("packets.go:86 {ERR_MALFORM_PKT}"))?;
+                    return Err(Error::Go(ERR_INVALID_CONN.into()));
                 }
                 return Ok(out);
             }
-            let start = out.len();
-            out.resize(start + len, 0);
-            self.stream.read_exact(&mut out[start..]).map_err(io_err)?;
+            let body = match self.read_next(len) {
+                Ok(b) => b,
+                Err(f) => return Err(self.read_error(f, 100)),
+            };
+            out.extend_from_slice(&body);
             if len < MAX_PACKET_SIZE {
                 return Ok(out);
             }
@@ -647,15 +1126,52 @@ impl Conn {
         }
     }
 
+    /// Write one packet (header included) to the stream, compressed when compression is on
+    /// (`compIO.writePackets`).
+    fn write_raw(&mut self, pkt: &[u8]) -> Result<()> {
+        if !self.compress {
+            return self.stream.write_all(pkt).map_err(io_err);
+        }
+        let mut rest = pkt;
+        while !rest.is_empty() {
+            let n = rest.len().min(MAX_PAYLOAD_LEN);
+            let payload = &rest[..n];
+            let mut body: Vec<u8> = Vec::new();
+            let mut uncompr_len = 0usize;
+            if n >= MIN_COMPRESS_LENGTH {
+                let z = miniz_oxide::deflate::compress_to_vec_zlib(payload, 2);
+                if 7 + z.len() < n {
+                    body = z;
+                    uncompr_len = n;
+                }
+            }
+            if uncompr_len == 0 {
+                body = payload.to_vec();
+            }
+            let mut out = Vec::with_capacity(7 + body.len());
+            out.extend_from_slice(&(body.len() as u32).to_le_bytes()[..3]);
+            out.push(self.compress_sequence);
+            out.extend_from_slice(&(uncompr_len as u32).to_le_bytes()[..3]);
+            out.extend_from_slice(&body);
+            self.compress_sequence = self.compress_sequence.wrapping_add(1);
+            self.stream.write_all(&out).map_err(io_err)?;
+            rest = &rest[n..];
+        }
+        Ok(())
+    }
+
     /// `writePacket`.
     fn write_packet(&mut self, mut data: &[u8]) -> Result<()> {
+        if data.len() > self.max_allowed_packet {
+            return Err(Error::Go(ERR_PKT_TOO_LARGE.into()));
+        }
         loop {
             let size = data.len().min(MAX_PACKET_SIZE);
             let mut pkt = Vec::with_capacity(size + 4);
             pkt.extend_from_slice(&(size as u32).to_le_bytes()[..3]);
             pkt.push(self.sequence);
             pkt.extend_from_slice(&data[..size]);
-            self.stream.write_all(&pkt).map_err(io_err)?;
+            self.write_raw(&pkt)?;
             self.sequence = self.sequence.wrapping_add(1);
             if size != MAX_PACKET_SIZE {
                 return Ok(());
@@ -664,18 +1180,28 @@ impl Conn {
         }
     }
 
+    /// `writeCommandPacket*`: reset the sequences, write, `syncSequence`.
     fn write_command(&mut self, command: u8, arg: &[u8]) -> Result<()> {
         self.sequence = 0;
+        self.compress_sequence = 0;
         let mut data = Vec::with_capacity(1 + arg.len());
         data.push(command);
         data.extend_from_slice(arg);
-        self.write_packet(&data)
+        let r = self.write_packet(&data);
+        if self.compress {
+            self.sequence = self.compress_sequence;
+            self.comp_buf.clear();
+            self.comp_pos = 0;
+        }
+        r
     }
 
     /// `mysqlConn.Ping`.
     pub fn ping(&mut self) -> Result<()> {
-        self.write_command(COM_PING, &[])?;
-        self.read_result_ok()
+        let r = self
+            .write_command(COM_PING, &[])
+            .and_then(|()| self.read_result_ok());
+        self.settle(r)
     }
 
     /// `readResultSetHeaderPacket`: the column count (0 for an OK packet).
@@ -683,16 +1209,13 @@ impl Conn {
         let data = self.read_packet()?;
         match data.first() {
             Some(&I_OK) => {
-                let mut b = Buf::new(&data[1..]);
-                b.lenenc_int()?;
-                b.lenenc_int()?;
-                let status = b.u16()?;
-                if status & STATUS_MORE_RESULTS_EXISTS != 0 {
+                self.handle_ok_packet(&data)?;
+                if self.status & STATUS_MORE_RESULTS_EXISTS != 0 {
                     return Err(Error::Unsupported("multiple result sets".into()));
                 }
                 Ok(0)
             }
-            Some(&I_ERR) => Err(handle_error_packet(&data)),
+            Some(&I_ERR) => Err(self.error_packet(&data)),
             Some(&I_LOCAL_IN_FILE) => Err(Error::Unsupported("LOCAL INFILE request".into())),
             _ => {
                 let (n, _) = Buf::new(&data).lenenc_int()?;
@@ -701,7 +1224,7 @@ impl Conn {
         }
     }
 
-    /// `readColumns` (with `skipEof`).
+    /// `readColumns` (with `skipEof`) and `rows.Columns()` names (`columnsWithAlias`).
     fn read_columns(&mut self, count: usize) -> Result<Vec<Field>> {
         let mut columns = Vec::with_capacity(count);
         for _ in 0..count {
@@ -709,11 +1232,16 @@ impl Conn {
             let mut b = Buf::new(&data);
             b.lenenc_str()?; // catalog
             b.lenenc_str()?; // database
-            b.lenenc_str()?; // table
+            let table = b.lenenc_str()?.unwrap_or_default();
             b.lenenc_str()?; // original table
             let name = b.lenenc_str()?.unwrap_or_default();
-            let name = String::from_utf8(name.to_vec())
+            let mut name = String::from_utf8(name.to_vec())
                 .map_err(|_| Error::Unsupported("column name is not valid UTF-8".into()))?;
+            if self.cfg.columns_with_alias && !table.is_empty() {
+                let table = std::str::from_utf8(table)
+                    .map_err(|_| Error::Unsupported("table name is not valid UTF-8".into()))?;
+                name = format!("{table}.{name}");
+            }
             b.lenenc_str()?; // original name
             b.take(1)?; // filler
             b.take(2)?; // charset
@@ -759,19 +1287,22 @@ impl Conn {
             let data = self.read_packet()?;
             let first = data.first().copied().ok_or_else(malformed)?;
             let is_end = if binary {
-                first != I_OK && first == I_EOF
+                first == I_EOF
             } else {
                 first == I_EOF && data.len() <= MAX_PACKET_SIZE
             };
             if is_end {
-                let status = self.end_status(&data)?;
-                if status & STATUS_MORE_RESULTS_EXISTS != 0 {
+                self.status = self.end_status(&data)?;
+                if self.status & STATUS_MORE_RESULTS_EXISTS != 0 {
                     return Err(Error::Unsupported("multiple result sets".into()));
                 }
                 break;
             }
             if first == I_ERR {
-                err = Some(handle_error_packet(&data));
+                err = Some(self.error_packet(&data));
+                if let Some(Error::Unsupported(r)) = err {
+                    return Err(Error::Unsupported(r));
+                }
                 break;
             }
             if binary && first != I_OK {
@@ -809,7 +1340,7 @@ impl Conn {
             out.push(match f.field_type {
                 FIELD_TYPE_TIMESTAMP | FIELD_TYPE_DATE_TIME | FIELD_TYPE_DATE
                 | FIELD_TYPE_NEW_DATE => {
-                    if self.parse_time {
+                    if self.cfg.parse_time {
                         Value::Other("time.Time".into())
                     } else {
                         Value::Bytes(buf.to_vec())
@@ -922,6 +1453,11 @@ impl Conn {
 
     /// `db.Query(query)` without arguments: `COM_QUERY` and a text result set.
     pub(crate) fn query(&mut self, query: &str) -> Result<Rows> {
+        let r = self.query_inner(query);
+        self.settle(r)
+    }
+
+    fn query_inner(&mut self, query: &str) -> Result<Rows> {
         self.write_command(COM_QUERY, query.as_bytes())?;
         let n = self.read_result_set_header()?;
         if n == 0 {
@@ -937,21 +1473,44 @@ impl Conn {
 
     /// `db.Exec(query)` without arguments, results discarded.
     pub fn exec(&mut self, query: &str) -> Result<()> {
-        let rows = self.query(query)?;
+        let r = self.exec_inner(query);
+        self.settle(r)
+    }
+
+    /// `mc.exec(query)`.
+    fn exec_inner(&mut self, query: &str) -> Result<()> {
+        let rows = self.query_inner(query)?;
         match rows.err {
             Some(e) => Err(e),
             None => Ok(()),
         }
     }
 
-    /// `db.Query(query, args...)` with string arguments: `database/sql` prepares the
-    /// statement (go-sql-driver returns `driver.ErrSkip` for queries with arguments unless
-    /// `interpolateParams`), executes it (binary result set) and closes it.
+    /// `db.Query(query, args...)` with string arguments: with `interpolateParams` the
+    /// arguments are interpolated into a `COM_QUERY` (`mc.interpolateParams`); otherwise (or
+    /// when interpolation returns `driver.ErrSkip`) `database/sql` prepares the statement,
+    /// executes it (binary result set) and closes it.
     pub(crate) fn query_args(&mut self, query: &str, args: &[&str]) -> Result<Rows> {
+        if args.is_empty() {
+            return self.query(query);
+        }
+        if self.cfg.interpolate_params
+            && let Some(q) = self.interpolate_params(query, args)
+        {
+            return self.query(&q);
+        }
+        let r = self.prepared_query(query, args);
+        self.settle(r)
+    }
+
+    fn prepared_query(&mut self, query: &str, args: &[&str]) -> Result<Rows> {
+        if 1 + query.len() > self.max_allowed_packet {
+            return self.prepare_too_large();
+        }
         self.write_command(COM_STMT_PREPARE, query.as_bytes())?;
         let data = self.read_packet()?;
         if data.first() != Some(&I_OK) {
-            return Err(handle_error_packet(&data));
+            return Err(self.error_packet(&data));
         }
         let mut b = Buf::new(&data);
         b.pos = 1;
@@ -971,13 +1530,38 @@ impl Conn {
             self.skip_eof()?;
         }
         let result = self.execute(stmt_id, param_count, args);
+        if matches!(result, Err(Error::Unsupported(_))) {
+            return result;
+        }
         // Closing the statement (`COM_STMT_CLOSE` has no response).
-        let mut id = Vec::new();
-        id.extend_from_slice(&stmt_id.to_le_bytes());
-        let closed = self.write_command(COM_STMT_CLOSE, &id);
+        let closed = self.write_command(COM_STMT_CLOSE, &stmt_id.to_le_bytes());
         let rows = result?;
         closed?;
         Ok(rows)
+    }
+
+    /// `mc.Prepare` of a statement larger than `maxAllowedPacket`: it logs the error and
+    /// returns `driver.ErrBadConn`; `database/sql` closes the connection and tries twice more
+    /// on new connections (`maxBadConnRetries`, then `alwaysNewConn`), which fail the same way.
+    fn prepare_too_large(&mut self) -> Result<Rows> {
+        let line = format!("connection.go:215 {ERR_PKT_TOO_LARGE}");
+        self.log(&line)?;
+        // The connection is closed (COM_QUIT) by database/sql.
+        let _ = self.write_command(COM_QUIT, &[]);
+        self.closed = true;
+        for _ in 0..2 {
+            match Conn::connect_unsettled(&self.cfg) {
+                Ok(mut c) => {
+                    self.logs.append(&mut c.logs);
+                    self.log(&line)?;
+                }
+                Err((e, mut logs)) => {
+                    self.logs.append(&mut logs);
+                    return Err(e);
+                }
+            }
+        }
+        Err(Error::Go("driver: bad connection".into()))
     }
 
     /// `writeExecutePacket` + the result set.
@@ -1000,11 +1584,16 @@ impl Conn {
                 data.push(0x00);
             }
             for a in args {
-                if a.len() >= (64 << 20) / (args.len() + 1) {
+                if a.len() >= self.max_allowed_packet / (args.len() + 1) {
                     return Err(Error::Unsupported("long data parameter".into()));
                 }
                 append_lenenc_str(&mut data, a.as_bytes());
             }
+        }
+        if data.len() + 1 > self.max_allowed_packet {
+            return Err(Error::Unsupported(
+                "execute packet larger than maxAllowedPacket".into(),
+            ));
         }
         self.write_command(COM_STMT_EXECUTE, &data)?;
         let n = self.read_result_set_header()?;
@@ -1017,6 +1606,149 @@ impl Conn {
         }
         let fields = self.read_columns(n)?;
         self.read_rows(&fields, true)
+    }
+
+    /// `mc.interpolateParams` for string arguments (`None`: `driver.ErrSkip`).
+    fn interpolate_params(&self, query: &str, args: &[&str]) -> Option<String> {
+        #[derive(PartialEq, Clone, Copy)]
+        enum St {
+            Normal,
+            String,
+            Escape,
+            EolComment,
+            SlashStarComment,
+            Backtick,
+        }
+        let no_backslash_escapes = self.status & STATUS_NO_BACKSLASH_ESCAPES != 0;
+        let q = query.as_bytes();
+        let mut buf: Vec<u8> = Vec::with_capacity(q.len() + 64);
+        let mut state = St::Normal;
+        let mut single_quotes = false;
+        let mut last_char = 0u8;
+        let mut arg_pos = 0;
+        let mut last_idx = 0;
+        let mut i = 0;
+        while i < q.len() {
+            let c = q[i];
+            if state == St::Escape
+                && !((c == b'\'' && single_quotes) || (c == b'"' && !single_quotes))
+            {
+                state = St::String;
+                last_char = c;
+                i += 1;
+                continue;
+            }
+            match c {
+                b'*' => {
+                    if state == St::Normal && last_char == b'/' {
+                        state = St::SlashStarComment;
+                    }
+                }
+                b'/' => {
+                    if state == St::SlashStarComment && last_char == b'*' {
+                        state = St::Normal;
+                        last_char = 0;
+                        i += 1;
+                        continue;
+                    }
+                }
+                b'#' => {
+                    if state == St::Normal {
+                        state = St::EolComment;
+                    }
+                }
+                b'-' => {
+                    if state == St::Normal && last_char == b'-' {
+                        match q.get(i + 1) {
+                            Some(b' ' | b'\t' | b'\n' | b'\r') | None => state = St::EolComment,
+                            Some(_) => {}
+                        }
+                    }
+                }
+                b'\n' => {
+                    if state == St::EolComment {
+                        state = St::Normal;
+                    }
+                }
+                b'"' => {
+                    if state == St::Normal {
+                        state = St::String;
+                        single_quotes = false;
+                    } else if state == St::String && !single_quotes {
+                        state = St::Normal;
+                    } else if state == St::Escape {
+                        state = St::String;
+                    }
+                }
+                b'\'' => {
+                    if state == St::Normal {
+                        state = St::String;
+                        single_quotes = true;
+                    } else if state == St::String && single_quotes {
+                        state = St::Normal;
+                    } else if state == St::Escape {
+                        state = St::String;
+                    }
+                }
+                b'\\' => {
+                    if state == St::String && !no_backslash_escapes {
+                        state = St::Escape;
+                    }
+                }
+                b'?' => {
+                    if state == St::Normal {
+                        let arg = args.get(arg_pos)?;
+                        buf.extend_from_slice(&q[last_idx..i]);
+                        arg_pos += 1;
+                        buf.push(b'\'');
+                        for &b in arg.as_bytes() {
+                            if no_backslash_escapes {
+                                if b == b'\'' {
+                                    buf.extend_from_slice(b"''");
+                                } else {
+                                    buf.push(b);
+                                }
+                            } else {
+                                let esc = match b {
+                                    0 => b'0',
+                                    b'\n' => b'n',
+                                    b'\r' => b'r',
+                                    0x1a => b'Z',
+                                    b'\'' | b'"' | b'\\' => b,
+                                    _ => 0,
+                                };
+                                if esc != 0 {
+                                    buf.push(b'\\');
+                                    buf.push(esc);
+                                } else {
+                                    buf.push(b);
+                                }
+                            }
+                        }
+                        buf.push(b'\'');
+                        if buf.len() + 4 > self.max_allowed_packet {
+                            return None;
+                        }
+                        last_idx = i + 1;
+                    }
+                }
+                b'`' => {
+                    if state == St::Backtick {
+                        state = St::Normal;
+                    } else if state == St::Normal {
+                        state = St::Backtick;
+                    }
+                }
+                _ => {}
+            }
+            last_char = c;
+            i += 1;
+        }
+        buf.extend_from_slice(&q[last_idx..]);
+        if arg_pos != args.len() {
+            return None;
+        }
+        String::from_utf8(buf).ok()
     }
 }
 

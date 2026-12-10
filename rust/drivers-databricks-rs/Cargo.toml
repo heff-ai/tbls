@@ -16,8 +16,14 @@ schema-rs = { path = "../schema-rs" }
 datasource-rs = { path = "../datasource-rs" }
 # Go's net/http client and crypto/tls in pure Rust (rustls + RustCrypto), Go's error texts.
 gohttp = { path = "../crates/gohttp" }
+# Go log line formats (zerolog) and the init-time stderr prelude.
+goslog = { path = "../crates/goslog" }
+# Go's os.PathError texts and path/filepath (config files, CLI lookups).
+gosys = { path = "../crates/gosys" }
 # gzip response bodies of the plain-HTTP test transport (pure Rust).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+# LZ4_FRAME-compressed Arrow IPC buffers (arrow-go's ipc reader decompresses them; pure Rust).
+lz4_flex = { version = "0.11", default-features = false, features = ["std", "frame", "safe-decode", "checked-decode"] }
 # traceparent ids and retry jitter (OS random source through std/libc syscalls; no C build).
 getrandom = { version = "0.2", default-features = false }
 
@@ -30,5 +36,6 @@ unused_lifetimes = "warn"
 trivial_numeric_casts = "warn"
 
 [dev-dependencies]
+lz4_flex = { version = "0.11", default-features = false, features = ["std", "frame", "safe-encode", "safe-decode"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = { version = "0.10", default-features = false }

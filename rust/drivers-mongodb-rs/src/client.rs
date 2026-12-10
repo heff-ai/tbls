@@ -66,22 +66,60 @@ fn random_bytes<const N: usize>() -> Result<[u8; N]> {
     Ok(b)
 }
 
-/// Environment the Go driver reacts to in ways this port does not reproduce.
+/// Environment the Go driver reacts to in ways this port does not reproduce:
+/// mongo-go-driver's logger (`internal/logger`, user-configurable logging). It exists only
+/// when a component variable (`MONGODB_LOG_ALL`, `_COMMAND`, `_TOPOLOGY`,
+/// `_SERVER_SELECTION`, `_CONNECTION`) is non-empty; a level is `ParseLevel` of the value
+/// (`MONGODB_LOG_ALL` overrides the others), unknown values are `off`. With every level off
+/// nothing is logged and the run is identical, unless `MONGODB_LOG_PATH` names a file (Go
+/// opens or creates it). Any level on: Go writes JSON events from its monitoring goroutines
+/// (topology, heartbeats, pool, commands with timing) whose order and values are not
+/// reproduced: declined.
 fn check_environment() -> Result<()> {
-    for v in [
+    const COMPONENTS: [&str; 5] = [
         "MONGODB_LOG_ALL",
         "MONGODB_LOG_COMMAND",
         "MONGODB_LOG_TOPOLOGY",
         "MONGODB_LOG_SERVER_SELECTION",
         "MONGODB_LOG_CONNECTION",
-        "MONGODB_LOG_PATH",
-        "MONGODB_LOG_MAX_DOCUMENT_LENGTH",
-    ] {
-        if std::env::var_os(v).is_some() {
-            return Err(unsupported(format!(
-                "{v} is set (mongo-go-driver logs to stderr)"
-            )));
-        }
+    ];
+    let var = |k: &str| std::env::var_os(k).unwrap_or_default();
+    if COMPONENTS.iter().all(|k| var(k).is_empty()) {
+        return Ok(());
+    }
+    // logger.ParseLevel: off, or one of the level literals (case-insensitive).
+    let on = |v: &std::ffi::OsStr| {
+        let v = v.to_string_lossy();
+        [
+            "emergency",
+            "alert",
+            "critical",
+            "error",
+            "warning",
+            "notice",
+            "info",
+            "debug",
+            "trace",
+        ]
+        .iter()
+        .any(|l| v.eq_ignore_ascii_case(l))
+    };
+    let all = var("MONGODB_LOG_ALL");
+    let enabled = if all.is_empty() {
+        COMPONENTS.iter().any(|k| on(&var(k)))
+    } else {
+        on(&all)
+    };
+    if enabled {
+        return Err(unsupported(
+            "MONGODB_LOG_* enables mongo-go-driver's logger (JSON events from its monitoring goroutines on stderr)",
+        ));
+    }
+    let path = var("MONGODB_LOG_PATH").to_string_lossy().to_lowercase();
+    if !path.is_empty() && path != "stderr" && path != "stdout" {
+        return Err(unsupported(
+            "MONGODB_LOG_PATH names a file (mongo-go-driver opens or creates it)",
+        ));
     }
     Ok(())
 }

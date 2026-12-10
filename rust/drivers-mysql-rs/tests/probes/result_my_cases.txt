@@ -1,0 +1,291 @@
+identical 84-plain                           exit=0 go=0.1s rs=0.1s  {
+identical 84-ls                              exit=0 go=0.1s rs=0.0s  CamelizeTable                                     	
+identical 84-charset-utf8mb4                 exit=0 go=0.2s rs=0.0s  {
+identical 84-charset-latin1                  exit=0 go=0.1s rs=0.0s  {
+identical 84-charset-utf8                    exit=0 go=0.1s rs=0.1s  {
+identical 84-charset-binary                  exit=0 go=0.1s rs=0.1s  {
+identical 84-charset-nosuch                  exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'nosuch'
+identical 84-charset-list                    exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'nosuch'
+identical 84-charset-collation               exit=0 go=0.1s rs=0.0s  {
+identical 84-charset-collation-mismatch      exit=1 go=0.1s rs=0.0s  Error 1253 (42000): COLLATION 'utf8mb4_bin' is not valid for CHARACTER SET 'latin1'
+identical 84-collation-only                  exit=0 go=0.1s rs=0.0s  {
+identical 84-collation-latin1                exit=0 go=0.1s rs=0.1s  {
+identical 84-collation-unknown               exit=0 go=0.1s rs=0.0s  {
+identical 84-collation-unknown-charset       exit=1 go=0.1s rs=0.0s  unknown collation: "nosuch"
+identical 84-timeout                         exit=0 go=0.1s rs=0.0s  {
+identical 84-timeout-bad                     exit=1 go=0.1s rs=0.0s  time: missing unit in duration "5"
+identical 84-read-write-timeout              exit=0 go=0.1s rs=0.0s  {
+identical 84-parseTime                       exit=0 go=0.1s rs=0.0s  {
+identical 84-parseTime-loc                   exit=0 go=0.1s rs=0.0s  {
+identical 84-loc-bad                         exit=1 go=0.1s rs=0.0s  unknown time zone Nowhere
+identical 84-loc-local                       exit=0 go=0.1s rs=0.0s  {
+identical 84-multiStatements                 exit=0 go=0.1s rs=0.0s  {
+identical 84-clientFoundRows                 exit=0 go=0.1s rs=0.0s  {
+identical 84-columnsWithAlias                exit=0 go=0.1s rs=0.0s  {
+identical 84-interpolateParams               exit=0 go=0.1s rs=0.0s  {
+identical 84-interpolate-nobackslash         exit=0 go=0.1s rs=0.0s  {
+identical 84-compress                        exit=0 go=0.1s rs=0.0s  {
+identical 84-compress-interpolate            exit=0 go=0.1s rs=0.0s  {
+identical 84-compress-ls                     exit=0 go=0.1s rs=0.0s  CamelizeTable                                     	
+identical 84-compress-tls                    exit=0 go=0.1s rs=0.1s  {
+identical 84-maxAllowedPacket-0              exit=0 go=0.1s rs=0.0s  {
+identical 84-maxAllowedPacket-10             exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical 84-maxAllowedPacket-100000         exit=0 go=0.1s rs=0.0s  {
+identical 84-maxAllowedPacket-bad            exit=1 go=0.1s rs=0.0s  strconv.Atoi: parsing "x": invalid syntax
+identical 84-sql_mode-ansi                   exit=0 go=0.1s rs=0.0s  {
+identical 84-time_zone                       exit=0 go=0.1s rs=0.0s  {
+identical 84-two-vars                        exit=0 go=0.1s rs=0.0s  {
+identical 84-var-unknown                     exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'nosuchvar'
+identical 84-var-bad-value                   exit=1 go=0.1s rs=0.0s  Error 1231 (42000): Variable 'sql_mode' can't be set to the value of 'nosuchmode'
+identical 84-autocommit                      exit=0 go=0.1s rs=0.0s  {
+identical 84-connectionAttributes            exit=0 go=0.1s rs=0.0s  {
+identical 84-rejectReadOnly                  exit=0 go=0.1s rs=0.0s  {
+identical 84-serverPubKey                    exit=1 go=0.1s rs=0.0s  invalid value / unknown server pub key name: k
+declined  84-strict                          exit=2 go=0.1s rs=0.1s  panic: strict mode has been removed. See https://github.com/go-sql-driver/mysql/wiki/strict-mode
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpceeqqsee/cfg.yml
+identical 84-bool-bad                        exit=1 go=0.1s rs=0.0s  invalid bool value: yes
+identical 84-native-user                     exit=0 go=0.1s rs=0.0s  {
+identical 84-native-disallowed               exit=1 go=0.1s rs=0.0s  this user requires mysql native password authentication
+identical 84-wrong-password                  exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: YES)
+identical 84-unknown-db                      exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'nosuchdb'
+identical 84-tls-skip                        exit=0 go=0.1s rs=0.1s  {
+identical 84-tls-true                        exit=0 go=0.1s rs=0.1s  {
+identical 84-tls-preferred                   exit=0 go=0.1s rs=0.1s  {
+identical 84-tls-fallback                    exit=0 go=0.1s rs=0.1s  {
+identical 84-dbname-escaped                  exit=0 go=0.1s rs=0.0s  {
+identical 57-plain                           exit=0 go=0.2s rs=0.1s  {
+identical 57-ls                              exit=0 go=0.2s rs=0.1s  CamelizeTable	
+identical 57-charset-utf8mb4                 exit=0 go=0.2s rs=0.1s  {
+identical 57-charset-latin1                  exit=0 go=0.2s rs=0.1s  {
+identical 57-charset-utf8                    exit=0 go=0.2s rs=0.1s  {
+identical 57-charset-binary                  exit=0 go=0.2s rs=0.1s  {
+identical 57-charset-nosuch                  exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'nosuch'
+identical 57-charset-list                    exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'nosuch'
+identical 57-charset-collation               exit=0 go=0.2s rs=0.1s  {
+identical 57-charset-collation-mismatch      exit=1 go=0.1s rs=0.0s  Error 1253 (42000): COLLATION 'utf8mb4_bin' is not valid for CHARACTER SET 'latin1'
+identical 57-collation-only                  exit=0 go=0.2s rs=0.1s  {
+identical 57-collation-latin1                exit=0 go=0.2s rs=0.1s  {
+identical 57-collation-unknown               exit=0 go=0.2s rs=0.1s  {
+identical 57-collation-unknown-charset       exit=1 go=0.1s rs=0.0s  unknown collation: "nosuch"
+identical 57-timeout                         exit=0 go=0.2s rs=0.1s  {
+identical 57-timeout-bad                     exit=1 go=0.1s rs=0.0s  time: missing unit in duration "5"
+identical 57-read-write-timeout              exit=0 go=0.1s rs=0.1s  {
+identical 57-parseTime                       exit=0 go=0.2s rs=0.1s  {
+identical 57-parseTime-loc                   exit=0 go=0.2s rs=0.1s  {
+identical 57-loc-bad                         exit=1 go=0.1s rs=0.0s  unknown time zone Nowhere
+identical 57-loc-local                       exit=0 go=0.2s rs=0.1s  {
+identical 57-multiStatements                 exit=0 go=0.2s rs=0.1s  {
+identical 57-clientFoundRows                 exit=0 go=0.2s rs=0.1s  {
+identical 57-columnsWithAlias                exit=0 go=0.2s rs=0.1s  {
+identical 57-interpolateParams               exit=0 go=0.2s rs=0.1s  {
+identical 57-interpolate-nobackslash         exit=0 go=0.2s rs=0.1s  {
+identical 57-compress                        exit=0 go=0.2s rs=0.1s  {
+identical 57-compress-interpolate            exit=0 go=0.2s rs=0.1s  {
+identical 57-compress-ls                     exit=0 go=0.2s rs=0.1s  CamelizeTable	
+declined  57-compress-tls                    exit=1 go=0.1s rs=0.1s  remote error: tls: handshake failure
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpepf2oltl/cfg.yml
+identical 57-maxAllowedPacket-0              exit=0 go=0.2s rs=0.1s  {
+identical 57-maxAllowedPacket-10             exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical 57-maxAllowedPacket-100000         exit=0 go=0.2s rs=0.1s  {
+identical 57-maxAllowedPacket-bad            exit=1 go=0.1s rs=0.0s  strconv.Atoi: parsing "x": invalid syntax
+identical 57-sql_mode-ansi                   exit=0 go=0.2s rs=0.1s  {
+identical 57-time_zone                       exit=0 go=0.2s rs=0.1s  {
+identical 57-two-vars                        exit=0 go=0.2s rs=0.1s  {
+identical 57-var-unknown                     exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'nosuchvar'
+identical 57-var-bad-value                   exit=1 go=0.1s rs=0.0s  Error 1231 (42000): Variable 'sql_mode' can't be set to the value of 'nosuchmode'
+identical 57-autocommit                      exit=0 go=0.1s rs=0.1s  {
+identical 57-connectionAttributes            exit=0 go=0.2s rs=0.1s  {
+identical 57-rejectReadOnly                  exit=0 go=0.2s rs=0.1s  {
+identical 57-serverPubKey                    exit=1 go=0.1s rs=0.0s  invalid value / unknown server pub key name: k
+declined  57-strict                          exit=2 go=0.0s rs=0.1s  panic: strict mode has been removed. See https://github.com/go-sql-driver/mysql/wiki/strict-mode
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpmuxvszsq/cfg.yml
+identical 57-bool-bad                        exit=1 go=0.1s rs=0.0s  invalid bool value: yes
+identical 57-native-user                     exit=0 go=0.1s rs=0.0s  {
+identical 57-native-disallowed               exit=1 go=0.1s rs=0.0s  this user requires mysql native password authentication
+identical 57-wrong-password                  exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: YES)
+identical 57-unknown-db                      exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'nosuchdb'
+declined  57-tls-skip                        exit=1 go=0.1s rs=0.1s  remote error: tls: handshake failure
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmptqddj3ie/cfg.yml
+declined  57-tls-true                        exit=1 go=0.1s rs=0.1s  remote error: tls: handshake failure
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpnukwbtdb/cfg.yml
+declined  57-tls-preferred                   exit=1 go=0.1s rs=0.1s  remote error: tls: handshake failure
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmp6rtwvh__/cfg.yml
+declined  57-tls-fallback                    exit=1 go=0.1s rs=0.1s  remote error: tls: handshake failure
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpqzw3m0_0/cfg.yml
+identical 57-dbname-escaped                  exit=0 go=0.1s rs=0.1s  {
+identical maria-plain                        exit=0 go=0.2s rs=0.1s  {
+identical maria-ls                           exit=0 go=0.1s rs=0.1s  CamelizeTable        	
+identical maria-charset-utf8mb4              exit=0 go=0.1s rs=0.1s  {
+identical maria-charset-latin1               exit=0 go=0.1s rs=0.1s  {
+identical maria-charset-utf8                 exit=0 go=0.1s rs=0.1s  {
+identical maria-charset-binary               exit=0 go=0.1s rs=0.1s  {
+identical maria-charset-nosuch               exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'nosuch'
+identical maria-charset-list                 exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'nosuch'
+identical maria-charset-collation            exit=0 go=0.1s rs=0.1s  {
+identical maria-charset-collation-mismatch   exit=1 go=0.1s rs=0.0s  Error 1253 (42000): COLLATION 'utf8mb4_bin' is not valid for CHARACTER SET 'latin1'
+identical maria-collation-only               exit=0 go=0.1s rs=0.1s  {
+identical maria-collation-latin1             exit=0 go=0.1s rs=0.1s  {
+identical maria-collation-unknown            exit=0 go=0.1s rs=0.1s  {
+identical maria-collation-unknown-charset    exit=1 go=0.1s rs=0.0s  unknown collation: "nosuch"
+identical maria-timeout                      exit=0 go=0.1s rs=0.1s  {
+identical maria-timeout-bad                  exit=1 go=0.1s rs=0.0s  time: missing unit in duration "5"
+identical maria-read-write-timeout           exit=0 go=0.1s rs=0.1s  {
+identical maria-parseTime                    exit=0 go=0.1s rs=0.1s  {
+identical maria-parseTime-loc                exit=0 go=0.1s rs=0.1s  {
+identical maria-loc-bad                      exit=1 go=0.1s rs=0.0s  unknown time zone Nowhere
+identical maria-loc-local                    exit=0 go=0.1s rs=0.1s  {
+identical maria-multiStatements              exit=0 go=0.1s rs=0.1s  {
+identical maria-clientFoundRows              exit=0 go=0.2s rs=0.1s  {
+identical maria-columnsWithAlias             exit=0 go=0.2s rs=0.1s  {
+identical maria-interpolateParams            exit=0 go=0.1s rs=0.1s  {
+identical maria-interpolate-nobackslash      exit=0 go=0.1s rs=0.1s  {
+identical maria-compress                     exit=0 go=0.1s rs=0.1s  {
+identical maria-compress-interpolate         exit=0 go=0.2s rs=0.1s  {
+identical maria-compress-ls                  exit=0 go=0.1s rs=0.1s  CamelizeTable        	
+identical maria-compress-tls                 exit=0 go=0.1s rs=0.1s  {
+identical maria-maxAllowedPacket-0           exit=0 go=0.1s rs=0.1s  {
+identical maria-maxAllowedPacket-10          exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical maria-maxAllowedPacket-100000      exit=0 go=0.1s rs=0.1s  {
+identical maria-maxAllowedPacket-bad         exit=1 go=0.1s rs=0.0s  strconv.Atoi: parsing "x": invalid syntax
+identical maria-sql_mode-ansi                exit=0 go=0.2s rs=0.1s  {
+identical maria-time_zone                    exit=0 go=0.1s rs=0.1s  {
+identical maria-two-vars                     exit=0 go=0.2s rs=0.1s  {
+identical maria-var-unknown                  exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'nosuchvar'
+identical maria-var-bad-value                exit=1 go=0.1s rs=0.0s  Error 1231 (42000): Variable 'sql_mode' can't be set to the value of 'nosuchmode'
+identical maria-autocommit                   exit=0 go=0.1s rs=0.1s  {
+identical maria-connectionAttributes         exit=0 go=0.1s rs=0.1s  {
+identical maria-rejectReadOnly               exit=0 go=0.1s rs=0.1s  {
+identical maria-serverPubKey                 exit=1 go=0.1s rs=0.0s  invalid value / unknown server pub key name: k
+declined  maria-strict                       exit=2 go=0.1s rs=0.1s  panic: strict mode has been removed. See https://github.com/go-sql-driver/mysql/wiki/strict-mode
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpsog0kz2j/cfg.yml
+identical maria-bool-bad                     exit=1 go=0.1s rs=0.0s  invalid bool value: yes
+identical maria-native-user                  exit=0 go=0.1s rs=0.1s  {
+identical maria-native-disallowed            exit=1 go=0.1s rs=0.0s  this user requires mysql native password authentication
+identical maria-wrong-password               exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: YES)
+identical maria-unknown-db                   exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'nosuchdb'
+identical maria-tls-skip                     exit=0 go=0.2s rs=0.1s  {
+identical maria-tls-true                     exit=0 go=0.2s rs=0.2s  {
+identical maria-tls-preferred                exit=0 go=0.2s rs=0.1s  {
+identical maria-tls-fallback                 exit=0 go=0.2s rs=0.2s  {
+identical maria-dbname-escaped               exit=0 go=0.1s rs=0.0s  {
+identical 84-sha2-full-plain                 exit=0 go=0.1s rs=0.0s  {
+identical 84-sha2-full-tls                   exit=0 go=0.1s rs=0.1s  {
+identical 84-sha2-fast                       exit=0 go=0.1s rs=0.0s  {
+identical 84-sha2-wrong                      exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'shauser'@'172.17.0.1' (using password: YES)
+identical 84-sha256-plain                    exit=0 go=0.1s rs=0.1s  {
+identical 84-sha256-tls                      exit=0 go=0.1s rs=0.1s  {
+identical 84-sha256-compress                 exit=0 go=0.1s rs=0.1s  {
+identical 84-nopass                          exit=0 go=0.1s rs=0.0s  {
+identical 84-unknown-user                    exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'ghost'@'172.17.0.1' (using password: YES)
+identical 84-native-compress                 exit=0 go=0.1s rs=0.0s  {
+identical 57-sha256-plain                    exit=0 go=0.1s rs=0.0s  {
+declined  57-sha256-tls                      exit=1 go=0.1s rs=0.1s  remote error: tls: handshake failure
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpuieewtzi/cfg.yml
+identical 57-native-disallowed-root          exit=1 go=0.1s rs=0.0s  this user requires mysql native password authentication
+identical maria-ed25519                      exit=0 go=0.1s rs=0.1s  {
+identical maria-ed25519-wrong                exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'eduser'@'172.17.0.1' (using password: YES)
+identical maria-ed25519-tls                  exit=0 go=0.1s rs=0.1s  {
+identical maria-ed25519-compress             exit=0 go=0.1s rs=0.1s  {
+identical maria-ed25519-nopass               exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'eduser'@'172.17.0.1' (using password: YES)
+identical unix-84                            exit=0 go=0.1s rs=0.0s  {
+identical unix-84-native                     exit=0 go=0.1s rs=0.0s  {
+identical unix-84-compress                   exit=0 go=0.1s rs=0.0s  {
+identical unix-84-tls-skip                   exit=0 go=0.1s rs=0.0s  {
+identical unix-84-tls-true                   exit=1 go=0.1s rs=0.0s  tls: either ServerName or InsecureSkipVerify must be specified in the tls.Config
+identical unix-57                            exit=0 go=0.1s rs=0.1s  {
+identical unix-57-native                     exit=0 go=0.1s rs=0.0s  {
+identical unix-57-compress                   exit=0 go=0.1s rs=0.1s  {
+declined  unix-57-tls-skip                   exit=1 go=0.1s rs=0.1s  remote error: tls: handshake failure
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpd6_ik9w4/cfg.yml
+identical unix-57-tls-true                   exit=1 go=0.1s rs=0.0s  tls: either ServerName or InsecureSkipVerify must be specified in the tls.Config
+identical unix-maria                         exit=0 go=0.1s rs=0.0s  {
+identical unix-maria-native                  exit=0 go=0.1s rs=0.0s  {
+identical unix-maria-compress                exit=0 go=0.1s rs=0.0s  {
+identical unix-maria-tls-skip                exit=0 go=0.1s rs=0.1s  {
+identical unix-maria-tls-true                exit=1 go=0.1s rs=0.0s  tls: either ServerName or InsecureSkipVerify must be specified in the tls.Config
+identical unix-84-sha2-full                  exit=0 go=0.1s rs=0.0s  {
+identical unix-84-sha256                     exit=0 go=0.1s rs=0.0s  {
+identical unix-maria-ed25519                 exit=0 go=0.1s rs=0.0s  {
+identical unix-missing                       exit=1 go=0.0s rs=0.0s  dial unix /nonexistent/mysqld.sock/testdb: connect: no such file or directory
+identical unix-regular-file                  exit=1 go=0.1s rs=0.0s  dial unix /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/pki/ca.crt/testdb: connect: not a directory
+identical unix-dir                           exit=1 go=0.1s rs=0.0s  dial unix /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/sock84/testdb: connect: no such file or directory
+identical unix-too-long                      exit=1 go=0.0s rs=0.0s  dial unix /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/testdb: 
+identical fake-clear-allowed                 exit=1 go=0.0s rs=0.0s  Error 1105 (HY000): fake server: switch-clear
+identical fake-clear-denied                  exit=1 go=0.0s rs=0.0s  this user requires clear text authentication. If you still want to use it, please add 'allowCleartextPasswords=1' to your DSN
+identical fake-clear-wrong                   exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'fakeuser'@'fake' (using password: YES)
+identical fake-old-allowed                   exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: switch-old
+identical fake-old-denied                    exit=1 go=0.1s rs=0.0s  this user requires old password authentication. If you still want to use it, please add 'allowOldPasswords=1' to your DSN. See also https://
+identical fake-old-nopass                    exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: switch-old
+identical fake-dialog                        exit=1 go=0.0s rs=0.0s  this authentication plugin is not supported
+identical fake-initial-gssapi                exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: initial-gssapi
+identical fake-close-at-once                 exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-close-after-response          exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-partial-handshake             exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-proto9                        exit=1 go=0.1s rs=0.0s  unsupported protocol version 9. Version 10 or higher is required
+identical fake-no41                          exit=1 go=0.0s rs=0.0s  MySQL server does not support required protocol 41+
+identical fake-zero-packet                   exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-too-many                      exit=1 go=0.1s rs=0.0s  Error 1040 (08004): Too many connections
+identical fake-initial-ed25519               exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: initial-ed25519
+identical fake-rst-at-once                   exit=1 go=0.4s rs=0.3s  invalid connection
+identical fake-rst-after-response            exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-initial-clear-allowed         exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: initial-clear
+identical fake-initial-clear-denied          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'fakeuser'@'fake' (using password: YES)
+identical fake-switch-twice                  exit=1 go=0.1s rs=0.0s  malformed packet
+identical fake-eof-after-switch              exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-sha2-weird                    exit=1 go=0.1s rs=0.0s  malformed packet
+identical fake-sha2-nopem                    exit=1 go=0.1s rs=0.0s  no pem data found, data: not a key
+identical fake-sha256-nopem                  exit=1 go=0.1s rs=0.0s  no Pem data found, data: garbage-key
+identical fake-close-after-ok                exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-native                        exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: native
+identical fake-native-nopass-tls-pref        exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: native
+identical fake-native-tls                    exit=1 go=0.1s rs=0.0s  TLS requested but server does not support TLS
+identical fake-native-disallowed             exit=1 go=0.1s rs=0.0s  this user requires mysql native password authentication
+identical fake-sha2-badresp                  exit=1 go=0.1s rs=0.0s  unexpected resp from server for caching_sha2_password, perform full authentication
+identical refused                            exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:47399: connect: connection refused
+identical refused-localhost                  exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:47399: connect: connection refused
+identical unknown-host                       exit=1 go=0.1s rs=0.0s  dial tcp: lookup nosuchhost.invalid on 203.0.113.53:53: no such host
+identical dial-timeout                       exit=1 go=0.1s rs=0.0s  dial tcp 192.0.2.1:47301: connect: connection refused
+identical shared-56-params                   exit=0 go=0.1s rs=0.1s  {
+identical shared-56-native-off               exit=1 go=0.1s rs=0.0s  this user requires mysql native password authentication
+identical shared-8-params                    exit=0 go=0.1s rs=0.1s  {
+identical shared-maria-params                exit=0 go=0.1s rs=0.1s  {
+identical shared-8-show-ai                   exit=0 go=0.1s rs=0.1s  {
+identical shared-8-hide-ai                   exit=0 go=0.1s rs=0.1s  {
+identical dsntls-ca-compress                 exit=0 go=0.1s rs=0.1s  {
+identical dsntls-ca-charset                  exit=0 go=0.1s rs=0.1s  {
+identical dsntls-unix                        exit=0 go=0.1s rs=0.1s  {
+identical dsntls-maria-ed25519               exit=0 go=0.1s rs=0.1s  {
+declined  dsntls-57                          exit=1 go=0.1s rs=0.1s  remote error: tls: handshake failure
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmp6frmgcdz/cfg.yml
+declined  84-readTimeout-tiny                exit=1 go=0.1s rs=0.1s  invalid connection
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmp4eig1mpg/cfg.yml
+declined  84-writeTimeout-tiny               exit=1 go=0.1s rs=0.1s  bad connection
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpv9z2hqbm/cfg.yml
+identical 84-tls-true-system-roots           exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical 84-tls-true-ip                     exit=0 go=0.1s rs=0.1s  {
+identical 84-tls-unknown-name                exit=1 go=0.1s rs=0.0s  invalid value / unknown config name: custom
+declined  84-udp                             exit=-999 go=60.1s rs=60.1s  TIMEOUT
+   reason: out -t json -c /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpu7354hrg/cfg.yml
+identical 84-maxAllowedPacket-500            exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical 84-maxAllowedPacket-2000           exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical 84-maxAllowedPacket-500-interpolate exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical 84-parseTime-utc                   exit=0 go=0.1s rs=0.0s  {
+identical maria-doc-compress                 exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical maria-lint-compress                exit=0 go=0.1s rs=0.1s  
+identical 84-doc-params                      exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 84-diff-params                     exit=1 go=0.1s rs=0.0s  open /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpro41mpe1/dbdoc: no such file or directory
+identical 84-coverage                        exit=0 go=0.1s rs=0.0s  Table                                                Coverage
+identical maria-unix-ls                      exit=0 go=0.1s rs=0.0s  
+identical 84-unix-timeout                    exit=0 go=0.1s rs=0.0s  {
+identical 84-show-ai-params                  exit=0 go=0.1s rs=0.0s  {
+identical 84-hide-ai-params                  exit=0 go=0.1s rs=0.0s  {
+identical 84-loc-dir                         exit=1 go=0.1s rs=0.0s  is a directory
+identical 84-loc-escape-bad                  exit=0 go=0.1s rs=0.0s  {
+identical 84-tls-escape-bad                  exit=0 go=0.1s rs=0.1s  {
+identical 84-dbname-bad-escape               exit=1 go=0.1s rs=0.0s  invalid dbname "te%zzst": invalid URL escape "%zz"
+identical 84-dsntls-cert-other               exit=1 go=0.1s rs=0.1s  invalid connection
+identical maria-dsntls-cert-other            exit=1 go=0.1s rs=0.0s  invalid connection
+identical 84-dsntls-cert                     exit=0 go=0.2s rs=0.1s  {
+identical maria-dsntls-cert                  exit=0 go=0.2s rs=0.1s  {
+identical 84-certuser-notls                  exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using password: NO)
+{"identical": 262, "declined": 14, "mismatch": 0}

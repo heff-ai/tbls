@@ -1,0 +1,10 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&client_id=cid&client_secret=csec",
+ "env": {
+  "HOME": "@FILES@/home-unused",
+  "ACTIONS_ID_TOKEN_REQUEST_URL": "https://actions.example.com/idtoken?api-version=2.0",
+  "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "ghreq"
+ },
+ "unordered": false,
+ "expect_unsupported": false
+}

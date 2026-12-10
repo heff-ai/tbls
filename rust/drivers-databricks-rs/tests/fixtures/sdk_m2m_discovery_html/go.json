@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&client_id=cid&client_secret=csec",
+ "error": "failed to get table info: failed during request visitor: default auth: oidc: failed to get OAuth endpoints: received HTML response instead of JSON. Config: host=https://dbc-mock.cloud.databricks.com:443, client_id=cid, client_secret=***"
+}

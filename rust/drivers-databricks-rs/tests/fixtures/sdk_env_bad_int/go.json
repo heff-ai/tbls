@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&token=dapi123",
+ "error": "failed to create Databricks workspace client: resolve: strconv.Atoi: parsing \"x\": invalid syntax. Config: host=https://dbc-mock.cloud.databricks.com:443, token=***"
+}

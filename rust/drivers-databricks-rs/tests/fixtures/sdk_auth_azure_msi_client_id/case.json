@@ -1,0 +1,11 @@
+{
+ "dsn": "databricks://adb-12.azuredatabricks.net/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&token=dapi123",
+ "env": {
+  "HOME": "@FILES@/home-unused",
+  "ARM_USE_MSI": "true",
+  "DATABRICKS_AUTH_TYPE": "azure-msi",
+  "ARM_CLIENT_ID": "mi-1"
+ },
+ "unordered": false,
+ "expect_unsupported": false
+}

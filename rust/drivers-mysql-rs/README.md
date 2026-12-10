@@ -9,7 +9,9 @@ constraints, triggers, relations including foreign keys to other databases, stor
 procedures and functions, `driver.name` / `driver.database_version` / `driver.meta.dict`).
 
 It talks to the server with its own pure-Rust MySQL protocol client (`proto`), written after
-go-sql-driver/mysql v1.10.1 so the server sees the same session: no C, no FFI, no TLS stack.
+go-sql-driver/mysql v1.10.1 so the server sees the same session: no C, no FFI; TLS and
+X.509 come from `crates/gohttp` (rustls + RustCrypto), Ed25519 from `curve25519-dalek`,
+zlib from `miniz_oxide`.
 
 ```rust
 use drivers_mysql_rs::{Mysql, Options};
@@ -36,33 +38,73 @@ driver.analyze(&mut s)?;
   `Mysql::info()` (Go `Info`), `support()` (snapshot of the process-wide flags).
 - `Options { show_auto_increment, hide_auto_increment }` (`mysql.ShowAutoIcrrement()`,
   `mysql.HideAutoIcrrement()`; both set: show wins, as in Go's `switch`).
-- `dsn::parse_dsn`, `dsn::Config`, `proto::Conn` (`connect`, `ping`, `exec`).
+- `dsn::parse_dsn`, `dsn::Config`, `dsn::parse_duration`, `dsn::load_location`,
+  `proto::Conn` (`connect`, `ping`, `exec`), `tls::register_dsn_tls`.
 - Re-exports `schema_rs::{Error, Result}`. `Error::Go(msg)` displays exactly the Go
   `err.Error()`; `Error::Unsupported(reason)` means: fall back to the Go original.
 
 ## Connection (go-sql-driver/mysql v1.10.1)
 
-- Handshake v10 with go-sql-driver's capability flags (incl. `CLIENT_DEPRECATE_EOF`),
-  collation id 45 (`utf8mb4_general_ci`), the database in the handshake, no TLS, then
-  `COM_PING` (`db.Ping()`).
-- Authentication: `mysql_native_password`; `caching_sha2_password` fast path, and the full
-  path over plain TCP: request the server's RSA public key and send the password XORed with
-  the scramble, RSA-OAEP(SHA-1) encrypted, as go-sql-driver does (RustCrypto `rsa`, `sha1`,
-  `sha2`); `sha256_password` (same public-key request; MySQL 8.4 switches unknown users to
-  it); the auth-switch request. Server errors print as `MySQLError.Error()`
-  (`Error 1045 (28000): Access denied ...`, `Error 1049 (42000): Unknown database ...`).
+- DSN: `dsn::parse_dsn` is go-sql-driver's `ParseDSN` + `Config.normalize` with every
+  parameter and every error text (`invalid DSN: ...`, `invalid bool value: x`,
+  `time: invalid duration "x"`, `strconv.Atoi: parsing "x": invalid syntax`,
+  `invalid dbname "..."`, `unknown time zone X`, `default addr for network 'x' unknown`,
+  `invalid value / unknown config name: x`, `invalid value / unknown server pub key name: x`,
+  `invalid DSN: interpolateParams can not be used with unsafe collations`, ...). `loc` is
+  checked like `time.LoadLocation` (system zoneinfo directories, then the zone list of Go
+  1.27.3's embedded tzdata, `src/tznames.txt`, as in the `timetzdata` builds).
+- Networks: `tcp` (`tcp4`, `tcp6`) through `crates/gonet` (Go's resolver and dial texts,
+  `timeout` as the dial deadline), `unix` sockets (`my+unix://`, Go's `dial unix ...`
+  texts, abstract `@names`), unknown networks (`dial foo: unknown network foo`).
+- Handshake v10 with go-sql-driver's capability flags (`clientFoundRows`, `compress`,
+  `multiStatements` add theirs), the `collation` id (`unknown collation: "x"` when a
+  charset is set too), the database, connection attributes (plus `connectionAttributes`),
+  TLS after the SSL request (`src/tls.rs`: `tls=true|false|skip-verify|preferred|<name>`,
+  `allowFallbackToPlaintext`, tbls' `dsn.tls`, TLS over unix sockets).
+- Authentication (`mc.auth` / `handleAuthResult`): `mysql_native_password`
+  (`allowNativePasswords=false` gives Go's error), `caching_sha2_password` (fast path; full
+  path in clear text over TLS or a unix socket, otherwise with the server's RSA public key,
+  RSA-OAEP(SHA-1), RustCrypto `rsa`), `sha256_password` (clear text over TLS, else the
+  server's key), `mysql_clear_password` (`allowCleartextPasswords`), `mysql_old_password` /
+  the old auth-switch request (`allowOldPasswords`, pre-4.1 scramble), MariaDB
+  `client_ed25519` (`curve25519-dalek`), unknown plugins and initial plugins that fail
+  (go-sql-driver's `[mysql] <date> <time> ...` log lines on stderr, in Go's local time), the
+  auth-switch request, a second switch (`malformed packet`), `no pem data found, ...`.
+- After authentication: zlib compression (`compress=true`, `miniz_oxide`), `maxAllowedPacket`
+  (`0` or negative: `SELECT @@max_allowed_packet`; a query larger than it:
+  `packet for query is too large...`, a prepared statement: the three logged attempts and
+  `driver: bad connection` of `database/sql`'s retries), `SET NAMES <charset> [COLLATE
+  <collation>]` for each `charset` until one works, the other parameters as one
+  `SET k = v, ...` (system variables), then `COM_PING` (`db.Ping()`).
+- `readTimeout` / `writeTimeout` become socket timeouts; `rejectReadOnly`,
+  `checkConnLiveness`, `allowAllFiles`, `parseTime`, `loc`, `timeTruncate` change nothing
+  tbls can observe (no read-only errors, no LOCAL INFILE, no temporal values scanned).
 - Queries with arguments go through `COM_STMT_PREPARE` / `COM_STMT_EXECUTE` (binary result
-  sets) and `COM_STMT_CLOSE`, as `database/sql` does with go-sql-driver's default
-  `interpolateParams=false`; queries without arguments (`SHOW CREATE TABLE`, `SELECT
-  version();`, the functions query) use `COM_QUERY` (text result sets). Values convert to
-  Go strings as `convertAssign` does (`[]byte`, `int64`, `uint64`).
+  sets) and `COM_STMT_CLOSE`, as `database/sql` does; with `interpolateParams=true` the
+  arguments are interpolated client-side (`mc.interpolateParams`, backslash or quote
+  escaping per the server's `NO_BACKSLASH_ESCAPES` status) into a `COM_QUERY`. Queries
+  without arguments use `COM_QUERY` (text result sets). `columnsWithAlias` names columns
+  `table.column`. Values convert to Go strings as `convertAssign` does.
+- Server errors print as `MySQLError.Error()` (`Error 1045 (28000): Access denied ...`,
+  `Error 1049 (42000): Unknown database ...`, `Error 1040 (08004): Too many connections`);
+  a server that closes or resets the connection (also a TLS alert after the handshake, e.g.
+  a client certificate the server rejects) gives Go's `[mysql] ... packets.go:58 <error>`
+  log line and `invalid connection`; `unsupported protocol version N...`,
+  `MySQL server does not support required protocol 41+`.
+- go-sql-driver's log lines are kept until the operation ends: printed when the port
+  answers, dropped when it declines (Go prints them itself then).
 - The SQL is `mysql.go`'s byte for byte (`queries.rs`; a unit test checks each string against
   `drivers/mysql/mysql.go`).
 - One connection serves the whole analysis (Go's pool opens a second one while it iterates the
   tables); rows are read eagerly and processed in the same order, so errors surface at the
-  same point.
+  same point. With two or more system variables Go builds the `SET` in random map order:
+  the port uses the DSN order and declines if the `SET` fails or two of them are
+  character-set/collation variables (where the order matters).
 - go-sql-driver requests MariaDB's `CACHE_METADATA` extended capability when the server has
   it (MariaDB 10.6+); this client does not (metadata is then always sent): no visible effect.
+  The connection attribute `_client_name` is `tbls-drivers-mysql-rs` (Go:
+  `Go-MySQL-Driver`), `_os`/`_platform` are Rust's names: only visible server-side in
+  `performance_schema`.
 
 ## Faithfulness notes (all kept from Go)
 
@@ -92,26 +134,61 @@ driver.analyze(&mut s)?;
 
 ## Unsupported (falls back to Go)
 
-- TLS is ported (2026-12-10, `src/tls.rs` on `crates/gohttp`): `tls=true|skip-verify|preferred`
-  and registered names, tbls' `dsn.tls` (`register_dsn_tls`, wired through
-  `datasource_rs::analyze_with_mysql_tls`), cleartext caching_sha2/sha256 passwords over TLS;
-  proof: 64 cases against Go, 0 mismatches (`datasource-http-rs/README.md`). Still
-  Unsupported: I/O errors after the handshake (go-sql-driver logs them and returns
-  `invalid connection`, e.g. a client certificate the server rejects), `tls` names with `%`.
-- Every other go-sql-driver DSN parameter except `parseTime` (`charset`, `collation`,
-  `interpolateParams`, timeouts, `allowCleartextPasswords`, system variables, ...), networks
-  other than `tcp` (unix sockets), a database name containing `%`.
-- Dial errors gonet declines (Go's cgo resolver, ...; other dial errors print Go's
-  `net.OpError` text through `crates/gonet`), I/O errors, malformed packets, packets out of
-  sequence, LOCAL INFILE requests, multiple result sets.
-- Auth plugins other than `mysql_native_password`, `caching_sha2_password` and
-  `sha256_password` (`client_ed25519`, `mysql_clear_password`, old passwords, ...).
-- Values that are not valid UTF-8 (MariaDB returns binary defaults as raw bytes), values Go
-  would format (floats, `time.Time`), error messages that are not valid UTF-8.
+- `strict=...` in the DSN (go-sql-driver panics).
+- I/O timeouts: a `readTimeout`/`writeTimeout` below 1 ms (Go's deadline races the
+  syscall), and any read or write timeout that fires (Go's outcome depends on timing).
+- Write errors, read errors other than EOF / errno texts on plain TCP / Go-texted TLS errors
+  (gohttp), packets out of sequence (Go logs `[warn] unexpected sequence nr` and goes on),
+  malformed packets Go would panic on, zlib errors in compressed packets, LOCAL INFILE
+  requests, multiple result sets.
+- Networks `udp*`, `ip*`, `unixgram`, `unixpacket` (Go dials them and hangs or fails with
+  socket texts), and dial errors gonet declines (see `crates/gonet`).
+- TLS handshakes gohttp declines: e.g. MySQL 5.7's Docker image, which offers only DHE/RSA
+  key exchange, answers Go and rustls with a `handshake_failure` alert that gohttp does not
+  attribute (rustls' offer differs from Go's).
+- Several system variables whose `SET` fails, or two character-set/collation variables
+  (Go's random map order); `rejectReadOnly` with a read-only error (database/sql retries).
+- A prepared statement's execute packet larger than `maxAllowedPacket`, or an argument above
+  the long-data size (`COM_STMT_SEND_LONG_DATA`).
+- `loc` with `ZONEINFO` set, or with `GOROOT` set for a zone no source has.
+- Values that are not valid UTF-8 (MariaDB returns binary defaults as raw bytes; also a
+  `charset` that turns non-ASCII text into non-UTF-8 bytes), values Go would format (floats,
+  `time.Time` with `parseTime=true`), column or error texts that are not valid UTF-8.
 - Two different pre-releases with equal version numbers in the go-version comparison.
 - Rows referencing tables `information_schema.tables` did not list (Go dereferences nil).
+- Unix sockets on non-Unix platforms.
 
 ## Proof
+
+Differential against Go `./tbls` (2026-12-10), probe sources in `tests/probes/`:
+
+- `dsnprobe.go.txt` (go-sql-driver `ParseDSN` per line, a scratch module with
+  `github.com/go-sql-driver/mysql v1.10.1`) vs `cargo run --example dsnprobe`, on the corpus
+  of `dsncorpus.py.txt` (every parameter with valid and invalid values, malformed DSNs,
+  4,000 random combinations) and on every zone name of `/usr/share/zoneinfo` and Go's
+  tzdata plus junk names.
+- `run.py.txt my_cases.py.txt`: Go `./tbls` and the front door (`RUST_ANYTHING_FALLBACK_LOG`
+  counts declines) on the same config, comparing stdout, stderr and exit code (go-sql-driver
+  log timestamps and ephemeral ports normalized). Servers: `start-servers.sh.txt`
+  (throwaway MySQL 8.4.13, MySQL 5.7.44 and MariaDB 10.5.29, all with TLS, unix sockets
+  bind-mounted, users for every plugin, `auth_ed25519` on MariaDB), `fakemy.py.txt`
+  (scripted servers for mysql_clear_password, mysql_old_password, unknown plugins, closed /
+  reset connections, malformed handshakes, bad public keys), the shared compose servers
+  (connect only).
+- The wave-4 TLS list (`rust/datasource-http-rs/tests/probes/my_cases.py.txt`) rerun on
+  these servers (ports mapped, the other-CA server dropped).
+- Results: `result_dsn.txt`, `result_my_cases.txt`, `result_wave4_cases.txt`.
+
+| cases | total | identical | declined | mismatched |
+|---|---:|---:|---:|---:|
+| `ParseDSN` corpus (`dsncorpus.py.txt`) | 4,756 | 4,756 | 0 | 0 |
+| `loc` zone names | 638 | 638 | 0 | 0 |
+| `my_cases.py.txt` (front door) | 276 | 262 | 14 | 0 |
+| wave-4 TLS cases on the w7 servers | 61 | 61 | 0 | 0 |
+
+Declines in `my_cases.py.txt`: `strict=true` (Go panics, 3), MySQL 5.7 over TLS (Go
+and rustls both get a `handshake_failure` alert, gohttp declines it, 8), `readTimeout` /
+`writeTimeout=1ns` (2), the `udp` transport (Go hangs, 1).
 
 `tests/live.rs` (needs the compose databases, `make db`, and `TBLS_LIVE_DB=1`):
 
@@ -120,9 +197,14 @@ driver.analyze(&mut s)?;
 For every case of `tests/fixtures/cases.json` it creates the case's databases from
 `tests/fixtures/sql`, runs the real DSN layer (`datasource_rs::analyze`) and this driver, and
 compares `to_json_output(false/true)` byte for byte with what the Go probe printed, or the
-exact Go error text, then drops the databases. Without `TBLS_LIVE_DB=1` the live tests are
-skipped; the unit tests (DSN parsing, scrambles, packet helpers, version comparison, regexes,
-query texts) and the fixture-index check always run. See `tests/fixtures/README.md`.
+exact Go error text, then drops the databases (the cases without setup only read). The
+`charset`, `tls=skip-verify`, `interpolateParams` and `sql_mode` URLs are no longer
+expected to decline (2026-12-10: `my8_testdb`, `my56_testdb`, `maria_testdb` 30 checks,
+0 mismatches; the cases with setup scripts were not rerun, they write to the shared
+servers). Without `TBLS_LIVE_DB=1` the live tests are skipped; the unit tests (DSN parsing
+and error texts, durations, scrambles incl. go-sql-driver's old-password and ed25519
+vectors, packet helpers, version comparison, regexes, query texts) and the fixture-index
+check always run. See `tests/fixtures/README.md`.
 
 `cargo run --example analyze -- [--maria] [--show|--hide] <driver dsn> <schema name>` prints
 the JSON (or the error) for one database.

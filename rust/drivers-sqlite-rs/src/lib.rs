@@ -25,7 +25,9 @@
 #[path = "../../ddl-rs/src/port.rs"]
 mod ddl;
 mod goscan;
+mod open;
 mod sqlite;
+mod tz;
 
 pub use schema_rs::{Error, Result};
 

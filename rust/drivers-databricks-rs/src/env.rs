@@ -34,6 +34,9 @@ pub enum ClientKind {
     Default,
     /// databricks-sdk-go `httpclient.ApiClient` (`defaultTransport`, 60 s request timeout).
     Sdk,
+    /// databricks-sdk-go's `azureTenantIdFetchClient` (`http.DefaultTransport`, redirects
+    /// not followed: `CheckRedirect` returns `http.ErrUseLastResponse`).
+    SdkNoRedirect,
 }
 
 impl HttpRequest {
@@ -128,6 +131,27 @@ pub trait Env: Send + Sync {
     fn getenv(&self, key: &str) -> Option<String>;
     /// `time.Now().Unix()`.
     fn now_unix(&self) -> i64;
+    /// `time.Now()` in nanoseconds since the Unix epoch (token expiries, retry deadlines,
+    /// rate limits). Tests use a virtual clock that advances with [`Env::sleep`].
+    fn now_nanos(&self) -> i128 {
+        i128::from(self.now_unix()) * 1_000_000_000
+    }
+    /// `os.ReadFile` (config files, OIDC token files).
+    fn read_file(&self, path: &str) -> std::io::Result<Vec<u8>> {
+        std::fs::read(path)
+    }
+    /// `os.Stat`: `Ok((is_regular, size, mode bits))`.
+    fn stat(&self, path: &str) -> std::io::Result<(bool, u64, u32)> {
+        let m = std::fs::metadata(path)?;
+        #[cfg(unix)]
+        let mode = {
+            use std::os::unix::fs::PermissionsExt;
+            m.permissions().mode()
+        };
+        #[cfg(not(unix))]
+        let mode = 0;
+        Ok((m.is_file(), m.len(), mode))
+    }
     /// Random bytes (Go `crypto/rand` / `math/rand`).
     fn random_bytes(&self, buf: &mut [u8]);
     /// Whether a file exists (SDK config file lookup).
@@ -137,6 +161,7 @@ pub trait Env: Send + Sync {
     /// Go's standard logger (`log.Printf`, which databricks-sdk-go's default `SimpleLogger`
     /// writes its Info and Warn lines with): `2006/01/02 15:04:05 <msg>` on stderr.
     fn log(&self, msg: &str) {
+        goslog::prelude::flush();
         eprintln!("{} {msg}", crate::goutil::log_stamp(self.now_unix()));
     }
 }
@@ -184,6 +209,13 @@ impl Env for SystemEnv {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+            .unwrap_or(0)
+    }
+
+    fn now_nanos(&self) -> i128 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| i128::try_from(d.as_nanos()).unwrap_or(i128::MAX))
             .unwrap_or(0)
     }
 

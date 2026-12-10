@@ -9,9 +9,12 @@ types, defaults, `MS_Description` comments), PRIMARY KEY / UNIQUE / FOREIGN KEY 
 constraints with system-generated names shortened to `*`, triggers, indexes, relations,
 functions and procedures, `driver.name` / `driver.database_version` / `driver.meta.dict`.
 
-It talks to the server with its own pure-Rust TDS 7.4 client (`tds`), written after
-go-mssqldb v1.11.2 so the server sees the same session, and TLS from rustls on the
-pure-Rust RustCrypto provider (`rustls-rustcrypto`): no C, no FFI, no ring / aws-lc.
+It talks to the server with its own pure-Rust TDS 7.4 / 8.0 client (`tds`, `connect`),
+written after go-mssqldb v1.11.2 so the server sees the same session, with TLS from
+`crates/gohttp` (Go's `crypto/tls` / `crypto/x509` on rustls + RustCrypto) and rustls
+directly for `InsecureSkipVerify` setups; NTLM on RustCrypto (MD4, MD5, HMAC, DES); Azure AD
+(`azuresql://`, `fedauth=`) on `crates/azidentity`. No C, no FFI, no ring / aws-lc, no
+external programs.
 
 ```rust
 use drivers_mssql_rs::Mssql;
@@ -28,30 +31,60 @@ driver.analyze(&mut s)?;
 
 - `Mssql::open(driver_dsn)`: what `datasource.Analyze` does for the `sqlserver` dburl driver
   (`dburl.Open` = go-mssqldb `msdsn.Parse` of the driver DSN, then `db.Ping()`), then
-  `mssql.New`. `Mssql::open_sql(sql_driver, driver_dsn)` takes `SqlTarget.sql_driver` too
-  (`azuresql`, i.e. a `fedauth` parameter: `Unsupported`). `Mssql::open_azuresql(url)` is
-  `datasource.AnalyzeAzureSQL` (`azuresql://`): always `Unsupported` (Azure AD).
+  `mssql.New`. `Mssql::open_sql(sql_driver, driver_dsn)` / `open_sql_env(.., env)` also take
+  the `azuresql` driver (a `fedauth` parameter); `Mssql::open_azuresql(url)` /
+  `open_azuresql_env(url, env)` is `datasource.AnalyzeAzureSQL` after `prepareAzureSQLURL`
+  (the rewritten `sqlserver://` URL). `env` is Go's view of `os.Getenv` (`GoEnv`).
   `Mssql::new(Conn)`, `connection()`.
 - `Mssql::analyze(&self, &mut Schema)` (Go `Analyze`), `Mssql::info()` (Go `Info`).
-- `dsn::parse` / `dsn::Config` (msdsn), `tds::Conn` (`connect`, `query`, `exec`,
-  `negotiated()` -> `Negotiated::{None, LoginOnly, Full}`).
+- `dsn::parse` / `dsn::Config` (msdsn), `tds::Conn` (`connect`, `connect_with(cfg,
+  Some(&mut FedAuth))`, `query`, `exec`, `negotiated()`), `azuread::validate` (the connector's
+  `validateParameters`).
 - Re-exports `schema_rs::{Error, Result}`. `Error::Go(msg)` displays exactly the Go
   `err.Error()`; `Error::Unsupported(reason)` means: fall back to the Go original.
 
 ## Connection (go-mssqldb v1.11.2)
 
-- PRELOGIN with go-mssqldb's fields (driver version 1.11.2, the instance name from the URL
-  path, thread id, MARS off, a TRACEID unless `notraceid`).
-- TLS, exactly where go-mssqldb uses it: `encrypt` not given (tbls' usual DSNs) means
-  `EncryptionOff` with `TrustServerCertificate` implied: the TLS handshake runs inside TDS
-  PRELOGIN packets and only the LOGIN7 packet is encrypted, the rest of the session is plain
-  (the server answers `ENCRYPT_OFF`); `encrypt=true&TrustServerCertificate=true` encrypts the
-  whole session; `encrypt=disable` never negotiates TLS. As with Go's `InsecureSkipVerify`
-  the certificate chain and name are not checked, but the handshake signature is verified
-  against the certificate's key. TLS 1.2 and 1.3 (`tlsmin=1.3`: 1.3 only).
-- LOGIN7 as go-mssqldb builds it (TDS 7.4, `fUseDB | fSetLang`, `fODBC`, app name
-  `go-mssqldb`, server name `host\instance`, the workstation from `/proc/sys/kernel/hostname`,
-  read-only intent), SQL Server authentication.
+- `msdsn.Parse` in Go's order with Go's texts: `log` (`ParseUint`; it only selects what the
+  driver logs and tbls sets no logger), `timezone` (`time.LoadLocation` with the embedded
+  tzdata, `crates/tbls-expr`), `port`, `packet size` and `failoverport` (`ParseUint` base 0:
+  `0x`, `0o`, `0b`, leading `0`, underscores), timeouts, `applicationintent`, `disableretry`,
+  `protocol` (`tcp`, `admin`; others `No protocol handler is available for protocol: '..'`),
+  `hostnameincertificate`, `encrypt` / `trustservercertificate` / `certificate` /
+  `servercertificate` / `tlsmin` (`parseTLS`, `SetupTLS`, their conflicts and file errors),
+  `columnencryption`, `multisubnetfailover`, `notraceid`, `guid conversion`, `epa enabled` /
+  `MSSQL_USE_EPA`, `change password`, `workstation id`, `app name`, `serverspn`.
+- Dialing: SQL Server Browser for `host\instance` without a port (`getInstances` over UDP
+  1434: `CLNT_UCAST_INST`, or `CLNT_UCAST_DAC` with `protocol=admin`; failures only lead to
+  `no instance matching '..' returned from host '..'`; instance names compared as
+  `stringForInstanceNameComparison` does and upper-cased; ports parsed base 0), then
+  `tcpDialer.DialSqlConnection` (gonet: Go's resolver, dialer and `wrapConnErr` texts,
+  `multiSubnetFailover`), all within the dial timeout; the failover partner when the primary
+  fails (`failoverpartner`, `failoverport`, same TLS config).
+- PRELOGIN with go-mssqldb's fields (driver version 1.11.2, instance, thread id, MARS off,
+  TRACEID unless `notraceid`, FEDAUTHREQUIRED with federated authentication) and
+  `readPrelogin` / `interpretPreloginResponse` errors.
+- TLS exactly where go-mssqldb uses it: inside PRELOGIN packets (`tlsHandshakeConn`, one TDS
+  message per server flight: rustls' early writes are held until the flight is read, as Go
+  buffers them), for the login packet only (`ENCRYPT_OFF`) or the whole session; with
+  `encrypt=strict` first on TCP with ALPN `tds/8.0` and TDS 8.0 in LOGIN7. Verifying setups
+  (`TrustServerCertificate=false`, `certificate`, system roots incl. `SSL_CERT_FILE`,
+  `hostnameincertificate`, a server requiring TLS with `encrypt=disable`) use `gohttp`'s Go
+  `crypto/tls`; `InsecureSkipVerify` setups (the default, `trustservercertificate=true`,
+  `servercertificate`'s byte comparison) use rustls with a verifier that still checks the
+  handshake signature against the certificate key, also for SQL Server's self-generated v1
+  certificates. Errors: `TLS Handshake failed: <crypto/tls error>`, `server certificate
+  doesn't match the provided certificate`, `failed to setup TLS: ...`.
+- LOGIN7 as `prepareLogin` / `sendLogin` build it (TDS 7.4 or 8.0, `fUseDB | fSetLang`,
+  `fODBC`, app name, `host\instance`, workstation from `/proc/sys/kernel/hostname`, read-only
+  intent, change password, rune counts as lengths as Go writes them), with SQL Server
+  authentication, NTLM (`DOMAIN\user` or `authenticator=ntlm`: `integratedauth/ntlm` NEGOTIATE,
+  then AUTHENTICATE with NTLMv2 / NTLM2 session response / NTLMv1 as the server's flags ask;
+  Go's errors; `authenticator=krb5` and others: `provider .. not found`), or federated
+  authentication (FEDAUTH feature extension; security token in LOGIN7, or the ADAL workflow:
+  FEDAUTHINFO, then the token from `azuread.rs` in a FEDAUTH token packet).
+- Routing ENVCHANGE: the session reconnects to the routed `host[\instance]` and port, with
+  the TLS server name updated unless `hostnameincertificate` was given.
 - `db.Ping()` is `select 1;`. Queries without arguments are SQL batches; queries with
   arguments are `sp_executesql` RPCs with `@p1 nvarchar(n)` (the object id as a string, as Go
   scans and passes it). Every request after the first carries RESETCONNECTION (database/sql's
@@ -60,18 +93,35 @@ driver.analyze(&mut s)?;
   collected until a DONE / DONEPROC with an error, the error prints as `mssql.Error.Error()`
   (`mssql: <message> (<number>)`, one line per collected error; the `login error: ` prefix
   go-mssqldb adds is lost because `Error()` prints the copy in `All`), DONEINPROC is not
-  checked, `doneSrvError` is `SQL Server had internal error`. Values convert as
-  `convertAssign` does (`int64` into `string`, NULL into `string` / `int` / `bool` is
-  `sql: Scan error on column index N, name "x": converting NULL to string is unsupported`).
+  checked, `doneSrvError` is `SQL Server had internal error`. `char`/`varchar` values are
+  decoded with their collation's code page (`internal/cp`: cp437, 850, 874, 932, 936, 949,
+  950, 1250-1258; tables generated from go-mssqldb by `src/cp/gen_cp.py.txt`; UTF-8 and
+  Unicode-only collations as bytes). Values convert as `convertAssign` does.
 - The SQL is `mssql.go`'s byte for byte (`queries.rs`; a unit test checks each text against
   `drivers/mssql/mssql.go`).
 - One connection serves the whole analysis, like Go's pool does here.
+
+## Azure AD (`azuresql://`, `fedauth=`; go-mssqldb `azuread`)
+
+`azuread.rs` ports `validateParameters` (every workflow's parameter checks and texts,
+`splitTenantAndClientID`, common credential options) and `provideActiveDirectoryToken`
+(tenant from the server's STS URL or `client@tenant`, scope `<spn>/.default`, the
+credential per workflow, matched case-sensitively as Go's `switch` does: other spellings get
+`DefaultAzureCredential`). Credentials come from `crates/azidentity` (see its README):
+service principal with secret or PEM certificate, managed identity (IMDS, App Service;
+`user id` = client ID, `resource id`), workload identity, client assertion, username/password
+(`applicationclientid`), environment, default chain, `ActiveDirectoryServicePrincipalAccessToken`
+(security token library).
 
 ## Faithfulness notes (all kept from Go)
 
 - `ms://host:port/db` becomes `sqlserver://host:port/db?database=db`: msdsn reads the path as
   an instance name (`host\db`), which the port number makes irrelevant except in PRELOGIN
-  and LOGIN7. Without a port Go asks SQL Server Browser for the instance (`Unsupported`).
+  and LOGIN7. Without a port Go asks SQL Server Browser for the instance (so
+  `ms://host/db` needs a Browser that knows an instance named like the database).
+- The NTLMv2 blob's timestamp is `time.Now().UnixNano()` written big-endian (go-mssqldb's,
+  not the FILETIME the spec asks for), and LM / NTLMv1 hashes upper-case the password with
+  Go's `strings.ToUpper`.
 - A database with compatibility level 100 fails with `mssql: Incorrect syntax near '('.
   (102)` (`STRING_AGG ... WITHIN GROUP`).
 - `convertSystemNamed` replaces the last `_suffix` (`PK__users__3213E83F...` -> `PK__users_*`).
@@ -87,46 +137,86 @@ driver.analyze(&mut s)?;
 
 ## Unsupported (falls back to Go)
 
-- (Ported 2026-12-10: TLS that verifies the server certificate, `TrustServerCertificate=false`
-  with system roots or `certificate=*.pem|*.der`, through `crates/gohttp`'s Go `crypto/tls`
-  inside PRELOGIN packets; errors `TLS Handshake failed: ...`, `failed to setup TLS: ...`;
-  proof: 39 cases against Go, 36 identical, 3 declined, 0 mismatches, see
-  `datasource-http-rs/README.md`.) Still Unsupported: `encrypt=strict` (TDS 8),
-  `servercertificate`, `hostnameincertificate`, verification against an IPv6 host
-  (`setupTLSCommonName`), `.der` files Go rejects (asn1 texts), handshake I/O failures; a TLS handshake with `packet size` below
-  4096 (go-mssqldb fails nondeterministically: `invalid packet size` or `EOF`); every TLS
-  error (Go prints `crypto/tls` texts).
-- Azure AD (`azuresql://`, `fedauth`), NTLM (`DOMAIN\user`), `authenticator`, a server
-  asking for federated authentication.
-- Instance names without a port (SQL Server Browser), `protocol` other than `tcp`, failover
-  partners, routing ENVCHANGEs, `log` other than `0`, `timezone`, `columnencryption`,
-  `change password`, `packet size` not in plain decimal, ADO / ODBC connection strings,
-  connection-string keys that differ only in case or several duplicate keys (Go reports one
-  at random).
-- Dial errors gonet declines (Go's cgo resolver, ...; others print go-mssqldb's
-  `unable to open tcp connection with host '<host>:<port>': <net.OpError>` or the bare
-  `lookup ...` DNS error through `crates/gonet`), parallel `multiSubnetFailover` dials that
-  fail with different texts (Go reports the last to arrive), I/O errors, malformed or unexpected TDS streams,
-  RETURNVALUE / SSPI tokens, non-ASCII `varchar` values (go-mssqldb decodes them with the
-  collation's code page), `text` / `ntext` / `image` / `sql_variant` result columns (none of
-  `drivers/mssql`'s queries returns them), login strings outside the BMP (go-mssqldb writes
-  rune counts as UTF-16 lengths).
+- External programs and browsers (ADR-020, awaiting the user's approval):
+  `fedauth=ActiveDirectoryAzCli`, `ActiveDirectoryAzureDeveloperCli`,
+  `ActiveDirectoryInteractive`, `ActiveDirectoryDeviceCode`, and `DefaultAzureCredential`
+  (also `ActiveDirectoryDefault`, `ActiveDirectoryIntegrated`) when the chain reaches
+  `AzureCLICredential` (Environment, WorkloadIdentity and ManagedIdentity all unavailable).
+- Not ported: `ActiveDirectoryAzurePipelines`, `ActiveDirectoryOnBehalfOf`; managed identity
+  on Service Fabric / Azure Arc / Azure ML / Cloud Shell; PKCS#12 client certificates and
+  non-RSA keys; regional and ADFS authorities; federated (WS-Trust) user realms;
+  `AZURE_SDK_GO_LOGGING=all`; see `crates/azidentity/README.md` for response shapes that
+  decline.
+- `columnencryption=true` (Always Encrypted: go-mssqldb then describes parameter
+  encryption); EPA (`epa enabled`) with NTLM over TLS 1.2 (needs `tls-unique`); TLS
+  verification with a server name containing `:` (`setupTLSCommonName`: ported in
+  `connect.rs` but unproved, no IPv6 here); `.der` files Go's x509 parser rejects (asn1
+  texts); a TLS handshake with `packet size` below 4096 (go-mssqldb fails
+  nondeterministically).
+- TLS errors without a reproduced Go text: in `InsecureSkipVerify` setups any rustls
+  protocol error; in verifying setups a failed read inside PRELOGIN packets (`cannot read
+  handshake packet: ...`, e.g. `tlsmin=1.3` against a TLS 1.2 server) because
+  `gohttp::tls` formats socket errors itself (see "Needs other crates").
+- ADO / ODBC connection strings (dburl never produces them), connection-string keys that
+  differ only in case or several duplicate keys (Go reports one at random), `time.Duration`
+  overflows of huge timeouts, `ZONEINFO` with `timezone`, non-UTF-8 SQL Browser data,
+  instance names Rust upper-cases differently from Go (`ß`).
+- Dial errors gonet declines (Go's cgo resolver, ...), parallel `multiSubnetFailover` dials
+  that fail with different texts (Go reports the last to arrive), I/O errors after login,
+  malformed or unexpected TDS streams (`Invalid TDS stream: ...`), RETURNVALUE tokens,
+  `text` / `ntext` / `image` / `sql_variant` result columns (none of `drivers/mssql`'s
+  queries returns them), `varchar` bytes that are not UTF-8 in a Unicode-only collation.
 - `keepAlive` is parsed but not applied to the socket (no effect on output).
+
+## Needs other crates (not changed here)
+
+- `crates/gohttp`: (1) with `insecure_skip_verify` its handshake signature check goes through
+  webpki, which rejects v1 certificates (`UnsupportedCertVersion`); SQL Server's
+  self-generated certificate is v1, so this crate keeps its own rustls verifier for those
+  setups (`tls.rs`). (2) `net_op_error` ignores a `GoIoError` returned by a custom `Socket`
+  (it formats every read error as a `net.OpError` from the addresses), so Go texts such as
+  `cannot read handshake packet: EOF` from the PRELOGIN wrapper decline in verifying setups.
+
+## Needs live verification
+
+No Azure account or Windows domain here; everything below was proved against scripted
+servers only: Entra ID token, OpenID configuration and instance discovery responses of real
+tenants (shapes beyond those scripted may decline), IMDS and App Service on real Azure
+resources, workload identity on AKS, the FEDAUTH exchange with Azure SQL Database / Fabric
+(FEDAUTHINFO from a real gateway, the redirect connection policy's routing ENVCHANGE), NTLM
+against a real domain controller-backed SQL Server, SQL Server Browser on Windows, and
+`encrypt=strict` against SQL Server 2022 (the fake is a TDS 8 front with a Go-compatible TLS
+server).
 
 ## Proof
 
-`tests/live.rs` (needs the compose SQL Server, `make db`, and `TBLS_LIVE_DB=1`):
+Differential runs against Go `./tbls` (output, stderr, exit status), harness in
+`tests/probes/` (copy to a scratch directory; `README.md` there lists the setup):
 
-    TBLS_LIVE_DB=1 cargo test --test live            # TBLS_LIVE_CASE=<prefix> to filter
+| suite | cases | identical | declined | mismatched |
+|---|---:|---:|---:|---:|
+| `ms_cases.py.txt` (front door vs Go: TLS verification, `hostnameincertificate`, `servercertificate`, `encrypt=strict`, dsn.tls, NTLMv2 / NTLM2 / NTLMv1 / `authenticator`, SQL Browser incl. DAC, routing, collations, msdsn parameters, failover, protocol errors) | 81 | 80 | 1 | 0 |
+| `az_cases.py.txt` (driver vs Go, request for request: every request's method, target, headers in order and form body, plus output: secret / certificate / assertion / workload / password / managed identity (IMDS, App Service) / environment / default chain, retries, `Retry-After`, OpenID and discovery errors, custom authority hosts, token response errors, validation errors) | 76 | 75 | 1 | 0 |
+| `az_cases.py.txt` through the front door (`FRONT=1`) | see below | | | |
 
-For every case of `tests/fixtures/cases.json` it creates the case's databases and logins
-from `tests/fixtures/sql`, runs the real DSN layer (`datasource_rs::analyze`) and this
+The declines are the expected ones: `tlsmin=1.3` against a TLS 1.2 server (gohttp, see
+above) and the default chain reaching the Azure CLI (ADR-020). Servers: a throwaway SQL
+Server 2019 (`w7-ms`, TLS certificate from a scratch CA, databases with Japanese, Latin1,
+Cyrillic and UTF-8 collations) and scripted fronts (`fakesql.py.txt`: PRELOGIN, TLS inside
+PRELOGIN or TDS 8 strict TLS, NTLM challenge with NTLMv2 verification, FEDAUTHINFO /
+security token, routing; then it logs in to the real server and relays the session),
+`fakebrowser.py.txt` (UDP 1434), `fakeentra.py.txt` (Entra ID, IMDS, App Service, and a
+CONNECT/HTTP proxy so the real host names are used).
+
+`tests/live.rs` (needs the compose SQL Server, `make db`, and `TBLS_LIVE_DB=1`; the
+`ms_testdb` cases only read): for every case of `tests/fixtures/cases.json` it creates the
+case's databases and logins from `tests/fixtures/sql`, runs the real DSN layer and this
 driver, and compares `to_json_output(false/true)` byte for byte with what the Go probe
-printed, or the exact Go error text, or expects `Unsupported`, then drops what it created.
-`live_tls_modes` checks the TLS mode negotiated for each `encrypt` setting. Without
-`TBLS_LIVE_DB=1` the live tests are skipped; the unit tests (msdsn parsing and its error
-texts, LOGIN7 / PRELOGIN encoding, UCS-2, Scan errors, the converters, query texts) and the
-fixture-index check always run. See `tests/fixtures/README.md`.
+printed, or the exact Go error text. `ms_testdb-no-port`'s text depends on whether a SQL
+Browser answers on localhost:1434 (`testdb` without one, `TESTDB` with one, as in Go).
+The unit tests (msdsn parsing and its error texts incl. base-0 `ParseUint`, LOGIN7 /
+PRELOGIN encoding, NTLM against MS-NLMP's test vectors, code pages, UCS-2, Scan errors,
+the converters, query texts) always run.
 
 `cargo run --example analyze -- <tbls dsn> [--inline]` prints the JSON (or the error) for one
 DSN.

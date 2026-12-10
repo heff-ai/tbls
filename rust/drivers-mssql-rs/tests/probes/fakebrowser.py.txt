@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""SQL Server Browser on UDP 127.0.0.1:1434 (and ::1): instances from argv as NAME=PORT,
+'raw:<hex>' answers verbatim, 'silent' never answers."""
+import socket, struct, sys, threading
+insts = [a for a in sys.argv[1:]]
+
+def answer(req):
+    if "silent" in insts:
+        return None
+    for a in insts:
+        if a.startswith("raw:"):
+            return bytes.fromhex(a[4:])
+    if req and req[0] == 0x0F:
+        name = req[2:].rstrip(b"\0").decode()
+        for a in insts:
+            n, p = a.split("=")
+            if n.upper() == name.upper():
+                return struct.pack("<BHBH", 5, 6, 1, int(p, 0))
+        return None
+    s = ""
+    for a in insts:
+        n, p = a.split("=")
+        s += f"ServerName;W7;InstanceName;{n};IsClustered;No;Version;15.0.2000.5;tcp;{p};;"
+    b = s.encode("latin-1")
+    return struct.pack("<BH", 5, len(b)) + b
+
+def serve(fam, addr):
+    s = socket.socket(fam, socket.SOCK_DGRAM)
+    s.bind((addr, 1434))
+    while True:
+        req, peer = s.recvfrom(4096)
+        r = answer(req)
+        if r is not None:
+            s.sendto(r, peer)
+
+#threading.Thread(target=serve, args=(socket.AF_INET6, "::1"), daemon=True).start()
+serve(socket.AF_INET, "127.0.0.1")

@@ -30,10 +30,22 @@ pub struct HttpRequest {
 pub struct HttpResponse {
     pub status: u16,
     pub headers: Vec<(String, String)>,
+    /// What reading the body gave before `body_err` (all of it when that is `None`).
     pub body: Vec<u8>,
+    /// Reading the body failed after `body` (Go's `Read` error, as the caller sees it when
+    /// it reads that far): `Error::Go(text)` or `Error::Unsupported`.
+    pub body_err: Option<Error>,
 }
 
 impl HttpResponse {
+    /// `io.ReadAll(resp.Body)`: the body, or the read error.
+    pub fn read_all(&self) -> Result<&[u8]> {
+        match &self.body_err {
+            Some(e) => Err(e.clone()),
+            None => Ok(&self.body),
+        }
+    }
+
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
@@ -181,46 +193,131 @@ impl PlainHttp {
     }
 }
 
-/// gosnowflake's Snowflake transport (`createTransport` with OCSP and CRL off): Go's
-/// `http.Transport` with `ProxyFromEnvironment`, a 30 s dial timeout, 3 idle connections
-/// per host kept 30 minutes, and `SNOWFLAKE_MIN_TLS_VERSION` applied; ported by
+/// gosnowflake's `transportType`s (`defaultTransportConfigs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransportKind {
+    /// Snowflake itself: 3 idle connections kept 30 minutes, 30 s dial timeout.
+    Snowflake,
+    /// The OAuth identity provider: 1 idle connection kept 30 s, 30 s dial timeout.
+    OAuth,
+    /// Workload identity metadata services: like OAuth, without a proxy.
+    Wif,
+}
+
+/// gosnowflake's transports (`createTransport` with OCSP and CRL off): Go's
+/// `http.Transport` with the DSN's proxy (`proxyHost`, ...) or `ProxyFromEnvironment`, the
+/// type's dial timeout and idle pool, and `SNOWFLAKE_MIN_TLS_VERSION` applied; ported by
 /// `crates/gohttp` (pure Rust TLS, Go's error texts).
 #[derive(Clone)]
 pub struct GoHttp {
     transport: gohttp::http::Transport,
 }
 
+/// The DSN's connection proxy (`createProxy`): `None` when `proxyHost` is empty.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DsnProxy {
+    pub host: String,
+    pub port: i64,
+    pub user: String,
+    pub password: String,
+    pub protocol: String,
+    pub no_proxy: String,
+}
+
+impl DsnProxy {
+    pub fn from_config(cfg: &crate::config::Config) -> Option<DsnProxy> {
+        if cfg.proxy_host.is_empty() {
+            return None;
+        }
+        Some(DsnProxy {
+            host: cfg.proxy_host.clone(),
+            port: cfg.proxy_port,
+            user: cfg.proxy_user.clone(),
+            password: cfg.proxy_password.clone(),
+            protocol: cfg.proxy_protocol.clone(),
+            no_proxy: cfg.no_proxy.clone(),
+        })
+    }
+
+    /// `connectionProxy.String()`: `url.URL{Scheme, Host: JoinHostPort(host, port), User}`.
+    pub fn url_string(&self) -> String {
+        let host = self.host.trim_matches(|c| c == '[' || c == ']');
+        let user = (!self.user.is_empty() && !self.password.is_empty())
+            .then(|| gohttp::url::Userinfo::user_password(&self.user, &self.password));
+        gohttp::url::Url {
+            scheme: self.protocol.clone(),
+            host: gonet::ip::join_host_port(host, &self.port.to_string()),
+            user,
+            ..gohttp::url::Url::default()
+        }
+        .string()
+    }
+
+    /// `httpproxy.Config{HTTPSProxy, HTTPProxy, NoProxy}` (CGI off).
+    pub fn proxy(&self) -> gohttp::http::Proxy {
+        let u = self.url_string();
+        gohttp::http::Proxy::Config(gohttp::proxy::Config {
+            http_proxy: u.clone(),
+            https_proxy: u,
+            no_proxy: self.no_proxy.clone(),
+            cgi: false,
+        })
+    }
+}
+
+/// `sfconfig.ApplyMinTLSVersion` for `SNOWFLAKE_MIN_TLS_VERSION`.
+fn min_tls_config() -> Result<Option<gohttp::tls::Config>> {
+    if let Ok(v) = std::env::var("SNOWFLAKE_MIN_TLS_VERSION")
+        && !v.is_empty()
+    {
+        let l = v.trim().to_lowercase();
+        let min = match l.as_str() {
+            "1.2" | "tlsv1.2" => gohttp::tls::VERSION_TLS12,
+            "1.3" | "tlsv1.3" => gohttp::tls::VERSION_TLS13,
+            _ => {
+                return Err(go(format!(
+                    "invalid SNOWFLAKE_MIN_TLS_VERSION value: {l}. Valid values are: 1.2, 1.3, TLSv1.2, TLSv1.3"
+                )));
+            }
+        };
+        return Ok(Some(gohttp::tls::Config {
+            min_version: min,
+            ..gohttp::tls::Config::default()
+        }));
+    }
+    Ok(None)
+}
+
 impl GoHttp {
-    /// The transport, or Go's error for an invalid `SNOWFLAKE_MIN_TLS_VERSION`.
+    /// The Snowflake transport with `ProxyFromEnvironment`, or Go's error for an invalid
+    /// `SNOWFLAKE_MIN_TLS_VERSION`.
     pub fn new() -> Result<GoHttp> {
-        let mut t = gohttp::http::Transport {
+        Self::with(TransportKind::Snowflake, None)
+    }
+
+    /// The transport of `kind` with the DSN's proxy (`None`: `ProxyFromEnvironment`).
+    pub fn with(kind: TransportKind, proxy: Option<&DsnProxy>) -> Result<GoHttp> {
+        let (idle, per_host) = match kind {
+            TransportKind::Snowflake => (Duration::from_secs(30 * 60), 3),
+            TransportKind::OAuth | TransportKind::Wif => (Duration::from_secs(30), 1),
+        };
+        let proxy = match (kind, proxy) {
+            (TransportKind::Wif, _) => gohttp::http::Proxy::None,
+            (_, Some(p)) => p.proxy(),
+            (_, None) => gohttp::http::Proxy::FromEnvironment,
+        };
+        let t = gohttp::http::Transport {
             dial_timeout: Some(Duration::from_secs(30)),
-            idle_conn_timeout: Some(Duration::from_secs(30 * 60)),
-            max_idle_conns_per_host: 3,
+            idle_conn_timeout: Some(idle),
+            max_idle_conns_per_host: per_host,
+            proxy,
             // gosnowflake's &http.Transport{TLSClientConfig, DialContext, ...} has no
             // ForceAttemptHTTP2: HTTP/1.1 only (no ALPN), as in Go.
             force_attempt_http2: false,
             custom_dial: true,
+            tls_client_config: min_tls_config()?,
             ..gohttp::http::Transport::default()
         };
-        if let Ok(v) = std::env::var("SNOWFLAKE_MIN_TLS_VERSION")
-            && !v.is_empty()
-        {
-            let l = v.trim().to_lowercase();
-            let min = match l.as_str() {
-                "1.2" | "tlsv1.2" => gohttp::tls::VERSION_TLS12,
-                "1.3" | "tlsv1.3" => gohttp::tls::VERSION_TLS13,
-                _ => {
-                    return Err(go(format!(
-                        "invalid SNOWFLAKE_MIN_TLS_VERSION value: {l}. Valid values are: 1.2, 1.3, TLSv1.2, TLSv1.3"
-                    )));
-                }
-            };
-            t.tls_client_config = Some(gohttp::tls::Config {
-                min_version: min,
-                ..gohttp::tls::Config::default()
-            });
-        }
         Ok(GoHttp { transport: t })
     }
 }
@@ -244,13 +341,25 @@ impl Transport for GoHttp {
             r.header.set(k, v);
         }
         let mut resp = client.do_request(r).map_err(map)?;
-        let body = resp.body.read_all().map_err(|e| match e {
-            // Go fails later, while decoding the body (texts differ per caller).
-            gohttp::Error::Go(m) => TransportError::Unsupported(format!(
-                "reading a response body failed ({m}): gosnowflake reports it per call site"
-            )),
-            gohttp::Error::Unsupported(r) => TransportError::Unsupported(r),
-        })?;
+        // Read like Go's callers do (`io.ReadAll` / `json.Decoder`): the bytes before a
+        // failing read are kept with the error, which the caller reports when it needs
+        // more than those bytes.
+        let mut body = Vec::new();
+        let mut body_err = None;
+        let mut buf = [0u8; 8192];
+        loop {
+            match std::io::Read::read(&mut resp.body, &mut buf) {
+                Ok(0) => break,
+                Ok(n) => body.extend_from_slice(buf.get(..n).unwrap_or_default()),
+                Err(e) => {
+                    body_err = Some(match gohttp::tls::go_error_of(&e) {
+                        gohttp::Error::Go(m) => go(m),
+                        gohttp::Error::Unsupported(r) => unsupported(r),
+                    });
+                    break;
+                }
+            }
+        }
         let mut headers = Vec::new();
         for (k, vs) in resp.header.iter() {
             for v in vs {
@@ -261,6 +370,7 @@ impl Transport for GoHttp {
             status: resp.status_code,
             headers,
             body,
+            body_err,
         })
     }
 }
@@ -519,6 +629,7 @@ fn read_response(
         status,
         headers,
         body,
+        body_err: None,
     })
 }
 

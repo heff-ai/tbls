@@ -17,6 +17,11 @@ Expected outputs come from the real Go code: `datasource.Analyze(config.DSN{URL:
   for one Go probe analysis (`record.py`), with `<name>.env` holding the probe's local
   address, `$USER` and host name (they are part of every query packet).
 
+- `http/<name>/<n>.req` / `<n>.resp`: one HTTP-protocol exchange of Go `./tbls out -t json
+  --dsn ch+http://default@127.0.0.1:28123/<db>` (the proxy port; the replay test substitutes
+  its own in the `Host` header), recorded by `generator/httprecord.py.txt` in front of a
+  ClickHouse 24.4 HTTP port holding tbls' `testdb`.
+
 ## Regenerating
 
 Copy `generator/main.go.txt` to `main.go` and `generator/gen.py.txt` to `gen.py` in a

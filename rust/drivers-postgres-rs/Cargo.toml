@@ -11,6 +11,8 @@ name = "drivers_postgres_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Go init-time stderr lines come first (goslog::prelude).
+goslog = { path = "../crates/goslog" }
 schema-rs = { path = "../schema-rs" }
 datasource-rs = { path = "../datasource-rs" }
 # Go's resolver and dialer (connection error texts), pure Rust.
@@ -18,11 +20,13 @@ gonet = { path = "../crates/gonet" }
 # Go's crypto/tls and crypto/x509 (sslmode, sslrootcert, client certificates), pure Rust.
 gohttp = { path = "../crates/gohttp" }
 regex = "1"
-# Only the SCRAM-SHA-256 client and the MD5 password hash are used (pure Rust: RustCrypto
-# sha2/hmac/md-5, base64, rand); the wire protocol itself is written in src/pq.
-postgres-protocol = { version = "=0.6.13", default-features = false }
-# SASLprep check (postgres-protocol's own dependency): lib/pq does not SASLprep passwords.
-stringprep = "=0.1.5"
+# lib/pq's SCRAM-SHA-256 client and MD5 password hash (src/pq/scram.rs), pure Rust
+# (RustCrypto); the nonce comes from the OS random source like Go's crypto/rand.
+hmac = "0.13"
+sha2 = "0.11"
+md5 = { package = "md-5", version = "0.11" }
+base64 = "0.23"
+getrandom = { version = "0.4", features = ["sys_rng"] }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

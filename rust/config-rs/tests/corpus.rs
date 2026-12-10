@@ -1,6 +1,10 @@
-//! Config decoding corpus against Go (`tests/fixtures/corpus.jsonl`, 36,920 configs): the
-//! systematic value x position corpus and whole-file transforms of `features.py.txt`, and
-//! 6,000 random and mutated configs of `corpus.py.txt` (seed 7), each run through
+//! Config decoding corpus against Go (`tests/fixtures/corpus.jsonl`, 43,658 configs): the
+//! systematic value x position corpus and whole-file transforms of `features.py.txt`,
+//! 6,000 random and mutated configs of `corpus.py.txt` (seed 7), and 3,738 cases of an
+//! independent verification (`"e": "v"` and the last lines: hand-written adversarial
+//! configs of `verify_adv.py.txt`, multi-document inputs of `verify_docs.py.txt` whose
+//! `...` makes Go's document slices share one array, and maps of 199 to 1,000 entries,
+//! which Go's parser parses by recursing once per entry), each run through
 //! `config.New()` + `Load(path)` by the Go probe (`probe_main.go.txt`, mode `loadb`) and
 //! packed by `pack_corpus.py.txt` (FNV-1a 64 of Go's canonical result JSON).
 //!
@@ -15,7 +19,24 @@ use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
 fn env(which: &str) -> BTreeMap<String, String> {
-    let pairs: &[(&str, &str)] = if which == "f" {
+    let pairs: &[(&str, &str)] = if which == "v" {
+        &[
+            ("ZZA", "hello"),
+            ("ZZN", ""),
+            ("ZZC", "a: b"),
+            ("ZZQ", "it's \"q\""),
+            ("ZZNL", "line1\nline2"),
+            ("ZZH", "x # y"),
+            ("ZZU", "\u{e9}\u{1F600}"),
+            ("ZZL", "[1, 2]"),
+            ("ZZT", "\ttab"),
+            ("ZZD", "$ZZA"),
+            ("ZZB", "${ZZA}"),
+            ("ZZBS", "a\\nb"),
+            ("ZZCOLON", "x:y"),
+            ("ZZDASH", "- x"),
+        ]
+    } else if which == "f" {
         &[
             ("ZZA", "hello"),
             ("ZZE", ""),
@@ -109,7 +130,7 @@ fn fnv(s: &str) -> String {
 #[test]
 fn corpus_matches_go() {
     let text = std::fs::read_to_string(fixtures().join("corpus.jsonl")).expect("corpus");
-    let envs = [("c", env("c")), ("f", env("f"))];
+    let envs = [("c", env("c")), ("f", env("f")), ("v", env("v"))];
     let dir = work_dir("corpus");
     let path = dir.join("case.yml");
     let p = path.to_str().expect("utf-8 path").to_string();

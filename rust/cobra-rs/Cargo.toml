@@ -9,6 +9,8 @@ description = "Rust port of what spf13/cobra v1.10.2 + spf13/pflag v1.0.9 do for
 crate-type = ["rlib"]
 
 [dependencies]
+# Go init-time stderr lines come first (goslog::prelude).
+goslog = { path = "../crates/goslog" }
 gosys = { path = "../crates/gosys" }
 config-rs = { path = "../config-rs" }
 datasource-rs = { path = "../datasource-rs" }

@@ -20,9 +20,17 @@ pub struct ClientEnv {
 
 pub fn client_env() -> Result<ClientEnv> {
     if std::env::consts::OS != "linux" {
-        return Err(unsupported(
-            "CLIENT_ENVIRONMENT outside Linux (uname / registry OS version)",
-        ));
+        // internal/os and internal/compilation report nothing outside Linux (no OS
+        // details, no libc, `unknown` linking).
+        return Ok(ClientEnv {
+            os: crate::rest::goos().to_string(),
+            os_version: os_version()?,
+            os_details: None,
+            isa: crate::rest::goarch().to_string(),
+            linking_mode: "unknown".to_string(),
+            libc_family: String::new(),
+            libc_version: String::new(),
+        });
     }
     let (family, version) = libc_info();
     Ok(ClientEnv {
@@ -36,7 +44,9 @@ pub fn client_env() -> Result<ClientEnv> {
     })
 }
 
-/// `getOSVersion`: `uname` sysname + "-" + release (Go panics if uname fails).
+/// `getOSVersion` on Linux: `uname` sysname + "-" + release (Go panics if uname fails),
+/// read from procfs (the kernel's `utsname` fields).
+#[cfg(target_os = "linux")]
 fn os_version() -> Result<String> {
     let read = |p: &str| -> Result<String> {
         std::fs::read_to_string(p)
@@ -48,6 +58,26 @@ fn os_version() -> Result<String> {
         read("/proc/sys/kernel/ostype")?,
         read("/proc/sys/kernel/osrelease")?
     ))
+}
+
+/// `getOSVersion` on other Unix systems (`unix.Uname`, through rustix: libc on macOS).
+#[cfg(all(unix, not(target_os = "linux")))]
+fn os_version() -> Result<String> {
+    let u = rustix::system::uname();
+    // unix.ByteSliceToString: up to the first NUL (CStr), bytes as they are.
+    let s = |c: &std::ffi::CStr| String::from_utf8_lossy(c.to_bytes()).into_owned();
+    Ok(format!("{}-{}", s(u.sysname()), s(u.release())))
+}
+
+/// `getWindowsOSVersion`: the `CurrentVersion` registry key's values.
+#[cfg(windows)]
+fn os_version() -> Result<String> {
+    Ok(crate::winreg::windows_os_version())
+}
+
+#[cfg(not(any(unix, windows)))]
+fn os_version() -> Result<String> {
+    Err(unsupported("CLIENT_ENVIRONMENT OS_VERSION on this OS"))
 }
 
 const OS_RELEASE_KEYS: [&str; 8] = [

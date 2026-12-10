@@ -1,0 +1,15 @@
+#!/bin/sh
+# Start the scripted servers used by ms_cases.py.txt and az_cases.py.txt (run from this dir).
+pkill -f "fakesql.py 475" ; pkill -f fakebrowser.py ; pkill -f "fakeentra.py 47443"
+sleep 0.5
+L=log=fake.log
+for spec in "47501 sql" "47502 sql enc=1" "47503 ntlm pass=secret" "47504 ntlm pass=secret flags=0x00088201" \
+  "47505 ntlm pass=secret flags=0x00008201" "47506 route route=localhost:47501" "47507 strict" \
+  "47508 ntlm pass=secret enc=2" "47509 route route=127.0.0.1\\INSTX:47501" "47510 sql db=master" \
+  "47511 badprelogin body=" "47512 badprelogin body=x" "47520 fedauth enc=1 fedreq=01"; do
+  nohup python3 fakesql.py $spec $L >/dev/null 2>&1 &
+done
+nohup python3 fakebrowser.py INSTX=47510 SqlExpress=47510 OTHER=0x >/dev/null 2>&1 &
+echo '{}' > scen.json
+nohup python3 fakeentra.py 47443 47480 entra.log scen.json >/dev/null 2>&1 &
+sleep 1

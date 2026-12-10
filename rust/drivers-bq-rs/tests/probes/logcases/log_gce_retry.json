@@ -1,0 +1,44 @@
+{
+ "name": "log_gce_retry",
+ "args": [
+  "out",
+  "bq://proj/ds"
+ ],
+ "scenario": {
+  "routes": [
+   {
+    "uri": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fbigquery",
+    "status": 503,
+    "body": "busy",
+    "times": 1
+   },
+   {
+    "uri": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fbigquery",
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"access_token\":\"md-tok\",\"expires_in\":3599,\"token_type\":\"Bearer\"}"
+   },
+   {
+    "uri": "/computeMetadata/v1/universe/universe-domain",
+    "status": 404,
+    "body": "nf"
+   },
+   {
+    "body": "{\"kind\":\"bigquery#dataset\",\"id\":\"proj:ds\",\"description\":\"desc\",\"labels\":{\"b\":\"2\",\"a\":\"1\"},\"datasetReference\":{\"projectId\":\"proj\",\"datasetId\":\"ds\"}}",
+    "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"tables\":[{\"tableReference\":{\"projectId\":\"proj\",\"datasetId\":\"ds\",\"tableId\":\"t1\"}}]}",
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=&prettyPrint=false"
+   },
+   {
+    "body": "{\"id\":\"proj:ds.t1\",\"type\":\"TABLE\",\"schema\":{\"fields\":[{\"name\":\"a\",\"type\":\"STRING\",\"mode\":\"REQUIRED\",\"description\":\"aa\"},{\"name\":\"r\",\"type\":\"RECORD\",\"fields\":[{\"name\":\"x\",\"type\":\"INTEGER\"}]}]}}",
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t1?alt=json&prettyPrint=false"
+   }
+  ]
+ },
+ "env": {
+  "GCE_METADATA_HOST": "{{PLAIN}}"
+ }
+}

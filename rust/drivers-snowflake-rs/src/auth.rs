@@ -388,7 +388,7 @@ pub fn authenticate(rest: &Rest, input: &LoginInput) -> Result<AuthData> {
         RetryCfg::Nil,
     )?;
     let respd = match resp.status {
-        200 => match crate::rest::decode(&resp.body, &AUTH_RESPONSE_TYPE) {
+        200 => match crate::rest::decode_resp(&resp, &AUTH_RESPONSE_TYPE) {
             Ok(v) => v,
             Err(Error::Go(m)) => {
                 rest.logger.error(
@@ -425,6 +425,7 @@ pub fn authenticate(rest: &Rest, input: &LoginInput) -> Result<AuthData> {
             .into());
         }
         s => {
+            rest.read_body_or_log(&resp, "auth.go:226", None)?;
             return Err(SnowflakeError::with_state(
                 ERR_FAILED_TO_AUTH,
                 SQL_STATE_CONNECTION_REJECTED,

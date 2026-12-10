@@ -792,7 +792,7 @@
    "name": "conn__target_session_attrs",
    "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_empty?sslmode=disable&target_session_attrs=read-write",
    "setup": "pg15_empty",
-   "unsupported": true
+   "unsupported": false
   },
   {
    "name": "conn__host_query_overridden",
@@ -924,7 +924,7 @@
    "name": "pg15__role_nfkc_password",
    "dsn": "pg://tbls_pgrs_nfkc:%EF%BD%90%EF%BD%81%EF%BD%93%EF%BD%93@localhost:55413/tbls_pgrs_pg15_roles?sslmode=disable",
    "setup": "pg15_roles",
-   "unsupported": true
+   "unsupported": false
   },
   {
    "name": "pg15__role_wrong_password",
@@ -966,7 +966,7 @@
    "name": "pg18__role_nfkc_password",
    "dsn": "pg://tbls_pgrs_nfkc:%EF%BD%90%EF%BD%81%EF%BD%93%EF%BD%93@localhost:55418/tbls_pgrs_pg18_roles?sslmode=disable",
    "setup": "pg18_roles",
-   "unsupported": true
+   "unsupported": false
   },
   {
    "name": "pg18__role_wrong_password",

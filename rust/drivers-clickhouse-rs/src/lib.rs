@@ -20,10 +20,13 @@
 mod bind;
 mod clickhouse;
 mod column;
+mod compress;
 pub mod dsn;
+mod gostrconv;
+pub mod http;
 pub mod native;
 mod wire;
 
-pub use clickhouse::ClickHouse;
+pub use clickhouse::{ClickHouse, Transport, connect};
 pub use native::Conn;
 pub use schema_rs::{Error, Result};

@@ -51,23 +51,19 @@
     ],
     [
      "-charset",
-     "my://root:mypass@localhost:33308/testdb?charset=latin1",
-     "unsupported"
+     "my://root:mypass@localhost:33308/testdb?charset=latin1"
     ],
     [
      "-tls-skip-verify",
-     "my://root:mypass@localhost:33308/testdb?tls=skip-verify",
-     "unsupported"
+     "my://root:mypass@localhost:33308/testdb?tls=skip-verify"
     ],
     [
      "-interpolate",
-     "my://root:mypass@localhost:33308/testdb?interpolateParams=true",
-     "unsupported"
+     "my://root:mypass@localhost:33308/testdb?interpolateParams=true"
     ],
     [
      "-sql-mode",
-     "my://root:mypass@localhost:33308/testdb?sql_mode=ansi",
-     "unsupported"
+     "my://root:mypass@localhost:33308/testdb?sql_mode=ansi"
     ]
    ],
    "drop_users": []

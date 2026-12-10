@@ -1,0 +1,21 @@
+POST /?client_protocol_version=54460&database=testdb&default_format=Native HTTP/1.1
+Host: 127.0.0.1:28123
+User-Agent: clickhouse-go/2.51.0 (database/sql; lv:go/1.27.3; os:linux)
+Content-Length: 243
+Authorization: Basic ZGVmYXVsdDo=
+
+
+SELECT
+    uuid,
+    name,
+    engine,
+    partition_key,
+    sorting_key,
+    sampling_key,
+    primary_key,
+    create_table_query,
+    comment,
+    dependencies_database,
+    dependencies_table
+FROM system.tables
+WHERE database = 'testdb'

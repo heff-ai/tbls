@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Request-for-request comparison of Go ./tbls and the Rust driver on Azure AD scenarios.
+
+  azcmp.py CASEFILE [filter]
+
+CASEFILE defines CASES = [{"name", "url", "env": {...}, "scen": {...}}]. Both programs run
+with the fake Entra/IMDS/proxy (fakeentra.py on 47443/47480) and the fake SQL Server
+(fakesql.py fedauth on 47520+). Outputs (stdout+stderr, exit status) and the sequence of
+requests the fakes saw are compared; random request ids and client assertions are
+normalized (the assertion's header and claim names are kept; its signature is checked).
+"""
+import base64, json, os, re, subprocess, sys
+H = os.path.dirname(os.path.abspath(__file__))
+RS = os.environ.get("RS", "/home/user/tbls/rust/drivers-mssql-rs/target/debug/examples/analyze")
+# FRONT=1: run the Rust front door (rust/app) like Go and detect declines with
+# RUST_ANYTHING_FALLBACK_LOG (a declined case ran Go).
+FRONT = os.environ.get("FRONT") == "1"
+FRONT_BIN = "/home/user/tbls/rust/app/target/debug/tbls"
+GO = "/home/user/tbls/tbls"
+
+
+def b64d(s):
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def norm_assertion(a):
+    try:
+        h, c, sig = a.split(".")
+        hd = json.loads(b64d(h))
+        cl = json.loads(b64d(c))
+        for k in ("jti", "exp", "nbf"):
+            if k in cl:
+                cl[k] = "<" + k + ">"
+        return "JWT" + json.dumps([hd, cl, len(b64d(sig))])
+    except Exception as e:
+        return a
+
+
+def norm_req(r):
+    if r["method"] == "CONNECT":
+        return ["CONNECT", r["target"]]
+    hs = []
+    for k, v in r.get("headers") or []:
+        if k.lower() in ("client-request-id", "x-ms-client-request-id"):
+            v = "<uuid>"
+        hs.append([k, v])
+    body = r.get("body") or ""
+    if "client_assertion=" in body and "jwt-bearer" in body:
+        parts = []
+        for kv in body.split("&"):
+            k, _, v = kv.partition("=")
+            if k == "client_assertion":
+                from urllib.parse import unquote_plus
+                v = norm_assertion(unquote_plus(v))
+            parts.append(k + "=" + v)
+        body = "&".join(parts)
+    return [r["method"], r["target"], hs, body]
+
+
+def run(who, case):
+    env = {"PATH": "/usr/bin:/bin", "HOME": "/root", "SSL_CERT_FILE": H + "/../pki/ca.pem",
+           "HTTPS_PROXY": "http://127.0.0.1:47480", "HTTP_PROXY": "http://127.0.0.1:47480"}
+    for k, v in case.get("env", {}).items():
+        if v is None:
+            env.pop(k, None)
+        else:
+            env[k] = v
+    open(H + "/scen.json", "w").write(json.dumps(case.get("scen", {})))
+    open(H + "/entra.log", "w").close()
+    fl = H + "/fallback.log"
+    if os.path.exists(fl):
+        os.remove(fl)
+    if who == "go":
+        args = [GO, "out", "-t", "json", case["url"]]
+    elif FRONT:
+        args = [FRONT_BIN, "out", "-t", "json", case["url"]]
+        env["RUST_ANYTHING_FALLBACK_LOG"] = fl
+    else:
+        args = [RS, case["url"]]
+    p = subprocess.run(args, capture_output=True, env=env, timeout=300)
+    out = (p.stdout + p.stderr).decode(errors="replace")
+    if FRONT:
+        out = (p.stdout + b"\n--stderr--\n" + p.stderr).decode(errors="replace")
+    if who == "rs" and FRONT:
+        if os.path.exists(fl) and os.path.getsize(fl) > 0:
+            return ("DECLINED", open(fl).read()), []
+        out = out + f"\nexit={p.returncode}"
+    elif who == "go":
+        out = out + f"\nexit={p.returncode}" if FRONT else out
+    if who == "rs" and not FRONT:
+        if p.returncode != 0:
+            return ("DECLINED", out.strip()), []
+        if out.startswith("ERR:"):
+            out = out[4:]
+    reqs = [norm_req(json.loads(l)) for l in open(H + "/entra.log")]
+    return out.strip(), reqs
+
+
+def main():
+    ns = {}
+    exec(open(sys.argv[1]).read(), ns)
+    flt = sys.argv[2] if len(sys.argv) > 2 else ""
+    stats = {"identical": 0, "declined": 0, "mismatch": 0}
+    for case in ns["CASES"]:
+        if flt not in case["name"]:
+            continue
+        go = run("go", case)
+        rs = run("rs", case)
+        if isinstance(rs[0], tuple):
+            kind = "declined"
+        elif go == rs:
+            kind = "identical"
+        else:
+            kind = "mismatch"
+        stats[kind] += 1
+        first = go[0].splitlines()[0][:110] if go[0] else ""
+        print(f"{kind:9} {case['name']:34} {len(go[1])} reqs  {first}")
+        if kind == "mismatch":
+            if go[0] != rs[0]:
+                print("   GO OUT:", go[0][:1500])
+                print("   RS OUT:", rs[0][:1500])
+            if go[1] != rs[1]:
+                for i in range(max(len(go[1]), len(rs[1]))):
+                    a = go[1][i] if i < len(go[1]) else None
+                    b = rs[1][i] if i < len(rs[1]) else None
+                    if a != b:
+                        print("   GO REQ", i, json.dumps(a)[:900])
+                        print("   RS REQ", i, json.dumps(b)[:900])
+                        break
+        if kind == "declined":
+            print("   why:", rs[0][1][:300])
+    print(json.dumps(stats))
+
+
+main()

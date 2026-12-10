@@ -1,0 +1,64 @@
+// dsnprobe: go-sql-driver/mysql v1.10.1 ParseDSN on every stdin line (one DSN per line,
+// JSON-quoted); prints one result line per DSN, compared with
+// `cargo run --example dsnprobe` (rust/drivers-mysql-rs/examples/dsnprobe.rs).
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/go-sql-driver/mysql"
+)
+
+func one(dsn string) (out string) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = "PANIC"
+		}
+	}()
+	c, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		return "ERR " + err.Error()
+	}
+	var ps []string
+	for k, v := range c.Params {
+		ps = append(ps, k+"="+v)
+	}
+	sort.Strings(ps)
+	tls := "none"
+	if c.TLS != nil {
+		tls = fmt.Sprintf("skip=%v sn=%s", c.TLS.InsecureSkipVerify, c.TLS.ServerName)
+	}
+	b, _ := json.Marshal([]any{c.User, c.Passwd, c.Net, c.Addr, c.DBName, strings.Join(ps, "&"),
+		c.ConnectionAttributes, c.Collation, c.Loc.String(), c.MaxAllowedPacket, tls,
+		c.AllowFallbackToPlaintext, pos(c.Timeout), pos(c.ReadTimeout), pos(c.WriteTimeout),
+		c.AllowAllFiles, c.AllowCleartextPasswords, c.AllowNativePasswords, c.AllowOldPasswords,
+		c.CheckConnLiveness, c.ClientFoundRows, c.ColumnsWithAlias, c.InterpolateParams,
+		c.MultiStatements, c.ParseTime, c.RejectReadOnly})
+	return "OK " + string(b)
+}
+
+// pos: timeouts only act when positive (the Rust port keeps None otherwise).
+func pos(d time.Duration) int64 {
+	if d <= 0 {
+		return 0
+	}
+	return int64(d)
+}
+
+func main() {
+	s := bufio.NewScanner(os.Stdin)
+	s.Buffer(make([]byte, 1<<20), 1<<20)
+	for s.Scan() {
+		var dsn string
+		if err := json.Unmarshal(s.Bytes(), &dsn); err != nil {
+			panic(err)
+		}
+		fmt.Println(one(dsn))
+	}
+}

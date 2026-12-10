@@ -25,6 +25,7 @@ pub mod env;
 pub mod goerr;
 pub mod grpc;
 pub mod isprint;
+pub mod logging;
 pub mod pb;
 pub mod proto;
 pub mod rows;
@@ -117,7 +118,40 @@ pub fn analyze_spanner_ctx(db: &str, ctx: &gcpauth::Ctx) -> Result<schema_rs::Sc
     let rand_id = client::rand_id_for_process()?;
     let mut transport = H2Transport::new(endpoint);
     let per_rpc: Option<&dyn PerRpcAuth> = if auth.is_no_auth() { None } else { Some(&auth) };
-    analyze_with(db, e.client_config(), &mut transport, per_rpc, rand_id)
+    // GOOGLE_SDK_GO_LOGGING_LEVEL: grpctransport's dial with credentials warns that
+    // DirectPath is off (once per process), then the client logs its RPCs.
+    let log = gcpauth::internallog::logger(ctx);
+    if (log.on() || e.log_client_options.is_some()) && !gcpauth::internallog::local_zone_supported()
+    {
+        return Err(Error::Unsupported(
+            "logging with a local time zone the port cannot read".into(),
+        ));
+    }
+    if log.enabled(goslog::Level::Warn) && logging::experimental_logging() {
+        return Err(Error::Unsupported(
+            "GOOGLE_SDK_GO_EXPERIMENTAL_LOGGING: gax's gcp.client.request warnings are not reproduced"
+                .into(),
+        ));
+    }
+    if per_rpc.is_some() {
+        logging::directpath_warning_once(&log);
+    }
+    if let Some(o) = e.log_client_options {
+        // After newSessionManager, before the session's CreateSession (started there in a
+        // goroutine; the options line comes first).
+        let project = db
+            .strip_prefix("projects/")
+            .and_then(|r| r.split('/').next())
+            .unwrap_or("");
+        let line = logging::client_options_line(&(ctx.process.log_time)(), project, o);
+        ctx.process.log_sink.write(line.as_bytes());
+    }
+    let mut s = schema_rs::Schema::new();
+    s.name = db.to_string();
+    let mut c = Client::new(db, e.client_config(), &mut transport, per_rpc, rand_id);
+    c.log = log;
+    spanner::analyze(&mut c, &mut s)?;
+    Ok(s)
 }
 
 /// The endpoint Go dials (exposed for the glue's diagnostics).

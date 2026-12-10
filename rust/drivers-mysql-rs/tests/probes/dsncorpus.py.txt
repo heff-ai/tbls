@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Generates the DSN corpus for dsnprobe (Go) vs examples/dsnprobe.rs (Rust): one JSON
+string per line on stdout. Deterministic (seeded)."""
+import json, random
+
+random.seed(20261210)
+BASES = ["root:mypass@tcp(localhost:33308)/testdb", "u@tcp(h)/db", "tcp(::1)/db", "/db",
+         "u:p@unix(/tmp/m.sock)/db", "unix()/db", "u@tcp4(h:1)/db", "u@tcp6([::1]:1)/db",
+         "u@udp()/db", "u@foo()/db", "u:p:q@tcp(h:1)/d%41b", "u:p@:/x@tcp(h:1)/db",
+         "tcp(h:1)/d%zz", "tcp(h/db", "tcp(h)x/db", "tcp(h)x)/db", "nodsn", "", "/", "@/",
+         "u@(h:1)/db", "u@tcp([fe80::1%25eth0]:3306)/db", "u@tcp(h:)/db", "u@tcp(:1)/db",
+         "u@tcp(a:b:c)/db", "u@tcp([::1])/db", "u@tcp(h)/", "u@tcp(h)/a/b"]
+BOOLS = ["allowAllFiles", "allowCleartextPasswords", "allowFallbackToPlaintext",
+         "allowNativePasswords", "allowOldPasswords", "checkConnLiveness", "clientFoundRows",
+         "columnsWithAlias", "compress", "interpolateParams", "multiStatements", "parseTime",
+         "rejectReadOnly"]
+BOOLV = ["1", "0", "true", "false", "TRUE", "FALSE", "True", "False", "yes", "", "tRue", "2"]
+DUR = ["timeout", "readTimeout", "writeTimeout", "timeTruncate"]
+DURV = ["1s", "10ms", "1.5h", "-1s", "0", "+0", "-0", "", "1", "1q", "x", ".s", "1.s", ".5s",
+        "1h2m3s4ms5us6ns", "1µs", "1μs", "9223372036854775807ns",
+        "9223372036854775808ns", "2562048h", "2562047h", "0.0000000001s", "1e3s", "--1s",
+        "+-1s", "1s2", "1é", "1\u0001", "1\"s", "300000000000000000000ns"]
+LOCV = ["UTC", "Local", "", "Asia%2FTokyo", "Asia/Tokyo", "America%2FNew_York", "Nowhere",
+        "Nowhere%2FZone", "..%2Fx", "%2Fetc%2Fpasswd", "%5Cx", "America", "zone.tab",
+        "Europe%2FLondon%2Fx", "EST5EDT", "Etc%2FGMT%2B9", "%zz", "a%00b", "posixrules",
+        "right%2FUTC", "localtime", "tzdata.zi", "leap-seconds.list", "+VERSION", "Factory",
+        "US%2FPacific", "Asia%2FTokyo%2F"]
+TLSV = ["true", "false", "1", "0", "skip-verify", "Skip-Verify", "preferred", "PREFERRED",
+        "", "custom", "a+b", "%zz", "%74rue", "skip%2Dverify", "sKip-verify",
+        "prİferred", "TRUE", "yes", "%66alse"]
+OTHER = [("charset", ["utf8mb4", "utf8,latin1", "", "utf8mb4%2Clatin1", ","]),
+         ("collation", ["utf8mb4_bin", "sjis_bin", "nope", "", "big5_chinese_ci"]),
+         ("maxAllowedPacket", ["0", "-1", "1024", "x", "", "+5", "-", "99999999999999999999",
+                               "9223372036854775807", "-9223372036854775808",
+                               "-9223372036854775809", "1_000", "0x10", "１"]),
+         ("serverPubKey", ["k", "", "%zz", "a+b"]),
+         ("connectionAttributes", ["a:b,c:d", "%zz", "x", ""]),
+         ("strict", ["true"]),
+         ("sql_mode", ["%27ANSI%27", "ANSI", "%zz", "a+b", ""]),
+         ("time_zone", ["%27%2B09%3A00%27"]),
+         ("show_auto_increment", [""]), ("x", ["1", "%"]), ("tls", TLSV), ("loc", LOCV)]
+ALL = [(k, BOOLV) for k in BOOLS] + [(k, DURV) for k in DUR] + OTHER
+
+out = []
+for b in BASES:
+    out.append(b)
+for k, vals in ALL:
+    for v in vals:
+        out.append("u:p@tcp(h:1)/db?%s=%s" % (k, v))
+        out.append("u:p@tcp(h:1)/db?x=1&%s=%s&parseTime=true" % (k, v))
+for _ in range(4000):
+    b = random.choice(BASES)
+    n = random.randint(0, 5)
+    ps = []
+    for _ in range(n):
+        k, vals = random.choice(ALL)
+        ps.append("%s=%s" % (k, random.choice(vals)) if random.random() > 0.05 else k)
+    d = b + (("?" + "&".join(ps)) if ps else "")
+    out.append(d)
+for d in out:
+    print(json.dumps(d))

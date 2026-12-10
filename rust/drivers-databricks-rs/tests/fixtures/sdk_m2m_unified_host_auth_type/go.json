@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&client_id=cid&client_secret=csec",
+ "error": "failed to get table info: failed during request visitor: default auth: oidc: unknown host type: UNIFIED_HOST. Config: host=https://dbc-mock.cloud.databricks.com:443, account_id=acc-1, client_id=cid, client_secret=***"
+}

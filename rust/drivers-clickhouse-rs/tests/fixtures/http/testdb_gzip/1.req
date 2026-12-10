@@ -1,0 +1,8 @@
+POST /?client_protocol_version=54460&database=testdb&default_format=Native HTTP/1.1
+Host: 127.0.0.1:28123
+User-Agent: clickhouse-go/2.51.0 (database/sql; lv:go/1.27.3; os:linux)
+Content-Length: 8
+Accept-Encoding: gzip
+Authorization: Basic ZGVmYXVsdDo=
+
+SELECT 1

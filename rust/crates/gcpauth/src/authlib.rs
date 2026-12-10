@@ -496,7 +496,7 @@ impl TokenProvider for TwoLegged {
             profile: ClientProfile::AuthDefault,
             body_limit: Some(BODY_LIMIT),
         };
-        let resp = match do_request(&self.ctx, &req) {
+        let resp = match crate::internallog::round_trip_logged(&self.ctx, &req, "2LO token") {
             Ok(r) => r,
             Err(HttpError::NewRequest(t)) => return Err(go(t).into()),
             Err(e) => return Err(TokErr::transport("auth: cannot fetch token: ", &e)),
@@ -580,6 +580,10 @@ impl TokenProvider for SelfSigned {
         };
         let tok = encode_jws_auth(&self.kid, &c, &self.key)
             .map_err(|e| unsupported(format!("credentials: could not encode JWT: {e}")))?;
+        crate::internallog::logger(&self.ctx).debug(
+            "created self-signed JWT",
+            &[goslog::Attr::str("token", tok.as_str())],
+        );
         Ok(Token {
             value: tok,
             token_type: "Bearer".into(),
@@ -628,7 +632,7 @@ impl TokenProvider for ThreeLegged {
             profile: ClientProfile::AuthDefault,
             body_limit: Some(BODY_LIMIT),
         };
-        let resp = match do_request(&self.ctx, &req) {
+        let resp = match crate::internallog::round_trip_logged(&self.ctx, &req, "3LO token") {
             Ok(r) => r,
             Err(e) => return Err(TokErr::transport("", &e)),
         };
@@ -797,21 +801,22 @@ impl TokenProvider for Impersonate {
             profile: ClientProfile::AuthDefault,
             body_limit: Some(BODY_LIMIT),
         };
-        let resp = match do_request(&self.ctx, &req) {
-            Ok(r) => r,
-            Err(HttpError::NewRequest(t)) => {
-                return Err(go(format!(
-                    "credentials: unable to create impersonation request: {t}"
-                ))
-                .into());
-            }
-            Err(e) => {
-                return Err(TokErr::transport(
-                    "credentials: unable to generate access token: ",
-                    &e,
-                ));
-            }
-        };
+        let resp =
+            match crate::internallog::round_trip_logged(&self.ctx, &req, "impersonated token") {
+                Ok(r) => r,
+                Err(HttpError::NewRequest(t)) => {
+                    return Err(go(format!(
+                        "credentials: unable to create impersonation request: {t}"
+                    ))
+                    .into());
+                }
+                Err(e) => {
+                    return Err(TokErr::transport(
+                        "credentials: unable to generate access token: ",
+                        &e,
+                    ));
+                }
+            };
         if !(200..300).contains(&resp.status_code) {
             return Err(go(format!(
                 "credentials: status code {}: {}",
@@ -849,7 +854,7 @@ impl TokenProvider for ComputeProvider {
             v.set("scopes", &self.scopes.join(","));
             uri = format!("{uri}?{}", v.encode());
         }
-        let body = metadata::get(&self.ctx, &uri, ClientProfile::Metadata)
+        let body = metadata::get_logged(&self.ctx, &uri, ClientProfile::Metadata)
             .map_err(|e| md_tok_err(e).wrap("credentials: cannot fetch token: "))?;
         let res =
             gojson::decoder_decode_struct(body.as_bytes(), &METADATA_TOKEN_RESP).map_err(|e| {

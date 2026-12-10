@@ -131,12 +131,22 @@ pub enum TlsParam {
 }
 
 impl TlsParam {
+    /// The `TLSConfig` string as `Config.normalize` reads it.
+    pub fn from_config(s: &str) -> TlsParam {
+        match s {
+            "false" | "" => TlsParam::Off,
+            "true" => TlsParam::True,
+            "skip-verify" => TlsParam::SkipVerify,
+            "preferred" => TlsParam::Preferred,
+            n => TlsParam::Named(n.to_string()),
+        }
+    }
+
     /// `Config.normalize`: the `tls.Config` (`None`: no TLS), with `ServerName` set to the
     /// host of `addr` unless verification is skipped.
     pub(crate) fn setup(&self, addr: &str) -> Result<Option<TlsSetup>> {
         let mut s = match self {
             TlsParam::Off => return Ok(None),
-            TlsParam::Named(n) if n.is_empty() => return Ok(None),
             TlsParam::True => TlsSetup {
                 cfg: tls::Config::default(),
                 verify_ca: None,

@@ -1,0 +1,16 @@
+CREATE TABLE users (id serial PRIMARY KEY, name text NOT NULL, email varchar(255) UNIQUE);
+COMMENT ON TABLE users IS 'Users table';
+CREATE TABLE posts (id bigserial PRIMARY KEY, user_id int NOT NULL REFERENCES users(id), title text, created timestamptz DEFAULT now());
+CREATE INDEX posts_user_id_idx ON posts(user_id);
+CREATE VIEW post_titles AS SELECT p.title, u.name FROM posts p JOIN users u ON u.id = p.user_id;
+CREATE ROLE certuser LOGIN SUPERUSER;
+CREATE ROLE scramuser LOGIN SUPERUSER PASSWORD 'ｐａｓｓ';
+CREATE ROLE scramuser2 LOGIN SUPERUSER PASSWORD 'pässwörd';
+CREATE ROLE sslonly LOGIN SUPERUSER PASSWORD 'pw';
+SET password_encryption = 'md5';
+CREATE ROLE md5user LOGIN SUPERUSER PASSWORD 'md5pass';
+RESET password_encryption;
+CREATE ROLE pwuser LOGIN SUPERUSER PASSWORD 'clear pass';
+CREATE ROLE trustuser LOGIN SUPERUSER;
+CREATE ROLE rouser LOGIN SUPERUSER PASSWORD 'ro';
+ALTER ROLE rouser SET default_transaction_read_only = on;

@@ -6,22 +6,22 @@
 //! Protocol revision 54460 (`DBMS_TCP_PROTOCOL_VERSION` of clickhouse-go), no compression
 //! (clickhouse-go's default for the native protocol), no TLS.
 
-use std::io::Write;
-use std::net::TcpStream;
+use std::collections::BTreeMap;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use schema_rs::{Error, Result};
 
 use crate::column::{ColData, ColType};
-use crate::dsn::Options;
+use crate::dsn::{Method, Options, SettingValue};
 use crate::wire::{Buffer, Reader};
 
 /// `ClientTCPProtocolVersion` (`proto.DBMS_TCP_PROTOCOL_VERSION`).
 pub const CLIENT_TCP_PROTOCOL_VERSION: u64 = 54460;
 /// clickhouse-go v2.51.0.
 pub const CLIENT_VERSION: (u64, u64, u64) = (2, 51, 0);
-/// `ClientInfo.String()` for a `database/sql` connection built with go1.27.3 on Linux.
-pub const CLIENT_NAME: &str = "clickhouse-go/2.51.0 (database/sql; lv:go/1.27.3; os:linux)";
 
 const REV_CLIENT_INFO: u64 = 54032;
 const REV_SERVER_TIMEZONE: u64 = 54058;
@@ -29,6 +29,7 @@ const REV_QUOTA_KEY_IN_CLIENT_INFO: u64 = 54060;
 const REV_SERVER_DISPLAY_NAME: u64 = 54372;
 const REV_VERSION_PATCH: u64 = 54401;
 const REV_CLIENT_WRITE_INFO: u64 = 54420;
+const REV_SETTINGS_AS_STRINGS: u64 = 54429;
 const REV_INTERSERVER_SECRET: u64 = 54441;
 const REV_OPENTELEMETRY: u64 = 54442;
 const REV_DISTRIBUTED_DEPTH: u64 = 54448;
@@ -56,11 +57,6 @@ const SERVER_EXTREMES: u8 = 8;
 const SERVER_LOG: u8 = 10;
 const SERVER_TABLE_COLUMNS: u8 = 11;
 const SERVER_PROFILE_EVENTS: u8 = 14;
-
-/// `Options.DialTimeout` default.
-const DIAL_TIMEOUT: Duration = Duration::from_secs(30);
-/// `Options.ReadTimeout` default.
-const READ_TIMEOUT: Duration = Duration::from_secs(300);
 
 fn unsupported(msg: impl Into<String>) -> Error {
     Error::Unsupported(msg.into())
@@ -128,20 +124,66 @@ impl QueryResult {
     }
 }
 
+/// The socket: plain TCP or TLS (`tls.DialWithDialer`), shared by the reader and writer.
+enum Net {
+    Tcp(TcpStream),
+    Tls(Box<gohttp::tls::Conn<gohttp::tls::TcpConn>>),
+}
+
+#[derive(Clone)]
+struct Shared(Arc<Mutex<Net>>);
+
+impl Shared {
+    fn with<T>(&self, f: impl FnOnce(&mut Net) -> std::io::Result<T>) -> std::io::Result<T> {
+        let mut g = self
+            .0
+            .lock()
+            .map_err(|_| std::io::Error::other("connection lock poisoned"))?;
+        f(&mut g)
+    }
+}
+
+impl Read for Shared {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.with(|n| match n {
+            Net::Tcp(s) => s.read(buf),
+            Net::Tls(s) => s.read(buf),
+        })
+    }
+}
+
 /// A clickhouse-go native connection.
-#[derive(Debug)]
 pub struct Conn {
-    stream: TcpStream,
+    net: Shared,
     reader: Reader,
     revision: u64,
     server: ServerInfo,
     local_addr: String,
+    client_name: String,
+    settings: BTreeMap<String, SettingValue>,
+    compression: bool,
 }
 
-/// `net.DialTimeout("tcp", addr, 30s)`: Go's resolver, dialer and `net.OpError` texts
+impl std::fmt::Debug for Conn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Conn")
+            .field("revision", &self.revision)
+            .field("server", &self.server)
+            .finish()
+    }
+}
+
+fn from_gohttp(e: gohttp::Error) -> Error {
+    match e {
+        gohttp::Error::Go(t) => Error::Go(t),
+        gohttp::Error::Unsupported(t) => unsupported(t),
+    }
+}
+
+/// `net.DialTimeout("tcp", addr, timeout)`: Go's resolver, dialer and `net.OpError` texts
 /// (gonet).
-fn dial(addr: &str) -> Result<TcpStream> {
-    gonet::dial_tcp(addr, Some(DIAL_TIMEOUT)).map_err(|e| match e {
+fn dial(addr: &str, timeout: Duration) -> Result<TcpStream> {
+    gonet::dial_tcp(addr, Some(timeout)).map_err(|e| match e {
         gonet::Error::Go(t) => Error::Go(t),
         gonet::Error::Unsupported(t) => unsupported(t),
     })
@@ -180,35 +222,107 @@ fn read_exception(r: &mut Reader) -> Result<Error> {
     Ok(Error::Go(format!("code: {code}, message: {message}")))
 }
 
+/// Go's `TCPAddr.String()`.
+fn addr_text(a: &SocketAddr) -> String {
+    match a {
+        SocketAddr::V4(v) => v.to_string(),
+        SocketAddr::V6(v) => {
+            if v.scope_id() != 0 {
+                format!("[{}%{}]:{}", v.ip(), v.scope_id(), v.port())
+            } else {
+                format!("[{}]:{}", v.ip(), v.port())
+            }
+        }
+    }
+}
+
 impl Conn {
-    /// `dial` (`conn.go`): connect, hello, addendum. What `stdDriver.Open` does for the
-    /// first connection of the pool.
-    pub fn open(opt: &Options) -> Result<Conn> {
-        let stream = dial(&opt.addr)?;
-        stream
-            .set_read_timeout(Some(READ_TIMEOUT))
-            .map_err(|e| unsupported(format!("set read timeout: {e}")))?;
-        let local_addr = stream
-            .local_addr()
-            .map(|a| a.to_string())
-            .map_err(|e| unsupported(format!("local address: {e}")))?;
-        let read_half = stream
-            .try_clone()
-            .map_err(|e| unsupported(format!("clone stream: {e}")))?;
+    /// `dial` (`conn.go`) for one address: connect (TLS when `secure`), hello, addendum.
+    /// `conn_id` is the `stdConnOpener` connection number (1 for tbls' only connection).
+    pub fn open(opt: &Options, addr: &str, conn_id: u64) -> Result<Conn> {
+        if opt.dial_timeout_negative || opt.read_timeout_negative {
+            return Err(unsupported(
+                "a negative dial_timeout / read_timeout (Go's deadline is already past)",
+            ));
+        }
+        let (net, tcp_local, remote) = match &opt.tls {
+            None => {
+                let stream = dial(addr, opt.dial_timeout)?;
+                let local = stream
+                    .local_addr()
+                    .map_err(|e| unsupported(format!("local address: {e}")))?;
+                let remote = stream
+                    .peer_addr()
+                    .map_err(|e| unsupported(format!("peer address: {e}")))?;
+                (Net::Tcp(stream), local, remote)
+            }
+            Some(t) => {
+                let cfg = gohttp::tls::Config {
+                    server_name: t.server_name.clone(),
+                    insecure_skip_verify: t.skip_verify,
+                    ..Default::default()
+                };
+                let conn = gohttp::tls::dial("tcp", addr, &cfg, Some(opt.dial_timeout))
+                    .map_err(from_gohttp)?;
+                let s = conn.get_ref().get_ref();
+                let local = s
+                    .local_addr()
+                    .map_err(|e| unsupported(format!("local address: {e}")))?;
+                let remote = s
+                    .peer_addr()
+                    .map_err(|e| unsupported(format!("peer address: {e}")))?;
+                (Net::Tls(Box::new(conn)), local, remote)
+            }
+        };
+        let compression = match opt.compression.map(|c| c.method) {
+            None | Some(Method::None) => false,
+            Some(Method::Lz4 | Method::Lz4Hc | Method::Zstd) => true,
+            Some(_) => {
+                return Err(Error::Go(
+                    "unsupported compression method for native protocol".into(),
+                ));
+            }
+        };
+        if opt.debug {
+            return Err(unsupported(
+                "debug=true: clickhouse-go's debug log on stdout is not ported",
+            ));
+        }
+        let shared = Shared(Arc::new(Mutex::new(net)));
         let mut c = Conn {
-            stream,
-            reader: Reader::new(read_half),
+            net: shared.clone(),
+            reader: Reader::new(shared),
             revision: CLIENT_TCP_PROTOCOL_VERSION,
             server: ServerInfo::default(),
-            local_addr,
+            local_addr: addr_text(&tcp_local),
+            client_name: crate::dsn::client_name(&opt.products),
+            settings: opt.settings.clone(),
+            compression,
         };
-        c.handshake(opt)?;
+        // handshake: the read deadline is the dial timeout (SetDeadline overrides).
+        c.set_read_timeout(opt.dial_timeout)?;
+        c.handshake(opt, &addr_text(&remote), conn_id)?;
+        c.set_read_timeout(opt.read_timeout)?;
         if c.revision >= REV_ADDENDUM {
             let mut b = Buffer::default();
             b.string(""); // quota key
             c.flush(&b)?;
         }
+        if !c.settings.is_empty() && c.revision <= REV_SETTINGS_AS_STRINGS {
+            return Err(unsupported(
+                "settings for a server older than revision 54429",
+            ));
+        }
         Ok(c)
+    }
+
+    fn set_read_timeout(&mut self, t: Duration) -> Result<()> {
+        self.net
+            .with(|n| match n {
+                Net::Tcp(s) => s.set_read_timeout(Some(t)),
+                Net::Tls(s) => s.get_ref().get_ref().set_read_timeout(Some(t)),
+            })
+            .map_err(|e| unsupported(format!("set read timeout: {e}")))
     }
 
     /// The server's hello.
@@ -222,16 +336,18 @@ impl Conn {
     }
 
     fn flush(&mut self, b: &Buffer) -> Result<()> {
-        self.stream
-            .write_all(&b.buf)
-            .and_then(|_| self.stream.flush())
+        self.net
+            .with(|n| match n {
+                Net::Tcp(s) => s.write_all(&b.buf).and_then(|_| s.flush()),
+                Net::Tls(s) => s.write_all(&b.buf).and_then(|_| s.flush()),
+            })
             .map_err(|e| unsupported(format!("writing to the server: {e}")))
     }
 
-    fn handshake(&mut self, opt: &Options) -> Result<()> {
+    fn handshake(&mut self, opt: &Options, remote: &str, conn_id: u64) -> Result<()> {
         let mut b = Buffer::default();
         b.byte(CLIENT_HELLO);
-        b.string(CLIENT_NAME);
+        b.string(&self.client_name);
         b.uvarint(CLIENT_VERSION.0);
         b.uvarint(CLIENT_VERSION.1);
         b.uvarint(CLIENT_TCP_PROTOCOL_VERSION);
@@ -239,6 +355,12 @@ impl Conn {
         b.string(&opt.username);
         b.string(&opt.password);
         self.flush(&b)?;
+        if self.reader.at_eof().unwrap_or(false) {
+            return Err(Error::Go(format!(
+                "handshake: failed to read packet from {remote} (conn_id={conn_id}, auth_db={}): EOF",
+                opt.database
+            )));
+        }
         let packet = self.reader.byte()?;
         match packet {
             SERVER_EXCEPTION => return Err(read_exception(&mut self.reader)?),
@@ -265,9 +387,8 @@ impl Conn {
                 }
                 self.server = s;
             }
-            SERVER_END_OF_STREAM => {
-                return Err(unsupported("end of stream in the handshake"));
-            }
+            // Go returns no error here; the revision check below then fails.
+            SERVER_END_OF_STREAM => {}
             p => {
                 return Err(Error::Go(format!(
                     "[handshake] unexpected packet [{p}] from server"
@@ -275,7 +396,7 @@ impl Conn {
             }
         }
         if self.server.revision < REV_CLIENT_INFO {
-            return Err(unsupported("unsupported server revision"));
+            return Err(Error::Go("clickhouse: unsupported server revision".into()));
         }
         if self.revision > self.server.revision {
             self.revision = self.server.revision;
@@ -342,7 +463,7 @@ impl Conn {
         b.byte(1); // interface: TCP
         b.string(&std::env::var("USER").unwrap_or_default());
         b.string(&hostname());
-        b.string(CLIENT_NAME);
+        b.string(&self.client_name);
         b.uvarint(CLIENT_VERSION.0);
         b.uvarint(CLIENT_VERSION.1);
         b.uvarint(CLIENT_TCP_PROTOCOL_VERSION);
@@ -363,13 +484,19 @@ impl Conn {
             b.uvarint(0);
             b.uvarint(0);
         }
-        // settings: none, then the end marker
+        // settings (Go: map order; any order is the same to the server), then the end
+        // marker. Each is "important" (flag 1) with its fmt.Sprint text.
+        for (k, v) in &self.settings {
+            b.string(k);
+            b.uvarint(1);
+            b.string(&v.text());
+        }
         b.string("");
         if rev >= REV_INTERSERVER_SECRET {
             b.string("");
         }
         b.byte(2); // StateComplete
-        b.bool(false); // compression
+        b.bool(self.compression);
         b.string(body);
         if rev >= REV_PARAMETERS {
             b.string("");
@@ -377,23 +504,44 @@ impl Conn {
         // sendData(proto.NewBlock(), "")
         b.byte(CLIENT_DATA);
         b.string("");
+        let mut block = Buffer::default();
         if rev > 0 {
-            b.uvarint(1);
-            b.bool(false);
-            b.uvarint(2);
-            b.i32(-1);
-            b.uvarint(0);
+            block.uvarint(1);
+            block.bool(false);
+            block.uvarint(2);
+            block.i32(-1);
+            block.uvarint(0);
         }
-        b.uvarint(0); // columns
-        b.uvarint(0); // rows
+        block.uvarint(0); // columns
+        block.uvarint(0); // rows
+        if self.compression {
+            b.extend(&crate::compress::frame_lz4(&block.buf));
+        } else {
+            b.extend(&block.buf);
+        }
         self.flush(&b)
     }
 
-    /// `readData` + `Block.Decode`.
-    fn read_block(&mut self) -> Result<Block> {
-        let r = &mut self.reader;
-        let _name = r.str_bytes()?;
-        if self.revision > 0 {
+    /// `readData` + `Block.Decode`; Data, Totals and Extremes blocks are compressed when
+    /// the connection is.
+    fn read_block(&mut self, compressible: bool) -> Result<Block> {
+        let _name = self.reader.str_bytes()?;
+        let on = compressible && self.compression;
+        if on {
+            self.reader.set_compressed(true)?;
+        }
+        let b = decode_block(&mut self.reader, self.revision);
+        if on {
+            self.reader.set_compressed(false)?;
+        }
+        b
+    }
+}
+
+/// `Block.Decode` (after the block name).
+pub(crate) fn decode_block(r: &mut Reader, revision: u64) -> Result<Block> {
+    {
+        if revision > 0 {
             r.uvarint()?;
             r.bool()?;
             r.uvarint()?;
@@ -411,7 +559,7 @@ impl Conn {
             let name = r.string()?;
             let ty = r.string()?;
             let ct = ColType::parse(&ty)?;
-            if self.revision >= REV_CUSTOM_SERIALIZATION && r.bool()? {
+            if revision >= REV_CUSTOM_SERIALIZATION && r.bool()? {
                 return Err(unsupported(format!(
                     "custom serialization for column {name}. not supported by clickhouse-go driver"
                 )));
@@ -429,7 +577,9 @@ impl Conn {
         }
         Ok(Block { columns, rows })
     }
+}
 
+impl Conn {
     /// The packets `connect.handle` reads and drops (besides data and exceptions).
     fn skip_packet(&mut self, packet: u8) -> Result<()> {
         match packet {
@@ -449,7 +599,7 @@ impl Conn {
                 self.reader.str_bytes()?;
                 Ok(())
             }
-            SERVER_PROFILE_EVENTS | SERVER_LOG => self.read_block().map(|_| ()),
+            SERVER_PROFILE_EVENTS | SERVER_LOG => self.read_block(false).map(|_| ()),
             p => Err(unsupported(format!("unexpected packet {p}"))),
         }
     }
@@ -466,13 +616,21 @@ impl Conn {
         let first = loop {
             let p = self.reader.byte()?;
             match p {
-                SERVER_DATA => break self.read_block()?,
+                SERVER_DATA => break self.read_block(true)?,
                 SERVER_END_OF_STREAM => {
                     return Err(unsupported("end of stream before the first block (io.EOF)"));
                 }
-                SERVER_EXCEPTION => return Err(read_exception(&mut self.reader)?),
+                SERVER_EXCEPTION => {
+                    let e = read_exception(&mut self.reader)?;
+                    if self.settings.len() > 1 {
+                        return Err(unsupported(format!(
+                            "{e} with several DSN settings (Go sends them in map order, the server reports the first it rejects)"
+                        )));
+                    }
+                    return Err(e);
+                }
                 SERVER_TOTALS | SERVER_EXTREMES => {
-                    self.read_block()?;
+                    self.read_block(true)?;
                 }
                 p => self.skip_packet(p)?,
             }
@@ -492,13 +650,13 @@ impl Conn {
             match p {
                 SERVER_END_OF_STREAM => break,
                 SERVER_DATA => {
-                    let b = self.read_block()?;
+                    let b = self.read_block(true)?;
                     if b.rows != 0 {
                         blocks.push(b);
                     }
                 }
                 SERVER_TOTALS | SERVER_EXTREMES => {
-                    let b = self.read_block()?;
+                    let b = self.read_block(true)?;
                     if b.rows != 0 {
                         return Err(unsupported("totals or extremes in a result"));
                     }
@@ -524,7 +682,7 @@ impl Conn {
                 SERVER_END_OF_STREAM => return Ok(()),
                 SERVER_EXCEPTION => return Err(read_exception(&mut self.reader)?),
                 SERVER_DATA | SERVER_TOTALS | SERVER_EXTREMES => {
-                    self.read_block()?;
+                    self.read_block(true)?;
                 }
                 p => self.skip_packet(p)?,
             }
@@ -581,6 +739,20 @@ impl Row<'_> {
             }
             _ => Err(unsupported(format!(
                 "scanning {ty} column {name} into a bool is not ported"
+            ))),
+        }
+    }
+
+    /// Scan into a Go `uint32`.
+    pub(crate) fn u32(&self, idx: usize) -> Result<u32> {
+        let (name, ty, data) = self.col(idx)?;
+        match data {
+            ColData::UInt32(v) => v
+                .get(self.i)
+                .copied()
+                .ok_or_else(|| unsupported("short column")),
+            _ => Err(unsupported(format!(
+                "scanning {ty} column {name} into a uint32 is not ported"
             ))),
         }
     }

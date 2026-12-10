@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Scripted MySQL servers for the authentication and connection-error paths no real server
+in the probe set takes (mysql_clear_password, mysql_old_password, unknown plugins, closed or
+reset connections, malformed handshakes). One scenario per port, 47311-47330.
+
+After a successful authentication: COM_PING -> OK, COM_QUERY / COM_STMT_PREPARE ->
+error 1105 (HY000) "fake server: <scenario>", COM_QUIT -> close.
+Usage: fakemy.py (runs until killed)."""
+import hashlib, os, socket, struct, threading, time
+
+SCRAMBLE = b"abcdefghijklmnopqrst"  # 20 bytes
+PASSWORD = b"fakepass"
+CAPS = 0xF7FF | (0x81BF << 16)  # MySQL 8-like, CLIENT_PROTOCOL_41, SSL off below
+CAPS &= ~(1 << 11)  # no SSL
+
+
+def pkt(seq, payload):
+    return struct.pack("<I", len(payload))[:3] + bytes([seq & 0xFF]) + payload
+
+
+def recv_pkt(c):
+    h = b""
+    while len(h) < 4:
+        d = c.recv(4 - len(h))
+        if not d:
+            return None, None
+        h += d
+    n = h[0] | h[1] << 8 | h[2] << 16
+    b = b""
+    while len(b) < n:
+        d = c.recv(n - len(b))
+        if not d:
+            return h[3], None
+        b += d
+    return h[3], b
+
+
+def handshake(plugin=b"mysql_native_password", proto=10, caps=CAPS, scramble=SCRAMBLE):
+    p = bytes([proto]) + b"8.4.99-fake\0" + struct.pack("<I", 7) + scramble[:8] + b"\0"
+    p += struct.pack("<H", caps & 0xFFFF) + bytes([45]) + struct.pack("<H", 2)
+    p += struct.pack("<H", caps >> 16) + bytes([21]) + b"\0" * 10 + scramble[8:20] + b"\0"
+    p += plugin + b"\0"
+    return p
+
+
+def ok(status=2):
+    return b"\x00\x00\x00" + struct.pack("<HH", status, 0)
+
+
+def err(code, state, msg):
+    return b"\xff" + struct.pack("<H", code) + b"#" + state + msg.encode()
+
+
+def native(scramble, pw):
+    s1 = hashlib.sha1(pw).digest()
+    s2 = hashlib.sha1(scramble + hashlib.sha1(s1).digest()).digest()
+    return bytes(a ^ b for a, b in zip(s1, s2))
+
+
+def serve_commands(c, name):
+    while True:
+        seq, b = recv_pkt(c)
+        if b is None or not b:
+            return
+        cmd = b[0]
+        if cmd == 0x01:
+            return
+        if cmd == 0x0E:
+            c.sendall(pkt(1, ok()))
+        else:
+            c.sendall(pkt(1, err(1105, b"HY000", "fake server: " + name)))
+
+
+def parse_response(b):
+    """(user, auth response, plugin) of a HandshakeResponse41."""
+    pos = 32
+    end = b.index(b"\0", pos)
+    user = b[pos:end]
+    pos = end + 1
+    n = b[pos]
+    pos += 1
+    auth = b[pos:pos + n]
+    return user, auth
+
+
+def scenario(port, c):
+    name = SCEN[port][0]
+    kind = SCEN[port][1]
+    if kind == "close-at-once":
+        c.close()
+        return
+    if kind == "rst-at-once":
+        time.sleep(0.3)  # let the client's connect() finish first (else the dial fails)
+        c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        c.close()
+        return
+    if kind == "partial-handshake":
+        c.sendall(pkt(0, handshake())[:20])
+        c.close()
+        return
+    if kind == "zero-packet":
+        c.sendall(pkt(0, b""))
+        c.close()
+        return
+    if kind == "proto9":
+        c.sendall(pkt(0, handshake(proto=9)))
+        recv_pkt(c)
+        c.close()
+        return
+    if kind == "no41":
+        c.sendall(pkt(0, handshake(caps=CAPS & ~(1 << 9))))
+        recv_pkt(c)
+        c.close()
+        return
+    if kind == "too-many":
+        c.sendall(pkt(0, err(1040, b"08004", "Too many connections")))
+        c.close()
+        return
+    plugin = {"initial-gssapi": b"auth_gssapi_client", "initial-ed25519": b"client_ed25519",
+              "initial-clear": b"mysql_clear_password"}.get(kind, b"mysql_native_password")
+    c.sendall(pkt(0, handshake(plugin)))
+    seq, b = recv_pkt(c)
+    if b is None:
+        return
+    if kind == "close-after-response":
+        c.close()
+        return
+    if kind == "rst-after-response":
+        c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        c.close()
+        return
+    user, auth = parse_response(b)
+    seq += 1
+    if kind in ("switch-clear", "initial-clear"):
+        if kind == "switch-clear":
+            c.sendall(pkt(seq, b"\xfemysql_clear_password\0"))
+            seq, a = recv_pkt(c)
+            if a is None:
+                return
+            seq += 1
+        else:
+            a = auth
+        if a != PASSWORD + b"\0":
+            c.sendall(pkt(seq, err(1045, b"28000", "Access denied for user '%s'@'fake' (using password: YES)" % user.decode())))
+            return
+    elif kind == "switch-old":
+        c.sendall(pkt(seq, b"\xfe"))
+        seq, a = recv_pkt(c)
+        if a is None:
+            return
+        seq += 1
+        # the old scramble is not checked: any 8 bytes + NUL is accepted
+        if len(a) not in (0, 9):
+            c.sendall(pkt(seq, err(1045, b"28000", "bad old scramble")))
+            return
+    elif kind == "switch-dialog":
+        c.sendall(pkt(seq, b"\xfedialog\0\x04Password: \0"))
+        seq, a = recv_pkt(c)
+        return
+    elif kind == "switch-twice":
+        c.sendall(pkt(seq, b"\xfemysql_native_password\0" + SCRAMBLE + b"\0"))
+        seq, a = recv_pkt(c)
+        seq += 1
+        c.sendall(pkt(seq, b"\xfemysql_native_password\0" + SCRAMBLE + b"\0"))
+        recv_pkt(c)
+        return
+    elif kind == "eof-after-switch":
+        c.sendall(pkt(seq, b"\xfemysql_native_password\0" + SCRAMBLE + b"\0"))
+        recv_pkt(c)
+        c.close()
+        return
+    elif kind == "sha2-weird":
+        c.sendall(pkt(seq, b"\xfecaching_sha2_password\0" + SCRAMBLE + b"\0"))
+        seq, a = recv_pkt(c)
+        seq += 1
+        c.sendall(pkt(seq, b"\x01\x09"))
+        recv_pkt(c)
+        return
+    elif kind == "sha2-nopem":
+        c.sendall(pkt(seq, b"\xfecaching_sha2_password\0" + SCRAMBLE + b"\0"))
+        seq, a = recv_pkt(c)
+        seq += 1
+        c.sendall(pkt(seq, b"\x01\x04"))
+        seq, a = recv_pkt(c)  # public key request
+        seq += 1
+        c.sendall(pkt(seq, b"\x01not a key"))
+        recv_pkt(c)
+        return
+    elif kind == "sha2-badresp":
+        c.sendall(pkt(seq, b"\xfecaching_sha2_password\0" + SCRAMBLE + b"\0"))
+        seq, a = recv_pkt(c)
+        seq += 1
+        c.sendall(pkt(seq, b"\x01\x04"))
+        seq, a = recv_pkt(c)
+        seq += 1
+        c.sendall(pkt(seq, b"\x00\x00\x00\x02\x00\x00\x00"))
+        recv_pkt(c)
+        return
+    elif kind == "sha256-nopem":
+        c.sendall(pkt(seq, b"\xfesha256_password\0" + SCRAMBLE + b"\0"))
+        seq, a = recv_pkt(c)
+        seq += 1
+        c.sendall(pkt(seq, b"\x01garbage-key"))
+        recv_pkt(c)
+        return
+    elif kind == "close-after-ok":
+        c.sendall(pkt(seq, ok()))
+        recv_pkt(c)
+        c.close()
+        return
+    else:  # native / initial-gssapi / initial-ed25519 (client falls back to native)
+        if auth and auth != native(SCRAMBLE, PASSWORD):
+            c.sendall(pkt(seq, err(1045, b"28000", "Access denied for user '%s'@'fake' (using password: YES)" % user.decode())))
+            return
+    c.sendall(pkt(seq, ok()))
+    serve_commands(c, name)
+
+
+SCEN = {
+    47311: ("switch-clear", "switch-clear"),
+    47312: ("switch-old", "switch-old"),
+    47313: ("switch-dialog", "switch-dialog"),
+    47314: ("initial-gssapi", "initial-gssapi"),
+    47315: ("close-at-once", "close-at-once"),
+    47316: ("close-after-response", "close-after-response"),
+    47317: ("partial-handshake", "partial-handshake"),
+    47318: ("proto9", "proto9"),
+    47319: ("no41", "no41"),
+    47320: ("zero-packet", "zero-packet"),
+    47321: ("too-many", "too-many"),
+    47322: ("initial-ed25519", "initial-ed25519"),
+    47323: ("rst-at-once", "rst-at-once"),
+    47324: ("rst-after-response", "rst-after-response"),
+    47325: ("initial-clear", "initial-clear"),
+    47326: ("switch-twice", "switch-twice"),
+    47327: ("eof-after-switch", "eof-after-switch"),
+    47328: ("sha2-weird", "sha2-weird"),
+    47329: ("sha2-nopem", "sha2-nopem"),
+    47330: ("sha256-nopem", "sha256-nopem"),
+    47331: ("close-after-ok", "close-after-ok"),
+    47332: ("native", "native"),
+    47333: ("sha2-badresp", "sha2-badresp"),
+}
+
+
+def listen(port):
+    s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("127.0.0.1", port))
+    s.listen(16)
+    while True:
+        c, _ = s.accept()
+        threading.Thread(target=lambda: (scenario(port, c)), daemon=True).start()
+
+
+for p in SCEN:
+    threading.Thread(target=listen, args=(p,), daemon=True).start()
+threading.Event().wait()

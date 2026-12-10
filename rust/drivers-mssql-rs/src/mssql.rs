@@ -61,23 +61,46 @@ impl Mssql {
         Ok(Self::new(Conn::connect(&cfg)?))
     }
 
-    /// [`Mssql::open`] for a `datasource_rs::SqlTarget`'s `sql_driver` / `driver_dsn`: the
-    /// `azuresql` driver (a `fedauth` parameter) is Azure AD authentication: `Unsupported`.
+    /// [`Mssql::open`] for a `datasource_rs::SqlTarget`'s `sql_driver` / `driver_dsn`, with
+    /// the process environment.
     pub fn open_sql(sql_driver: &str, driver_dsn: &str) -> Result<Self> {
+        Self::open_sql_env(
+            sql_driver,
+            driver_dsn,
+            Box::new(|k: &str| std::env::var(k).ok()),
+        )
+    }
+
+    /// [`Mssql::open_sql`] with Go's view of the environment (`os.Getenv` after the
+    /// `os.Setenv` calls of earlier DSNs). The `azuresql` driver (a `fedauth` parameter, or
+    /// `azuresql://`) is go-mssqldb's `azuread` connector: `msdsn.Parse`, `validateParameters`,
+    /// then the Azure AD token from `crates/azidentity` when the server asks for it.
+    pub fn open_sql_env(sql_driver: &str, driver_dsn: &str, env: crate::GoEnv) -> Result<Self> {
         match sql_driver {
             "sqlserver" => Self::open(driver_dsn),
-            other => Err(Error::Unsupported(format!(
-                "go-mssqldb driver {other:?} (Azure AD authentication)"
-            ))),
+            "azuresql" => {
+                let cfg = dsn::parse(driver_dsn)?;
+                match crate::azuread::validate(&cfg.params, &*env)? {
+                    None => Ok(Self::new(Conn::connect(&cfg)?)),
+                    Some(az) => {
+                        let mut fa = az.fedauth(env);
+                        Ok(Self::new(Conn::connect_with(&cfg, Some(&mut fa))?))
+                    }
+                }
+            }
+            other => Err(Error::Unsupported(format!("go-mssqldb driver {other:?}"))),
         }
     }
 
-    /// `datasource.AnalyzeAzureSQL` (`azuresql://`): always Azure AD authentication
-    /// (`fedauth` is set by `prepareAzureSQLURL`), so always `Unsupported`.
-    pub fn open_azuresql(_url: &str) -> Result<Self> {
-        Err(Error::Unsupported(
-            "azuresql:// (Azure AD authentication through go-mssqldb/azuread)".into(),
-        ))
+    /// `datasource.AnalyzeAzureSQL` (`azuresql://`) after `prepareAzureSQLURL`: `url` is the
+    /// rewritten `sqlserver://` URL, opened with the `azuresql` driver.
+    pub fn open_azuresql(url: &str) -> Result<Self> {
+        Self::open_sql("azuresql", url)
+    }
+
+    /// [`Mssql::open_azuresql`] with Go's view of the environment.
+    pub fn open_azuresql_env(url: &str, env: crate::GoEnv) -> Result<Self> {
+        Self::open_sql_env("azuresql", url, env)
     }
 
     /// The connection (Go `m.db`), e.g. to run setup statements in tests.

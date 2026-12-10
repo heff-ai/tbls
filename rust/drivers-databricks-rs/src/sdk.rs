@@ -1,22 +1,23 @@
 //! Port of the parts of `github.com/databricks/databricks-sdk-go` v0.199.0 that
 //! `datasource.AnalyzeDatabricks` uses: `databricks.NewWorkspaceClient` (config resolution
-//! and the host-metadata fetch of `EnsureResolved`), PAT and OAuth M2M credentials, and
-//! `Tables.Get` (`GET /api/2.1/unity-catalog/tables/{full_name}`) with its error mapping.
+//! in `src/sdkcfg.rs`, the host-metadata fetch of `EnsureResolved`, the eager run of the
+//! default credential chain in `src/sdkauth.rs`) and `Tables.Get`
+//! (`GET /api/2.1/unity-catalog/tables/{full_name}`) with its error mapping and retries.
 //!
-//! Not ported (`Unsupported`): configuration from `DATABRICKS_*` / `ARM_*` / `GOOGLE_*` /
-//! `ACTIONS_*` environment variables or `~/.databrickscfg` profiles, the other credential
-//! strategies of the default chain (they run when M2M cannot get a token, and include
-//! running the Azure CLI), and the SDK's transient-error retries (up to five minutes).
+//! Not ported (`Unsupported`): strategies that run an external program (the databricks and
+//! Azure CLIs, when found on `PATH`), the Google strategies, `skip_verify`.
 
 use std::sync::Arc;
 
 use datasource_rs::neturl;
 use schema_rs::{Error, Result};
 
-use crate::env::{ClientKind, Env, HttpRequest, HttpResponse, TransportError};
+use crate::env::{ClientKind, Env, HttpRequest};
 use crate::gojson::{self, JValue};
-use crate::goutil::url_error;
-use crate::sqlgo::ClientCredentials;
+use crate::sdkauth::{
+    ApiClient, Built, Cx, E, Mode, Provider, R, default_credentials, str_field, unmarshal_obj,
+};
+use crate::sdkcfg::Config;
 
 pub const SDK_VERSION: &str = "0.199.0";
 /// The Go toolchain the reference binary is built with (`go.mod`: go 1.27.3); the SDK
@@ -26,48 +27,6 @@ pub const GO_VERSION: &str = "1.27.3";
 fn unsupported(m: impl Into<String>) -> Error {
     Error::Unsupported(m.into())
 }
-
-/// Environment variables the SDK reads into its config (`ConfigAttributes`).
-const CONFIG_ENV: &[&str] = &[
-    "DATABRICKS_HOST",
-    "DATABRICKS_CLUSTER_ID",
-    "DATABRICKS_WAREHOUSE_ID",
-    "DATABRICKS_SERVERLESS_COMPUTE_ID",
-    "DATABRICKS_METADATA_SERVICE_URL",
-    "DATABRICKS_ACCOUNT_ID",
-    "DATABRICKS_WORKSPACE_ID",
-    "DATABRICKS_GROUP_ID",
-    "DATABRICKS_TOKEN",
-    "DATABRICKS_USERNAME",
-    "DATABRICKS_PASSWORD",
-    "DATABRICKS_CONFIG_PROFILE",
-    "DATABRICKS_CONFIG_FILE",
-    "DATABRICKS_OAUTH_CALLBACK_PORT",
-    "DATABRICKS_GOOGLE_SERVICE_ACCOUNT",
-    "GOOGLE_CREDENTIALS",
-    "DATABRICKS_AZURE_RESOURCE_ID",
-    "ARM_USE_MSI",
-    "ARM_CLIENT_SECRET",
-    "ARM_CLIENT_ID",
-    "ARM_TENANT_ID",
-    "ACTIONS_ID_TOKEN_REQUEST_URL",
-    "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
-    "ARM_ENVIRONMENT",
-    "DATABRICKS_AZURE_LOGIN_APP_ID",
-    "DATABRICKS_CLIENT_ID",
-    "DATABRICKS_CLIENT_SECRET",
-    "DATABRICKS_DISABLE_OAUTH_REFRESH_TOKEN",
-    "DATABRICKS_CLI_PATH",
-    "DATABRICKS_AUTH_TYPE",
-    "DATABRICKS_OIDC_TOKEN_FILEPATH",
-    "DATABRICKS_OIDC_TOKEN_ENV",
-    "DATABRICKS_DEBUG_TRUNCATE_BYTES",
-    "DATABRICKS_DEBUG_HEADERS",
-    "DATABRICKS_RATE_LIMIT",
-    "DATABRICKS_CLOUD",
-    "DATABRICKS_TOKEN_AUDIENCE",
-    "DATABRICKS_DISCOVERY_URL",
-];
 
 /// Credentials given to `databricks.Config`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,31 +56,8 @@ pub struct TableInfo {
     pub columns: Vec<ColumnInfo>,
 }
 
-enum Auth {
-    Pat(String),
-    M2m {
-        client_id: String,
-        client_secret: String,
-        source: Option<ClientCredentials>,
-    },
-}
-
-/// `*databricks.WorkspaceClient` (the parts used).
-pub struct WorkspaceClient {
-    env: Arc<dyn Env>,
-    /// Sanitized `cfg.Host` (`scheme://host[:port]`).
-    host: String,
-    workspace_id: String,
-    discovery_url: String,
-    /// Host metadata named an account or unified host (M2M then uses account endpoints).
-    non_workspace_host: bool,
-    auth: Auth,
-    /// `cfg.AuthType` once authenticated.
-    auth_type: Option<&'static str>,
-}
-
 /// `useragent.FromContext` base: product, sdk, go, os, then upstream.
-fn base_user_agent(env: &dyn Env) -> String {
+pub(crate) fn base_user_agent(env: &dyn Env) -> String {
     let mut s = format!(
         "unknown/0.0.0 databricks-sdk-go/{SDK_VERSION} go/{GO_VERSION} os/{}",
         std::env::consts::OS
@@ -231,371 +167,259 @@ fn agent_provider(env: &dyn Env) -> String {
     }
 }
 
-fn traceparent(env: &dyn Env) -> String {
-    let mut t = [0u8; 16];
-    let mut p = [0u8; 8];
-    env.random_bytes(&mut t);
-    env.random_bytes(&mut p);
-    let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
-    format!("00-{}-{}-01", hex(&t), hex(&p))
+/// `*databricks.WorkspaceClient` (the parts used): the resolved config, the refresh and
+/// workspace `ApiClient`s and the credentials provider (`nil` until a strategy succeeds:
+/// Go then retries the chain on every request).
+pub struct WorkspaceClient {
+    env: Arc<dyn Env>,
+    cfg: Config,
+    refresh: ApiClient,
+    api: ApiClient,
+    provider: Option<Provider>,
 }
 
-/// The outcome of one SDK `ApiClient.Do` attempt.
-enum Outcome {
-    Ok(HttpResponse),
-    /// A non-retriable Go error (full text).
-    Err(String),
+fn go_err(e: E) -> Error {
+    e.into_error()
 }
 
 impl WorkspaceClient {
     /// `databricks.NewWorkspaceClient(&databricks.Config{Host, Token | ClientID+Secret})`.
     pub fn new(env: Arc<dyn Env>, host: &str, creds: SdkCredentials) -> Result<WorkspaceClient> {
-        for k in CONFIG_ENV {
-            if env.getenv(k).is_some_and(|v| !v.is_empty()) {
-                return Err(unsupported(format!(
-                    "databricks-sdk-go configuration from the environment ({k} is set)"
-                )));
-            }
-        }
-        // fixHostIfNeeded
-        let u = neturl::parse(host).map_err(crate::ds_err)?;
-        if u.host.is_empty() || u.hostname().is_empty() || !u.raw_query.is_empty() {
-            return Err(unsupported("an empty or unusual Databricks workspace host"));
-        }
-        let host = format!("{}://{}", u.scheme, u.host);
-        let auth = match creds {
-            SdkCredentials::Pat(t) => Auth::Pat(t),
+        let e = env.as_ref();
+        let mut cfg = Config::default();
+        cfg.set("host", host);
+        match creds {
+            SdkCredentials::Pat(t) => cfg.set("token", &t),
             SdkCredentials::M2m {
                 client_id,
                 client_secret,
-            } => Auth::M2m {
-                client_id,
-                client_secret,
-                source: None,
-            },
-        };
+            } => {
+                cfg.set("client_id", &client_id);
+                cfg.set("client_secret", &client_secret);
+            }
+        }
+        // EnsureResolved: loaders, validate.
+        if let Err(m) = cfg.load_env(e) {
+            return Err(Error::Go(cfg.wrap_debug(e, format!("resolve: {m}"))));
+        }
+        match cfg.load_file(e) {
+            Ok(()) => {}
+            Err(Ok(m)) => return Err(Error::Go(cfg.wrap_debug(e, format!("resolve: {m}")))),
+            Err(Err(r)) => return Err(unsupported(r)),
+        }
+        if let Err(m) = cfg.validate() {
+            return Err(Error::Go(cfg.wrap_debug(e, format!("validate: {m}"))));
+        }
+        if cfg.bool("skip_verify") {
+            return Err(unsupported(
+                "skip_verify in the Databricks config profile (TLS without verification)",
+            ));
+        }
+        let mut scopes = cfg.scopes();
+        scopes.sort();
+        scopes.dedup();
+        cfg.set("scopes", &scopes.join(","));
+        let refresh = ApiClient::new(&cfg).map_err(go_err)?;
+        let api = ApiClient::new(&cfg).map_err(go_err)?;
+        // fixHostIfNeeded
+        let u = neturl::parse(cfg.host()).map_err(crate::ds_err)?;
+        if u.host.is_empty() || u.hostname().is_empty() || !u.raw_query.is_empty() {
+            return Err(unsupported("an empty or unusual Databricks workspace host"));
+        }
+        cfg.set("host", &format!("{}://{}", u.scheme, u.host));
         let mut c = WorkspaceClient {
             env,
-            host,
-            workspace_id: String::new(),
-            discovery_url: String::new(),
-            non_workspace_host: false,
-            auth,
-            auth_type: None,
+            cfg,
+            refresh,
+            api,
+            provider: None,
         };
         c.resolve_host_metadata()?;
-        // The constructor calls cfg.GetTokenSource() (serving data plane), which configures
-        // the credentials right away: for M2M that is OIDC discovery and a token request.
-        c.authorization()?;
+        // GetTokenSource (serving data plane): authenticateIfNeeded, its error dropped.
+        match c.authenticate() {
+            Ok(()) | Err(Error::Go(_)) => {}
+            Err(u) => return Err(u),
+        }
         Ok(c)
     }
 
-    /// One `ApiClient.attempt` without auth (the `refreshClient`).
-    fn refresh_do(&self, mut req: HttpRequest) -> Result<Outcome> {
-        req.set_header("traceparent", &traceparent(self.env.as_ref()));
-        req.set_header("User-Agent", &base_user_agent(self.env.as_ref()));
-        self.attempt(req, true)
-    }
-
-    /// Perform a request and map errors like `ApiClient.attempt` + `handleError`; a
-    /// retriable error is `Unsupported` (the SDK's retry loop is not ported).
-    fn attempt(&self, req: HttpRequest, refresh: bool) -> Result<Outcome> {
-        let resp = match self.env.round_trip(&req) {
-            Err(TransportError::Unsupported(m)) => return Err(unsupported(m)),
-            Err(TransportError::Go(c)) => {
-                let e = url_error(&req.method, &req.url, &c);
-                for t in [
-                    "connection reset by peer",
-                    "TLS handshake timeout",
-                    "connection refused",
-                    "Unexpected error",
-                    "i/o timeout",
-                ] {
-                    if e.contains(t) {
-                        return Err(unsupported(
-                            "a transient network error that databricks-sdk-go retries for up to five minutes",
-                        ));
-                    }
-                }
-                if refresh {
-                    for t in [
-                        "throttled",
-                        "too many requests",
-                        "429",
-                        "request limit exceeded",
-                        "rate limit",
-                    ] {
-                        if e.contains(t) {
-                            return Err(unsupported("a retriable SDK error"));
-                        }
-                    }
-                } else if e.contains("REQUEST_LIMIT_EXCEEDED") {
-                    return Err(unsupported("a retriable SDK error"));
-                }
-                return Ok(Outcome::Err(e));
-            }
-            Ok(r) => r,
-        };
-        if (300..400).contains(&resp.status_code) && !resp.header("Location").is_empty() {
-            return Err(unsupported("an HTTP redirect (not followed by this port)"));
+    fn cx(&self) -> Cx<'_> {
+        Cx {
+            env: self.env.as_ref(),
+            cfg: &self.cfg,
+            refresh: &self.refresh,
+            tenant: Default::default(),
         }
-        if resp.status_code < 400 {
-            return Ok(Outcome::Ok(resp));
-        }
-        if refresh {
-            // refreshTokenErrorMapper -> tokenError{message: body}
-            let msg = String::from_utf8(resp.body.clone())
-                .map_err(|_| unsupported("an error body that is not UTF-8"))?;
-            if resp.status_code == 429 || resp.status_code == 504 {
-                return Err(unsupported("a retriable SDK error"));
-            }
-            for t in [
-                "throttled",
-                "too many requests",
-                "429",
-                "request limit exceeded",
-                "rate limit",
-            ] {
-                if msg.contains(t) {
-                    return Err(unsupported("a retriable SDK error"));
-                }
-            }
-            return Ok(Outcome::Err(msg));
-        }
-        let msg = api_error_message(&resp)?;
-        if resp.status_code == 429
-            || resp.status_code == 503
-            || msg.contains("REQUEST_LIMIT_EXCEEDED")
-        {
-            return Err(unsupported("a retriable SDK error"));
-        }
-        let worker_env_not_found = msg.lines().any(|l| {
-            l.find("worker env ")
-                .is_some_and(|i| l[i + "worker env ".len()..].contains(" not found"))
-        });
-        if worker_env_not_found || TRANSIENT_MESSAGES.iter().any(|t| msg.contains(t)) {
-            return Err(unsupported("a retriable SDK error"));
-        }
-        Ok(Outcome::Err(msg))
     }
 
     /// `Config.resolveHostMetadata`.
     fn resolve_host_metadata(&mut self) -> Result<()> {
-        let url = format!("{}/.well-known/databricks-config", self.host);
-        let mut req = HttpRequest::new("GET", &url, ClientKind::Sdk);
-        req.set_header("Accept", "application/json");
-        let r = match self.refresh_do(req)? {
-            Outcome::Err(e) => {
+        let url = format!("{}/.well-known/databricks-config", self.cfg.host());
+        let r = self
+            .cx()
+            .refresh_do(
+                "GET",
+                &url,
+                &[("Accept", "application/json".into())],
+                None,
+                None,
+            )
+            .and_then(|r| unmarshal_obj(&r.body));
+        let j = match r {
+            Ok(j) => j,
+            Err(E::Go(g)) => {
                 self.env.log(&format!(
-                    "[WARN] Failed to resolve host metadata: fetching host metadata from {}: {e}. Falling back to user config.",
-                    crate::goutil::go_quote(&url)
+                    "[WARN] Failed to resolve host metadata: fetching host metadata from {}: {}. Falling back to user config.",
+                    crate::goutil::go_quote(&url),
+                    g.msg
                 ));
                 return Ok(());
             }
-            Outcome::Ok(r) => r,
+            Err(E::Unsup(m)) => return Err(unsupported(m)),
         };
-        // A document Go cannot decode is logged with httpclient's request/response dump
-        // (random traceparent, response headers, indented body): not reproduced.
-        let bad_document = || {
+        let bad = || {
             unsupported(
                 "a host metadata document databricks-sdk-go cannot decode (it logs a request dump)",
             )
         };
-        if r.body.is_empty() {
-            // No body: nothing unmarshalled, the zero HostMetadata is used.
-            return self.finish_metadata(Some(Default::default()));
-        }
-        let Some(j) = gojson::parse(&r.body) else {
-            return Err(bad_document());
-        };
-        let get = |k: &str| -> std::result::Result<String, gojson::TypeMismatch> {
-            gojson::string_field(&j, k).map(Option::unwrap_or_default)
-        };
-        let (Ok(oidc), Ok(acct), Ok(ws), Ok(cloud), Ok(host_type)) = (
-            get("oidc_endpoint"),
-            get("account_id"),
-            get("workspace_id"),
-            get("cloud"),
-            get("host_type"),
-        ) else {
-            return Err(bad_document());
-        };
-        if !matches!(j, JValue::Obj(_) | JValue::Null) {
-            return Err(bad_document());
-        }
-        // `cloud` only steers Azure error texts and Azure credential strategies (reached
-        // only when M2M fails, which is Unsupported); token federation audiences only feed
-        // the OIDC strategies. Both must still decode, or Go ignores the whole document.
-        let _ = cloud;
-        match j.field("token_federation_default_oidc_audiences") {
+        let s = |k: &str| str_field(&j, k).map_err(|_| bad());
+        let (oidc, acct, ws, cloud, host_type) = (
+            s("oidc_endpoint")?,
+            s("account_id")?,
+            s("workspace_id")?,
+            s("cloud")?,
+            s("host_type")?,
+        );
+        let mut audiences = Vec::new();
+        match j
+            .as_ref()
+            .and_then(|j| j.field("token_federation_default_oidc_audiences"))
+        {
             None | Some(JValue::Null) => {}
-            Some(JValue::Arr(a))
-                if a.iter().all(|x| matches!(x, JValue::Str(_) | JValue::Null)) => {}
-            Some(_) => return Err(bad_document()),
+            Some(JValue::Arr(a)) => {
+                for x in a {
+                    match x {
+                        JValue::Str(v) => audiences.push(v.clone()),
+                        JValue::Null => audiences.push(String::new()),
+                        _ => return Err(bad()),
+                    }
+                }
+            }
+            Some(_) => return Err(bad()),
         }
-        self.non_workspace_host = !matches!(host_type.to_lowercase().as_str(), "" | "workspace");
-        self.finish_metadata(Some((oidc, acct, ws)))
-    }
-
-    fn finish_metadata(&mut self, meta: Option<(String, String, String)>) -> Result<()> {
-        let Some((oidc, acct, ws)) = meta else {
-            return Ok(());
+        let cfg = &mut self.cfg;
+        if cfg.get("account_id").is_empty() && !acct.is_empty() {
+            cfg.set("account_id", &acct);
+        }
+        if cfg.get("workspace_id").is_empty() && !ws.is_empty() {
+            cfg.set("workspace_id", &ws);
+        }
+        let cloud = match cloud.to_uppercase().as_str() {
+            "AWS" => "AWS".to_string(),
+            "AZURE" => "Azure".to_string(),
+            "GCP" => "GCP".to_string(),
+            _ => cloud,
         };
-        if !ws.is_empty() {
-            self.workspace_id = ws;
+        if cfg.get("cloud").is_empty() && !cloud.is_empty() {
+            cfg.set("cloud", &cloud);
         }
-        // c.DiscoveryURL is always empty here (DATABRICKS_* configuration is Unsupported).
-        if oidc.is_empty() {
-            self.env.log(
-                "[WARN] Host metadata missing oidc_endpoint; skipping discovery URL resolution",
-            );
-            return Ok(());
+        if cfg.get("cloud").is_empty() {
+            let c = cfg.environment().cloud;
+            cfg.set("cloud", c);
         }
-        let mut root = oidc;
-        if root.contains("{account_id}") {
-            if acct.is_empty() {
-                self.env.log("[WARN] Host metadata oidc_endpoint contains {account_id} placeholder but account_id is not set; skipping discovery URL resolution");
+        let ht = match host_type.to_lowercase().as_str() {
+            "workspace" => "WORKSPACE_HOST",
+            "account" => "ACCOUNT_HOST",
+            "unified" => "UNIFIED_HOST",
+            _ => "",
+        };
+        if cfg.resolved_host_type.is_empty() && !ht.is_empty() {
+            cfg.resolved_host_type = ht.to_string();
+        }
+        if cfg.get("audience").is_empty() && !audiences.is_empty() {
+            cfg.set("audience", &audiences[0].clone());
+        }
+        if cfg.get("audience").is_empty() && ws.is_empty() && !cfg.get("account_id").is_empty() {
+            let a = cfg.get("account_id").to_string();
+            cfg.set("audience", &a);
+        }
+        if cfg.get("discovery_url").is_empty() {
+            if oidc.is_empty() {
+                self.env.log(
+                    "[WARN] Host metadata missing oidc_endpoint; skipping discovery URL resolution",
+                );
                 return Ok(());
             }
-            root = root.replace("{account_id}", &acct);
+            let mut root = oidc;
+            if root.contains("{account_id}") {
+                if cfg.get("account_id").is_empty() {
+                    self.env.log("[WARN] Host metadata oidc_endpoint contains {account_id} placeholder but account_id is not set; skipping discovery URL resolution");
+                    return Ok(());
+                }
+                root = root.replace("{account_id}", cfg.get("account_id"));
+            }
+            let d = format!(
+                "{}/.well-known/oauth-authorization-server",
+                root.trim_end_matches('/')
+            );
+            cfg.set("discovery_url", &d);
         }
-        self.discovery_url = format!(
-            "{}/.well-known/oauth-authorization-server",
-            root.trim_end_matches('/')
-        );
         Ok(())
     }
 
-    /// `authenticateIfNeeded` + `SetHeaders`: the `Authorization` value.
-    fn authorization(&mut self) -> Result<String> {
-        let env = self.env.clone();
-        match &mut self.auth {
-            Auth::Pat(t) => {
-                self.auth_type = Some("pat");
-                Ok(format!("Bearer {t}"))
+    /// `authenticateIfNeeded`.
+    fn authenticate(&mut self) -> Result<()> {
+        if self.provider.is_some() {
+            return Ok(());
+        }
+        let cx = self.cx();
+        let r = default_credentials(&cx);
+        let tenant = cx.tenant.take();
+        if let Some(t) = tenant {
+            self.cfg.set("azure_tenant_id", &t);
+        }
+        match r {
+            Ok((name, Some(p))) => {
+                self.provider = Some(p);
+                self.cfg.set("auth_type", name);
+                Ok(())
             }
-            Auth::M2m { .. } => {
-                if let Auth::M2m { source: None, .. } = &self.auth {
-                    let token_url = self.oidc_token_endpoint()?;
-                    if let Auth::M2m {
-                        client_id,
-                        client_secret,
-                        source,
-                    } = &mut self.auth
-                    {
-                        *source = Some(ClientCredentials::new_in_header(
-                            token_url,
-                            client_id.clone(),
-                            client_secret.clone(),
-                            vec!["all-apis".into()],
-                            ClientKind::Sdk,
-                        ));
-                    }
-                }
-                let ua = base_user_agent(env.as_ref());
-                let env2 = env.clone();
-                let mut send = |mut r: HttpRequest| -> std::result::Result<HttpResponse, String> {
-                    // ApiClient.RoundTrip: traceparent and User-Agent added per attempt.
-                    r.set_header("traceparent", &traceparent(env2.as_ref()));
-                    r.set_header("User-Agent", &ua);
-                    r.chunked = true;
-                    match env2.round_trip(&r) {
-                        Ok(resp) => {
-                            if resp.status_code >= 400 {
-                                Err("\u{0}unsupported:an OAuth token error in databricks-sdk-go (the default credential chain then tries other strategies)".into())
-                            } else {
-                                Ok(resp)
-                            }
-                        }
-                        Err(TransportError::Go(_)) => Err(
-                            "\u{0}unsupported:an OAuth token request failure in databricks-sdk-go (the default credential chain then tries other strategies)".into(),
-                        ),
-                        Err(TransportError::Unsupported(m)) => Err(format!("\u{0}unsupported:{m}")),
-                    }
-                };
-                let Auth::M2m {
-                    source: Some(src), ..
-                } = &mut self.auth
-                else {
-                    return Err(unsupported("token source"));
-                };
-                match src.authorization(env.as_ref(), &mut send) {
-                    Ok(h) => {
-                        self.auth_type = Some("oauth-m2m");
-                        Ok(h)
-                    }
-                    Err(Error::Go(m)) if m.contains("\u{0}unsupported:") => Err(unsupported(
-                        m.split("\u{0}unsupported:")
-                            .nth(1)
-                            .unwrap_or("")
-                            .to_string(),
-                    )),
-                    Err(_) => Err(unsupported(
-                        "an OAuth M2M failure in databricks-sdk-go (the default credential chain then tries other strategies, including running the databricks CLI)",
-                    )),
-                }
-            }
+            Ok((name, None)) => Err(Error::Go(
+                self.cfg
+                    .wrap_debug(self.env.as_ref(), format!("{name} auth: not configured")),
+            )),
+            Err(E::Go(g)) => Err(Error::Go(
+                self.cfg
+                    .wrap_debug(self.env.as_ref(), format!("default auth: {}", g.msg)),
+            )),
+            Err(E::Unsup(m)) => Err(unsupported(m)),
         }
     }
 
-    /// `Config.getOidcEndpoints` for a workspace host.
-    fn oidc_token_endpoint(&self) -> Result<String> {
-        if self.non_workspace_host && self.discovery_url.is_empty() {
-            return Err(unsupported(
-                "OAuth M2M against an account or unified host (account OIDC endpoints are not ported)",
-            ));
+    /// `Config.Authenticate`: the headers the credentials provider sets.
+    fn auth_headers(&mut self) -> std::result::Result<Vec<(String, String)>, E> {
+        match self.authenticate() {
+            Ok(()) => {}
+            Err(Error::Go(m)) => return Err(E::go(m)),
+            Err(Error::Unsupported(m)) => return Err(E::Unsup(m)),
         }
-        let url = if self.discovery_url.is_empty() {
-            format!("{}/oidc/.well-known/oauth-authorization-server", self.host)
-        } else {
-            self.discovery_url.clone()
-        };
-        let mut req = HttpRequest::new("GET", &url, ClientKind::Sdk);
-        req.set_header("Accept", "application/json");
-        let r = match self.refresh_do(req)? {
-            Outcome::Ok(r) => r,
-            Outcome::Err(_) => {
-                return Err(unsupported(
-                    "OAuth endpoint discovery failure in databricks-sdk-go (the default credential chain then tries other strategies)",
-                ));
-            }
-        };
-        if r.body.is_empty() {
-            return Ok(String::new());
-        }
-        let Some(j) = gojson::parse(&r.body) else {
-            return Err(unsupported("undecodable OAuth endpoint discovery document"));
-        };
-        gojson::string_field(&j, "token_endpoint")
-            .map(Option::unwrap_or_default)
-            .map_err(|_| unsupported("OAuth endpoint discovery field of the wrong type"))
+        let mut p = self
+            .provider
+            .take()
+            .ok_or_else(|| E::Unsup("provider".into()))?;
+        let r = p.headers(&self.cx());
+        self.provider = Some(p);
+        r
     }
 
-    /// `w.Tables.Get(ctx, catalog.GetTableRequest{FullName})`; `Err(Go)` texts are the
-    /// SDK's `err.Error()`.
-    pub fn get_table(&mut self, full_name: &str) -> Result<TableInfo> {
-        if full_name.is_empty()
-            || !full_name
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
-        {
-            return Err(unsupported(
-                "a table name that needs URL escaping in the Unity Catalog request path",
-            ));
-        }
-        let url = format!("{}/api/2.1/unity-catalog/tables/{full_name}?", self.host);
-        let authz = self.authorization()?;
+    /// The workspace client's `User-Agent` (base, `auth/`, `cicd/`, `runtime/`, `agent/`,
+    /// `meta-harness/`).
+    fn user_agent(&self) -> Result<String> {
         let env = self.env.as_ref();
-        let mut req = HttpRequest::new("GET", &url, ClientKind::Sdk);
-        req.set_header("Authorization", &authz);
-        req.set_header("Accept", "application/json");
-        if !self.workspace_id.is_empty() {
-            req.set_header("X-Databricks-Workspace-Id", &self.workspace_id);
-        }
-        req.set_header("traceparent", &traceparent(env));
         let mut ua = base_user_agent(env);
-        if let Some(a) = self.auth_type {
-            ua.push_str(&format!(" auth/{a}"));
+        let at = self.cfg.get("auth_type");
+        if !at.is_empty() {
+            ua.push_str(&format!(" auth/{at}"));
         }
         let c = cicd_provider(env);
         if !c.is_empty() {
@@ -615,89 +439,80 @@ impl WorkspaceClient {
         if env.getenv("OMNIGENT").is_some() {
             ua.push_str(" meta-harness/omnigent");
         }
-        req.set_header("User-Agent", &ua);
-        let r = match self.attempt(req, false)? {
-            Outcome::Ok(r) => r,
-            Outcome::Err(e) => return Err(Error::Go(e)),
-        };
-        if r.body.is_empty() {
-            return Ok(TableInfo::default());
-        }
-        let Some(j) = gojson::parse(&r.body) else {
-            return Err(unsupported(
-                "failed to unmarshal response body (Go's json error text is not reproduced)",
-            ));
-        };
-        parse_table_info(&j).ok_or_else(|| {
-            unsupported("failed to unmarshal response body: a field of the wrong type")
-        })
+        Ok(ua)
     }
-}
 
-/// Messages `apierr` treats as transient.
-const TRANSIENT_MESSAGES: &[&str] = &[
-    "com.databricks.backend.manager.util.UnknownWorkerEnvironmentException",
-    "does not have any associated worker environments",
-    "There is no worker environment with id",
-    "Unknown worker environment",
-    "ClusterNotReadyException",
-    "Timed out after ",
-    "deadline exceeded",
-];
-
-/// `apierr.parseErrorFromResponse(...).Message`.
-fn api_error_message(resp: &HttpResponse) -> Result<String> {
-    if resp.body.is_empty() {
-        return Ok(crate::goutil::status_text(resp.status_code).to_string());
-    }
-    let text = String::from_utf8(resp.body.clone())
-        .map_err(|_| unsupported("an error body that is not UTF-8"))?;
-    if let Some(j) = gojson::parse(&resp.body) {
-        if !matches!(j, JValue::Obj(_)) {
-            if j == JValue::Null {
-                return Ok(String::new());
+    /// `w.Tables.Get(ctx, catalog.GetTableRequest{FullName})`; `Err(Go)` texts are the
+    /// SDK's `err.Error()`.
+    pub fn get_table(&mut self, full_name: &str) -> Result<TableInfo> {
+        // http.NewRequestWithContext(ctx, "GET", "/api/2.1/unity-catalog/tables/<name>?").
+        let path = format!("/api/2.1/unity-catalog/tables/{full_name}?");
+        let target = match neturl::parse(&path) {
+            Err(datasource_rs::Error::Go(m)) => {
+                return Err(Error::Go(format!("failed creating new request: {m}")));
             }
-            // json.Unmarshal into a struct fails for non-objects: next parsers.
-        } else {
-            let s = |k: &str| gojson::string_field(&j, k);
-            let (Ok(msg), Ok(api12), Ok(detail), Ok(stype)) =
-                (s("message"), s("error"), s("detail"), s("scimType"))
-            else {
-                return Err(unsupported(
-                    "an API error body with fields of the wrong type",
-                ));
+            Err(datasource_rs::Error::Unsupported(m)) => return Err(unsupported(m)),
+            Ok(u) => {
+                if path.contains('#') || !u.scheme.is_empty() || !u.host.is_empty() {
+                    return Err(unsupported(
+                        "a table name with '#' or a URL scheme in the Unity Catalog request path",
+                    ));
+                }
+                let mut t = u.escaped_path();
+                if u.force_query || !u.raw_query.is_empty() {
+                    t.push('?');
+                    t.push_str(&u.raw_query);
+                }
+                t
+            }
+        };
+        let url = format!("{}{target}", self.cfg.host());
+        let ws_id = self.cfg.get("workspace_id").to_string();
+        let env = self.env.clone();
+        let api = std::mem::replace(&mut self.api, ApiClient::new(&self.cfg).map_err(go_err)?);
+        let cfg_snapshot = self.cfg.clone();
+        let r = {
+            let me = &mut *self;
+            let mut build = || -> R<Built> {
+                let auth = me.auth_headers()?;
+                let mut req = HttpRequest::new("GET", &url, ClientKind::Sdk);
+                for (k, v) in auth {
+                    req.set_header(&k, &v);
+                }
+                req.set_header("Accept", "application/json");
+                if !ws_id.is_empty() {
+                    req.set_header("X-Databricks-Workspace-Id", &ws_id);
+                }
+                let ua = me.user_agent().map_err(|e| match e {
+                    Error::Unsupported(m) => E::Unsup(m),
+                    Error::Go(m) => E::go(m),
+                })?;
+                Ok(Built {
+                    req,
+                    user_agent: ua,
+                })
             };
-            let mut message = msg.unwrap_or_default();
-            if let Some(e) = api12.filter(|e| !e.is_empty()) {
-                message = e;
-            }
-            if message.is_empty()
-                && let Some(d) = detail.filter(|d| !d.is_empty())
-            {
-                let d = if d == "null" {
-                    "SCIM API Internal Error".to_string()
-                } else {
-                    d
-                };
-                message = format!("{} {d}", stype.unwrap_or_default())
-                    .trim_matches(' ')
-                    .to_string();
-            }
-            return Ok(message);
+            api.perform(
+                env.as_ref(),
+                &cfg_snapshot,
+                Mode::Workspace,
+                None,
+                &mut build,
+            )
+        };
+        self.api = api;
+        let r = r.map_err(go_err)?;
+        let j = match unmarshal_obj(&r.body) {
+            Ok(j) => j,
+            Err(e) => return Err(go_err(e)),
+        };
+        match j {
+            None => Ok(TableInfo::default()),
+            Some(j) => parse_table_info(&j).ok_or_else(|| {
+                unsupported("failed to unmarshal response body: a field of the wrong type")
+            }),
         }
     }
-    // stringErrorParser: ^([A-Z_]+): (.*)$ on the whole body ('.' does not match '\n').
-    if let Some((code, rest)) = text.split_once(": ")
-        && !code.is_empty()
-        && code.bytes().all(|b| b.is_ascii_uppercase() || b == b'_')
-        && !rest.contains('\n')
-    {
-        return Ok(rest.to_string());
-    }
-    if text.contains("<pre>") {
-        return Err(unsupported("an HTML API error page"));
-    }
-    Ok(text)
 }
 
 fn parse_table_info(j: &JValue) -> Option<TableInfo> {

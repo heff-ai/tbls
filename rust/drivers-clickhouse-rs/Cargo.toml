@@ -15,6 +15,13 @@ crate-type = ["rlib"]
 gonet = { path = "../crates/gonet" }
 schema-rs = { path = "../schema-rs" }
 datasource-rs = { path = "../datasource-rs" }
+# Go's crypto/tls (rustls + RustCrypto) and net/http client, pure Rust: secure=true and the
+# HTTP protocol.
+gohttp = { path = "../crates/gohttp" }
+# CityHash v1.0.2 (128-bit), the checksum of ClickHouse compressed blocks; no_std, no deps.
+cityhash-rs = "1.0.1"
+# zlib (Content-Encoding: deflate over the HTTP protocol), already in gohttp's tree.
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

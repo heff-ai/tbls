@@ -114,6 +114,8 @@ struct QueryScript {
     times: Option<usize>,
     /// A recorded TExecuteStatementResp (hex of the Thrift struct) to send as is.
     raw_exec: Option<String>,
+    /// Arrow body compression: "lz4" (LZ4 frames) or "lz4raw" (length -1, plain).
+    compress: Option<bool>,
 }
 
 /// An operation's state.
@@ -202,7 +204,14 @@ fn serve(s: TcpStream, st: Arc<Mutex<State>>) {
         }
         let mut parts = line.splitn(3, ' ');
         let method = parts.next().unwrap_or("").to_string();
-        let target = parts.next().unwrap_or("").to_string();
+        let mut target = parts.next().unwrap_or("").to_string();
+        // An absolute-form target (a plain-HTTP request through the Go probe's proxy).
+        if let Some(rest) = target.strip_prefix("http://") {
+            target = match rest.find('/') {
+                Some(i) => rest[i..].to_string(),
+                None => "/".to_string(),
+            };
+        }
         let mut headers = Vec::new();
         loop {
             let mut h = String::new();
@@ -264,9 +273,12 @@ fn serve(s: TcpStream, st: Arc<Mutex<State>>) {
             401 => "Unauthorized",
             403 => "Forbidden",
             404 => "Not Found",
+            302 => "Found",
             429 => "Too Many Requests",
             500 => "Internal Server Error",
+            502 => "Bad Gateway",
             503 => "Service Unavailable",
+            504 => "Gateway Timeout",
             _ => "Status",
         };
         let mut out = format!(
@@ -283,6 +295,24 @@ fn serve(s: TcpStream, st: Arc<Mutex<State>>) {
             return;
         }
     }
+}
+
+/// A scripted reply `{"status", "content_type", "body"}` (a `content_type` may carry more
+/// header lines after `\r\n`).
+fn reply_of(r: &J) -> (u16, String, Vec<u8>) {
+    (
+        r.get("status").and_then(J::as_u64).unwrap_or(200) as u16,
+        r.get("content_type")
+            .and_then(J::as_str)
+            .unwrap_or("application/json")
+            .to_string(),
+        r.get("body")
+            .map(|b| match b {
+                J::String(s) => s.clone().into_bytes(),
+                other => other.to_string().into_bytes(),
+            })
+            .unwrap_or_default(),
+    )
 }
 
 fn guid(kind: u8, n: u8) -> Vec<u8> {
@@ -403,6 +433,11 @@ impl State {
                     }),
                     times: q.get("times").and_then(J::as_u64).map(|x| x as usize),
                     raw_exec: q.get("raw_exec").and_then(J::as_str).map(String::from),
+                    compress: match q.get("compress").and_then(J::as_str) {
+                        Some("lz4") => Some(true),
+                        Some("lz4raw") => Some(false),
+                        _ => None,
+                    },
                 });
             }
         }
@@ -412,24 +447,40 @@ impl State {
     fn reply(&self, key: &str) -> (u16, String, Vec<u8>) {
         match self.scenario.get(key) {
             None => (404, String::new(), Vec::new()),
-            Some(r) => (
-                r.get("status").and_then(J::as_u64).unwrap_or(200) as u16,
-                r.get("content_type")
-                    .and_then(J::as_str)
-                    .unwrap_or("application/json")
-                    .to_string(),
-                r.get("body")
-                    .map(|b| match b {
-                        J::String(s) => s.clone().into_bytes(),
-                        other => other.to_string().into_bytes(),
-                    })
-                    .unwrap_or_default(),
-            ),
+            Some(r) => reply_of(r),
         }
     }
 
     fn handle(&mut self, req: &Logged) -> (u16, String, Vec<u8>) {
         let path = req.target.split('?').next().unwrap_or("").to_string();
+        // Scripted reply sequences per path ("seq": {path: [reply, ...]}), consumed first.
+        if let Some(J::Array(list)) = self.scenario.get_mut("seq").and_then(|s| s.get_mut(&path))
+            && !list.is_empty()
+        {
+            let r = list.remove(0);
+            return reply_of(&r);
+        }
+        if path == "/metadata/identity/oauth2/token" {
+            return self.reply("msi_token");
+        }
+        if path == "/idtoken" {
+            return self.reply("github_idtoken");
+        }
+        if path.contains("/_apis/distributedtask/") {
+            return self.reply("ado_idtoken");
+        }
+        if path == "/metadata-service" {
+            return self.reply("metadata_service");
+        }
+        if path == "/aad/auth" {
+            return self.reply("aad_auth");
+        }
+        if path.starts_with("/oidc/accounts/") && path.ends_with("/v1/token") {
+            return self.reply("account_token");
+        }
+        if path.ends_with("/oauth2/token") {
+            return self.reply("aad_token");
+        }
         if path == "/.well-known/databricks-config" {
             return self.reply("host_metadata");
         }
@@ -513,7 +564,7 @@ impl State {
             .map(|r| r.iter().map(cell).collect())
             .collect();
         let mut out = arrowgen::schema_message(&cols);
-        out.extend(arrowgen::batch_message(&cols, &rows));
+        out.extend(arrowgen::batch_message_with(&cols, &rows, q.compress));
         out.extend_from_slice(&[0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0]);
         (200, "application/octet-stream".into(), out)
     }
@@ -612,7 +663,7 @@ impl State {
                 .map(|(n, t)| (n.clone(), arrow_ty(t)))
                 .collect();
             let cells: Vec<Vec<Cell>> = rows.iter().map(|r| r.iter().map(cell).collect()).collect();
-            let batch = arrowgen::batch_message(&cols, &cells);
+            let batch = arrowgen::batch_message_with(&cols, &cells, q.compress);
             rs.push(
                 1281,
                 TValue::List(
@@ -670,7 +721,13 @@ impl State {
         {
             let c = codes.remove(0);
             if c != 200 {
-                return (c, "text/plain".into(), b"mock failure".to_vec());
+                let ct = self
+                    .scenario
+                    .get("failure_content_type")
+                    .and_then(J::as_str)
+                    .unwrap_or("text/plain")
+                    .to_string();
+                return (c, ct, b"mock failure".to_vec());
             }
         }
         let Some(args) = m.body.get_struct(1).cloned() else {

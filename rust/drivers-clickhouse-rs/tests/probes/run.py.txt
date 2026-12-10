@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Differential runner: Go ./tbls vs the Rust front door on ClickHouse datasources.
+
+Usage: run.py <cases.py> [name filter]   (copy to run.py / cases.py in a scratch dir)
+
+Each case: name, args (tbls argv), optional env, timeout. Both binaries run in their own
+temporary work directory with the same environment (SSL_CERT_FILE = the throwaway CA);
+stdout, stderr, the exit code and every file a command writes must be identical. A front
+door that fell back to the original (RUST_ANYTHING_FALLBACK_LOG written) counts as declined.
+"""
+import os, subprocess, sys, tempfile, time
+
+GO = "/home/user/tbls/tbls"
+RS = "/home/user/tbls/rust/app/target/debug/tbls"
+W = os.environ.get("W7", "/tmp/claude-0/s/471792556918/scratchpad/w7-ch")
+
+
+def files(d):
+    out = {}
+    for root, _, names in os.walk(d):
+        for n in names:
+            if n == "fallback.log":
+                continue
+            p = os.path.join(root, n)
+            out[os.path.relpath(p, d)] = open(p, "rb").read()
+    return out
+
+
+def run(binary, case, fallback=False):
+    env = {"PATH": "/usr/bin:/bin", "HOME": "/root", "SSL_CERT_FILE": W + "/pki/ca.crt"}
+    env.update(case.get("env", {}))
+    with tempfile.TemporaryDirectory(dir=W) as wd:
+        fl = os.path.join(wd, "fallback.log")
+        if fallback:
+            env["RUST_ANYTHING_FALLBACK_LOG"] = fl
+        t = time.time()
+        try:
+            p = subprocess.run([binary] + case["args"], cwd=wd, env=env, capture_output=True,
+                               timeout=case.get("timeout", 120))
+            r = (p.returncode, p.stdout, p.stderr)
+        except subprocess.TimeoutExpired:
+            r = (-999, b"", b"TIMEOUT")
+        declined = os.path.exists(fl) and os.path.getsize(fl) > 0
+        reason = open(fl).read().strip()[:200] if declined else ""
+        return r + (files(wd), declined, reason, time.time() - t)
+
+
+def main():
+    ns = {}
+    exec(open(sys.argv[1]).read(), ns)
+    flt = sys.argv[2] if len(sys.argv) > 2 else ""
+    stats = {"identical": 0, "declined": 0, "mismatch": 0}
+    for case in ns["CASES"]:
+        if flt and flt not in case["name"]:
+            continue
+        go = run(GO, case)
+        rs = run(RS, case, True)
+        same = go[:4] == rs[:4]
+        kind = "declined" if rs[4] else ("identical" if same else "mismatch")
+        stats[kind] += 1
+        first = (go[1] or go[2]).decode(errors="replace").splitlines()[:1]
+        print(f"{kind:9} {case['name']:44} exit={go[0]} go={go[6]:.1f}s rs={rs[6]:.1f}s  "
+              f"{first[0][:90] if first else ''}", flush=True)
+        if kind == "mismatch":
+            for i, what in enumerate(("exit", "stdout", "stderr", "files")):
+                if go[i] != rs[i]:
+                    print(f"    {what}: go={str(go[i])[:300]}\n    {what}: rs={str(rs[i])[:300]}")
+        if kind == "declined":
+            print("    reason:", rs[5])
+    print(stats)
+
+
+if __name__ == "__main__":
+    main()

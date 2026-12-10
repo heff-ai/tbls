@@ -1,0 +1,11 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&token=dapi123",
+ "env": {
+  "HOME": "@FILES@/home-unused",
+  "GITHUB_ACTIONS": "true",
+  "CLAUDECODE": "1",
+  "DATABRICKS_RUNTIME_VERSION": "15.4"
+ },
+ "unordered": false,
+ "expect_unsupported": false
+}

@@ -405,7 +405,7 @@ fn connect_tunnel(
 }
 
 enum Conn {
-    Plain(h2::Conn<tls::TcpConn>),
+    Plain(Box<h2::Conn<tls::TcpConn>>),
     Tls(Box<h2::Conn<tls::Conn<tls::TcpConn>>>),
 }
 
@@ -455,7 +455,7 @@ impl H2Transport {
                     }
                 };
                 await_server_preface(c.get_ref().get_ref(), timeout)?;
-                Ok(Conn::Plain(c))
+                Ok(Conn::Plain(Box::new(c)))
             }
             Endpoint::Tls {
                 addr,

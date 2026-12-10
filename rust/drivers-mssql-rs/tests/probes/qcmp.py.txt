@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Quick Go-vs-Rust comparison through the driver example: qcmp.py URL [ENV=V ...]"""
+import subprocess, sys, os
+url = sys.argv[1]
+env = dict(os.environ)
+for a in sys.argv[2:]:
+    k, v = a.split("=", 1)
+    env[k] = v
+go = subprocess.run(["/home/user/tbls/tbls", "out", "-t", "json", url], capture_output=True, env=env, timeout=120)
+rs = subprocess.run(["/home/user/tbls/rust/drivers-mssql-rs/target/debug/examples/analyze", url], capture_output=True, env=env, timeout=120)
+g = go.stdout.decode() if go.stdout else go.stderr.decode()
+r = rs.stdout.decode()
+if r.startswith("ERR:"):
+    r = r[4:]
+if rs.returncode != 0:
+    print("DECLINED", r.strip()[:300], "| GO:", g.strip()[:200])
+elif g.strip() == r.strip():
+    print("SAME", g.strip()[:120].replace("\n", " "))
+else:
+    print("DIFF\n GO:", g.strip()[:400], "\n RS:", r.strip()[:400])

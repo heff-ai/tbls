@@ -91,6 +91,30 @@ in `ProcessState::global()`, so one process means one auth state, as in Go.
   - Views get `ReferencedTables` from `ddl.ParseReferencedTables`; a name that is not found
     becomes an external table.
 
+## Logging (`GOOGLE_SDK_GO_LOGGING_LEVEL`, ADR-019: user-configurable logging is kept)
+
+`GOOGLE_SDK_GO_LOGGING_LEVEL=debug|info|warn|error` (any case; other values: off) turns on
+gax-go's `internallog` JSON logger on stderr, through `crates/goslog` (`src/logging.rs`).
+BigQuery's reachable paths only log at debug level:
+
+- `api request` (`doRequest`, after `http.NewRequest`, before the auth transport fetches a
+  token): `method`, `url`, the call's headers (`User-Agent: google-api-go-client/0.5`,
+  `X-Goog-Api-Client`), one line per attempt of `runWithRetry`;
+- `api response` (`Do`, after a 2xx body decoded; a 204 has no payload): status, response
+  headers, the body through `map[string]any` (sorted keys, Go's float format);
+- the auth library's lines, written by `crates/gcpauth`: `2LO token`, `3LO token`,
+  `impersonated token`, `sts token`, `url subject token`, `metadata` request/response
+  (x/oauth2 paths such as `GOOGLE_APPLICATION_CREDENTIALS_JSON` log nothing, as in Go).
+
+Proof: `tests/probes/logcmp.py` (Go `./tbls` vs the front door through fakebq, `out -t json`,
+levels `debug DEBUG info warn error verbose`): the 60 fixture scenarios: 360 runs identical,
+0 declined, 0 mismatches (1,350 log lines); `tests/probes/logcases` (`gen_logcases.py`:
+service account 2LO incl. 400 and HTML errors, impersonated_service_account files incl. 403,
+external_account with URL subject (text and JSON), STS errors, impersonation, GCE metadata
+incl. a 503 retry): 72 runs identical, 0 mismatches. Normalized only where Go is not
+deterministic: timestamps (RFC 3339 shape checked), `Date` headers, header member order (a
+Go map), JWT `iat`/`exp`/signatures, the fake's port.
+
 ## Unsupported (declines)
 
 - **Go would crash (nil dereference panics).** The body is `null`, or there is a `null`
@@ -98,8 +122,8 @@ in `ProcessState::global()`, so one process means one auth state, as in Go.
   `columnFamilies`/`columns`, `foreignKeys` or `columnReferences`. Also: a table-list entry
   without `tableReference`, a foreign key without `referencedTable`, an access `dataset` entry
   without `dataset`.
-- **Logging.** `GOOGLE_SDK_GO_LOGGING_LEVEL=debug|info|warn|error`: the Go client then logs
-  requests to stderr.
+- **Logging.** Only a local time zone the port cannot read (the log timestamps) when
+  `GOOGLE_SDK_GO_LOGGING_LEVEL` is set. The logging itself is reproduced (see below).
 - **Universe domain.** A `GOOGLE_CLOUD_UNIVERSE_DOMAIN` that is not UTF-8 or has characters
   outside `[A-Za-z0-9.-]`. Go's `ResolveRelative` and `url.Parse` paths for it are not
   reproduced; for a host with a space, Go panics.

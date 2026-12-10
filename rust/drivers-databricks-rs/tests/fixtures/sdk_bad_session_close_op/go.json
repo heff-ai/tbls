@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=tpch&token=dapi123",
+ "error": "databricks: request error: databricks: Rows instance Close operation failed: databricks: request error: close operation request error: Post \"https://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc\": Invalid SessionHandle: 01ef-abc: request error after 1 attempt(s): unexpected HTTP status 400 Bad Request"
+}

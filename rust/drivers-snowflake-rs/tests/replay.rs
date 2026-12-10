@@ -328,7 +328,9 @@ fn replay_cases(transport: Option<Arc<dyn Transport>>) {
         tele.1 += go_tele_lines;
         let rust_tele = got_reqs.iter().filter(|r| is_tele(r)).count();
         if rust_tele != 0 {
-            diffs.push(format!("{rust_tele} /telemetry/send request(s) (ADR-019: none)"));
+            diffs.push(format!(
+                "{rust_tele} /telemetry/send request(s) (ADR-019: none)"
+            ));
         }
         let (wm, wc) = norm_requests(&want_reqs, &port);
         let (gm, gc) = norm_requests(&got_reqs, &port);

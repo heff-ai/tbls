@@ -162,7 +162,7 @@ const TLS_SUPPORTED_DRIVERS: &[&str] = &["mysql", "postgres", "sqlserver", "azur
 /// Go `datasource.Analyze`, reading `PATH` from the environment for the external-driver
 /// lookup.
 pub fn analyze(dsn: &Dsn) -> Result<Analysis> {
-    let path = std::env::var("PATH").unwrap_or_default();
+    let path = path_env();
     analyze_with_path(dsn, &path)
 }
 
@@ -174,7 +174,7 @@ pub type MysqlTlsRegister<'a> = &'a dyn Fn(&Tls, bool) -> Result<String>;
 /// [`analyze`] with the MySQL `dsn.tls` registration (without one, MySQL with dsn.tls is
 /// `Unsupported`).
 pub fn analyze_with_mysql_tls(dsn: &Dsn, register: MysqlTlsRegister<'_>) -> Result<Analysis> {
-    let path = std::env::var("PATH").unwrap_or_default();
+    let path = path_env();
     analyze_impl(dsn, &path, Some(register))
 }
 
@@ -409,6 +409,16 @@ pub fn go_exit_status_message(status: std::process::ExitStatus) -> Result<String
     gosys::process::process_state_text(&status).ok_or_else(|| Error::unsupported("exit status"))
 }
 
+/// `os.Getenv("PATH")`; a value that is not UTF-8 becomes `"\0"` (no real `PATH` holds a
+/// NUL), which [`analyze_with_ext_driver`] declines: Go would search its raw bytes.
+fn path_env() -> String {
+    match std::env::var("PATH") {
+        Ok(p) => p,
+        Err(std::env::VarError::NotPresent) => String::new(),
+        Err(std::env::VarError::NotUnicode(_)) => "\0".to_string(),
+    }
+}
+
 /// `safeexec.LookPath(file)` (= `exec.LookPath` accepting `ErrDot`) over `path_env`.
 fn look_path(file: &str, path_env: &str) -> Option<String> {
     if path_env.is_empty() {
@@ -417,18 +427,9 @@ fn look_path(file: &str, path_env: &str) -> Option<String> {
     for dir in path_env.split(':') {
         let dir = if dir.is_empty() { "." } else { dir };
         let p = gopath::join(&[dir, file]);
-        let Ok(md) = fs::metadata(&p) else {
-            continue;
-        };
-        if md.is_dir() {
-            continue;
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if md.permissions().mode() & 0o111 != 0 {
-                return Some(p);
-            }
+        // os/exec findExecutable: stat, not a directory, faccessat(X_OK, AT_EACCESS).
+        if goexec::find_executable(&p) {
+            return Some(p);
         }
     }
     None
@@ -442,9 +443,21 @@ pub fn analyze_with_ext_driver(urlstr: &str, path_env: &str) -> Result<Analysis>
     }
     let u = neturl::parse(urlstr)?;
     let scheme = u.scheme;
+    if path_env.contains('\0') {
+        return Err(Error::unsupported("PATH is not UTF-8"));
+    }
     match look_path(&format!("tbls-driver-{scheme}"), path_env) {
         // exec.Command looks a bare name up again, and exec.LookPath (unlike safeexec)
         // refuses a match in the current directory (ErrDot), so Run fails.
+        Some(bin)
+            if !bin.contains('/')
+                && std::env::var_os("GODEBUG")
+                    .is_some_and(|g| g.to_string_lossy().contains("execerrdot")) =>
+        {
+            Err(Error::unsupported(
+                "GODEBUG execerrdot changes exec.LookPath",
+            ))
+        }
         Some(bin) if !bin.contains('/') => Err(Error::go(format!(
             "exec: {}: cannot run executable found relative to current directory",
             crate::goquote::go_quote(&bin)?

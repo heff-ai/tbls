@@ -1,0 +1,19 @@
+package main
+
+import (
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
+	"os"
+)
+
+func main() {
+	b, _ := os.ReadFile(os.Args[1])
+	blk, _ := pem.Decode(b)
+	//lint:ignore SA1019 legacy encrypted PEM for the probe
+	eb, err := x509.EncryptPEMBlock(rand.Reader, blk.Type, blk.Bytes, []byte("secret"), x509.PEMCipherAES256)
+	if err != nil {
+		panic(err)
+	}
+	os.WriteFile(os.Args[2], pem.EncodeToMemory(eb), 0o600)
+}

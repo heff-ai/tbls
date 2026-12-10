@@ -29,6 +29,19 @@ pub struct Settings {
     /// `httpproxy.FromEnvironment()` as grpc-go reads it.
     pub proxy: gohttp::proxy::Config,
     pub universe_domain: String,
+    /// `GOOGLE_CLOUD_SPANNER_ENABLE_LOG_CLIENT_OPTIONS` / `..._DISABLE_...`: the options
+    /// line NewClient logs, when enabled.
+    pub log_client_options: Option<ClientOptionsLog>,
+}
+
+/// The values of NewClient's `-----Client Options--------` line that depend on the
+/// environment.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ClientOptionsLog {
+    /// `!config.DisableNativeMetrics` (`SPANNER_DISABLE_BUILTIN_METRICS`).
+    pub builtin_metrics: bool,
+    /// `isGRPCBuiltInMetricsEnabled` (`SPANNER_DISABLE_DIRECT_ACCESS_GRPC_BUILTIN_METRICS`).
+    pub grpc_metrics: bool,
 }
 
 impl Settings {
@@ -69,11 +82,8 @@ impl Settings {
                 .and_then(|v| parse_bool(&v))
                 .is_some_and(|b| !b),
         };
-        if log_options {
-            return Err(unsupported(
-                "GOOGLE_CLOUD_SPANNER_*_LOG_CLIENT_OPTIONS: Go logs the client options to stderr",
-            ));
-        }
+        // enableLogClientOptions: NewClient prints its options with log.Printf
+        // (crate::logging::client_options_line).
         if !get("SPANNER_DISABLE_AUTO_TAGGING").eq_ignore_ascii_case("true")
             && get("SPANNER_ENABLE_AUTO_TAGGING").eq_ignore_ascii_case("true")
         {
@@ -81,16 +91,16 @@ impl Settings {
                 "SPANNER_ENABLE_AUTO_TAGGING: request tags from Go call stacks are not reproduced",
             ));
         }
-        for k in [
-            "GRPC_GO_LOG_SEVERITY_LEVEL",
-            "GRPC_GO_LOG_VERBOSITY_LEVEL",
-            "GOOGLE_SDK_GO_LOGGING_LEVEL",
-        ] {
-            if !get(k).is_empty() {
-                return Err(unsupported(format!(
-                    "{k}: grpc-go / Google SDK logging to stderr is not reproduced"
-                )));
-            }
+        // grpc-go's logger (`grpclog.newLoggerV2`): "" / ERROR / error keep the default
+        // (errors only; none on the paths reproduced), any other value but WARNING / INFO
+        // turns everything off (nothing printed either). The verbosity and the JSON
+        // formatter only change INFO / WARNING lines. WARNING and INFO print the channel's
+        // connectivity diagnostics from several goroutines (subchannel reconnect loops with
+        // jittered backoff, channel ids taken in a racy order): declined.
+        if crate::logging::grpc_severity_declined(&get("GRPC_GO_LOG_SEVERITY_LEVEL")) {
+            return Err(unsupported(
+                "GRPC_GO_LOG_SEVERITY_LEVEL=WARNING/INFO: grpc-go's channel diagnostics are not reproduced",
+            ));
         }
 
         let afe_false = get("SPANNER_DISABLE_AFE_SERVER_TIMING").eq_ignore_ascii_case("false");
@@ -115,7 +125,14 @@ impl Settings {
             no_proxy: any(&["NO_PROXY", "no_proxy"]),
             cgi: !get("REQUEST_METHOD").is_empty(),
         };
+        let grpc_off = get("SPANNER_DISABLE_DIRECT_ACCESS_GRPC_BUILTIN_METRICS");
+        let log_client_options = log_options.then(|| ClientOptionsLog {
+            builtin_metrics: parse_bool(&get("SPANNER_DISABLE_BUILTIN_METRICS")) != Some(true),
+            grpc_metrics: grpc_off.eq_ignore_ascii_case("false")
+                && parse_bool(&grpc_off) != Some(true),
+        });
         Ok(Settings {
+            log_client_options,
             emulator_host: get("SPANNER_EMULATOR_HOST"),
             config,
             proxy,

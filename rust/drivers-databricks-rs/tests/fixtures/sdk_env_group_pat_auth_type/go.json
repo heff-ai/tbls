@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&token=dapi123",
+ "error": "failed to get table info: failed during request visitor: default auth: auth type \"pat\" does not support group role assumption. Use Databricks OAuth authentication. Config: host=https://dbc-mock.cloud.databricks.com:443, group_id=g1, token=***. Env: DATABRICKS_GROUP_ID"
+}

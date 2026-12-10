@@ -59,7 +59,7 @@ func main() {
 	leafKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	leafTpl := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "mock"},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
-		DNSNames:    []string{"*.cloud.databricks.com", "*.azuredatabricks.net", "*.gcp.databricks.com", "localhost", "*.example.com"},
+		DNSNames:    []string{"*.cloud.databricks.com", "*.azuredatabricks.net", "*.gcp.databricks.com", "localhost", "*.example.com", "login.microsoftonline.com", "management.azure.com"},
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, KeyUsage: x509.KeyUsageDigitalSignature}
 	leafDER, err := x509.CreateCertificate(rand.Reader, leafTpl, caCert, &leafKey.PublicKey, caKey)
 	must(err)
@@ -99,7 +99,23 @@ func main() {
 			go func() {
 				br := bufio.NewReader(c)
 				line, err := br.ReadString('\n')
-				if err != nil || !strings.HasPrefix(line, "CONNECT ") {
+				if err == nil && !strings.HasPrefix(line, "CONNECT ") {
+					// A plain-HTTP request in absolute form (HTTP_PROXY): forward the
+					// connection to the mock as is (the mock strips http://host).
+					m, err := net.Dial("tcp", mock)
+					if err != nil {
+						c.Close()
+						return
+					}
+					_, _ = m.Write([]byte(line))
+					if br.Buffered() > 0 {
+						b, _ := br.Peek(br.Buffered())
+						_, _ = m.Write(b)
+					}
+					pipe(c, m)
+					return
+				}
+				if err != nil {
 					c.Close()
 					return
 				}
@@ -134,6 +150,11 @@ func main() {
 	os.Unsetenv("NO_PROXY")
 	os.Unsetenv("no_proxy")
 
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok && strings.Contains(v, "@MOCK@") {
+			os.Setenv(k, strings.ReplaceAll(v, "@MOCK@", mock))
+		}
+	}
 	if len(os.Args) > 3 && os.Args[3] == "rows" {
 		emitRows(dsn, os.Args[4])
 		return

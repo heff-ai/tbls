@@ -1,0 +1,28 @@
+// launch: exec a program with a raw environment (duplicates, entries without '=') and,
+// optionally, a blocked signal mask. Used by extdriver_e2e.py to start Go ./tbls and the Rust
+// front door with exactly the same envp.
+//
+//	launch <envfile (NUL-separated entries)> <program> [args...]
+package main
+
+import (
+	"bytes"
+	"os"
+	"syscall"
+)
+
+func main() {
+	b, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		panic(err)
+	}
+	var env []string
+	for _, e := range bytes.Split(b, []byte{0}) {
+		if len(e) > 0 {
+			env = append(env, string(e))
+		}
+	}
+	if err := syscall.Exec(os.Args[2], os.Args[2:], env); err != nil {
+		panic(err)
+	}
+}

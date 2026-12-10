@@ -157,6 +157,8 @@ pub struct Client<'a> {
     /// Deadline of `CreateSession` (gax `WithTimeout(30s)`).
     create_session_timeout: Duration,
     clock: Box<dyn Clock>,
+    /// `GOOGLE_SDK_GO_LOGGING_LEVEL` (the generated client's `internallog.New(nil)`).
+    pub log: goslog::internallog::Logger,
 }
 
 /// The outcome of one RPC attempt, as grpc-go reports it to the caller.
@@ -192,6 +194,7 @@ impl<'a> Client<'a> {
             rr: 0,
             create_session_timeout: Duration::from_secs(30),
             clock: Box::new(RealClock),
+            log: goslog::internallog::Logger::off(),
         }
     }
 
@@ -248,14 +251,28 @@ impl<'a> Client<'a> {
 
     /// One RPC attempt: connect, per-RPC credentials, send.
     fn attempt(&mut self, channel: u64, mut call: Call) -> Result<Attempt> {
+        // GOOGLE_SDK_GO_LOGGING_LEVEL: executeRPC's `api request` / the streaming pair.
+        let streaming = call.method == METHOD_EXECUTE_STREAMING_SQL;
+        if streaming {
+            crate::logging::streaming(&self.log, false);
+        } else {
+            crate::logging::create_session_request(&self.log, &call.metadata, &self.database);
+        }
+        let stream_created = |log: &goslog::internallog::Logger| {
+            if streaming {
+                crate::logging::streaming(log, true);
+            }
+        };
         // grpc-go picks a ready transport first (connecting), then asks for credentials.
         if let Err(e) = self.transport.connect(channel, call.deadline) {
+            stream_created(&self.log);
             return self.call_error(e);
         }
         if let Some(a) = self.auth {
             match a.metadata() {
                 Ok(h) => call.metadata.extend(h),
                 Err(Error::Go(e)) => {
+                    stream_created(&self.log);
                     return Ok(Attempt::Status(Status {
                         code: grpc::UNAUTHENTICATED,
                         message: format!("transport: per-RPC creds failed due to error: {e}")
@@ -266,6 +283,7 @@ impl<'a> Client<'a> {
                 Err(e) => return Err(e),
             }
         }
+        stream_created(&self.log);
         match self.transport.call(channel, &call) {
             Ok(r) => Ok(Attempt::Reply(r)),
             Err(e) => self.call_error(e),
@@ -325,7 +343,9 @@ impl<'a> Client<'a> {
                                 .into(),
                         ));
                     };
-                    return Ok(Ok(pb::session_name(m)?));
+                    let name = pb::session_name(m)?;
+                    crate::logging::create_session_response(&self.log, m)?;
+                    return Ok(Ok(name));
                 }
                 Attempt::Reply(r) => r.status,
                 Attempt::Status(s) => s,

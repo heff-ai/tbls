@@ -20,17 +20,20 @@
 #![forbid(unsafe_code)]
 
 mod auth;
+mod collations;
 /// The `ddl/` port (`rust/ddl-rs/src/port.rs`), compiled here rather than linked through the
 /// ddl-rs bridge crate, whose generated FFI symbols would clash with other bridges in one binary.
 #[path = "../../ddl-rs/src/port.rs"]
 mod ddl;
 pub mod dsn;
+mod golog;
 mod goscan;
 mod goversion;
 mod mysql;
 pub mod proto;
 mod queries;
 pub mod tls;
+mod unixsock;
 
 pub use mysql::{Mysql, Options, Support, support};
 pub use proto::Conn;
