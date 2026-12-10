@@ -23,6 +23,8 @@ pub enum Ty {
     MapIntSet,
     /// `map[string]struct {}` (optimizer constant)
     MapStrSet,
+    /// A builtin function used as a value (its Go function type).
+    Func(&'static str),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +37,7 @@ pub enum RKind {
     Interface,
     Slice,
     Map,
+    Func,
 }
 
 impl Ty {
@@ -47,6 +50,7 @@ impl Ty {
             Ty::Any => RKind::Interface,
             Ty::ArrAny | Ty::ArrStr => RKind::Slice,
             Ty::MapAny | Ty::MapStr | Ty::MapIntSet | Ty::MapStrSet => RKind::Map,
+            Ty::Func(_) => RKind::Func,
         }
     }
 
@@ -63,6 +67,7 @@ impl Ty {
             Ty::MapStr => "map[string]string",
             Ty::MapIntSet => "map[int]struct {}",
             Ty::MapStrSet => "map[string]struct {}",
+            Ty::Func(name) => name,
         }
     }
 

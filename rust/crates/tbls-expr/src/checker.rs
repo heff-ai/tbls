@@ -171,6 +171,9 @@ impl Checker {
                 if nt.is_unknown() {
                     return Ok(Nature::unknown());
                 }
+                if nt.kind() == RKind::Func {
+                    return self.unsup("call of a function value");
+                }
                 let fn_name = match &callee.kind {
                     NodeKind::Ident(id) => id.clone(),
                     NodeKind::Member { prop, .. } => match &prop.kind {
@@ -292,7 +295,7 @@ impl Checker {
             return Ok(nt);
         }
         if BUILTINS.contains(&name) {
-            return self.unsup("builtin used as a value");
+            return Ok(Nature::of(Ty::Func(builtin_type(name))));
         }
         Ok(self.error(loc, format!("unknown name {name}")))
     }
@@ -682,5 +685,45 @@ impl Checker {
             }
         }
         Ok(Ok(()))
+    }
+}
+
+/// `builtin.Function.Type()` of each builtin, as Go prints it.
+fn builtin_type(name: &str) -> &'static str {
+    const PRED: &str = "func([]interface {}, func(interface {}) bool) bool";
+    const VAR: &str = "func(...interface {}) (interface {}, error)";
+    match name {
+        "all" | "none" | "any" | "one" => PRED,
+        "filter" => "func([]interface {}, func(interface {}) bool) []interface {}",
+        "map" => "func([]interface {}, func(interface {}) interface {}) []interface {}",
+        "find" | "findLast" => "func([]interface {}, func(interface {}) bool) interface {}",
+        "findIndex" | "findLastIndex" | "count" | "sum" => {
+            "func([]interface {}, func(interface {}) bool) int"
+        }
+        "groupBy" => {
+            "func([]interface {}, func(interface {}) interface {}) map[interface {}][]interface {}"
+        }
+        "sortBy" => "func([]interface {}, func(interface {}) bool, string) []interface {}",
+        "reduce" => {
+            "func([]interface {}, func(interface {}, interface {}) interface {}, interface {}) interface {}"
+        }
+        "type" | "string" | "toJSON" => "func(interface {}) string",
+        "trim" | "upper" | "lower" | "toBase64" | "fromBase64" => "func(string) string",
+        "trimPrefix" | "trimSuffix" => "func(string, string) string",
+        "split" | "splitAfter" => "func(string, string) []string",
+        "replace" => "func(string, string, string, int) string",
+        "repeat" => "func(string, int) string",
+        "join" => "func([]string, string) string",
+        "indexOf" | "lastIndexOf" => "func(string, string) int",
+        "hasPrefix" | "hasSuffix" => "func(string, string) bool",
+        "fromJSON" => "func(string) interface {}",
+        "duration" => "func(string) (time.Duration, error)",
+        "timezone" => "func(string) (*time.Location, error)",
+        "sort" => "func([]interface {}, string) []interface {}",
+        "bitand" | "bitor" | "bitxor" | "bitnand" | "bitshl" | "bitshr" | "bitushr" => {
+            "func(int, int) int"
+        }
+        "bitnot" => "func(int) int",
+        _ => VAR,
     }
 }

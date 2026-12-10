@@ -118,7 +118,8 @@ impl Ctx<'_> {
                 match name.as_str() {
                     "$env" => Ok(Value::EnvPtr),
                     "Env" => Ok(Value::EnvMap),
-                    _ => unsup("identifier not in environment"),
+                    // OpLoadConst: runtime.Fetch(env, name)
+                    _ => panic_at(loc, format!("cannot fetch {name} from {}", Value::EnvPtr.type_name())),
                 }
             }
             NodeKind::Unary { op, node: inner } => {

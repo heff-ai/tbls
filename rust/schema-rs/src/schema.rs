@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 /// Recursion bound for `CollectTablesAndRelations`. Go recurses until its 1 GB stack
 /// overflows (a negative distance never reaches 0); this port gives up earlier.
-const MAX_COLLECT_DEPTH: usize = 1000;
+const MAX_COLLECT_DEPTH: usize = 256;
 
 /// Go `strconv.Atoi` (base 10, optional sign, no underscores).
 fn go_atoi(s: &str) -> Option<i64> {
