@@ -301,3 +301,26 @@ Dropped so far:
 - Spanner built-in client metrics (monitoring.googleapis.com).
 - Databricks: databricks-sql-go's usage telemetry upload to `/telemetry-ext` (timings, OS and
   process details) when the workspace enables it (`TelemetryPolicy::Skip` in cmd-rs).
+
+## ADR-020 (proposed, awaiting the user's approval): authentication that needs an external program or the OS keychain
+
+Context: ADR-011 forbids external executables for built-in features unless the user approves.
+These Go authentication paths inherently run a program or use an OS service; the port declines
+them today (they fall back to Go), so they block `app lift`:
+
+1. Browser sign-in: Snowflake `authenticator=externalbrowser` and `OAUTH_AUTHORIZATION_CODE`,
+   Databricks OAuth U2M. Go opens the system browser (`xdg-open`, `open`, `rundll32`) and waits on
+   a localhost callback.
+2. AWS `credential_process` (DynamoDB, MONGODB-AWS): runs the program named in the user's
+   `~/.aws/config`.
+3. Databricks SDK default-chain strategies that run CLIs the user installed (`databricks auth
+   token`, `az account get-access-token`) when earlier strategies fail.
+4. Snowflake MFA / ID-token cache on macOS and Windows: Go stores tokens in the OS keychain
+   (Keychain Services, Windows Credential Manager). Reaching them needs OS API bindings
+   (`security-framework` on macOS, which links the system framework but compiles no C;
+   `windows-sys` on Windows). Linux uses a plain file and is ported.
+
+Proposal: 2 and 3 run programs the user chose and configured, the same reasoning as the approved
+`tbls-<name>` subcommands and external drivers: allow them, only where Go runs them. For 1, launch
+the platform's browser opener as Go does, and print the sign-in URL to stderr if it fails, as Go
+does. For 4, allow OS keychain bindings (OS bindings like `libc`, no C compiled).

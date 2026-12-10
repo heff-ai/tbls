@@ -1,18 +1,32 @@
-//! `encoding/json` (v1) decoding of a [`Schema`]: the default struct decoding of
+//! Go 1.27.3 `encoding/json` decoding of a [`Schema`]: the default struct decoding of
 //! `Schema`, `Driver`, `Index`, ... plus the custom `UnmarshalJSON` of `Table`, `Column`,
 //! `Relation` (`schema/json.go`) and `dict.Dict`.
 //!
-//! Go semantics kept: keys match fields exactly or case-insensitively (Go's `foldName`:
-//! ASCII upper-casing, and the smallest rune of each `unicode.SimpleFold` orbit, so `ſ`
-//! folds to `S` and the Kelvin sign to `K`; `ı` and `İ` fold to themselves), unknown keys are ignored, `null` leaves
-//! scalars untouched and makes slices/pointers nil, a `null` string-slice element is `""`,
-//! and the first error in document order wins (an `UnmarshalJSON` error such as
-//! `invalid cardinality: x` is reported where its object ends).
+//! Go 1.27's `encoding/json` is the v1 API implemented on json/v2 (GOEXPERIMENT=jsonv2 is on
+//! by default, and tbls is built that way), so it keeps v1's legacy semantics
+//! (`DefaultOptionsV1`) with v2's error reporting:
 //!
-//! Reported as [`Error::Unsupported`] instead: type mismatches (Go's message names
-//! reflection paths), a key given twice for the same field (Go merges into the existing
-//! value), and `null` elements in slices of pointers (Go keeps a nil pointer and panics or
-//! prints `null` later).
+//! - keys match fields exactly, else case-insensitively (`foldName`: ASCII upper-casing and the
+//!   smallest rune of each `unicode.SimpleFold` orbit, so `ſ` folds to `S` and the Kelvin sign
+//!   to `K`), unknown keys are ignored;
+//! - a key given twice merges into the earlier value (`MergeWithLegacySemantics`): scalars are
+//!   overwritten, structs merged field by field, slices element by element (elements beyond the
+//!   new length stay in the backing array and are merged into again by a later, longer
+//!   duplicate; an empty array drops them), `Table.UnmarshalJSON` called again appends its
+//!   referenced tables, `Dict.UnmarshalJSON` merges keys;
+//! - `null` leaves strings, bools, ints and structs untouched (also `[]string` elements, which
+//!   keep a stale backing value) and makes slices, maps and pointers nil;
+//! - type errors do not stop decoding; the first one in document order is reported as
+//!   `*UnmarshalTypeError`: the JSON kind ("number <literal>" for an int out of range or not
+//!   integral), the root type's name and the JSON pointer of the value ('.'-joined, `~0`/`~1`
+//!   escapes kept, "Go struct field " omitted when the last token is an index), and the Go
+//!   type (the element type for pointers). `UnmarshalJSON` methods run their own
+//!   `json.Unmarshal` into an anonymous struct or map (root name "", paths relative to the
+//!   method's value) and their errors are returned verbatim, so `invalid cardinality: x` is
+//!   reported where its relation ends.
+//!
+//! Reported as [`Error::Unsupported`]: `null` elements in slices of pointers (Go keeps a nil
+//! pointer and panics or prints `null` later).
 
 use super::parse::Value;
 use crate::cardinality::{Cardinality, to_cardinality};
@@ -51,31 +65,72 @@ fn key_matches(key: &str, field: &str) -> bool {
     }
 }
 
+/// The Go type of the anonymous struct `Table.UnmarshalJSON` decodes into.
+const TABLE_ANON: &str = r#"struct { Name string "json:\"name\""; Type string "json:\"type\""; Comment string "json:\"comment,omitempty\""; Columns []*schema.Column "json:\"columns\""; Indexes []*schema.Index "json:\"indexes,omitempty\""; Constraints []*schema.Constraint "json:\"constraints,omitempty\""; Triggers []*schema.Trigger "json:\"triggers,omitempty\""; Def string "json:\"def,omitempty\""; Labels schema.Labels "json:\"labels,omitempty\""; ReferencedTables []string "json:\"referenced_tables,omitempty\"" }"#;
+/// The Go type of the anonymous struct `Column.UnmarshalJSON` decodes into.
+const COLUMN_ANON: &str = r#"struct { Name string "json:\"name\""; Type string "json:\"type\""; Nullable bool "json:\"nullable\""; Default *string "json:\"default,omitempty\""; Comment string "json:\"comment,omitempty\""; ExtraDef string "json:\"extra_def,omitempty\""; Labels schema.Labels "json:\"labels,omitempty\"" }"#;
+/// The Go type of the anonymous struct `Relation.UnmarshalJSON` decodes into.
+const RELATION_ANON: &str = r#"struct { Table string "json:\"table\""; Columns []string "json:\"columns\""; Cardinality string "json:\"cardinality,omitempty\""; ParentTable string "json:\"parent_table\""; ParentColumns []string "json:\"parent_columns\""; ParentCardinality string "json:\"parent_cardinality,omitempty\""; Def string "json:\"def\""; Virtual bool "json:\"virtual,omitempty\"" }"#;
+
+/// A slice being decoded with Go's legacy merge semantics: the backing array (every element
+/// decoded at each index since the slice was last emptied) and the length (`None`: nil).
+struct Slice<T> {
+    back: Vec<T>,
+    len: Option<usize>,
+}
+
+impl<T> Default for Slice<T> {
+    fn default() -> Self {
+        Slice {
+            back: Vec::new(),
+            len: None,
+        }
+    }
+}
+
+impl<T> Slice<T> {
+    fn from_vec(v: Vec<T>) -> Self {
+        let len = Some(v.len());
+        Slice { back: v, len }
+    }
+
+    /// The Go slice value.
+    fn finish(mut self) -> Option<Vec<T>> {
+        let len = self.len?;
+        self.back.truncate(len);
+        Some(self.back)
+    }
+
+    fn finish_vec(self) -> Vec<T> {
+        self.finish().unwrap_or_default()
+    }
+}
+
 pub(crate) struct Decoder<'s> {
     pub(crate) schema: &'s mut Schema,
     first_err: Option<Error>,
+    /// The root type name of the running `json.Unmarshal` ("Schema", or "" inside an
+    /// `UnmarshalJSON` method's own `json.Unmarshal`).
+    root: &'static str,
+    /// JSON pointer tokens (escaped) from that root to the value being decoded.
+    path: Vec<String>,
 }
 
-/// Iterate over an object's members matched to `fields`: calls `f(field_index, value)`.
+/// Iterate over an object's members matched to `fields`: calls `f(field_index, value)` with
+/// the member's escaped name pushed on the path. A non-object reports a type error with `ty`
+/// (`null` does nothing).
 macro_rules! fields {
     ($self:ident, $v:expr, $ty:expr, [$($name:expr),* $(,)?], |$idx:ident, $val:ident| $body:block) => {{
         const NAMES: &[&str] = &[$($name),*];
         match $v {
             Value::Object(members) => {
-                let mut seen = [false; NAMES.len()];
                 for (k, $val) in members {
                     let exact = NAMES.iter().position(|n| *n == k.as_str());
                     let pos = exact.or_else(|| NAMES.iter().position(|n| key_matches(k, n)));
                     let Some($idx) = pos else { continue };
-                    if seen[$idx] {
-                        $self.fail(Error::unsupported(format!(
-                            "JSON key {:?} given twice for field {} of {}",
-                            k, NAMES[$idx], $ty
-                        )));
-                        continue;
-                    }
-                    seen[$idx] = true;
+                    $self.path.push(pointer_token(k));
                     $body
+                    $self.path.pop();
                 }
             }
             Value::Null => {}
@@ -84,11 +139,27 @@ macro_rules! fields {
     }};
 }
 
+/// A JSON pointer reference token (RFC 6901 escaping).
+fn pointer_token(k: &str) -> String {
+    k.replace('~', "~0").replace('/', "~1")
+}
+
+/// jsonwire.ParseInt for a Go `int` (64-bit): integer syntax only.
+fn parse_go_int(lit: &str) -> Option<i64> {
+    let digits = lit.strip_prefix('-').unwrap_or(lit);
+    if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    lit.parse::<i64>().ok()
+}
+
 impl<'s> Decoder<'s> {
     pub(crate) fn new(schema: &'s mut Schema) -> Self {
         Decoder {
             schema,
             first_err: None,
+            root: "Schema",
+            path: Vec::new(),
         }
     }
 
@@ -102,12 +173,39 @@ impl<'s> Decoder<'s> {
         }
     }
 
+    /// `*json.UnmarshalTypeError` for `value` ("string", "number 1.5", ...) at the current path.
+    fn type_error_value(&mut self, value: &str, ty: &str) {
+        if self.first_err.is_some() {
+            return;
+        }
+        let field = self.path.join(".");
+        let root = if field.is_empty() { "" } else { self.root };
+        let msg = if !root.is_empty() || !field.is_empty() {
+            let last = &field[field.rfind('.').map_or(0, |i| i + 1)..];
+            let into = if !last.is_empty() && last.bytes().all(|c| c.is_ascii_digit()) {
+                ""
+            } else {
+                "Go struct field "
+            };
+            format!("json: cannot unmarshal {value} into {into}{root}.{field} of type {ty}")
+        } else {
+            format!("json: cannot unmarshal {value} into Go value of type {ty}")
+        };
+        self.fail(Error::go(msg));
+    }
+
     fn type_error(&mut self, v: &Value, ty: &str) {
-        self.fail(Error::unsupported(format!(
-            "json: cannot unmarshal {} into Go value of type {}",
-            v.kind(),
-            ty
-        )));
+        self.type_error_value(v.kind(), ty);
+    }
+
+    /// Run an `UnmarshalJSON` method's own `json.Unmarshal` (root type name "").
+    fn method<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let root = std::mem::replace(&mut self.root, "");
+        let path = std::mem::take(&mut self.path);
+        let out = f(self);
+        self.root = root;
+        self.path = path;
+        out
     }
 
     fn string(&mut self, v: &Value, dst: &mut String) {
@@ -128,84 +226,103 @@ impl<'s> Decoder<'s> {
 
     fn int(&mut self, v: &Value, dst: &mut i64) {
         match v {
-            Value::Number(n) => match n.parse::<i64>() {
-                Ok(i) => *dst = i,
-                Err(_) => self.fail(Error::unsupported(format!(
-                    "json: cannot unmarshal number {n} into Go value of type int"
-                ))),
+            Value::Number(n) => match parse_go_int(n) {
+                Some(i) => *dst = i,
+                None => self.type_error_value(&format!("number {n}"), "int"),
             },
             Value::Null => {}
             other => self.type_error(other, "int"),
         }
     }
 
+    /// `*string` (a type error names the element type `string`).
     fn opt_string(&mut self, v: &Value, dst: &mut Option<String>) {
         match v {
             Value::String(s) => *dst = Some(s.clone()),
             Value::Null => *dst = None,
-            other => self.type_error(other, "*string"),
+            other => self.type_error(other, "string"),
         }
     }
 
-    /// `[]string`: `None` for null.
-    fn strings(&mut self, v: &Value) -> Option<Vec<String>> {
-        match v {
-            Value::Array(items) => {
-                let mut out = Vec::with_capacity(items.len());
-                for it in items {
-                    let mut s = String::new();
-                    self.string(it, &mut s);
-                    out.push(s);
-                }
-                Some(out)
-            }
-            Value::Null => None,
-            other => {
-                self.type_error(other, "[]string");
-                None
-            }
-        }
-    }
-
-    /// `[]*T`: decode each element with `f`; `null` elements are unsupported.
-    fn ptr_slice<T>(
+    /// A slice: `elem(decoder, value, backing element or None)` decodes one element (into the
+    /// stale backing element when there is one).
+    fn slice<T>(
         &mut self,
         v: &Value,
         ty: &str,
-        mut f: impl FnMut(&mut Self, &Value) -> T,
-    ) -> Vec<T> {
+        st: &mut Slice<T>,
+        mut elem: impl FnMut(&mut Self, &Value, Option<T>) -> T,
+    ) {
         match v {
             Value::Array(items) => {
-                let mut out = Vec::with_capacity(items.len());
-                for it in items {
-                    if let Value::Null = it {
-                        self.fail(Error::unsupported(format!(
-                            "null element in []*{ty} (Go keeps a nil pointer)"
-                        )));
-                        continue;
-                    }
-                    out.push(f(self, it));
+                if items.is_empty() {
+                    st.back.clear();
+                    st.len = Some(0);
+                    return;
                 }
-                out
+                for (i, it) in items.iter().enumerate() {
+                    self.path.push(i.to_string());
+                    if i < st.back.len() {
+                        let old = st.back.remove(i);
+                        let new = elem(self, it, Some(old));
+                        st.back.insert(i, new);
+                    } else {
+                        let new = elem(self, it, None);
+                        st.back.push(new);
+                    }
+                    self.path.pop();
+                }
+                st.len = Some(items.len());
             }
-            Value::Null => Vec::new(),
-            other => {
-                self.type_error(other, &format!("[]*{ty}"));
-                Vec::new()
+            Value::Null => {
+                st.back.clear();
+                st.len = None;
             }
+            other => self.type_error(other, ty),
         }
     }
 
+    /// `[]string`.
+    fn strings(&mut self, v: &Value, st: &mut Slice<String>) {
+        self.slice(v, "[]string", st, |d, it, old| {
+            let mut s = old.unwrap_or_default();
+            d.string(it, &mut s);
+            s
+        });
+    }
+
+    /// `[]*T` for a struct `T` decoded field by field.
+    fn ptr_structs<T: Default>(
+        &mut self,
+        v: &Value,
+        ty: &str,
+        elem_ty: &'static str,
+        st: &mut Slice<T>,
+        mut f: impl FnMut(&mut Self, &Value, &mut T),
+    ) {
+        self.slice(v, ty, st, |d, it, old| {
+            let mut x = old.unwrap_or_default();
+            match it {
+                Value::Null => d.fail(Error::unsupported(format!(
+                    "null element in []*{elem_ty} (Go keeps a nil pointer)"
+                ))),
+                Value::Object(_) => f(d, it, &mut x),
+                other => d.type_error(other, elem_ty),
+            }
+            x
+        });
+    }
+
     pub(crate) fn schema(&mut self, v: &Value) {
-        let mut name = String::new();
-        let mut desc = String::new();
-        let mut tables = Vec::new();
-        let mut relations = Vec::new();
-        let mut functions = Vec::new();
-        let mut enums = Vec::new();
+        let mut name = std::mem::take(&mut self.schema.name);
+        let mut desc = std::mem::take(&mut self.schema.desc);
+        let mut tables: Slice<TableId> = Slice::default();
+        let mut relations: Slice<RelationId> = Slice::default();
+        let mut functions: Slice<Function> = Slice::default();
+        let mut enums: Slice<Enum> = Slice::default();
         let mut driver = None;
-        let mut labels = Labels::default();
-        let mut viewpoints = Vec::new();
+        let mut labels: Slice<Label> = Slice::default();
+        let mut viewpoints: Slice<Viewpoint> = Slice::default();
         fields!(
             self,
             v,
@@ -225,143 +342,251 @@ impl<'s> Decoder<'s> {
                 match i {
                     0 => self.string(val, &mut name),
                     1 => self.string(val, &mut desc),
-                    2 => tables = self.ptr_slice(val, "schema.Table", |d, x| d.table(x)),
-                    3 => relations = self.ptr_slice(val, "schema.Relation", |d, x| d.relation(x)),
-                    4 => functions = self.ptr_slice(val, "schema.Function", |d, x| d.function(x)),
-                    5 => enums = self.ptr_slice(val, "schema.Enum", |d, x| d.enum_(x)),
-                    6 => driver = self.driver(val),
-                    7 => labels = self.labels(val),
-                    _ => {
-                        viewpoints = self.ptr_slice(val, "schema.Viewpoint", |d, x| d.viewpoint(x))
-                    }
+                    2 => self.slice(val, "[]*schema.Table", &mut tables, |d, x, old| {
+                        d.table(x, old)
+                    }),
+                    3 => self.slice(val, "[]*schema.Relation", &mut relations, |d, x, old| {
+                        d.relation(x, old)
+                    }),
+                    4 => self.ptr_structs(
+                        val,
+                        "[]*schema.Function",
+                        "schema.Function",
+                        &mut functions,
+                        |d, x, f| d.function(x, f),
+                    ),
+                    5 => self.ptr_structs(
+                        val,
+                        "[]*schema.Enum",
+                        "schema.Enum",
+                        &mut enums,
+                        |d, x, e| d.enum_(x, e),
+                    ),
+                    6 => self.driver(val, &mut driver),
+                    7 => self.labels(val, &mut labels),
+                    _ => self.ptr_structs(
+                        val,
+                        "schema.Viewpoints",
+                        "schema.Viewpoint",
+                        &mut viewpoints,
+                        |d, x, vp| d.viewpoint(x, vp),
+                    ),
                 }
             }
         );
         let s = &mut *self.schema;
         s.name = name;
         s.desc = desc;
-        s.tables = tables;
-        s.relations = relations;
-        s.functions = functions;
-        s.enums = enums;
+        s.tables = tables.finish_vec();
+        s.relations = relations.finish_vec();
+        s.functions = functions.finish_vec();
+        s.enums = enums.finish_vec();
         s.driver = driver;
-        s.labels = labels;
-        s.viewpoints = Viewpoints(viewpoints);
+        s.labels = Labels(labels.finish_vec());
+        s.viewpoints = Viewpoints(viewpoints.finish_vec());
     }
 
-    fn table(&mut self, v: &Value) -> TableId {
-        let mut t = Table::default();
-        let mut referenced: Vec<String> = Vec::new();
-        fields!(
-            self,
-            v,
-            "schema.Table",
-            [
-                "name",
-                "type",
-                "comment",
-                "columns",
-                "indexes",
-                "constraints",
-                "triggers",
-                "def",
-                "labels",
-                "referenced_tables"
-            ],
-            |i, val| {
-                match i {
-                    0 => self.string(val, &mut t.name),
-                    1 => self.string(val, &mut t.r#type),
-                    2 => self.string(val, &mut t.comment),
-                    3 => t.columns = self.ptr_slice(val, "schema.Column", |d, x| d.column(x)),
-                    4 => t.indexes = self.ptr_slice(val, "schema.Index", |d, x| d.index(x)),
-                    5 => {
-                        t.constraints =
-                            self.ptr_slice(val, "schema.Constraint", |d, x| d.constraint(x))
-                    }
-                    6 => t.triggers = self.ptr_slice(val, "schema.Trigger", |d, x| d.trigger(x)),
-                    7 => self.string(val, &mut t.def),
-                    8 => t.labels = self.labels(val),
-                    _ => referenced = self.strings(val).unwrap_or_default(),
-                }
-            }
-        );
-        for name in referenced {
-            let stub = self.schema.alloc_table(Table {
-                name,
-                ..Default::default()
-            });
-            t.referenced_tables.push(stub);
+    /// A `[]*schema.Table` element: `Table.UnmarshalJSON` (into `old` when Go reuses a
+    /// pointer from the backing array).
+    fn table(&mut self, v: &Value, old: Option<TableId>) -> TableId {
+        if let Value::Null = v {
+            self.fail(Error::unsupported(
+                "null element in []*schema.Table (Go keeps a nil pointer)",
+            ));
+            return old.unwrap_or_else(|| self.schema.alloc_table(Table::default()));
         }
-        self.schema.alloc_table(t)
-    }
-
-    fn column(&mut self, v: &Value) -> ColumnId {
-        let mut c = Column::default();
-        fields!(
-            self,
-            v,
-            "schema.Column",
-            [
-                "name",
-                "type",
-                "nullable",
-                "default",
-                "comment",
-                "extra_def",
-                "labels"
-            ],
-            |i, val| {
-                match i {
-                    0 => self.string(val, &mut c.name),
-                    1 => self.string(val, &mut c.r#type),
-                    2 => self.bool(val, &mut c.nullable),
-                    3 => self.opt_string(val, &mut c.default),
-                    4 => self.string(val, &mut c.comment),
-                    5 => self.string(val, &mut c.extra_def),
-                    _ => c.labels = self.labels(val),
+        let mut name = String::new();
+        let mut ty = String::new();
+        let mut comment = String::new();
+        let mut columns: Slice<Option<ColumnId>> = Slice::default();
+        let mut indexes: Slice<Index> = Slice::default();
+        let mut constraints: Slice<Constraint> = Slice::default();
+        let mut triggers: Slice<Trigger> = Slice::default();
+        let mut def = String::new();
+        let mut labels: Slice<Label> = Slice::default();
+        let mut referenced: Slice<String> = Slice::default();
+        self.method(|d| {
+            fields!(
+                d,
+                v,
+                TABLE_ANON,
+                [
+                    "name",
+                    "type",
+                    "comment",
+                    "columns",
+                    "indexes",
+                    "constraints",
+                    "triggers",
+                    "def",
+                    "labels",
+                    "referenced_tables"
+                ],
+                |i, val| {
+                    match i {
+                        0 => d.string(val, &mut name),
+                        1 => d.string(val, &mut ty),
+                        2 => d.string(val, &mut comment),
+                        3 => d.slice(val, "[]*schema.Column", &mut columns, |d, x, old| {
+                            Some(d.column(x, old.flatten()))
+                        }),
+                        4 => d.ptr_structs(
+                            val,
+                            "[]*schema.Index",
+                            "schema.Index",
+                            &mut indexes,
+                            |d, x, ix| d.index(x, ix),
+                        ),
+                        5 => d.ptr_structs(
+                            val,
+                            "[]*schema.Constraint",
+                            "schema.Constraint",
+                            &mut constraints,
+                            |d, x, c| d.constraint(x, c),
+                        ),
+                        6 => d.ptr_structs(
+                            val,
+                            "[]*schema.Trigger",
+                            "schema.Trigger",
+                            &mut triggers,
+                            |d, x, t| d.trigger(x, t),
+                        ),
+                        7 => d.string(val, &mut def),
+                        8 => d.labels(val, &mut labels),
+                        _ => d.slice(val, "[]string", &mut referenced, |d, it, old| {
+                            let mut s = old.unwrap_or_default();
+                            d.string(it, &mut s);
+                            s
+                        }),
+                    }
                 }
-            }
-        );
-        self.schema.alloc_column(c)
+            );
+        });
+        let columns: Vec<ColumnId> = columns.finish_vec().into_iter().flatten().collect();
+        let referenced = referenced.finish_vec();
+        let stubs: Vec<TableId> = referenced
+            .into_iter()
+            .map(|name| {
+                self.schema.alloc_table(Table {
+                    name,
+                    ..Default::default()
+                })
+            })
+            .collect();
+        let id = old.unwrap_or_else(|| self.schema.alloc_table(Table::default()));
+        let t = self.schema.table_mut(id);
+        t.name = name;
+        t.r#type = ty;
+        t.comment = comment;
+        t.columns = columns;
+        t.indexes = indexes.finish_vec();
+        t.constraints = constraints.finish_vec();
+        t.triggers = triggers.finish_vec();
+        t.def = def;
+        t.labels = Labels(labels.finish_vec());
+        // `t.ReferencedTables = append(t.ReferencedTables, ...)`.
+        t.referenced_tables.extend(stubs);
+        id
     }
 
-    fn relation(&mut self, v: &Value) -> RelationId {
+    /// A `[]*schema.Column` element: `Column.UnmarshalJSON` (assigns every field).
+    fn column(&mut self, v: &Value, old: Option<ColumnId>) -> ColumnId {
+        if let Value::Null = v {
+            self.fail(Error::unsupported(
+                "null element in []*schema.Column (Go keeps a nil pointer)",
+            ));
+            return old.unwrap_or_else(|| self.schema.alloc_column(Column::default()));
+        }
+        let mut name = String::new();
+        let mut ty = String::new();
+        let mut nullable = false;
+        let mut default = None;
+        let mut comment = String::new();
+        let mut extra_def = String::new();
+        let mut labels: Slice<Label> = Slice::default();
+        self.method(|d| {
+            fields!(
+                d,
+                v,
+                COLUMN_ANON,
+                [
+                    "name",
+                    "type",
+                    "nullable",
+                    "default",
+                    "comment",
+                    "extra_def",
+                    "labels"
+                ],
+                |i, val| {
+                    match i {
+                        0 => d.string(val, &mut name),
+                        1 => d.string(val, &mut ty),
+                        2 => d.bool(val, &mut nullable),
+                        3 => d.opt_string(val, &mut default),
+                        4 => d.string(val, &mut comment),
+                        5 => d.string(val, &mut extra_def),
+                        _ => d.labels(val, &mut labels),
+                    }
+                }
+            );
+        });
+        let id = old.unwrap_or_else(|| self.schema.alloc_column(Column::default()));
+        let c = self.schema.column_mut(id);
+        c.name = name;
+        c.r#type = ty;
+        c.nullable = nullable;
+        c.default = default;
+        c.extra_def = extra_def;
+        c.labels = Labels(labels.finish_vec());
+        c.comment = comment;
+        id
+    }
+
+    /// A `[]*schema.Relation` element: `Relation.UnmarshalJSON` (assigns every field).
+    fn relation(&mut self, v: &Value, old: Option<RelationId>) -> RelationId {
         let mut table = String::new();
-        let mut columns: Vec<String> = Vec::new();
+        let mut columns: Slice<String> = Slice::default();
         let mut cardinality = String::new();
         let mut parent_table = String::new();
-        let mut parent_columns: Vec<String> = Vec::new();
+        let mut parent_columns: Slice<String> = Slice::default();
         let mut parent_cardinality = String::new();
         let mut def = String::new();
         let mut is_virtual = false;
-        fields!(
-            self,
-            v,
-            "schema.Relation",
-            [
-                "table",
-                "columns",
-                "cardinality",
-                "parent_table",
-                "parent_columns",
-                "parent_cardinality",
-                "def",
-                "virtual"
-            ],
-            |i, val| {
-                match i {
-                    0 => self.string(val, &mut table),
-                    1 => columns = self.strings(val).unwrap_or_default(),
-                    2 => self.string(val, &mut cardinality),
-                    3 => self.string(val, &mut parent_table),
-                    4 => parent_columns = self.strings(val).unwrap_or_default(),
-                    5 => self.string(val, &mut parent_cardinality),
-                    6 => self.string(val, &mut def),
-                    _ => self.bool(val, &mut is_virtual),
+        if let Value::Null = v {
+            self.fail(Error::unsupported(
+                "null element in []*schema.Relation (Go keeps a nil pointer)",
+            ));
+        }
+        self.method(|d| {
+            fields!(
+                d,
+                v,
+                RELATION_ANON,
+                [
+                    "table",
+                    "columns",
+                    "cardinality",
+                    "parent_table",
+                    "parent_columns",
+                    "parent_cardinality",
+                    "def",
+                    "virtual"
+                ],
+                |i, val| {
+                    match i {
+                        0 => d.string(val, &mut table),
+                        1 => d.strings(val, &mut columns),
+                        2 => d.string(val, &mut cardinality),
+                        3 => d.string(val, &mut parent_table),
+                        4 => d.strings(val, &mut parent_columns),
+                        5 => d.string(val, &mut parent_cardinality),
+                        6 => d.string(val, &mut def),
+                        _ => d.bool(val, &mut is_virtual),
+                    }
                 }
-            }
-        );
+            );
+        });
         let t = self.schema.alloc_table(Table {
             name: table,
             ..Default::default()
@@ -371,14 +596,14 @@ impl<'s> Decoder<'s> {
             ..Default::default()
         });
         let mut r = Relation::new(t, pt);
-        for name in columns {
+        for name in columns.finish_vec() {
             r.columns.push(self.schema.alloc_column(Column {
                 name,
                 ..Default::default()
             }));
         }
         r.cardinality = self.cardinality(&cardinality);
-        for name in parent_columns {
+        for name in parent_columns.finish_vec() {
             r.parent_columns.push(self.schema.alloc_column(Column {
                 name,
                 ..Default::default()
@@ -387,7 +612,15 @@ impl<'s> Decoder<'s> {
         r.parent_cardinality = self.cardinality(&parent_cardinality);
         r.def = def;
         r.is_virtual = is_virtual;
-        self.schema.alloc_relation(r)
+        match old {
+            Some(id) => {
+                let hide = self.schema.relation(id).hide_for_er;
+                r.hide_for_er = hide;
+                *self.schema.relation_mut(id) = r;
+                id
+            }
+            None => self.schema.alloc_relation(r),
+        }
     }
 
     fn cardinality(&mut self, s: &str) -> Cardinality {
@@ -400,8 +633,8 @@ impl<'s> Decoder<'s> {
         }
     }
 
-    fn index(&mut self, v: &Value) -> Index {
-        let mut x = Index::default();
+    fn index(&mut self, v: &Value, x: &mut Index) {
+        let mut columns = x.columns.take().map_or_else(Slice::default, Slice::from_vec);
         fields!(
             self,
             v,
@@ -412,16 +645,17 @@ impl<'s> Decoder<'s> {
                     0 => self.string(val, &mut x.name),
                     1 => self.string(val, &mut x.def),
                     2 => self.opt_string(val, &mut x.table),
-                    3 => x.columns = self.strings(val),
+                    3 => self.strings(val, &mut columns),
                     _ => self.string(val, &mut x.comment),
                 }
             }
         );
-        x
+        x.columns = columns.finish();
     }
 
-    fn constraint(&mut self, v: &Value) -> Constraint {
-        let mut x = Constraint::default();
+    fn constraint(&mut self, v: &Value, x: &mut Constraint) {
+        let mut columns = Slice::from_vec(std::mem::take(&mut x.columns));
+        let mut referenced_columns = Slice::from_vec(std::mem::take(&mut x.referenced_columns));
         fields!(
             self,
             v,
@@ -443,17 +677,17 @@ impl<'s> Decoder<'s> {
                     2 => self.string(val, &mut x.def),
                     3 => self.opt_string(val, &mut x.table),
                     4 => self.opt_string(val, &mut x.referenced_table),
-                    5 => x.columns = self.strings(val).unwrap_or_default(),
-                    6 => x.referenced_columns = self.strings(val).unwrap_or_default(),
+                    5 => self.strings(val, &mut columns),
+                    6 => self.strings(val, &mut referenced_columns),
                     _ => self.string(val, &mut x.comment),
                 }
             }
         );
-        x
+        x.columns = columns.finish_vec();
+        x.referenced_columns = referenced_columns.finish_vec();
     }
 
-    fn trigger(&mut self, v: &Value) -> Trigger {
-        let mut x = Trigger::default();
+    fn trigger(&mut self, v: &Value, x: &mut Trigger) {
         fields!(
             self,
             v,
@@ -467,11 +701,9 @@ impl<'s> Decoder<'s> {
                 }
             }
         );
-        x
     }
 
-    fn function(&mut self, v: &Value) -> Function {
-        let mut x = Function::default();
+    fn function(&mut self, v: &Value, x: &mut Function) {
         fields!(
             self,
             v,
@@ -486,96 +718,119 @@ impl<'s> Decoder<'s> {
                 }
             }
         );
-        x
     }
 
-    fn enum_(&mut self, v: &Value) -> Enum {
-        let mut x = Enum::default();
+    fn enum_(&mut self, v: &Value, x: &mut Enum) {
+        let mut values = x.values.take().map_or_else(Slice::default, Slice::from_vec);
         fields!(self, v, "schema.Enum", ["name", "values"], |i, val| {
             match i {
                 0 => self.string(val, &mut x.name),
-                _ => x.values = self.strings(val),
+                _ => self.strings(val, &mut values),
             }
         });
-        x
+        x.values = values.finish();
     }
 
-    fn driver(&mut self, v: &Value) -> Option<Driver> {
-        if let Value::Null = v {
-            return None;
-        }
-        let mut x = Driver::default();
-        fields!(
-            self,
-            v,
-            "schema.Driver",
-            ["name", "database_version", "meta"],
-            |i, val| {
-                match i {
-                    0 => self.string(val, &mut x.name),
-                    1 => self.string(val, &mut x.database_version),
-                    _ => x.meta = self.driver_meta(val),
-                }
-            }
-        );
-        Some(x)
-    }
-
-    fn driver_meta(&mut self, v: &Value) -> Option<DriverMeta> {
-        if let Value::Null = v {
-            return None;
-        }
-        let mut x = DriverMeta::default();
-        fields!(
-            self,
-            v,
-            "schema.DriverMeta",
-            ["current_schema", "search_paths", "dict"],
-            |i, val| {
-                match i {
-                    0 => self.string(val, &mut x.current_schema),
-                    1 => x.search_paths = self.strings(val).unwrap_or_default(),
-                    _ => x.dict = self.dict(val),
-                }
-            }
-        );
-        Some(x)
-    }
-
-    fn dict(&mut self, v: &Value) -> Option<Dict> {
+    /// `*schema.Driver`.
+    fn driver(&mut self, v: &Value, dst: &mut Option<Driver>) {
         match v {
-            Value::Null => None,
+            Value::Null => *dst = None,
+            Value::Object(_) => {
+                let mut x = dst.take().unwrap_or_default();
+                fields!(
+                    self,
+                    v,
+                    "schema.Driver",
+                    ["name", "database_version", "meta"],
+                    |i, val| {
+                        match i {
+                            0 => self.string(val, &mut x.name),
+                            1 => self.string(val, &mut x.database_version),
+                            _ => self.driver_meta(val, &mut x.meta),
+                        }
+                    }
+                );
+                *dst = Some(x);
+            }
+            other => self.type_error(other, "schema.Driver"),
+        }
+    }
+
+    /// `*schema.DriverMeta`.
+    fn driver_meta(&mut self, v: &Value, dst: &mut Option<DriverMeta>) {
+        match v {
+            Value::Null => *dst = None,
+            Value::Object(_) => {
+                let mut x = dst.take().unwrap_or_default();
+                let mut search_paths = Slice::from_vec(std::mem::take(&mut x.search_paths));
+                fields!(
+                    self,
+                    v,
+                    "schema.DriverMeta",
+                    ["current_schema", "search_paths", "dict"],
+                    |i, val| {
+                        match i {
+                            0 => self.string(val, &mut x.current_schema),
+                            1 => self.strings(val, &mut search_paths),
+                            _ => self.dict(val, &mut x.dict),
+                        }
+                    }
+                );
+                x.search_paths = search_paths.finish_vec();
+                *dst = Some(x);
+            }
+            other => self.type_error(other, "schema.DriverMeta"),
+        }
+    }
+
+    /// `*dict.Dict`: `Dict.UnmarshalJSON` (`json.Unmarshal` into a `map[string]string`, then
+    /// stored into the existing dict only when that succeeds).
+    fn dict(&mut self, v: &Value, dst: &mut Option<Dict>) {
+        if let Value::Null = v {
+            *dst = None;
+            return;
+        }
+        let mut d = dst.take().unwrap_or_default();
+        let entries = self.method(|dec| match v {
             Value::Object(members) => {
-                let mut d = Dict::new();
+                let before = dec.first_err.is_some();
+                let mut out = Vec::with_capacity(members.len());
                 for (k, val) in members {
+                    dec.path.push(pointer_token(k));
                     let mut s = String::new();
-                    self.string(val, &mut s);
-                    d.store(k.clone(), s);
+                    dec.string(val, &mut s);
+                    dec.path.pop();
+                    out.push((k.clone(), s));
                 }
-                Some(d)
+                (before || dec.first_err.is_none()).then_some(out)
             }
             other => {
-                self.type_error(other, "map[string]string");
-                Some(Dict::new())
+                dec.type_error(other, "map[string]string");
+                None
             }
+        });
+        for (k, s) in entries.unwrap_or_default() {
+            d.store(k, s);
         }
+        *dst = Some(d);
     }
 
-    fn labels(&mut self, v: &Value) -> Labels {
-        Labels(self.ptr_slice(v, "schema.Label", |d, x| {
-            let mut l = Label::default();
+    /// `schema.Labels` (`[]*schema.Label`).
+    fn labels(&mut self, v: &Value, st: &mut Slice<Label>) {
+        self.ptr_structs(v, "schema.Labels", "schema.Label", st, |d, x, l| {
             fields!(d, x, "schema.Label", ["name", "virtual"], |i, val| {
                 match i {
                     0 => d.string(val, &mut l.name),
                     _ => d.bool(val, &mut l.is_virtual),
                 }
             });
-            l
-        }))
+        });
     }
 
-    fn viewpoint(&mut self, v: &Value) -> Viewpoint {
-        let mut x = Viewpoint::default();
+    fn viewpoint(&mut self, v: &Value, x: &mut Viewpoint) {
+        let mut labels = Slice::from_vec(std::mem::take(&mut x.labels));
+        let mut tables = Slice::from_vec(std::mem::take(&mut x.tables));
+        let mut groups = Slice::from_vec(std::mem::take(&mut x.groups));
         fields!(
             self,
             v,
@@ -588,21 +843,27 @@ impl<'s> Decoder<'s> {
                     0 => self.string(val, &mut x.id),
                     1 => self.string(val, &mut x.name),
                     2 => self.string(val, &mut x.desc),
-                    3 => x.labels = self.strings(val).unwrap_or_default(),
-                    4 => x.tables = self.strings(val).unwrap_or_default(),
+                    3 => self.strings(val, &mut labels),
+                    4 => self.strings(val, &mut tables),
                     5 => self.int(val, &mut x.distance),
-                    _ => {
-                        x.groups = self
-                            .ptr_slice(val, "schema.ViewpointGroup", |d, y| d.viewpoint_group(y))
-                    }
+                    _ => self.ptr_structs(
+                        val,
+                        "[]*schema.ViewpointGroup",
+                        "schema.ViewpointGroup",
+                        &mut groups,
+                        |d, y, g| d.viewpoint_group(y, g),
+                    ),
                 }
             }
         );
-        x
+        x.labels = labels.finish_vec();
+        x.tables = tables.finish_vec();
+        x.groups = groups.finish_vec();
     }
 
-    fn viewpoint_group(&mut self, v: &Value) -> ViewpointGroup {
-        let mut x = ViewpointGroup::default();
+    fn viewpoint_group(&mut self, v: &Value, x: &mut ViewpointGroup) {
+        let mut labels = Slice::from_vec(std::mem::take(&mut x.labels));
+        let mut tables = Slice::from_vec(std::mem::take(&mut x.tables));
         fields!(
             self,
             v,
@@ -612,13 +873,14 @@ impl<'s> Decoder<'s> {
                 match i {
                     0 => self.string(val, &mut x.name),
                     1 => self.string(val, &mut x.desc),
-                    2 => x.labels = self.strings(val).unwrap_or_default(),
-                    3 => x.tables = self.strings(val).unwrap_or_default(),
+                    2 => self.strings(val, &mut labels),
+                    3 => self.strings(val, &mut tables),
                     _ => self.string(val, &mut x.color),
                 }
             }
         );
-        x
+        x.labels = labels.finish_vec();
+        x.tables = tables.finish_vec();
     }
 }
 
