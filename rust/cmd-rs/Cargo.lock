@@ -230,6 +230,7 @@ dependencies = [
  "cobra-rs",
  "config-rs",
  "coverage-rs",
+ "datasource-github-rs",
  "datasource-http-rs",
  "datasource-rs",
  "drivers-bq-rs",
@@ -243,6 +244,7 @@ dependencies = [
  "drivers-snowflake-rs",
  "drivers-spanner-rs",
  "drivers-sqlite-rs",
+ "gosys",
  "output-gviz-rs",
  "output-md-rs",
  "output-rs",
@@ -265,6 +267,8 @@ version = "0.1.0"
 dependencies = [
  "config-rs",
  "datasource-rs",
+ "gosys",
+ "nix",
  "schema-rs",
  "serde_json",
  "tbls-expr",
@@ -274,6 +278,9 @@ dependencies = [
 name = "config-rs"
 version = "0.1.0"
 dependencies = [
+ "gojson",
+ "gosys",
+ "goyaml",
  "regex",
  "schema-rs",
 ]
@@ -433,6 +440,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
+name = "datasource-github-rs"
+version = "0.1.0"
+dependencies = [
+ "datasource-rs",
+ "gohttp",
+ "gojson",
+ "schema-rs",
+]
+
+[[package]]
 name = "datasource-http-rs"
 version = "0.1.0"
 dependencies = [
@@ -446,6 +463,7 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "gosys",
  "schema-rs",
 ]
 
@@ -557,6 +575,7 @@ name = "drivers-mssql-rs"
 version = "0.1.0"
 dependencies = [
  "datasource-rs",
+ "gohttp",
  "gonet",
  "regex",
  "rustls",
@@ -568,6 +587,7 @@ dependencies = [
 name = "drivers-mysql-rs"
 version = "0.1.0"
 dependencies = [
+ "gohttp",
  "gonet",
  "rand_core 0.6.4",
  "regex",
@@ -582,6 +602,7 @@ name = "drivers-postgres-rs"
 version = "0.1.0"
 dependencies = [
  "datasource-rs",
+ "gohttp",
  "gonet",
  "postgres-protocol",
  "regex",
@@ -870,7 +891,30 @@ version = "0.1.0"
 name = "gonet"
 version = "0.1.0"
 dependencies = [
+ "gosys",
+ "libc",
  "nix",
+]
+
+[[package]]
+name = "gosys"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "gotemplate"
+version = "0.1.0"
+dependencies = [
+ "gojson",
+]
+
+[[package]]
+name = "goyaml"
+version = "0.1.0"
+dependencies = [
+ "schema-rs",
 ]
 
 [[package]]
@@ -1246,6 +1290,7 @@ name = "output-gviz-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "gosys",
  "graphviz-pure",
  "graphviz-pure-core",
  "graphviz-pure-geom",
@@ -1263,6 +1308,7 @@ name = "output-md-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "gosys",
  "output-rs",
  "schema-rs",
 ]
@@ -1272,6 +1318,7 @@ name = "output-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "gotemplate",
  "schema-rs",
 ]
 
@@ -1290,6 +1337,7 @@ name = "output-yaml-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "goyaml",
  "schema-rs",
 ]
 
@@ -1657,7 +1705,7 @@ dependencies = [
  "getrandom 0.2.17",
  "libc",
  "untrusted",
- "windows-sys",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2097,6 +2145,9 @@ dependencies = [
 [[package]]
 name = "tbls-expr"
 version = "0.1.0"
+dependencies = [
+ "gosys",
+]
 
 [[package]]
 name = "tiny-skia"
@@ -2231,12 +2282,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b"
 
 [[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
 name = "windows-sys"
 version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
 dependencies = [
  "windows-targets",
+]
+
+[[package]]
+name = "windows-sys"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+dependencies = [
+ "windows-link",
 ]
 
 [[package]]

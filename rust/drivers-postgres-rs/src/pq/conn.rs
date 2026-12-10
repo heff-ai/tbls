@@ -1,5 +1,5 @@
 //! lib/pq `conn.go`, `ssl.go`, `error.go` and `rows.go` for one connection: dial, SSL
-//! negotiation (without TLS), startup and authentication, `Ping`, and queries with the
+//! negotiation and TLS (Go's `crypto/tls` and `crypto/x509` from `gohttp`), startup and authentication, `Ping`, and queries with the
 //! simple protocol (no arguments) or the extended protocol (`$n` arguments), all results in
 //! text format, exactly as lib/pq sends and reads them.
 
@@ -13,7 +13,10 @@ use postgres_protocol::authentication::md5_hash;
 use postgres_protocol::authentication::sasl::{ChannelBinding, ScramSha256};
 use schema_rs::{Error, Result};
 
+use gohttp::tls;
+
 use crate::pq::config::{Config, Env, new_config};
+use crate::pq::ssl::{from_http, tls_upgrade};
 use crate::pq::{go, unsupported};
 
 /// lib/pq `ErrSSLNotSupported`.
@@ -112,10 +115,27 @@ fn io_err(e: std::io::Error) -> Error {
     unsupported(format!("postgres connection I/O: {e}"))
 }
 
-#[derive(Debug)]
 enum Stream {
     Tcp(TcpStream),
     Unix(UnixStream),
+    Tls(Box<tls::Conn<tls::TcpConn>>),
+    /// Only while the TCP stream moves under TLS.
+    Closed,
+}
+
+impl std::fmt::Debug for Stream {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Stream::Tcp(_) => "Tcp",
+            Stream::Unix(_) => "Unix",
+            Stream::Tls(_) => "Tls",
+            Stream::Closed => "Closed",
+        })
+    }
+}
+
+fn closed() -> std::io::Error {
+    std::io::Error::other("closed")
 }
 
 impl Stream {
@@ -129,6 +149,12 @@ impl Stream {
                 s.set_read_timeout(t)?;
                 s.set_write_timeout(t)
             }
+            Stream::Tls(s) => {
+                let tcp = s.get_ref().get_ref();
+                tcp.set_read_timeout(t)?;
+                tcp.set_write_timeout(t)
+            }
+            Stream::Closed => Err(closed()),
         }
     }
 }
@@ -138,6 +164,8 @@ impl Read for Stream {
         match self {
             Stream::Tcp(s) => s.read(buf),
             Stream::Unix(s) => s.read(buf),
+            Stream::Tls(s) => s.read(buf),
+            Stream::Closed => Err(closed()),
         }
     }
 }
@@ -147,12 +175,16 @@ impl Write for Stream {
         match self {
             Stream::Tcp(s) => s.write(buf),
             Stream::Unix(s) => s.write(buf),
+            Stream::Tls(s) => s.write(buf),
+            Stream::Closed => Err(closed()),
         }
     }
     fn flush(&mut self) -> std::io::Result<()> {
         match self {
             Stream::Tcp(s) => s.flush(),
             Stream::Unix(s) => s.flush(),
+            Stream::Tls(s) => s.flush(),
+            Stream::Closed => Err(closed()),
         }
     }
 }
@@ -185,6 +217,12 @@ struct Msg {
 #[derive(Debug)]
 pub struct Conn {
     r: BufReader<Stream>,
+    /// A TLS handshake error Go only sees when `startup` first writes (lib/pq's upgrade
+    /// returns `tls.Client` without a handshake unless it verifies the CA itself).
+    deferred: Option<Error>,
+    /// I/O errors of the TLS stream carry Go texts (`remote error: tls: ...`) while
+    /// `startup` runs.
+    tls_texts: bool,
 }
 
 /// Go `net.OpError` text for a failed connect (`syscall.Errno` text, from gonet).
@@ -422,6 +460,8 @@ impl Conn {
             stream.set_timeouts(timeout).map_err(io_err)?;
             let mut conn = Conn {
                 r: BufReader::new(stream),
+                deferred: None,
+                tls_texts: false,
             };
             match conn.ssl(&cfg, &mode, env) {
                 Err(Error::Go(_)) if mode == "prefer" => {
@@ -440,38 +480,17 @@ impl Conn {
                 Ok(()) => {}
             }
             conn.r.get_ref().set_timeouts(None).map_err(io_err)?;
+            conn.tls_texts = false;
             return Ok(conn);
         }
     }
 
-    /// lib/pq `conn.ssl` without TLS: the SSLRequest is answered; a server that agrees
-    /// would need TLS, which is not ported (`Unsupported`).
+    /// lib/pq `conn.ssl`: `ssl(cfg, mode)` builds the `tls.Config` (certificate files are
+    /// read and checked first), the SSLRequest is answered, then the stream moves under TLS.
     fn ssl(&mut self, cfg: &Config, mode: &str, env: &Env) -> Result<()> {
-        if mode == "disable" || mode == "allow" {
+        let Some(up) = tls_upgrade(cfg, mode, env)? else {
             return Ok(());
-        }
-        // `ssl()` builds the tls.Config first: certificate files may be read (and fail).
-        if cfg.ssl_inline || !cfg.ssl_root_cert.is_empty() || !cfg.ssl_key.is_empty() {
-            return Err(unsupported(
-                "TLS certificate settings need TLS (not ported)",
-            ));
-        }
-        let pgdir = datasource_rs::gopath::join(&[&home(env)?, ".postgresql"]);
-        let use_ssl = matches!(mode, "prefer" | "require" | "verify-ca" | "verify-full");
-        let root = datasource_rs::gopath::join(&[&pgdir, "root.crt"]);
-        if use_ssl && std::fs::metadata(&root).is_ok() {
-            return Err(unsupported("~/.postgresql/root.crt needs TLS (not ported)"));
-        }
-        let cert = if cfg.ssl_cert.is_empty() {
-            datasource_rs::gopath::join(&[&pgdir, "postgresql.crt"])
-        } else {
-            cfg.ssl_cert.clone()
         };
-        match std::fs::metadata(&cert) {
-            Ok(_) => return Err(unsupported("client certificate needs TLS (not ported)")),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(20) => {}
-            Err(e) => return Err(unsupported(format!("stat {cert}: {e}"))),
-        }
         let mut req = Vec::with_capacity(8);
         req.extend_from_slice(&8i32.to_be_bytes());
         req.extend_from_slice(&80_877_103i32.to_be_bytes());
@@ -481,9 +500,54 @@ impl Conn {
         if b[0] != b'S' {
             return Err(go(ERR_SSL_NOT_SUPPORTED));
         }
-        Err(unsupported(
-            "the server accepts SSL: TLS is not ported (pure-Rust TLS not wired)",
-        ))
+        if !self.r.buffer().is_empty() {
+            return Err(unsupported("bytes after the SSLRequest answer"));
+        }
+        let Stream::Tcp(tcp) = std::mem::replace(self.r.get_mut(), Stream::Closed) else {
+            return Err(unsupported("TLS over a non-TCP stream"));
+        };
+        let conn = match tls::client(tls::TcpConn::new(tcp), &up.cfg) {
+            Ok(c) => c,
+            // `tls.Client` does not handshake: Go sees this error when `startup` writes,
+            // unless the upgrade verifies the CA itself (it handshakes first then).
+            Err(e) if !up.verify_ca_only => {
+                self.deferred = Some(from_http(e));
+                return Ok(());
+            }
+            Err(e) => return Err(from_http(e)),
+        };
+        if up.verify_ca_only {
+            let certs = conn.peer_certificates();
+            let Some((leaf, rest)) = certs.split_first() else {
+                return Err(unsupported(
+                    "verify-ca without peer certificates (Go panics)",
+                ));
+            };
+            let mut opts = gohttp::x509::VerifyOptions {
+                roots: up.cfg.root_cas.clone(),
+                ..Default::default()
+            };
+            for der in rest {
+                opts.intermediates
+                    .add_cert(gohttp::x509::parse_certificate(der).map_err(from_http)?);
+            }
+            let leaf = gohttp::x509::parse_certificate(leaf).map_err(from_http)?;
+            gohttp::x509::verify(&leaf, &opts).map_err(from_http)?;
+        }
+        *self.r.get_mut() = Stream::Tls(Box::new(conn));
+        self.tls_texts = true;
+        Ok(())
+    }
+
+    /// An I/O error of this connection: Go's text for a TLS alert during `startup`.
+    fn io_error(&self, e: std::io::Error) -> Error {
+        if self.tls_texts
+            && let gohttp::Error::Go(t) = gohttp::tls::go_error_of(&e)
+            && t.starts_with("remote error: tls: ")
+        {
+            return go(t);
+        }
+        io_err(e)
     }
 
     fn send(&mut self, b: &[u8]) -> Result<()> {
@@ -494,7 +558,9 @@ impl Conn {
 
     fn recv_message(&mut self) -> Result<Msg> {
         let mut hdr = [0u8; 5];
-        self.r.read_exact(&mut hdr).map_err(io_err)?;
+        if let Err(e) = self.r.read_exact(&mut hdr) {
+            return Err(self.io_error(e));
+        }
         let len = i32::from_be_bytes([hdr[1], hdr[2], hdr[3], hdr[4]]);
         let len = usize::try_from(len)
             .ok()
@@ -531,6 +597,9 @@ impl Conn {
 
     /// lib/pq `startup` and `auth`.
     fn startup(&mut self, cfg: &Config) -> Result<()> {
+        if let Some(e) = self.deferred.take() {
+            return Err(e);
+        }
         let mut b = Vec::new();
         b.extend_from_slice(&196_608i32.to_be_bytes());
         if !cfg.user.is_empty() {

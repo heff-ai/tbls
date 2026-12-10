@@ -12,8 +12,10 @@ crate-type = ["rlib"]
 serde_json = "1"
 tbls-expr = { path = "../crates/tbls-expr" }
 config-rs = { path = "../config-rs" }
+gosys = { path = "../crates/gosys" }
 datasource-rs = { path = "../datasource-rs" }
 datasource-http-rs = { path = "../datasource-http-rs" }
+datasource-github-rs = { path = "../datasource-github-rs" }
 drivers-sqlite-rs = { path = "../drivers-sqlite-rs" }
 drivers-postgres-rs = { path = "../drivers-postgres-rs" }
 drivers-mysql-rs = { path = "../drivers-mysql-rs" }

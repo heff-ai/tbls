@@ -1,0 +1,5 @@
+R = "http://127.0.0.1:19820"
+CASES = []
+for p in ["extra-after-cl", "extra-after-big", "extra-big-ws", "extra-after-chunked", "extra-redirect", "extra-408",
+          "extra-close", "extra-http10", "extra-trunc", "extra-err", "204", "dupkey", "304", "minimal"]:
+    CASES.append({"name": "x-" + p, "dsn": {"url": f"{R}/{p}"}, "env": {}})

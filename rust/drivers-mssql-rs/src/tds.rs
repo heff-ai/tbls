@@ -95,7 +95,129 @@ pub struct Rows {
 enum Transport {
     Plain(TcpStream),
     Tls(Box<StreamOwned<ClientConnection, TcpStream>>),
+    /// Go's `crypto/tls` (verifying setups), from `gohttp`.
+    GoTls(Box<gohttp::tls::Conn<TdsSock>>),
     Closed,
+}
+
+/// go-mssqldb's `passthroughConn` over `tlsHandshakeConn`: during the handshake TLS
+/// records travel in PRELOGIN packets (a write starts a packet, the next read sends it);
+/// afterwards (`raw`) they go straight over TCP.
+pub(crate) struct TdsSock {
+    tcp: Option<TcpStream>,
+    packet_size: usize,
+    raw: bool,
+    pending: Option<Vec<u8>>,
+    inbuf: Vec<u8>,
+    inpos: usize,
+}
+
+impl TdsSock {
+    fn tcp(&mut self) -> std::io::Result<&mut TcpStream> {
+        self.tcp
+            .as_mut()
+            .ok_or_else(|| std::io::Error::other("connection closed"))
+    }
+
+    /// `tlsHandshakeConn.FinishPacket`: send the pending PRELOGIN packet(s).
+    fn finish_packet(&mut self) -> std::io::Result<()> {
+        let Some(data) = self.pending.take() else {
+            return Ok(());
+        };
+        let max = self.packet_size.saturating_sub(8).max(1);
+        let mut chunks: Vec<&[u8]> = data.chunks(max).collect();
+        if chunks.is_empty() {
+            chunks.push(&[]);
+        }
+        let n = chunks.len();
+        let mut out = Vec::new();
+        for (i, chunk) in chunks.into_iter().enumerate() {
+            out.push(PACK_PRELOGIN);
+            out.push(u8::from(i + 1 == n));
+            out.extend_from_slice(&((chunk.len() + 8) as u16).to_be_bytes());
+            out.extend_from_slice(&[0, 0]);
+            out.push((i + 1) as u8);
+            out.push(0);
+            out.extend_from_slice(chunk);
+        }
+        let tcp = self.tcp()?;
+        tcp.write_all(&out)?;
+        tcp.flush()
+    }
+}
+
+impl Read for TdsSock {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.raw {
+            return self.tcp()?.read(buf);
+        }
+        self.finish_packet()?;
+        if self.inpos >= self.inbuf.len() {
+            let packet_size = self.packet_size;
+            let tcp = self.tcp()?;
+            let mut h = [0u8; 8];
+            // A clean EOF before the header: `cannot read handshake packet: EOF`, which
+            // crypto/tls passes through.
+            let first = loop {
+                match tcp.read(&mut h) {
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    r => break r?,
+                }
+            };
+            if first == 0 {
+                return Err(std::io::Error::other(gohttp::tls::GoIoError(
+                    gohttp::Error::Go("cannot read handshake packet: EOF".into()),
+                )));
+            }
+            tcp.read_exact(&mut h[first..])?;
+            let size = usize::from(u16::from_be_bytes([h[2], h[3]]));
+            if !(8..=packet_size).contains(&size) || (h[0] != PACK_PRELOGIN && h[0] != PACK_REPLY) {
+                return Err(std::io::Error::other("unexpected TLS handshake packet"));
+            }
+            let mut body = vec![0u8; size - 8];
+            tcp.read_exact(&mut body)?;
+            self.inbuf = body;
+            self.inpos = 0;
+        }
+        let rest = &self.inbuf[self.inpos..];
+        let n = rest.len().min(buf.len());
+        buf[..n].copy_from_slice(&rest[..n]);
+        self.inpos += n;
+        Ok(n)
+    }
+}
+
+impl Write for TdsSock {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if self.raw {
+            return self.tcp()?.write(buf);
+        }
+        self.pending
+            .get_or_insert_with(Vec::new)
+            .extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        if self.raw {
+            return self.tcp()?.flush();
+        }
+        Ok(())
+    }
+}
+
+impl gohttp::tls::Socket for TdsSock {
+    fn set_read_timeout(&self, t: Option<std::time::Duration>) -> std::io::Result<()> {
+        match &self.tcp {
+            Some(s) => s.set_read_timeout(t),
+            None => Ok(()),
+        }
+    }
+    fn set_write_timeout(&self, t: Option<std::time::Duration>) -> std::io::Result<()> {
+        match &self.tcp {
+            Some(s) => s.set_write_timeout(t),
+            None => Ok(()),
+        }
+    }
 }
 
 impl Transport {
@@ -103,6 +225,7 @@ impl Transport {
         match self {
             Transport::Plain(s) => s.write_all(b).and_then(|_| s.flush()),
             Transport::Tls(s) => s.write_all(b).and_then(|_| s.flush()),
+            Transport::GoTls(s) => s.write_all(b).and_then(|_| s.flush()),
             Transport::Closed => Err(std::io::Error::other("connection closed")),
         }
     }
@@ -111,6 +234,7 @@ impl Transport {
         match self {
             Transport::Plain(s) => s.read_exact(b),
             Transport::Tls(s) => s.read_exact(b),
+            Transport::GoTls(s) => s.read_exact(b),
             Transport::Closed => Err(std::io::Error::other("connection closed")),
         }
     }
@@ -773,12 +897,16 @@ impl Conn {
             return Err(Error::Go("server does not support encryption".into()));
         }
         if server_encrypt != ENCRYPT_NOT_SUP {
-            if !cfg.trust_server_certificate || cfg.encryption == Encryption::Disabled {
+            if cfg.encryption == Encryption::Disabled {
                 return Err(Error::Unsupported(
-                    "TLS with server certificate verification".into(),
+                    "a server requiring TLS with encrypt=disable".into(),
                 ));
             }
-            conn.tls_handshake(&cfg.host, cfg.tls13_only)?;
+            if cfg.trust_server_certificate {
+                conn.tls_handshake(&cfg.host, cfg.tls13_only)?;
+            } else {
+                conn.go_tls_handshake(cfg)?;
+            }
             if server_encrypt == ENCRYPT_OFF {
                 conn.downgrade_after_first = true;
                 conn.negotiated = Negotiated::LoginOnly;
@@ -817,6 +945,52 @@ impl Conn {
         // db.Ping(): `select 1;` through Exec.
         conn.exec("select 1;")?;
         Ok(conn)
+    }
+
+    /// The handshake of a verifying setup (`SetupTLS(certificate, "", false, host, tlsmin)`)
+    /// with Go's `crypto/tls`: errors are `TLS Handshake failed: <crypto/tls error>`.
+    fn go_tls_handshake(&mut self, cfg: &Config) -> Result<()> {
+        if self.packet_size < DEFAULT_PACKET_SIZE {
+            return Err(Error::Unsupported(
+                "TLS handshake with a packet size below 4096 (go-mssqldb fails nondeterministically)"
+                    .into(),
+            ));
+        }
+        let mut t = gohttp::tls::Config {
+            server_name: cfg.host.clone(),
+            min_version: if cfg.tls13_only {
+                gohttp::tls::VERSION_TLS13
+            } else {
+                0
+            },
+            ..gohttp::tls::Config::default()
+        };
+        if let Some(pem) = &cfg.certificate_pem {
+            let mut pool = gohttp::x509::CertPool::new();
+            pool.append_certs_from_pem(pem);
+            t.root_cas = Some(pool);
+        }
+        let tcp = match std::mem::replace(&mut self.transport, Transport::Closed) {
+            Transport::Plain(s) => s,
+            _ => return Err(malformed("TLS over TLS")),
+        };
+        let sock = TdsSock {
+            tcp: Some(tcp),
+            packet_size: self.packet_size,
+            raw: false,
+            pending: None,
+            inbuf: Vec::new(),
+            inpos: 0,
+        };
+        let mut c = gohttp::tls::client(sock, &t).map_err(|e| match e {
+            gohttp::Error::Go(m) => Error::Go(format!("TLS Handshake failed: {m}")),
+            gohttp::Error::Unsupported(r) => Error::Unsupported(format!("TLS handshake: {r}")),
+        })?;
+        // The client's last flight (go-mssqldb's FinishPacket after Handshake).
+        c.get_mut().finish_packet().map_err(io_err)?;
+        c.get_mut().raw = true;
+        self.transport = Transport::GoTls(Box::new(c));
+        Ok(())
     }
 
     fn tls_handshake(&mut self, host: &str, tls13_only: bool) -> Result<()> {
@@ -906,10 +1080,17 @@ impl Conn {
             self.transport.write_all(&pkt).map_err(io_err)?;
             if self.downgrade_after_first {
                 self.downgrade_after_first = false;
-                if let Transport::Tls(s) = std::mem::replace(&mut self.transport, Transport::Closed)
-                {
-                    let (_, sock) = s.into_parts();
-                    self.transport = Transport::Plain(sock);
+                match std::mem::replace(&mut self.transport, Transport::Closed) {
+                    Transport::Tls(s) => {
+                        let (_, sock) = s.into_parts();
+                        self.transport = Transport::Plain(sock);
+                    }
+                    Transport::GoTls(mut s) => {
+                        if let Some(sock) = s.get_mut().tcp.take() {
+                            self.transport = Transport::Plain(sock);
+                        }
+                    }
+                    other => self.transport = other,
                 }
             }
         }

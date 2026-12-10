@@ -15,9 +15,10 @@ pub mod goquote;
 pub mod neturl;
 
 pub use datasource::{
-    Analysis, DriverKind, Dsn, SqlTarget, Tls, analyze, analyze_json, analyze_json_string,
-    analyze_json_string_or_file, analyze_with_ext_driver, analyze_with_path,
-    decode_ext_driver_output, go_exit_status_message, prepare_azuresql_url,
+    Analysis, DriverKind, Dsn, MysqlTlsRegister, SqlTarget, Tls, analyze, analyze_json,
+    analyze_json_string, analyze_json_string_or_file, analyze_with_ext_driver,
+    analyze_with_mysql_tls, analyze_with_path, decode_ext_driver_output, go_exit_status_message,
+    prepare_azuresql_url,
 };
 pub use dburl::{DbUrl, Parsed};
 pub use error::{Error, Result};

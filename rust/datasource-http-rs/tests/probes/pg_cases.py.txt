@@ -1,0 +1,109 @@
+import os
+B = "/tmp/claude-0/s/471792556918/scratchpad/httptls"
+P = B + "/pki"
+HOME0 = B + "/home-empty"
+HOME_CA = B + "/home-ca"
+HOME_CLIENT = B + "/home-client"
+CASES = []
+
+
+def u(port=55491, host="localhost", user="postgres:pgpass", q=""):
+    return f"postgres://{user}@{host}:{port}/testdb" + (("?" + q) if q else "")
+
+
+def c(name, url, tls=None, env=None, args=None):
+    dsn = {"url": url}
+    if tls is not None:
+        dsn["tls"] = tls
+    e = {"HOME": HOME0}
+    e.update(env or {})
+    case = {"name": name, "dsn": dsn, "env": e}
+    if args:
+        case["args"] = args
+    CASES.append(case)
+
+
+# native sslmode
+c("require", u(q="sslmode=require"))
+c("prefer", u(q="sslmode=prefer"))
+c("default-mode", u())
+c("require-ls", u(q="sslmode=require"), args=["ls"])
+c("verify-ca-system", u(q="sslmode=verify-ca"))
+c("verify-full-system", u(q="sslmode=verify-full"))
+c("verify-full-root", u(q=f"sslmode=verify-full&sslrootcert={P}/ca.crt"))
+c("verify-full-root-ip", u(host="127.0.0.1", q=f"sslmode=verify-full&sslrootcert={P}/ca.crt"))
+c("verify-full-mismatch", u(host="192.0.2.2", q=f"sslmode=verify-full&sslrootcert={P}/ca.crt"))
+c("verify-ca-mismatch-ok", u(host="192.0.2.2", q=f"sslmode=verify-ca&sslrootcert={P}/ca.crt"))
+c("verify-full-expired", u(port=55493, q=f"sslmode=verify-full&sslrootcert={P}/ca.crt"))
+c("verify-ca-expired", u(port=55493, q=f"sslmode=verify-ca&sslrootcert={P}/ca.crt"))
+c("verify-ca-other", u(port=55494, q=f"sslmode=verify-ca&sslrootcert={P}/ca.crt"))
+c("verify-full-other", u(port=55494, q=f"sslmode=verify-full&sslrootcert={P}/ca.crt"))
+c("verify-full-inter", u(port=45492, q=f"sslmode=verify-full&sslrootcert={P}/ca.crt"))
+c("verify-ca-inter", u(port=45492, q=f"sslmode=verify-ca&sslrootcert={P}/ca.crt"))
+c("verify-full-rsa", u(port=55495, q=f"sslmode=verify-full&sslrootcert={P}/ca.crt"))
+c("rootcert-missing", u(q="sslmode=verify-full&sslrootcert=/nonexistent.crt"))
+c("rootcert-dir", u(q=f"sslmode=verify-full&sslrootcert={P}"))
+c("rootcert-notpem", u(q=f"sslmode=verify-full&sslrootcert={P}/main.go"))
+c("rootcert-system", u(q="sslmode=verify-full&sslrootcert=system"))
+c("rootcert-system-ours", u(q="sslmode=verify-full&sslrootcert=system"), env={"SSL_CERT_FILE": P + "/ca.crt"})
+c("rootcert-system-require", u(q="sslmode=require&sslrootcert=system"))
+c("require-root-ok", u(q=f"sslmode=require&sslrootcert={P}/ca.crt"))
+c("require-root-other", u(q=f"sslmode=require&sslrootcert={P}/other-ca.crt"))
+c("require-root-missing", u(q="sslmode=require&sslrootcert=/nonexistent.crt"))
+c("prefer-root-other", u(q=f"sslmode=prefer&sslrootcert={P}/other-ca.crt"))
+c("home-root-require", u(q="sslmode=require"), env={"HOME": HOME_CA})
+c("home-root-prefer", u(q="sslmode=prefer"), env={"HOME": HOME_CA})
+c("home-root-default", u(), env={"HOME": HOME_CA})
+c("home-root-disable", u(q="sslmode=disable"), env={"HOME": HOME_CA})
+c("home-client", u(user="certuser", q="sslmode=require"), env={"HOME": HOME_CLIENT})
+c("sslsni-off", u(q=f"sslmode=verify-full&sslrootcert={P}/ca.crt&sslsni=0"))
+c("tls13-min", u(q="sslmode=require&ssl_min_protocol_version=TLSv1.3"))
+c("tls12-max", u(q="sslmode=require&ssl_max_protocol_version=TLSv1.2"))
+c("tls10-min", u(q="sslmode=require&ssl_min_protocol_version=TLSv1.0"))
+c("tls-bad-version", u(q="sslmode=require&ssl_min_protocol_version=TLSv9"))
+# client certificates
+c("client-cert", u(user="certuser", q=f"sslmode=verify-full&sslrootcert={P}/ca.crt&sslcert={P}/client.crt&sslkey={P}/client.key"))
+c("client-cert-rsa", u(user="certuser", q=f"sslmode=require&sslcert={P}/client-rsa.crt&sslkey={P}/client-rsa.key"))
+c("client-cert-inter-bundle", u(user="certuser", q=f"sslmode=verify-full&sslrootcert={P}/ca-bundle.crt&sslcert={P}/client-inter.crt&sslkey={P}/client-inter.key"))
+c("client-cert-inter-noroot", u(user="certuser", q=f"sslmode=require&sslcert={P}/client-inter.crt&sslkey={P}/client-inter.key"))
+c("client-cert-other", u(user="certuser", q=f"sslmode=require&sslcert={P}/client-other.crt&sslkey={P}/client-other.key"))
+c("client-cert-wrongcn", u(user="certuser", q=f"sslmode=require&sslcert={P}/client-wrongcn.crt&sslkey={P}/client-wrongcn.key"))
+c("client-cert-none", u(user="certuser", q="sslmode=require"))
+c("client-cert-postgres-user", u(q=f"sslmode=require&sslcert={P}/client.crt&sslkey={P}/client.key"))
+c("client-key-perm", u(q=f"sslmode=require&sslcert={P}/client.crt&sslkey={B}/perm/client.key"))
+c("client-key-missing", u(q=f"sslmode=require&sslcert={P}/client.crt&sslkey=/nonexistent.key"))
+c("client-key-mismatch", u(q=f"sslmode=require&sslcert={P}/client.crt&sslkey={P}/server.key"))
+c("client-cert-missing", u(q=f"sslmode=require&sslcert=/nonexistent.crt&sslkey={P}/client.key"))
+c("client-cert-notpem", u(q=f"sslmode=require&sslcert={P}/main.go&sslkey={P}/client.key"))
+c("client-cert-disable", u(q=f"sslmode=disable&sslcert=/nonexistent.crt"))
+# no SSL on the server (the shared compose postgres, only connected to)
+c("nossl-require", "postgres://postgres:pgpass@localhost:55413/testdb?sslmode=require")
+c("nossl-prefer", "postgres://postgres:pgpass@localhost:55413/testdb?sslmode=prefer")
+c("nossl-dsn-tls", "postgres://postgres:pgpass@localhost:55413/testdb", tls={"verify": "identity"})
+# dsn.tls
+c("dsn-ca", u(), tls={"ca": P + "/ca.crt"})
+c("dsn-ca-mismatch-host", u(host="192.0.2.2"), tls={"ca": P + "/ca.crt"})
+c("dsn-ca-identity", u(), tls={"ca": P + "/ca.crt", "verify": "identity"})
+c("dsn-ca-identity-mismatch", u(host="192.0.2.2"), tls={"ca": P + "/ca.crt", "verify": "identity"})
+c("dsn-identity-system", u(), tls={"verify": "identity"})
+c("dsn-ca-other", u(port=55494), tls={"ca": P + "/ca.crt"})
+c("dsn-cert-key", u(user="certuser"), tls={"cert": P + "/client.crt", "key": P + "/client.key"})
+c("dsn-all", u(user="certuser"), tls={"ca": P + "/ca.crt", "cert": P + "/client.crt", "key": P + "/client.key", "verify": "identity"})
+c("dsn-ca-require", u(q="sslmode=require"), tls={"ca": P + "/ca.crt"})
+c("dsn-ca-verify-full", u(q="sslmode=verify-full"), tls={"ca": P + "/ca.crt"})
+c("dsn-conflict-disable", u(q="sslmode=disable"), tls={"ca": P + "/ca.crt"})
+c("dsn-conflict-prefer", u(q="sslmode=prefer"), tls={"ca": P + "/ca.crt"})
+c("dsn-identity-require", u(q="sslmode=require"), tls={"verify": "identity"})
+c("dsn-cert-only", u(), tls={"cert": P + "/client.crt"})
+c("dsn-verify-bad", u(), tls={"verify": "full"})
+c("dsn-space", u(), tls={"ca": "/a b/ca.crt"})
+c("dsn-ca-missing", u(), tls={"ca": "/nonexistent.crt"})
+c("dsn-key-perm", u(), tls={"cert": P + "/client.crt", "key": B + "/perm/client.key"})
+c("dsn-pq-scheme", u().replace("postgres://", "pg://"), tls={"ca": P + "/ca.crt"})
+c("dsn-postgresql-scheme", u().replace("postgres://", "postgresql://"), tls={"ca": P + "/ca.crt", "verify": "identity"})
+c("dsn-redshift-scheme", u().replace("postgres://", "redshift://"), tls={"ca": P + "/ca.crt"})
+c("dsn-clickhouse", "clickhouse://default:@localhost:9000/testdb", tls={"ca": P + "/ca.crt"})
+c("dsn-sqlite", "sqlite:///tmp/x.db", tls={"ca": P + "/ca.crt"})
+c("dsn-mongo", "mongodb://localhost:27017/testdb", tls={"ca": P + "/ca.crt"})
+c("dsn-headers-ignored", u(q="sslmode=require"))
+CASES[-1]["dsn"]["headers"] = {"X-A": "b"}

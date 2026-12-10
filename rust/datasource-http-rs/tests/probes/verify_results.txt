@@ -1,0 +1,328 @@
+identical raw-badstatus                exit=1 go=0.0s rs=0.0s  Get "http://127.0.0.1:19820/badstatus": net/http: HTTP/1.x transport connection broken: malformed HTTP status code "abc"
+identical raw-badheader                exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:19820/badheader": net/http: HTTP/1.x transport connection broken: malformed MIME header: missing colon: "Foo"
+identical raw-spacecolon               exit=0 go=0.0s rs=0.0s  {
+identical raw-dupcl                    exit=1 go=0.0s rs=0.0s  Get "http://127.0.0.1:19820/dupcl": net/http: HTTP/1.x transport connection broken: http: message cannot contain multiple Content-Length headers; got 
+identical raw-cl-neg                   exit=1 go=0.0s rs=0.0s  Get "http://127.0.0.1:19820/cl-neg": net/http: HTTP/1.x transport connection broken: bad Content-Length "-1"
+identical raw-te-unsup                 exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:19820/te-unsup": net/http: HTTP/1.x transport connection broken: unsupported transfer encoding: "gzip, chunked"
+identical raw-te-identity              exit=1 go=0.0s rs=0.0s  Get "http://127.0.0.1:19820/te-identity": net/http: HTTP/1.x transport connection broken: unsupported transfer encoding: "identity"
+identical raw-badchunk                 exit=1 go=0.0s rs=0.0s  invalid byte in chunk length
+identical raw-badchunk-mid             exit=1 go=0.0s rs=0.0s  invalid byte in chunk length
+declined  raw-chunk-noterm             exit=0 go=0.0s rs=0.1s  {
+identical raw-chunk-cl                 exit=0 go=0.1s rs=0.0s  {
+identical raw-http10                   exit=0 go=0.0s rs=0.1s  {
+identical raw-http09                   exit=1 go=0.1s rs=0.1s  Get "http://127.0.0.1:19820/http09": net/http: HTTP/1.x transport connection broken: malformed HTTP response "{\"name\":\"m\",\"tables\":[]}"
+identical raw-lfonly                   exit=0 go=0.1s rs=0.0s  {
+identical raw-noreason                 exit=0 go=0.0s rs=0.0s  {
+identical raw-status1000               exit=1 go=0.0s rs=0.0s  Get "http://127.0.0.1:19820/status1000": net/http: HTTP/1.x transport connection broken: malformed HTTP status code "1000"
+identical raw-status999                exit=0 go=0.0s rs=0.0s  {
+identical raw-http2status              exit=0 go=0.0s rs=0.0s  {
+identical raw-http3proto               exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:19820/http3proto": net/http: HTTP/1.x transport connection broken: malformed HTTP version "HTTP/3"
+identical raw-100cont                  exit=0 go=0.0s rs=0.0s  {
+identical raw-103early                 exit=0 go=0.1s rs=0.0s  {
+declined  raw-101                      exit=0 go=0.1s rs=0.1s  {
+declined  raw-204                      exit=1 go=0.1s rs=0.1s  EOF
+identical raw-304                      exit=1 go=0.0s rs=0.0s  EOF
+identical raw-gzip-bad                 exit=1 go=0.0s rs=0.0s  gzip: invalid header
+identical raw-gzip-trunc               exit=1 go=0.1s rs=0.1s  unexpected EOF
+declined  raw-gzip-badcrc              exit=0 go=0.1s rs=0.1s  {
+identical raw-gzip-upper               exit=0 go=0.1s rs=0.1s  {
+identical raw-gzip-empty               exit=1 go=0.0s rs=0.0s  EOF
+identical raw-deflate                  exit=1 go=0.1s rs=0.1s  invalid character '\x1f' looking for beginning of value
+identical raw-ftp-redirect             exit=1 go=0.1s rs=0.0s  Get "ftp://x/y": unsupported protocol scheme "ftp"
+identical raw-303                      exit=0 go=0.1s rs=0.1s  {
+identical raw-308                      exit=0 go=0.0s rs=0.0s  {
+identical raw-a_rel                    exit=0 go=0.1s rs=0.1s  {
+identical raw-schemeless               exit=0 go=0.1s rs=0.0s  {
+identical raw-redirect-empty           exit=1 go=0.1s rs=0.0s  EOF
+identical raw-redirect-300             exit=0 go=0.1s rs=0.0s  {
+identical raw-redirect-304nl           exit=1 go=0.1s rs=0.0s  EOF
+identical raw-redirect-self-signed     exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19805/minimal": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical raw-bom                      exit=1 go=0.1s rs=0.0s  invalid character '\ufeff' looking for beginning of value
+identical raw-number                   exit=1 go=0.1s rs=0.0s  json: cannot unmarshal number into Go value of type schema.Schema
+identical raw-string                   exit=1 go=0.1s rs=0.0s  json: cannot unmarshal string into Go value of type schema.Schema
+identical raw-true                     exit=1 go=0.0s rs=0.0s  json: cannot unmarshal bool into Go value of type schema.Schema
+identical raw-deep                     exit=1 go=0.1s rs=0.1s  exceeded max depth
+identical raw-deep-obj                 exit=1 go=0.1s rs=0.1s  exceeded max depth
+identical raw-ws-then-min              exit=0 go=0.1s rs=0.1s  {
+identical raw-min-then-junk            exit=0 go=0.1s rs=0.0s  {
+identical raw-ws-then-trunc            exit=1 go=0.1s rs=0.1s  unexpected EOF
+identical raw-ws-then-err              exit=1 go=0.1s rs=0.1s  invalid character 'x' looking for beginning of value
+declined  raw-dupkey                   exit=1 go=0.1s rs=0.1s  unexpected EOF
+identical raw-unknownfield             exit=0 go=0.0s rs=0.0s  {
+declined  raw-badutf8str               exit=0 go=0.0s rs=0.1s  {
+identical raw-ctlstr                   exit=1 go=0.0s rs=0.1s  invalid character '\x01' in string
+declined  raw-tables-null              exit=0 go=0.0s rs=0.1s  {
+declined  raw-tables-obj               exit=1 go=0.1s rs=0.1s  json: cannot unmarshal object into Go struct field Schema.tables of type []*schema.Table
+identical raw-neg-zero                 exit=1 go=0.1s rs=0.0s  json: cannot unmarshal number into Go value of type schema.Schema
+identical raw-close-no-body            exit=1 go=0.1s rs=0.1s  EOF
+identical raw-cl-short-close           exit=0 go=0.1s rs=0.1s  {
+declined  raw-trailer                  exit=0 go=0.1s rs=0.1s  {
+identical raw-badtrailer               exit=1 go=0.0s rs=0.0s  malformed MIME header: missing colon: "bad trailer"
+identical raw-header-nul               exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:19820/header-nul": net/http: HTTP/1.x transport connection broken: malformed MIME header line: "X-A: a\x00b"
+identical raw-header-cont              exit=0 go=0.0s rs=0.0s  {
+identical raw-cl-space                 exit=1 go=0.0s rs=0.0s  Get "http://127.0.0.1:19820/cl-space": net/http: HTTP/1.x transport connection broken: bad Content-Length "2 4"
+identical raw-cl-plus                  exit=1 go=0.0s rs=0.0s  Get "http://127.0.0.1:19820/cl-plus": net/http: HTTP/1.x transport connection broken: bad Content-Length "+24"
+identical raw-nothere                  exit=1 go=0.0s rs=0.0s  invalid character 'o' in literal null (expecting 'u')
+identical raw-gzip-bad-ae              exit=1 go=0.0s rs=0.0s  invalid character 'o' in literal null (expecting 'u')
+identical tls-cn-only-ip               exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19821/minimal": tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because it doesn't contain a
+identical tls-cn-only-localhost        exit=1 go=0.1s rs=0.1s  Get "https://localhost:19821/minimal": tls: failed to verify certificate: x509: certificate relies on legacy Common Name field, use SANs instead
+identical tls-eku-client-ip            exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19822/minimal": tls: failed to verify certificate: x509: certificate specifies an incompatible key usage
+identical tls-eku-client-localhost     exit=1 go=0.1s rs=0.1s  Get "https://localhost:19822/minimal": tls: failed to verify certificate: x509: certificate specifies an incompatible key usage
+identical tls-inter-sent-ip            exit=0 go=0.1s rs=0.1s  {
+identical tls-inter-sent-localhost     exit=0 go=0.1s rs=0.1s  {
+identical tls-inter-missing-ip         exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19824/minimal": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical tls-inter-missing-localhost  exit=1 go=0.1s rs=0.1s  Get "https://localhost:19824/minimal": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical tls-not-yet-valid-ip         exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19825/minimal": tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time NOW is befor
+identical tls-not-yet-valid-localhost  exit=1 go=0.1s rs=0.1s  Get "https://localhost:19825/minimal": tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time NOW is befor
+identical tls-rsa-tls12-ip             exit=0 go=0.1s rs=0.1s  {
+identical tls-rsa-tls12-localhost      exit=0 go=0.1s rs=0.1s  {
+identical tls-wildcard-ip              exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19827/minimal": tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because it doesn't contain a
+identical tls-wildcard-localhost       exit=1 go=0.1s rs=0.1s  Get "https://localhost:19827/minimal": tls: failed to verify certificate: x509: certificate is valid for *.example.test, a.example.test, not localhost
+identical tls-ip-only-ip               exit=0 go=0.1s rs=0.1s  {
+identical tls-ip-only-localhost        exit=1 go=0.1s rs=0.1s  Get "https://localhost:19828/minimal": tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match localhost
+declined  tls-tls10-only-ip            exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19829/minimal": remote error: tls: protocol version not supported
+declined  tls-tls10-only-localhost     exit=1 go=0.1s rs=0.1s  Get "https://localhost:19829/minimal": remote error: tls: protocol version not supported
+identical tls-junk-chain-ip            exit=0 go=0.1s rs=0.1s  {
+identical tls-junk-chain-localhost     exit=0 go=0.1s rs=0.1s  {
+identical tls-request-client-cert-ip   exit=0 go=0.1s rs=0.1s  {
+identical tls-request-client-cert-localhost exit=0 go=0.1s rs=0.1s  {
+identical tls-many-names-ip            exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19832/minimal": tls: failed to verify certificate: x509: certificate is valid for 10.0.0.1, ::1, not 127.0.0.1
+identical tls-many-names-localhost     exit=1 go=0.1s rs=0.1s  Get "https://localhost:19832/minimal": tls: failed to verify certificate: x509: certificate is valid for a.test, b.test, c.test, d.test, not localhost
+identical tls-ca-as-leaf-ip            exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19833/minimal": tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because it doesn't contain a
+identical tls-ca-as-leaf-localhost     exit=1 go=0.1s rs=0.1s  Get "https://localhost:19833/minimal": tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match localhost
+identical tls-ipv6-mismatch            exit=1 go=0.1s rs=0.0s  Get "https://[::1]:19802/minimal": dial tcp [::1]:19802: socket: address family not supported by protocol
+identical tls-many-names-ipv6          exit=1 go=0.0s rs=0.0s  Get "https://[::1]:19832/minimal": dial tcp [::1]:19832: socket: address family not supported by protocol
+identical env-certfile-empty           exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19802/minimal": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical env-certfile-garbage         exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19802/minimal": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical env-certfile-dir             exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19802/minimal": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical env-certdir-multi            exit=0 go=0.1s rs=0.0s  {
+identical env-certdir-empty-entries    exit=1 go=0.1s rs=0.0s  Get "https://127.0.0.1:19802/minimal": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical env-certfile-client-cert     exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19802/minimal": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical env-certfile-key             exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:19802/minimal": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical url-upper-scheme             exit=1 go=0.1s rs=0.0s  unsupported driver 'http'
+identical url-mixed-scheme             exit=1 go=0.1s rs=0.0s  unsupported driver 'https'
+identical url-nopath                   exit=1 go=0.1s rs=0.0s  json: cannot unmarshal number into Go value of type schema.Schema
+identical url-ipv6                     exit=1 go=0.0s rs=0.0s  Get "http://[::1]:19801/minimal": dial tcp [::1]:19801: socket: address family not supported by protocol
+identical url-ipv6-zone                exit=1 go=0.0s rs=0.0s  Get "http://[fe80::1%25lo]:19801/minimal": dial tcp [fe80::1%lo]:19801: socket: address family not supported by protocol
+identical url-localhost                exit=0 go=0.1s rs=0.0s  {
+identical url-zero                     exit=1 go=0.0s rs=0.0s  Get "http://0:19801/minimal": dial tcp: lookup 0: no such host
+identical url-127-1                    exit=1 go=0.0s rs=0.0s  Get "http://127.1:19801/minimal": dial tcp: lookup 127.1: no such host
+identical url-trailing-dot             exit=1 go=0.1s rs=0.0s  Get "http://localhost.:19801/minimal": dial tcp: lookup localhost. on 203.0.113.53:53: no such host
+identical url-space-path               exit=1 go=0.0s rs=0.0s  json: cannot unmarshal number into Go value of type schema.Schema
+identical url-pct-path                 exit=0 go=0.1s rs=0.0s  {
+identical url-userinfo-special         exit=0 go=0.0s rs=0.0s  {
+identical url-user-only                exit=0 go=0.0s rs=0.0s  {
+identical url-port-empty               exit=1 go=0.0s rs=0.0s  Get "http://127.0.0.1/minimal": dial tcp 127.0.0.1:80: connect: connection refused
+identical url-port-zero                exit=1 go=0.0s rs=0.0s  Get "http://127.0.0.1:0/minimal": dial tcp 127.0.0.1:0: connect: connection refused
+identical url-tab                      exit=1 go=0.0s rs=0.0s  parse "http://127.0.0.1:19801/\tx": net/url: invalid control character in URL
+identical url-backslash                exit=1 go=0.0s rs=0.0s  parse "http://127.0.0.1:19801\\minimal": invalid port ":19801\\minimal" after host
+identical url-query-only               exit=1 go=0.0s rs=0.0s  json: cannot unmarshal number into Go value of type schema.Schema
+identical url-unicode-host             exit=1 go=0.1s rs=0.0s  parse "http://\\.invalid/x": invalid character "\\" in host name
+identical url-long-label               exit=1 go=0.0s rs=0.0s  Get "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.invalid/x": dial tcp: lookup aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+declined  url-https-no-host-port       exit=1 go=0.0s rs=0.1s  Get "https://:19802/minimal": tls: either ServerName or InsecureSkipVerify must be specified in the tls.Config
+identical hdr-colon-key                exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:19801/headers": net/http: invalid header field name "X:Y"
+identical hdr-empty-key                exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:19801/headers": net/http: invalid header field name ""
+identical hdr-nul-value                exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:19801/headers": net/http: invalid header field value for "X-A"
+identical hdr-tab-value                exit=0 go=0.1s rs=0.0s  {
+identical hdr-space-trim               exit=0 go=0.0s rs=0.0s  {
+identical hdr-utf8-key                 exit=1 go=0.0s rs=0.0s  failed to load config file: [4:13] value is not allowed in this context
+identical hdr-del-value                exit=1 go=0.0s rs=0.0s  Get "http://127.0.0.1:19801/headers": net/http: invalid header field value for "X-A"
+identical hdr-lower-host               exit=0 go=0.1s rs=0.0s  {
+identical hdr-host-bad                 exit=0 go=0.0s rs=0.0s  {
+identical hdr-many                     exit=0 go=0.0s rs=0.0s  {
+identical hdr-cookie                   exit=0 go=0.0s rs=0.0s  {
+identical hdr-content-type             exit=0 go=0.0s rs=0.0s  {
+identical hdr-trailer                  exit=0 go=0.0s rs=0.0s  {
+identical hdr-https-host               exit=0 go=0.0s rs=0.1s  {
+identical hdr-https11-host             exit=0 go=0.1s rs=0.1s  {
+identical hdr-proxy-auth               exit=0 go=0.0s rs=0.0s  {
+declined  hdr-dup-case3                exit=0 go=0.0s rs=0.1s  {
+identical hdr-long-value               exit=0 go=0.1s rs=0.0s  {
+identical px-noproxy-port              exit=0 go=0.1s rs=0.0s  {
+identical px-noproxy-port-other        exit=0 go=0.0s rs=0.0s  {
+identical px-noproxy-cidr              exit=0 go=0.1s rs=0.0s  {
+identical px-noproxy-spaces            exit=0 go=0.1s rs=0.0s  {
+identical px-noproxy-lower             exit=0 go=0.1s rs=0.0s  {
+identical px-upper-empty-lower-set     exit=0 go=0.1s rs=0.0s  {
+identical px-cgi-lower                 exit=1 go=0.1s rs=0.0s  Get "http://192.0.2.2:19801/headers": refusing to use HTTP_PROXY value in CGI environment; see golang.org/s/cgihttpproxy
+identical px-https-for-http            exit=0 go=0.1s rs=0.0s  {
+identical px-path                      exit=0 go=0.1s rs=0.0s  {
+identical px-noport                    exit=1 go=0.1s rs=0.0s  Get "http://192.0.2.2:19801/headers": proxyconnect tcp: dial tcp 127.0.0.1:80: connect: connection refused
+identical px-bad-pct                   exit=0 go=0.0s rs=0.0s  {
+identical px-auth-pct                  exit=0 go=0.1s rs=0.0s  {
+identical px-auth-wrong                exit=1 go=0.1s rs=0.0s  Get "https://192.0.2.2:19802/headers": Proxy Authentication Required
+identical px-socks-https               exit=1 go=0.1s rs=0.0s  Get "https://192.0.2.2:19802/headers": proxyconnect tcp: dial tcp 127.0.0.1:1: connect: connection refused
+identical px-socks5h                   exit=1 go=0.0s rs=0.0s  Get "http://192.0.2.2:19801/headers": proxyconnect tcp: dial tcp 127.0.0.1:1: connect: connection refused
+declined  px-ftp-scheme                exit=0 go=0.0s rs=0.1s  {
+identical px-raw-garbage               exit=1 go=0.0s rs=0.0s  Get "http://192.0.2.2:19801/headers": net/http: HTTP/1.x transport connection broken: malformed HTTP status code "WORLD"
+identical px-raw-garbage-https         exit=1 go=0.0s rs=0.0s  Get "https://192.0.2.2:19802/headers": malformed HTTP status code "WORLD"
+identical px-closed-https              exit=1 go=0.0s rs=0.0s  Get "https://192.0.2.2:19802/headers": unexpected EOF
+identical px-tls-unknown               exit=1 go=0.1s rs=0.1s  Get "https://192.0.2.2:19805/minimal": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical px-https-proxy-unknown-ca    exit=1 go=0.1s rs=0.1s  Get "http://192.0.2.2:19801/headers": proxyconnect tcp: tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical px-https-proxy-mismatch      exit=1 go=0.1s rs=0.1s  Get "http://192.0.2.2:19801/headers": proxyconnect tcp: tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because it 
+identical px-connect-refused-target    exit=1 go=0.1s rs=0.0s  Get "https://192.0.2.2:1/x": Bad Gateway
+{"identical": 149, "declined": 14, "mismatch": 0}
+
+{"identical": 141, "declined": 5, "mismatch": 0}
+
+declined  x-extra-after-cl             exit=0 go=0.1s rs=0.1s  {
+declined  x-extra-after-big            exit=0 go=0.0s rs=0.1s  {
+declined  x-extra-big-ws               exit=0 go=0.0s rs=0.1s  {
+declined  x-extra-after-chunked        exit=0 go=0.0s rs=0.1s  {
+declined  x-extra-redirect             exit=0 go=0.1s rs=0.1s  {
+declined  x-extra-408                  exit=0 go=0.0s rs=0.1s  {
+identical x-extra-close                exit=0 go=0.1s rs=0.0s  {
+identical x-extra-http10               exit=0 go=0.1s rs=0.0s  {
+declined  x-extra-trunc                exit=1 go=0.0s rs=0.1s  unexpected EOF
+declined  x-extra-err                  exit=1 go=0.0s rs=0.1s  unexpected EOF
+declined  x-204                        exit=1 go=0.0s rs=0.1s  EOF
+declined  x-dupkey                     exit=1 go=0.1s rs=0.1s  unexpected EOF
+identical x-304                        exit=1 go=0.0s rs=0.0s  EOF
+identical x-minimal                    exit=0 go=0.0s rs=0.0s  {
+{"identical": 4, "declined": 10, "mismatch": 0}
+
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-verify-bad-mysql           exit=1 go=0.1s rs=0.0s  invalid dsn.tls.verify value: IDENTITY
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-verify-bad-pg              exit=1 go=0.1s rs=0.0s  invalid dsn.tls.verify value: full
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-cert-no-key                exit=1 go=0.1s rs=0.0s  dsn.tls.cert and dsn.tls.key must be set together
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-key-no-cert                exit=1 go=0.1s rs=0.0s  dsn.tls.cert and dsn.tls.key must be set together
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-all-empty-strings          exit=1 go=0.1s rs=0.0s  dsn.tls: at least one of ca, cert, key, verify must be set (check that env vars referenced under dsn.tl
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-empty-url                  exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-github                     exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-json                       exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-snowflake                  exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-bq                         exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-dynamo                     exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-databricks                 exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-garbage-scheme             exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-oracle                     exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-sq                         exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical g-ch                         exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-tls-TRUE                  exit=1 go=0.1s rs=0.0s  cannot combine tls=TRUE with dsn.tls
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-tls-1                     exit=1 go=0.2s rs=0.0s  cannot combine tls=1 with dsn.tls
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-tls-dup                   exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-tls-dup2                  exit=1 go=0.1s rs=0.0s  cannot combine tls=preferred with dsn.tls
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-ca-missing                exit=1 go=0.1s rs=0.0s  failed to read dsn.tls.ca: open /nonexistent/ca.pem: no such file or directory
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-ca-dir                    exit=1 go=0.1s rs=0.0s  failed to read dsn.tls.ca: read /tmp/claude-0/s/471792556918/scratchpad/vhttp/f: is a directory
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-ca-garbage                exit=1 go=0.1s rs=0.0s  failed to parse CA certificate from dsn.tls.ca: /tmp/claude-0/s/471792556918/scratchpad/vhttp/f/garbage
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-ca-key                    exit=1 go=0.1s rs=0.0s  failed to parse CA certificate from dsn.tls.ca: /tmp/claude-0/s/471792556918/scratchpad/vhttp/f/ca-key.
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-cert-missing              exit=1 go=0.1s rs=0.0s  failed to load dsn.tls.cert/dsn.tls.key: open /nonexistent.crt: no such file or directory
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-key-missing               exit=1 go=0.1s rs=0.0s  failed to load dsn.tls.cert/dsn.tls.key: open /nonexistent.key: no such file or directory
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-cert-garbage              exit=1 go=0.1s rs=0.0s  failed to load dsn.tls.cert/dsn.tls.key: tls: failed to find any PEM data in certificate input
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-key-garbage               exit=1 go=0.1s rs=0.0s  failed to load dsn.tls.cert/dsn.tls.key: tls: failed to find any PEM data in key input
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-key-is-cert               exit=1 go=0.1s rs=0.0s  failed to load dsn.tls.cert/dsn.tls.key: tls: found a certificate rather than a key in the PEM for the 
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-cert-is-key               exit=1 go=0.1s rs=0.0s  failed to load dsn.tls.cert/dsn.tls.key: tls: failed to find certificate PEM data in certificate input,
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-key-mismatch              exit=1 go=0.1s rs=0.0s  failed to load dsn.tls.cert/dsn.tls.key: tls: private key does not match public key
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-combined                  exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-offline-refused           exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-maria-scheme              exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my-ca-and-show-ai            exit=1 go=0.1s rs=0.0s  failed to parse CA certificate from dsn.tls.ca: /tmp/claude-0/s/471792556918/scratchpad/vhttp/f/ca-key.
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my8-ca-ours                  exit=1 go=0.1s rs=0.0s  failed to verify server certificate against dsn.tls.ca: x509: certificate signed by unknown authority
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my8-identity-ours            exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match lo
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my8-identity-system          exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match lo
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:declined  my8-skip-key-only            exit=1 go=0.1s rs=0.1s  invalid connection
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my8-tls-true-ca              exit=1 go=0.1s rs=0.0s  tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match lo
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my8-tls-skip-ca              exit=1 go=0.1s rs=0.1s  failed to verify server certificate against dsn.tls.ca: x509: certificate signed by unknown authority
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my8-native-true              exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match lo
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my8-native-skip-ls           exit=0 go=0.1s rs=0.1s  CamelizeTable                                     	
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my8-native-preferred         exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my56-dsn-ca                  exit=1 go=0.1s rs=0.0s  TLS requested but server does not support TLS
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical my56-dsn-none                exit=1 go=0.1s rs=0.0s  TLS requested but server does not support TLS
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical maria-shared-dsn             exit=1 go=0.1s rs=0.0s  TLS requested but server does not support TLS
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-space-ca                  exit=1 go=0.1s rs=0.0s  certificate paths containing spaces are not supported for postgres DSNs: /tmp/claude-0/s/471792556918/s
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-space-key                 exit=1 go=0.1s rs=0.0s  certificate paths containing spaces are not supported for postgres DSNs: /a b
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-allow                     exit=1 go=0.1s rs=0.0s  dsn.tls conflicts with sslmode=allow
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-mode-upper                exit=1 go=0.1s rs=0.0s  dsn.tls.verify: identity conflicts with sslmode=VERIFY-FULL
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-mode-bogus                exit=1 go=0.1s rs=0.0s  pq: wrong value for "sslmode": "bogus" is not supported; supported values are disable, allow, prefer, r
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-identity-verifyca         exit=1 go=0.1s rs=0.0s  dsn.tls.verify: identity conflicts with sslmode=verify-ca
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-cert-only-refused         exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-key-perm                  exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-shared-ca                 exit=1 go=0.1s rs=0.0s  pq: SSL is not enabled on the server
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-shared-identity           exit=1 go=0.1s rs=0.0s  pq: SSL is not enabled on the server
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-shared-cert               exit=1 go=0.1s rs=0.0s  pq: SSL is not enabled on the server
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-shared-key-perm           exit=1 go=0.1s rs=0.0s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-shared-ca-missing         exit=1 go=0.1s rs=0.0s  open /nonexistent.pem: no such file or directory
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-shared-require-ca         exit=1 go=0.0s rs=0.0s  pq: couldn't parse pem from sslrootcert
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-shared-dup-sslmode        exit=1 go=0.0s rs=0.0s  dsn.tls conflicts with sslmode=prefer
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg18-ca                      exit=1 go=0.0s rs=0.0s  pq: SSL is not enabled on the server
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg95-identity                exit=1 go=0.0s rs=0.0s  pq: SSL is not enabled on the server
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-postgresql-scheme-off     exit=1 go=0.0s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical pg-redshift-scheme-off       exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-cert                      exit=1 go=0.0s rs=0.0s  dsn.tls.cert/dsn.tls.key are not supported for driver 'sqlserver'
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-dupkeys                   exit=1 go=0.0s rs=0.0s  connection string key "Encrypt" provided more than once (keys are case-insensitive)
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-trust-TRUE                exit=1 go=0.0s rs=0.0s  dsn.tls conflicts with trustservercertificate=true
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-trust-yes                 exit=1 go=0.0s rs=0.0s  unable to open tcp connection with host '127.0.0.1:1': dial tcp 127.0.0.1:1: connect: connection refuse
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-encrypt-No                exit=1 go=0.0s rs=0.0s  dsn.tls conflicts with encrypt=No
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-encrypt-optional          exit=1 go=0.0s rs=0.0s  dsn.tls conflicts with encrypt=optional
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-encrypt-weird             exit=1 go=0.0s rs=0.0s  invalid encrypt 'weird'
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-offline                   exit=1 go=0.0s rs=0.0s  unable to open tcp connection with host '127.0.0.1:1': dial tcp 127.0.0.1:1: connect: connection refuse
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-offline-identity          exit=1 go=0.0s rs=0.0s  unable to open tcp connection with host '127.0.0.1:1': dial tcp 127.0.0.1:1: connect: connection refuse
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-shared-ca                 exit=1 go=0.0s rs=0.0s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate is not valid for any names, 
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-shared-identity           exit=1 go=0.1s rs=0.1s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate is not valid for any names, 
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-shared-ca-missing         exit=1 go=0.0s rs=0.0s  failed to setup TLS: cannot read certificate "/nonexistent.pem": open /nonexistent.pem: no such file or
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-shared-ca-garbage         exit=1 go=0.0s rs=0.0s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate is not valid for any names, 
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-shared-ca-noext           exit=1 go=0.0s rs=0.0s  failed to setup TLS: cannot read certificate "/tmp/claude-0/s/471792556918/scratchpad/vhttp/f/client.ke
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-shared-ca-is-key          exit=1 go=0.0s rs=0.0s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate is not valid for any names, 
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-sqlserver-scheme          exit=1 go=0.0s rs=0.0s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate is not valid for any names, 
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-mssql-scheme-off          exit=1 go=0.0s rs=0.0s  unable to open tcp connection with host '127.0.0.1:1': dial tcp 127.0.0.1:1: connect: connection refuse
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-azuresql-cert             exit=1 go=0.0s rs=0.0s  dsn.tls.cert/dsn.tls.key are not supported for driver 'sqlserver'
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:identical ms-azuresql-trust            exit=1 go=0.0s rs=0.0s  dsn.tls conflicts with trustservercertificate=true
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:declined  ms-azuresql-ca               exit=1 go=0.0s rs=0.1s  unable to open tcp connection with host '127.0.0.1:1': dial tcp 127.0.0.1:1: connect: connection refuse
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/db1.txt:{"identical": 84, "declined": 2, "mismatch": 0}
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-ca                     exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-ca-my-scheme           exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-ca-127                 exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-ca-192                 exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-identity               exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-identity-127           exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-identity-192           exit=1 go=0.1s rs=0.0s  tls: failed to verify certificate: x509: certificate is valid for 127.0.0.1, not 192.0.2.2
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-other-ca               exit=1 go=0.1s rs=0.0s  failed to verify server certificate against dsn.tls.ca: x509: certificate signed by unknown authority
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-other-ca-identity      exit=1 go=0.0s rs=0.0s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-bundle                 exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-identity-system        exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-identity-system-ours   exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-certonly-root          exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-certuser               exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-certuser-nocert        exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using password: NO)
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:declined  m-dsn-certuser-other         exit=1 go=0.1s rs=0.1s  invalid connection
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-wrongpass              exit=1 go=0.0s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: YES)
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-baddb                  exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'nosuch'
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-ls                     exit=0 go=0.1s rs=0.1s  t1	
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-hide-ai                exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-tls-true               exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-tls-true-192           exit=1 go=0.0s rs=0.0s  tls: failed to verify certificate: x509: certificate is valid for 127.0.0.1, not 192.0.2.2
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-tls-skip-other         exit=1 go=0.1s rs=0.0s  failed to verify server certificate against dsn.tls.ca: x509: certificate signed by unknown authority
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-native-true-ours           exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-native-true-system         exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-native-skip                exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-native-preferred           exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-native-custom-unregistered exit=1 go=0.1s rs=0.0s  invalid value / unknown config name: tbls-dsn-1
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-expired-ca-only        exit=1 go=0.1s rs=0.0s  failed to verify server certificate against dsn.tls.ca: x509: certificate signed by unknown authority
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:identical m-dsn-ca-is-leaf             exit=0 go=0.1s rs=0.1s  {
+/tmp/claude-0/s/471792556918/scratchpad/vhttp/m1.txt:{"identical": 29, "declined": 1, "mismatch": 0}
+identical v-require-ls                 exit=0 go=0.1s rs=0.1s  public.t1	
+identical v-verify-full-127            exit=0 go=0.1s rs=0.1s  {
+identical v-verify-full-other-root     exit=1 go=0.1s rs=0.0s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical v-verify-ca-other-root       exit=1 go=0.1s rs=0.0s  x509: certificate signed by unknown authority
+identical v-dsn-ca-other-root          exit=1 go=0.0s rs=0.0s  x509: certificate signed by unknown authority
+identical v-dsn-identity-other-root    exit=1 go=0.1s rs=0.0s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical v-dsn-identity-127           exit=0 go=0.1s rs=0.1s  {
+identical v-dsn-ca-garbage             exit=1 go=0.0s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical v-dsn-ca-keyfile             exit=1 go=0.0s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical v-dsn-cert-key-mismatch      exit=1 go=0.0s rs=0.0s  tls: private key does not match public key
+identical v-dsn-cert-garbage           exit=1 go=0.0s rs=0.0s  tls: failed to find any PEM data in certificate input
+identical v-dsn-wrong-password         exit=1 go=0.0s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical v-dsn-certuser-nocert        exit=1 go=0.1s rs=0.0s  pq: connection requires a valid client certificate (28000)
+identical v-dsn-cert-wrongcn           exit=1 go=0.1s rs=0.0s  pq: certificate authentication failed for user "certuser" (28000)
+identical v-dsn-cert-other             exit=1 go=0.0s rs=0.0s  remote error: tls: unknown certificate authority
+identical v-sslmode-verify-full-dsn-ca-bundle exit=0 go=0.1s rs=0.1s  {
+identical v-dsn-identity-sslsni0       exit=0 go=0.1s rs=0.1s  {
+identical v-dsn-ca-md                  exit=0 go=0.1s rs=0.1s  # testdb
+identical v-dsn-ca-schema              exit=0 go=0.1s rs=0.1s  {
+identical v-dsn-ca-db-missing          exit=1 go=0.0s rs=0.1s  pq: database "nosuchdb" does not exist (3D000)
+identical v-sslcert-dir                exit=1 go=0.0s rs=0.0s  read /tmp/claude-0/s/471792556918/scratchpad/httptls/pki: is a directory
+identical v-sslkey-dir                 exit=1 go=0.0s rs=0.0s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less
+identical v-sslrootcert-empty          exit=1 go=0.1s rs=0.1s  x509: certificate signed by unknown authority
+declined  v-tls-min-max-conflict       exit=1 go=0.1s rs=0.1s  tls: no supported versions satisfy MinVersion and MaxVersion
+identical v-sslinline                  exit=1 go=0.1s rs=0.0s  tls: failed to find any PEM data in certificate input
+identical v-sslpassword                exit=1 go=0.0s rs=0.1s  pq: unrecognized configuration parameter "sslpassword" (42704)
+{"identical": 104, "declined": 1, "mismatch": 0}

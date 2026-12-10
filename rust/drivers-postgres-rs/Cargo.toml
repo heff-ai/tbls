@@ -15,6 +15,8 @@ schema-rs = { path = "../schema-rs" }
 datasource-rs = { path = "../datasource-rs" }
 # Go's resolver and dialer (connection error texts), pure Rust.
 gonet = { path = "../crates/gonet" }
+# Go's crypto/tls and crypto/x509 (sslmode, sslrootcert, client certificates), pure Rust.
+gohttp = { path = "../crates/gohttp" }
 regex = "1"
 # Only the SCRAM-SHA-256 client and the MD5 password hash are used (pure Rust: RustCrypto
 # sha2/hmac/md-5, base64, rand); the wire protocol itself is written in src/pq.

@@ -1,0 +1,40 @@
+identical plain-default                exit=0 go=0.1s rs=0.1s  {
+identical encrypt-true-trust           exit=0 go=0.1s rs=0.1s  {
+identical verify-system                exit=1 go=0.1s rs=0.1s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical verify-system-ours           exit=0 go=0.1s rs=0.1s  {
+identical verify-cert                  exit=0 go=0.1s rs=0.1s  {
+identical verify-cert-upper            exit=0 go=0.1s rs=0.1s  {
+identical verify-cert-der              exit=0 go=0.1s rs=0.1s  {
+identical verify-cert-other            exit=1 go=0.1s rs=0.0s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical verify-cert-ip               exit=0 go=0.1s rs=0.1s  {
+identical verify-cert-mismatch         exit=1 go=0.1s rs=0.0s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate is valid for 127.0.0.1, not 192.0.2.2
+identical verify-cert-off              exit=0 go=0.1s rs=0.1s  {
+identical verify-cert-off-other        exit=1 go=0.1s rs=0.0s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical trust-with-bad-cert          exit=0 go=0.1s rs=0.1s  {
+identical cert-missing                 exit=1 go=0.1s rs=0.0s  failed to setup TLS: cannot read certificate "/nonexistent.pem": open /nonexistent.pem: no such file or directory
+identical cert-badext                  exit=1 go=0.1s rs=0.0s  failed to setup TLS: cannot read certificate "/tmp/claude-0/s/471792556918/scratchpad/httptls/pki/ca.crt": certificate type .crt is not supported
+identical cert-noext                   exit=1 go=0.1s rs=0.0s  failed to setup TLS: cannot read certificate "/nonexistent": certificate type  is not supported
+identical cert-notpem                  exit=1 go=0.1s rs=0.0s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown authority
+declined  cert-baddert                 exit=1 go=0.1s rs=0.1s  failed to setup TLS: cannot read certificate "/tmp/claude-0/s/471792556918/scratchpad/httptls/pem/bad.der": x509: malformed certificate
+identical cert-disabled                exit=0 go=0.1s rs=0.0s  {
+declined  tlsmin13                     exit=1 go=0.1s rs=0.1s  TLS Handshake failed: cannot read handshake packet: EOF
+identical shared-verify-system         exit=1 go=0.1s rs=0.1s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match localhost
+identical shared-verify-cert           exit=1 go=0.1s rs=0.0s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match localhost
+identical dsn-ca                       exit=0 go=0.1s rs=0.1s  {
+identical dsn-ca-identity              exit=0 go=0.1s rs=0.1s  {
+identical dsn-ca-other                 exit=1 go=0.1s rs=0.0s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical dsn-ca-mismatch              exit=1 go=0.1s rs=0.0s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate is valid for 127.0.0.1, not 192.0.2.2
+identical dsn-identity-system          exit=1 go=0.1s rs=0.1s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical dsn-identity-system-ours     exit=0 go=0.1s rs=0.1s  {
+identical dsn-ca-crt-ext               exit=1 go=0.1s rs=0.0s  failed to setup TLS: cannot read certificate "/tmp/claude-0/s/471792556918/scratchpad/httptls/pki/ca.crt": certificate type .crt is not supported
+identical dsn-ca-der                   exit=0 go=0.1s rs=0.1s  {
+identical dsn-cert                     exit=1 go=0.1s rs=0.0s  dsn.tls.cert/dsn.tls.key are not supported for driver 'sqlserver'
+identical dsn-encrypt-false            exit=1 go=0.1s rs=0.0s  dsn.tls conflicts with encrypt=false
+declined  dsn-encrypt-strict           exit=1 go=0.1s rs=0.1s  TLS Handshake failed: EOF
+identical dsn-Encrypt-true             exit=0 go=0.1s rs=0.1s  {
+identical dsn-trust-true               exit=1 go=0.1s rs=0.0s  dsn.tls conflicts with trustservercertificate=true
+identical dsn-trust-dup                exit=1 go=0.1s rs=0.0s  connection string key "TrustServerCertificate" provided more than once (keys are case-insensitive)
+identical dsn-sqlserver-scheme         exit=0 go=0.1s rs=0.1s  {
+identical dsn-shared                   exit=1 go=0.1s rs=0.0s  TLS Handshake failed: tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match localhost
+identical dsn-ls                       exit=0 go=0.1s rs=0.1s  users	
+{"identical": 36, "declined": 3, "mismatch": 0}

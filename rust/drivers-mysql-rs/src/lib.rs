@@ -30,7 +30,9 @@ mod goversion;
 mod mysql;
 pub mod proto;
 mod queries;
+pub mod tls;
 
 pub use mysql::{Mysql, Options, Support, support};
 pub use proto::Conn;
 pub use schema_rs::{Error, Result};
+pub use tls::register_dsn_tls;

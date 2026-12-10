@@ -1,0 +1,176 @@
+# datasource-github-rs
+
+Rust port of tbls `datasource.AnalyzeGitHubContent` (the `github://owner/repo/path`
+datasource) and the Go packages it runs: `github.com/k1LoW/ghfs` v1.6.0,
+`github.com/k1LoW/go-github-client/v90` v90.0.24 (`factory.NewGithubClient`),
+`github.com/cli/go-gh/v2` v2.12.2 (`pkg/auth`), and the parts of
+`github.com/google/go-github/v90` v90.0.0 ghfs uses, over `crates/gohttp` (Go 1.27.3's
+`net/http` client, `crypto/tls`, `crypto/x509`; pure Rust, ADR-011). The front door calls it
+from `cmd-rs/src/source.rs` when `dsn.tls` is not set (with `dsn.tls`, `datasource-rs` gives
+Go's `dsn.tls is not supported for this datasource`).
+
+A separate crate rather than a module of `datasource-rs`: like `datasource-http-rs`, it needs
+the network stack (`gohttp`, rustls) that `datasource-rs` (DSN parsing, used by every driver
+crate) stays free of, and it carries its own Go-checked JSON decoding tables.
+
+## What Go does, and what is reproduced
+
+1. `SplitN(TrimPrefix(url, "github://"), "/", 3)`; not 3 parts: `invalid dsn: <url>`.
+2. Credentials and endpoints (`src/auth.rs`): host = `GH_HOST` or `github.com`. For
+   `github.com`, `*.github.com`, `*.ghe.com` and `github.localhost` (normalized) the token is
+   `GH_TOKEN`, then `GITHUB_TOKEN`; for other hosts `GH_ENTERPRISE_TOKEN`, then
+   `GITHUB_ENTERPRISE_TOKEN`. Endpoint: `https://<GH_HOST>/api/v3` when `GH_HOST` is not
+   exactly `github.com`, else `GITHUB_API_URL` or `https://api.github.com`. No token:
+   `no credentials found` (unless GitHub App variables are set, declined below). URL parse
+   errors are Go's (`parse "https://a b/api/v3": invalid character " " in host name`).
+3. The HTTP client (`src/client.rs`): `http.Transport{DialContext: 5s dialer,
+   TLSHandshakeTimeout: 5s}` behind a round tripper that sets `Authorization: token <t>` on
+   every request, including every redirect hop, in `http.Client{Timeout: 30s}`. That transport
+   has no proxy (`HTTPS_PROXY` is ignored, as in Go), speaks HTTP/1.1 only and offers no ALPN
+   (a custom dialer turns HTTP/2 off). Requests carry `Accept`, `User-Agent:
+   go-github/v90.0.0`, `X-Github-Api-Version: 2022-11-28` (and gzip).
+4. ghfs `New`: `GET repos/{o}/{r}` (the four preview media types in `Accept`), then
+   `GetBranch(default_branch)` with `Transport.RoundTrip` (no redirects, no timeout, no rate
+   tracking): any failure (status not 200, decode error, network error, `..` in the branch)
+   means "empty repository", so the file is then not found. Then `GET
+   git/trees/{sha}?recursive=1`: blob entries become a `fstest.MapFS` of path to SHA (mode
+   parsed with `strconv.ParseUint(mode, 8, 32)`, Go's `*NumError` text on failure).
+5. `ReadFile(path)`: `fs.ValidPath`, lookup, directories (synthesized) and missing files give
+   `open <path>: file does not exist`; then `GET git/blobs/{sha}` and the content decoded:
+   `base64` (Go's `StdEncoding`, `\r`/`\n` skipped, `illegal base64 data at input byte N`;
+   null content: `malformed response: base64 encoding of null content`), `""` (raw), other:
+   `unsupported content encoding: X`. Then `json.NewDecoder(...).Decode(s)` and `s.Repair()`
+   (schema-rs).
+6. go-github's `NewRequest` (`path must not contain '..' due to auth vulnerability issue`,
+   relative URL parse errors, base URL resolution), `bareDo` (the primary rate-limit pre-check
+   `API rate limit of N still exceeded until <time>, not making remote request. [rate reset in
+   ..]` per category, `*url.Error` URLs with `token`/`access_token`/`client_secret` redacted)
+   and `CheckResponse`: `ErrorResponse` (`GET <url>: 404 Not Found []`, `%+v` of the errors),
+   `TwoFactorAuthError`, `RateLimitError` (`[rate reset in 59m59s]`, `[rate limit was reset
+   -16s ago]` for a missing reset), `AbuseRateLimitError` (`[retry after 1m0s]` from
+   `Retry-After` or `X-RateLimit-Reset`), `RedirectionError` (3xx without `Location`:
+   `location <nil>`), `AcceptedError` (202). Error bodies that do not unmarshal into
+   `ErrorResponse` reset it (empty message), as in Go.
+7. Response decoding (`src/godecode.rs`, adapted from `drivers-bq-rs/src/gojson.rs`): Go
+   1.27's `encoding/json` (v1 API on json/v2) into `**Repository`, `**Branch`, `**Tree`,
+   `**Blob` and `*ErrorResponse` (type table `src/gotypes.rs` generated from a `reflect` dump):
+   type errors with Go's paths (`json: cannot unmarshal number into Go struct field
+   .default_branch of type string`), case-insensitive member matching, duplicate keys, `null`
+   semantics, first-error-wins, `github.Timestamp` and `github.Error`'s own `UnmarshalJSON`.
+   Syntax errors as `json.Decoder` reports them on a stream (same rules as
+   `datasource-http-rs`).
+
+## Declined (`Unsupported`, the original answers)
+
+The 15 declined end-to-end cases: `fs_mode_dirbit`, `blob_null`, `err_tree_null` (Go panics),
+`err_tree_rate_precheck_no_tz`, `err_precheck_tz_empty`, `json_repo_bad_time`,
+`json_repo_time_bool`, `json_repo_bad_escape`, `cfg_app_both`, `cfg_gh_on_path`,
+`cfg_gh_path_env`, `cfg_gh_hosts_yml`, `cfg_gh_config_dir`, `cfg_api_url_userinfo`,
+`slow_repo_hang`. In general:
+
+
+- A gh configuration file (`config.yml`/`hosts.yml` in `GH_CONFIG_DIR`, `$XDG_CONFIG_HOME/gh`
+  or `~/.config/gh`): go-gh reads hosts and tokens from it (YAML; not ported).
+- No token in the environment while `GH_PATH` is set or a `gh` file is on `PATH`: go-gh runs
+  `gh auth token --secure-storage --hostname <host>` (an external program; ADR-020 item 5).
+- No token while `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` are set: GitHub App
+  authentication (ghinstallation JWT, installation tokens over `http.DefaultTransport`) is not
+  ported. With only one of them set, Go's `no credentials found` is reproduced.
+- A request still running after the client's 30 s timeout (Go: `... (Client.Timeout exceeded
+  while awaiting headers)`): the request runs on a worker thread and the port gives up at 30 s.
+  `GetBranch`'s round trip has no timeout in Go; one still running after 30 s also declines
+  (Go would keep waiting). A body that stalls after a complete JSON value is not waited for
+  (Go's decoder returns at the value's last byte, except after a number), so those cases
+  answer like Go.
+- A URL with user info (base URL or a redirect target).
+- Go panics: a `null` tree or blob response (ghfs dereferences it).
+- `github.Timestamp` values that are not an integer or a plain RFC 3339 string (Go's lenient
+  `time.Parse` and its error texts), and their errors.
+- JSON syntax errors whose text depends on the network read boundaries (escapes, runes beyond
+  ASCII), as in `datasource-http-rs`.
+- Tree entry modes with `fs.ModeDir` or `fs.ModeSymlink` bits (`fstest.MapFS` symlinks).
+- The rate-limit pre-check message when `time.Local` is not UTC (`TZ` unset with a
+  `/etc/localtime`, or another zone: the zone abbreviation comes from tzdata), or a reset time
+  outside years 1-9999.
+- `GH_HOST` with non-ASCII letters (`strings.ToLower`'s Unicode tables).
+- Whatever `gohttp` declines (SOCKS, ...).
+
+## Proof (differential against Go; Go 1.27.3, the reference `./tbls`)
+
+| test | oracle | cases | identical | declined | different |
+|---|---|---:|---:|---:|---:|
+| `tests/probes/e2e.py` (front door vs `./tbls`, scripted fake API) | `fakegh.go.txt` | 167 | 152 | 15 | 0 |
+| same, `gen_cases_adversarial.py` (independent verification pass) | `fakegh.go.txt` | 179 | 160 | 19 | 0 |
+| `tests/json_corpus.rs` (committed) | `jsoncheck.go.txt` (go-github v90 decoding) | 1,500 | 1,493 | 7 | 0 |
+| same, seeds 2-5 in scratch | `jsoncheck.go.txt` | 20,000 | 19,823 | 177 | 0 |
+| `tests/b64_corpus.rs` | `b64check.go.txt` (`base64.StdEncoding`) | 3,000 | 3,000 | 0 | 0 |
+
+The end-to-end cases (`tests/probes/gen_cases.py`; per-case verdicts, Go's exit status and
+output in `tests/fixtures/e2e_results.json`) run `out -t json` (and `doc`, `ls`, `diff`) through the
+real front door (`rust/app/target/debug/tbls` with `RUST_ANYTHING_FALLBACK_LOG`, so a decline is
+counted as declined) and Go `./tbls`, each against a fresh `fakegh`: an HTTPS (test CA via
+`SSL_CERT_FILE`) and plain-HTTP fake GitHub API reached through `GITHUB_API_URL` or `GH_HOST`
+(go-github-client's transport ignores `HTTPS_PROXY`, so no MITM proxy is needed or used).
+Compared: stdout, stderr, exit status, `doc` output files and every request the fake received
+(scheme, method, URI, `Host`, protocol, ALPN, all headers including `Authorization`). They
+cover: success (root and nested `schema.json`, plain HTTP, `GITHUB_API_URL` with and without
+path/slash, enterprise `GH_HOST` by name and IP with both enterprise token variables, token
+precedence, `HTTPS_PROXY` ignored, gzip, escaped branch names, same-host and cross-host
+redirects with the token on every hop, `doc`/`ls`), the empty-repository paths of
+`GetBranch`, file system lookups, blob encodings, every API error type above, rate-limit
+pre-checks, JSON syntax/type errors, network errors (refused, reset, garbage, TLS to a plain
+port, unknown CA, DNS failure, truncated bodies), configuration errors, and two live requests
+to `api.github.com` with a dummy token (`401 Bad credentials`, identical). Time-dependent
+parts (`[rate reset in ..]`, `until <time>` for resets relative to now) are normalized in the
+cases that use them; fixed resets are compared exactly.
+
+The adversarial cases (`tests/probes/gen_cases_adversarial.py`) add: gh config paths joined and
+cleaned lexically as `filepath.Join` does (`GH_CONFIG_DIR=<dir>/missing/..`, relative
+`XDG_CONFIG_HOME`, empty `HOME`), `exec.LookPath` details (`PATH` empty: no `./gh`), `GH_HOST`
+shapes (upper case, trailing slash, query, fragment, empty or bad port, IPv6, tenancy),
+`GITHUB_API_URL` shapes (fragment, `?`, `%20`, `%2F`, upper-case scheme, raw space, `..`,
+IPv6, opaque, control characters), tokens with newlines, UTF-8 or tabs, DSN shapes (empty
+owner or repo, `?`/`#`/`%` in names, leading slash, `.`, Unicode and spaces), tree modes
+(irregular and pipe bits, `+`, `_`, out of range), blob contents (upper-case encoding, spaces,
+CRLF, missing padding, trailing JSON, BOM, `Repair` errors, null content), raw HTTP responses
+(bad Content-Length, status 999, HTTP/1.0, bad gzip, truncated chunks, 1xx), API errors
+(1 MiB bodies, `errors` as an object, `block: null`, 308/303/10-hop redirects, redacted
+`access_token`/`client_secret`), rate-limit header shapes, bodies that stall after the JSON
+value (on every request, including `GetBranch`), and connection reuse (Go's transport retries
+an idempotent request once when a reused connection is closed before the response).
+
+Re-run (outside the repository; Go module as in `drivers-bq-rs/tests/probes/README.md`):
+
+```sh
+P=/tmp/ghprobe; mkdir -p $P/go/{fakegh,jsoncheck,b64check,typegen}
+sed 's#^module github.com/k1LoW/tbls#module ghprobe#' /home/user/tbls/go.mod > $P/go/go.mod
+printf '\nrequire github.com/k1LoW/tbls v0.0.0\n\nreplace github.com/k1LoW/tbls => /home/user/tbls\n' >> $P/go/go.mod
+cp /home/user/tbls/go.sum $P/go/
+for n in fakegh jsoncheck b64check typegen; do cp tests/probes/$n.go.txt $P/go/$n/main.go; done
+(cd $P/go && for n in fakegh jsoncheck b64check; do GOFLAGS=-mod=mod go build -o ../$n ./$n; done)
+(cd $P/go && GOFLAGS=-mod=mod go run ./typegen) > tests/fixtures/gotypes.json && python3 tests/probes/gen_types.py
+python3 tests/probes/gen_cases.py > $P/cases.json
+python3 tests/probes/e2e.py $P/fakegh $P/cases.json $P/results.json -j 6
+python3 tests/probes/gen_cases_adversarial.py > $P/adv.json   # tests/fixtures/e2e_results_adversarial.json
+python3 tests/probes/e2e.py $P/fakegh $P/adv.json $P/adv_results.json -j 6
+python3 tests/probes/gen_corpus.py 1 1500 > tests/fixtures/json_corpus.jsonl
+$P/jsoncheck < tests/fixtures/json_corpus.jsonl > tests/fixtures/json_corpus_go.jsonl
+GH_JSON_CORPUS=<corpus>:<go output> cargo test --test json_corpus   # other seeds
+```
+
+## Needs live-account verification (real api.github.com / GitHub Enterprise)
+
+Only error paths were exercised live (a dummy token; no user token was sent). With a real
+token, against `api.github.com`:
+
+- A successful read of a public and a private repository's `schema.json` (default branch,
+  nested path), compared with Go (`out -t json`, `doc`).
+- A renamed repository (301 to `/repositories/<id>`) and a repository with a non-default
+  default branch name needing escaping.
+- A large file (> 1 MB blobs use the same API; base64 with line breaks) and a truncated tree
+  (`truncated: true` for very large repositories: ghfs does not page, nor does the port).
+- Real rate-limit responses (primary 403/429 with `X-RateLimit-*`, secondary with
+  `Retry-After`) and an expired or under-scoped token (`401`/`403`/`404`).
+- GitHub Enterprise Server (`GH_HOST`, `GH_ENTERPRISE_TOKEN`) and a `*.ghe.com` tenancy host.
+- HTTP/2 is not involved (the transport disables it); real servers' TLS (ECDSA/RSA chains,
+  session tickets) goes through gohttp's verifier with the system roots.

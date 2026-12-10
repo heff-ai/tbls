@@ -1,0 +1,99 @@
+// typegen prints the Go type graph of the go-github v90 response types ghfs decodes
+// (**Repository, **Branch, **Tree, **Blob, *ErrorResponse) as JSON (tests/fixtures/gotypes.json).
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"reflect"
+	"strings"
+
+	"github.com/google/go-github/v90/github"
+)
+
+type Field struct {
+	JSON      string `json:"json"`
+	GoName    string `json:"go"`
+	Type      string `json:"type"`
+	Quoted    bool   `json:"quoted,omitempty"`
+	Omitempty bool   `json:"omitempty,omitempty"`
+}
+
+type Type struct {
+	Kind        string  `json:"kind"`
+	Name        string  `json:"name"`
+	String      string  `json:"string"`
+	Elem        string  `json:"elem,omitempty"`
+	Key         string  `json:"key,omitempty"`
+	Fields      []Field `json:"fields,omitempty"`
+	Unmarshaler bool    `json:"unmarshaler,omitempty"`
+}
+
+var types = map[string]*Type{}
+var um = reflect.TypeOf((*json.Unmarshaler)(nil)).Elem()
+
+func id(t reflect.Type) string { return t.String() }
+
+func visit(t reflect.Type) string {
+	k := id(t)
+	if _, ok := types[k]; ok {
+		return k
+	}
+	ty := &Type{Kind: t.Kind().String(), Name: t.Name(), String: t.String()}
+	ty.Unmarshaler = reflect.PointerTo(t).Implements(um) || (t.Kind() == reflect.Pointer && t.Implements(um))
+	types[k] = ty
+	switch t.Kind() {
+	case reflect.Pointer, reflect.Slice, reflect.Array:
+		ty.Elem = visit(t.Elem())
+	case reflect.Map:
+		ty.Key = visit(t.Key())
+		ty.Elem = visit(t.Elem())
+	case reflect.Struct:
+		for i := 0; i < t.NumField(); i++ {
+			f := t.Field(i)
+			if !f.IsExported() {
+				continue
+			}
+			tag := f.Tag.Get("json")
+			if tag == "-" {
+				continue
+			}
+			name := f.Name
+			parts := strings.Split(tag, ",")
+			if parts[0] != "" {
+				name = parts[0]
+			}
+			fd := Field{JSON: name, GoName: f.Name, Type: visit(f.Type)}
+			for _, p := range parts[1:] {
+				if p == "string" {
+					fd.Quoted = true
+				}
+				if p == "omitempty" {
+					fd.Omitempty = true
+				}
+			}
+			if f.Anonymous {
+				fd.GoName = "EMBEDDED:" + f.Name
+			}
+			ty.Fields = append(ty.Fields, fd)
+		}
+	}
+	return k
+}
+
+func main() {
+	var repo *github.Repository
+	var br *github.Branch
+	var tr *github.Tree
+	var bl *github.Blob
+	roots := map[string]string{
+		"Repository": visit(reflect.TypeOf(&repo)),
+		"Branch":     visit(reflect.TypeOf(&br)),
+		"Tree":       visit(reflect.TypeOf(&tr)),
+		"Blob":       visit(reflect.TypeOf(&bl)),
+		"ErrorResponse": visit(reflect.TypeOf(&github.ErrorResponse{})),
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", " ")
+	enc.Encode(map[string]any{"roots": roots, "types": types})
+}

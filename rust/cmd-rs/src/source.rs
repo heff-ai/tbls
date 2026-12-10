@@ -30,6 +30,9 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
             &c.dsn.headers,
         )?);
     }
+    if c.dsn.tls.is_none() && url.starts_with("github://") {
+        return Ok(datasource_github_rs::analyze_github_content(url)?);
+    }
     let dsn = datasource_rs::Dsn {
         url: url.clone(),
         headers: c.dsn.headers.clone(),
@@ -41,11 +44,19 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
         }),
     };
     let mut s = Schema::default();
-    let analysis = datasource_rs::analyze(&dsn)?;
+    // registerMySQLTLS: dsn.tls files are loaded and the config registered with the driver.
+    let register = |t: &datasource_rs::Tls, identity: bool| {
+        drivers_mysql_rs::register_dsn_tls(&t.ca, &t.cert, &t.key, identity).map_err(|e| match e {
+            schema_rs::Error::Go(m) => datasource_rs::Error::Go(m),
+            schema_rs::Error::Unsupported(r) => datasource_rs::Error::Unsupported(r),
+        })
+    };
+    let analysis = datasource_rs::analyze_with_mysql_tls(&dsn, &register)?;
     if let Some(t) = drivers_databricks_rs::Target::from_analysis(&analysis) {
-        // ADR-019: databricks-sql-go's usage telemetry upload is not reproduced.
+        // ADR-019: databricks-sql-go's usage telemetry is not reproduced: no upload, and no
+        // feature-flag GET (its only use is deciding the upload).
         let opts = drivers_databricks_rs::Options {
-            telemetry: drivers_databricks_rs::TelemetryPolicy::Skip,
+            telemetry: drivers_databricks_rs::TelemetryPolicy::Off,
         };
         let env = std::sync::Arc::new(drivers_databricks_rs::SystemEnv);
         return Ok(drivers_databricks_rs::analyze_databricks_with(
@@ -81,9 +92,13 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
                     drivers_clickhouse_rs::ClickHouse::open_target(&t)?.analyze(&mut s)?
                 }
                 DriverKind::Snowflake => {
-                    // ADR-019: gosnowflake's client telemetry upload is not reproduced.
+                    // ADR-019: gosnowflake's client telemetry upload is not reproduced, nor
+                    // its platform detection (cloud metadata probes and a signed STS call
+                    // whose only use is the login request's PLATFORM list): the login
+                    // says `["disabled"]`, as Go with SNOWFLAKE_DISABLE_PLATFORM_DETECTION.
                     let opts = drivers_snowflake_rs::Options {
                         skip_telemetry: true,
+                        platforms: Some(vec!["disabled".to_string()]),
                         ..Default::default()
                     };
                     drivers_snowflake_rs::Snowflake::open(&t.driver_dsn, opts)?.analyze(&mut s)?

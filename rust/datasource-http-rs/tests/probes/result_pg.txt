@@ -1,0 +1,80 @@
+identical require                      exit=0 go=0.2s rs=0.3s  {
+identical prefer                       exit=0 go=0.3s rs=0.3s  {
+identical default-mode                 exit=0 go=0.2s rs=0.2s  {
+identical require-ls                   exit=0 go=0.2s rs=0.3s  public.users             	
+identical verify-ca-system             exit=1 go=0.1s rs=0.1s  x509: certificate signed by unknown authority
+identical verify-full-system           exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical verify-full-root             exit=0 go=0.2s rs=0.3s  {
+identical verify-full-root-ip          exit=0 go=0.2s rs=0.2s  {
+identical verify-full-mismatch         exit=1 go=0.1s rs=0.0s  tls: failed to verify certificate: x509: certificate is valid for 127.0.0.1, not 192.0.2.2
+identical verify-ca-mismatch-ok        exit=0 go=0.2s rs=0.2s  {
+identical verify-full-expired          exit=1 go=0.1s rs=0.0s  tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time NOW is after 2026-12-09T19:54:56Z
+identical verify-ca-expired            exit=1 go=0.1s rs=0.0s  x509: certificate has expired or is not yet valid: current time NOW is after 2026-12-09T19:54:56Z
+identical verify-ca-other              exit=1 go=0.1s rs=0.0s  x509: certificate signed by unknown authority
+identical verify-full-other            exit=1 go=0.1s rs=0.0s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical verify-full-inter            exit=0 go=0.1s rs=0.1s  {
+identical verify-ca-inter              exit=0 go=0.1s rs=0.1s  {
+identical verify-full-rsa              exit=0 go=0.1s rs=0.1s  {
+identical rootcert-missing             exit=1 go=0.1s rs=0.0s  open /nonexistent.crt: no such file or directory
+identical rootcert-dir                 exit=1 go=0.1s rs=0.0s  read /tmp/claude-0/s/471792556918/scratchpad/httptls/pki: is a directory
+identical rootcert-notpem              exit=1 go=0.1s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical rootcert-system              exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical rootcert-system-ours         exit=0 go=0.2s rs=0.3s  {
+identical rootcert-system-require      exit=1 go=0.1s rs=0.0s  pq: weak sslmode "require" may not be used with sslrootcert=system (use "verify-full")
+identical require-root-ok              exit=0 go=0.2s rs=0.2s  {
+identical require-root-other           exit=1 go=0.1s rs=0.0s  x509: certificate signed by unknown authority
+identical require-root-missing         exit=0 go=0.2s rs=0.2s  {
+identical prefer-root-other            exit=0 go=0.2s rs=0.2s  {
+identical home-root-require            exit=1 go=0.1s rs=0.0s  x509: certificate signed by unknown authority
+identical home-root-prefer             exit=0 go=0.2s rs=0.2s  {
+identical home-root-default            exit=0 go=0.2s rs=0.2s  {
+identical home-root-disable            exit=0 go=0.2s rs=0.2s  {
+identical home-client                  exit=0 go=0.2s rs=0.2s  {
+identical sslsni-off                   exit=0 go=0.2s rs=0.2s  {
+identical tls13-min                    exit=0 go=0.2s rs=0.3s  {
+identical tls12-max                    exit=0 go=0.2s rs=0.2s  {
+identical tls10-min                    exit=0 go=0.2s rs=0.3s  {
+identical tls-bad-version              exit=1 go=0.1s rs=0.0s  pq: wrong value for "ssl_min_protocol_version": "TLSv9" is not supported; supported values are TLSv1.0, TLSv1.1, TLSv1.2, or TLSv1.3
+identical client-cert                  exit=0 go=0.2s rs=0.2s  {
+identical client-cert-rsa              exit=0 go=0.1s rs=0.2s  {
+identical client-cert-inter-bundle     exit=0 go=0.2s rs=0.2s  {
+identical client-cert-inter-noroot     exit=0 go=0.2s rs=0.2s  {
+identical client-cert-other            exit=1 go=0.1s rs=0.1s  remote error: tls: unknown certificate authority
+identical client-cert-wrongcn          exit=1 go=0.1s rs=0.1s  pq: certificate authentication failed for user "certuser" (28000)
+identical client-cert-none             exit=1 go=0.1s rs=0.0s  pq: connection requires a valid client certificate (28000)
+identical client-cert-postgres-user    exit=0 go=0.2s rs=0.2s  {
+identical client-key-perm              exit=1 go=0.1s rs=0.0s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less
+identical client-key-missing           exit=1 go=0.1s rs=0.0s  stat /nonexistent.key: no such file or directory
+identical client-key-mismatch          exit=1 go=0.1s rs=0.0s  tls: private key does not match public key
+identical client-cert-missing          exit=0 go=0.2s rs=0.3s  {
+identical client-cert-notpem           exit=1 go=0.1s rs=0.0s  tls: failed to find any PEM data in certificate input
+identical client-cert-disable          exit=0 go=0.2s rs=0.2s  {
+identical nossl-require                exit=1 go=0.1s rs=0.0s  pq: SSL is not enabled on the server
+identical nossl-prefer                 exit=0 go=0.2s rs=0.2s  {
+identical nossl-dsn-tls                exit=1 go=0.1s rs=0.0s  pq: SSL is not enabled on the server
+identical dsn-ca                       exit=0 go=0.2s rs=0.3s  {
+identical dsn-ca-mismatch-host         exit=0 go=0.2s rs=0.2s  {
+identical dsn-ca-identity              exit=0 go=0.2s rs=0.3s  {
+identical dsn-ca-identity-mismatch     exit=1 go=0.1s rs=0.0s  tls: failed to verify certificate: x509: certificate is valid for 127.0.0.1, not 192.0.2.2
+identical dsn-identity-system          exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical dsn-ca-other                 exit=1 go=0.1s rs=0.0s  x509: certificate signed by unknown authority
+identical dsn-cert-key                 exit=0 go=0.2s rs=0.2s  {
+identical dsn-all                      exit=0 go=0.2s rs=0.2s  {
+identical dsn-ca-require               exit=0 go=0.2s rs=0.3s  {
+identical dsn-ca-verify-full           exit=0 go=0.2s rs=0.2s  {
+identical dsn-conflict-disable         exit=1 go=0.1s rs=0.0s  dsn.tls conflicts with sslmode=disable
+identical dsn-conflict-prefer          exit=1 go=0.1s rs=0.0s  dsn.tls conflicts with sslmode=prefer
+identical dsn-identity-require         exit=1 go=0.1s rs=0.0s  dsn.tls.verify: identity conflicts with sslmode=require
+identical dsn-cert-only                exit=1 go=0.1s rs=0.0s  dsn.tls.cert and dsn.tls.key must be set together
+identical dsn-verify-bad               exit=1 go=0.1s rs=0.0s  invalid dsn.tls.verify value: full
+identical dsn-space                    exit=1 go=0.1s rs=0.0s  certificate paths containing spaces are not supported for postgres DSNs: /a b/ca.crt
+identical dsn-ca-missing               exit=1 go=0.1s rs=0.0s  open /nonexistent.crt: no such file or directory
+identical dsn-key-perm                 exit=1 go=0.1s rs=0.0s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less
+identical dsn-pq-scheme                exit=0 go=0.2s rs=0.2s  {
+identical dsn-postgresql-scheme        exit=0 go=0.2s rs=0.2s  {
+identical dsn-redshift-scheme          exit=0 go=0.1s rs=0.2s  {
+identical dsn-clickhouse               exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+identical dsn-sqlite                   exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+identical dsn-mongo                    exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+identical dsn-headers-ignored          exit=0 go=0.2s rs=0.3s  {
+{"identical": 79, "declined": 0, "mismatch": 0}

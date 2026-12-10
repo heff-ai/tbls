@@ -86,11 +86,6 @@ analyze	"https://raw.githubusercontent.com/k1LoW/octocovs/main/badges/k1LoW/tbls
 analyze	"https://raw.githubusercontent.com/k1LoW/tbls/main/use"	null
 analyze	"https://x/y.json"	null
 analyze	"json:///dev/null"	null
-analyze	"json:///home/user/tbls/rust/datasource-rs/tests/fixtures/fs/json/array.json"	null
-analyze	"json:///home/user/tbls/rust/datasource-rs/tests/fixtures/fs/json/text.json"	null
-analyze	"json://json/array.json"	null
-analyze	"json://json/text.json"	null
-analyze	"json://testdata/testdb.sqlite3"	null
 analyze	"libpq://u@h"	null
 analyze	"maria://[1::2::3]/db"	null
 analyze	"maria://[]/db"	null
@@ -442,7 +437,6 @@ dburl	"sq://u:p@[g::1]/db"	null
 dburl	"sq://u:p@h:1/db?k=%FF"	null
 dburl	"sqlite3:nope/x.ducKdb"	null
 dburl	"sqlite3:nope/x.ſqlite"	null
-ext-run	"garbagedb://x"	null
 url	"azuresql://[1::2::3]/db"	null
 url	"azuresql://[]/db"	null
 url	"azuresql://[g::1]/db"	null

@@ -3,7 +3,7 @@
 //! server sees the same session and answers the same way:
 //!
 //! - handshake v10, the same client capability flags, collation id 45
-//!   (`utf8mb4_general_ci`), no TLS;
+//!   (`utf8mb4_general_ci`), TLS after the SSL request packet (`crate::tls`);
 //! - authentication: `mysql_native_password`, `caching_sha2_password` (fast path, and the
 //!   full path over plain TCP by requesting the server's RSA public key and sending the
 //!   password RSA-OAEP encrypted, exactly as go-sql-driver does), `sha256_password` (same
@@ -20,10 +20,13 @@
 use std::io::{Read, Write};
 use std::net::TcpStream;
 
+use gohttp::tls;
+
 use schema_rs::{Error, Result};
 
 use crate::auth;
 use crate::dsn::{Config, split_host_port};
+use crate::tls::{TlsSetup, from_http, verify_server_certificate};
 
 const MAX_PACKET_SIZE: usize = (1 << 24) - 1;
 const DEFAULT_COLLATION_ID: u8 = 45; // utf8mb4_general_ci
@@ -39,6 +42,7 @@ const CLIENT_LONG_FLAG: u32 = 1 << 2;
 const CLIENT_CONNECT_WITH_DB: u32 = 1 << 3;
 const CLIENT_LOCAL_FILES: u32 = 1 << 7;
 const CLIENT_PROTOCOL_41: u32 = 1 << 9;
+const CLIENT_SSL: u32 = 1 << 11;
 const CLIENT_TRANSACTIONS: u32 = 1 << 13;
 const CLIENT_SECURE_CONN: u32 = 1 << 15;
 const CLIENT_MULTI_RESULTS: u32 = 1 << 17;
@@ -249,9 +253,46 @@ fn handle_error_packet(data: &[u8]) -> Error {
     mysql_error(errno, state, msg)
 }
 
+/// The connection's stream: TCP, or TLS over it.
+enum Stream {
+    Tcp(TcpStream),
+    Tls(Box<tls::Conn<tls::TcpConn>>),
+    /// Only while the TCP stream moves under TLS.
+    Closed,
+}
+
+impl Read for Stream {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        match self {
+            Stream::Tcp(s) => s.read(buf),
+            Stream::Tls(s) => s.read(buf),
+            Stream::Closed => Err(std::io::Error::other("closed")),
+        }
+    }
+}
+
+impl Write for Stream {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        match self {
+            Stream::Tcp(s) => s.write(buf),
+            Stream::Tls(s) => s.write(buf),
+            Stream::Closed => Err(std::io::Error::other("closed")),
+        }
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        match self {
+            Stream::Tcp(s) => s.flush(),
+            Stream::Tls(s) => s.flush(),
+            Stream::Closed => Err(std::io::Error::other("closed")),
+        }
+    }
+}
+
 /// An open connection (go-sql-driver `mysqlConn`).
 pub struct Conn {
-    stream: TcpStream,
+    stream: Stream,
+    /// `mc.cfg.TLS` (cleared when `tls=preferred` falls back to plain text).
+    tls: Option<TlsSetup>,
     sequence: u8,
     capabilities: u32,
     parse_time: bool,
@@ -281,6 +322,7 @@ impl Conn {
     /// `connector.Connect`: dial (`net.Dialer{}.DialContext(ctx, "tcp", addr)`, through
     /// gonet: Go's resolver and `net.OpError` texts), handshake, authenticate.
     pub fn connect(cfg: &Config) -> Result<Conn> {
+        let tls = cfg.tls.setup(&cfg.addr)?;
         let stream = gonet::dial_tcp(&cfg.addr, None).map_err(|e| match e {
             gonet::Error::Go(t) => Error::Go(t),
             gonet::Error::Unsupported(t) => Error::Unsupported(t),
@@ -289,7 +331,8 @@ impl Conn {
             .ok_or_else(|| Error::Unsupported(format!("address {:?}", cfg.addr)))?;
         let _ = stream.set_nodelay(true);
         let mut mc = Conn {
-            stream,
+            stream: Stream::Tcp(stream),
+            tls,
             sequence: 0,
             capabilities: 0,
             parse_time: cfg.parse_time,
@@ -306,6 +349,15 @@ impl Conn {
 
     fn handshake(&mut self, cfg: &Config, server_host: &str) -> Result<()> {
         let (auth_data, server_caps, mut plugin) = self.read_handshake_packet()?;
+        if server_caps & CLIENT_SSL == 0 && self.tls.is_some() {
+            if self.tls.as_ref().is_some_and(|t| t.fallback) {
+                self.tls = None;
+            } else {
+                return Err(Error::Go(
+                    "TLS requested but server does not support TLS".into(),
+                ));
+            }
+        }
         if plugin.is_empty() {
             plugin = DEFAULT_AUTH_PLUGIN.to_string();
         }
@@ -322,6 +374,9 @@ impl Conn {
             | CLIENT_MULTI_RESULTS
             | CLIENT_CONNECT_ATTRS
             | CLIENT_DEPRECATE_EOF;
+        if self.tls.is_some() {
+            client |= CLIENT_SSL;
+        }
         if !cfg.db_name.is_empty() {
             client |= CLIENT_CONNECT_WITH_DB;
         }
@@ -376,7 +431,13 @@ impl Conn {
                 if self.passwd.is_empty() {
                     return Ok(vec![0]);
                 }
-                // No TLS and no configured server key: request the public key.
+                if self.tls.is_some() {
+                    // cleartext over TLS
+                    let mut p = self.passwd.as_bytes().to_vec();
+                    p.push(0);
+                    return Ok(p);
+                }
+                // No configured server key: request the public key.
                 Ok(vec![1])
             }
             "mysql_native_password" => {
@@ -389,7 +450,8 @@ impl Conn {
         }
     }
 
-    /// `writeHandshakeResponsePacket` (no TLS).
+    /// `writeHandshakeResponsePacket`: with TLS, the first 32 bytes go first as the SSL
+    /// request packet, then the handshake, then the whole packet over TLS.
     fn write_handshake_response(
         &mut self,
         cfg: &Config,
@@ -403,6 +465,10 @@ impl Conn {
         data.push(DEFAULT_COLLATION_ID);
         // filler (23 bytes; for MariaDB 19 bytes + extended capabilities, none requested)
         data.extend_from_slice(&[0u8; 23]);
+        if self.tls.is_some() {
+            self.write_packet(&data)?;
+            self.start_tls()?;
+        }
         data.extend_from_slice(cfg.user.as_bytes());
         data.push(0);
         append_lenenc_int(&mut data, auth_resp.len() as u64);
@@ -432,6 +498,22 @@ impl Conn {
             data.extend_from_slice(&attrs);
         }
         self.write_packet(&data)
+    }
+
+    /// `tls.Client(mc.netConn, mc.cfg.TLS).Handshake()` (and `VerifyConnection`).
+    fn start_tls(&mut self) -> Result<()> {
+        let Some(setup) = self.tls.clone() else {
+            return Ok(());
+        };
+        let Stream::Tcp(tcp) = std::mem::replace(&mut self.stream, Stream::Closed) else {
+            return Err(Error::Unsupported("TLS over a non-TCP stream".into()));
+        };
+        let conn = tls::client(tls::TcpConn::new(tcp), &setup.cfg).map_err(from_http)?;
+        if let Some(pool) = &setup.verify_ca {
+            verify_server_certificate(pool, &conn.peer_certificates())?;
+        }
+        self.stream = Stream::Tls(Box::new(conn));
+        Ok(())
     }
 
     /// `readAuthResult`: (auth data, new plugin).
@@ -513,6 +595,13 @@ impl Conn {
         match auth_data.as_slice() {
             [] => Ok(()),
             [CACHING_SHA2_FAST_AUTH_SUCCESS] => self.read_result_ok(),
+            [CACHING_SHA2_PERFORM_FULL_AUTHENTICATION] if self.tls.is_some() => {
+                // cleartext over TLS
+                let mut p = self.passwd.as_bytes().to_vec();
+                p.push(0);
+                self.write_packet(&p)?;
+                self.read_result_ok()
+            }
             [CACHING_SHA2_PERFORM_FULL_AUTHENTICATION] => {
                 // Plain TCP without a configured server key: request the public key.
                 self.write_packet(&[CACHING_SHA2_REQUEST_PUBLIC_KEY])?;

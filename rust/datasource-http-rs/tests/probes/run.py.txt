@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Differential runner: Go ./tbls vs the Rust front door on http(s):// datasources.
+
+Usage: run.py cases.py [filter]
+Each case: name, dsn (dict for the config's dsn), optional args, env, timeout.
+The front door's fallbacks are counted with RUST_ANYTHING_FALLBACK_LOG.
+"""
+import json, os, re, subprocess, sys, tempfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GO = "/home/user/tbls/tbls"
+RS = "/home/user/tbls/rust/app/target/debug/tbls"
+
+
+def yaml_scalar(v):
+    return json.dumps(v)  # JSON strings are YAML strings
+
+
+def config_text(dsn):
+    out = ["dsn:"]
+    for k, v in dsn.items():
+        if isinstance(v, dict):
+            out.append(f"  {k}:")
+            for kk, vv in v.items():
+                out.append(f"    {yaml_scalar(kk)}: {yaml_scalar(vv)}")
+        else:
+            out.append(f"  {k}: {yaml_scalar(v)}")
+    return "\n".join(out) + "\n"
+
+
+def run(binary, case, workdir, fallback_log=None):
+    env = {"PATH": "/usr/bin:/bin", "HOME": "/root", "SSL_CERT_FILE": os.path.join(HERE, "certs/ca.pem")}
+    for k, v in case.get("env", {}).items():
+        if v is None:
+            env.pop(k, None)
+        else:
+            env[k] = v
+    if fallback_log:
+        env["RUST_ANYTHING_FALLBACK_LOG"] = fallback_log
+    args = case.get("args", ["out", "-t", "json"])
+    cmd = [binary] + args + ["-c", os.path.join(workdir, "cfg.yml")]
+    if case.get("pre"):
+        subprocess.run(case["pre"], shell=True, capture_output=True)
+    t = time.time()
+    p = subprocess.run(cmd, cwd=workdir, env=env, capture_output=True, timeout=case.get("timeout", 60))
+    def norm(b):
+        b = re.sub(rb"(read|write) tcp 127\.0\.0\.1:\d+->", rb"\1 tcp 127.0.0.1:PORT->", b)
+        b = re.sub(rb"\[mysql\] \d{4}/\d\d/\d\d \d\d:\d\d:\d\d ", rb"[mysql] DATE TIME ", b)
+        return re.sub(rb"current time \S+ is after", rb"current time NOW is after", b)
+    return p.returncode, norm(p.stdout), norm(p.stderr), time.time() - t
+
+
+def main():
+    cases = {}
+    exec(open(sys.argv[1]).read(), cases)
+    cases = cases["CASES"]
+    flt = sys.argv[2] if len(sys.argv) > 2 else ""
+    stats = {"identical": 0, "declined": 0, "mismatch": 0}
+    results = []
+    for case in cases:
+        if flt and flt not in case["name"]:
+            continue
+        with tempfile.TemporaryDirectory(dir=HERE) as wd:
+            with open(os.path.join(wd, "cfg.yml"), "w") as f:
+                f.write(case.get("config") or config_text(case["dsn"]))
+            go = run(GO, case, wd)
+            fl = os.path.join(wd, "fallback.log")
+            rs = run(RS, case, wd, fl)
+            declined = os.path.exists(fl) and os.path.getsize(fl) > 0
+        same = go[:3] == rs[:3]
+        # A declined case ran the Go original: any difference is Go's own nondeterminism.
+        kind = "declined" if declined else ("identical" if same else "mismatch")
+        stats[kind] += 1
+        first = (go[1] or go[2]).decode(errors="replace").splitlines()[:1]
+        print(f"{kind:9} {case['name']:28} exit={go[0]} go={go[3]:.1f}s rs={rs[3]:.1f}s  {first[0][:150] if first else ''}")
+        if not same:
+            print("   GO:", go[0], go[1][:400], go[2][:400])
+            print("   RS:", rs[0], rs[1][:400], rs[2][:400])
+        results.append({"name": case["name"], "kind": kind, "exit": go[0], "stdout": go[1].decode(errors="replace")[:300]})
+    print(json.dumps(stats))
+    with open(os.path.join(HERE, "last_results.json"), "w") as f:
+        json.dump(results, f, indent=1)
+
+
+main()

@@ -1,0 +1,113 @@
+F = "/tmp/claude-0/s/471792556918/scratchpad/vhttp/f"
+CASES = []
+
+
+def c(name, url, tls=None, env=None, args=None, config=None, timeout=90):
+    dsn = {"url": url}
+    if tls is not None:
+        dsn["tls"] = tls
+    case = {"name": name, "dsn": dsn, "env": env or {}, "timeout": timeout}
+    if args:
+        case["args"] = args
+    if config:
+        case["config"] = config
+    CASES.append(case)
+
+
+MY = "my://root:mypass@localhost:33308/testdb"
+MYOFF = "my://root:mypass@127.0.0.1:1/testdb"
+PG = "postgres://postgres:pgpass@localhost:55413/testdb"
+PGOFF = "postgres://postgres:pgpass@127.0.0.1:1/testdb"
+MS = "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb"
+MSOFF = "ms://SA:MSSQLServer-Passw0rd@127.0.0.1:1/testdb"
+# generic dsn.tls validation
+c("g-verify-bad-mysql", MYOFF, {"verify": "IDENTITY"})
+c("g-verify-bad-pg", PGOFF, {"verify": "full", "ca": F + "/ca.pem"})
+c("g-cert-no-key", MYOFF, {"cert": F + "/client.crt"})
+c("g-key-no-cert", PGOFF, {"key": F + "/client.key"})
+c("g-all-empty-strings", MYOFF, {"ca": "", "cert": "", "key": "", "verify": ""})
+c("g-empty-url", "", {"ca": F + "/ca.pem"})
+c("g-github", "github://k1LoW/tbls/sample.json", {"ca": F + "/ca.pem"})
+c("g-json", "json://x.json", {"ca": F + "/ca.pem"})
+c("g-snowflake", "snowflake://u:p@acct/db/sch", {"ca": F + "/ca.pem"})
+c("g-bq", "bq://p/d", {"ca": F + "/ca.pem"})
+c("g-dynamo", "dynamodb://us-west-2", {"ca": F + "/ca.pem"})
+c("g-databricks", "databricks://token:x@host:443/path", {"ca": F + "/ca.pem"})
+c("g-garbage-scheme", "garbagedb://x", {"ca": F + "/ca.pem"})
+c("g-oracle", "oracle://u:p@h/db", {"ca": F + "/ca.pem"})
+c("g-sq", "sq:///tmp/x.db", {"ca": F + "/ca.pem"})
+c("g-ch", "ch://localhost:9000/testdb", {"verify": "identity"})
+# mysql registerMySQLTLS errors (before connecting)
+c("my-tls-TRUE", MYOFF + "?tls=TRUE", {"ca": F + "/ca.pem"})
+c("my-tls-1", MYOFF + "?tls=1", {"ca": F + "/ca.pem"})
+c("my-tls-dup", MYOFF + "?tls=true&tls=preferred", {"ca": F + "/ca.pem"})
+c("my-tls-dup2", MYOFF + "?tls=preferred&tls=true", {"ca": F + "/ca.pem"})
+c("my-ca-missing", MYOFF, {"ca": "/nonexistent/ca.pem"})
+c("my-ca-dir", MYOFF, {"ca": F})
+c("my-ca-garbage", MYOFF, {"ca": F + "/garbage.pem"})
+c("my-ca-key", MYOFF, {"ca": F + "/ca-key.pem"})
+c("my-cert-missing", MYOFF, {"cert": "/nonexistent.crt", "key": F + "/client.key"})
+c("my-key-missing", MYOFF, {"cert": F + "/client.crt", "key": "/nonexistent.key"})
+c("my-cert-garbage", MYOFF, {"cert": F + "/garbage.pem", "key": F + "/client.key"})
+c("my-key-garbage", MYOFF, {"cert": F + "/client.crt", "key": F + "/garbage.pem"})
+c("my-key-is-cert", MYOFF, {"cert": F + "/client.crt", "key": F + "/client.crt"})
+c("my-cert-is-key", MYOFF, {"cert": F + "/client.key", "key": F + "/client.key"})
+c("my-key-mismatch", MYOFF, {"cert": F + "/client.crt", "key": F + "/ca-key.pem"})
+c("my-combined", MYOFF, {"cert": F + "/combined.pem", "key": F + "/combined.pem"})
+c("my-offline-refused", MYOFF, {"ca": F + "/ca.pem"})
+c("my-maria-scheme", "mariadb://root:mypass@127.0.0.1:1/testdb", {"ca": F + "/ca.pem"})
+c("my-ca-and-show-ai", MYOFF + "?show_auto_increment&tls=skip-verify", {"ca": F + "/ca-key.pem"})
+# shared mysql 8 (auto-generated server cert): connect only
+c("my8-ca-ours", MY, {"ca": F + "/ca.pem"})
+c("my8-identity-ours", MY, {"ca": F + "/ca.pem", "verify": "identity"})
+c("my8-identity-system", MY, {"verify": "identity"})
+c("my8-skip-key-only", MY, {"cert": F + "/client.crt", "key": F + "/client.key"})
+c("my8-tls-true-ca", MY + "?tls=true", {"ca": F + "/ca.pem"})
+c("my8-tls-skip-ca", MY + "?tls=skip-verify", {"ca": F + "/ca.pem"})
+c("my8-native-true", MY + "?tls=true")
+c("my8-native-skip-ls", MY + "?tls=skip-verify", args=["ls"])
+c("my8-native-preferred", MY + "?tls=preferred")
+c("my56-dsn-ca", "my://root:mypass@localhost:33306/testdb", {"ca": F + "/ca.pem"})
+c("my56-dsn-none", "my://root:mypass@localhost:33306/testdb", {"cert": F + "/client.crt", "key": F + "/client.key"})
+c("maria-shared-dsn", "maria://root:mypass@localhost:33309/testdb", {"verify": "identity"})
+# postgres applyPostgresTLS errors / shared no-SSL server
+c("pg-space-ca", PGOFF, {"ca": F + "/sp ace/ca.pem"})
+c("pg-space-key", PGOFF, {"cert": F + "/client.crt", "key": "/a b"})
+c("pg-allow", PGOFF + "?sslmode=allow", {"ca": F + "/ca.pem"})
+c("pg-mode-upper", PGOFF + "?sslmode=VERIFY-FULL", {"verify": "identity"})
+c("pg-mode-bogus", PGOFF + "?sslmode=bogus", {"ca": F + "/ca.pem"})
+c("pg-identity-verifyca", PGOFF + "?sslmode=verify-ca", {"verify": "identity"})
+c("pg-cert-only-refused", PGOFF, {"cert": F + "/client.crt", "key": F + "/client.key"})
+c("pg-key-perm", PGOFF, {"cert": F + "/client.crt", "key": F + "/client-open.key"})
+c("pg-shared-ca", PG, {"ca": F + "/ca.pem"})
+c("pg-shared-identity", PG, {"verify": "identity"})
+c("pg-shared-cert", PG, {"cert": F + "/client.crt", "key": F + "/client.key"})
+c("pg-shared-key-perm", PG, {"cert": F + "/client.crt", "key": F + "/client-open.key"})
+c("pg-shared-ca-missing", PG, {"ca": "/nonexistent.pem"})
+c("pg-shared-require-ca", PG + "?sslmode=require", {"ca": F + "/garbage.pem"})
+c("pg-shared-dup-sslmode", PG + "?sslmode=prefer&sslmode=require", {"ca": F + "/ca.pem"})
+c("pg18-ca", "postgres://postgres:pgpass@localhost:55418/testdb", {"ca": F + "/ca.pem"})
+c("pg95-identity", "postgres://postgres:pgpass@localhost:55432/testdb", {"verify": "identity"})
+c("pg-postgresql-scheme-off", "postgresql://postgres:pgpass@127.0.0.1:1/testdb", {"ca": F + "/ca.pem"})
+c("pg-redshift-scheme-off", "redshift://postgres:pgpass@127.0.0.1:1/testdb", {"ca": F + "/ca.pem"})
+# sqlserver applySQLServerTLS errors / shared server (self-signed)
+c("ms-cert", MSOFF, {"cert": F + "/client.crt", "key": F + "/client.key"})
+c("ms-dupkeys", MSOFF + "?Encrypt=true&encrypt=true", {"ca": F + "/ca.pem"})
+c("ms-trust-TRUE", MSOFF + "?trustservercertificate=TRUE", {"ca": F + "/ca.pem"})
+c("ms-trust-yes", MSOFF + "?trustservercertificate=yes", {"ca": F + "/ca.pem"})
+c("ms-encrypt-No", MSOFF + "?encrypt=No", {"ca": F + "/ca.pem"})
+c("ms-encrypt-optional", MSOFF + "?encrypt=optional", {"ca": F + "/ca.pem"})
+c("ms-encrypt-weird", MSOFF + "?encrypt=weird", {"ca": F + "/ca.pem"})
+c("ms-offline", MSOFF, {"ca": F + "/ca.pem"})
+c("ms-offline-identity", MSOFF, {"verify": "identity"})
+c("ms-shared-ca", MS, {"ca": F + "/ca.pem"})
+c("ms-shared-identity", MS, {"verify": "identity"})
+c("ms-shared-ca-missing", MS, {"ca": "/nonexistent.pem"})
+c("ms-shared-ca-garbage", MS, {"ca": F + "/garbage.pem"})
+c("ms-shared-ca-noext", MS, {"ca": F + "/client.key"})
+c("ms-shared-ca-is-key", MS, {"ca": F + "/ca-key.pem"})
+c("ms-sqlserver-scheme", "sqlserver://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", {"ca": F + "/ca.pem"})
+c("ms-mssql-scheme-off", "mssql://SA:x@127.0.0.1:1/testdb", {"verify": "identity"})
+c("ms-azuresql-cert", "azuresql://u:p@127.0.0.1:1/db", {"cert": F + "/client.crt", "key": F + "/client.key"})
+c("ms-azuresql-trust", "azuresql://u:p@127.0.0.1:1/db?trustservercertificate=1", {"ca": F + "/ca.pem"})
+c("ms-azuresql-ca", "azuresql://u:p@127.0.0.1:1/db", {"ca": F + "/ca.pem"})

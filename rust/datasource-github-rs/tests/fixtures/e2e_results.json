@@ -1,0 +1,1338 @@
+[
+ {
+  "name": "ok_root",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_nested",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_small",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_doc_cmd",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_ls",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_plain_http",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_api_no_slash",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_api_prefix",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_api_prefix_slash",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_enterprise_localhost",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_enterprise_ip",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_enterprise_ignores_api_url",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_gh_host_github",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_token_precedence_gh",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_token_github_only",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_token_empty_gh",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_ignores_enterprise_token",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_https_proxy_ignored",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_gzip",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_branch_escaped",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_repo_redirect_same_host",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 5,
+  "rust_requests": 5
+ },
+ {
+  "name": "ok_repo_redirect_cross_host",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 5,
+  "rust_requests": 5
+ },
+ {
+  "name": "ok_tree_redirect_307",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 5,
+  "rust_requests": 5
+ },
+ {
+  "name": "ok_blob_plain_encoding",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_blob_no_encoding",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_trailing_garbage",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_case_insensitive_keys",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_duplicate_tree_paths",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_rate_headers_fine",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_x_from_cache",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_repo_204_empty",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_repo_null",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "ok_owner_query_chars",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o%41b/r: 404 Not Found []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "ok_owner_with_space",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o%20b/r: 404 Not Found []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "fs_branch_404",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open schema.json: file does not exist\n",
+  "requests": 2,
+  "rust_requests": 2
+ },
+ {
+  "name": "fs_branch_301",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open schema.json: file does not exist\n",
+  "requests": 2,
+  "rust_requests": 2
+ },
+ {
+  "name": "fs_branch_bad_json",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open schema.json: file does not exist\n",
+  "requests": 2,
+  "rust_requests": 2
+ },
+ {
+  "name": "fs_branch_type_error",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open schema.json: file does not exist\n",
+  "requests": 2,
+  "rust_requests": 2
+ },
+ {
+  "name": "fs_branch_empty_body",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open schema.json: file does not exist\n",
+  "requests": 2,
+  "rust_requests": 2
+ },
+ {
+  "name": "fs_branch_close",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open schema.json: file does not exist\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_branch_null",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "fs_branch_dotdot",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open schema.json: file does not exist\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "fs_no_default_branch",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open schema.json: file does not exist\n",
+  "requests": 2,
+  "rust_requests": 2
+ },
+ {
+  "name": "fs_missing_file",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open nope.json: file does not exist\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_directory",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open docs: file does not exist\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_dot",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open .: file does not exist\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_trailing_slash",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open docs/: file does not exist\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_double_slash",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open docs//schema.json: file does not exist\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_empty_path",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open : file does not exist\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_tree_entry_not_blob",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "open sub: file does not exist\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_symlink_mode_blob",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "fs_bad_mode",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "strconv.ParseUint: parsing \"10x644\": invalid syntax\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_mode_range",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "strconv.ParseUint: parsing \"77777777777777777777777\": value out of range\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_mode_empty",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "strconv.ParseUint: parsing \"\": invalid syntax\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_mode_dirbit",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "open schema.json: file does not exist\n",
+  "requests": 3,
+  "rust_requests_before_fallback": 6
+ },
+ {
+  "name": "fs_tree_null_entries",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "fs_sha_traversal",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "path must not contain '..' due to auth vulnerability issue\n",
+  "requests": 2,
+  "rust_requests": 2
+ },
+ {
+  "name": "fs_sha_query",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r/git/trees/ab?c?recursive=1: 404 Not Found []\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_blob_sha_traversal",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "path must not contain '..' due to auth vulnerability issue\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "fs_blob_sha_colon",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r/git/blobs/x:y: 404 Not Found []\n",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "blob_unsupported_encoding",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "unsupported content encoding: utf-8\n",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "blob_null_content",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "malformed response: base64 encoding of null content\n",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "blob_bad_base64",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "illegal base64 data at input byte 4\n",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "blob_bad_padding",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "illegal base64 data at input byte 13\n",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "blob_empty_content",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "EOF\n",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "blob_invalid_schema_json",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "invalid character '}' looking for beginning of value\n",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "blob_schema_type_error",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "json: cannot unmarshal number into Go struct field Schema.name of type string\n",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "blob_null",
+  "verdict": "declined",
+  "go_code": 2,
+  "go_output": "panic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x1d5bbb8]\n\ngoroutine 1 [running]:\ngithub.com/k1LoW/ghfs.(*FS).read",
+  "requests": 4,
+  "rust_requests_before_fallback": 8
+ },
+ {
+  "name": "blob_type_error",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "json: cannot unmarshal string into Go struct field .size of type int\n",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "blob_404",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r/git/blobs/cccc: 404 Not Found []\n",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "err_repo_404",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 404 Not Found []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_401",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 401 Bad credentials []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_401_otp",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 401 Must specify two-factor authentication OTP code. []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_403_plain",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 Resource not accessible by integration []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_rate_limit",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 API rate limit exceeded for 1.2.3.4. [rate reset in <T>]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_rate_limit_429",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 429 slow down [rate reset in <T>]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_rate_limit_no_reset",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 API rate limit exceeded [rate limit was reset -16s ago]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_rate_limit_past_reset",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 x [rate limit was reset <T> ago]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_rate_limit_bad_reset",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 x [rate limit was reset -16s ago]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_secondary_retry_after",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 You have exceeded a secondary rate limit. [retry after 1m0s]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_secondary_abuse",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 429 abuse [retry after 1h2m5s]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_secondary_retry_zero",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 m\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_secondary_retry_bad",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 m\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_secondary_retry_huge",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 m\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_secondary_reset_hdr",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 m [retry after <T>]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_rate_limit_reset_overflow",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 x [rate limit was reset -16s ago]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_rate_limit_reset_huge",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 x [rate reset in 153722867m17s]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_rate_limit_reset_very_negative",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 x [rate limit was reset -16s ago]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_precheck_reset_overflow",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "err_secondary_retry_negative",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 m\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_secondary_retry_wrap",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 m [retry after 2562047h47m16s]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_secondary_reset_huge",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 m [retry after 2562047h47m16.854775807s]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_secondary_none",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 403 m\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_500_html",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 500  []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_502_empty",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 502  []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_422_errors",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 422 Validation Failed [{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:plain string} {Resource: Field: Code: Message:} {Resource: Field: Code:custom Message:m}]\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_422_bad_errors",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 422  []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_422_bad_error_field",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 422  []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_message_type",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 404  []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_message_trailing",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 404  []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_block_created",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 451 Repository access blocked []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_block_bad_created",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 451  []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_202",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "job scheduled on GitHub side; try again later\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_3xx_no_location",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 302 location <nil>\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_304",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 304  []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_redirect_loop",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"/repos/o/r?again\": stopped after 10 redirects\n",
+  "requests": 10,
+  "rust_requests": 10
+ },
+ {
+  "name": "err_redirect_bad_location",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"https://{{TLS}}/repos/o/r\": failed to parse Location header \"http://[::1\": parse \"http://[::1\": missing ']' in host\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_redirect_dead_host",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"http://127.0.0.1:1/x?token=REDACTED\": dial tcp 127.0.0.1:1: connect: connection refused\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "err_tree_404",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r/git/trees/7fd1a60b01f91b314f59955a4e4d4e80d8edf11d?recursive=1: 404 Not Found []\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "err_tree_type",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "json: cannot unmarshal object into Go struct field .tree of type []*github.TreeEntry\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "err_tree_null",
+  "verdict": "declined",
+  "go_code": 2,
+  "go_output": "panic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x8 pc=0x1d5c21a]\n\ngoroutine 1 [running]:\ngithub.com/k1LoW/ghfs.New({0x7ff",
+  "requests": 3,
+  "rust_requests_before_fallback": 6
+ },
+ {
+  "name": "err_tree_rate_precheck",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r/git/trees/7fd1a60b01f91b314f59955a4e4d4e80d8edf11d?recursive=1: 403 API rate limit of 60 still exceeded until <UTC>, not making remote request. [rate reset in <T>]\n",
+  "requests": 2,
+  "rust_requests": 2
+ },
+ {
+  "name": "err_tree_rate_precheck_no_tz",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r/git/trees/7fd1a60b01f91b314f59955a4e4d4e80d8edf11d?recursive=1: 403 API rate limit of 0 still exceeded until <UTC>, not making remote request. [rate reset in <T>]\n",
+  "requests": 2,
+  "rust_requests_before_fallback": 4
+ },
+ {
+  "name": "err_blob_rate_precheck",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r/git/blobs/cccc: 403 API rate limit of 0 still exceeded until <UTC>, not making remote request. [rate reset in <T>]\n",
+  "requests": 3,
+  "rust_requests": 3
+ },
+ {
+  "name": "err_precheck_fixed_reset",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r/git/trees/7fd1a60b01f91b314f59955a4e4d4e80d8edf11d?recursive=1: 403 API rate limit of 5000 still exceeded until 2100-01-01 00:00:00 +0000 UTC, not making remote request. [rate reset in <T>]\n",
+  "requests": 2,
+  "rust_requests": 2
+ },
+ {
+  "name": "err_precheck_tz_colon_utc",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r/git/trees/7fd1a60b01f91b314f59955a4e4d4e80d8edf11d?recursive=1: 403 API rate limit of 0 still exceeded until 9999-12-31 23:59:59 +0000 UTC, not making remote request. [rate reset in <T>]\n",
+  "requests": 2,
+  "rust_requests": 2
+ },
+ {
+  "name": "err_precheck_tz_empty",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r/git/trees/7fd1a60b01f91b314f59955a4e4d4e80d8edf11d?recursive=1: 403 API rate limit of 0 still exceeded until 32130-10-14 00:16:39 +0000 UTC, not making remote request. [rate reset in <T>]\n",
+  "requests": 2,
+  "rust_requests_before_fallback": 4
+ },
+ {
+  "name": "err_precheck_remaining_absent",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r/git/trees/7fd1a60b01f91b314f59955a4e4d4e80d8edf11d?recursive=1: 403 API rate limit of 0 still exceeded until 2100-01-01 00:00:00 +0000 UTC, not making remote request. [rate reset in <T>]\n",
+  "requests": 2,
+  "rust_requests": 2
+ },
+ {
+  "name": "err_precheck_other_category",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/search/repos/o/r: 404 Not Found []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "json_repo_syntax",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "invalid character '}' looking for beginning of value\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "json_repo_truncated",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "unexpected EOF\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "json_repo_type",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "json: cannot unmarshal number into Go struct field .default_branch of type string\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "json_repo_nested_type",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "json: cannot unmarshal number into Go struct field .owner.login of type string\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "json_repo_array",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "json: cannot unmarshal array into Go value of type github.Repository\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "json_repo_bad_time",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "parsing time \"\\\"yesterday\\\"\" as \"\\\"2006-01-02T15:04:05Z07:00\\\"\": cannot parse \"yesterday\\\"\" as \"2006\"\n",
+  "requests": 1,
+  "rust_requests_before_fallback": 2
+ },
+ {
+  "name": "json_repo_time_bool",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "parsing time \"true\" as \"\\\"2006-01-02T15:04:05Z07:00\\\"\": cannot parse \"true\" as \"\\\"\"\n",
+  "requests": 1,
+  "rust_requests_before_fallback": 2
+ },
+ {
+  "name": "json_repo_time_int",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "json_repo_type_then_time",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "json: cannot unmarshal number into Go struct field .name of type string\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "json_repo_big_float_iface",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "json: cannot unmarshal number 1e999 into Go struct field .custom_properties.a of type float64\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "json_repo_int_overflow",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "json: cannot unmarshal number 99999999999999999999 into Go struct field .id of type int64\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "json_repo_float_int",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "json: cannot unmarshal number 1.5 into Go struct field .forks_count of type int\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "json_repo_bad_escape",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "invalid escape sequence `\\q` in string\n",
+  "requests": 1,
+  "rust_requests_before_fallback": 2
+ },
+ {
+  "name": "json_repo_empty_200",
+  "verdict": "identical",
+  "go_code": 0,
+  "go_output": "",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "net_refused",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"https://127.0.0.1:1/repos/o/r\": dial tcp 127.0.0.1:1: connect: connection refused\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "net_close",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"https://{{TLS}}/repos/o/r\": EOF\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "net_raw_garbage",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"https://{{TLS}}/repos/o/r\": net/http: HTTP/1.x transport connection broken: malformed HTTP response \"HELLO\"\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "net_https_to_plain",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"https://{{PLAIN}}/repos/o/r\": http: server gave HTTP response to HTTPS client\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "net_unknown_ca",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"https://{{TLS}}/repos/o/r\": tls: failed to verify certificate: x509: certificate signed by unknown authority\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "net_dns",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"https://tbls-probe.invalid/repos/o/r\": dial tcp: lookup tbls-probe.invalid on 203.0.113.53:53: no such host\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "net_bad_scheme",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"ftp://{{TLS}}/repos/o/r\": unsupported protocol scheme \"ftp\"\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "net_no_scheme",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"localhost:///repos/o/r\": unsupported protocol scheme \"localhost\"\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "net_tenancy_dns",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"https://tbls-probe-x.invalid.ghe.com/api/v3/repos/o/r\": dial tcp: lookup tbls-probe-x.invalid.ghe.com on 203.0.113.53:53: no such host\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "net_blob_truncated",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "unexpected EOF\n",
+  "requests": 4,
+  "rust_requests": 4
+ },
+ {
+  "name": "net_error_body_truncated",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 404  []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "cfg_invalid_dsn",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "invalid dsn: github://o/r\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "cfg_invalid_dsn_owner",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "invalid dsn: github://o\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "cfg_no_credentials",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "no credentials found\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "cfg_enterprise_needs_enterprise_token",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "no credentials found\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "cfg_app_id_only",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "no credentials found\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "cfg_app_key_only",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "no credentials found\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "cfg_app_both",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "no credentials found\n",
+  "requests": 0,
+  "rust_requests_before_fallback": 0
+ },
+ {
+  "name": "cfg_gh_on_path",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "no credentials found\n",
+  "requests": 0,
+  "rust_requests_before_fallback": 0
+ },
+ {
+  "name": "cfg_gh_path_env",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "no credentials found\n",
+  "requests": 0,
+  "rust_requests_before_fallback": 0
+ },
+ {
+  "name": "cfg_gh_hosts_yml",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 404 Not Found []\n",
+  "requests": 1,
+  "rust_requests_before_fallback": 1
+ },
+ {
+  "name": "cfg_gh_config_dir",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 404 Not Found []\n",
+  "requests": 1,
+  "rust_requests_before_fallback": 1
+ },
+ {
+  "name": "cfg_api_url_parse_error",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "parse \"http://[::1\": missing ']' in host\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "cfg_api_url_missing_scheme",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "parse \"::\": missing protocol scheme\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "cfg_api_url_token_query",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o/r: 404 Not Found []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "cfg_api_url_userinfo",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "GET https://u:p@{{TLS}}/repos/o/r: 404 Not Found []\n",
+  "requests": 1,
+  "rust_requests_before_fallback": 1
+ },
+ {
+  "name": "cfg_gh_host_space",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "parse \"https://a b/api/v3\": invalid character \" \" in host name\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "cfg_gh_host_upper_github",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "Get \"https://GitHub.invalid/api/v3/repos/o/r\": dial tcp: lookup GitHub.invalid on 203.0.113.53:53: no such host\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "cfg_owner_colon",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://{{TLS}}/repos/o:x/r: 404 Not Found []\n",
+  "requests": 1,
+  "rust_requests": 1
+ },
+ {
+  "name": "cfg_owner_dotdot",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "path must not contain '..' due to auth vulnerability issue\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "cfg_dsn_tls",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "dsn.tls is not supported for this datasource\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "live_default_endpoint_401",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://api.github.com/repos/k1LoW/tbls: 401 Bad credentials []\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "live_default_endpoint_401_diff",
+  "verdict": "identical",
+  "go_code": 1,
+  "go_output": "GET https://api.github.com/repos/k1LoW/tbls: 401 Bad credentials []\n",
+  "requests": 0,
+  "rust_requests": 0
+ },
+ {
+  "name": "slow_repo_hang",
+  "verdict": "declined",
+  "go_code": 1,
+  "go_output": "Get \"https://{{TLS}}/repos/o/r\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)\n",
+  "requests": 1,
+  "rust_requests_before_fallback": 2
+ }
+]

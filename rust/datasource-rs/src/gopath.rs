@@ -3,7 +3,6 @@
 
 use std::fs;
 use std::io::Read;
-use std::os::unix::fs::FileTypeExt;
 
 /// Go `path.Clean` (identical to `filepath.Clean` on Unix).
 pub fn clean(path: &str) -> String {
@@ -94,8 +93,12 @@ pub fn base(path: &str) -> String {
     }
 }
 
-/// Go `filepath.Ext` (Unix).
+/// Go `filepath.Ext` (the running OS's separators).
 pub fn ext(path: &str) -> &str {
+    if cfg!(windows) {
+        let e = gosys::filepath::Windows.ext(path);
+        return &path[path.len() - e.len()..];
+    }
     let b = path.as_bytes();
     let mut i = b.len();
     while i > 0 {
@@ -127,27 +130,55 @@ pub enum FileKind {
     Other,
 }
 
-/// `dburl.Stat`: `fs.Stat(os.DirFS(filepath.Dir(name)), filepath.Base(name))`.
+/// `dburl.Stat`: `fs.Stat(os.DirFS(filepath.Dir(name)), filepath.Base(name))` (`filepath`:
+/// the running OS's rules).
 pub fn dburl_stat(name: &str) -> Option<FileKind> {
-    let d = dir(name);
-    let b = base(name);
-    if d.is_empty() || !valid_path(&b) || b.contains('\0') || d.contains('\0') {
-        return None;
-    }
-    let full = if d.ends_with('/') {
-        format!("{d}{b}")
+    let full = if cfg!(windows) {
+        // dirFS.join: filepathlite.Localize (no `:`, `\`, NUL or reserved device name), then
+        // the root and the name joined with `\`.
+        use gosys::filepath::Windows as W;
+        let (d, b) = (W.dir(name), W.base(name));
+        if d.is_empty() || !valid_path(&b) || d.contains('\0') {
+            return None;
+        }
+        let b = W.localize(&b)?;
+        if d.ends_with(['\\', '/']) {
+            format!("{d}{b}")
+        } else {
+            format!("{d}\\{b}")
+        }
     } else {
-        format!("{d}/{b}")
+        let d = dir(name);
+        let b = base(name);
+        if d.is_empty() || !valid_path(&b) || b.contains('\0') || d.contains('\0') {
+            return None;
+        }
+        if d.ends_with('/') {
+            format!("{d}{b}")
+        } else {
+            format!("{d}/{b}")
+        }
     };
     let md = fs::metadata(full).ok()?;
     let ft = md.file_type();
     Some(if ft.is_dir() {
         FileKind::Dir
-    } else if ft.is_socket() {
+    } else if is_socket(&ft) {
         FileKind::Socket
     } else {
         FileKind::Other
     })
+}
+
+#[cfg(unix)]
+fn is_socket(ft: &fs::FileType) -> bool {
+    use std::os::unix::fs::FileTypeExt;
+    ft.is_socket()
+}
+
+#[cfg(not(unix))]
+fn is_socket(_ft: &fs::FileType) -> bool {
+    false
 }
 
 /// `dburl.OpenFile` + one 64-byte `Read`. `None` when the open fails; otherwise the

@@ -100,6 +100,39 @@ Re-recording: copy `tests/fixtures/probes/*.go.txt` to `cmd/<name>/main.go` of a
 `record_creds.py` for `creds.json`, `units > units.json` (gzip). `compare.py`, `wirecmp.py`,
 `credcases.sh` are the live Go-vs-Rust comparators used during development.
 
+### Front door (end to end): 0 mismatches
+
+`tests/fixtures/frontdoor/run.py` drives the real front door (`rust/app/target/debug/tbls`:
+cobra-rs → cmd-rs → `source.rs` `Analysis::Spanner` → this crate) and Go `./tbls` on the
+emulator, for every DSN of `emulator/dsns.txt` (6 databases + 5 error DSNs incl. `span://`)
+and three config-file variants (`dsn:` = `spanner://`, `span://`, and `?creds=` a missing
+file, with comments/labels/a virtual relation, also as the default `.tbls.yml`). The command
+matrix is `rust/scripts/frontdoor_matrix.py`: `out -t json/yaml/md/dot/plantuml/mermaid/
+config/xlsx/svg/png`, `doc` (default SVG, again = "already exists", `-f`, `-t mermaid`,
+`-t png`), `diff` (own doc, another database's doc, two DSNs), `lint` (all rules; without
+`unrelatedTable`; `lint DSN DOC`), `ls`, `coverage` (text, JSON), and `out`/`doc`/`diff`/`ls`/
+`lint` through `-c` config. Compared: stdout, stderr, exit code, every written file (ER images
+must exist and decode, ADR-013; xlsx contents, ADR-015), Go's `tbls.xlsx*` temp-file leak. The
+requestID's 16 random hex digits are normalized (random per process in Go too). Each
+implementation runs in its own work directory with the same relative paths. `big` skips the
+PNG renders (Go's WASM Graphviz is OOM-killed on 300 tables).
+
+```sh
+docker run -d --name fdspan -p 19010:9010 -p 19020:9020 gcr.io/cloud-spanner-emulator/emulator
+python3 tests/fixtures/emulator/setup.py http://localhost:19020
+cargo build --manifest-path ../app/Cargo.toml
+python3 tests/fixtures/frontdoor/run.py localhost:19010 /tmp/fd-span.json -j 2
+docker rm -f fdspan
+```
+
+| Run (2026-12-10) | Steps | Identical | Declined | Mismatched |
+|---|---|---|---|---|
+| 14 sources × 30–33 commands | 427 | 425 | 2 | 0 |
+
+The 2 declines are `lint` with `unrelatedTable` on `types` and `rel` (two or more unrelated
+tables: Go prints them in random map order). `diff bq:// span://` in one process is in the
+BigQuery front-door harness (`drivers-bq-rs/tests/probes/frontdoor.py --spanner`).
+
 ## Unsupported (declines, never a silent difference)
 
 - A result Value whose kind does not match its column type, or an ARRAY type without element

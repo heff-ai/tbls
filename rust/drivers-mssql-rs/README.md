@@ -87,9 +87,13 @@ driver.analyze(&mut s)?;
 
 ## Unsupported (falls back to Go)
 
-- TLS that verifies the server certificate (`encrypt=true` or `TrustServerCertificate=false`
-  without `TrustServerCertificate=true`), `encrypt=strict` (TDS 8), `certificate`,
-  `servercertificate`, `hostnameincertificate`; a TLS handshake with `packet size` below
+- (Ported 2026-12-10: TLS that verifies the server certificate, `TrustServerCertificate=false`
+  with system roots or `certificate=*.pem|*.der`, through `crates/gohttp`'s Go `crypto/tls`
+  inside PRELOGIN packets; errors `TLS Handshake failed: ...`, `failed to setup TLS: ...`;
+  proof: 39 cases against Go, 36 identical, 3 declined, 0 mismatches, see
+  `datasource-http-rs/README.md`.) Still Unsupported: `encrypt=strict` (TDS 8),
+  `servercertificate`, `hostnameincertificate`, verification against an IPv6 host
+  (`setupTLSCommonName`), `.der` files Go rejects (asn1 texts), handshake I/O failures; a TLS handshake with `packet size` below
   4096 (go-mssqldb fails nondeterministically: `invalid packet size` or `EOF`); every TLS
   error (Go prints `crypto/tls` texts).
 - Azure AD (`azuresql://`, `fedauth`), NTLM (`DOMAIN\user`), `authenticator`, a server

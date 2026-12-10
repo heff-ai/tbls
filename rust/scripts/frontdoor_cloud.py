@@ -12,7 +12,7 @@ optional results path) and prints one line per case and the totals.
 out -t json/yaml/md/dot/plantuml/mermaid/config/xlsx, lint (DSN and config), diff and ls.
 The full matrix adds PNG renders, `doc -f`, mermaid docs, coverage and config variants.
 """
-import json, os, socket, sys
+import difflib, json, os, socket, sys
 from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
 
@@ -37,7 +37,11 @@ def free_port():
     return p
 
 
-def run(cases, argv):
+def run(cases, argv, go_reruns=None):
+    """`go_reruns`: {label: K} for sources whose Go output is random (Go's map order): the Go
+    sequence runs up to K more times while a step differs, and a step counts as identical
+    when the Rust result equals any Go run's (Rust gives one of the outputs Go produces)."""
+    go_reruns = go_reruns or {}
     jobs = int(argv[argv.index('-j') + 1]) if '-j' in argv else 2
     only = argv[argv.index('--only') + 1].split(',') if '--only' in argv else None
     res_path = argv[0] if argv and not argv[0].startswith('-') else None
@@ -47,12 +51,25 @@ def run(cases, argv):
     def one(c):
         g = fm.run_seq(fm.GO, c.steps, c.files, c.env, c.norm, c.hook, timeout=c.timeout)
         r = fm.run_seq(fm.RUST, c.steps, c.files, c.env, c.norm, c.hook, timeout=c.timeout)
+        for _ in range(go_reruns.get(c.label, 0)):
+            bad = [st for st in g if fm.compare(g[st], r[st])[0] == 'mismatch']
+            if not bad:
+                break
+            g2 = fm.run_seq(fm.GO, c.steps, c.files, c.env, c.norm, c.hook, timeout=c.timeout)
+            for st in bad:
+                if fm.compare(g2[st], r[st])[0] == 'identical':
+                    g[st] = g2[st]
         return c.label, g, r
 
     rows, total = [], {'identical': 0, 'declined': 0, 'mismatch': 0}
     with ThreadPoolExecutor(jobs) as ex:
         for label, g, r in ex.map(one, cases):
             t = fm.report(label, g, r, rows)
+            for step in g:  # frontdoor_matrix prints no diff of the servers' records
+                if not r[step]['declined'] and g[step]['extra'] != r[step]['extra']:
+                    a = json.dumps(g[step]['extra'], indent=1).splitlines(True)
+                    b = json.dumps(r[step]['extra'], indent=1).splitlines(True)
+                    print(''.join(list(difflib.unified_diff(a, b, 'go', 'rust'))[:40]))
             print('%-48s %s' % (label, t), flush=True)
             for k in t:
                 total[k] += t[k]

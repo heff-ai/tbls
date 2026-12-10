@@ -1,0 +1,60 @@
+B = "/tmp/claude-0/s/471792556918/scratchpad/httptls"
+P = B + "/pem"
+CASES = []
+
+
+def u(port=41433, host="localhost", q="", scheme="ms"):
+    return f"{scheme}://SA:MSSQLServer-Passw0rd@{host}:{port}/testdb" + (("?" + q) if q else "")
+
+
+def c(name, url, tls=None, env=None, args=None):
+    dsn = {"url": url}
+    if tls is not None:
+        dsn["tls"] = tls
+    case = {"name": name, "dsn": dsn, "env": env or {}, "timeout": 120}
+    if args:
+        case["args"] = args
+    CASES.append(case)
+
+
+OURS = {"SSL_CERT_FILE": P + "/ca.pem"}
+c("plain-default", u())
+c("encrypt-true-trust", u(q="encrypt=true&trustservercertificate=true"))
+c("verify-system", u(q="encrypt=true&trustservercertificate=false"))
+c("verify-system-ours", u(q="encrypt=true&trustservercertificate=false"), env=OURS)
+c("verify-cert", u(q=f"encrypt=true&trustservercertificate=false&certificate={P}/ca.pem"))
+c("verify-cert-upper", u(q=f"encrypt=true&trustservercertificate=false&certificate={P}/CA.PEM"))
+c("verify-cert-der", u(q=f"encrypt=true&trustservercertificate=false&certificate={P}/ca.der"))
+c("verify-cert-other", u(q=f"encrypt=true&trustservercertificate=false&certificate={P}/other-ca.pem"))
+c("verify-cert-ip", u(host="127.0.0.1", q=f"encrypt=true&trustservercertificate=false&certificate={P}/ca.pem"))
+c("verify-cert-mismatch", u(host="192.0.2.2", q=f"encrypt=true&trustservercertificate=false&certificate={P}/ca.pem"))
+c("verify-cert-off", u(q=f"encrypt=false&trustservercertificate=false&certificate={P}/ca.pem"))
+c("verify-cert-off-other", u(q=f"encrypt=false&trustservercertificate=false&certificate={P}/other-ca.pem"))
+c("trust-with-bad-cert", u(q=f"encrypt=true&trustservercertificate=true&certificate={P}/other-ca.pem"))
+c("cert-missing", u(q="encrypt=true&trustservercertificate=false&certificate=/nonexistent.pem"))
+c("cert-badext", u(q=f"encrypt=true&trustservercertificate=false&certificate={B}/pki/ca.crt"))
+c("cert-noext", u(q="encrypt=true&trustservercertificate=false&certificate=/nonexistent"))
+c("cert-notpem", u(q=f"encrypt=true&trustservercertificate=false&certificate={P}/notpem.pem"))
+c("cert-baddert", u(q=f"encrypt=true&trustservercertificate=false&certificate={P}/bad.der"))
+c("cert-disabled", u(q="encrypt=disable&certificate=/nonexistent.pem"))
+c("tlsmin13", u(q=f"encrypt=true&trustservercertificate=false&certificate={P}/ca.pem&tlsmin=1.3"))
+c("shared-verify-system", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?encrypt=true&trustservercertificate=false")
+c("shared-verify-cert", f"ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?encrypt=true&trustservercertificate=false&certificate={P}/ca.pem")
+# dsn.tls
+c("dsn-ca", u(), tls={"ca": P + "/ca.pem"})
+c("dsn-ca-identity", u(), tls={"ca": P + "/ca.pem", "verify": "identity"})
+c("dsn-ca-other", u(), tls={"ca": P + "/other-ca.pem"})
+c("dsn-ca-mismatch", u(host="192.0.2.2"), tls={"ca": P + "/ca.pem"})
+c("dsn-identity-system", u(), tls={"verify": "identity"})
+c("dsn-identity-system-ours", u(), tls={"verify": "identity"}, env=OURS)
+c("dsn-ca-crt-ext", u(), tls={"ca": B + "/pki/ca.crt"})
+c("dsn-ca-der", u(), tls={"ca": P + "/ca.der"})
+c("dsn-cert", u(), tls={"cert": P + "/ca.pem", "key": P + "/ca.pem"})
+c("dsn-encrypt-false", u(q="encrypt=false"), tls={"ca": P + "/ca.pem"})
+c("dsn-encrypt-strict", u(q="encrypt=strict"), tls={"ca": P + "/ca.pem"})
+c("dsn-Encrypt-true", u(q="Encrypt=true"), tls={"ca": P + "/ca.pem"})
+c("dsn-trust-true", u(q="trustservercertificate=true"), tls={"ca": P + "/ca.pem"})
+c("dsn-trust-dup", u(q="TrustServerCertificate=false&trustservercertificate=true"), tls={"ca": P + "/ca.pem"})
+c("dsn-sqlserver-scheme", u(scheme="sqlserver"), tls={"ca": P + "/ca.pem"})
+c("dsn-shared", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb", tls={"ca": P + "/ca.pem"})
+c("dsn-ls", u(), tls={"ca": P + "/ca.pem"}, args=["ls"])

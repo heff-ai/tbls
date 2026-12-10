@@ -1,0 +1,227 @@
+// fakegh: a scripted GitHub REST API for the github:// datasource, over HTTPS (a test CA
+// written to <dir>/ca.pem, server certificate for 127.0.0.1, ::1 and localhost) and plain
+// HTTP. go-github-client's transport has no proxy, so the unmodified ./tbls reaches it with
+// GITHUB_API_URL=https://127.0.0.1:<port>/ (or GH_HOST=localhost:<port>, enterprise) and
+// SSL_CERT_FILE=<dir>/ca.pem. Every request is recorded (JSONL) with its headers.
+//
+// usage: fakegh -scenario scen.json -dir <dir>   (writes <dir>/addr.txt, <dir>/ca.pem,
+// appends <dir>/rec.jsonl)
+//
+// scenario: {"routes": [{"path": "/repos/o/r", "uri": "", "status": 200, "headers": {},
+// "body": "...", "body_b64": "", "gzip": false, "action": "", "times": 0}]}
+// - path matches URL.Path, uri the whole RequestURI (when set); the first route that matches
+//   and has not been used `times` times answers;
+// - body and headers: "{{TLS}}", "{{PLAIN}}" become the listeners' host:port ("{{TLSPORT}}",
+//   "{{PLAINPORT}}" the ports), "{{NOW+N}}" the Unix time
+//   plus N seconds;
+// - action: "close" (drop the connection), "truncate" (Content-Length 1000, then the body
+//   and close), "raw" (write body as raw bytes and close), "hang" (never answer), "stall"
+//   (status line, Content-Length = len(body)+100, the body, then nothing for 10 minutes);
+// - unmatched requests get 404 {"message":"Not Found",...}.
+package main
+
+import (
+	"bytes"
+	"compress/gzip"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"flag"
+	"fmt"
+	"math/big"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+type route struct {
+	Path    string            `json:"path"`
+	URI     string            `json:"uri"`
+	Status  int               `json:"status"`
+	Headers map[string]string `json:"headers"`
+	Body    string            `json:"body"`
+	BodyB64 string            `json:"body_b64"`
+	Gzip    bool              `json:"gzip"`
+	Action  string            `json:"action"`
+	Times   int               `json:"times"`
+	used    int
+}
+
+type scenario struct {
+	Routes []*route `json:"routes"`
+}
+
+var (
+	mu       sync.Mutex
+	scen     scenario
+	recFile  *os.File
+	tlsAddr  string
+	plainAdr string
+)
+
+func subst(s string) string {
+	s = strings.ReplaceAll(s, "{{TLS}}", tlsAddr)
+	s = strings.ReplaceAll(s, "{{PLAIN}}", plainAdr)
+	s = strings.ReplaceAll(s, "{{TLSPORT}}", tlsAddr[strings.LastIndex(tlsAddr, ":")+1:])
+	s = strings.ReplaceAll(s, "{{PLAINPORT}}", plainAdr[strings.LastIndex(plainAdr, ":")+1:])
+	for {
+		i := strings.Index(s, "{{NOW+")
+		if i < 0 {
+			return s
+		}
+		j := strings.Index(s[i:], "}}")
+		n, _ := strconv.ParseInt(s[i+6:i+j], 10, 64)
+		s = s[:i] + strconv.FormatInt(time.Now().Unix()+n, 10) + s[i+j+2:]
+	}
+}
+
+func handler(scheme string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		hs := map[string]string{}
+		keys := []string{}
+		for k := range r.Header {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			hs[k] = strings.Join(r.Header[k], "\x00")
+		}
+		rec := map[string]any{"scheme": scheme, "method": r.Method, "uri": r.RequestURI, "host": r.Host, "proto": r.Proto, "headers": hs}
+		if r.TLS != nil {
+			rec["alpn"] = r.TLS.NegotiatedProtocol
+		}
+		mu.Lock()
+		b, _ := json.Marshal(rec)
+		recFile.Write(append(b, '\n'))
+		var rt *route
+		for _, x := range scen.Routes {
+			if x.Times > 0 && x.used >= x.Times {
+				continue
+			}
+			if x.URI != "" && x.URI != r.RequestURI {
+				continue
+			}
+			if x.URI == "" && x.Path != r.URL.Path {
+				continue
+			}
+			x.used++
+			rt = x
+			break
+		}
+		mu.Unlock()
+		if rt == nil {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.WriteHeader(404)
+			w.Write([]byte(`{"message":"Not Found","documentation_url":"https://docs.github.com/rest","status":"404"}`))
+			return
+		}
+		body := []byte(subst(rt.Body))
+		if rt.BodyB64 != "" {
+			body, _ = base64.StdEncoding.DecodeString(rt.BodyB64)
+		}
+		switch rt.Action {
+		case "hang":
+			time.Sleep(10 * time.Minute)
+			return
+		case "stall":
+			hj := w.(http.Hijacker)
+			c, bw, _ := hj.Hijack()
+			st := rt.Status
+			if st == 0 {
+				st = 200
+			}
+			fmt.Fprintf(bw, "HTTP/1.1 %d %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n", st, http.StatusText(st), len(body)+100)
+			bw.Write(body)
+			bw.Flush()
+			time.Sleep(10 * time.Minute)
+			c.Close()
+			return
+		case "close", "truncate", "raw":
+			hj := w.(http.Hijacker)
+			c, bw, _ := hj.Hijack()
+			if rt.Action == "truncate" {
+				fmt.Fprintf(bw, "HTTP/1.1 %d %s\r\nContent-Type: application/json\r\nContent-Length: 1000\r\n\r\n", rt.Status, http.StatusText(rt.Status))
+				bw.Write(body)
+			} else if rt.Action == "raw" {
+				bw.Write(body)
+			}
+			bw.Flush()
+			c.Close()
+			return
+		}
+		for k, v := range rt.Headers {
+			w.Header().Set(k, subst(v))
+		}
+		if w.Header().Get("Content-Type") == "" {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		}
+		if rt.Gzip && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			var buf bytes.Buffer
+			z := gzip.NewWriter(&buf)
+			z.Write(body)
+			z.Close()
+			body = buf.Bytes()
+			w.Header().Set("Content-Encoding", "gzip")
+		}
+		st := rt.Status
+		if st == 0 {
+			st = 200
+		}
+		w.WriteHeader(st)
+		w.Write(body)
+	}
+}
+
+func certs(dir string) tls.Certificate {
+	caKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	caT := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "fakegh test CA"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature}
+	caDER, _ := x509.CreateCertificate(rand.Reader, caT, caT, &caKey.PublicKey, caKey)
+	ca, _ := x509.ParseCertificate(caDER)
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	lt := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "localhost"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
+		DNSNames: []string{"localhost"}, IPAddresses: []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")},
+		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+	der, _ := x509.CreateCertificate(rand.Reader, lt, ca, &key.PublicKey, caKey)
+	os.WriteFile(filepath.Join(dir, "ca.pem"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}), 0o644)
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+func main() {
+	sp := flag.String("scenario", "", "scenario JSON")
+	dir := flag.String("dir", "", "output directory")
+	flag.Parse()
+	b, err := os.ReadFile(*sp)
+	if err != nil {
+		panic(err)
+	}
+	if err := json.Unmarshal(b, &scen); err != nil {
+		panic(err)
+	}
+	recFile, _ = os.OpenFile(filepath.Join(*dir, "rec.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	cert := certs(*dir)
+	tl, _ := net.Listen("tcp", "127.0.0.1:0")
+	pl, _ := net.Listen("tcp", "127.0.0.1:0")
+	tlsAddr, plainAdr = tl.Addr().String(), pl.Addr().String()
+	ts := &http.Server{Handler: handler("https"), TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{"h2", "http/1.1"}}}
+	ps := &http.Server{Handler: handler("http")}
+	go ts.Serve(tls.NewListener(tl, ts.TLSConfig))
+	go ps.Serve(pl)
+	os.WriteFile(filepath.Join(*dir, "addr.txt.tmp"), []byte("tls="+tlsAddr+" plain="+plainAdr+"\n"), 0o644)
+	os.Rename(filepath.Join(*dir, "addr.txt.tmp"), filepath.Join(*dir, "addr.txt"))
+	select {}
+}

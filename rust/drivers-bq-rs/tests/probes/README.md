@@ -64,3 +64,8 @@ docker rm -f fdbq fdspan
 (the BigQuery DSN has no `creds=`: Go's `os.Setenv` from the Spanner DSN must still apply,
 so the token exchange uses A's refresh token) in one process; `diff bq://…?creds=A bq://…`
 checks the same between two BigQuery DSNs.
+
+Result (2026-12-10, front door built from this tree): 2,114 steps, 2,084 identical, 30
+declined, 0 mismatched; frozen `emu_*` (no `--emulator`): 165 steps, 163 identical, 2 declined,
+0 mismatched. `token_500` (token endpoint answers 500, retried forever by both) runs 4
+commands with a 30 s timeout and compares the distinct requests.

@@ -5,11 +5,13 @@
 //! caller falls back to the Go original):
 //! - networks other than `tcp` (`unix` sockets, custom dialers);
 //! - every DSN parameter except `parseTime` (no effect on the catalog strings read here) and
-//!   `tls=false` (the default): TLS, `charset`/`collation`, `interpolateParams`, timeouts,
+//!   `tls` (`crate::tls`): `charset`/`collation`, `interpolateParams`, timeouts,
 //!   system variables, ... change the connection or the error texts;
 //! - a database name with `%` (go-sql-driver `PathUnescape`s it once more).
 
 use schema_rs::{Error, Result};
+
+use crate::tls::TlsParam;
 
 /// A parsed go-sql-driver DSN (the fields of `mysql.Config` this crate uses).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +28,8 @@ pub struct Config {
     pub db_name: String,
     /// `cfg.ParseTime`.
     pub parse_time: bool,
+    /// `cfg.TLSConfig`.
+    pub tls: TlsParam,
 }
 
 /// go-sql-driver `ParseDSN`, restricted as described in the module documentation.
@@ -37,6 +41,7 @@ pub fn parse_dsn(dsn: &str) -> Result<Config> {
         addr: String::new(),
         db_name: String::new(),
         parse_time: false,
+        tls: TlsParam::Off,
     };
     let b = dsn.as_bytes();
     let Some(i) = dsn.rfind('/') else {
@@ -118,7 +123,21 @@ fn parse_params(cfg: &mut Config, params: &str) -> Result<()> {
                     }
                 }
             }
-            "tls" if matches!(value, "false" | "") => {}
+            "tls" => {
+                cfg.tls = match value {
+                    "1" | "true" | "TRUE" | "True" => TlsParam::True,
+                    "0" | "false" | "FALSE" | "False" => TlsParam::Off,
+                    v if v.eq_ignore_ascii_case("skip-verify") => TlsParam::SkipVerify,
+                    v if v.eq_ignore_ascii_case("preferred") => TlsParam::Preferred,
+                    v if v.contains('%') => {
+                        return Err(Error::Unsupported(format!(
+                            "tls config name with escapes: {v:?}"
+                        )));
+                    }
+                    // url.QueryUnescape
+                    v => TlsParam::Named(v.replace('+', " ")),
+                }
+            }
             _ => {
                 return Err(Error::Unsupported(format!(
                     "go-sql-driver DSN parameter {key:?} is not ported"
@@ -219,7 +238,6 @@ mod tests {
     fn unsupported() {
         for d in [
             "u@unix(/tmp/s)/db",
-            "u@tcp(h)/db?tls=true",
             "u@tcp(h)/db?charset=utf8",
             "u@tcp(h)/db?sql_mode=ansi",
             "u@tcp(h)/d%41",

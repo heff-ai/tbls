@@ -14,6 +14,8 @@ crate-type = ["rlib"]
 schema-rs = { path = "../schema-rs" }
 # Go's resolver and dialer (connection error texts), pure Rust.
 gonet = { path = "../crates/gonet" }
+# Go's crypto/tls and crypto/x509 (tls DSN parameter, dsn.tls), pure Rust.
+gohttp = { path = "../crates/gohttp" }
 regex = "1"
 sha1 = { version = "0.10", default-features = false }
 sha2 = { version = "0.10", default-features = false }

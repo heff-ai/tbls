@@ -307,6 +307,7 @@ dependencies = [
  "cobra-rs",
  "config-rs",
  "coverage-rs",
+ "datasource-github-rs",
  "datasource-http-rs",
  "datasource-rs",
  "drivers-bq-rs",
@@ -320,6 +321,7 @@ dependencies = [
  "drivers-snowflake-rs",
  "drivers-spanner-rs",
  "drivers-sqlite-rs",
+ "gosys",
  "output-gviz-rs",
  "output-md-rs",
  "output-rs",
@@ -342,6 +344,8 @@ version = "0.1.0"
 dependencies = [
  "config-rs",
  "datasource-rs",
+ "gosys",
+ "nix",
  "schema-rs",
  "serde_json",
  "tbls-expr",
@@ -357,6 +361,9 @@ checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 name = "config-rs"
 version = "0.1.0"
 dependencies = [
+ "gojson",
+ "gosys",
+ "goyaml",
  "regex",
  "schema-rs",
 ]
@@ -516,6 +523,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
+name = "datasource-github-rs"
+version = "0.1.0"
+dependencies = [
+ "datasource-rs",
+ "gohttp",
+ "gojson",
+ "schema-rs",
+]
+
+[[package]]
 name = "datasource-http-rs"
 version = "0.1.0"
 dependencies = [
@@ -529,6 +546,7 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "gosys",
  "schema-rs",
 ]
 
@@ -640,6 +658,7 @@ name = "drivers-mssql-rs"
 version = "0.1.0"
 dependencies = [
  "datasource-rs",
+ "gohttp",
  "gonet",
  "regex",
  "rustls",
@@ -651,6 +670,7 @@ dependencies = [
 name = "drivers-mysql-rs"
 version = "0.1.0"
 dependencies = [
+ "gohttp",
  "gonet",
  "rand_core 0.6.4",
  "regex",
@@ -665,6 +685,7 @@ name = "drivers-postgres-rs"
 version = "0.1.0"
 dependencies = [
  "datasource-rs",
+ "gohttp",
  "gonet",
  "postgres-protocol",
  "regex",
@@ -953,7 +974,30 @@ version = "0.1.0"
 name = "gonet"
 version = "0.1.0"
 dependencies = [
+ "gosys",
+ "libc",
  "nix",
+]
+
+[[package]]
+name = "gosys"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "gotemplate"
+version = "0.1.0"
+dependencies = [
+ "gojson",
+]
+
+[[package]]
+name = "goyaml"
+version = "0.1.0"
+dependencies = [
+ "schema-rs",
 ]
 
 [[package]]
@@ -1341,6 +1385,7 @@ name = "output-gviz-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "gosys",
  "graphviz-pure",
  "graphviz-pure-core",
  "graphviz-pure-geom",
@@ -1358,6 +1403,7 @@ name = "output-md-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "gosys",
  "output-rs",
  "schema-rs",
 ]
@@ -1367,6 +1413,7 @@ name = "output-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "gotemplate",
  "schema-rs",
 ]
 
@@ -1385,6 +1432,7 @@ name = "output-yaml-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "goyaml",
  "schema-rs",
 ]
 
@@ -2209,6 +2257,9 @@ dependencies = [
 [[package]]
 name = "tbls-expr"
 version = "0.1.0"
+dependencies = [
+ "gosys",
+]
 
 [[package]]
 name = "tiny-skia"

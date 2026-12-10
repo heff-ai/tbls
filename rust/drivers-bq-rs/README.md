@@ -136,6 +136,12 @@ in `ProcessState::global()`, so one process means one auth state, as in Go.
 | Go vs recorded samples (scratch) | `./tbls doc` against the fake serving those datasets | 14/14 identical, so the fake responses are faithful |
 | `tests/json_corpus.rs` | `tests/probes/jsoncheck.go.txt`: `json.Unmarshal` + the client's `bqTo*` conversions (via `go:linkname`) + `googleapi.CheckResponseWithBody`, over 4,000 random mutations of realistic bodies | 3,930 identical, 47 Go panics declined, 23 documented declines, 0 mismatches |
 | goccy/bigquery-emulator (ghcr.io, `sha256:f4e428d2…`) | both binaries through the MITM proxy forwarding to the emulator (nested/repeated records, view made by DDL, table description/labels via PATCH, 404 dataset and project); responses frozen into `tests/fixtures/cases/emu_*.json` | 5/5 identical, also replayed offline |
+| Front door (`rust/app/target/debug/tbls`, cobra-rs → cmd-rs → `source.rs`), `tests/probes/frontdoor.py` | Go `./tbls`, both through fakebq per command; all 65 scenarios × the command matrix of `rust/scripts/frontdoor_matrix.py` (`out` in 10 formats, `doc` ×5, `diff` ×4–7, `lint` ×3, `ls` ×2, `coverage` ×2, `-c` config with `dsn:`), `emu_*` live on goccy/bigquery-emulator, plus `diff bq:// span://`, `diff span:// bq://`, `diff span://…?creds=A bq://` and `diff bq://…?creds=A bq://` in one process (Setenv persistence) against the Spanner emulator | 2,114 steps: 2,084 identical, 30 declined, 0 mismatches; frozen `emu_*` again: 165 steps, 163 identical, 2 declined, 0 mismatches |
+
+Front-door declines (30): `lint` with `unrelatedTable` and two or more hits (Go's random map
+order; 10 cases incl. `echo_ids`); `crossref`/`fullid` ER images and `doc` (an empty table name gives an empty
+`<font></font>`, which Go's Graphviz 12 rejects, see output-gviz-rs; 12); `echo_ids` ER images
+and `doc` (graphviz-pure rejects a quoted `/` node id; 6), `ls` (go-runewidth widths; 2).
 
 **What the scenarios cover**
 

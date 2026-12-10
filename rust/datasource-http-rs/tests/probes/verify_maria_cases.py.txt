@@ -1,0 +1,44 @@
+P = "/tmp/claude-0/s/471792556918/scratchpad/httptls/pki"
+F = "/tmp/claude-0/s/471792556918/scratchpad/vhttp/f"
+CASES = []
+def c(name, url, tls=None, env=None, args=None):
+    dsn = {"url": url}
+    if tls is not None:
+        dsn["tls"] = tls
+    case = {"name": name, "dsn": dsn, "env": env or {}, "timeout": 60}
+    if args:
+        case["args"] = args
+    CASES.append(case)
+def u(host="localhost", user="root:mypass", q="", scheme="maria"):
+    return f"{scheme}://{user}@{host}:43393/testdb" + (("?" + q) if q else "")
+OURS = {"SSL_CERT_FILE": P + "/ca.crt"}
+c("m-dsn-ca", u(), {"ca": P + "/ca.crt"})
+c("m-dsn-ca-my-scheme", u(scheme="my"), {"ca": P + "/ca.crt"})
+c("m-dsn-ca-127", u(host="127.0.0.1"), {"ca": P + "/ca.crt"})
+c("m-dsn-ca-192", u(host="192.0.2.2"), {"ca": P + "/ca.crt"})
+c("m-dsn-identity", u(), {"ca": P + "/ca.crt", "verify": "identity"})
+c("m-dsn-identity-127", u(host="127.0.0.1"), {"ca": P + "/ca.crt", "verify": "identity"})
+c("m-dsn-identity-192", u(host="192.0.2.2"), {"ca": P + "/ca.crt", "verify": "identity"})
+c("m-dsn-other-ca", u(), {"ca": P + "/other-ca.crt"})
+c("m-dsn-other-ca-identity", u(), {"ca": P + "/other-ca.crt", "verify": "identity"})
+c("m-dsn-bundle", u(), {"ca": P + "/ca-bundle.crt"})
+c("m-dsn-identity-system", u(), {"verify": "identity"})
+c("m-dsn-identity-system-ours", u(), {"verify": "identity"}, env=OURS)
+c("m-dsn-certonly-root", u(), {"cert": P + "/client.crt", "key": P + "/client.key"})
+c("m-dsn-certuser", u(user="certuser"), {"cert": P + "/client.crt", "key": P + "/client.key"})
+c("m-dsn-certuser-nocert", u(user="certuser"), {"ca": P + "/ca.crt"})
+c("m-dsn-certuser-other", u(user="certuser"), {"cert": P + "/client-other.crt", "key": P + "/client-other.key"})
+c("m-dsn-wrongpass", u(user="root:bad"), {"ca": P + "/ca.crt"})
+c("m-dsn-baddb", u().replace("/testdb", "/nosuch"), {"ca": P + "/ca.crt"})
+c("m-dsn-ls", u(), {"ca": P + "/ca.crt"}, args=["ls"])
+c("m-dsn-hide-ai", u(q="hide_auto_increment"), {"ca": P + "/ca.crt"})
+c("m-dsn-tls-true", u(q="tls=true"), {"ca": P + "/ca.crt"})
+c("m-dsn-tls-true-192", u(host="192.0.2.2", q="tls=true"), {"ca": P + "/ca.crt"})
+c("m-dsn-tls-skip-other", u(q="tls=skip-verify"), {"ca": P + "/other-ca.crt"})
+c("m-native-true-ours", u(q="tls=true"), env=OURS)
+c("m-native-true-system", u(q="tls=true"))
+c("m-native-skip", u(q="tls=skip-verify"))
+c("m-native-preferred", u(q="tls=preferred"))
+c("m-native-custom-unregistered", u(q="tls=tbls-dsn-1"))
+c("m-dsn-expired-ca-only", u(), {"ca": P + "/server-expired.crt"})
+c("m-dsn-ca-is-leaf", u(), {"ca": P + "/server.crt"})

@@ -1,0 +1,33 @@
+[package]
+name = "datasource-github-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Rust port of tbls `datasource.AnalyzeGitHubContent` (the github:// datasource: k1LoW/ghfs, k1LoW/go-github-client, cli/go-gh auth, google/go-github v90), over crates/gohttp"
+
+[lib]
+name = "datasource_github_rs"
+crate-type = ["rlib"]
+
+[dependencies]
+datasource-rs = { path = "../datasource-rs" }
+schema-rs = { path = "../schema-rs" }
+gojson = { path = "../crates/gojson" }
+# Go's net/http client, crypto/tls and x509 (system roots, SSL_CERT_FILE), pure Rust
+# (rustls on the RustCrypto provider; ADR-011).
+gohttp = { path = "../crates/gohttp" }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+[dev-dependencies]

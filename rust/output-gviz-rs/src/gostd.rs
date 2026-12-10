@@ -10,62 +10,76 @@ pub fn go_err(msg: impl Into<String>) -> Error {
     Error::Go(msg.into())
 }
 
-/// The text of Go's `syscall.Errno` on Linux (`zerrors_linux_amd64.go`) for the errors a
-/// file or directory operation commonly meets.
-fn errno_text(code: i32) -> Option<&'static str> {
-    if !cfg!(target_os = "linux") {
-        return None;
-    }
-    Some(match code {
-        1 => "operation not permitted",
-        2 => "no such file or directory",
-        5 => "input/output error",
-        13 => "permission denied",
-        17 => "file exists",
-        20 => "not a directory",
-        21 => "is a directory",
-        24 => "too many open files",
-        28 => "no space left on device",
-        30 => "read-only file system",
-        36 => "file name too long",
-        40 => "too many levels of symbolic links",
-        122 => "disk quota exceeded",
-        _ => return None,
-    })
+/// The errnos a file or directory operation commonly meets (the running OS's numbers and
+/// texts, from `gosys`; on windows only `ENOENT`/`ENOTDIR`, file and path not found, match).
+fn known_errnos() -> [i64; 13] {
+    use gosys::errno::consts::*;
+    [
+        EPERM,
+        ENOENT,
+        EIO,
+        EACCES,
+        EEXIST,
+        ENOTDIR,
+        EISDIR,
+        EMFILE,
+        ENOSPC,
+        EROFS,
+        ENAMETOOLONG,
+        ELOOP,
+        EDQUOT,
+    ]
 }
 
 /// Go `&PathError{Op: op, Path: path, Err: errno}.Error()`; an errno this port does not
 /// know is [`Error::Unsupported`].
 pub fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
-    match e.raw_os_error().and_then(errno_text) {
-        Some(t) => go_err(format!("{op} {path}: {t}")),
-        None => Error::Unsupported(format!("{op} {path}: {e}")),
+    if path.contains('\0') {
+        // Not a system call error in Rust; the callers refuse NUL bytes before (EINVAL).
+        return Error::Unsupported(format!("{op} {path}: {e}"));
+    }
+    match gosys::oserror::path_error(op, path, e, &known_errnos()) {
+        Ok(t) => go_err(t),
+        Err(r) => Error::Unsupported(r),
     }
 }
 
-/// Go `os.MkdirAll(path, 0755)` (Unix).
+/// Go `&PathError{Op, Path, Err: errno}` for an errno Go picks itself.
+fn errno_error(op: &str, path: &str, errno: i64) -> Error {
+    match gosys::errno::errno_text(errno) {
+        Some(t) => go_err(gosys::oserror::path_error_text(op, path, &t)),
+        None => Error::Unsupported(format!("{op} {path}: errno {errno}")),
+    }
+}
+
+/// Go `os.MkdirAll(path, 0755)` (the running OS's separators and volume names).
 pub fn mkdir_all(path: &str) -> Result<()> {
+    use gosys::errno::consts::{EINVAL, ENOTDIR};
     if path.contains('\0') {
-        return Err(go_err(format!("mkdir {path}: invalid argument")));
+        return Err(errno_error("mkdir", path, EINVAL));
     }
     match std::fs::metadata(path) {
         Ok(md) if md.is_dir() => return Ok(()),
-        Ok(_) => return Err(go_err(format!("mkdir {path}: not a directory"))),
+        Ok(_) => return Err(errno_error("mkdir", path, ENOTDIR)),
         Err(_) => {}
     }
     // Slow path: make sure the parent exists, then call Mkdir for path.
+    let is_sep = |c: u8| gosys::filepath::NATIVE.is_sep(c);
     let bytes = path.as_bytes();
     let mut i = bytes.len();
-    while i > 0 && bytes[i - 1] == b'/' {
+    while i > 0 && is_sep(bytes[i - 1]) {
         i -= 1;
     }
     let mut j = i;
-    while j > 0 && bytes[j - 1] != b'/' {
+    while j > 0 && !is_sep(bytes[j - 1]) {
         j -= 1;
     }
-    if j > 1 {
-        mkdir_all(&path[..j - 1])?;
+    // parent = path[:j-1] when it is longer than the volume name.
+    let parent = &path[..j.saturating_sub(1)];
+    if parent.len() > gosys::filepath::NATIVE.volume_name_len(path) {
+        mkdir_all(parent)?;
     }
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut b = std::fs::DirBuilder::new();
     #[cfg(unix)]
     {
@@ -85,7 +99,7 @@ pub fn mkdir_all(path: &str) -> Result<()> {
 /// Go `os.OpenFile(path, O_WRONLY|O_CREATE|O_TRUNC, 0644)`.
 pub fn create(path: &str) -> Result<std::fs::File> {
     if path.contains('\0') {
-        return Err(go_err(format!("open {path}: invalid argument")));
+        return Err(errno_error("open", path, gosys::errno::consts::EINVAL));
     }
     let mut o = std::fs::OpenOptions::new();
     o.write(true).create(true).truncate(true);

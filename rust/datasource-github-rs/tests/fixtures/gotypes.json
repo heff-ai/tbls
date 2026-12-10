@@ -1,0 +1,3901 @@
+{
+ "roots": {
+  "Blob": "**github.Blob",
+  "Branch": "**github.Branch",
+  "ErrorResponse": "*github.ErrorResponse",
+  "Repository": "**github.Repository",
+  "Tree": "**github.Tree"
+ },
+ "types": {
+  "**github.Blob": {
+   "kind": "ptr",
+   "name": "",
+   "string": "**github.Blob",
+   "elem": "*github.Blob"
+  },
+  "**github.Branch": {
+   "kind": "ptr",
+   "name": "",
+   "string": "**github.Branch",
+   "elem": "*github.Branch"
+  },
+  "**github.Repository": {
+   "kind": "ptr",
+   "name": "",
+   "string": "**github.Repository",
+   "elem": "*github.Repository"
+  },
+  "**github.Tree": {
+   "kind": "ptr",
+   "name": "",
+   "string": "**github.Tree",
+   "elem": "*github.Tree"
+  },
+  "*[]*github.RequiredStatusCheck": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*[]*github.RequiredStatusCheck",
+   "elem": "[]*github.RequiredStatusCheck"
+  },
+  "*[]string": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*[]string",
+   "elem": "[]string"
+  },
+  "*bool": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bool",
+   "elem": "bool"
+  },
+  "*github.AdminEnforcement": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.AdminEnforcement",
+   "elem": "github.AdminEnforcement"
+  },
+  "*github.AdvancedSecurity": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.AdvancedSecurity",
+   "elem": "github.AdvancedSecurity"
+  },
+  "*github.AllowDeletions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.AllowDeletions",
+   "elem": "github.AllowDeletions"
+  },
+  "*github.AllowForcePushes": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.AllowForcePushes",
+   "elem": "github.AllowForcePushes"
+  },
+  "*github.AllowForkSyncing": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.AllowForkSyncing",
+   "elem": "github.AllowForkSyncing"
+  },
+  "*github.App": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.App",
+   "elem": "github.App"
+  },
+  "*github.Blob": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.Blob",
+   "elem": "github.Blob"
+  },
+  "*github.BlockCreations": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.BlockCreations",
+   "elem": "github.BlockCreations"
+  },
+  "*github.Branch": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.Branch",
+   "elem": "github.Branch"
+  },
+  "*github.BranchRestrictions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.BranchRestrictions",
+   "elem": "github.BranchRestrictions"
+  },
+  "*github.BypassPullRequestAllowances": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.BypassPullRequestAllowances",
+   "elem": "github.BypassPullRequestAllowances"
+  },
+  "*github.CodeOfConduct": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.CodeOfConduct",
+   "elem": "github.CodeOfConduct"
+  },
+  "*github.CodeSecurity": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.CodeSecurity",
+   "elem": "github.CodeSecurity"
+  },
+  "*github.Commit": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.Commit",
+   "elem": "github.Commit"
+  },
+  "*github.CommitAuthor": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.CommitAuthor",
+   "elem": "github.CommitAuthor"
+  },
+  "*github.CommitFile": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.CommitFile",
+   "elem": "github.CommitFile"
+  },
+  "*github.CommitStats": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.CommitStats",
+   "elem": "github.CommitStats"
+  },
+  "*github.DependabotSecurityUpdates": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.DependabotSecurityUpdates",
+   "elem": "github.DependabotSecurityUpdates"
+  },
+  "*github.DismissalRestrictions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.DismissalRestrictions",
+   "elem": "github.DismissalRestrictions"
+  },
+  "*github.ErrorBlock": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.ErrorBlock",
+   "elem": "github.ErrorBlock"
+  },
+  "*github.ErrorResponse": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.ErrorResponse",
+   "elem": "github.ErrorResponse"
+  },
+  "*github.InstallationPermissions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.InstallationPermissions",
+   "elem": "github.InstallationPermissions"
+  },
+  "*github.License": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.License",
+   "elem": "github.License"
+  },
+  "*github.LockBranch": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.LockBranch",
+   "elem": "github.LockBranch"
+  },
+  "*github.Match": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.Match",
+   "elem": "github.Match"
+  },
+  "*github.Organization": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.Organization",
+   "elem": "github.Organization"
+  },
+  "*github.Plan": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.Plan",
+   "elem": "github.Plan"
+  },
+  "*github.Protection": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.Protection",
+   "elem": "github.Protection"
+  },
+  "*github.PullRequestReviewsEnforcement": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.PullRequestReviewsEnforcement",
+   "elem": "github.PullRequestReviewsEnforcement"
+  },
+  "*github.Repository": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.Repository",
+   "elem": "github.Repository"
+  },
+  "*github.RepositoryCommit": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.RepositoryCommit",
+   "elem": "github.RepositoryCommit"
+  },
+  "*github.RepositoryPermissions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.RepositoryPermissions",
+   "elem": "github.RepositoryPermissions"
+  },
+  "*github.RequireLinearHistory": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.RequireLinearHistory",
+   "elem": "github.RequireLinearHistory"
+  },
+  "*github.RequiredConversationResolution": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.RequiredConversationResolution",
+   "elem": "github.RequiredConversationResolution"
+  },
+  "*github.RequiredStatusCheck": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.RequiredStatusCheck",
+   "elem": "github.RequiredStatusCheck"
+  },
+  "*github.RequiredStatusChecks": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.RequiredStatusChecks",
+   "elem": "github.RequiredStatusChecks"
+  },
+  "*github.SecretScanning": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.SecretScanning",
+   "elem": "github.SecretScanning"
+  },
+  "*github.SecretScanningPushProtection": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.SecretScanningPushProtection",
+   "elem": "github.SecretScanningPushProtection"
+  },
+  "*github.SecretScanningValidityChecks": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.SecretScanningValidityChecks",
+   "elem": "github.SecretScanningValidityChecks"
+  },
+  "*github.SecurityAndAnalysis": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.SecurityAndAnalysis",
+   "elem": "github.SecurityAndAnalysis"
+  },
+  "*github.SignatureVerification": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.SignatureVerification",
+   "elem": "github.SignatureVerification"
+  },
+  "*github.SignaturesProtectedBranch": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.SignaturesProtectedBranch",
+   "elem": "github.SignaturesProtectedBranch"
+  },
+  "*github.Team": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.Team",
+   "elem": "github.Team"
+  },
+  "*github.TextMatch": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.TextMatch",
+   "elem": "github.TextMatch"
+  },
+  "*github.Timestamp": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.Timestamp",
+   "elem": "github.Timestamp",
+   "unmarshaler": true
+  },
+  "*github.Tree": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.Tree",
+   "elem": "github.Tree"
+  },
+  "*github.TreeEntry": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.TreeEntry",
+   "elem": "github.TreeEntry"
+  },
+  "*github.User": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*github.User",
+   "elem": "github.User"
+  },
+  "*int": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*int",
+   "elem": "int"
+  },
+  "*int64": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*int64",
+   "elem": "int64"
+  },
+  "*string": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*string",
+   "elem": "string"
+  },
+  "[]*github.App": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*github.App",
+   "elem": "*github.App"
+  },
+  "[]*github.Commit": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*github.Commit",
+   "elem": "*github.Commit"
+  },
+  "[]*github.CommitFile": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*github.CommitFile",
+   "elem": "*github.CommitFile"
+  },
+  "[]*github.Match": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*github.Match",
+   "elem": "*github.Match"
+  },
+  "[]*github.RequiredStatusCheck": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*github.RequiredStatusCheck",
+   "elem": "*github.RequiredStatusCheck"
+  },
+  "[]*github.Team": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*github.Team",
+   "elem": "*github.Team"
+  },
+  "[]*github.TextMatch": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*github.TextMatch",
+   "elem": "*github.TextMatch"
+  },
+  "[]*github.TreeEntry": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*github.TreeEntry",
+   "elem": "*github.TreeEntry"
+  },
+  "[]*github.User": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*github.User",
+   "elem": "*github.User"
+  },
+  "[]github.Error": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]github.Error",
+   "elem": "github.Error"
+  },
+  "[]int": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]int",
+   "elem": "int"
+  },
+  "[]string": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]string",
+   "elem": "string"
+  },
+  "bool": {
+   "kind": "bool",
+   "name": "bool",
+   "string": "bool"
+  },
+  "github.AdminEnforcement": {
+   "kind": "struct",
+   "name": "AdminEnforcement",
+   "string": "github.AdminEnforcement",
+   "fields": [
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enabled",
+     "go": "Enabled",
+     "type": "bool"
+    }
+   ]
+  },
+  "github.AdvancedSecurity": {
+   "kind": "struct",
+   "name": "AdvancedSecurity",
+   "string": "github.AdvancedSecurity",
+   "fields": [
+    {
+     "json": "status",
+     "go": "Status",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.AllowDeletions": {
+   "kind": "struct",
+   "name": "AllowDeletions",
+   "string": "github.AllowDeletions",
+   "fields": [
+    {
+     "json": "enabled",
+     "go": "Enabled",
+     "type": "bool"
+    }
+   ]
+  },
+  "github.AllowForcePushes": {
+   "kind": "struct",
+   "name": "AllowForcePushes",
+   "string": "github.AllowForcePushes",
+   "fields": [
+    {
+     "json": "enabled",
+     "go": "Enabled",
+     "type": "bool"
+    }
+   ]
+  },
+  "github.AllowForkSyncing": {
+   "kind": "struct",
+   "name": "AllowForkSyncing",
+   "string": "github.AllowForkSyncing",
+   "fields": [
+    {
+     "json": "enabled",
+     "go": "Enabled",
+     "type": "*bool",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.App": {
+   "kind": "struct",
+   "name": "App",
+   "string": "github.App",
+   "fields": [
+    {
+     "json": "id",
+     "go": "ID",
+     "type": "*int64",
+     "omitempty": true
+    },
+    {
+     "json": "slug",
+     "go": "Slug",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "client_id",
+     "go": "ClientID",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "node_id",
+     "go": "NodeID",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "owner",
+     "go": "Owner",
+     "type": "*github.User",
+     "omitempty": true
+    },
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "description",
+     "go": "Description",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "external_url",
+     "go": "ExternalURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "html_url",
+     "go": "HTMLURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "created_at",
+     "go": "CreatedAt",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    },
+    {
+     "json": "updated_at",
+     "go": "UpdatedAt",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    },
+    {
+     "json": "permissions",
+     "go": "Permissions",
+     "type": "*github.InstallationPermissions",
+     "omitempty": true
+    },
+    {
+     "json": "events",
+     "go": "Events",
+     "type": "[]string",
+     "omitempty": true
+    },
+    {
+     "json": "installations_count",
+     "go": "InstallationsCount",
+     "type": "*int",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.Blob": {
+   "kind": "struct",
+   "name": "Blob",
+   "string": "github.Blob",
+   "fields": [
+    {
+     "json": "content",
+     "go": "Content",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "encoding",
+     "go": "Encoding",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "sha",
+     "go": "SHA",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "size",
+     "go": "Size",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "node_id",
+     "go": "NodeID",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.BlockCreations": {
+   "kind": "struct",
+   "name": "BlockCreations",
+   "string": "github.BlockCreations",
+   "fields": [
+    {
+     "json": "enabled",
+     "go": "Enabled",
+     "type": "*bool",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.Branch": {
+   "kind": "struct",
+   "name": "Branch",
+   "string": "github.Branch",
+   "fields": [
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "commit",
+     "go": "Commit",
+     "type": "*github.RepositoryCommit",
+     "omitempty": true
+    },
+    {
+     "json": "protected",
+     "go": "Protected",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "protection",
+     "go": "Protection",
+     "type": "*github.Protection",
+     "omitempty": true
+    },
+    {
+     "json": "protection_url",
+     "go": "ProtectionURL",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.BranchRestrictions": {
+   "kind": "struct",
+   "name": "BranchRestrictions",
+   "string": "github.BranchRestrictions",
+   "fields": [
+    {
+     "json": "users",
+     "go": "Users",
+     "type": "[]*github.User"
+    },
+    {
+     "json": "teams",
+     "go": "Teams",
+     "type": "[]*github.Team"
+    },
+    {
+     "json": "apps",
+     "go": "Apps",
+     "type": "[]*github.App"
+    }
+   ]
+  },
+  "github.BypassPullRequestAllowances": {
+   "kind": "struct",
+   "name": "BypassPullRequestAllowances",
+   "string": "github.BypassPullRequestAllowances",
+   "fields": [
+    {
+     "json": "users",
+     "go": "Users",
+     "type": "[]*github.User"
+    },
+    {
+     "json": "teams",
+     "go": "Teams",
+     "type": "[]*github.Team"
+    },
+    {
+     "json": "apps",
+     "go": "Apps",
+     "type": "[]*github.App"
+    }
+   ]
+  },
+  "github.CodeOfConduct": {
+   "kind": "struct",
+   "name": "CodeOfConduct",
+   "string": "github.CodeOfConduct",
+   "fields": [
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "key",
+     "go": "Key",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "body",
+     "go": "Body",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.CodeSecurity": {
+   "kind": "struct",
+   "name": "CodeSecurity",
+   "string": "github.CodeSecurity",
+   "fields": [
+    {
+     "json": "status",
+     "go": "Status",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.Commit": {
+   "kind": "struct",
+   "name": "Commit",
+   "string": "github.Commit",
+   "fields": [
+    {
+     "json": "sha",
+     "go": "SHA",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "author",
+     "go": "Author",
+     "type": "*github.CommitAuthor",
+     "omitempty": true
+    },
+    {
+     "json": "committer",
+     "go": "Committer",
+     "type": "*github.CommitAuthor",
+     "omitempty": true
+    },
+    {
+     "json": "message",
+     "go": "Message",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "tree",
+     "go": "Tree",
+     "type": "*github.Tree",
+     "omitempty": true
+    },
+    {
+     "json": "parents",
+     "go": "Parents",
+     "type": "[]*github.Commit",
+     "omitempty": true
+    },
+    {
+     "json": "html_url",
+     "go": "HTMLURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "verification",
+     "go": "Verification",
+     "type": "*github.SignatureVerification",
+     "omitempty": true
+    },
+    {
+     "json": "node_id",
+     "go": "NodeID",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "comment_count",
+     "go": "CommentCount",
+     "type": "*int",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.CommitAuthor": {
+   "kind": "struct",
+   "name": "CommitAuthor",
+   "string": "github.CommitAuthor",
+   "fields": [
+    {
+     "json": "date",
+     "go": "Date",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    },
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "email",
+     "go": "Email",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "username",
+     "go": "Login",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.CommitFile": {
+   "kind": "struct",
+   "name": "CommitFile",
+   "string": "github.CommitFile",
+   "fields": [
+    {
+     "json": "sha",
+     "go": "SHA",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "filename",
+     "go": "Filename",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "additions",
+     "go": "Additions",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "deletions",
+     "go": "Deletions",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "changes",
+     "go": "Changes",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "status",
+     "go": "Status",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "patch",
+     "go": "Patch",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "blob_url",
+     "go": "BlobURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "raw_url",
+     "go": "RawURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "contents_url",
+     "go": "ContentsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "previous_filename",
+     "go": "PreviousFilename",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.CommitStats": {
+   "kind": "struct",
+   "name": "CommitStats",
+   "string": "github.CommitStats",
+   "fields": [
+    {
+     "json": "additions",
+     "go": "Additions",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "deletions",
+     "go": "Deletions",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "total",
+     "go": "Total",
+     "type": "*int",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.DependabotSecurityUpdates": {
+   "kind": "struct",
+   "name": "DependabotSecurityUpdates",
+   "string": "github.DependabotSecurityUpdates",
+   "fields": [
+    {
+     "json": "status",
+     "go": "Status",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.DismissalRestrictions": {
+   "kind": "struct",
+   "name": "DismissalRestrictions",
+   "string": "github.DismissalRestrictions",
+   "fields": [
+    {
+     "json": "users",
+     "go": "Users",
+     "type": "[]*github.User"
+    },
+    {
+     "json": "teams",
+     "go": "Teams",
+     "type": "[]*github.Team"
+    },
+    {
+     "json": "apps",
+     "go": "Apps",
+     "type": "[]*github.App"
+    }
+   ]
+  },
+  "github.Error": {
+   "kind": "struct",
+   "name": "Error",
+   "string": "github.Error",
+   "fields": [
+    {
+     "json": "resource",
+     "go": "Resource",
+     "type": "string"
+    },
+    {
+     "json": "field",
+     "go": "Field",
+     "type": "string"
+    },
+    {
+     "json": "code",
+     "go": "Code",
+     "type": "string"
+    },
+    {
+     "json": "message",
+     "go": "Message",
+     "type": "string"
+    }
+   ],
+   "unmarshaler": true
+  },
+  "github.ErrorBlock": {
+   "kind": "struct",
+   "name": "ErrorBlock",
+   "string": "github.ErrorBlock",
+   "fields": [
+    {
+     "json": "reason",
+     "go": "Reason",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "created_at",
+     "go": "CreatedAt",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.ErrorResponse": {
+   "kind": "struct",
+   "name": "ErrorResponse",
+   "string": "github.ErrorResponse",
+   "fields": [
+    {
+     "json": "message",
+     "go": "Message",
+     "type": "string"
+    },
+    {
+     "json": "errors",
+     "go": "Errors",
+     "type": "[]github.Error"
+    },
+    {
+     "json": "block",
+     "go": "Block",
+     "type": "*github.ErrorBlock",
+     "omitempty": true
+    },
+    {
+     "json": "documentation_url",
+     "go": "DocumentationURL",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.InstallationPermissions": {
+   "kind": "struct",
+   "name": "InstallationPermissions",
+   "string": "github.InstallationPermissions",
+   "fields": [
+    {
+     "json": "actions",
+     "go": "Actions",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "actions_variables",
+     "go": "ActionsVariables",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "administration",
+     "go": "Administration",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "attestations",
+     "go": "Attestations",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "blocking",
+     "go": "Blocking",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "checks",
+     "go": "Checks",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "codespaces",
+     "go": "Codespaces",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "codespaces_lifecycle_admin",
+     "go": "CodespacesLifecycleAdmin",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "codespaces_metadata",
+     "go": "CodespacesMetadata",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "codespaces_secrets",
+     "go": "CodespacesSecrets",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "codespaces_user_secrets",
+     "go": "CodespacesUserSecrets",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "contents",
+     "go": "Contents",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "content_references",
+     "go": "ContentReferences",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "copilot_messages",
+     "go": "CopilotMessages",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "dependabot_secrets",
+     "go": "DependabotSecrets",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "deployments",
+     "go": "Deployments",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "discussions",
+     "go": "Discussions",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "emails",
+     "go": "Emails",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_ai_controls",
+     "go": "EnterpriseAIControls",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_copilot_metrics",
+     "go": "EnterpriseCopilotMetrics",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_credentials",
+     "go": "EnterpriseCredentials",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_custom_enterprise_roles",
+     "go": "EnterpriseCustomEnterpriseRoles",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_custom_org_roles",
+     "go": "EnterpriseCustomOrgRoles",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_custom_properties",
+     "go": "EnterpriseCustomProperties",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_custom_properties_for_organizations",
+     "go": "EnterpriseCustomPropertiesForOrgs",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_organizations",
+     "go": "EnterpriseOrganizations",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_organization_installations",
+     "go": "EnterpriseOrganizationInstallations",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_organization_installation_repositories",
+     "go": "EnterpriseOrgInstallationRepos",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_people",
+     "go": "EnterprisePeople",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_sso",
+     "go": "EnterpriseSSO",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enterprise_teams",
+     "go": "EnterpriseTeams",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "environments",
+     "go": "Environments",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "followers",
+     "go": "Followers",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "gists",
+     "go": "Gists",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "git_signing_ssh_public_keys",
+     "go": "GitSigningSSHPublicKeys",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "gpg_keys",
+     "go": "GPGKeys",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "interaction_limits",
+     "go": "InteractionLimits",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "issues",
+     "go": "Issues",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "keys",
+     "go": "Keys",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "metadata",
+     "go": "Metadata",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "members",
+     "go": "Members",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "merge_queues",
+     "go": "MergeQueues",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_actions_variables",
+     "go": "OrganizationActionsVariables",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_administration",
+     "go": "OrganizationAdministration",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_announcement_banners",
+     "go": "OrganizationAnnouncementBanners",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_api_insights",
+     "go": "OrganizationAPIInsights",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_codespaces",
+     "go": "OrganizationCodespaces",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_codespaces_secrets",
+     "go": "OrganizationCodespacesSecrets",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_codespaces_settings",
+     "go": "OrganizationCodespacesSettings",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_copilot_metrics",
+     "go": "OrganizationCopilotMetrics",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_copilot_seat_management",
+     "go": "OrganizationCopilotSeatManagement",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_custom_properties",
+     "go": "OrganizationCustomProperties",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_custom_roles",
+     "go": "OrganizationCustomRoles",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_custom_org_roles",
+     "go": "OrganizationCustomOrgRoles",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_dependabot_secrets",
+     "go": "OrganizationDependabotSecrets",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_events",
+     "go": "OrganizationEvents",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_hooks",
+     "go": "OrganizationHooks",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_knowledge_bases",
+     "go": "OrganizationKnowledgeBases",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_packages",
+     "go": "OrganizationPackages",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_personal_access_tokens",
+     "go": "OrganizationPersonalAccessTokens",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_personal_access_token_requests",
+     "go": "OrganizationPersonalAccessTokenRequests",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_plan",
+     "go": "OrganizationPlan",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_pre_receive_hooks",
+     "go": "OrganizationPreReceiveHooks",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_projects",
+     "go": "OrganizationProjects",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_secrets",
+     "go": "OrganizationSecrets",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_self_hosted_runners",
+     "go": "OrganizationSelfHostedRunners",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organization_user_blocking",
+     "go": "OrganizationUserBlocking",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "packages",
+     "go": "Packages",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "pages",
+     "go": "Pages",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "plan",
+     "go": "Plan",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "profile",
+     "go": "Profile",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "pull_requests",
+     "go": "PullRequests",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "repository_advisories",
+     "go": "RepositoryAdvisories",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "repository_custom_properties",
+     "go": "RepositoryCustomProperties",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "repository_hooks",
+     "go": "RepositoryHooks",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "repository_projects",
+     "go": "RepositoryProjects",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "repository_pre_receive_hooks",
+     "go": "RepositoryPreReceiveHooks",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "secrets",
+     "go": "Secrets",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "secret_scanning_alerts",
+     "go": "SecretScanningAlerts",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "security_events",
+     "go": "SecurityEvents",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "single_file",
+     "go": "SingleFile",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "starring",
+     "go": "Starring",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "statuses",
+     "go": "Statuses",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "team_discussions",
+     "go": "TeamDiscussions",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "user_events",
+     "go": "UserEvents",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "vulnerability_alerts",
+     "go": "VulnerabilityAlerts",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "watching",
+     "go": "Watching",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "workflows",
+     "go": "Workflows",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.License": {
+   "kind": "struct",
+   "name": "License",
+   "string": "github.License",
+   "fields": [
+    {
+     "json": "key",
+     "go": "Key",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "spdx_id",
+     "go": "SPDXID",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "html_url",
+     "go": "HTMLURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "featured",
+     "go": "Featured",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "description",
+     "go": "Description",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "implementation",
+     "go": "Implementation",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "permissions",
+     "go": "Permissions",
+     "type": "*[]string",
+     "omitempty": true
+    },
+    {
+     "json": "conditions",
+     "go": "Conditions",
+     "type": "*[]string",
+     "omitempty": true
+    },
+    {
+     "json": "limitations",
+     "go": "Limitations",
+     "type": "*[]string",
+     "omitempty": true
+    },
+    {
+     "json": "body",
+     "go": "Body",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.LockBranch": {
+   "kind": "struct",
+   "name": "LockBranch",
+   "string": "github.LockBranch",
+   "fields": [
+    {
+     "json": "enabled",
+     "go": "Enabled",
+     "type": "*bool",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.Match": {
+   "kind": "struct",
+   "name": "Match",
+   "string": "github.Match",
+   "fields": [
+    {
+     "json": "text",
+     "go": "Text",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "indices",
+     "go": "Indices",
+     "type": "[]int",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.Organization": {
+   "kind": "struct",
+   "name": "Organization",
+   "string": "github.Organization",
+   "fields": [
+    {
+     "json": "login",
+     "go": "Login",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "id",
+     "go": "ID",
+     "type": "*int64",
+     "omitempty": true
+    },
+    {
+     "json": "node_id",
+     "go": "NodeID",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "avatar_url",
+     "go": "AvatarURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "html_url",
+     "go": "HTMLURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "company",
+     "go": "Company",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "blog",
+     "go": "Blog",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "location",
+     "go": "Location",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "email",
+     "go": "Email",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "twitter_username",
+     "go": "TwitterUsername",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "description",
+     "go": "Description",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "public_repos",
+     "go": "PublicRepos",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "public_gists",
+     "go": "PublicGists",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "followers",
+     "go": "Followers",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "following",
+     "go": "Following",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "created_at",
+     "go": "CreatedAt",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    },
+    {
+     "json": "updated_at",
+     "go": "UpdatedAt",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    },
+    {
+     "json": "archived_at",
+     "go": "ArchivedAt",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    },
+    {
+     "json": "total_private_repos",
+     "go": "TotalPrivateRepos",
+     "type": "*int64",
+     "omitempty": true
+    },
+    {
+     "json": "owned_private_repos",
+     "go": "OwnedPrivateRepos",
+     "type": "*int64",
+     "omitempty": true
+    },
+    {
+     "json": "private_gists",
+     "go": "PrivateGists",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "disk_usage",
+     "go": "DiskUsage",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "collaborators",
+     "go": "Collaborators",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "billing_email",
+     "go": "BillingEmail",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "plan",
+     "go": "Plan",
+     "type": "*github.Plan",
+     "omitempty": true
+    },
+    {
+     "json": "two_factor_requirement_enabled",
+     "go": "TwoFactorRequirementEnabled",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "is_verified",
+     "go": "IsVerified",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "has_organization_projects",
+     "go": "HasOrganizationProjects",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "has_repository_projects",
+     "go": "HasRepositoryProjects",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "default_repository_permission",
+     "go": "DefaultRepoPermission",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "default_repository_settings",
+     "go": "DefaultRepoSettings",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_create_repositories",
+     "go": "MembersCanCreateRepos",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_create_public_repositories",
+     "go": "MembersCanCreatePublicRepos",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_create_private_repositories",
+     "go": "MembersCanCreatePrivateRepos",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_create_internal_repositories",
+     "go": "MembersCanCreateInternalRepos",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_fork_private_repositories",
+     "go": "MembersCanForkPrivateRepos",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "deploy_keys_enabled_for_repositories",
+     "go": "DeployKeysEnabledForRepositories",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "members_allowed_repository_creation_type",
+     "go": "MembersAllowedRepositoryCreationType",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_create_pages",
+     "go": "MembersCanCreatePages",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_create_public_pages",
+     "go": "MembersCanCreatePublicPages",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_create_private_pages",
+     "go": "MembersCanCreatePrivatePages",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "web_commit_signoff_required",
+     "go": "WebCommitSignoffRequired",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "advanced_security_enabled_for_new_repositories",
+     "go": "AdvancedSecurityEnabledForNewRepos",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "dependabot_alerts_enabled_for_new_repositories",
+     "go": "DependabotAlertsEnabledForNewRepos",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "dependabot_security_updates_enabled_for_new_repositories",
+     "go": "DependabotSecurityUpdatesEnabledForNewRepos",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "dependency_graph_enabled_for_new_repositories",
+     "go": "DependencyGraphEnabledForNewRepos",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "secret_scanning_enabled_for_new_repositories",
+     "go": "SecretScanningEnabledForNewRepos",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "secret_scanning_push_protection_enabled_for_new_repositories",
+     "go": "SecretScanningPushProtectionEnabledForNewRepos",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "secret_scanning_validity_checks_enabled",
+     "go": "SecretScanningValidityChecksEnabled",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "secret_scanning_push_protection_custom_link_enabled",
+     "go": "SecretScanningPushProtectionCustomLinkEnabled",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "secret_scanning_push_protection_custom_link",
+     "go": "SecretScanningPushProtectionCustomLink",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_delete_repositories",
+     "go": "MembersCanDeleteRepositories",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_change_repo_visibility",
+     "go": "MembersCanChangeRepoVisibility",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_invite_outside_collaborators",
+     "go": "MembersCanInviteOutsideCollaborators",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_delete_issues",
+     "go": "MembersCanDeleteIssues",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "display_commenter_full_name_setting_enabled",
+     "go": "DisplayCommenterFullNameSettingEnabled",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "readers_can_create_discussions",
+     "go": "ReadersCanCreateDiscussions",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_create_teams",
+     "go": "MembersCanCreateTeams",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "members_can_view_dependency_insights",
+     "go": "MembersCanViewDependencyInsights",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "default_repository_branch",
+     "go": "DefaultRepositoryBranch",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "events_url",
+     "go": "EventsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "hooks_url",
+     "go": "HooksURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "issues_url",
+     "go": "IssuesURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "members_url",
+     "go": "MembersURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "public_members_url",
+     "go": "PublicMembersURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "repos_url",
+     "go": "ReposURL",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.Plan": {
+   "kind": "struct",
+   "name": "Plan",
+   "string": "github.Plan",
+   "fields": [
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "space",
+     "go": "Space",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "collaborators",
+     "go": "Collaborators",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "private_repos",
+     "go": "PrivateRepos",
+     "type": "*int64",
+     "omitempty": true
+    },
+    {
+     "json": "filled_seats",
+     "go": "FilledSeats",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "seats",
+     "go": "Seats",
+     "type": "*int",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.Protection": {
+   "kind": "struct",
+   "name": "Protection",
+   "string": "github.Protection",
+   "fields": [
+    {
+     "json": "required_status_checks",
+     "go": "RequiredStatusChecks",
+     "type": "*github.RequiredStatusChecks"
+    },
+    {
+     "json": "required_pull_request_reviews",
+     "go": "RequiredPullRequestReviews",
+     "type": "*github.PullRequestReviewsEnforcement"
+    },
+    {
+     "json": "enforce_admins",
+     "go": "EnforceAdmins",
+     "type": "*github.AdminEnforcement"
+    },
+    {
+     "json": "restrictions",
+     "go": "Restrictions",
+     "type": "*github.BranchRestrictions"
+    },
+    {
+     "json": "required_linear_history",
+     "go": "RequireLinearHistory",
+     "type": "*github.RequireLinearHistory"
+    },
+    {
+     "json": "allow_force_pushes",
+     "go": "AllowForcePushes",
+     "type": "*github.AllowForcePushes"
+    },
+    {
+     "json": "allow_deletions",
+     "go": "AllowDeletions",
+     "type": "*github.AllowDeletions"
+    },
+    {
+     "json": "required_conversation_resolution",
+     "go": "RequiredConversationResolution",
+     "type": "*github.RequiredConversationResolution"
+    },
+    {
+     "json": "block_creations",
+     "go": "BlockCreations",
+     "type": "*github.BlockCreations",
+     "omitempty": true
+    },
+    {
+     "json": "lock_branch",
+     "go": "LockBranch",
+     "type": "*github.LockBranch",
+     "omitempty": true
+    },
+    {
+     "json": "allow_fork_syncing",
+     "go": "AllowForkSyncing",
+     "type": "*github.AllowForkSyncing",
+     "omitempty": true
+    },
+    {
+     "json": "required_signatures",
+     "go": "RequiredSignatures",
+     "type": "*github.SignaturesProtectedBranch",
+     "omitempty": true
+    },
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.PullRequestReviewsEnforcement": {
+   "kind": "struct",
+   "name": "PullRequestReviewsEnforcement",
+   "string": "github.PullRequestReviewsEnforcement",
+   "fields": [
+    {
+     "json": "bypass_pull_request_allowances",
+     "go": "BypassPullRequestAllowances",
+     "type": "*github.BypassPullRequestAllowances",
+     "omitempty": true
+    },
+    {
+     "json": "dismissal_restrictions",
+     "go": "DismissalRestrictions",
+     "type": "*github.DismissalRestrictions",
+     "omitempty": true
+    },
+    {
+     "json": "dismiss_stale_reviews",
+     "go": "DismissStaleReviews",
+     "type": "bool"
+    },
+    {
+     "json": "require_code_owner_reviews",
+     "go": "RequireCodeOwnerReviews",
+     "type": "bool"
+    },
+    {
+     "json": "required_approving_review_count",
+     "go": "RequiredApprovingReviewCount",
+     "type": "int"
+    },
+    {
+     "json": "require_last_push_approval",
+     "go": "RequireLastPushApproval",
+     "type": "bool"
+    }
+   ]
+  },
+  "github.Repository": {
+   "kind": "struct",
+   "name": "Repository",
+   "string": "github.Repository",
+   "fields": [
+    {
+     "json": "id",
+     "go": "ID",
+     "type": "*int64",
+     "omitempty": true
+    },
+    {
+     "json": "node_id",
+     "go": "NodeID",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "owner",
+     "go": "Owner",
+     "type": "*github.User",
+     "omitempty": true
+    },
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "full_name",
+     "go": "FullName",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "description",
+     "go": "Description",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "homepage",
+     "go": "Homepage",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "code_of_conduct",
+     "go": "CodeOfConduct",
+     "type": "*github.CodeOfConduct",
+     "omitempty": true
+    },
+    {
+     "json": "default_branch",
+     "go": "DefaultBranch",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "master_branch",
+     "go": "MasterBranch",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "created_at",
+     "go": "CreatedAt",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    },
+    {
+     "json": "pushed_at",
+     "go": "PushedAt",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    },
+    {
+     "json": "updated_at",
+     "go": "UpdatedAt",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    },
+    {
+     "json": "html_url",
+     "go": "HTMLURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "clone_url",
+     "go": "CloneURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "git_url",
+     "go": "GitURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "mirror_url",
+     "go": "MirrorURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "ssh_url",
+     "go": "SSHURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "svn_url",
+     "go": "SVNURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "language",
+     "go": "Language",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "fork",
+     "go": "Fork",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "forks_count",
+     "go": "ForksCount",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "network_count",
+     "go": "NetworkCount",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "open_issues_count",
+     "go": "OpenIssuesCount",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "open_issues",
+     "go": "OpenIssues",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "stargazers_count",
+     "go": "StargazersCount",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "subscribers_count",
+     "go": "SubscribersCount",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "watchers_count",
+     "go": "WatchersCount",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "watchers",
+     "go": "Watchers",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "size",
+     "go": "Size",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "auto_init",
+     "go": "AutoInit",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "parent",
+     "go": "Parent",
+     "type": "*github.Repository",
+     "omitempty": true
+    },
+    {
+     "json": "source",
+     "go": "Source",
+     "type": "*github.Repository",
+     "omitempty": true
+    },
+    {
+     "json": "template_repository",
+     "go": "TemplateRepository",
+     "type": "*github.Repository",
+     "omitempty": true
+    },
+    {
+     "json": "organization",
+     "go": "Organization",
+     "type": "*github.Organization",
+     "omitempty": true
+    },
+    {
+     "json": "permissions",
+     "go": "Permissions",
+     "type": "*github.RepositoryPermissions",
+     "omitempty": true
+    },
+    {
+     "json": "allow_rebase_merge",
+     "go": "AllowRebaseMerge",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "allow_update_branch",
+     "go": "AllowUpdateBranch",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "allow_squash_merge",
+     "go": "AllowSquashMerge",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "allow_merge_commit",
+     "go": "AllowMergeCommit",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "allow_auto_merge",
+     "go": "AllowAutoMerge",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "allow_forking",
+     "go": "AllowForking",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "web_commit_signoff_required",
+     "go": "WebCommitSignoffRequired",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "delete_branch_on_merge",
+     "go": "DeleteBranchOnMerge",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "use_squash_pr_title_as_default",
+     "go": "UseSquashPRTitleAsDefault",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "squash_merge_commit_title",
+     "go": "SquashMergeCommitTitle",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "squash_merge_commit_message",
+     "go": "SquashMergeCommitMessage",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "merge_commit_title",
+     "go": "MergeCommitTitle",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "merge_commit_message",
+     "go": "MergeCommitMessage",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "topics",
+     "go": "Topics",
+     "type": "[]string",
+     "omitempty": true
+    },
+    {
+     "json": "custom_properties",
+     "go": "CustomProperties",
+     "type": "map[string]interface {}",
+     "omitempty": true
+    },
+    {
+     "json": "archived",
+     "go": "Archived",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "disabled",
+     "go": "Disabled",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "license",
+     "go": "License",
+     "type": "*github.License",
+     "omitempty": true
+    },
+    {
+     "json": "private",
+     "go": "Private",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "has_issues",
+     "go": "HasIssues",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "has_wiki",
+     "go": "HasWiki",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "has_pages",
+     "go": "HasPages",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "has_projects",
+     "go": "HasProjects",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "has_downloads",
+     "go": "HasDownloads",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "has_discussions",
+     "go": "HasDiscussions",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "has_pull_requests",
+     "go": "HasPullRequests",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "pull_request_creation_policy",
+     "go": "PullRequestCreationPolicy",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "is_template",
+     "go": "IsTemplate",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "license_template",
+     "go": "LicenseTemplate",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "gitignore_template",
+     "go": "GitignoreTemplate",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "security_and_analysis",
+     "go": "SecurityAndAnalysis",
+     "type": "*github.SecurityAndAnalysis",
+     "omitempty": true
+    },
+    {
+     "json": "team_id",
+     "go": "TeamID",
+     "type": "*int64",
+     "omitempty": true
+    },
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "archive_url",
+     "go": "ArchiveURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "assignees_url",
+     "go": "AssigneesURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "blobs_url",
+     "go": "BlobsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "branches_url",
+     "go": "BranchesURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "collaborators_url",
+     "go": "CollaboratorsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "comments_url",
+     "go": "CommentsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "commits_url",
+     "go": "CommitsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "compare_url",
+     "go": "CompareURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "contents_url",
+     "go": "ContentsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "contributors_url",
+     "go": "ContributorsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "deployments_url",
+     "go": "DeploymentsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "downloads_url",
+     "go": "DownloadsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "events_url",
+     "go": "EventsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "forks_url",
+     "go": "ForksURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "git_commits_url",
+     "go": "GitCommitsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "git_refs_url",
+     "go": "GitRefsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "git_tags_url",
+     "go": "GitTagsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "hooks_url",
+     "go": "HooksURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "issue_comment_url",
+     "go": "IssueCommentURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "issue_events_url",
+     "go": "IssueEventsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "issues_url",
+     "go": "IssuesURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "keys_url",
+     "go": "KeysURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "labels_url",
+     "go": "LabelsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "languages_url",
+     "go": "LanguagesURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "merges_url",
+     "go": "MergesURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "milestones_url",
+     "go": "MilestonesURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "notifications_url",
+     "go": "NotificationsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "pulls_url",
+     "go": "PullsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "releases_url",
+     "go": "ReleasesURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "stargazers_url",
+     "go": "StargazersURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "statuses_url",
+     "go": "StatusesURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "subscribers_url",
+     "go": "SubscribersURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "subscription_url",
+     "go": "SubscriptionURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "tags_url",
+     "go": "TagsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "trees_url",
+     "go": "TreesURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "teams_url",
+     "go": "TeamsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "text_matches",
+     "go": "TextMatches",
+     "type": "[]*github.TextMatch",
+     "omitempty": true
+    },
+    {
+     "json": "visibility",
+     "go": "Visibility",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "role_name",
+     "go": "RoleName",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.RepositoryCommit": {
+   "kind": "struct",
+   "name": "RepositoryCommit",
+   "string": "github.RepositoryCommit",
+   "fields": [
+    {
+     "json": "node_id",
+     "go": "NodeID",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "sha",
+     "go": "SHA",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "commit",
+     "go": "Commit",
+     "type": "*github.Commit",
+     "omitempty": true
+    },
+    {
+     "json": "author",
+     "go": "Author",
+     "type": "*github.User",
+     "omitempty": true
+    },
+    {
+     "json": "committer",
+     "go": "Committer",
+     "type": "*github.User",
+     "omitempty": true
+    },
+    {
+     "json": "parents",
+     "go": "Parents",
+     "type": "[]*github.Commit",
+     "omitempty": true
+    },
+    {
+     "json": "html_url",
+     "go": "HTMLURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "comments_url",
+     "go": "CommentsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "stats",
+     "go": "Stats",
+     "type": "*github.CommitStats",
+     "omitempty": true
+    },
+    {
+     "json": "files",
+     "go": "Files",
+     "type": "[]*github.CommitFile",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.RepositoryPermissions": {
+   "kind": "struct",
+   "name": "RepositoryPermissions",
+   "string": "github.RepositoryPermissions",
+   "fields": [
+    {
+     "json": "admin",
+     "go": "Admin",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "maintain",
+     "go": "Maintain",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "push",
+     "go": "Push",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "triage",
+     "go": "Triage",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "pull",
+     "go": "Pull",
+     "type": "*bool",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.RequireLinearHistory": {
+   "kind": "struct",
+   "name": "RequireLinearHistory",
+   "string": "github.RequireLinearHistory",
+   "fields": [
+    {
+     "json": "enabled",
+     "go": "Enabled",
+     "type": "bool"
+    }
+   ]
+  },
+  "github.RequiredConversationResolution": {
+   "kind": "struct",
+   "name": "RequiredConversationResolution",
+   "string": "github.RequiredConversationResolution",
+   "fields": [
+    {
+     "json": "enabled",
+     "go": "Enabled",
+     "type": "bool"
+    }
+   ]
+  },
+  "github.RequiredStatusCheck": {
+   "kind": "struct",
+   "name": "RequiredStatusCheck",
+   "string": "github.RequiredStatusCheck",
+   "fields": [
+    {
+     "json": "context",
+     "go": "Context",
+     "type": "string"
+    },
+    {
+     "json": "app_id",
+     "go": "AppID",
+     "type": "*int64",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.RequiredStatusChecks": {
+   "kind": "struct",
+   "name": "RequiredStatusChecks",
+   "string": "github.RequiredStatusChecks",
+   "fields": [
+    {
+     "json": "strict",
+     "go": "Strict",
+     "type": "bool"
+    },
+    {
+     "json": "contexts",
+     "go": "Contexts",
+     "type": "*[]string",
+     "omitempty": true
+    },
+    {
+     "json": "checks",
+     "go": "Checks",
+     "type": "*[]*github.RequiredStatusCheck",
+     "omitempty": true
+    },
+    {
+     "json": "contexts_url",
+     "go": "ContextsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.SecretScanning": {
+   "kind": "struct",
+   "name": "SecretScanning",
+   "string": "github.SecretScanning",
+   "fields": [
+    {
+     "json": "status",
+     "go": "Status",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.SecretScanningPushProtection": {
+   "kind": "struct",
+   "name": "SecretScanningPushProtection",
+   "string": "github.SecretScanningPushProtection",
+   "fields": [
+    {
+     "json": "status",
+     "go": "Status",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.SecretScanningValidityChecks": {
+   "kind": "struct",
+   "name": "SecretScanningValidityChecks",
+   "string": "github.SecretScanningValidityChecks",
+   "fields": [
+    {
+     "json": "status",
+     "go": "Status",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.SecurityAndAnalysis": {
+   "kind": "struct",
+   "name": "SecurityAndAnalysis",
+   "string": "github.SecurityAndAnalysis",
+   "fields": [
+    {
+     "json": "advanced_security",
+     "go": "AdvancedSecurity",
+     "type": "*github.AdvancedSecurity",
+     "omitempty": true
+    },
+    {
+     "json": "secret_scanning",
+     "go": "SecretScanning",
+     "type": "*github.SecretScanning",
+     "omitempty": true
+    },
+    {
+     "json": "secret_scanning_push_protection",
+     "go": "SecretScanningPushProtection",
+     "type": "*github.SecretScanningPushProtection",
+     "omitempty": true
+    },
+    {
+     "json": "dependabot_security_updates",
+     "go": "DependabotSecurityUpdates",
+     "type": "*github.DependabotSecurityUpdates",
+     "omitempty": true
+    },
+    {
+     "json": "secret_scanning_validity_checks",
+     "go": "SecretScanningValidityChecks",
+     "type": "*github.SecretScanningValidityChecks",
+     "omitempty": true
+    },
+    {
+     "json": "code_security",
+     "go": "CodeSecurity",
+     "type": "*github.CodeSecurity",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.SignatureVerification": {
+   "kind": "struct",
+   "name": "SignatureVerification",
+   "string": "github.SignatureVerification",
+   "fields": [
+    {
+     "json": "verified",
+     "go": "Verified",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "reason",
+     "go": "Reason",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "signature",
+     "go": "Signature",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "payload",
+     "go": "Payload",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.SignaturesProtectedBranch": {
+   "kind": "struct",
+   "name": "SignaturesProtectedBranch",
+   "string": "github.SignaturesProtectedBranch",
+   "fields": [
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "enabled",
+     "go": "Enabled",
+     "type": "*bool",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.Team": {
+   "kind": "struct",
+   "name": "Team",
+   "string": "github.Team",
+   "fields": [
+    {
+     "json": "id",
+     "go": "ID",
+     "type": "*int64",
+     "omitempty": true
+    },
+    {
+     "json": "node_id",
+     "go": "NodeID",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "description",
+     "go": "Description",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "slug",
+     "go": "Slug",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "permission",
+     "go": "Permission",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "privacy",
+     "go": "Privacy",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "notification_setting",
+     "go": "NotificationSetting",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "members_count",
+     "go": "MembersCount",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "repos_count",
+     "go": "ReposCount",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "organization",
+     "go": "Organization",
+     "type": "*github.Organization",
+     "omitempty": true
+    },
+    {
+     "json": "html_url",
+     "go": "HTMLURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "members_url",
+     "go": "MembersURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "repositories_url",
+     "go": "RepositoriesURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "parent",
+     "go": "Parent",
+     "type": "*github.Team",
+     "omitempty": true
+    },
+    {
+     "json": "ldap_dn",
+     "go": "LDAPDN",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "permissions",
+     "go": "Permissions",
+     "type": "map[string]bool",
+     "omitempty": true
+    },
+    {
+     "json": "assignment",
+     "go": "Assignment",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "access_source",
+     "go": "AccessSource",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.TextMatch": {
+   "kind": "struct",
+   "name": "TextMatch",
+   "string": "github.TextMatch",
+   "fields": [
+    {
+     "json": "object_url",
+     "go": "ObjectURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "object_type",
+     "go": "ObjectType",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "property",
+     "go": "Property",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "fragment",
+     "go": "Fragment",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "matches",
+     "go": "Matches",
+     "type": "[]*github.Match",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.Timestamp": {
+   "kind": "struct",
+   "name": "Timestamp",
+   "string": "github.Timestamp",
+   "fields": [
+    {
+     "json": "Time",
+     "go": "EMBEDDED:Time",
+     "type": "time.Time"
+    }
+   ],
+   "unmarshaler": true
+  },
+  "github.Tree": {
+   "kind": "struct",
+   "name": "Tree",
+   "string": "github.Tree",
+   "fields": [
+    {
+     "json": "sha",
+     "go": "SHA",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "tree",
+     "go": "Entries",
+     "type": "[]*github.TreeEntry",
+     "omitempty": true
+    },
+    {
+     "json": "truncated",
+     "go": "Truncated",
+     "type": "*bool",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.TreeEntry": {
+   "kind": "struct",
+   "name": "TreeEntry",
+   "string": "github.TreeEntry",
+   "fields": [
+    {
+     "json": "sha",
+     "go": "SHA",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "path",
+     "go": "Path",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "mode",
+     "go": "Mode",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "size",
+     "go": "Size",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "content",
+     "go": "Content",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    }
+   ]
+  },
+  "github.User": {
+   "kind": "struct",
+   "name": "User",
+   "string": "github.User",
+   "fields": [
+    {
+     "json": "login",
+     "go": "Login",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "id",
+     "go": "ID",
+     "type": "*int64",
+     "omitempty": true
+    },
+    {
+     "json": "user_view_type",
+     "go": "UserViewType",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "node_id",
+     "go": "NodeID",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "avatar_url",
+     "go": "AvatarURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "html_url",
+     "go": "HTMLURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "gravatar_id",
+     "go": "GravatarID",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "company",
+     "go": "Company",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "blog",
+     "go": "Blog",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "location",
+     "go": "Location",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "email",
+     "go": "Email",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "notification_email",
+     "go": "NotificationEmail",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "hireable",
+     "go": "Hireable",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "bio",
+     "go": "Bio",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "twitter_username",
+     "go": "TwitterUsername",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "public_repos",
+     "go": "PublicRepos",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "public_gists",
+     "go": "PublicGists",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "followers",
+     "go": "Followers",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "following",
+     "go": "Following",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "created_at",
+     "go": "CreatedAt",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    },
+    {
+     "json": "updated_at",
+     "go": "UpdatedAt",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    },
+    {
+     "json": "suspended_at",
+     "go": "SuspendedAt",
+     "type": "*github.Timestamp",
+     "omitempty": true
+    },
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "site_admin",
+     "go": "SiteAdmin",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "total_private_repos",
+     "go": "TotalPrivateRepos",
+     "type": "*int64",
+     "omitempty": true
+    },
+    {
+     "json": "owned_private_repos",
+     "go": "OwnedPrivateRepos",
+     "type": "*int64",
+     "omitempty": true
+    },
+    {
+     "json": "private_gists",
+     "go": "PrivateGists",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "disk_usage",
+     "go": "DiskUsage",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "collaborators",
+     "go": "Collaborators",
+     "type": "*int",
+     "omitempty": true
+    },
+    {
+     "json": "two_factor_authentication",
+     "go": "TwoFactorAuthentication",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "plan",
+     "go": "Plan",
+     "type": "*github.Plan",
+     "omitempty": true
+    },
+    {
+     "json": "business_plus",
+     "go": "BusinessPlus",
+     "type": "*bool",
+     "omitempty": true
+    },
+    {
+     "json": "ldap_dn",
+     "go": "LdapDn",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "url",
+     "go": "URL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "events_url",
+     "go": "EventsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "following_url",
+     "go": "FollowingURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "followers_url",
+     "go": "FollowersURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "gists_url",
+     "go": "GistsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "organizations_url",
+     "go": "OrganizationsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "received_events_url",
+     "go": "ReceivedEventsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "repos_url",
+     "go": "ReposURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "starred_url",
+     "go": "StarredURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "subscriptions_url",
+     "go": "SubscriptionsURL",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "text_matches",
+     "go": "TextMatches",
+     "type": "[]*github.TextMatch",
+     "omitempty": true
+    },
+    {
+     "json": "permissions",
+     "go": "Permissions",
+     "type": "*github.RepositoryPermissions",
+     "omitempty": true
+    },
+    {
+     "json": "role_name",
+     "go": "RoleName",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "assignment",
+     "go": "Assignment",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "inherited_from",
+     "go": "InheritedFrom",
+     "type": "[]*github.Team",
+     "omitempty": true
+    },
+    {
+     "json": "role",
+     "go": "Role",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "inherited",
+     "go": "Inherited",
+     "type": "*bool",
+     "omitempty": true
+    }
+   ]
+  },
+  "int": {
+   "kind": "int",
+   "name": "int",
+   "string": "int"
+  },
+  "int64": {
+   "kind": "int64",
+   "name": "int64",
+   "string": "int64"
+  },
+  "interface {}": {
+   "kind": "interface",
+   "name": "",
+   "string": "interface {}"
+  },
+  "map[string]bool": {
+   "kind": "map",
+   "name": "",
+   "string": "map[string]bool",
+   "elem": "bool",
+   "key": "string"
+  },
+  "map[string]interface {}": {
+   "kind": "map",
+   "name": "",
+   "string": "map[string]interface {}",
+   "elem": "interface {}",
+   "key": "string"
+  },
+  "string": {
+   "kind": "string",
+   "name": "string",
+   "string": "string"
+  },
+  "time.Time": {
+   "kind": "struct",
+   "name": "Time",
+   "string": "time.Time",
+   "unmarshaler": true
+  }
+ }
+}

@@ -1,0 +1,143 @@
+H = "http://127.0.0.1:18801"
+S = "https://127.0.0.1:18802"
+import os
+HERE_CERTS = os.path.join("/tmp/claude-0/s/471792556918/scratchpad/httptls", "certs")
+NOPROXY = {"HTTP_PROXY": None, "HTTPS_PROXY": None, "NO_PROXY": None}
+CASES = []
+
+
+def c(name, url, headers=None, env=None, args=None, tls=None, timeout=60):
+    dsn = {"url": url}
+    if headers is not None:
+        dsn["headers"] = headers
+    if tls is not None:
+        dsn["tls"] = tls
+    case = {"name": name, "dsn": dsn, "env": env or {}, "timeout": timeout}
+    if args:
+        case["args"] = args
+    CASES.append(case)
+
+
+# success paths
+for p in ["schema.json", "gzip", "minimal", "trailing", "twovalues", "jp", "big", "no-length-close",
+          "trunc-complete", "500-json", "redirect", "redirect-https", "redirect-other-host", "redirect-307"]:
+    c("http-" + p, f"{H}/{p}")
+c("https-schema", f"{S}/schema.json")
+S1 = "https://127.0.0.1:18816"
+for p in ["schema.json", "gzip", "big", "headers", "404", "half", "trunc", "redirect", "redirect-h2", "timeout"]:
+    c("https11-" + p, f"{S1}/{p}")
+c("https11-localhost", "https://localhost:18816/headers", {"X-K": "v", "User-Agent": "ua"})
+c("https11-unknown-authority", f"{S1}/schema.json", env={"SSL_CERT_FILE": "/etc/ssl/certs/ca-certificates.crt"})
+c("https11-cert-dir", f"{S1}/schema.json", env={"SSL_CERT_FILE": "/nonexistent", "SSL_CERT_DIR": HERE_CERTS})
+c("https11-proxy-connect", "https://192.0.2.2:18816/headers", env={"HTTPS_PROXY": "http://127.0.0.1:18806", "NO_PROXY": None})
+c("https11-proxy-auth", "https://192.0.2.2:18816/headers", env={"HTTPS_PROXY": "http://user:pw@127.0.0.1:18807", "NO_PROXY": None})
+c("https-localhost", "https://localhost:18802/schema.json")
+c("https-gzip", f"{S}/gzip")
+c("https-tls12", "https://127.0.0.1:18812/schema.json")
+c("md-out", f"{H}/schema.json", args=["out", "-t", "md"])
+c("yaml-out", f"{H}/schema.json", args=["out", "-t", "yaml"])
+c("ls", f"{H}/schema.json", args=["ls"])
+c("lint", f"{H}/schema.json", args=["lint"])
+c("jp-md", f"{H}/jp", args=["out", "-t", "md"])
+# decode / repair errors
+for p in ["404", "500", "empty", "ws", "html", "invalid", "invalid2", "half", "typeerr", "array", "null",
+          "repairerr", "nonascii-err", "big-err", "trunc", "trunc-empty", "chunk-trunc", "redirect-noloc"]:
+    c("http-" + p, f"{H}/{p}")
+c("https-404", f"{S}/404")
+# headers
+c("headers-none", f"{H}/headers")
+c("headers-custom", f"{H}/headers", {"X-Api-Key": "secret", "authorization": "Bearer abc", "x-multi": "a, b"})
+c("headers-case-dup", f"{H}/headers", {"x-a": "1", "X-A": "2"})
+c("headers-host", f"{H}/headers", {"Host": "example.com"})
+c("headers-ua", f"{H}/headers", {"User-Agent": "custom-agent/1"})
+c("headers-accept-enc", f"{H}/gzip", {"Accept-Encoding": "gzip"})
+c("headers-accept-enc-echo", f"{H}/headers", {"Accept-Encoding": "identity"})
+c("headers-content-length", f"{H}/headers", {"Content-Length": "5"})
+c("headers-connection", f"{H}/headers", {"Connection": "close"})
+c("headers-te", f"{H}/headers", {"Transfer-Encoding": "chunked"})
+c("headers-empty-value", f"{H}/headers", {"X-Empty": ""})
+c("headers-bad-name", f"{H}/headers", {"Bad Key": "v"})
+c("headers-bad-value", f"{H}/headers", {"X-Bad": "a\nb"})
+c("headers-bad-value-cr", f"{H}/headers", {"X-Bad": "a\rb"})
+c("headers-utf8-value", f"{H}/headers", {"X-Utf": "日本"})
+c("headers-auth-ok", f"{H}/auth", {"X-Api-Key": "secret"})
+c("headers-auth-missing", f"{H}/auth")
+c("headers-redirect-kept", f"{H}/redirect-307", {"X-Api-Key": "secret", "Authorization": "x"})
+c("headers-redirect-other-host", f"{H}/redirect-other-host", {"Authorization": "x", "Cookie": "a=b", "X-K": "v"})
+c("headers-https", f"{S}/headers", {"X-K": "v"})
+c("headers-env", f"{H}/headers", {"X-Token": "${TBLS_TEST_TOKEN}"}, env={"TBLS_TEST_TOKEN": "tok"})
+c("userinfo", "http://user:pass@127.0.0.1:18801/headers")
+c("userinfo-and-header", "http://user:pass@127.0.0.1:18801/headers", {"Authorization": "Bearer z"})
+c("query", f"{H}/headers?a=1&b=%20x")
+c("fragment", f"{H}/headers#frag")
+# TLS failures
+c("tls-unknown-authority", f"{S}/schema.json", env={"SSL_CERT_FILE": "/etc/ssl/certs/ca-certificates.crt"})
+c("tls-unknown-authority-nofile", f"{S}/schema.json", env={"SSL_CERT_FILE": "/nonexistent.pem"})
+c("tls-mismatch-ip", "https://127.0.0.1:18803/schema.json")
+c("tls-mismatch-name", "https://localhost:18803/schema.json")
+c("tls-expired", "https://127.0.0.1:18804/schema.json")
+c("tls-selfsigned", "https://127.0.0.1:18805/schema.json")
+c("tls-client-cert-required", "https://127.0.0.1:18811/schema.json")
+c("tls-to-http-port", "https://127.0.0.1:18801/schema.json")
+c("http-to-tls-port", "http://127.0.0.1:18802/schema.json")
+c("redirect-to-bad-tls", f"{H}/redirect-bad")
+c("dsn-tls-rejected", f"{S}/schema.json", tls={"ca": "certs/ca.pem"})
+c("dsn-tls-empty", f"{S}/schema.json", tls={})
+c("dsn-tls-verify-bad", f"{S}/schema.json", tls={"verify": "x"})
+# connection failures
+c("refused", "http://127.0.0.1:1/x")
+c("refused-https", "https://127.0.0.1:1/x")
+c("closed-after-request", "http://127.0.0.1:18808/x")
+c("reset-after-request", "http://127.0.0.1:18813/x")
+c("partial-headers", "http://127.0.0.1:18814/x")
+c("reset-in-body", "http://127.0.0.1:18815/x")
+c("garbage", "http://127.0.0.1:18809/x")
+c("tls-closed", "https://127.0.0.1:18808/x")
+c("unknown-host", "http://nonexistent.invalid/x")
+c("redirect-refused", f"{H}/redirect-refused")
+c("redirect-badloc", f"{H}/redirect-badloc")
+c("redirect-loop", f"{H}/loop")
+# URL errors
+c("url-bad-bracket", "http://[::1")
+c("url-space", "http://a b/")
+c("url-pct", "http://%zz/")
+c("url-no-host", "http:///x")
+c("url-empty-https", "https://")
+c("url-bad-port", "http://127.0.0.1:99999/")
+c("url-ctl", "http://127.0.0.1:18801/\x7f")
+# timeouts (10 s client timeout)
+c("timeout-headers", f"{H}/slow-headers", timeout=60)
+c("timeout-body", f"{H}/slow-body", timeout=60)
+c("timeout-complete", f"{H}/slow-complete", timeout=60)
+c("timeout-raw", "http://127.0.0.1:18810/x", timeout=60)
+c("timeout-tls", "https://127.0.0.1:18810/x", timeout=60)
+# proxies (loopback targets are never proxied; 192.0.2.2 is this host's own address)
+P = "http://192.0.2.2:18801"
+PS = "https://192.0.2.2:18802"
+c("proxy-http", f"{P}/headers", env={"HTTP_PROXY": "http://127.0.0.1:18806", "HTTPS_PROXY": None, "NO_PROXY": None})
+c("proxy-http-lower", f"{P}/headers", env={"http_proxy": "http://127.0.0.1:18806", "HTTP_PROXY": None, "NO_PROXY": None})
+c("proxy-https-connect", f"{PS}/headers", env={"HTTPS_PROXY": "http://127.0.0.1:18806", "NO_PROXY": None})
+c("proxy-no-proxy", f"{P}/headers", env={"HTTP_PROXY": "http://127.0.0.1:18806", "NO_PROXY": "192.0.2.2"})
+c("proxy-no-proxy-star", f"{P}/headers", env={"HTTP_PROXY": "http://127.0.0.1:18806", "NO_PROXY": "*"})
+c("proxy-loopback-direct", f"{H}/headers", env={"HTTP_PROXY": "http://127.0.0.1:18806", "NO_PROXY": None})
+c("proxy-refused", f"{P}/headers", env={"HTTP_PROXY": "http://127.0.0.1:1", "NO_PROXY": None})
+c("proxy-refused-https", f"{PS}/headers", env={"HTTPS_PROXY": "http://127.0.0.1:1", "NO_PROXY": None})
+c("proxy-407-http", f"{P}/headers", env={"HTTP_PROXY": "http://127.0.0.1:18807", "NO_PROXY": None})
+c("proxy-407-https", f"{PS}/headers", env={"HTTPS_PROXY": "http://127.0.0.1:18807", "NO_PROXY": None})
+c("proxy-auth-http", f"{P}/headers", env={"HTTP_PROXY": "http://user:pw@127.0.0.1:18807", "NO_PROXY": None})
+c("proxy-auth-https", f"{PS}/headers", env={"HTTPS_PROXY": "http://user:pw@127.0.0.1:18807", "NO_PROXY": None})
+c("proxy-bad-url", f"{P}/headers", env={"HTTP_PROXY": "http://[::1", "NO_PROXY": None})
+c("proxy-schemeless", f"{P}/headers", env={"HTTP_PROXY": "127.0.0.1:18806", "NO_PROXY": None})
+c("proxy-socks", f"{P}/headers", env={"HTTP_PROXY": "socks5://127.0.0.1:1", "NO_PROXY": None})
+c("proxy-https-proxy-scheme", f"{P}/headers", env={"HTTP_PROXY": "https://127.0.0.1:18802", "NO_PROXY": None})
+c("proxy-cgi", f"{P}/headers", env={"HTTP_PROXY": "http://127.0.0.1:18806", "REQUEST_METHOD": "GET", "NO_PROXY": None})
+c("proxy-tls-mismatch", "https://192.0.2.2:18803/x", env={"HTTPS_PROXY": "http://127.0.0.1:18806", "NO_PROXY": None})
+CASES.append({"name": "dsn-tls-empty-map", "config": 'dsn:\n  url: "https://127.0.0.1:18816/schema.json"\n  tls: {}\n', "env": {}})
+CASES.append({"name": "dsn-tls-http", "config": 'dsn:\n  url: "http://127.0.0.1:18801/schema.json"\n  tls:\n    ca: certs/ca.pem\n', "env": {}})
+CASES.append({"name": "dsn-tls-env-empty", "config": 'dsn:\n  url: "https://127.0.0.1:18816/schema.json"\n  tls:\n    ca: "${NOPE_UNSET}"\n', "env": {}})
+CASES.append({"name": "headers-null", "config": 'dsn:\n  url: "http://127.0.0.1:18801/headers"\n  headers:\n', "env": {}})
+CASES.append({"name": "headers-int", "config": 'dsn:\n  url: "http://127.0.0.1:18801/headers"\n  headers:\n    X-N: 1\n    X-B: true\n', "env": {}})
+CASES.append({"name": "dsn-string-form", "config": 'dsn: "http://127.0.0.1:18801/headers"\n', "env": {}})
+CASES.append({"name": "diff-http", "config": 'dsn: "http://127.0.0.1:18801/schema.json"\n', "env": {}, "args": ["diff", "http://127.0.0.1:18801/minimal"]})
+CASES.append({"name": "doc-http", "config": 'dsn: "http://127.0.0.1:18801/minimal"\ndocPath: out\ner:\n  skip: true\n', "env": {}, "args": ["doc", "--rm-dist"]})
+CASES.append({"name": "out-arg-dsn", "config": 'name: x\n', "env": {}, "args": ["out", "-t", "json", "http://127.0.0.1:18801/minimal"]})

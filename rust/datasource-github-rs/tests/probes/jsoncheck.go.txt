@@ -1,0 +1,114 @@
+// jsoncheck: decodes go-github v90 response bodies exactly as ghfs' calls do
+// (json.NewDecoder(body).Decode(&x) with x a nil *Repository|*Branch|*Tree|*Blob, and
+// CheckResponse's json.Unmarshal(data, &ErrorResponse{})), and prints what ghfs reads.
+// Input: JSONL {"root": "Repository|Branch|Tree|Blob|ErrorResponse", "doc": "..."}.
+// Output: JSONL {"out": "..."} in the format of datasource_github_rs::decode_probe.
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/google/go-github/v90/github"
+)
+
+type in struct {
+	Root string `json:"root"`
+	Doc  string `json:"doc"`
+}
+
+func q(s string) string { b, _ := json.Marshal(s); return string(b) }
+
+func run(root, doc string) (out string) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = "panic"
+		}
+	}()
+	dec := json.NewDecoder(bytes.NewReader([]byte(doc)))
+	switch root {
+	case "Repository":
+		var r *github.Repository
+		if err := dec.Decode(&r); err != nil {
+			if err == io.EOF {
+				return "eof"
+			}
+			return "err:" + err.Error()
+		}
+		if r == nil {
+			return "nil"
+		}
+		return "ok:" + q(r.GetDefaultBranch())
+	case "Branch":
+		var b *github.Branch
+		if err := dec.Decode(&b); err != nil {
+			if err == io.EOF {
+				return "eof"
+			}
+			return "err:" + err.Error()
+		}
+		if b == nil {
+			return "nil"
+		}
+		return "ok:" + q(b.GetCommit().GetSHA())
+	case "Tree":
+		var t *github.Tree
+		if err := dec.Decode(&t); err != nil {
+			if err == io.EOF {
+				return "eof"
+			}
+			return "err:" + err.Error()
+		}
+		if t == nil {
+			return "nil"
+		}
+		var parts []string
+		for _, e := range t.Entries {
+			parts = append(parts, q(e.GetType())+","+q(e.GetPath())+","+q(e.GetSHA())+","+q(e.GetMode()))
+		}
+		return "ok:[" + strings.Join(parts, ";") + "]"
+	case "Blob":
+		var b *github.Blob
+		if err := dec.Decode(&b); err != nil {
+			if err == io.EOF {
+				return "eof"
+			}
+			return "err:" + err.Error()
+		}
+		if b == nil {
+			return "nil"
+		}
+		c := "nil"
+		if b.Content != nil {
+			c = q(*b.Content)
+		}
+		return "ok:" + q(b.GetEncoding()) + "," + c
+	case "ErrorResponse":
+		e := &github.ErrorResponse{}
+		if err := json.Unmarshal([]byte(doc), e); err != nil {
+			return "reset"
+		}
+		return "ok:" + q(e.Message) + "," + q(fmt.Sprintf("%+v", e.Errors)) + "," + q(e.DocumentationURL)
+	}
+	return "?"
+}
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 64<<20), 64<<20)
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	for sc.Scan() {
+		var x in
+		if err := json.Unmarshal(sc.Bytes(), &x); err != nil {
+			panic(err)
+		}
+		b, _ := json.Marshal(map[string]string{"out": run(x.Root, x.Doc)})
+		w.Write(append(b, '\n'))
+	}
+}

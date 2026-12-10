@@ -145,6 +145,8 @@ pub struct Config {
     pub ssl_key: String,
     pub ssl_root_cert: String,
     pub ssl_inline: bool,
+    /// `sslsni` (default true).
+    pub ssl_sni: bool,
     /// `connect_timeout` in seconds (Go keeps a `time.Duration`; zero or negative: none).
     pub connect_timeout_secs: i64,
     pub binary_parameters: bool,
@@ -182,6 +184,7 @@ impl Default for Config {
             ssl_key: String::new(),
             ssl_root_cert: String::new(),
             ssl_inline: false,
+            ssl_sni: true,
             connect_timeout_secs: 0,
             binary_parameters: false,
             client_encoding: String::new(),
@@ -239,6 +242,19 @@ impl Env {
 }
 
 impl Config {
+    /// `ssl_min_protocol_version` / `ssl_max_protocol_version` as `tls.Config` versions
+    /// (`SSLProtocolVersion.tlsconf`; 0 when unset).
+    pub fn ssl_protocol_versions(&self) -> (u16, u16) {
+        let v = |k: &str| match self.other.get(k).map(String::as_str) {
+            Some("TLSv1.0") => 0x0301,
+            Some("TLSv1.1") => 0x0302,
+            Some("TLSv1.2") => 0x0303,
+            Some("TLSv1.3") => 0x0304,
+            _ => 0,
+        };
+        (v("ssl_min_protocol_version"), v("ssl_max_protocol_version"))
+    }
+
     fn isset(&self, name: &str) -> bool {
         self.set.iter().any(|s| s == name)
     }
@@ -593,6 +609,7 @@ fn set_from_tag(cfg: &mut Config, mut o: BTreeMap<String, String>, dsn: bool) ->
             Kind::Bool => match parse_bool(&val)? {
                 Ok(b) => match field.pg {
                     "sslinline" => cfg.ssl_inline = b,
+                    "sslsni" => cfg.ssl_sni = b,
                     "binary_parameters" => cfg.binary_parameters = b,
                     _ => {}
                 },

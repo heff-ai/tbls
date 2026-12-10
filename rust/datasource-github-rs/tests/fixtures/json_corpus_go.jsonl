@@ -1,0 +1,1500 @@
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"\",\"x\""}
+{"out":"ok:\"\",\"x\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"\",nil"}
+{"out":"err:json: cannot unmarshal number -1e999 into Go struct field .size of type int"}
+{"out":"err:json: cannot unmarshal string into Go struct field .permissions.pull of type bool"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.author.id of type int64"}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .permissions.push of type bool"}
+{"out":"ok:\"x\",\"[]\",\"y/secondary-rate-limits\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.author.login of type string"}
+{"out":"reset"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go struct field .sha of type string"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into Go struct field .protection of type github.Protection"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal object into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .full_name of type string"}
+{"out":"reset"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.commit.comment_count of type int"}
+{"out":"ok:\"\",\"x\""}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .encoding of type string"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:2020-01-01T00:00:00,5Z Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"\\u0001\""}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.node_id of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal number into Go struct field .language of type string"}
+{"out":"ok:\"\""}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.2.type of type string"}
+{"out":"ok:\"\",nil"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal number into Go struct field .protection.required_status_checks.contexts of type []string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.0.url of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.sha of type string"}
+{"out":"err:invalid character '\\\\' after object key"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:parsing time \"\\\"\\xc3\\xa9\\\"\" as \"\\\"2006-01-02T15:04:05Z07:00\\\"\": cannot parse \"\\xc3\\xa9\\\"\" as \"2006\""}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Tree"}
+{"out":"err:unexpected EOF"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.4.type of type string"}
+{"out":"ok:\"main\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.1.mode of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.1.path of type string"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal bool into Go struct field .protection.required_status_checks.checks.0.context of type string"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.2.sha of type string"}
+{"out":"err:json: cannot unmarshal object into Go struct field .encoding of type string"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"2020-01-01T25:00:00Z\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"\",\"x\""}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"reset"}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.4.sha of type string"}
+{"out":"reset"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Branch"}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.author.email of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.committer.name of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.committer of type github.User"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.author.login of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.1.mode of type string"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.4.mode of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"nil"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.url of type string"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.commit.author of type github.CommitAuthor"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.4.path of type string"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal string into Go struct field .tree.2.size of type int"}
+{"out":"err:json: cannot unmarshal array into .topics.2 of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"\\u0001\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Branch"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number 2000.0 into Go struct field .commit.author.id of type int64"}
+{"out":"err:json: cannot unmarshal string into .tree.0 of type github.TreeEntry"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.2.mode of type string"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into .tree.6 of type github.TreeEntry"}
+{"out":"err:json: cannot unmarshal number into Go struct field .node_id of type string"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Branch"}
+{"out":"err:json: cannot unmarshal number into Go struct field .owner.url of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .owner.login of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into .protection.required_status_checks.contexts.0 of type string"}
+{"out":"reset"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"eof"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal object into .protection.required_status_checks.contexts.0 of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal object into Go struct field .size of type int"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into .protection.required_status_checks.checks.0 of type github.RequiredStatusCheck"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:2020-1-1T0:0:0Z Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .protection.required_status_checks.contexts of type []string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .name of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.commit.comment_count of type int"}
+{"out":"ok:\"Validation Failed\",\"[]\",\"https://docs.github.com/rest\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .sha of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .size of type int"}
+{"out":"ok:\"x\",\"[]\",\"y/secondary-rate-limits\""}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .security_and_analysis.advanced_security.status of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"2020-01-01T25:00:00Z\",\"[]\",\"\\u003c\\u0026\\u003e\""}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.committer of type github.CommitAuthor"}
+{"out":"eof"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .commit.committer.login of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.author of type github.CommitAuthor"}
+{"out":"reset"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"err:invalid character 't' after object key"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .url of type string"}
+{"out":"err:json: cannot unmarshal string into .tree.1 of type github.TreeEntry"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"eof"}
+{"out":"reset"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Tree"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.4.type of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal array into Go struct field .node_id of type string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .protection of type github.Protection"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"reset"}
+{"out":"err:invalid character 'x' after object key"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Repository"}
+{"out":"eof"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .url of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"eof"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"\",\"2020-01-01T00:00:00Z\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.4.sha of type string"}
+{"out":"err:json: cannot unmarshal number 2000.0 into Go struct field .size of type int"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Tree"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .tree.2.size of type int"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .tree.4.mode of type string"}
+{"out":"ok:\"Validation Failed\",\"[{Resource: Field: Code: Message:é} {Resource: Field: Code: Message:2020-01-01T00:00:00,5Z} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"ok:\"main\""}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal array into Go struct field .size of type int"}
+{"out":"err:json: cannot unmarshal array into Go struct field .sha of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .encoding of type string"}
+{"out":"nil"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"2020-1-1T0:0:0Z\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal object into Go struct field .node_id of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.1.type of type string"}
+{"out":"err:json: cannot unmarshal object into Go struct field .protection.required_status_checks.contexts of type []string"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .sha of type string"}
+{"out":"ok:\"\""}
+{"out":"reset"}
+{"out":"eof"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"s\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"base64\",\"2020-01-01T25:00:00Z\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .name of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .has_discussions of type bool"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.2.sha of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"nil"}
+{"out":"err:json: cannot unmarshal string into Go struct field .tree.5.size of type int"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Branch"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"\\u2028\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.4.sha of type string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.commit.tree of type github.Tree"}
+{"out":"ok:\"\",\"x\""}
+{"out":"ok:\"main\""}
+{"out":"ok:\"main\""}
+{"out":"nil"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.2.type of type string"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"err:json: cannot unmarshal string into Go struct field .topics of type []string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.2.mode of type string"}
+{"out":"reset"}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"reset"}
+{"out":"ok:\"\",\"x\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .sha of type string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.commit.comment_count of type int"}
+{"out":"err:json: cannot unmarshal string into .tree.2 of type github.TreeEntry"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"err:json: cannot unmarshal bool into Go struct field .content of type string"}
+{"out":"reset"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.5.mode of type string"}
+{"out":"reset"}
+{"out":"ok:\"\""}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .url of type string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .tree.0.size of type int"}
+{"out":"ok:\"\",nil"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.2.mode of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.3.sha of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.0.size of type int"}
+{"out":"err:invalid character ',' looking for beginning of value"}
+{"out":"err:json: cannot unmarshal object into Go struct field .sha of type string"}
+{"out":"ok:[]"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.verification of type github.SignatureVerification"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Branch"}
+{"out":"ok:\"main\""}
+{"out":"ok:\"2020-01-01T00:00:00.123+09:00\",\"[]\",\"y/secondary-rate-limits\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .protection_url of type string"}
+{"out":"ok:\"2020-01-01T00:00:00.123+09:00\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"ok:\"2020-01-01T25:00:00Z\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .commit.sha of type string"}
+{"out":"ok:\"Validation Failed\",\"[{Resource: Field: Code: Message:2020-01-01T00:00:00,5Z} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:json: cannot unmarshal array into .tree.6 of type github.TreeEntry"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.1.path of type string"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"2020-01-01T00:00:00Z\""}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Blob"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Branch"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.author.login of type string"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal bool into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.url of type string"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal number into Go struct field .url of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Branch"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.0.mode of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.url of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.verification.payload of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"nil"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.html_url of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"ok:\"2020-01-01T00:00:00.123+09:00\""}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Branch"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Tree"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Branch"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.4.sha of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.url of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Branch"}
+{"out":"err:json: cannot unmarshal object into Go struct field .archived of type bool"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal string into .commit.parents.0 of type github.Commit"}
+{"out":"err:json: cannot unmarshal number into Go struct field .name of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Tree"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.verification of type github.SignatureVerification"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"nil"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .name of type string"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.tree of type github.Tree"}
+{"out":"err:json: cannot unmarshal number into Go struct field .url of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal object into Go struct field .encoding of type string"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .topics of type []string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .protection of type github.Protection"}
+{"out":"err:json: cannot unmarshal object into Go struct field .has_projects of type bool"}
+{"out":"err:json: cannot unmarshal number into Go struct field .encoding of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit of type github.RepositoryCommit"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"20200101\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go struct field .size of type int"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.1.url of type string"}
+{"out":"ok:\"é\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .url of type string"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal string into Go struct field .size of type int"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.0.url of type string"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.parents of type []*github.Commit"}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.comments_url of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .node_id of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.url of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"ok:\"main\""}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.0.url of type string"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.committer.login of type string"}
+{"out":"reset"}
+{"out":"err:invalid character '\\\\' looking for beginning of object key string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit of type github.RepositoryCommit"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.0.size of type int"}
+{"out":"err:unexpected EOF"}
+{"out":"nil"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.2.sha of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Tree"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.author.name of type string"}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.commit.verification.reason of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.verification.verified of type bool"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.node_id of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"2020-1-1T0:0:0Z\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"eof"}
+{"out":"err:invalid character ']' looking for beginning of value"}
+{"out":"reset"}
+{"out":"ok:\"main\""}
+{"out":"reset"}
+{"out":"ok:\"2020-01-01T25:00:00Z\""}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Blob"}
+{"out":"nil"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.1.mode of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into .tree.3 of type github.TreeEntry"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit of type github.RepositoryCommit"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal number into Go struct field .node_id of type string"}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.commit.verification.payload of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .encoding of type string"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.0.sha of type string"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal array into .tree.3 of type github.TreeEntry"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .is_template of type bool"}
+{"out":"eof"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.6.size of type int"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"err:json: cannot unmarshal string into .tree.6 of type github.TreeEntry"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Blob"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Repository"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal object into Go struct field .owner.login of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Branch"}
+{"out":"reset"}
+{"out":"ok:\"main\""}
+{"out":"eof"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .encoding of type string"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Repository"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"err:json: cannot unmarshal object into Go struct field .encoding of type string"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal string into Go struct field .tree.0.size of type int"}
+{"out":"nil"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .commit.author of type github.User"}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .security_and_analysis.advanced_security of type github.AdvancedSecurity"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"err:invalid character 'a' in literal true (expecting 'u')"}
+{"out":"err:json: cannot unmarshal number into Go struct field .protection.required_status_checks.checks of type []*github.RequiredStatusCheck"}
+{"out":"err:json: cannot unmarshal number into Go struct field .allow_auto_merge of type bool"}
+{"out":"err:json: cannot unmarshal string into Go struct field .allow_squash_merge of type bool"}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .has_discussions of type bool"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal string into Go struct field .size of type int"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"eof"}
+{"out":"ok:\"main\""}
+{"out":"reset"}
+{"out":"err:invalid character ',' after object key"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.2.url of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .protection.required_status_checks of type github.RequiredStatusChecks"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"2020-1-1T0:0:0Z\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .size of type int"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"2020-02-30T00:00:00Z\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal object into Go struct field .encoding of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.committer of type github.User"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Tree"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"\",\"x\""}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"ok:\"base64\",\"\\u2028\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.author.login of type string"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"ok:\"\",nil"}
+{"out":"ok:\"x\",\"[]\",\"20200101\""}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal bool into Go struct field .sha of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .node_id of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.3.sha of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.3.mode of type string"}
+{"out":"ok:\"base64\",\"\\u003c\\u0026\\u003e\""}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal number into Go struct field .truncated of type bool"}
+{"out":"eof"}
+{"out":"eof"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .protection.required_status_checks.checks.0.app_id of type int64"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.3.mode of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Tree"}
+{"out":"err:json: cannot unmarshal number into Go struct field .url of type string"}
+{"out":"ok:[\"blob\",\"\\u003c\\u0026\\u003e\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"err:invalid character 't' after object key:value pair"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.committer.name of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .sha of type string"}
+{"out":"ok:\"x\",\"[]\",\"y/secondary-rate-limits\""}
+{"out":"err:json: cannot unmarshal number into .tree.3 of type github.TreeEntry"}
+{"out":"ok:\"2020-1-1T0:0:0Z\""}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.3.mode of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Branch"}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal number into .tree.0 of type github.TreeEntry"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"main\""}
+{"out":"err:unexpected EOF"}
+{"out":"err:unexpected EOF"}
+{"out":"reset"}
+{"out":"ok:\"\\u2028\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.committer.id of type int64"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Branch"}
+{"out":"err:json: cannot unmarshal string into Go struct field .license of type github.License"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Branch"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"ok:\"\",\"x\""}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"\",\"x\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.0.path of type string"}
+{"out":"err:invalid character '}' after object key"}
+{"out":"err:json: cannot unmarshal number 1e999 into Go struct field .size of type int"}
+{"out":"err:json: cannot unmarshal bool into .protection.required_status_checks.checks.0 of type github.RequiredStatusCheck"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:[]"}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.2.path of type string"}
+{"out":"err:parsing time \"\\\"\\\"\" as \"\\\"2006-01-02T15:04:05Z07:00\\\"\": cannot parse \"\\\"\" as \"2006\""}
+{"out":"err:invalid character '}' looking for beginning of object key string"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Branch"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .size of type int"}
+{"out":"reset"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal object into .topics.2 of type string"}
+{"out":"eof"}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.3.url of type string"}
+{"out":"err:json: cannot unmarshal number into .tree.3 of type github.TreeEntry"}
+{"out":"ok:\"main\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal string into .tree.0 of type github.TreeEntry"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal object into Go struct field .url of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into Go struct field .sha of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .encoding of type string"}
+{"out":"nil"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Blob"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"reset"}
+{"out":"ok:\"\",\"x\""}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:\\u003c\\u0026\\u003e}]\",\"https://docs.github.com/rest\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Tree"}
+{"out":"err:json: cannot unmarshal number into Go struct field .node_id of type string"}
+{"out":"err:json: cannot unmarshal bool into .tree.0 of type github.TreeEntry"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Branch"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.url of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .encoding of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"\""}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Branch"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"nil"}
+{"out":"err:json: cannot unmarshal number 2000.0 into Go struct field .size of type int"}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.sha of type string"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit of type github.Commit"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Branch"}
+{"out":"ok:\"\""}
+{"out":"ok:\"x\",\"[]\",\"y/secondary-rate-limits\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.1.mode of type string"}
+{"out":"ok:\"\""}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Tree"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"s\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"nil"}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.tree.sha of type string"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal string into .protection.required_status_checks.checks.0 of type github.RequiredStatusCheck"}
+{"out":"reset"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"err:unexpected EOF"}
+{"out":"err:unexpected EOF"}
+{"out":"err:unexpected EOF"}
+{"out":"err:invalid character ',' in literal null (expecting 'u')"}
+{"out":"eof"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Blob"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .size of type int"}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.1.sha of type string"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Branch"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"reset"}
+{"out":"ok:\"main\""}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"x\",\"[]\",\"\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal string into .commit.parents.0 of type github.Commit"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.committer of type github.User"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.tree of type github.Tree"}
+{"out":"err:invalid character '}' looking for beginning of object key string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.commit.verification.payload of type string"}
+{"out":"ok:[]"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit of type github.RepositoryCommit"}
+{"out":"ok:\"\",\"2020-1-1T0:0:0Z\""}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"\",nil"}
+{"out":"err:json: cannot unmarshal string into .tree.3 of type github.TreeEntry"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .encoding of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"é\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"err:invalid character '\\\\' looking for beginning of value"}
+{"out":"ok:\"Validation Failed\",\"[{Resource: Field: Code: Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:invalid character 'x' looking for beginning of value"}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Tree"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Branch"}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.url of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:[\"\",\"\",\"\",\"\"]"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit of type github.RepositoryCommit"}
+{"out":"err:json: cannot unmarshal object into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .archived of type bool"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.verification.verified of type bool"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.6.sha of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .encoding of type string"}
+{"out":"nil"}
+{"out":"ok:\"\",\"x\""}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:json: cannot unmarshal number into .protection.required_status_checks.contexts.0 of type string"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"err:unexpected EOF"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:invalid character ']' in literal false (expecting 's')"}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .node_id of type string"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal number into Go struct field .language of type string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .private of type bool"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:invalid character 'x' after object key:value pair"}
+{"out":"err:json: cannot unmarshal number into Go struct field .protection.required_status_checks.checks of type []*github.RequiredStatusCheck"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.0.sha of type string"}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.commit.comment_count of type int"}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.html_url of type string"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"reset"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .protected of type bool"}
+{"out":"err:unexpected EOF"}
+{"out":"reset"}
+{"out":"ok:\"\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal number into Go struct field .license.url of type string"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Blob"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"err:json: cannot unmarshal object into Go struct field .default_branch of type string"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"err:json: cannot unmarshal string into .tree.0 of type github.TreeEntry"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.0.sha of type string"}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.4.path of type string"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"nil"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.2.mode of type string"}
+{"out":"reset"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:20200101}]\",\"\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .url of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.1.sha of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"eof"}
+{"out":"ok:\"\""}
+{"out":"ok:\"main\""}
+{"out":"ok:\"\""}
+{"out":"nil"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .sha of type string"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.author.name of type string"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Tree"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.commit.message of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.author.email of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .encoding of type string"}
+{"out":"ok:\"2020-01-01T00:00:00,5Z\",\"[]\",\"y/secondary-rate-limits\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .size of type int"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:[]"}
+{"out":"ok:\"2020-1-1T0:0:0Z\""}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into .topics.2 of type string"}
+{"out":"reset"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.comments_url of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.0.mode of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .url of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.committer.email of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"x\",\"[]\",\"2020-01-01T00:00:00,5Z\""}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"ok:\"\",\"x\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Branch"}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.3.mode of type string"}
+{"out":"ok:\"\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"reset"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"reset"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.5.url of type string"}
+{"out":"reset"}
+{"out":"nil"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .owner.url of type string"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:é Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .owner.site_admin of type bool"}
+{"out":"ok:\"2020-1-1T0:0:0Z\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .url of type string"}
+{"out":"reset"}
+{"out":"err:invalid character 'x' after object key"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .size of type int"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.committer of type github.CommitAuthor"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.verification of type github.SignatureVerification"}
+{"out":"err:unexpected EOF"}
+{"out":"nil"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"reset"}
+{"out":"ok:\"\",\"x\""}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:json: cannot unmarshal number into .protection.required_status_checks.contexts.0 of type string"}
+{"out":"err:parsing time \"1e999\" as \"\\\"2006-01-02T15:04:05Z07:00\\\"\": cannot parse \"1e999\" as \"\\\"\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .protection.required_status_checks.checks of type []*github.RequiredStatusCheck"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number 99999999999999999999 into Go struct field .owner.id of type int64"}
+{"out":"err:json: cannot unmarshal number into Go struct field .security_and_analysis.advanced_security.status of type string"}
+{"out":"ok:\"\",nil"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal string into .tree.0 of type github.TreeEntry"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Branch"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.3.url of type string"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal object into Go struct field .sha of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.author.login of type string"}
+{"out":"ok:\"main\""}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"20200101\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Tree"}
+{"out":"reset"}
+{"out":"eof"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go struct field .protection of type github.Protection"}
+{"out":"eof"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.author of type github.User"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.verification.signature of type string"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal number into Go struct field .security_and_analysis.advanced_security of type github.AdvancedSecurity"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.parents.0.sha of type string"}
+{"out":"reset"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .protection of type github.Protection"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal bool into Go struct field .protection.required_status_checks.contexts of type []string"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go struct field .stargazers_count of type int"}
+{"out":"err:json: cannot unmarshal number into Go struct field .url of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.1.path of type string"}
+{"out":"ok:\"\""}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Blob"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree of type []*github.TreeEntry"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Branch"}
+{"out":"reset"}
+{"out":"eof"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"nil"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"err:invalid character 'a' in literal true (expecting 'u')"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .tree.1.mode of type string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .protection.required_status_checks.checks of type []*github.RequiredStatusCheck"}
+{"out":"eof"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal string into Go struct field .size of type int"}
+{"out":"ok:\"\",nil"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.sha of type string"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .watchers of type int"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .owner.url of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.comments_url of type string"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal object into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal number into .tree.0 of type github.TreeEntry"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal number into Go struct field .name of type string"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"err:unexpected EOF"}
+{"out":"err:parsing time \"true\" as \"\\\"2006-01-02T15:04:05Z07:00\\\"\": cannot parse \"true\" as \"\\\"\""}
+{"out":"reset"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"nil"}
+{"out":"ok:[]"}
+{"out":"eof"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .permissions.push of type bool"}
+{"out":"err:json: cannot unmarshal array into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.parents.0.sha of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.6.path of type string"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"reset"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Tree"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.tree of type github.Tree"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal number into .tree.0 of type github.TreeEntry"}
+{"out":"err:json: cannot unmarshal string into Go struct field .permissions.pull of type bool"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.3.type of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .license of type github.License"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"2020-01-01T00:00:00Z\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"2020-01-01T25:00:00Z\",\"x\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.verification.verified of type bool"}
+{"out":"ok:\"main\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.5.mode of type string"}
+{"out":"reset"}
+{"out":"ok:\"x\",\"[]\",\"y/secondary-rate-limits\""}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .size of type int"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.6.path of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .name of type string"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.0.path of type string"}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.node_id of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.comment_count of type int"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal string into Go struct field .owner.site_admin of type bool"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:s Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.verification.verified of type bool"}
+{"out":"ok:\"é\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.0.path of type string"}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.parents of type []*github.Commit"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal string into .tree.1 of type github.TreeEntry"}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.commit.tree.sha of type string"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"ok:\"main\""}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .encoding of type string"}
+{"out":"eof"}
+{"out":"ok:\"x\",\"[]\",\"y/secondary-rate-limits\""}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Tree"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.committer of type github.User"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal array into .topics.2 of type string"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal number 1.5 into Go struct field .commit.author.id of type int64"}
+{"out":"err:json: cannot unmarshal number into Go struct field .owner.login of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"x\",\"[]\",\"é\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.committer of type github.CommitAuthor"}
+{"out":"err:json: cannot unmarshal string into Go struct field .watchers_count of type int"}
+{"out":"reset"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .tree of type []*github.TreeEntry"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code: Message:} {Resource: Field: Code: Message:\\u0001} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal array into Go struct field .node_id of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .allow_auto_merge of type bool"}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:json: cannot unmarshal bool into Go struct field .default_branch of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal number into Go struct field .node_id of type string"}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:json: cannot unmarshal number into .topics.1 of type string"}
+{"out":"err:json: cannot unmarshal object into Go struct field .sha of type string"}
+{"out":"err:parsing time \"1.5\" as \"\\\"2006-01-02T15:04:05Z07:00\\\"\": cannot parse \"1.5\" as \"\\\"\""}
+{"out":"ok:\"x\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .url of type string"}
+{"out":"reset"}
+{"out":"ok:\"main\""}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.5.type of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Branch"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"2020-01-01T00:00:00Z\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Branch"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.author.name of type string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .tree.2.size of type int"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .node_id of type string"}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"reset"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"nil"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"err:invalid character ',' after object key"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal object into Go struct field .sha of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.2.path of type string"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Tree"}
+{"out":"reset"}
+{"out":"ok:\"\\u003c\\u0026\\u003e\",\"[]\",\"y/secondary-rate-limits\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.5.sha of type string"}
+{"out":"err:invalid character '\"' in literal true (expecting 'e')"}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal object into Go struct field .tree.6.path of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .protected of type bool"}
+{"out":"ok:\"main\""}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal object into .protection.required_status_checks.contexts.0 of type string"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Branch"}
+{"out":"err:json: cannot unmarshal object into Go struct field .owner.site_admin of type bool"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal string into Go struct field .size of type int"}
+{"out":"err:json: cannot unmarshal string into .tree.4 of type github.TreeEntry"}
+{"out":"err:json: cannot unmarshal object into .topics.3 of type string"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"2020-01-01T00:00:00,5Z\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.0.sha of type string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.author.id of type int64"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.4.mode of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .protected of type bool"}
+{"out":"err:json: cannot unmarshal number into .topics.0 of type string"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Branch"}
+{"out":"ok:\"é\",\"x\""}
+{"out":"reset"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.committer of type github.CommitAuthor"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal number 99999999999999999999 into Go struct field .network_count of type int"}
+{"out":"err:json: cannot unmarshal array into Go struct field .delete_branch_on_merge of type bool"}
+{"out":"ok:\"x\",\"[]\",\"y/secondary-rate-limits\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .license.name of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .url of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Tree"}
+{"out":"reset"}
+{"out":"eof"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Branch"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.1.type of type string"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal object into Go struct field .node_id of type string"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .html_url of type string"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"ok:\"\",\"20200101\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.verification of type github.SignatureVerification"}
+{"out":"ok:\"\""}
+{"out":"eof"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Repository"}
+{"out":"nil"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Branch"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .protection of type github.Protection"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"2020-01-01T25:00:00Z\""}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"\",\"\\u2028\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal array into Go struct field .sha of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.committer.email of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .url of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal object into Go struct field .url of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal number into .tree.3 of type github.TreeEntry"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal array into Go struct field .default_branch of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .owner of type github.User"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal bool into .tree.2 of type github.TreeEntry"}
+{"out":"ok:\"\""}
+{"out":"reset"}
+{"out":"ok:\"\""}
+{"out":"nil"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Branch"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into .topics.1 of type string"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.commit.verification.verified of type bool"}
+{"out":"reset"}
+{"out":"ok:\"\",\"[]\",\"y/secondary-rate-limits\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .size of type int"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.committer of type github.User"}
+{"out":"ok:\"main\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"ok:\"\",\"x\""}
+{"out":"reset"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal array into Go struct field .size of type int"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal object into Go struct field .default_branch of type string"}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:json: cannot unmarshal bool into Go struct field .commit of type github.RepositoryCommit"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"ok:\"\",nil"}
+{"out":"err:json: cannot unmarshal string into Go struct field .license of type github.License"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.5.type of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.3.path of type string"}
+{"out":"reset"}
+{"out":"ok:\"\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.5.type of type string"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Branch"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.sha of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Tree"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"main\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"20200101\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"ok:\"20200101\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .encoding of type string"}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.sha of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Tree"}
+{"out":"ok:\"\""}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"ok:\"\",\"x\""}
+{"out":"ok:\"\",\"x\""}
+{"out":"err:json: cannot unmarshal string into .tree.2 of type github.TreeEntry"}
+{"out":"reset"}
+{"out":"ok:\"base64\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"ok:[]"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"eof"}
+{"out":"err:parsing time \"false\" as \"\\\"2006-01-02T15:04:05Z07:00\\\"\": cannot parse \"false\" as \"\\\"\""}
+{"out":"err:json: cannot unmarshal object into Go struct field .commit.node_id of type string"}
+{"out":"ok:\"20200101\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal string into Go struct field .owner of type github.User"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal object into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.2.size of type int"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Branch"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.2.type of type string"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.author.id of type int64"}
+{"out":"err:json: cannot unmarshal object into .topics.0 of type string"}
+{"out":"err:json: cannot unmarshal object into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .commit.commit.author.name of type string"}
+{"out":"err:invalid character 'a' in literal true (expecting 'u')"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal object into Go struct field .url of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.url of type string"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:unexpected EOF"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal object into Go struct field .node_id of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.verification.signature of type string"}
+{"out":"err:invalid character 't' looking for beginning of object key string"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .tree.5.sha of type string"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Tree"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:é Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"é\""}
+{"out":"err:json: cannot unmarshal bool into Go struct field .size of type int"}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .node_id of type string"}
+{"out":"err:json: cannot unmarshal array into Go struct field .security_and_analysis.secret_scanning of type github.SecretScanning"}
+{"out":"err:invalid character 'x' after object key"}
+{"out":"reset"}
+{"out":"ok:\"s\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .commit.commit.author.email of type string"}
+{"out":"err:invalid character '\\\\' looking for beginning of value"}
+{"out":"reset"}
+{"out":"ok:\"main\""}
+{"out":"ok:\"\",\"[]\",\"\""}
+{"out":"err:unexpected EOF"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"\\u2028\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"ok:\"2020-02-30T00:00:00Z\""}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"ok:\"\""}
+{"out":"eof"}
+{"out":"ok:\"\",nil"}
+{"out":"ok:\"x\",\"[]\",\"s\""}
+{"out":"err:unexpected EOF"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal string into Go struct field .has_wiki of type bool"}
+{"out":"err:json: cannot unmarshal bool into Go struct field .commit.comments_url of type string"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .sha of type string"}
+{"out":"ok:\"main\""}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal array into Go struct field .tree.6.path of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"ok:\"Validation Failed\",\"[{Resource:Issue Field:title Code:missing_field Message:} {Resource: Field: Code: Message:s} {Resource: Field: Code: Message:}]\",\"https://docs.github.com/rest\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number -9223372036854775809 into Go struct field .tree.0.size of type int"}
+{"out":"reset"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .content of type string"}
+{"out":"ok:\"\""}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Repository"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .url of type string"}
+{"out":"reset"}
+{"out":"ok:\"main\""}
+{"out":"eof"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.committer.login of type string"}
+{"out":"err:json: cannot unmarshal bool into Go value of type github.Branch"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go struct field .default_branch of type string"}
+{"out":"ok:[\"blob\",\"2020-1-1T0:0:0Z\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.commit.tree of type github.Tree"}
+{"out":"err:json: cannot unmarshal array into Go value of type github.Branch"}
+{"out":"ok:\"2020-01-01T00:00:00.123+09:00\""}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Tree"}
+{"out":"reset"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"2020-01-01T25:00:00Z\",\"eyJuYW1lIjogImdoIiwgInRhYmxlcyI6IFt7Im5hbWUiOiAidCIsICJ0eXBl\\nIjogIlRBQkxFIiwgImNvbHVtbnMiOiBbeyJuYW1lIjogImlkIiwgInR5cGUi\\nOiAiaW50IiwgIm51bGxhYmxlIjogZmFsc2V9XX1dfQ==\\n\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .default_branch of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.commit.sha of type string"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.commit.verification of type github.SignatureVerification"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}
+{"out":"err:json: cannot unmarshal number into .tree.1 of type github.TreeEntry"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.commit.verification.verified of type bool"}
+{"out":"reset"}
+{"out":"err:json: cannot unmarshal number 2000.0 into Go struct field .commit.committer.id of type int64"}
+{"out":"ok:\"\",\"x\""}
+{"out":"eof"}
+{"out":"err:json: cannot unmarshal string into Go value of type github.Repository"}
+{"out":"reset"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal object into Go struct field .content of type string"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Blob"}
+{"out":"err:json: cannot unmarshal string into Go struct field .has_discussions of type bool"}
+{"out":"err:json: cannot unmarshal array into Go struct field .size of type int"}
+{"out":"err:invalid character '}' looking for beginning of value"}
+{"out":"err:unexpected EOF"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.6.sha of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .commit.committer.login of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"err:json: cannot unmarshal number into .protection.required_status_checks.contexts.0 of type string"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"2020-01-01T00:00:00.123+09:00\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"err:json: cannot unmarshal string into Go struct field .commit.commit.committer of type github.CommitAuthor"}
+{"out":"eof"}
+{"out":"ok:\"\",\"é\""}
+{"out":"ok:[\"blob\",\"README.md\",\"aaaa\",\"100644\";\"tree\",\"docs\",\"dddd\",\"040000\";\"blob\",\"docs/schema.json\",\"bbbb\",\"100644\";\"blob\",\"schema.json\",\"cccc\",\"100644\";\"commit\",\"sub\",\"eeee\",\"160000\";\"blob\",\"link\",\"ffff\",\"120000\";\"blob\",\"small.json\",\"1111\",\"100644\"]"}
+{"out":"ok:\"blocked\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .protected of type bool"}
+{"out":"err:json: cannot unmarshal number into Go value of type github.Repository"}
+{"out":"reset"}
+{"out":"err:unexpected EOF"}
+{"out":"ok:\"\",\"[]\",\"y/secondary-rate-limits\""}
+{"out":"err:json: cannot unmarshal array into Go struct field .size of type int"}
+{"out":"err:json: cannot unmarshal array into Go struct field .url of type string"}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.0.mode of type string"}
+{"out":"ok:\"20200101\",\"[]\",\"\""}
+{"out":"err:json: cannot unmarshal number into Go struct field .tree.1.type of type string"}
+{"out":"err:unexpected EOF"}
+{"out":"reset"}
+{"out":"ok:\"7fd1a60b01f91b314f59955a4e4d4e80d8edf11d\""}

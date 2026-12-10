@@ -153,19 +153,14 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
 }
 
 /// The text of Go's `syscall.Errno` for the errors opening an output file commonly meets
-/// (`zerrors_linux_amd64.go`); any other errno is not mapped.
-fn go_errno_text(e: &std::io::Error) -> Option<&'static str> {
-    #[cfg(target_os = "linux")]
-    match e.raw_os_error()? {
-        2 => Some("no such file or directory"),
-        13 => Some("permission denied"),
-        20 => Some("not a directory"),
-        21 => Some("is a directory"),
-        _ => None,
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = e;
+/// (the running OS's numbers and texts, from `gosys`; on windows only file and path not
+/// found match); any other errno is not mapped.
+fn go_errno_text(e: &std::io::Error) -> Option<String> {
+    use gosys::errno::consts::{EACCES, EISDIR, ENOENT, ENOTDIR};
+    let n = i64::from(e.raw_os_error()?);
+    if [ENOENT, EACCES, ENOTDIR, EISDIR].contains(&n) {
+        gosys::errno::errno_text(n)
+    } else {
         None
     }
 }

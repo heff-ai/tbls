@@ -1,0 +1,5 @@
+[network]
+tlscert = /tlsconf/server.pem
+tlskey = /tlsconf/server.key
+tlsprotocols = 1.2
+forceencryption = 0

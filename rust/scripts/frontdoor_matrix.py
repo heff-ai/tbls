@@ -177,7 +177,10 @@ RID = re.compile(rb'rId[0-9]{15}[0-9a-z]{1,13}')
 
 
 def xlsx_canon(b):
-    z = zipfile.ZipFile(io.BytesIO(b))
+    try:
+        z = zipfile.ZipFile(io.BytesIO(b))
+    except zipfile.BadZipFile:  # e.g. Go panicked while writing it: compare the raw bytes
+        return [['not a zip', b.decode('latin-1')]]
     infos = z.infolist()
     ids = []
     for i in infos:
@@ -212,7 +215,9 @@ def compare(g, r):
     for f in sorted(set(g['files']) & set(r['files'])):
         a, b = g['files'][f], r['files'][f]
         if f.lower().endswith(IMAGE):
-            if not (a['image'].endswith(' ok') and b['image'].endswith(' ok') and a['image'] == b['image']):
+            # an empty schema renders an empty graph on both sides ('svg: no content')
+            empty = a['image'] == b['image'] == 'svg: no content'
+            if not empty and not (a['image'].endswith(' ok') and b['image'].endswith(' ok') and a['image'] == b['image']):
                 d.append('image %s go=%s rust=%s' % (f, a['image'], b['image']))
         elif a != b:
             d.append('file ' + f)

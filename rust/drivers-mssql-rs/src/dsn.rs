@@ -35,9 +35,11 @@ pub struct Config {
     pub user: String,
     pub password: String,
     pub encryption: Encryption,
-    /// `TrustServerCertificate`: always true for the supported encryption modes (a
-    /// verifying TLS setup is `Unsupported`).
+    /// `TrustServerCertificate` (`InsecureSkipVerify`); false: Go's chain and host name
+    /// verification (`crate::tls::go_config`).
     pub trust_server_certificate: bool,
+    /// `certificate`: the PEM read by `readCertificate` (`RootCAs`), when given.
+    pub certificate_pem: Option<Vec<u8>>,
     pub app_name: String,
     pub workstation: String,
     /// 0 = default (4096).
@@ -350,14 +352,27 @@ pub fn parse(dsn: &str) -> Result<Config> {
     // client cannot reach without them gives an Unsupported handshake error); anything
     // else is the default.
     let tls13_only = get("tlsmin") == Some("1.3");
-    for p in ["certificate", "servercertificate"] {
-        if get(p).is_some() {
-            return Err(unsupported_param(p));
-        }
+    if get("servercertificate").is_some() {
+        return Err(unsupported_param("servercertificate"));
     }
-    if encryption != Encryption::Disabled && !trust {
+    // SetupTLS (only when encryption is not disabled): the certificate file is read even
+    // when TrustServerCertificate skips verification.
+    let mut certificate_pem = None;
+    if encryption != Encryption::Disabled
+        && let Some(path) = get("certificate").filter(|p| !p.is_empty())
+    {
+        certificate_pem = Some(read_certificate(path).map_err(|e| match e {
+            Error::Go(m) => Error::Go(format!(
+                "failed to setup TLS: cannot read certificate {}: {m}",
+                quote(path).unwrap_or_default()
+            )),
+            u => u,
+        })?);
+    }
+    if encryption != Encryption::Disabled && !trust && host.contains(':') {
+        // setupTLSCommonName (a ServerName with ':').
         return Err(Error::Unsupported(
-            "TLS with server certificate verification (TrustServerCertificate=false)".into(),
+            "TLS verification against an IPv6 host name (setupTLSCommonName)".into(),
         ));
     }
     if get("columnencryption").is_some() {
@@ -421,6 +436,7 @@ pub fn parse(dsn: &str) -> Result<Config> {
         password,
         encryption,
         trust_server_certificate: trust,
+        certificate_pem,
         app_name,
         workstation,
         packet_size,
@@ -432,6 +448,59 @@ pub fn parse(dsn: &str) -> Result<Config> {
         tls13_only,
         multi_subnet_failover,
     })
+}
+
+/// go-mssqldb `readCertificate`: `.pem` files as they are, `.der` files PEM-encoded.
+fn read_certificate(path: &str) -> Result<Vec<u8>> {
+    let ext = match path.rfind(['.', '/']) {
+        Some(i) if path.as_bytes().get(i) == Some(&b'.') => path[i..].to_lowercase(),
+        _ => String::new(),
+    };
+    let read = |p: &str| {
+        std::fs::read(p).map_err(|e| match e.raw_os_error() {
+            Some(21) => Error::Go(format!("read {p}: is a directory")),
+            Some(n) => Error::Go(format!("open {p}: {}", gonet::errno::errno_text(n))),
+            None => Error::Unsupported(format!("open {p}: {e}")),
+        })
+    };
+    match ext.as_str() {
+        ".pem" => read(path),
+        ".der" => {
+            let der = read(path)?;
+            // x509.ParseCertificate's asn1 texts are not reproduced.
+            gohttp::x509::parse_certificate(&der)
+                .map_err(|e| Error::Unsupported(format!("certificate {path}: x509 parse: {e}")))?;
+            Ok(pem_encode_certificate(&der))
+        }
+        other => Err(Error::Go(format!(
+            "certificate type {other} is not supported"
+        ))),
+    }
+}
+
+/// `pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})`.
+fn pem_encode_certificate(der: &[u8]) -> Vec<u8> {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut b64 = Vec::with_capacity(der.len().div_ceil(3) * 4);
+    for c in der.chunks(3) {
+        let n = (u32::from(c[0]) << 16)
+            | (u32::from(c.get(1).copied().unwrap_or(0)) << 8)
+            | u32::from(c.get(2).copied().unwrap_or(0));
+        for i in 0..4 {
+            if i <= c.len() {
+                b64.push(T[((n >> (18 - 6 * i)) & 63) as usize]);
+            } else {
+                b64.push(b'=');
+            }
+        }
+    }
+    let mut out = b"-----BEGIN CERTIFICATE-----\n".to_vec();
+    for line in b64.chunks(64) {
+        out.extend_from_slice(line);
+        out.push(b'\n');
+    }
+    out.extend_from_slice(b"-----END CERTIFICATE-----\n");
+    out
 }
 
 /// Go `os.Hostname()` (the LOGIN7 workstation name), "" when unknown.
@@ -472,15 +541,22 @@ mod tests {
         assert_eq!(c.encryption, Encryption::Disabled);
         let c = parse("sqlserver://h:1/?encrypt=true&TrustServerCertificate=yes").unwrap();
         assert_eq!(c.encryption, Encryption::Required);
+        // Verifying setups (Go's crypto/tls from gohttp).
+        let c = parse("sqlserver://h:1/?encrypt=true").unwrap();
+        assert!(!c.trust_server_certificate);
+        let c = parse("sqlserver://h:1/?TrustServerCertificate=false").unwrap();
+        assert!(!c.trust_server_certificate);
         assert!(
-            parse("sqlserver://h:1/?encrypt=true")
+            parse("sqlserver://[::1]:1/?encrypt=true")
                 .unwrap_err()
                 .is_unsupported()
         );
-        assert!(
-            parse("sqlserver://h:1/?TrustServerCertificate=false")
-                .unwrap_err()
-                .is_unsupported()
+        assert_eq!(
+            parse("sqlserver://h:1/?encrypt=true&certificate=/x/ca.crt").unwrap_err(),
+            Error::Go(
+                "failed to setup TLS: cannot read certificate \"/x/ca.crt\": certificate type .crt is not supported"
+                    .into()
+            )
         );
         assert!(
             parse("sqlserver://h:1/?encrypt=strict")

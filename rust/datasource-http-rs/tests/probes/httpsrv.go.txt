@@ -1,0 +1,414 @@
+// Test servers for tbls' http(s):// datasource (AnalyzeHTTPResource): plain HTTP, HTTPS with
+// good/mismatched/expired/self-signed certificates from a throwaway CA, forward proxies, and
+// raw TCP misbehaviour. Certificates are written to -dir (ca.pem is the CA to trust).
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"compress/gzip"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"math/big"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+var schema []byte
+
+func must(err error) {
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+
+type kp struct {
+	cert *x509.Certificate
+	der  []byte
+	key  *ecdsa.PrivateKey
+}
+
+func mk(tmpl *x509.Certificate, parent *kp) *kp {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	must(err)
+	pc, pk := tmpl, key
+	if parent != nil {
+		pc, pk = parent.cert, parent.key
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, pc, &key.PublicKey, pk)
+	must(err)
+	c, err := x509.ParseCertificate(der)
+	must(err)
+	return &kp{c, der, key}
+}
+
+var serial int64 = 100
+
+func leaf(cn string, names []string, ips []net.IP, nb, na time.Time) *x509.Certificate {
+	serial++
+	return &x509.Certificate{
+		SerialNumber: big.NewInt(serial),
+		Subject:      pkix.Name{CommonName: cn},
+		NotBefore:    nb, NotAfter: na,
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+		DNSNames:     names, IPAddresses: ips,
+	}
+}
+
+func writePEM(path, typ string, der []byte) {
+	must(os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: typ, Bytes: der}), 0o600))
+}
+
+func writeKey(path string, k *ecdsa.PrivateKey) {
+	der, err := x509.MarshalPKCS8PrivateKey(k)
+	must(err)
+	writePEM(path, "PRIVATE KEY", der)
+}
+
+func tlsCert(k *kp, chain ...*kp) tls.Certificate {
+	c := tls.Certificate{Certificate: [][]byte{k.der}, PrivateKey: k.key}
+	for _, x := range chain {
+		c.Certificate = append(c.Certificate, x.der)
+	}
+	return c
+}
+
+func hijack(w http.ResponseWriter) (net.Conn, *bufio.ReadWriter) {
+	c, rw, err := w.(http.Hijacker).Hijack()
+	must(err)
+	return c, rw
+}
+
+func mux() *http.ServeMux {
+	m := http.NewServeMux()
+	m.HandleFunc("/schema.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(schema)
+	})
+	m.HandleFunc("/gzip", func(w http.ResponseWriter, r *http.Request) {
+		var b bytes.Buffer
+		z := gzip.NewWriter(&b)
+		z.Write(schema)
+		z.Close()
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Write(b.Bytes())
+	})
+	m.HandleFunc("/404", http.NotFound)
+	m.HandleFunc("/500", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "internal error", 500)
+	})
+	m.HandleFunc("/500-json", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(500)
+		w.Write(schema)
+	})
+	m.HandleFunc("/empty", func(w http.ResponseWriter, r *http.Request) {})
+	m.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("  \n\t ")) })
+	m.HandleFunc("/html", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("<html><body>hello</body></html>\n"))
+	})
+	m.HandleFunc("/invalid", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"name": tru}`)) })
+	m.HandleFunc("/invalid2", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"name": "a",}`)) })
+	m.HandleFunc("/half", func(w http.ResponseWriter, r *http.Request) { w.Write(schema[:len(schema)/2]) })
+	m.HandleFunc("/typeerr", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"name": 1}`)) })
+	m.HandleFunc("/array", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`[1,2]`)) })
+	m.HandleFunc("/null", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`null`)) })
+	m.HandleFunc("/minimal", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"name":"m","tables":[]}`)) })
+	m.HandleFunc("/repairerr", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"name":"r","tables":[{"name":"a","columns":[{"name":"id","type":"int"}]}],"relations":[{"table":"a","columns":["id"],"parent_table":"zz","parent_columns":["id"]}]}`))
+	})
+	m.HandleFunc("/trailing", func(w http.ResponseWriter, r *http.Request) {
+		w.Write(schema)
+		w.Write([]byte("garbage here"))
+	})
+	m.HandleFunc("/twovalues", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"name":"one"}{"name":"two"}`))
+	})
+	m.HandleFunc("/nonascii-err", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"name": ä}`)) })
+	m.HandleFunc("/jp", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"name":"日本語","tables":[{"name":"テーブル","type":"TABLE","comment":"コメント","columns":[{"name":"列","type":"int","nullable":false}]}]}`))
+	})
+	m.HandleFunc("/big", func(w http.ResponseWriter, r *http.Request) {
+		var b strings.Builder
+		b.WriteString(`{"name":"big","tables":[`)
+		for i := 0; i < 3000; i++ {
+			if i > 0 {
+				b.WriteString(",")
+			}
+			fmt.Fprintf(&b, `{"name":"t%04d","type":"TABLE","comment":"table number %d","columns":[{"name":"id","type":"integer","nullable":false},{"name":"v","type":"text","nullable":true}]}`, i, i)
+		}
+		b.WriteString(`]}`)
+		w.Write([]byte(b.String()))
+	})
+	m.HandleFunc("/big-err", func(w http.ResponseWriter, r *http.Request) {
+		var b strings.Builder
+		b.WriteString(`{"name":"big","tables":[`)
+		for i := 0; i < 2000; i++ {
+			if i > 0 {
+				b.WriteString(",")
+			}
+			fmt.Fprintf(&b, `{"name":"t%04d","type":"TABLE","columns":[]}`, i)
+		}
+		b.WriteString(`,x]}`)
+		w.Write([]byte(b.String()))
+	})
+	// Content-Length larger than what is sent, then the connection closes.
+	m.HandleFunc("/trunc", func(w http.ResponseWriter, r *http.Request) {
+		c, rw := hijack(w)
+		fmt.Fprintf(rw, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n", len(schema))
+		rw.Write(schema[:len(schema)/2])
+		rw.Flush()
+		c.Close()
+	})
+	m.HandleFunc("/trunc-complete", func(w http.ResponseWriter, r *http.Request) {
+		c, rw := hijack(w)
+		fmt.Fprintf(rw, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n", len(schema)+100)
+		rw.Write(schema)
+		rw.Flush()
+		c.Close()
+	})
+	m.HandleFunc("/trunc-empty", func(w http.ResponseWriter, r *http.Request) {
+		c, rw := hijack(w)
+		fmt.Fprintf(rw, "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n")
+		rw.Flush()
+		c.Close()
+	})
+	m.HandleFunc("/chunk-trunc", func(w http.ResponseWriter, r *http.Request) {
+		c, rw := hijack(w)
+		fmt.Fprintf(rw, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n%x\r\n", 100)
+		rw.Write(schema[:50])
+		rw.Flush()
+		c.Close()
+	})
+	m.HandleFunc("/no-length-close", func(w http.ResponseWriter, r *http.Request) {
+		c, rw := hijack(w)
+		fmt.Fprintf(rw, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n")
+		rw.Write(schema)
+		rw.Flush()
+		c.Close()
+	})
+	m.HandleFunc("/redirect", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/schema.json", http.StatusFound)
+	})
+	m.HandleFunc("/redirect-307", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/headers", http.StatusTemporaryRedirect)
+	})
+	m.HandleFunc("/redirect-https", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://127.0.0.1:18816/schema.json", http.StatusMovedPermanently)
+	})
+	m.HandleFunc("/redirect-h2", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://127.0.0.1:18802/schema.json", http.StatusFound)
+	})
+	m.HandleFunc("/redirect-bad", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://127.0.0.1:18803/schema.json", http.StatusFound)
+	})
+	m.HandleFunc("/redirect-other-host", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://localhost:18801/headers", http.StatusFound)
+	})
+	m.HandleFunc("/redirect-refused", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://127.0.0.1:1/x", http.StatusFound)
+	})
+	m.HandleFunc("/redirect-badloc", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", "http://[::1")
+		w.WriteHeader(302)
+	})
+	m.HandleFunc("/redirect-noloc", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(302)
+		w.Write([]byte(`{"name":"noloc"}`))
+	})
+	m.HandleFunc("/loop", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/loop", http.StatusFound)
+	})
+	m.HandleFunc("/slow-headers", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(12 * time.Second)
+		w.Write(schema)
+	})
+	m.HandleFunc("/slow-body", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", fmt.Sprint(len(schema)))
+		w.Write(schema[:100])
+		w.(http.Flusher).Flush()
+		time.Sleep(12 * time.Second)
+		w.Write(schema[100:])
+	})
+	m.HandleFunc("/slow-complete", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", fmt.Sprint(len(schema)+10))
+		w.Write(schema)
+		w.(http.Flusher).Flush()
+		time.Sleep(12 * time.Second)
+	})
+	// The request headers become the schema name, so the outputs show what was sent.
+	m.HandleFunc("/headers", func(w http.ResponseWriter, r *http.Request) {
+		var lines []string
+		for k, vs := range r.Header {
+			lines = append(lines, k+"="+strings.Join(vs, "|"))
+		}
+		sort.Strings(lines)
+		lines = append([]string{"host=" + r.Host, "uri=" + r.RequestURI, "proto=" + r.Proto}, lines...)
+		name, _ := json.Marshal(strings.Join(lines, "; "))
+		fmt.Fprintf(w, `{"name":%s,"tables":[]}`, name)
+	})
+	m.HandleFunc("/auth", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Api-Key") != "secret" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		w.Write(schema)
+	})
+	return m
+}
+
+func rawServer(addr string, handle func(net.Conn)) {
+	l, err := net.Listen("tcp", addr)
+	must(err)
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			go handle(c)
+		}
+	}()
+}
+
+// proxy is a forward proxy: absolute-form requests and CONNECT tunnels. With auth set it
+// answers 407 unless Proxy-Authorization carries it.
+func proxy(auth string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if auth != "" && r.Header.Get("Proxy-Authorization") != "Basic "+base64.StdEncoding.EncodeToString([]byte(auth)) {
+			w.WriteHeader(http.StatusProxyAuthRequired)
+			return
+		}
+		if r.Method == http.MethodConnect {
+			up, err := net.Dial("tcp", r.Host)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadGateway)
+				return
+			}
+			w.WriteHeader(200)
+			c, rw := hijack(w)
+			rw.Flush()
+			go io.Copy(up, rw.Reader) // bytes the server already buffered come first
+			io.Copy(c, up)
+			c.Close()
+			up.Close()
+			return
+		}
+		r.RequestURI = ""
+		r.Header.Del("Proxy-Authorization")
+		r.Header.Set("X-Via-Proxy", "yes")
+		resp, err := http.DefaultTransport.RoundTrip(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		defer resp.Body.Close()
+		for k, vs := range resp.Header {
+			for _, v := range vs {
+				w.Header().Add(k, v)
+			}
+		}
+		w.WriteHeader(resp.StatusCode)
+		io.Copy(w, resp.Body)
+	})
+}
+
+func main() {
+	dir := flag.String("dir", ".", "certificate output directory")
+	schemaPath := flag.String("schema", "schema.json", "schema JSON to serve")
+	flag.Parse()
+	var err error
+	schema, err = os.ReadFile(*schemaPath)
+	must(err)
+
+	now := time.Now()
+	ca := mk(&x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "tbls test CA"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+	}, nil)
+	writePEM(filepath.Join(*dir, "ca.pem"), "CERTIFICATE", ca.der)
+	writeKey(filepath.Join(*dir, "ca-key.pem"), ca.key)
+	ips := []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("192.0.2.2"), net.ParseIP("172.17.0.1")}
+	good := mk(leaf("localhost", []string{"localhost"}, ips, now.Add(-time.Hour), now.Add(24*time.Hour)), ca)
+	writePEM(filepath.Join(*dir, "server.pem"), "CERTIFICATE", good.der)
+	writeKey(filepath.Join(*dir, "server-key.pem"), good.key)
+	other := mk(leaf("other.example", []string{"other.example"}, nil, now.Add(-time.Hour), now.Add(24*time.Hour)), ca)
+	expired := mk(leaf("localhost", []string{"localhost"}, ips, now.Add(-48*time.Hour), now.Add(-24*time.Hour)), ca)
+	selfT := leaf("localhost", []string{"localhost"}, ips, now.Add(-time.Hour), now.Add(24*time.Hour))
+	self := mk(selfT, nil)
+	client := mk(leaf("tbls client", nil, nil, now.Add(-time.Hour), now.Add(24*time.Hour)), ca)
+	writePEM(filepath.Join(*dir, "client.pem"), "CERTIFICATE", client.der)
+	writeKey(filepath.Join(*dir, "client-key.pem"), client.key)
+
+	h := mux()
+	go func() { must(http.ListenAndServe(":18801", h)) }()
+	serveTLS := func(addr string, c tls.Certificate) {
+		s := &http.Server{Addr: addr, Handler: h, TLSConfig: &tls.Config{Certificates: []tls.Certificate{c}}}
+		go func() { must(s.ListenAndServeTLS("", "")) }()
+	}
+	serveTLS(":18802", tlsCert(good))
+	// HTTPS without HTTP/2 (TLSNextProto set and empty: ALPN offers http/1.1 only).
+	s11 := &http.Server{Addr: ":18816", Handler: h, TLSConfig: &tls.Config{Certificates: []tls.Certificate{tlsCert(good)}},
+		TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){}}
+	go func() { must(s11.ListenAndServeTLS("", "")) }()
+	serveTLS(":18803", tlsCert(other))
+	serveTLS(":18804", tlsCert(expired))
+	serveTLS(":18805", tlsCert(self))
+	go func() { must(http.ListenAndServe(":18806", proxy(""))) }()
+	go func() { must(http.ListenAndServe(":18807", proxy("user:pw"))) }()
+	rawServer(":18808", func(c net.Conn) {
+		http.ReadRequest(bufio.NewReader(c))
+		c.Close()
+	})
+	rawServer(":18813", func(c net.Conn) {
+		http.ReadRequest(bufio.NewReader(c))
+		c.(*net.TCPConn).SetLinger(0)
+		c.Close()
+	})
+	rawServer(":18814", func(c net.Conn) {
+		http.ReadRequest(bufio.NewReader(c))
+		c.Write([]byte("HTTP/1.1 200 OK\r\nContent-Le"))
+		c.Close()
+	})
+	rawServer(":18815", func(c net.Conn) {
+		http.ReadRequest(bufio.NewReader(c))
+		c.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 30\r\n\r\n{\"name\":"))
+		c.(*net.TCPConn).SetLinger(0)
+		c.Close()
+	})
+	rawServer(":18809", func(c net.Conn) {
+		bufio.NewReader(c).ReadString('\n')
+		c.Write([]byte("HELLO WORLD\r\n\r\n"))
+		c.Close()
+	})
+	rawServer(":18810", func(c net.Conn) { time.Sleep(15 * time.Second); c.Close() })
+	// TLS server requiring a client certificate.
+	pool := x509.NewCertPool()
+	pool.AddCert(ca.cert)
+	s := &http.Server{Addr: ":18811", Handler: h, TLSConfig: &tls.Config{
+		Certificates: []tls.Certificate{tlsCert(good)}, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: pool}}
+	go func() { must(s.ListenAndServeTLS("", "")) }()
+	// TLS 1.2 only.
+	s12 := &http.Server{Addr: ":18812", Handler: h, TLSConfig: &tls.Config{
+		Certificates: []tls.Certificate{tlsCert(good)}, MaxVersion: tls.VersionTLS12}}
+	go func() { must(s12.ListenAndServeTLS("", "")) }()
+	fmt.Println("ready")
+	select {}
+}

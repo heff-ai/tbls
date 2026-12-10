@@ -1,0 +1,89 @@
+B = "/tmp/claude-0/s/471792556918/scratchpad/httptls"
+P = B + "/pki"
+CASES = []
+FLUSH = "docker exec tblsmy-tls-43391 mysql -uroot -pmypass -e 'FLUSH PRIVILEGES' 2>/dev/null"
+
+
+def u(port=43391, host="localhost", user="root:mypass", q="", scheme="my"):
+    return f"{scheme}://{user}@{host}:{port}/testdb" + (("?" + q) if q else "")
+
+
+def c(name, url, tls=None, env=None, args=None, pre=None):
+    dsn = {"url": url}
+    if tls is not None:
+        dsn["tls"] = tls
+    case = {"name": name, "dsn": dsn, "env": env or {}}
+    if args:
+        case["args"] = args
+    if pre:
+        case["pre"] = pre
+    CASES.append(case)
+
+
+OURS = {"SSL_CERT_FILE": P + "/ca.crt"}
+c("plain", u())
+c("tls-true-system", u(q="tls=true"))
+c("tls-true-ours", u(q="tls=true"), env=OURS)
+c("tls-TRUE-ours", u(q="tls=TRUE"), env=OURS)
+c("tls-1-ours", u(q="tls=1"), env=OURS)
+c("tls-true-ip", u(host="127.0.0.1", q="tls=true"), env=OURS)
+c("tls-true-mismatch", u(host="192.0.2.2", q="tls=true"), env=OURS)
+c("tls-skip-verify", u(q="tls=skip-verify"))
+c("tls-Skip-Verify", u(q="tls=Skip-Verify"))
+c("tls-preferred", u(q="tls=preferred"))
+c("tls-false", u(q="tls=false"))
+c("tls-empty", u(q="tls="))
+c("tls-unknown", u(q="tls=nosuchconfig"))
+c("tls-unknown-plus", u(q="tls=a+b"))
+c("tls-true-other-server", u(port=43397, q="tls=true"), env=OURS)
+c("tls-skip-other-server", u(port=43397, q="tls=skip-verify"))
+c("tls-ls", u(q="tls=skip-verify"), args=["ls"])
+c("tls-show-ai", u(q="tls=skip-verify&show_auto_increment"))
+c("sha2-full-tls", u(user="shauser:shapass", q="tls=skip-verify"), pre=FLUSH)
+c("sha2-fast-tls", u(user="shauser:shapass", q="tls=skip-verify"))
+c("sha2-full-plain", u(user="shauser:shapass"), pre=FLUSH)
+c("sha256-tls", u(user="sha256user:shapass", q="tls=skip-verify"))
+c("sha256-plain", u(user="sha256user:shapass"))
+c("sha2-wrongpass-tls", u(user="shauser:bad", q="tls=skip-verify"), pre=FLUSH)
+c("certuser-nocert", u(user="certuser", q="tls=skip-verify"))
+c("maria-tls-true", u(port=43393, scheme="maria", q="tls=true"), env=OURS)
+c("maria-tls-skip", u(port=43393, scheme="mariadb", q="tls=skip-verify"))
+c("maria-dsn-ca", u(port=43393, scheme="maria"), tls={"ca": P + "/ca.crt"})
+# shared compose servers, only connected to
+c("mysql56-tls-true", "my://root:mypass@localhost:33306/testdb?tls=true")
+c("mysql56-tls-preferred", "my://root:mypass@localhost:33306/testdb?tls=preferred")
+c("mariadb-shared-tls-true", "maria://root:mypass@localhost:33309/testdb?tls=true")
+c("mariadb-shared-preferred", "maria://root:mypass@localhost:33309/testdb?tls=preferred")
+c("mysql8-shared-skip", "my://root:mypass@localhost:33308/testdb?tls=skip-verify")
+c("mysql8-shared-true", "my://root:mypass@localhost:33308/testdb?tls=true")
+# dsn.tls
+c("dsn-ca", u(), tls={"ca": P + "/ca.crt"})
+c("dsn-ca-ip-mismatch-ok", u(host="192.0.2.2"), tls={"ca": P + "/ca.crt"})
+c("dsn-ca-other", u(), tls={"ca": P + "/other-ca.crt"})
+c("dsn-ca-other-server", u(port=43397), tls={"ca": P + "/ca.crt"})
+c("dsn-ca-identity", u(), tls={"ca": P + "/ca.crt", "verify": "identity"})
+c("dsn-ca-identity-mismatch", u(host="192.0.2.2"), tls={"ca": P + "/ca.crt", "verify": "identity"})
+c("dsn-identity-system", u(), tls={"verify": "identity"})
+c("dsn-identity-system-ours", u(), tls={"verify": "identity"}, env=OURS)
+c("dsn-cert", u(user="certuser"), tls={"cert": P + "/client.crt", "key": P + "/client.key"})
+c("dsn-cert-rsa", u(user="certuser"), tls={"cert": P + "/client-rsa.crt", "key": P + "/client-rsa.key"})
+c("dsn-all", u(user="certuser"), tls={"ca": P + "/ca.crt", "cert": P + "/client.crt", "key": P + "/client.key", "verify": "identity"})
+c("dsn-cert-inter", u(user="certuser"), tls={"cert": P + "/client-inter.crt", "key": P + "/client-inter.key"})
+c("dsn-tls-true", u(q="tls=true"), tls={"ca": P + "/ca.crt"})
+c("dsn-tls-true-mismatch", u(host="192.0.2.2", q="tls=true"), tls={"ca": P + "/ca.crt"})
+c("dsn-tls-skip", u(q="tls=skip-verify"), tls={"ca": P + "/ca.crt"})
+c("dsn-tls-false", u(q="tls=false"), tls={"ca": P + "/ca.crt"})
+c("dsn-tls-preferred", u(q="tls=preferred"), tls={"ca": P + "/ca.crt"})
+c("dsn-tls-named", u(q="tls=custom"), tls={"ca": P + "/ca.crt"})
+c("dsn-ca-missing", u(), tls={"ca": "/nonexistent.crt"})
+c("dsn-ca-dir", u(), tls={"ca": P})
+c("dsn-ca-notpem", u(), tls={"ca": P + "/main.go"})
+c("dsn-key-missing", u(), tls={"cert": P + "/client.crt", "key": "/nonexistent.key"})
+c("dsn-cert-notpem", u(), tls={"cert": P + "/main.go", "key": P + "/client.key"})
+c("dsn-key-mismatch", u(), tls={"cert": P + "/client.crt", "key": P + "/server.key"})
+c("dsn-cert-only", u(), tls={"cert": P + "/client.crt"})
+c("dsn-no-tls-server", "my://root:mypass@localhost:33306/testdb", tls={"ca": P + "/ca.crt"})
+c("dsn-show-ai", u(q="show_auto_increment"), tls={"ca": P + "/ca.crt"})
+c("dsn-diff", u(), tls={"ca": P + "/ca.crt"}, args=["diff"])
+c("dsn-cert-other", u(user="certuser"), tls={"cert": P + "/client-other.crt", "key": P + "/client-other.key"})
+c("tls-true-ours-127-maria", u(port=43393, scheme="maria", host="127.0.0.1", q="tls=true"), env=OURS)

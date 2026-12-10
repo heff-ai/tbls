@@ -88,11 +88,15 @@ driver.analyze(&mut s)?;
 
 ## Unsupported (falls back to Go)
 
-- TLS: a server that accepts the SSLRequest, any certificate setting (`sslcert`, `sslkey`,
-  `sslrootcert`, `sslinline`, `~/.postgresql/root.crt` or `postgresql.crt`), and
-  `sslnegotiation=direct`. No TLS stack is linked (a pure-Rust one, rustls with a RustCrypto
-  provider, would be needed). The compose databases need no TLS. Live Redshift usually
-  requires SSL, so it falls back.
+- TLS (lib/pq `ssl.go`, on `crates/gohttp`'s Go `crypto/tls`/`crypto/x509`, 2026-12-10):
+  `sslmode` require/prefer/verify-ca/verify-full, `sslrootcert` (file or `system`),
+  `sslcert`/`sslkey` (key permission check, intermediates appended from `sslrootcert`),
+  `~/.postgresql/root.crt|postgresql.crt|postgresql.key`, `sslinline`, `sslsni`,
+  `ssl_min/max_protocol_version`, and tbls' `dsn.tls` rewrite are ported; proof: 79 cases
+  against Go on throwaway TLS servers, 0 mismatches (`datasource-http-rs/README.md`).
+  Still Unsupported: `sslnegotiation=direct`, server renegotiation (lib/pq allows it; PostgreSQL
+  9.5+ never asks), whatever gohttp declines (TLS below 1.2, ...), TLS I/O errors after
+  startup.
 - Multiple hosts or ports, `hostaddr`, service files (`service`, `PGSERVICE`), abstract UNIX
   sockets, `target_session_attrs` other than `any`, `binary_parameters`, protocol 3.2.
 - Kerberos/GSS is answered with lib/pq's error; SSPI, crypt and other auth methods are
@@ -121,7 +125,8 @@ server answers are the same.
 - `tests/redshift_offline.rs` (always): Redshift mode against the scripted Redshift-like
   server in `tests/fake_redshift/server.rs`, with Go expectations recorded from the same
   server (`expected/fake__*`), including error positions, mid-stream errors, scan errors.
-- `tests/tls_offline.rs` (always): TLS answers Unsupported.
+- `tests/tls_offline.rs` (always): certificate files are read before the SSLRequest, with
+  Go's texts; a server that closes during the handshake fails.
 - Unit tests (always): DSN parsing and errors, `strconv`, arrays, error texts, version
   check, `reFK`, `detectFullTableName`, and that every SQL text equals a raw string literal
   of `drivers/postgres/postgres.go`.

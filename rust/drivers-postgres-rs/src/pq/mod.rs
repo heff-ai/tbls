@@ -10,6 +10,7 @@ pub mod array;
 pub mod config;
 pub mod conn;
 pub mod scan;
+pub(crate) mod ssl;
 pub(crate) mod strconv;
 
 use schema_rs::{Error, Result};

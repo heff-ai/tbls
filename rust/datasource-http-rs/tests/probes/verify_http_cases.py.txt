@@ -1,0 +1,112 @@
+H = "http://127.0.0.1:19801"
+R = "http://127.0.0.1:19820"
+CERTS = "/tmp/claude-0/s/471792556918/scratchpad/vhttp/certs"
+CASES = []
+
+
+def c(name, url, headers=None, env=None, args=None, timeout=60):
+    dsn = {"url": url}
+    if headers is not None:
+        dsn["headers"] = headers
+    case = {"name": name, "dsn": dsn, "env": env or {}, "timeout": timeout}
+    if args:
+        case["args"] = args
+    CASES.append(case)
+
+
+for p in ["badstatus", "badheader", "spacecolon", "dupcl", "cl-neg", "te-unsup", "te-identity", "badchunk",
+          "badchunk-mid", "chunk-noterm", "chunk-cl", "http10", "http09", "lfonly", "noreason", "status1000",
+          "status999", "http2status", "http3proto", "100cont", "103early", "101", "204", "304", "gzip-bad",
+          "gzip-trunc", "gzip-badcrc", "gzip-upper", "gzip-empty", "deflate", "ftp-redirect", "303", "308",
+          "a/rel", "schemeless", "redirect-empty", "redirect-300", "redirect-304nl", "redirect-self-signed",
+          "bom", "number", "string", "true", "deep", "deep-obj", "ws-then-min", "min-then-junk", "ws-then-trunc",
+          "ws-then-err", "dupkey", "unknownfield", "badutf8str", "ctlstr", "tables-null", "tables-obj", "neg-zero",
+          "close-no-body", "cl-short-close", "trailer", "badtrailer", "header-nul", "header-cont", "cl-space",
+          "cl-plus", "nothere"]:
+    c("raw-" + p.replace("/", "_"), f"{R}/{p}")
+# gzip with explicit Accept-Encoding (no transparent decompression)
+c("raw-gzip-bad-ae", f"{R}/gzip-bad", {"Accept-Encoding": "gzip"})
+# TLS variants
+for port, nm in [(19821, "cn-only"), (19822, "eku-client"), (19823, "inter-sent"), (19824, "inter-missing"),
+                 (19825, "not-yet-valid"), (19826, "rsa-tls12"), (19827, "wildcard"), (19828, "ip-only"),
+                 (19829, "tls10-only"), (19830, "junk-chain"), (19831, "request-client-cert"),
+                 (19832, "many-names"), (19833, "ca-as-leaf")]:
+    c(f"tls-{nm}-ip", f"https://127.0.0.1:{port}/minimal")
+    c(f"tls-{nm}-localhost", f"https://localhost:{port}/minimal")
+c("tls-ipv6-mismatch", "https://[::1]:19802/minimal")
+c("tls-many-names-ipv6", "https://[::1]:19832/minimal")
+# CA env variants
+c("env-certfile-empty", "https://127.0.0.1:19802/minimal", env={"SSL_CERT_FILE": ""})
+c("env-certfile-garbage", "https://127.0.0.1:19802/minimal", env={"SSL_CERT_FILE": "/etc/hostname"})
+c("env-certfile-dir", "https://127.0.0.1:19802/minimal", env={"SSL_CERT_FILE": CERTS})
+c("env-certdir-multi", "https://127.0.0.1:19802/minimal", env={"SSL_CERT_FILE": "/nonexistent", "SSL_CERT_DIR": "/nonexistent:" + CERTS})
+c("env-certdir-empty-entries", "https://127.0.0.1:19802/minimal", env={"SSL_CERT_FILE": "/nonexistent", "SSL_CERT_DIR": "::"})
+c("env-certfile-client-cert", "https://127.0.0.1:19802/minimal", env={"SSL_CERT_FILE": CERTS + "/client.pem"})
+c("env-certfile-key", "https://127.0.0.1:19802/minimal", env={"SSL_CERT_FILE": CERTS + "/ca-key.pem"})
+# URL forms
+c("url-upper-scheme", "HTTP://127.0.0.1:19801/minimal")
+c("url-mixed-scheme", "Https://127.0.0.1:19802/minimal")
+c("url-nopath", "http://127.0.0.1:19801")
+c("url-ipv6", "http://[::1]:19801/minimal")
+c("url-ipv6-zone", "http://[fe80::1%25lo]:19801/minimal")
+c("url-localhost", "http://localhost:19801/minimal")
+c("url-zero", "http://0:19801/minimal")
+c("url-127-1", "http://127.1:19801/minimal")
+c("url-trailing-dot", "http://localhost.:19801/minimal")
+c("url-space-path", "http://127.0.0.1:19801/a b")
+c("url-pct-path", "http://127.0.0.1:19801/min%69mal")
+c("url-userinfo-special", "http://us%20er:p@ss@127.0.0.1:19801/headers")
+c("url-user-only", "http://user@127.0.0.1:19801/headers")
+c("url-port-empty", "http://127.0.0.1:/minimal")
+c("url-port-zero", "http://127.0.0.1:0/minimal")
+c("url-tab", "http://127.0.0.1:19801/\tx")
+c("url-backslash", "http://127.0.0.1:19801\\minimal")
+c("url-query-only", "http://127.0.0.1:19801?x=1")
+c("url-unicode-host", "http://ñ.invalid/x")
+c("url-long-label", "http://" + "a" * 70 + ".invalid/x")
+c("url-https-no-host-port", "https://:19802/minimal")
+# headers
+c("hdr-colon-key", f"{H}/headers", {"X:Y": "v"})
+c("hdr-empty-key", f"{H}/headers", {"": "v"})
+c("hdr-nul-value", f"{H}/headers", {"X-A": "a\u0000b"})
+c("hdr-tab-value", f"{H}/headers", {"X-A": "a\tb"})
+c("hdr-space-trim", f"{H}/headers", {"X-A": "  v  "})
+c("hdr-utf8-key", f"{H}/headers", {"X-é": "v"})
+c("hdr-del-value", f"{H}/headers", {"X-A": "a\u007fb"})
+c("hdr-lower-host", f"{H}/headers", {"host": "h.example"})
+c("hdr-host-bad", f"{H}/headers", {"Host": "bad host"})
+c("hdr-many", f"{H}/headers", {f"X-H{i:02d}": str(i) for i in range(40)})
+c("hdr-cookie", f"{H}/headers", {"Cookie": "a=1; b=2"})
+c("hdr-content-type", f"{H}/headers", {"Content-Type": "application/json"})
+c("hdr-trailer", f"{H}/headers", {"Trailer": "X"})
+c("hdr-https-host", "https://127.0.0.1:19802/headers", {"Host": "other.example"})
+c("hdr-https11-host", "https://127.0.0.1:19816/headers", {"Host": "other.example"})
+c("hdr-proxy-auth", "http://192.0.2.2:19801/headers", {"Proxy-Authorization": "Basic dXNlcjpwdw=="}, env={"HTTP_PROXY": "http://127.0.0.1:19807", "NO_PROXY": None})
+c("hdr-dup-case3", f"{H}/headers", {"x-a": "1", "X-A": "2", "X-a": "3"})
+c("hdr-long-value", f"{H}/headers", {"X-Long": "v" * 20000})
+# proxy env variants
+P = "http://192.0.2.2:19801/headers"
+PS = "https://192.0.2.2:19802/headers"
+c("px-noproxy-port", P, env={"HTTP_PROXY": "http://127.0.0.1:19806", "NO_PROXY": "192.0.2.2:19801"})
+c("px-noproxy-port-other", P, env={"HTTP_PROXY": "http://127.0.0.1:19806", "NO_PROXY": "192.0.2.2:1"})
+c("px-noproxy-cidr", P, env={"HTTP_PROXY": "http://127.0.0.1:19806", "NO_PROXY": "192.0.2.0/24"})
+c("px-noproxy-spaces", P, env={"HTTP_PROXY": "http://127.0.0.1:19806", "NO_PROXY": " foo , 192.0.2.2 "})
+c("px-noproxy-lower", P, env={"HTTP_PROXY": "http://127.0.0.1:19806", "no_proxy": "192.0.2.2"})
+c("px-upper-empty-lower-set", P, env={"HTTP_PROXY": "", "http_proxy": "http://127.0.0.1:19806"})
+c("px-cgi-lower", P, env={"http_proxy": "http://127.0.0.1:19806", "REQUEST_METHOD": "GET"})
+c("px-https-for-http", P, env={"HTTPS_PROXY": "http://127.0.0.1:1"})
+c("px-path", P, env={"HTTP_PROXY": "http://127.0.0.1:19806/some/path"})
+c("px-noport", P, env={"HTTP_PROXY": "http://127.0.0.1"})
+c("px-bad-pct", P, env={"HTTP_PROXY": "http://%zz"})
+c("px-auth-pct", P, env={"HTTP_PROXY": "http://us%65r:p%77@127.0.0.1:19807"})
+c("px-auth-wrong", PS, env={"HTTPS_PROXY": "http://user:bad@127.0.0.1:19807"})
+c("px-socks-https", PS, env={"HTTPS_PROXY": "socks5://127.0.0.1:1"})
+c("px-socks5h", P, env={"HTTP_PROXY": "socks5h://127.0.0.1:1"})
+c("px-ftp-scheme", P, env={"HTTP_PROXY": "ftp://127.0.0.1:19806"})
+c("px-raw-garbage", P, env={"HTTP_PROXY": "http://127.0.0.1:19809"})
+c("px-raw-garbage-https", PS, env={"HTTPS_PROXY": "http://127.0.0.1:19809"})
+c("px-closed-https", PS, env={"HTTPS_PROXY": "http://127.0.0.1:19808"})
+c("px-tls-unknown", "https://192.0.2.2:19805/minimal", env={"HTTPS_PROXY": "http://127.0.0.1:19806"})
+c("px-https-proxy-unknown-ca", P, env={"HTTP_PROXY": "https://127.0.0.1:19805"})
+c("px-https-proxy-mismatch", P, env={"HTTP_PROXY": "https://127.0.0.1:19803"})
+c("px-connect-refused-target", "https://192.0.2.2:1/x", env={"HTTPS_PROXY": "http://127.0.0.1:19806"})

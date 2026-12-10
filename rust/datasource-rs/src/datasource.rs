@@ -166,8 +166,28 @@ pub fn analyze(dsn: &Dsn) -> Result<Analysis> {
     analyze_with_path(dsn, &path)
 }
 
+/// `registerMySQLTLS` minus the `tls` parameter check: loads `dsn.tls` (`identity` is
+/// `verify: identity` or an explicit `tls=true`), registers the `tls.Config` with the MySQL
+/// driver and returns its name (`tbls-dsn-N`). Supplied by the MySQL driver crate.
+pub type MysqlTlsRegister<'a> = &'a dyn Fn(&Tls, bool) -> Result<String>;
+
+/// [`analyze`] with the MySQL `dsn.tls` registration (without one, MySQL with dsn.tls is
+/// `Unsupported`).
+pub fn analyze_with_mysql_tls(dsn: &Dsn, register: MysqlTlsRegister<'_>) -> Result<Analysis> {
+    let path = std::env::var("PATH").unwrap_or_default();
+    analyze_impl(dsn, &path, Some(register))
+}
+
 /// [`analyze`] with an explicit `PATH` value.
 pub fn analyze_with_path(dsn: &Dsn, path_env: &str) -> Result<Analysis> {
+    analyze_impl(dsn, path_env, None)
+}
+
+fn analyze_impl(
+    dsn: &Dsn,
+    path_env: &str,
+    mysql_tls: Option<MysqlTlsRegister<'_>>,
+) -> Result<Analysis> {
     let mut urlstr = dsn.url.clone();
     if let Some(t) = &dsn.tls {
         if t.is_empty() {
@@ -228,7 +248,7 @@ pub fn analyze_with_path(dsn: &Dsn, path_env: &str) -> Result<Analysis> {
         return Err(Error::go(format!("invalid DSN: parse {urlstr} -> {v}")));
     }
     if let Some(t) = &dsn.tls {
-        apply_tls_config(&mut u, t)?;
+        apply_tls_config(&mut u, t, mysql_tls)?;
         urlstr = u.string();
     }
     let (mut show, mut hide) = (false, false);
@@ -305,26 +325,26 @@ pub fn analyze_with_path(dsn: &Dsn, path_env: &str) -> Result<Analysis> {
     })))
 }
 
-/// The Go message of an `*os.PathError` errno on Linux, when this port knows it.
-fn errno_text(code: i32) -> Option<&'static str> {
-    Some(match code {
-        1 => "operation not permitted",
-        2 => "no such file or directory",
-        6 => "no such device or address",
-        13 => "permission denied",
-        20 => "not a directory",
-        21 => "is a directory",
-        24 => "too many open files",
-        36 => "file name too long",
-        40 => "too many levels of symbolic links",
-        _ => return None,
-    })
-}
-
+/// The Go message of an `*os.PathError` for the errnos this port knows (`gosys`: the running
+/// OS's table; on windows only `ENOENT`/`ENOTDIR`, i.e. file and path not found, can match).
 fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
-    match e.raw_os_error().and_then(errno_text) {
-        Some(t) => Error::go(format!("{op} {path}: {t}")),
-        None => Error::unsupported(format!("{op} {path}: {e}")),
+    use gosys::errno::consts::{
+        EACCES, EISDIR, ELOOP, EMFILE, ENAMETOOLONG, ENOENT, ENOTDIR, ENXIO, EPERM,
+    };
+    let known = [
+        EPERM,
+        ENOENT,
+        ENXIO,
+        EACCES,
+        ENOTDIR,
+        EISDIR,
+        EMFILE,
+        ENAMETOOLONG,
+        ELOOP,
+    ];
+    match gosys::oserror::path_error(op, path, e, &known) {
+        Ok(t) => Error::go(t),
+        Err(r) => Error::unsupported(r),
     }
 }
 
@@ -367,7 +387,7 @@ pub fn analyze_json_string_or_file(str_or_path: &str) -> Result<Schema> {
     let b = if str_or_path.starts_with('{') {
         str_or_path.as_bytes().to_vec()
     } else {
-        read_go_file(&gopath::clean(str_or_path))?
+        read_go_file(&gosys::filepath::clean(str_or_path))?
     };
     Ok(Schema::load_json(&b)?)
 }
@@ -385,29 +405,8 @@ pub fn decode_ext_driver_output(stdout: &[u8]) -> Result<Schema> {
 
 /// Go `exec.ExitError.Error()` for a failed external driver.
 pub fn go_exit_status_message(status: std::process::ExitStatus) -> Result<String> {
-    use std::os::unix::process::ExitStatusExt;
-    if let Some(code) = status.code() {
-        return Ok(format!("exit status {code}"));
-    }
-    if let Some(sig) = status.signal() {
-        let name = match sig {
-            1 => "hangup",
-            2 => "interrupt",
-            3 => "quit",
-            6 => "aborted",
-            9 => "killed",
-            13 => "broken pipe",
-            15 => "terminated",
-            _ => return Err(Error::unsupported(format!("signal {sig} name"))),
-        };
-        let core = if status.core_dumped() {
-            " (core dumped)"
-        } else {
-            ""
-        };
-        return Ok(format!("signal: {name}{core}"));
-    }
-    Err(Error::unsupported("exit status"))
+    // (*os.ProcessState).String() of the running platform (gosys: Go's signal table).
+    gosys::process::process_state_text(&status).ok_or_else(|| Error::unsupported("exit status"))
 }
 
 /// `safeexec.LookPath(file)` (= `exec.LookPath` accepting `ErrDot`) over `path_env`.
@@ -424,9 +423,12 @@ fn look_path(file: &str, path_env: &str) -> Option<String> {
         if md.is_dir() {
             continue;
         }
-        use std::os::unix::fs::PermissionsExt;
-        if md.permissions().mode() & 0o111 != 0 {
-            return Some(p);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if md.permissions().mode() & 0o111 != 0 {
+                return Some(p);
+            }
         }
     }
     None
@@ -434,6 +436,10 @@ fn look_path(file: &str, path_env: &str) -> Option<String> {
 
 /// Go `datasource.AnalyzeWithExtDriver`, up to running the command.
 pub fn analyze_with_ext_driver(urlstr: &str, path_env: &str) -> Result<Analysis> {
+    if !cfg!(unix) {
+        // windows: safeexec.LookPath with PATHEXT and os/exec's own lookup; not ported.
+        return Err(Error::unsupported("external drivers off Unix"));
+    }
     let u = neturl::parse(urlstr)?;
     let scheme = u.scheme;
     match look_path(&format!("tbls-driver-{scheme}"), path_env) {
@@ -765,9 +771,9 @@ fn apply_sqlserver_tls(t: &Tls, values: &mut Values) -> Result<()> {
     Ok(())
 }
 
-/// `applyTLSConfig`. MySQL registers a `crypto/tls` config with the driver, which is not
-/// ported (`Unsupported`) beyond its validation errors.
-fn apply_tls_config(u: &mut DbUrl, t: &Tls) -> Result<()> {
+/// `applyTLSConfig`. MySQL registers a `crypto/tls` config with the driver through
+/// `mysql_tls` (`Unsupported` without one).
+fn apply_tls_config(u: &mut DbUrl, t: &Tls, mysql_tls: Option<MysqlTlsRegister<'_>>) -> Result<()> {
     validate_tls_options(t)?;
     let mut values = u.url.query()?;
     match u.driver.as_str() {
@@ -778,9 +784,14 @@ fn apply_tls_config(u: &mut DbUrl, t: &Tls) -> Result<()> {
                     "cannot combine tls={explicit} with dsn.tls"
                 )));
             }
-            return Err(Error::unsupported(
-                "dsn.tls for mysql registers a crypto/tls config with the Go driver",
-            ));
+            let Some(register) = mysql_tls else {
+                return Err(Error::unsupported(
+                    "dsn.tls for mysql registers a crypto/tls config with the Go driver",
+                ));
+            };
+            let identity = t.verify == "identity" || explicit == "true";
+            let name = register(t, identity)?;
+            values_set(&mut values, "tls", &name);
         }
         "postgres" => apply_postgres_tls(t, &mut values)?,
         "sqlserver" | "azuresql" => apply_sqlserver_tls(t, &mut values)?,

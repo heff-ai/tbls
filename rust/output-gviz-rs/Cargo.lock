@@ -77,6 +77,9 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 name = "config-rs"
 version = "0.1.0"
 dependencies = [
+ "gojson",
+ "gosys",
+ "goyaml",
  "regex",
  "schema-rs",
 ]
@@ -166,6 +169,27 @@ dependencies = [
 [[package]]
 name = "gojson"
 version = "0.1.0"
+
+[[package]]
+name = "gosys"
+version = "0.1.0"
+dependencies = [
+ "windows-sys",
+]
+
+[[package]]
+name = "gotemplate"
+version = "0.1.0"
+dependencies = [
+ "gojson",
+]
+
+[[package]]
+name = "goyaml"
+version = "0.1.0"
+dependencies = [
+ "schema-rs",
+]
 
 [[package]]
 name = "graphviz-pure"
@@ -343,6 +367,7 @@ name = "output-gviz-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "gosys",
  "graphviz-pure",
  "graphviz-pure-core",
  "graphviz-pure-geom",
@@ -361,6 +386,7 @@ name = "output-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "gotemplate",
  "schema-rs",
 ]
 
@@ -698,6 +724,21 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
+name = "windows-sys"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+dependencies = [
+ "windows-link",
+]
 
 [[package]]
 name = "xmlwriter"

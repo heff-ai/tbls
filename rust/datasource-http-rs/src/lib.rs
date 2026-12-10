@@ -50,8 +50,38 @@ pub fn analyze_http_resource(url: &str, headers: &BTreeMap<String, String>) -> R
         .iter()
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
-    let mut resp = gohttp::http::analyze_http_resource_get(url, &headers).map_err(from_http)?;
-    decode_stream(&mut resp.body)
+    let mut resp = match gohttp::http::analyze_http_resource_get(url, &headers) {
+        // A write that races the server's TLS alert (client certificate required, TLS 1.3):
+        // Go reports the alert, a broken pipe or an HTTP/2 setup error, depending on timing.
+        Err(gohttp::Error::Go(t))
+            if t.ends_with(": write: broken pipe") || t.contains(": remote error: tls: ") =>
+        {
+            return Err(Error::Unsupported(format!(
+                "write racing a server close: {t}"
+            )));
+        }
+        // With an https:// URL, the 10 s client timeout and the transport's 10 s TLS
+        // handshake timeout race in Go when the handshake stalls: either text can win.
+        Err(gohttp::Error::Go(t))
+            if t.ends_with("(Client.Timeout exceeded while awaiting headers)")
+                && (url.starts_with("https://") || t.contains("TLS handshake timeout")) =>
+        {
+            return Err(Error::Unsupported(format!(
+                "timeout racing the TLS handshake timeout: {t}"
+            )));
+        }
+        r => r.map_err(from_http)?,
+    };
+    let r = decode_stream(&mut resp.body);
+    // Bytes after a response on a keep-alive connection: Go's transport logs them to
+    // stderr (`Unsolicited response received on idle HTTP channel ...`) once the body
+    // was read to its end; that log line is not reproduced.
+    if gohttp::http::unsolicited_response_seen() || resp.body.has_bytes_after_body() {
+        return Err(Error::Unsupported(
+            "bytes after the response on a keep-alive connection (Go logs them)".into(),
+        ));
+    }
+    r
 }
 
 /// One read of the body: bytes, end of body, or the Go text of the read error.
@@ -76,7 +106,11 @@ fn read_chunk(r: &mut dyn Read, buf: &mut [u8]) -> Chunk {
 /// ended (a multi-byte rune or an escape cut by jsontext's buffer end is quoted
 /// differently); the port only models full reads, so such texts decline.
 fn read_size_dependent(msg: &str) -> bool {
-    !msg.is_ascii() || msg.contains("\\x") || msg.contains("escape")
+    // `'\xNN'` with NN >= 0x80 is a byte of a (possibly cut) multi-byte rune.
+    let high_byte = msg
+        .match_indices("\\x")
+        .any(|(i, _)| matches!(msg.as_bytes().get(i + 2), Some(b'8'..=b'9' | b'a'..=b'f')));
+    !msg.is_ascii() || high_byte || msg.contains("escape")
 }
 
 /// `json.NewDecoder(body).Decode(s)` followed by `s.Repair()`.
@@ -140,6 +174,7 @@ pub fn decode_stream(body: &mut dyn Read) -> Result<Schema> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
 

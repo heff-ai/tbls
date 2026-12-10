@@ -1,0 +1,30 @@
+// b64check: base64.StdEncoding.DecodeString for each JSONL {"s": "..."}: prints
+// {"out": "ok:<hex>"} or {"out": "err:<text>"} (ghfs readDataFromSHA's decoding).
+package main
+
+import (
+	"bufio"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+)
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	for sc.Scan() {
+		var x struct{ S string }
+		json.Unmarshal(sc.Bytes(), &x)
+		out := ""
+		if b, err := base64.StdEncoding.DecodeString(x.S); err != nil {
+			out = "err:" + err.Error()
+		} else {
+			out = "ok:" + hex.EncodeToString(b)
+		}
+		b, _ := json.Marshal(map[string]string{"out": out})
+		w.Write(append(b, '\n'))
+	}
+}

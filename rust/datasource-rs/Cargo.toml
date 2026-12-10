@@ -12,6 +12,7 @@ crate-type = ["rlib"]
 
 [dependencies]
 schema-rs = { path = "../schema-rs" }
+gosys = { path = "../crates/gosys" }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

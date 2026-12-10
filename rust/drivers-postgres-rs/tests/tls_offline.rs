@@ -1,7 +1,7 @@
-//! TLS is not ported: a server that accepts the SSLRequest makes the connection
-//! `Unsupported` (the caller falls back to Go), for every sslmode that asks for SSL;
-//! `sslmode=disable` never sends the request. Runs always (a local listener stands in for the
-//! server).
+//! TLS setup errors that come before or without a real TLS server (lib/pq `ssl.go` reads
+//! the certificate files after dialing, before the SSLRequest). The handshakes themselves
+//! are proved against Go on live TLS servers (see the README). Runs always (a local
+//! listener stands in for the server).
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -24,28 +24,36 @@ fn ssl_server() -> u16 {
     port
 }
 
-#[test]
-fn tls_is_unsupported() {
-    let port = ssl_server();
-    let env = Env {
+fn env() -> Env {
+    Env {
         vars: vec![("HOME".into(), "/nonexistent-home".into())],
-    };
-    for mode in [
-        "",
-        "sslmode=require",
-        "sslmode=prefer",
-        "sslmode=verify-full",
-    ] {
-        let dsn = format!("host=127.0.0.1 port={port} user=u password=p dbname=d {mode}");
-        match Conn::open_with_env(&dsn, &env) {
-            Err(Error::Unsupported(r)) => assert!(r.contains("TLS"), "{mode}: {r}"),
-            other => panic!("{mode}: expected Unsupported, got {other:?}"),
-        }
     }
-    // Certificate settings need TLS too (lib/pq reads the files before it dials).
-    let dsn = format!("host=127.0.0.1 port={port} user=u sslmode=require sslrootcert=/x.pem");
-    assert!(matches!(
-        Conn::open_with_env(&dsn, &env),
-        Err(Error::Unsupported(_))
-    ));
+}
+
+#[test]
+fn certificate_files_are_read_first() {
+    let port = ssl_server();
+    let dsn = format!(
+        "host=127.0.0.1 port={port} user=u sslmode=verify-full sslrootcert=/nonexistent/x.pem"
+    );
+    assert_eq!(
+        Conn::open_with_env(&dsn, &env()).unwrap_err(),
+        Error::Go("open /nonexistent/x.pem: no such file or directory".into())
+    );
+    let dsn = format!(
+        "host=127.0.0.1 port={port} user=u sslmode=require sslcert=/dev/null sslkey=/nonexistent/k"
+    );
+    assert_eq!(
+        Conn::open_with_env(&dsn, &env()).unwrap_err(),
+        Error::Go("stat /nonexistent/k: no such file or directory".into())
+    );
+}
+
+#[test]
+fn a_server_that_closes_fails() {
+    let port = ssl_server();
+    for mode in ["sslmode=require", "sslmode=verify-full"] {
+        let dsn = format!("host=127.0.0.1 port={port} user=u password=p dbname=d {mode}");
+        assert!(Conn::open_with_env(&dsn, &env()).is_err(), "{mode}");
+    }
 }

@@ -1,0 +1,179 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"compress/gzip"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"math/big"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+)
+
+func gz(b []byte) []byte {
+	var buf bytes.Buffer
+	w := gzip.NewWriter(&buf)
+	w.Write(b)
+	w.Close()
+	return buf.Bytes()
+}
+
+func extra(ca *kp, ips []net.IP, now time.Time) {
+	min := []byte(`{"name":"m","tables":[]}`)
+	g := gz(min)
+	badcrc := append([]byte{}, g...)
+	badcrc[len(badcrc)-6] ^= 0xff
+	resp := func(hdr string, body []byte) []byte {
+		return append([]byte(hdr), body...)
+	}
+	deep := strings.Repeat("[", 10050)
+	ws := bytes.Repeat([]byte(" "), 100000)
+	raw := map[string][]byte{
+		"/badstatus":      []byte("HTTP/1.1 abc OK\r\n\r\n"),
+		"/badheader":      []byte("HTTP/1.1 200 OK\r\nFoo\r\n\r\n"),
+		"/spacecolon":     []byte("HTTP/1.1 200 OK\r\nFoo : bar\r\nContent-Length: 24\r\n\r\n" + string(min)),
+		"/dupcl":          []byte("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Length: 6\r\n\r\n{}"),
+		"/cl-neg":         []byte("HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\n{}"),
+		"/te-unsup":       []byte("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n"),
+		"/te-identity":    []byte("HTTP/1.1 200 OK\r\nTransfer-Encoding: identity\r\n\r\n" + string(min)),
+		"/badchunk":       []byte("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\n{}\r\n0\r\n\r\n"),
+		"/badchunk-mid":   []byte("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\n{\"nam\r\nxx\r\n"),
+		"/chunk-noterm":   []byte("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n18\r\n" + string(min) + "\r\n"),
+		"/chunk-cl":       []byte("HTTP/1.1 200 OK\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n18\r\n" + string(min) + "\r\n0\r\n\r\n"),
+		"/http10":         []byte("HTTP/1.0 200 OK\r\n\r\n" + string(min)),
+		"/http09":         []byte(string(min)),
+		"/lfonly":         []byte("HTTP/1.1 200 OK\nContent-Length: 24\n\n" + string(min)),
+		"/noreason":       []byte("HTTP/1.1 200\r\nContent-Length: 24\r\n\r\n" + string(min)),
+		"/status1000":     []byte("HTTP/1.1 1000 X\r\nContent-Length: 24\r\n\r\n" + string(min)),
+		"/status999":      []byte("HTTP/1.1 999 X\r\nContent-Length: 24\r\n\r\n" + string(min)),
+		"/http2status":    []byte("HTTP/2.0 200 OK\r\nContent-Length: 24\r\n\r\n" + string(min)),
+		"/http3proto":     []byte("HTTP/3 200 OK\r\nContent-Length: 24\r\n\r\n" + string(min)),
+		"/100cont":        []byte("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 24\r\n\r\n" + string(min)),
+		"/103early":       []byte("HTTP/1.1 103 Early Hints\r\nLink: </x>\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 24\r\n\r\n" + string(min)),
+		"/101":            []byte("HTTP/1.1 101 Switching Protocols\r\nUpgrade: x\r\nConnection: Upgrade\r\n\r\n" + string(min)),
+		"/204":            []byte("HTTP/1.1 204 No Content\r\nContent-Length: 24\r\n\r\n" + string(min)),
+		"/304":            []byte("HTTP/1.1 304 Not Modified\r\n\r\n"),
+		"/gzip-bad":       []byte("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 10\r\n\r\nnotgzip!!!"),
+		"/gzip-trunc":     resp("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nConnection: close\r\n\r\n", g[:len(g)-12]),
+		"/gzip-badcrc":    resp("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nConnection: close\r\n\r\n", badcrc),
+		"/gzip-upper":     resp("HTTP/1.1 200 OK\r\nContent-Encoding: GZIP\r\nConnection: close\r\n\r\n", g),
+		"/gzip-empty":     []byte("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 0\r\n\r\n"),
+		"/deflate":        resp("HTTP/1.1 200 OK\r\nContent-Encoding: deflate\r\nConnection: close\r\n\r\n", g),
+		"/ftp-redirect":   []byte("HTTP/1.1 302 Found\r\nLocation: ftp://x/y\r\nContent-Length: 0\r\n\r\n"),
+		"/303":            []byte("HTTP/1.1 303 See Other\r\nLocation: /minimal\r\nContent-Length: 0\r\n\r\n"),
+		"/308":            []byte("HTTP/1.1 308 Permanent\r\nLocation: http://127.0.0.1:19801/minimal\r\nContent-Length: 0\r\n\r\n"),
+		"/a/rel":          []byte("HTTP/1.1 302 Found\r\nLocation: ../minimal\r\nContent-Length: 0\r\n\r\n"),
+		"/schemeless":     []byte("HTTP/1.1 302 Found\r\nLocation: //127.0.0.1:19801/minimal\r\nContent-Length: 0\r\n\r\n"),
+		"/redirect-empty": []byte("HTTP/1.1 302 Found\r\nLocation:\r\nContent-Length: 0\r\n\r\n"),
+		"/redirect-300":   []byte("HTTP/1.1 300 Multiple\r\nLocation: /minimal\r\nContent-Length: 2\r\n\r\n{}"),
+		"/redirect-304nl": []byte("HTTP/1.1 304 Not Modified\r\nLocation: /minimal\r\n\r\n"),
+		"/redirect-self-signed": []byte("HTTP/1.1 302 Found\r\nLocation: https://127.0.0.1:19805/minimal\r\nContent-Length: 0\r\n\r\n"),
+		"/extra-after-cl":  []byte("HTTP/1.1 200 OK\r\nContent-Length: 24\r\n\r\n" + string(min) + "XYZ"),
+		"/extra-after-big": []byte("HTTP/1.1 200 OK\r\nContent-Length: 236\r\n\r\n" + `{"name":"big","desc":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","tables":[]}` + "junk"),
+		"/extra-big-ws":    []byte("HTTP/1.1 200 OK\r\nContent-Length: 239\r\n\r\n" + `{"name":"big","desc":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","tables":[]}` + "\n\n\njunk"),
+		"/extra-after-chunked": []byte("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n18\r\n" + string(min) + "\r\n0\r\n\r\njunk"),
+		"/extra-redirect":  []byte("HTTP/1.1 302 Found\r\nLocation: /minimal\r\nContent-Length: 0\r\n\r\njunk"),
+		"/extra-408":       []byte("HTTP/1.1 200 OK\r\nContent-Length: 24\r\n\r\n" + string(min) + "HTTP/1.1 408 Request Timeout\r\n\r\n"),
+		"/extra-close":     []byte("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 24\r\n\r\n" + string(min) + "XYZ"),
+		"/extra-http10":    []byte("HTTP/1.0 200 OK\r\nContent-Length: 24\r\n\r\n" + string(min) + "XYZ"),
+		"/extra-trunc":     []byte("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n" + string(min)),
+		"/extra-err":       []byte("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n{\"a\" xxxxxx"),
+		"/minimal":        resp("HTTP/1.1 200 OK\r\nContent-Length: 24\r\n\r\n", min),
+		"/bom":            resp("HTTP/1.1 200 OK\r\nContent-Length: 27\r\n\r\n\xef\xbb\xbf", min),
+		"/number":         []byte("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n123"),
+		"/string":         []byte("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n\"x\""),
+		"/true":           []byte("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\ntrue"),
+		"/deep":           []byte("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + deep),
+		"/deep-obj":       []byte("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"name\":" + deep),
+		"/ws-then-min":    resp("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n", append(append([]byte{}, ws...), min...)),
+		"/min-then-junk":  resp("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n", append(append([]byte{}, min...), bytes.Repeat([]byte("x"), 100000)...)),
+		"/ws-then-trunc":  resp("HTTP/1.1 200 OK\r\nContent-Length: 200000\r\n\r\n", append(append([]byte{}, ws...), []byte("{\"name\":")...)),
+		"/ws-then-err":    resp("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n", append(append([]byte{}, ws...), []byte("{\"name\":x")...)),
+		"/dupkey":         []byte("HTTP/1.1 200 OK\r\nContent-Length: 34\r\n\r\n{\"name\":\"a\",\"name\":\"b\",\"tables\":[]}"),
+		"/unknownfield":   []byte("HTTP/1.1 200 OK\r\nContent-Length: 36\r\n\r\n{\"name\":\"a\",\"zzz\":1,\"tables\":[]}    "),
+		"/badutf8str":     []byte("HTTP/1.1 200 OK\r\nContent-Length: 15\r\n\r\n{\"name\":\"a\xff\"}"),
+		"/ctlstr":         []byte("HTTP/1.1 200 OK\r\nContent-Length: 14\r\n\r\n{\"name\":\"a\x01\"}"),
+		"/tables-null":    []byte("HTTP/1.1 200 OK\r\nContent-Length: 27\r\n\r\n{\"name\":\"a\",\"tables\":null}"),
+		"/tables-obj":     []byte("HTTP/1.1 200 OK\r\nContent-Length: 25\r\n\r\n{\"name\":\"a\",\"tables\":{}}"),
+		"/neg-zero":       []byte("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n-0"),
+		"/close-no-body":  []byte("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"),
+		"/cl-short-close": []byte("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"name\":\"m\",\"tables\":[]}  "),
+		"/trailer":        []byte("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nTrailer: X-T\r\n\r\n18\r\n" + string(min) + "\r\n0\r\nX-T: 1\r\n\r\n"),
+		"/badtrailer":     []byte("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\n{\"na\r\n0\r\nbad trailer\r\n\r\n"),
+		"/header-nul":     []byte("HTTP/1.1 200 OK\r\nX-A: a\x00b\r\nContent-Length: 24\r\n\r\n" + string(min)),
+		"/header-cont":    []byte("HTTP/1.1 200 OK\r\nX-A: a\r\n b\r\nContent-Length: 24\r\n\r\n" + string(min)),
+		"/cl-space":       []byte("HTTP/1.1 200 OK\r\nContent-Length: 2 4\r\n\r\n" + string(min)),
+		"/cl-plus":        []byte("HTTP/1.1 200 OK\r\nContent-Length: +24\r\n\r\n" + string(min)),
+	}
+	rawServer(":19820", func(c net.Conn) {
+		defer c.Close()
+		req, err := http.ReadRequest(bufio.NewReader(c))
+		if err != nil {
+			return
+		}
+		b, ok := raw[req.URL.Path]
+		if !ok {
+			c.Write([]byte("HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\nnot found"))
+			return
+		}
+		c.Write(b)
+		time.Sleep(50 * time.Millisecond)
+	})
+
+	h := mux()
+	serve := func(addr string, cfg *tls.Config) {
+		s := &http.Server{Addr: addr, Handler: h, TLSConfig: cfg}
+		go func() { must(s.ListenAndServeTLS("", "")) }()
+	}
+	// CN only, no SANs.
+	cnOnly := mk(leaf("localhost", nil, nil, now.Add(-time.Hour), now.Add(24*time.Hour)), ca)
+	serve(":19821", &tls.Config{Certificates: []tls.Certificate{tlsCert(cnOnly)}})
+	// client-auth-only EKU.
+	ct := leaf("localhost", []string{"localhost"}, ips, now.Add(-time.Hour), now.Add(24*time.Hour))
+	ct.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
+	eku := mk(ct, ca)
+	serve(":19822", &tls.Config{Certificates: []tls.Certificate{tlsCert(eku)}})
+	// intermediate.
+	inter := mk(&x509.Certificate{
+		SerialNumber: big.NewInt(9), Subject: pkix.Name{CommonName: "tbls test intermediate"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+	}, ca)
+	il := mk(leaf("localhost", []string{"localhost"}, ips, now.Add(-time.Hour), now.Add(24*time.Hour)), inter)
+	serve(":19823", &tls.Config{Certificates: []tls.Certificate{tlsCert(il, inter)}})
+	serve(":19824", &tls.Config{Certificates: []tls.Certificate{tlsCert(il)}})
+	// not yet valid.
+	nyv := mk(leaf("localhost", []string{"localhost"}, ips, now.Add(240*time.Hour), now.Add(480*time.Hour)), ca)
+	serve(":19825", &tls.Config{Certificates: []tls.Certificate{tlsCert(nyv)}})
+	// RSA leaf, TLS 1.2, RSA key exchange family.
+	rk, err := rsa.GenerateKey(rand.Reader, 2048)
+	must(err)
+	rt := leaf("localhost", []string{"localhost"}, ips, now.Add(-time.Hour), now.Add(24*time.Hour))
+	rder, err := x509.CreateCertificate(rand.Reader, rt, ca.cert, &rk.PublicKey, ca.key)
+	must(err)
+	serve(":19826", &tls.Config{MaxVersion: tls.VersionTLS12, Certificates: []tls.Certificate{{Certificate: [][]byte{rder}, PrivateKey: rk}}})
+	// wildcard only.
+	wc := mk(leaf("*.example.test", []string{"*.example.test", "a.example.test"}, nil, now.Add(-time.Hour), now.Add(24*time.Hour)), ca)
+	serve(":19827", &tls.Config{Certificates: []tls.Certificate{tlsCert(wc)}})
+	// IP SAN only.
+	iponly := mk(leaf("ip", nil, []net.IP{net.ParseIP("127.0.0.1")}, now.Add(-time.Hour), now.Add(24*time.Hour)), ca)
+	serve(":19828", &tls.Config{Certificates: []tls.Certificate{tlsCert(iponly)}})
+	// TLS 1.0 only.
+	good := mk(leaf("localhost", []string{"localhost"}, ips, now.Add(-time.Hour), now.Add(24*time.Hour)), ca)
+	serve(":19829", &tls.Config{MinVersion: tls.VersionTLS10, MaxVersion: tls.VersionTLS10, Certificates: []tls.Certificate{tlsCert(good)}})
+	// Leaf sent twice plus unrelated junk cert in chain.
+	serve(":19830", &tls.Config{Certificates: []tls.Certificate{tlsCert(good, cnOnly, good)}})
+	// Requests but does not require a client cert.
+	serve(":19831", &tls.Config{ClientAuth: tls.RequestClientCert, Certificates: []tls.Certificate{tlsCert(good)}})
+	// Many-name cert: mismatch message listing many names.
+	mn := mk(leaf("x", []string{"a.test", "b.test", "c.test", "d.test"}, []net.IP{net.ParseIP("10.0.0.1"), net.ParseIP("::1")}, now.Add(-time.Hour), now.Add(24*time.Hour)), ca)
+	serve(":19832", &tls.Config{Certificates: []tls.Certificate{tlsCert(mn)}})
+	// CA used as server leaf directly.
+	serve(":19833", &tls.Config{Certificates: []tls.Certificate{tlsCert(ca)}})
+}

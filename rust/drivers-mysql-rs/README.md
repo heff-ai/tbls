@@ -92,8 +92,12 @@ driver.analyze(&mut s)?;
 
 ## Unsupported (falls back to Go)
 
-- TLS: any `tls` DSN parameter other than `false` (and `dsn.tls`, which datasource-rs
-  already declines). The connection never negotiates TLS.
+- TLS is ported (2026-12-10, `src/tls.rs` on `crates/gohttp`): `tls=true|skip-verify|preferred`
+  and registered names, tbls' `dsn.tls` (`register_dsn_tls`, wired through
+  `datasource_rs::analyze_with_mysql_tls`), cleartext caching_sha2/sha256 passwords over TLS;
+  proof: 64 cases against Go, 0 mismatches (`datasource-http-rs/README.md`). Still
+  Unsupported: I/O errors after the handshake (go-sql-driver logs them and returns
+  `invalid connection`, e.g. a client certificate the server rejects), `tls` names with `%`.
 - Every other go-sql-driver DSN parameter except `parseTime` (`charset`, `collation`,
   `interpolateParams`, timeouts, `allowCleartextPasswords`, system variables, ...), networks
   other than `tcp` (unix sockets), a database name containing `%`.

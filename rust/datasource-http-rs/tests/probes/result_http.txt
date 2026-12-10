@@ -1,0 +1,151 @@
+identical http-schema.json             exit=0 go=0.1s rs=0.0s  {
+identical http-gzip                    exit=0 go=0.1s rs=0.0s  {
+identical http-minimal                 exit=0 go=0.1s rs=0.0s  {
+identical http-trailing                exit=0 go=0.1s rs=0.0s  {
+identical http-twovalues               exit=0 go=0.1s rs=0.0s  {
+identical http-jp                      exit=0 go=0.1s rs=0.0s  {
+identical http-big                     exit=0 go=0.1s rs=0.2s  {
+identical http-no-length-close         exit=0 go=0.1s rs=0.0s  {
+identical http-trunc-complete          exit=0 go=0.1s rs=0.0s  {
+identical http-500-json                exit=0 go=0.1s rs=0.0s  {
+identical http-redirect                exit=0 go=0.1s rs=0.0s  {
+identical http-redirect-https          exit=0 go=0.1s rs=0.1s  {
+identical http-redirect-other-host     exit=0 go=0.1s rs=0.0s  {
+identical http-redirect-307            exit=0 go=0.1s rs=0.0s  {
+identical https-schema                 exit=0 go=0.1s rs=0.1s  {
+identical https11-schema.json          exit=0 go=0.1s rs=0.1s  {
+identical https11-gzip                 exit=0 go=0.1s rs=0.1s  {
+identical https11-big                  exit=0 go=0.1s rs=0.4s  {
+identical https11-headers              exit=0 go=0.1s rs=0.1s  {
+identical https11-404                  exit=1 go=0.1s rs=0.1s  json: cannot unmarshal number into Go value of type schema.Schema
+identical https11-half                 exit=1 go=0.1s rs=0.1s  unexpected EOF
+identical https11-trunc                exit=1 go=0.1s rs=0.1s  unexpected EOF
+identical https11-redirect             exit=0 go=0.1s rs=0.1s  {
+identical https11-redirect-h2          exit=0 go=0.1s rs=0.1s  {
+identical https11-timeout              exit=1 go=0.1s rs=0.1s  json: cannot unmarshal number into Go value of type schema.Schema
+identical https11-localhost            exit=0 go=0.1s rs=0.1s  {
+identical https11-unknown-authority    exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:18816/schema.json": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical https11-cert-dir             exit=0 go=0.1s rs=0.0s  {
+identical https11-proxy-connect        exit=0 go=0.1s rs=0.1s  {
+identical https11-proxy-auth           exit=0 go=0.1s rs=0.1s  {
+identical https-localhost              exit=0 go=0.1s rs=0.1s  {
+identical https-gzip                   exit=0 go=0.1s rs=0.1s  {
+identical https-tls12                  exit=0 go=0.1s rs=0.1s  {
+identical md-out                       exit=0 go=0.1s rs=0.0s  # testdb.sqlite3
+identical yaml-out                     exit=0 go=0.1s rs=0.0s  name: testdb.sqlite3
+identical ls                           exit=0 go=0.1s rs=0.0s  users            	
+identical lint                         exit=0 go=0.1s rs=0.0s  
+identical jp-md                        exit=0 go=0.1s rs=0.0s  # 日本語
+identical http-404                     exit=1 go=0.1s rs=0.0s  json: cannot unmarshal number into Go value of type schema.Schema
+identical http-500                     exit=1 go=0.1s rs=0.0s  invalid character 'i' looking for beginning of value
+identical http-empty                   exit=1 go=0.1s rs=0.0s  EOF
+identical http-ws                      exit=1 go=0.1s rs=0.0s  EOF
+identical http-html                    exit=1 go=0.1s rs=0.0s  invalid character '<' looking for beginning of value
+identical http-invalid                 exit=1 go=0.1s rs=0.0s  invalid character '}' in literal true (expecting 'e')
+identical http-invalid2                exit=1 go=0.1s rs=0.0s  invalid character '}' looking for beginning of object key string
+identical http-half                    exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical http-typeerr                 exit=1 go=0.1s rs=0.0s  json: cannot unmarshal number into Go struct field Schema.name of type string
+identical http-array                   exit=1 go=0.1s rs=0.0s  json: cannot unmarshal array into Go value of type schema.Schema
+identical http-null                    exit=0 go=0.1s rs=0.0s  {
+identical http-repairerr               exit=1 go=0.1s rs=0.0s  failed to repair relation: not found table 'zz'
+declined  http-nonascii-err            exit=1 go=0.1s rs=0.1s  invalid character 'ä' looking for beginning of value
+identical http-big-err                 exit=1 go=0.1s rs=0.0s  invalid character 'x' looking for beginning of value
+identical http-trunc                   exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical http-trunc-empty             exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical http-chunk-trunc             exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical http-redirect-noloc          exit=0 go=0.1s rs=0.0s  {
+identical https-404                    exit=1 go=0.1s rs=0.1s  json: cannot unmarshal number into Go value of type schema.Schema
+identical headers-none                 exit=0 go=0.1s rs=0.0s  {
+identical headers-custom               exit=0 go=0.1s rs=0.0s  {
+declined  headers-case-dup             exit=0 go=0.1s rs=0.1s  {
+   GO: 0 b'{\n  "name": "host=127.0.0.1:18801; uri=/headers; proto=HTTP/1.1; Accept-Encoding=gzip; User-Agent=Go-http-client/1.1; X-A=1|2",\n  "tables": null\n}\n' b''
+   RS: 0 b'{\n  "name": "host=127.0.0.1:18801; uri=/headers; proto=HTTP/1.1; Accept-Encoding=gzip; User-Agent=Go-http-client/1.1; X-A=2|1",\n  "tables": null\n}\n' b''
+identical headers-host                 exit=0 go=0.1s rs=0.0s  {
+identical headers-ua                   exit=0 go=0.1s rs=0.0s  {
+identical headers-accept-enc           exit=1 go=0.1s rs=0.0s  invalid character '\x1f' looking for beginning of value
+identical headers-accept-enc-echo      exit=0 go=0.1s rs=0.0s  {
+identical headers-content-length       exit=0 go=0.1s rs=0.0s  {
+identical headers-connection           exit=0 go=0.1s rs=0.0s  {
+identical headers-te                   exit=0 go=0.1s rs=0.0s  {
+identical headers-empty-value          exit=0 go=0.1s rs=0.0s  {
+identical headers-bad-name             exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:18801/headers": net/http: invalid header field name "Bad Key"
+identical headers-bad-value            exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:18801/headers": net/http: invalid header field value for "X-Bad"
+identical headers-bad-value-cr         exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:18801/headers": net/http: invalid header field value for "X-Bad"
+identical headers-utf8-value           exit=0 go=0.1s rs=0.0s  {
+identical headers-auth-ok              exit=0 go=0.1s rs=0.0s  {
+identical headers-auth-missing         exit=1 go=0.1s rs=0.0s  invalid character 'u' looking for beginning of value
+identical headers-redirect-kept        exit=0 go=0.1s rs=0.0s  {
+identical headers-redirect-other-host  exit=0 go=0.1s rs=0.0s  {
+identical headers-https                exit=0 go=0.1s rs=0.1s  {
+identical headers-env                  exit=0 go=0.1s rs=0.0s  {
+identical userinfo                     exit=0 go=0.1s rs=0.0s  {
+identical userinfo-and-header          exit=0 go=0.1s rs=0.0s  {
+identical query                        exit=0 go=0.1s rs=0.0s  {
+identical fragment                     exit=0 go=0.1s rs=0.0s  {
+identical tls-unknown-authority        exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:18802/schema.json": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical tls-unknown-authority-nofile exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:18802/schema.json": tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical tls-mismatch-ip              exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:18803/schema.json": tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because it doesn't conta
+identical tls-mismatch-name            exit=1 go=0.1s rs=0.1s  Get "https://localhost:18803/schema.json": tls: failed to verify certificate: x509: certificate is valid for other.example, not localhost
+identical tls-expired                  exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:18804/schema.json": tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time NOW is a
+identical tls-selfsigned               exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:18805/schema.json": tls: failed to verify certificate: x509: certificate signed by unknown authority
+declined  tls-client-cert-required     exit=1 go=0.1s rs=0.2s  Get "https://127.0.0.1:18811/schema.json": write tcp 127.0.0.1:PORT->127.0.0.1:18811: write: broken pipe
+   GO: 1 b'Get "https://127.0.0.1:18811/schema.json": write tcp 127.0.0.1:PORT->127.0.0.1:18811: write: broken pipe\n' b''
+   RS: 1 b'Get "https://127.0.0.1:18811/schema.json": remote error: tls: certificate required\n' b''
+identical tls-to-http-port             exit=1 go=0.1s rs=0.0s  Get "https://127.0.0.1:18801/schema.json": http: server gave HTTP response to HTTPS client
+identical http-to-tls-port             exit=1 go=0.1s rs=0.0s  invalid character 'C' looking for beginning of value
+identical redirect-to-bad-tls          exit=1 go=0.1s rs=0.1s  Get "https://127.0.0.1:18803/schema.json": tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because it doesn't conta
+identical dsn-tls-rejected             exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+identical dsn-tls-empty                exit=0 go=0.1s rs=0.1s  {
+identical dsn-tls-verify-bad           exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+identical refused                      exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:1/x": dial tcp 127.0.0.1:1: connect: connection refused
+identical refused-https                exit=1 go=0.1s rs=0.0s  Get "https://127.0.0.1:1/x": dial tcp 127.0.0.1:1: connect: connection refused
+identical closed-after-request         exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:18808/x": EOF
+identical reset-after-request          exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:18813/x": read tcp 127.0.0.1:PORT->127.0.0.1:18813: read: connection reset by peer
+identical partial-headers              exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:18814/x": net/http: HTTP/1.x transport connection broken: malformed MIME header: missing colon: "Content-Le"
+identical reset-in-body                exit=1 go=0.1s rs=0.0s  read tcp 127.0.0.1:PORT->127.0.0.1:18815: read: connection reset by peer
+identical garbage                      exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:18809/x": net/http: HTTP/1.x transport connection broken: malformed HTTP status code "WORLD"
+identical tls-closed                   exit=1 go=0.1s rs=0.0s  Get "https://127.0.0.1:18808/x": EOF
+identical unknown-host                 exit=1 go=0.1s rs=0.0s  Get "http://nonexistent.invalid/x": dial tcp: lookup nonexistent.invalid on 203.0.113.53:53: no such host
+identical redirect-refused             exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:1/x": dial tcp 127.0.0.1:1: connect: connection refused
+identical redirect-badloc              exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:18801/redirect-badloc": failed to parse Location header "http://[::1": parse "http://[::1": missing ']' in host
+identical redirect-loop                exit=1 go=0.1s rs=0.0s  Get "/loop": stopped after 10 redirects
+identical url-bad-bracket              exit=1 go=0.1s rs=0.0s  parse "http://[::1": missing ']' in host
+identical url-space                    exit=1 go=0.1s rs=0.0s  parse "http://a b/": invalid character " " in host name
+identical url-pct                      exit=1 go=0.1s rs=0.0s  parse "http://%zz/": invalid URL escape "%zz"
+identical url-no-host                  exit=1 go=0.1s rs=0.0s  Get "http:///x": http: no Host in request URL
+identical url-empty-https              exit=1 go=0.1s rs=0.0s  Get "https:": http: no Host in request URL
+identical url-bad-port                 exit=1 go=0.1s rs=0.0s  Get "http://127.0.0.1:99999/": dial tcp: address 99999: invalid port
+identical url-ctl                      exit=1 go=0.1s rs=0.0s  json: cannot unmarshal number into Go value of type schema.Schema
+identical timeout-headers              exit=1 go=10.1s rs=10.2s  Get "http://127.0.0.1:18801/slow-headers": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+identical timeout-body                 exit=1 go=10.1s rs=10.1s  context deadline exceeded (Client.Timeout or context cancellation while reading body)
+identical timeout-complete             exit=0 go=0.1s rs=10.2s  {
+identical timeout-raw                  exit=1 go=10.1s rs=10.2s  Get "http://127.0.0.1:18810/x": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+declined  timeout-tls                  exit=1 go=10.1s rs=20.2s  Get "https://127.0.0.1:18810/x": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+identical proxy-http                   exit=0 go=0.1s rs=0.0s  {
+identical proxy-http-lower             exit=0 go=0.1s rs=0.0s  {
+identical proxy-https-connect          exit=0 go=0.1s rs=0.1s  {
+identical proxy-no-proxy               exit=0 go=0.1s rs=0.0s  {
+identical proxy-no-proxy-star          exit=0 go=0.1s rs=0.0s  {
+identical proxy-loopback-direct        exit=0 go=0.1s rs=0.0s  {
+identical proxy-refused                exit=1 go=0.1s rs=0.0s  Get "http://192.0.2.2:18801/headers": proxyconnect tcp: dial tcp 127.0.0.1:1: connect: connection refused
+identical proxy-refused-https          exit=1 go=0.1s rs=0.0s  Get "https://192.0.2.2:18802/headers": proxyconnect tcp: dial tcp 127.0.0.1:1: connect: connection refused
+identical proxy-407-http               exit=1 go=0.1s rs=0.0s  EOF
+identical proxy-407-https              exit=1 go=0.1s rs=0.0s  Get "https://192.0.2.2:18802/headers": Proxy Authentication Required
+identical proxy-auth-http              exit=0 go=0.1s rs=0.0s  {
+identical proxy-auth-https             exit=0 go=0.1s rs=0.1s  {
+identical proxy-bad-url                exit=1 go=0.1s rs=0.0s  Get "http://192.0.2.2:18801/headers": proxyconnect tcp: dial tcp: lookup http on 203.0.113.53:53: no such host
+identical proxy-schemeless             exit=0 go=0.1s rs=0.0s  {
+identical proxy-socks                  exit=1 go=0.0s rs=0.0s  Get "http://192.0.2.2:18801/headers": proxyconnect tcp: dial tcp 127.0.0.1:1: connect: connection refused
+declined  proxy-https-proxy-scheme     exit=0 go=0.1s rs=0.2s  {
+identical proxy-cgi                    exit=1 go=0.1s rs=0.0s  Get "http://192.0.2.2:18801/headers": refusing to use HTTP_PROXY value in CGI environment; see golang.org/s/cgihttpproxy
+identical proxy-tls-mismatch           exit=1 go=0.1s rs=0.1s  Get "https://192.0.2.2:18803/x": tls: failed to verify certificate: x509: cannot validate certificate for 192.0.2.2 because it doesn't contain any IP 
+identical dsn-tls-empty-map            exit=1 go=0.0s rs=0.0s  dsn.tls: at least one of ca, cert, key, verify must be set (check that env vars referenced under dsn.tls are set)
+identical dsn-tls-http                 exit=1 go=0.1s rs=0.0s  dsn.tls is not supported for this datasource
+identical dsn-tls-env-empty            exit=1 go=0.0s rs=0.0s  dsn.tls: at least one of ca, cert, key, verify must be set (check that env vars referenced under dsn.tls are set)
+identical headers-null                 exit=0 go=0.1s rs=0.0s  {
+identical headers-int                  exit=0 go=0.1s rs=0.0s  {
+identical dsn-string-form              exit=0 go=0.1s rs=0.0s  {
+identical diff-http                    exit=1 go=0.1s rs=0.0s  diff 'tbls doc http://127.0.0.1:18801/schema.json' 'tbls doc http://127.0.0.1:18801/minimal'
+identical doc-http                     exit=0 go=0.1s rs=0.0s  out/README.md
+identical out-arg-dsn                  exit=0 go=0.1s rs=0.0s  {
+{"identical": 141, "declined": 5, "mismatch": 0}
