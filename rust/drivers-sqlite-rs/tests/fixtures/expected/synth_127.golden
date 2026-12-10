@@ -1,0 +1,585 @@
+{
+  "name": "synth_127.db",
+  "tables": [
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "name",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "e",
+          "type": "",
+          "nullable": true,
+          "default": "'x'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE INDEX \"Ünï_idx0\" ON \"Ünï\" (e DESC) WHERE `e` IS NOT NULL",
+          "table": "Ünï",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "UNIQUE (name, amount)",
+          "table": "Ünï",
+          "columns": [
+            "name",
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (name, amount)",
+          "table": "Ünï",
+          "columns": [
+            "name",
+            "amount"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (abs(\"name\") \u003c 5)",
+          "table": "Ünï",
+          "columns": [
+            "name",
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [Ünï] (name REAL check (abs(\"name\") \u003c 5), [amount] BOOLEAN DEFAULT X'00' Check\t(`amount`\n    \u003e 0) COLLATE NOCASE, e DEFAULT 'x' Check  (\"name\" LIKE '%(%'), UNIQUE (name, \"amount\"))"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "ü",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "1.5"
+        },
+        {
+          "name": "x",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "é",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX `items_idx0` ON [items] (\"x\" COLLATE NOCASE)",
+          "table": "items",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (código, x)",
+          "table": "items",
+          "columns": [
+            "código",
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created, length) REFERENCES Ünï (amount, e) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "Ünï",
+          "columns": [
+            "created",
+            "length"
+          ],
+          "referenced_columns": [
+            "amount",
+            "e"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length) REFERENCES Ünï (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "Ünï",
+          "columns": [
+            "length"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código, x)",
+          "table": "items",
+          "columns": [
+            "código",
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(\"é\") \u003e 6)",
+          "table": "items",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"ü\" \u003e 0)",
+          "table": "items",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof(created) = 'text')",
+          "table": "items",
+          "columns": [
+            "created",
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\n  created INT,\n  [código] INT CONSTRAINT ck CHECK (length(\"é\") \u003e 6),\n  length BLOB NOT NULL CHECK  (\"ü\" \u003e 0) REFERENCES \"Ünï\" (name),\n  \"ü\" BOOLEAN GENERATED ALWAYS AS (\"created\" || '') STORED,\n  \"Order\" TEXT DEFAULT 1.5,\n  x DECIMAL(10, 2) DEFAULT -1,\n  \"é\" DECIMAL(10, 2) NOT NULL CHECK (typeof(created) = 'text'),\n  PRIMARY KEY (\"código\", x),\n  CONSTRAINT fk1 FOREIGN KEY (created, length) REFERENCES \"Ünï\" (amount, [e]) ON UPDATE RESTRICT\n)"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "é",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx2",
+          "def": "CREATE INDEX \"logs_idx2\" ON logs (\"idx\")",
+          "table": "logs",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "logs_idx1",
+          "def": "CREATE INDEX `logs_idx1` ON \"logs\" (e DESC) WHERE \"e\" IS NOT NULL",
+          "table": "logs",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX `logs_idx0` ON logs (e ASC)",
+          "table": "logs",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (idx, é)",
+          "table": "logs",
+          "columns": [
+            "idx",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "UNIQUE (código)",
+          "table": "logs",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (idx, é) REFERENCES items (código, x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "items",
+          "columns": [
+            "idx",
+            "é"
+          ],
+          "referenced_columns": [
+            "código",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx, é)",
+          "table": "logs",
+          "columns": [
+            "idx",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (código)",
+          "table": "logs",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_logs",
+          "def": "CREATE TRIGGER \"trg_logs\" AFTER INSERT ON \"logs\" BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE [logs] (\"idx\" VARCHAR(10) DEFAULT (datetime('now')),\n\t\"é\" INTEGER,\n\t\"código\" varchar (255) UNIQUE,\n\te TEXT,\n\tUNIQUE (\"idx\", \"é\"),\n\tFOREIGN KEY (\"idx\", \"é\") REFERENCES items)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "tags",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "tags",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (body BOOLEAN PRIMARY KEY Check (typeof(body) = 'text') COLLATE NOCASE\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "x",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "1 + 2"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx2",
+          "def": "CREATE INDEX `t1_idx2` ON [t1] (lower(\"amount\"), \"amount\") WHERE amount IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "t1_idx1",
+          "def": "CREATE INDEX t1_idx1 ON t1 (\"col-1\")",
+          "table": "t1",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE UNIQUE INDEX t1_idx0 ON t1 ([col-1] COLLATE NOCASE)",
+          "table": "t1",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "def": "UNIQUE (col-1, amount)",
+          "table": "t1",
+          "columns": [
+            "col-1",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (col-1)",
+          "table": "t1",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (amount)",
+          "table": "t1",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (col-1) REFERENCES Ünï (e) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "Ünï",
+          "columns": [
+            "col-1"
+          ],
+          "referenced_columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1, amount)",
+          "table": "t1",
+          "columns": [
+            "col-1",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1)",
+          "table": "t1",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (amount)",
+          "table": "t1",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   ([name] != '')",
+          "table": "t1",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([id] \u003e 0)",
+          "table": "t1",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\n  amount BOOLEAN PRIMARY KEY Check /* c */ (length(amount) \u003e 5) COLLATE NOCASE, \"id\" varchar (255) DEFAULT TRUE CONSTRAINT ck CHECK -- c\n  ([name] != ''), \"x\" DATETIME NOT NULL CONSTRAINT ck CHECK\n  ([id] \u003e 0), name INTEGER, \"col-1\" CHARACTER(20) DEFAULT (1 + 2) UNIQUE REFERENCES [Ünï] ([e]), UNIQUE (\"col-1\", [amount]))"
+    },
+    {
+      "name": "v_Ünï0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_Ünï0\" AS\n  SELECT t.[name] AS c0, u.\"created\" AS c1 FROM \"Ünï\" AS t  LEFT JOIN `items` AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"Ünï\"",
+        "items"
+      ]
+    },
+    {
+      "name": "fts_2",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE \"fts_2\" USING FTS5(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "items",
+      "columns": [
+        "created",
+        "length"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "amount",
+        "e"
+      ],
+      "def": "FOREIGN KEY (created, length) REFERENCES Ünï (amount, e) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "length"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "name"
+      ],
+      "def": "FOREIGN KEY (length) REFERENCES Ünï (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "idx",
+        "é"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "código",
+        "x"
+      ],
+      "def": "FOREIGN KEY (idx, é) REFERENCES items (código, x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "col-1"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "e"
+      ],
+      "def": "FOREIGN KEY (col-1) REFERENCES Ünï (e) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

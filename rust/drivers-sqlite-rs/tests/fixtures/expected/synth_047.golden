@@ -1,0 +1,270 @@
+{
+  "name": "synth_047.db",
+  "tables": [
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "NUMERIC",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "status",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "名前",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "length",
+          "type": "",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (código, y)",
+          "table": "b",
+          "columns": [
+            "código",
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código, y)",
+          "table": "b",
+          "columns": [
+            "código",
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `b` (\"código\" NUMERIC NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  \"status\" CHARACTER(20) DEFAULT '',\n  \"名前\" DATETIME NOT NULL,\n  amount INTEGER GENERATED ALWAYS AS (\"código\" || '') STORED,\n  \"y\" double precision,\n  \"created\" CHARACTER(20) DEFAULT CURRENT_TIMESTAMP,\n  length NOT NULL,\n  PRIMARY KEY (`código`, \"y\"),\n  UNIQUE ([código], y)) WITHOUT ROWID"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "double precision",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "user_id",
+          "type": "CHARACTER(20)",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "data",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "1 + 2"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX `notes_idx0` ON `notes` ([user_id] ASC)",
+          "table": "notes",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_3",
+          "def": "PRIMARY KEY (user_id, data)",
+          "table": "notes",
+          "columns": [
+            "user_id",
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (user_id)",
+          "table": "notes",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "UNIQUE (y)",
+          "table": "notes",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_3",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id, data)",
+          "table": "notes",
+          "columns": [
+            "user_id",
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id)",
+          "table": "notes",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (y)",
+          "table": "notes",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\n  y double precision DEFAULT 'it''s' UNIQUE,\n\tuser_id CHARACTER(20) NOT NULL DEFAULT 0 UNIQUE Check (length(data) \u003e 8),\n\t[data] DATETIME DEFAULT (1 + 2),\n\tPRIMARY KEY (user_id, \"data\"))"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx1",
+          "def": "CREATE UNIQUE INDEX `a_idx1` ON a (Title)",
+          "table": "a",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX a_idx0 ON a (Title) WHERE \"Title\" IS NOT NULL",
+          "table": "a",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (Title, type)",
+          "table": "a",
+          "columns": [
+            "Title",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "a",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Title, type) REFERENCES notes (user_id, data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "notes",
+          "columns": [
+            "Title",
+            "type"
+          ],
+          "referenced_columns": [
+            "user_id",
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title, type)",
+          "table": "a",
+          "columns": [
+            "Title",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "a",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"a\" (Title REAL PRIMARY KEY UNIQUE,\n\t`type` INT,\n\tUNIQUE (\"Title\", \"type\"),\n\tFOREIGN KEY (\"Title\", \"type\") REFERENCES [notes]\n)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "a",
+      "columns": [
+        "Title",
+        "type"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "user_id",
+        "data"
+      ],
+      "def": "FOREIGN KEY (Title, type) REFERENCES notes (user_id, data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

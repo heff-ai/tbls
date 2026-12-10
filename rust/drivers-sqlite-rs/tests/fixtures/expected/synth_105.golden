@@ -1,0 +1,532 @@
+{
+  "name": "synth_105.db",
+  "tables": [
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "type",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "Title",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX `users_idx1` ON users (\"type\") WHERE [type] IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX users_idx0 ON users (\"é\") WHERE \"é\" IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (name \u003e 0)",
+          "table": "users",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (`length` BETWEEN 0 AND 10)",
+          "table": "users",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `users` (\n  [length] INTEGER DEFAULT TRUE,\n\t\"type\" INT CONSTRAINT ck CHECK (name\n    \u003e 0),\n\t`é` NUMERIC NOT NULL CONSTRAINT ck CHECK\t(`length` BETWEEN 0 AND 10),\n\t\"Title\" REAL,\n\tname BIGINT GENERATED ALWAYS AS (\"length\" || '') STORED\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx2",
+          "def": "CREATE INDEX \"CamelCase_idx2\" ON CamelCase (created)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE INDEX \"CamelCase_idx1\" ON CamelCase (\"created\" COLLATE NOCASE)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX CamelCase_idx0 ON CamelCase (created COLLATE NOCASE)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (created)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (created)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"CamelCase\" (\"created\" VARCHAR(10) PRIMARY KEY NOT NULL COLLATE NOCASE)"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "ü",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "data",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "type",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "1 + 2"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "def": "PRIMARY KEY (data, type)",
+          "table": "Ünï",
+          "columns": [
+            "data",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "UNIQUE (data)",
+          "table": "Ünï",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (data, type)",
+          "table": "Ünï",
+          "columns": [
+            "data",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data)",
+          "table": "Ünï",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `Ünï` (\"名前\" BIGINT DEFAULT TRUE, \"ü\" VARCHAR(10) DEFAULT 1, data CHARACTER(20) DEFAULT TRUE UNIQUE, `type` NUMERIC DEFAULT (1 + 2), PRIMARY KEY (data, \"type\"), UNIQUE ([data], \"type\"))"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "REAL",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "amount",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "double precision",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX notes_idx0 ON notes (\"id\") WHERE `id` IS NOT NULL",
+          "table": "notes",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "notes",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9, body) REFERENCES users (type, name) ON UPDATE SET NULL ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "users",
+          "columns": [
+            "z9",
+            "body"
+          ],
+          "referenced_columns": [
+            "type",
+            "name"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (amount) REFERENCES Ünï (type) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "notes",
+          "referenced_table": "Ünï",
+          "columns": [
+            "amount"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "notes",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((amount \u003e= 0 AND amount \u003c 100))",
+          "table": "notes",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `notes` (\"z9\" NUMERIC PRIMARY KEY DESC, \"id\" REAL DEFAULT '\u003c\u0026\u003e', amount BIGINT NOT NULL REFERENCES [Ünï] (\"type\") ON DELETE RESTRICT, created INT, body BIGINT, length double precision NOT NULL, CHECK ((amount \u003e= 0 AND amount \u003c 100)), CONSTRAINT fk3 FOREIGN KEY (\"z9\", body) REFERENCES users (\"type\", name) ON UPDATE SET NULL)"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "código",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX \"docs_idx0\" ON [docs] (lower(\"from\"))",
+          "table": "docs",
+          "columns": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "a b",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b)",
+          "table": "docs",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"type\" != '')",
+          "table": "docs",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (((\"type\" + 1) * 2) \u003e 0)",
+          "table": "docs",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"a b\" != '')",
+          "table": "docs",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_docs",
+          "def": "CREATE TRIGGER trg_docs AFTER INSERT ON docs BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE `docs` (\"a b\" INTEGER PRIMARY KEY, \"from\" DECIMAL(10, 2), id BOOLEAN Check (\"código\"\n    \u003e 0), `idx` REAL CONSTRAINT ck CHECK (\"type\" != ''), created INT NOT NULL, \"código\" INT check (((\"type\" + 1) * 2) \u003e 0) COLLATE NOCASE, \"type\" BIGINT, check (\"a b\" != '')\n)"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "e",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (abs(e) \u003c 5)",
+          "table": "Comments",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (z9 double precision,\n\t\"código\" NUMERIC DEFAULT '日本' Check (((\"código\" + 1) * 2) \u003e 0),\n\t\"e\" DECIMAL(10, 2) GENERATED ALWAYS AS (z9 || ''),\n\t`名前` DATETIME CHECK (abs(e) \u003c 5))"
+    },
+    {
+      "name": "v_notes0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "body",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_notes0 AS SELECT \"body\", length, [amount] FROM notes",
+      "referenced_tables": [
+        "notes"
+      ]
+    },
+    {
+      "name": "v_users1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_users1\" AS SELECT t.\"length\" AS c0, u.created AS c1 FROM [users] AS t LEFT JOIN CamelCase AS u ON 1 = 1",
+      "referenced_tables": [
+        "[users]",
+        "CamelCase"
+      ]
+    },
+    {
+      "name": "v_notes2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_notes2 AS\tWITH w AS (SELECT z9 AS k FROM [notes]) SELECT k FROM w",
+      "referenced_tables": [
+        "[notes]"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "notes",
+      "columns": [
+        "z9",
+        "body"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "type",
+        "name"
+      ],
+      "def": "FOREIGN KEY (z9, body) REFERENCES users (type, name) ON UPDATE SET NULL ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "amount"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (amount) REFERENCES Ünï (type) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,197 @@
+{
+  "name": "unicode.db",
+  "tables": [
+    {
+      "name": "ユーザー",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ID",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "'名無し'"
+        },
+        {
+          "name": "emoji😀",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "e\u2028",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "' '"
+        },
+        {
+          "name": "a\u003cb\u003e\u0026c",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "ID",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (ID)",
+          "table": "ユーザー",
+          "columns": [
+            "ID"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(\"名前\") \u003e 0)",
+          "table": "ユーザー",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"ユーザー\" (\n  \"ID\" INTEGER PRIMARY KEY,\n  \"名前\" TEXT NOT NULL DEFAULT '名無し' CHECK (length(\"名前\") \u003e 0),\n  \"emoji😀\" TEXT,\n  \"e\u2028\" TEXT DEFAULT ' ',\n  \"a\u003cb\u003e\u0026c\" TEXT DEFAULT '\u003c\u0026\u003e'\n)"
+    },
+    {
+      "name": "投稿",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "ユーザーID",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "投稿_idx",
+          "def": "CREATE INDEX \"投稿_idx\" ON \"投稿\" (\"ユーザーID\")",
+          "table": "投稿",
+          "columns": [
+            "ユーザーID"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "投稿",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (ユーザーID) REFERENCES ユーザー (ID) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "投稿",
+          "referenced_table": "ユーザー",
+          "columns": [
+            "ユーザーID"
+          ],
+          "referenced_columns": [
+            "ID"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"投稿\" (\n  id INTEGER PRIMARY KEY,\n  \"ユーザーID\" INTEGER REFERENCES \"ユーザー\" (\"ID\")\n)"
+    },
+    {
+      "name": "ビュー",
+      "type": "view",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"ビュー\" AS SELECT \"名前\" FROM \"ユーザー\" JOIN \"投稿\" ON \"投稿\".\"ユーザーID\" = \"ユーザー\".\"ID\"",
+      "referenced_tables": [
+        "\"ユーザー\"",
+        "\"投稿\""
+      ]
+    },
+    {
+      "name": "Ünïcödé",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ſ",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "K",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE TABLE \"Ünïcödé\" (ſ TEXT, \"K\" TEXT)"
+    },
+    {
+      "name": "全文",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "本文",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE \"全文\" USING fts5(本文)"
+    },
+    {
+      "name": "kelvin",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "t",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW kelvin AS SELECT 'uſing ftſ5' AS t"
+    },
+    {
+      "name": "kelvin2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "t",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW kelvin2 AS SELECT 'USING fts5' AS t"
+    }
+  ],
+  "relations": [
+    {
+      "table": "投稿",
+      "columns": [
+        "ユーザーID"
+      ],
+      "parent_table": "ユーザー",
+      "parent_columns": [
+        "ID"
+      ],
+      "def": "FOREIGN KEY (ユーザーID) REFERENCES ユーザー (ID) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

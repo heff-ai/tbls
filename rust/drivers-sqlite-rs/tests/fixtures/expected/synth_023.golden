@@ -1,0 +1,711 @@
+{
+  "name": "synth_023.db",
+  "tables": [
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "Title",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "CHECK",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX \"items_idx0\" ON items (\"idx\" COLLATE NOCASE)",
+          "table": "items",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "UNIQUE (data, idx)",
+          "table": "items",
+          "columns": [
+            "data",
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "UNIQUE (Title)",
+          "table": "items",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data, idx)",
+          "table": "items",
+          "columns": [
+            "data",
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title)",
+          "table": "items",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"amount\" BETWEEN 0 AND 10)",
+          "table": "items",
+          "columns": [
+            "CHECK",
+            "amount"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (Title != '')",
+          "table": "items",
+          "columns": [
+            "e",
+            "Title",
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\n  `e` DATETIME,\n\t`idx` VARCHAR(10) DEFAULT CURRENT_TIMESTAMP,\n\t\"Title\" CHARACTER(20) UNIQUE,\n\t[data] varchar (255) CONSTRAINT ck CHECK (\"amount\" BETWEEN 0 AND 10),\n\t`post_id` NUMERIC DEFAULT 'x',\n\t\"CHECK\" varchar (255) NOT NULL CHECK\n  (Title != ''),\n\t[amount],\n\tUNIQUE (\"data\", [idx])\n)"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "users",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "users",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"post_id\" IS NOT NULL)",
+          "table": "users",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (\n  post_id DECIMAL(10, 2) PRIMARY KEY DESC,\n\tCHECK (\"post_id\" IS NOT NULL))"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx1",
+          "def": "CREATE INDEX docs_idx1 ON \"docs\" (\"CHECK\" ASC)",
+          "table": "docs",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX docs_idx0 ON docs (`CHECK` COLLATE NOCASE)",
+          "table": "docs",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "UNIQUE (CHECK)",
+          "table": "docs",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (CHECK)",
+          "table": "docs",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (\"CHECK\" VARCHAR(10) DEFAULT CURRENT_TIMESTAMP UNIQUE\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "BLOB",
+          "nullable": false,
+          "default": "1 + 2"
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "col-1",
+          "type": "ANY",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "idx",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx2",
+          "def": "CREATE INDEX `t1_idx2` ON `t1` (lower(\"key\"))",
+          "table": "t1",
+          "columns": null
+        },
+        {
+          "name": "t1_idx1",
+          "def": "CREATE INDEX t1_idx1 ON \"t1\" ([y]) WHERE y IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX \"t1_idx0\" ON t1 ([código] DESC)",
+          "table": "t1",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (código)",
+          "table": "t1",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código) REFERENCES users (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "users",
+          "columns": [
+            "código"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (idx) REFERENCES users (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "users",
+          "columns": [
+            "idx"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (y) REFERENCES docs (CHECK) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "t1",
+          "referenced_table": "docs",
+          "columns": [
+            "y"
+          ],
+          "referenced_columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 3)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código) REFERENCES users (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "users",
+          "columns": [
+            "código"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código)",
+          "table": "t1",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check    (\"col-1\" IN (1, 2, 3))",
+          "table": "t1",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ((`name` \u003e= 0 AND `name` \u003c 100))",
+          "table": "t1",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (\"name\" \u003e 0)",
+          "table": "t1",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"key\" BETWEEN 0 AND 10)",
+          "table": "t1",
+          "columns": [
+            "y",
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `t1` (\"código\" BLOB PRIMARY KEY check /* c */ (\"col-1\" IN (1, 2, 3)) REFERENCES \"users\" (\"post_id\"),\n  [type] BLOB NOT NULL DEFAULT (1 + 2) check  ((`name` \u003e= 0 AND `name` \u003c 100)),\n  name TEXT DEFAULT 'it''s' CHECK -- c\n  (\"name\" \u003e 0),\n  \"col-1\" ANY COLLATE NOCASE,\n  y INT CHECK  (\"key\" BETWEEN 0 AND 10) REFERENCES docs (`CHECK`) ON DELETE CASCADE,\n  \"key\" REAL NOT NULL,\n  [idx] BLOB Check (length(\"código\") \u003e 0) REFERENCES users,\n  CONSTRAINT fk3 FOREIGN KEY (\"código\") REFERENCES \"users\" (post_id)) STRICT"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "ü",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false,
+          "default": "1 + 2"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "tags",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES t1 (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "t1",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "tags",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\n  post_id CHARACTER(20) PRIMARY KEY, Title INTEGER NOT NULL, value TEXT, id TEXT DEFAULT 0 REFERENCES t1 (\"name\"), \"ü\" DECIMAL(10, 2) NOT NULL DEFAULT (1 + 2))"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "Order",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "body",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "logs",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (CHECK) REFERENCES docs (CHECK) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "docs",
+          "columns": [
+            "CHECK"
+          ],
+          "referenced_columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Order) REFERENCES items (e) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "logs",
+          "referenced_table": "items",
+          "columns": [
+            "Order"
+          ],
+          "referenced_columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body) REFERENCES users (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "users",
+          "columns": [
+            "body"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (body IS NOT NULL)",
+          "table": "logs",
+          "columns": [
+            "body",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"CHECK\" BETWEEN 0 AND 10)",
+          "table": "logs",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\n  \"body\" INTEGER PRIMARY KEY AUTOINCREMENT REFERENCES users (post_id),\n  check_col NOT NULL,\n  \"Order\" CHARACTER(20) NOT NULL REFERENCES items (\"e\") ON DELETE RESTRICT,\n  \"é\" NUMERIC,\n  \"value\" BIGINT,\n  \"CHECK\" TEXT CONSTRAINT ck CHECK\n  (body IS NOT NULL) REFERENCES \"docs\" (\"CHECK\"),\n  CONSTRAINT tck CHECK (\"CHECK\" BETWEEN 0 AND 10)\n)"
+    },
+    {
+      "name": "v_docs0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_docs0` AS SELECT t.\"CHECK\" AS c0, u.e AS c1 FROM docs AS t  LEFT JOIN \"items\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "docs",
+        "\"items\""
+      ]
+    },
+    {
+      "name": "v_docs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_docs1\" AS SELECT \"CHECK\" FROM \"docs\"",
+      "referenced_tables": [
+        "\"docs\""
+      ]
+    },
+    {
+      "name": "v_tags2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_tags2 AS -- c\n  SELECT t.post_id AS c0, u.`e` AS c1 FROM [tags] AS t\n  LEFT JOIN \"items\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "[tags]",
+        "\"items\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t1",
+      "columns": [
+        "código"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (código) REFERENCES users (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "idx"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (idx) REFERENCES users (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "y"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "CHECK"
+      ],
+      "def": "FOREIGN KEY (y) REFERENCES docs (CHECK) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "código"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (código) REFERENCES users (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "name"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES t1 (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "CHECK"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "CHECK"
+      ],
+      "def": "FOREIGN KEY (CHECK) REFERENCES docs (CHECK) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "Order"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "e"
+      ],
+      "def": "FOREIGN KEY (Order) REFERENCES items (e) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "body"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (body) REFERENCES users (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

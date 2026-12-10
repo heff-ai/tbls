@@ -1,0 +1,147 @@
+{
+  "name": "synth_009.db",
+  "tables": [
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "length",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "post_id",
+          "type": "INT",
+          "nullable": false,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "type",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx1",
+          "def": "CREATE INDEX \"orders_idx1\" ON [orders] (\"length\" COLLATE NOCASE)",
+          "table": "orders",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX \"orders_idx0\" ON orders (lower([post_id]))",
+          "table": "orders",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "def": "PRIMARY KEY (post_id, length)",
+          "table": "orders",
+          "columns": [
+            "post_id",
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "UNIQUE (post_id)",
+          "table": "orders",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id, length)",
+          "table": "orders",
+          "columns": [
+            "post_id",
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (post_id)",
+          "table": "orders",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"type\" LIKE '%(%'))",
+          "table": "orders",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_orders",
+          "def": "CREATE TRIGGER trg_orders AFTER INSERT ON orders BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE \"orders\" (\n  data INTEGER DEFAULT '',\n  length NUMERIC NOT NULL,\n  [post_id] INT DEFAULT '\u003c\u0026\u003e' UNIQUE,\n  \"type\" INTEGER NOT NULL,\n  \"é\" BOOLEAN,\n  PRIMARY KEY (post_id, length),\n  CONSTRAINT tck CHECK (\"type\" LIKE '%(%')) WITHOUT ROWID"
+    },
+    {
+      "name": "v_orders0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "data",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_orders0 AS SELECT `data`, \"é\", post_id, \"type\", [length] FROM \"orders\"",
+      "referenced_tables": [
+        "\"orders\""
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

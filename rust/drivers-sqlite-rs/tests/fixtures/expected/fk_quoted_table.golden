@@ -1,0 +1,91 @@
+{
+  "name": "fk_quoted_table.db",
+  "tables": [
+    {
+      "name": "hyphen-users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "user id",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "hyphen-users",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-users\" (id INTEGER PRIMARY KEY, \"user id\" INT)"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "posts",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES hyphen-users (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "hyphen-users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE posts (id INTEGER PRIMARY KEY, user_id INT REFERENCES \"hyphen-users\" (id))"
+    }
+  ],
+  "relations": [
+    {
+      "table": "posts",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "hyphen-users",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES hyphen-users (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

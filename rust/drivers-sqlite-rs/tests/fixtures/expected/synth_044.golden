@@ -1,0 +1,122 @@
+{
+  "name": "synth_044.db",
+  "tables": [
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx1",
+          "def": "CREATE UNIQUE INDEX [t2_idx1] ON t2 (\"idx\" DESC)",
+          "table": "t2",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX t2_idx0 ON t2 (\"length\", \"idx\") WHERE [length] IS NOT NULL",
+          "table": "t2",
+          "columns": [
+            "length",
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "length",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (length)",
+          "table": "t2",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_t2",
+          "def": "CREATE TRIGGER [trg_t2] AFTER INSERT ON [t2] BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE t2 (\n  length INTEGER PRIMARY KEY NOT NULL,\n\tstatus BIGINT,\n\t\"código\" TEXT,\n\tz9 double precision,\n\t\"idx\" INTEGER,\n\tpost_id varchar (255) GENERATED ALWAYS AS ([length] || '') VIRTUAL\n)"
+    },
+    {
+      "name": "v_t20",
+      "type": "view",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_t20 AS -- c\n  SELECT z9, \"status\", `length`, \"post_id\", `idx`, \"código\" FROM t2",
+      "referenced_tables": [
+        "t2"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

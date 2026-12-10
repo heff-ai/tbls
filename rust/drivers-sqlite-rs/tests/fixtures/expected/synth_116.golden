@@ -1,0 +1,552 @@
+{
+  "name": "synth_116.db",
+  "tables": [
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "a b",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx2",
+          "def": "CREATE INDEX Comments_idx2 ON Comments (\"名前\")",
+          "table": "Comments",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE UNIQUE INDEX [Comments_idx1] ON Comments (\"名前\" ASC, `a b`)",
+          "table": "Comments",
+          "columns": [
+            "名前",
+            "a b"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX \"Comments_idx0\" ON \"Comments\" (body COLLATE NOCASE)",
+          "table": "Comments",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (\n  \"名前\" DATETIME DEFAULT TRUE,\n\t\"a b\" INT GENERATED ALWAYS AS (\"名前\" || ''),\n\tbody DECIMAL(10, 2),\n\t\"amount\" CHARACTER(20) NOT NULL Check  (((\"body\" + 1) * 2) \u003e 0))"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "ANY",
+          "nullable": false,
+          "default": "'日本'"
+        },
+        {
+          "name": "updated",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx2",
+          "def": "CREATE INDEX [hyphen_t_idx2] ON \"hyphen-t\" (x)",
+          "table": "hyphen-t",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "hyphen_t_idx1",
+          "def": "CREATE INDEX \"hyphen_t_idx1\" ON \"hyphen-t\" (\"a b\" ASC)",
+          "table": "hyphen-t",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX `hyphen_t_idx0` ON \"hyphen-t\" (\"a b\" DESC, `x`)",
+          "table": "hyphen-t",
+          "columns": [
+            "a b",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_3",
+          "def": "PRIMARY KEY (a b, x)",
+          "table": "hyphen-t",
+          "columns": [
+            "a b",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "def": "UNIQUE (x)",
+          "table": "hyphen-t",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "UNIQUE (a b)",
+          "table": "hyphen-t",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b) REFERENCES Comments (body) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "Comments",
+          "columns": [
+            "a b"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_3",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b, x)",
+          "table": "hyphen-t",
+          "columns": [
+            "a b",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (x)",
+          "table": "hyphen-t",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b)",
+          "table": "hyphen-t",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (abs(updated) \u003c 5)",
+          "table": "hyphen-t",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (length(\"a b\") \u003e 9)",
+          "table": "hyphen-t",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [hyphen-t] (\"a b\" INTEGER UNIQUE CONSTRAINT ck CHECK -- c\n  (abs(updated) \u003c 5) REFERENCES \"Comments\" (body) ON DELETE SET NULL,\n\t\"x\" ANY DEFAULT '日本' UNIQUE Check  ((updated \u003e= 0 AND updated \u003c 100)),\n\t\"updated\" REAL CONSTRAINT ck CHECK /* c */ (length(\"a b\") \u003e 9),\n\tPRIMARY KEY ([a b], \"x\")\n) STRICT"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "código",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "posts",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código) REFERENCES hyphen-t (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "código"
+          ],
+          "referenced_columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "posts",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"posts\" (\n  \"z9\" BLOB PRIMARY KEY NOT NULL, \"código\" TEXT REFERENCES \"hyphen-t\" (\"a b\")\n) WITHOUT ROWID"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "BOOLEAN",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx1",
+          "def": "CREATE UNIQUE INDEX \"items_idx1\" ON items (Title)",
+          "table": "items",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "items_idx0",
+          "def": "CREATE UNIQUE INDEX items_idx0 ON items (Title DESC) WHERE Title IS NOT NULL",
+          "table": "items",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (a b)",
+          "table": "items",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b, Title) REFERENCES Comments (body, amount) ON UPDATE SET NULL ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "Comments",
+          "columns": [
+            "a b",
+            "Title"
+          ],
+          "referenced_columns": [
+            "body",
+            "amount"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b) REFERENCES Comments (body) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "items",
+          "referenced_table": "Comments",
+          "columns": [
+            "a b"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b)",
+          "table": "items",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"a b\" IS NOT NULL)",
+          "table": "items",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\n  \"a b\" double precision PRIMARY KEY CONSTRAINT ck CHECK (\"a b\" IS NOT NULL) REFERENCES \"Comments\" (\"body\") ON DELETE SET DEFAULT,\n\t[Title] BOOLEAN NOT NULL Check\n  (\"a b\" IS NOT NULL),\n\tCONSTRAINT fk3 FOREIGN KEY (\"a b\", [Title]) REFERENCES Comments ([body], \"amount\") ON UPDATE SET NULL MATCH SIMPLE)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx0",
+          "def": "CREATE UNIQUE INDEX t2_idx0 ON \"t2\" (lower(\"check_col\"), [check_col])",
+          "table": "t2",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (check_col, Order)",
+          "table": "t2",
+          "columns": [
+            "check_col",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (Order)",
+          "table": "t2",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (check_col, Order) REFERENCES Comments (名前, amount) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "Comments",
+          "columns": [
+            "check_col",
+            "Order"
+          ],
+          "referenced_columns": [
+            "名前",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (check_col, Order)",
+          "table": "t2",
+          "columns": [
+            "check_col",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Order)",
+          "table": "t2",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([x] \u003e 0)",
+          "table": "t2",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t2\" (\n  \"Order\" double precision PRIMARY KEY UNIQUE,\n\tx VARCHAR(10) NOT NULL Check /* c */ (check_col BETWEEN 0 AND 10),\n\t\"check_col\" BOOLEAN DEFAULT '\u003c\u0026\u003e',\n\tUNIQUE (check_col, \"Order\"),\n\tCONSTRAINT tck CHECK ([x] \u003e 0),\n\tCONSTRAINT fk4 FOREIGN KEY ([check_col], \"Order\") REFERENCES Comments (\"名前\", amount) ON UPDATE NO ACTION\n)"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "'x'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX \"docs_idx0\" ON `docs` (data DESC)",
+          "table": "docs",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(data) \u003e 7)",
+          "table": "docs",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (\n  data BLOB DEFAULT 'x', CHECK (length(data) \u003e 7)\n)"
+    },
+    {
+      "name": "v_items0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_items0 AS\tSELECT Title, \"a b\" FROM items",
+      "referenced_tables": [
+        "items"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "a b"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (a b) REFERENCES Comments (body) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE"
+    },
+    {
+      "table": "posts",
+      "columns": [
+        "código"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "a b"
+      ],
+      "def": "FOREIGN KEY (código) REFERENCES hyphen-t (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "a b",
+        "Title"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "body",
+        "amount"
+      ],
+      "def": "FOREIGN KEY (a b, Title) REFERENCES Comments (body, amount) ON UPDATE SET NULL ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "a b"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (a b) REFERENCES Comments (body) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "check_col",
+        "Order"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "名前",
+        "amount"
+      ],
+      "def": "FOREIGN KEY (check_col, Order) REFERENCES Comments (名前, amount) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

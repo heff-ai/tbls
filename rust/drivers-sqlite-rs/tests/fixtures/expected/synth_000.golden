@@ -1,0 +1,421 @@
+{
+  "name": "synth_000.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx0",
+          "def": "CREATE UNIQUE INDEX \"notes_idx0\" ON notes (check_col COLLATE NOCASE)",
+          "table": "notes",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (data, post_id)",
+          "table": "notes",
+          "columns": [
+            "data",
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (data, post_id)",
+          "table": "notes",
+          "columns": [
+            "data",
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (data BETWEEN 0 AND 10)",
+          "table": "notes",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (`post_id` IS NOT NULL)",
+          "table": "notes",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(check_col) \u003e 4)",
+          "table": "notes",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `notes` (\"post_id\" TEXT CHECK\n  (data BETWEEN 0 AND 10), data BLOB NOT NULL CONSTRAINT ck CHECK\n  (`post_id` IS NOT NULL), [check_col] TEXT NOT NULL CHECK (length(check_col) \u003e 4), PRIMARY KEY (data, post_id)) WITHOUT ROWID"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "idx",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "check_col",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "INT",
+          "nullable": true,
+          "default": "datetime('now')"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx2",
+          "def": "CREATE INDEX \"docs_idx2\" ON docs (\"check_col\", \"idx\") WHERE check_col IS NOT NULL",
+          "table": "docs",
+          "columns": [
+            "check_col",
+            "idx"
+          ]
+        },
+        {
+          "name": "docs_idx1",
+          "def": "CREATE INDEX docs_idx1 ON \"docs\" (\"check_col\" COLLATE NOCASE) WHERE \"check_col\" IS NOT NULL",
+          "table": "docs",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX docs_idx0 ON `docs` (check_col DESC)",
+          "table": "docs",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "docs",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "docs",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((`Title` + 1) * 2) \u003e 0)",
+          "table": "docs",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([Title] IN (1, 2, 3))",
+          "table": "docs",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"docs\" (\n  \"Title\" BLOB PRIMARY KEY CHECK (((`Title` + 1) * 2) \u003e 0) COLLATE NOCASE, \"idx\" DECIMAL(10, 2) DEFAULT '' Check /* c */ (Title\n    \u003e 0), \"check_col\" double precision Check (\"Title\" IS NOT NULL), id INT DEFAULT (datetime('now')) COLLATE NOCASE, CHECK ([Title] IN (1, 2, 3))\n) WITHOUT ROWID"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX \"t1_idx0\" ON t1 ([ü] DESC)",
+          "table": "t1",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (ü)",
+          "table": "t1",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (ü)",
+          "table": "t1",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([ü] IN (1, 2, 3))",
+          "table": "t1",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\"ü\" DECIMAL(10, 2) PRIMARY KEY, CHECK ([ü] IN (1, 2, 3)))"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (status, created)",
+          "table": "logs",
+          "columns": [
+            "status",
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (status)",
+          "table": "logs",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (status, created)",
+          "table": "logs",
+          "columns": [
+            "status",
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (status)",
+          "table": "logs",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (status LIKE '%(%'), UNIQUE (status, created))",
+          "table": "logs",
+          "columns": [
+            "status",
+            "created"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\n  status REAL PRIMARY KEY DESC,\n\t\"created\" INTEGER check (status LIKE '%(%'),\n\tUNIQUE (status, created)) STRICT"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx2",
+          "def": "CREATE UNIQUE INDEX \"Ünï_idx2\" ON [Ünï] (lower(id), id)",
+          "table": "Ünï",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "Ünï_idx1",
+          "def": "CREATE INDEX \"Ünï_idx1\" ON \"Ünï\" (lower(\"e\"), \"e\")",
+          "table": "Ünï",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE UNIQUE INDEX `Ünï_idx0` ON \"Ünï\" (id ASC, \"key\")",
+          "table": "Ünï",
+          "columns": [
+            "id",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (e)",
+          "table": "Ünï",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (e, id) REFERENCES notes (data, post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Ünï",
+          "referenced_table": "notes",
+          "columns": [
+            "e",
+            "id"
+          ],
+          "referenced_columns": [
+            "data",
+            "post_id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (e) REFERENCES t1 (ü) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE",
+          "table": "Ünï",
+          "referenced_table": "t1",
+          "columns": [
+            "e"
+          ],
+          "referenced_columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (e)",
+          "table": "Ünï",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" (e INTEGER PRIMARY KEY DESC NOT NULL REFERENCES t1 (\"ü\") ON DELETE SET NULL, `id` REAL, \"key\" BLOB, FOREIGN KEY (\"e\", id) REFERENCES [notes]) STRICT"
+    }
+  ],
+  "relations": [
+    {
+      "table": "Ünï",
+      "columns": [
+        "e",
+        "id"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "data",
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (e, id) REFERENCES notes (data, post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Ünï",
+      "columns": [
+        "e"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "ü"
+      ],
+      "def": "FOREIGN KEY (e) REFERENCES t1 (ü) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

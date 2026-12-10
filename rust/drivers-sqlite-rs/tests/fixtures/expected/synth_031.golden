@@ -1,0 +1,483 @@
+{
+  "name": "synth_031.db",
+  "tables": [
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "length",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx1",
+          "def": "CREATE INDEX \"Ünï_idx1\" ON \"Ünï\" (\"length\")",
+          "table": "Ünï",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE INDEX \"Ünï_idx0\" ON \"Ünï\" (\"Order\")",
+          "table": "Ünï",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (length, Order)",
+          "table": "Ünï",
+          "columns": [
+            "length",
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (length, Order)",
+          "table": "Ünï",
+          "columns": [
+            "length",
+            "Order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" (\n  [Order] BLOB DEFAULT (datetime('now')), \"length\" TEXT NOT NULL, PRIMARY KEY (length, \"Order\"), UNIQUE (`length`, \"Order\"))"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "varchar (255)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (ü)",
+          "table": "tags",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (ü)",
+          "table": "tags",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `tags` (\"ü\" varchar (255) PRIMARY KEY\n) WITHOUT ROWID"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "ü",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "código",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_items_3",
+          "def": "UNIQUE (amount, 名前)",
+          "table": "items",
+          "columns": [
+            "amount",
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "UNIQUE (名前)",
+          "table": "items",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (amount)",
+          "table": "items",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (col-1, status) REFERENCES Ünï (length, Order) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "Ünï",
+          "columns": [
+            "col-1",
+            "status"
+          ],
+          "referenced_columns": [
+            "length",
+            "Order"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (status) REFERENCES tags (ü) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "tags",
+          "columns": [
+            "status"
+          ],
+          "referenced_columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount, 名前)",
+          "table": "items",
+          "columns": [
+            "amount",
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (名前)",
+          "table": "items",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (amount)",
+          "table": "items",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (amount BETWEEN 0 AND 10)",
+          "table": "items",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\n  amount double precision PRIMARY KEY DESC NOT NULL,\n  [ü] INTEGER COLLATE NOCASE,\n  [名前] INT NOT NULL UNIQUE,\n  status DECIMAL(10, 2) NOT NULL REFERENCES tags,\n  \"código\" BIGINT NOT NULL,\n  \"col-1\" VARCHAR(10) NOT NULL CONSTRAINT ck CHECK\t(amount BETWEEN 0 AND 10),\n  UNIQUE (\"amount\", \"名前\"),\n  CONSTRAINT fk2 FOREIGN KEY (\"col-1\", `status`) REFERENCES \"Ünï\" (length, \"Order\") ON UPDATE RESTRICT)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "key",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX t2_idx1 ON t2 (lower(check_col), \"check_col\")",
+          "table": "t2",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX t2_idx0 ON t2 (lower(Title), \"Title\") WHERE Title IS NOT NULL",
+          "table": "t2",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_5",
+          "def": "UNIQUE (Title, x)",
+          "table": "t2",
+          "columns": [
+            "Title",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_4",
+          "def": "UNIQUE (y)",
+          "table": "t2",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "def": "UNIQUE (Order)",
+          "table": "t2",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (check_col)",
+          "table": "t2",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "t2",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type, Order) REFERENCES items (名前, col-1) ON UPDATE SET DEFAULT ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "items",
+          "columns": [
+            "type",
+            "Order"
+          ],
+          "referenced_columns": [
+            "名前",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_5",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title, x)",
+          "table": "t2",
+          "columns": [
+            "Title",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_4",
+          "type": "UNIQUE",
+          "def": "UNIQUE (y)",
+          "table": "t2",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order)",
+          "table": "t2",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (check_col)",
+          "table": "t2",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "t2",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([Order] \u003e 0)",
+          "table": "t2",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check   (`key` IN (1, 2, 3))",
+          "table": "t2",
+          "columns": [
+            "key",
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (\"Title\" varchar (255) PRIMARY KEY CHECK  ([Order] \u003e 0), check_col INTEGER DEFAULT X'00' UNIQUE, \"key\" double precision NOT NULL, x TEXT, \"Order\" TEXT UNIQUE, \"type\" double precision, y TEXT UNIQUE check -- c\n  (`key` IN (1, 2, 3)) COLLATE NOCASE, UNIQUE (\"Title\", x), CONSTRAINT fk3 FOREIGN KEY ([type], \"Order\") REFERENCES items (\"名前\", \"col-1\") ON UPDATE SET DEFAULT MATCH SIMPLE\n) WITHOUT ROWID"
+    },
+    {
+      "name": "v_items0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_items0 AS SELECT [amount], status, \"名前\", \"código\" FROM `items`",
+      "referenced_tables": [
+        "items"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "items",
+      "columns": [
+        "col-1",
+        "status"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "length",
+        "Order"
+      ],
+      "def": "FOREIGN KEY (col-1, status) REFERENCES Ünï (length, Order) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "status"
+      ],
+      "parent_table": "tags",
+      "parent_columns": [
+        "ü"
+      ],
+      "def": "FOREIGN KEY (status) REFERENCES tags (ü) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "type",
+        "Order"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "名前",
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (type, Order) REFERENCES items (名前, col-1) ON UPDATE SET DEFAULT ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

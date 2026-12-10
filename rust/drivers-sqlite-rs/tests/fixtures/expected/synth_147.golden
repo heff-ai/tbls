@@ -1,0 +1,112 @@
+{
+  "name": "synth_147.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "e",
+          "type": "INT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX \"logs_idx0\" ON [logs] ([Order] ASC, \"status\") WHERE \"Order\" IS NOT NULL",
+          "table": "logs",
+          "columns": [
+            "Order",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (status)",
+          "table": "logs",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (status)",
+          "table": "logs",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_logs",
+          "def": "CREATE TRIGGER trg_logs AFTER INSERT ON \"logs\" BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE `logs` (\n  \"status\" PRIMARY KEY Check /* c */ (\"Order\" LIKE '%(%'), \"Order\" VARCHAR(10) NOT NULL, e INT NOT NULL)"
+    },
+    {
+      "name": "v_logs0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_logs0] AS SELECT \"Order\", \"e\" FROM `logs`",
+      "referenced_tables": [
+        "logs"
+      ]
+    },
+    {
+      "name": "v_logs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "status",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_logs1 AS SELECT status, [Order], e FROM logs",
+      "referenced_tables": [
+        "logs"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

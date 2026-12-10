@@ -1,0 +1,519 @@
+{
+  "name": "synth_076.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "idx",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "y",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx1",
+          "def": "CREATE INDEX \"notes_idx1\" ON \"notes\" (\"a b\" COLLATE NOCASE) WHERE \"a b\" IS NOT NULL",
+          "table": "notes",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "notes_idx0",
+          "def": "CREATE UNIQUE INDEX [notes_idx0] ON notes (\"CHECK\")",
+          "table": "notes",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "notes",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "notes",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([y] \u003e 0)",
+          "table": "notes",
+          "columns": [
+            "CHECK",
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check    (\"a b\" IS NOT NULL)",
+          "table": "notes",
+          "columns": [
+            "e",
+            "a b"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"a b\" \u003e 0)",
+          "table": "notes",
+          "columns": [
+            "CHECK",
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `notes` (\"CHECK\" BLOB PRIMARY KEY, \"idx\" varchar (255) NOT NULL CHECK  ([y] \u003e 0), id double precision, e INTEGER check /* c */ (\"a b\" IS NOT NULL), `a b` BOOLEAN DEFAULT NULL Check -- c\n  (((updated + 1) * 2) \u003e 0), y NOT NULL, `updated` VARCHAR(10) DEFAULT '\u003c\u0026\u003e', CHECK (\"a b\"\n    \u003e 0)\n) WITHOUT ROWID"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "Title",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "0"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX tags_idx0 ON tags (\"名前\" DESC, Title)",
+          "table": "tags",
+          "columns": [
+            "名前",
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_3",
+          "def": "UNIQUE (x, name)",
+          "table": "tags",
+          "columns": [
+            "x",
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "def": "UNIQUE (名前)",
+          "table": "tags",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (código)",
+          "table": "tags",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Title, name) REFERENCES notes (e, y) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "notes",
+          "columns": [
+            "Title",
+            "name"
+          ],
+          "referenced_columns": [
+            "e",
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (x, name)",
+          "table": "tags",
+          "columns": [
+            "x",
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (名前)",
+          "table": "tags",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código)",
+          "table": "tags",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (name \u003e 0)",
+          "table": "tags",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check   (y BETWEEN 0 AND 10)",
+          "table": "tags",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"Title\" IS NOT NULL)",
+          "table": "tags",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_tags",
+          "def": "CREATE TRIGGER trg_tags AFTER INSERT ON tags BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE \"tags\" (\n  \"código\" TEXT PRIMARY KEY, x CHARACTER(20), `名前` VARCHAR(10) NOT NULL UNIQUE CONSTRAINT ck CHECK (name\n    \u003e 0), \"y\" INTEGER DEFAULT '\u003c\u0026\u003e' check -- c\n  (y BETWEEN 0 AND 10), [Title] INTEGER GENERATED ALWAYS AS (`código` || ''), name BIGINT DEFAULT 0, UNIQUE (\"x\", name), check (\"Title\" IS NOT NULL), CONSTRAINT fk1 FOREIGN KEY (Title, name) REFERENCES \"notes\" (e, y) ON UPDATE RESTRICT)"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "from",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "def": "UNIQUE (名前, updated)",
+          "table": "hyphen-t",
+          "columns": [
+            "名前",
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (名前)",
+          "table": "hyphen-t",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (名前, updated)",
+          "table": "hyphen-t",
+          "columns": [
+            "名前",
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "hyphen-t",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" ([名前] REAL PRIMARY KEY UNIQUE, updated varchar (255), \"z9\" BOOLEAN NOT NULL COLLATE NOCASE, \"from\" NUMERIC GENERATED ALWAYS AS (\"名前\" || '') STORED, \"é\" NUMERIC, UNIQUE (\"名前\", updated)\n) WITHOUT ROWID"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx2",
+          "def": "CREATE UNIQUE INDEX \"posts_idx2\" ON \"posts\" (\"código\" DESC)",
+          "table": "posts",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "posts_idx1",
+          "def": "CREATE INDEX \"posts_idx1\" ON posts (\"código\")",
+          "table": "posts",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX \"posts_idx0\" ON \"posts\" (`名前`)",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "UNIQUE (名前)",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (name, id) REFERENCES notes (a b, updated) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "notes",
+          "columns": [
+            "name",
+            "id"
+          ],
+          "referenced_columns": [
+            "a b",
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (名前)",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(\"id\") \u003e 3)",
+          "table": "posts",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"id\" LIKE '%(%'), CONSTRAINT fk3 FOREIGN KEY (`name`, \"id\") REFERENCES notes ([a b], updated) )",
+          "table": "posts",
+          "columns": [
+            "id",
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [posts] (\n  data BLOB, id DATETIME, \"código\" VARCHAR(10) NOT NULL, \"名前\" VARCHAR(10) NOT NULL UNIQUE, \"name\" CONSTRAINT ck CHECK  (length(\"id\") \u003e 3), \"idx\" VARCHAR(10), CONSTRAINT tck CHECK (\"id\" LIKE '%(%'), CONSTRAINT fk3 FOREIGN KEY (`name`, \"id\") REFERENCES notes ([a b], updated)\n)"
+    },
+    {
+      "name": "v_notes0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_notes0\" AS  SELECT \"a b\", \"idx\", \"y\", id FROM notes",
+      "referenced_tables": [
+        "notes"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "tags",
+      "columns": [
+        "Title",
+        "name"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "e",
+        "y"
+      ],
+      "def": "FOREIGN KEY (Title, name) REFERENCES notes (e, y) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "posts",
+      "columns": [
+        "name",
+        "id"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "a b",
+        "updated"
+      ],
+      "def": "FOREIGN KEY (name, id) REFERENCES notes (a b, updated) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

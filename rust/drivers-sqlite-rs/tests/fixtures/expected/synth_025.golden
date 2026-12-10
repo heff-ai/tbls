@@ -1,0 +1,186 @@
+{
+  "name": "synth_025.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "user_id",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "type",
+          "type": "CHARACTER(20)",
+          "nullable": false,
+          "default": "1 + 2"
+        },
+        {
+          "name": "col-1",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (status)",
+          "table": "notes",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (status)",
+          "table": "notes",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([status] \u003e 0)",
+          "table": "notes",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (status IN (1, 2, 3))",
+          "table": "notes",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"col-1\" != '')",
+          "table": "notes",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\n  status DECIMAL(10, 2) PRIMARY KEY UNIQUE CHECK\t([status]\n    \u003e 0),\n\t\"ü\" DATETIME,\n\t\"a b\" BLOB DEFAULT TRUE,\n\tuser_id DATETIME DEFAULT 'it''s' CONSTRAINT ck CHECK (status IN (1, 2, 3)),\n\t\"type\" CHARACTER(20) NOT NULL DEFAULT (1 + 2),\n\t\"col-1\" BOOLEAN,\n\tdata BOOLEAN check  (\"col-1\" != ''))"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "ANY",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "ANY",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "e",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "Title",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "ANY",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "x",
+          "type": "REAL",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (e, col-1)",
+          "table": "logs",
+          "columns": [
+            "e",
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (e, col-1)",
+          "table": "logs",
+          "columns": [
+            "e",
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (id ANY NOT NULL, created BLOB NOT NULL, \"名前\" ANY DEFAULT 'x', \"e\" TEXT, Title INT, \"col-1\" ANY DEFAULT 0, x REAL NOT NULL, PRIMARY KEY (\"e\", \"col-1\")) STRICT"
+    },
+    {
+      "name": "fts_4",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE fts_4 USING fts3(a, b)"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

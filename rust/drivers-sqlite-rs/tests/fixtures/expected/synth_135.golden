@@ -1,0 +1,321 @@
+{
+  "name": "synth_135.db",
+  "tables": [
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "1.5"
+        },
+        {
+          "name": "e",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx2",
+          "def": "CREATE INDEX [items_idx2] ON items (\"user_id\" DESC)",
+          "table": "items",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "items_idx1",
+          "def": "CREATE INDEX \"items_idx1\" ON items (\"CHECK\") WHERE `CHECK` IS NOT NULL",
+          "table": "items",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "items_idx0",
+          "def": "CREATE UNIQUE INDEX items_idx0 ON items (lower(\"CHECK\")) WHERE \"CHECK\" IS NOT NULL",
+          "table": "items",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "UNIQUE (user_id)",
+          "table": "items",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "UNIQUE (created)",
+          "table": "items",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id)",
+          "table": "items",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (created)",
+          "table": "items",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((([user_id] + 1) * 2) \u003e 0)",
+          "table": "items",
+          "columns": [
+            "e",
+            "CHECK",
+            "user_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (check_col NUMERIC NOT NULL,\n\tcreated CHARACTER(20) DEFAULT 1.5 UNIQUE,\n\te INTEGER,\n\tlength varchar (255) GENERATED ALWAYS AS ([check_col] || '') STORED,\n\t\"CHECK\" REAL,\n\tuser_id BIGINT UNIQUE CONSTRAINT ck CHECK\n  ((([user_id] + 1) * 2) \u003e 0)\n)"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "'日本'"
+        }
+      ],
+      "def": "CREATE TABLE posts (\n  \"data\" TEXT DEFAULT '日本'\n) STRICT"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "e",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "data",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "Title",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "from",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "post_id",
+          "type": "REAL",
+          "nullable": true,
+          "default": "'日本'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx2",
+          "def": "CREATE UNIQUE INDEX \"CamelCase_idx2\" ON CamelCase (\"código\" COLLATE NOCASE)",
+          "table": "CamelCase",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE INDEX CamelCase_idx1 ON \"CamelCase\" (`from` DESC)",
+          "table": "CamelCase",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX [CamelCase_idx0] ON \"CamelCase\" (lower(data))",
+          "table": "CamelCase",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (código)",
+          "table": "CamelCase",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES items (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "items",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body) REFERENCES items (check_col) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "items",
+          "columns": [
+            "body"
+          ],
+          "referenced_columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código)",
+          "table": "CamelCase",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (\"código\" INT PRIMARY KEY DESC NOT NULL UNIQUE,\n\te REAL NOT NULL,\n\tbody BOOLEAN DEFAULT -1 REFERENCES items (\"check_col\") ON DELETE SET DEFAULT,\n\t`data` varchar (255) DEFAULT '日本' REFERENCES items (check_col),\n\tTitle BLOB NOT NULL,\n\t\"from\" DECIMAL(10, 2) DEFAULT '',\n\tpost_id REAL DEFAULT '日本'\n)"
+    },
+    {
+      "name": "v_posts0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_posts0 AS -- c\n  SELECT t.data AS c0, u.`check_col` AS c1 FROM posts AS t -- c\n  LEFT JOIN items AS u ON 1 = 1",
+      "referenced_tables": [
+        "posts",
+        "items"
+      ]
+    },
+    {
+      "name": "v_items1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_items1\" AS  WITH w AS (SELECT check_col AS k FROM items) SELECT k FROM w",
+      "referenced_tables": [
+        "items"
+      ]
+    },
+    {
+      "name": "v_CamelCase2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_CamelCase2\" AS\tWITH w AS (SELECT \"código\" AS k FROM \"CamelCase\") SELECT k FROM w",
+      "referenced_tables": [
+        "\"CamelCase\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "CamelCase",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES items (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "body"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (body) REFERENCES items (check_col) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,7 @@
+[
+  ["fts", "shadow_victim"],
+  ["fts", "shadow_victim_ok"],
+  ["shadow_victim_ok", "fts", "shadow_victim_ok"],
+  ["testdata_sqlite", "testdata_sqlite"],
+  ["hidden_shadow_names", "fk_to_shadow", "testdata_sqlite"]
+]

@@ -1,0 +1,452 @@
+{
+  "name": "synth_119.db",
+  "tables": [
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "CHECK",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false,
+          "default": "-1"
+        },
+        {
+          "name": "e",
+          "type": "INT",
+          "nullable": true,
+          "default": "1.5"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX [t1_idx0] ON t1 (lower(\"CHECK\"), \"CHECK\") WHERE \"CHECK\" IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (Order)",
+          "table": "t1",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Order)",
+          "table": "t1",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (typeof(`length`) = 'text')",
+          "table": "t1",
+          "columns": [
+            "length",
+            "e"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length \u003e 0)",
+          "table": "t1",
+          "columns": [
+            "CHECK",
+            "length",
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\"Order\" BLOB PRIMARY KEY DESC NOT NULL check\n  (typeof(`length`) = 'text'),\n  \"CHECK\" INTEGER,\n  length DECIMAL(10, 2) NOT NULL DEFAULT -1,\n  e INT DEFAULT 1.5,\n  CHECK (length\n    \u003e 0)\n)"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "DATETIME",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX [notes_idx0] ON \"notes\" (e DESC, [y])",
+          "table": "notes",
+          "columns": [
+            "e",
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (e, status)",
+          "table": "notes",
+          "columns": [
+            "e",
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (e, status)",
+          "table": "notes",
+          "columns": [
+            "e",
+            "status"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (length(\"e\") \u003e 7)",
+          "table": "notes",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (`y` != '')",
+          "table": "notes",
+          "columns": [
+            "y",
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"notes\" (status REAL CONSTRAINT ck CHECK /* c */ (length(\"e\") \u003e 7), y INTEGER GENERATED ALWAYS AS (status || '') STORED, e DATETIME NOT NULL check (`y` != '') COLLATE NOCASE, PRIMARY KEY ([e], \"status\"))"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "1.5"
+        },
+        {
+          "name": "created",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "名前",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "NULL"
+        },
+        {
+          "name": "idx",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX users_idx0 ON [users] (lower([data]))",
+          "table": "users",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "def": "PRIMARY KEY (length, amount)",
+          "table": "users",
+          "columns": [
+            "length",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "UNIQUE (data)",
+          "table": "users",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (length, amount)",
+          "table": "users",
+          "columns": [
+            "length",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data)",
+          "table": "users",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (\"amount\" LIKE '%(%'), length DECIMAL(10, 2) DEFAULT 'x', \"名前\" TEXT NOT NULL DEFAULT NULL, \"idx\" double precision, PRIMARY KEY (length, amount), CONSTRAINT tck CHECK (created BETWEEN 0 AND 10))",
+          "table": "users",
+          "columns": [
+            "amount",
+            "created",
+            "length",
+            "名前",
+            "idx"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (amount BOOLEAN NOT NULL,\n  \"type\" BIGINT,\n  data DATETIME DEFAULT 1.5 UNIQUE,\n  created CONSTRAINT ck CHECK /* c */ (\"amount\" LIKE '%(%'),\n  length DECIMAL(10, 2) DEFAULT 'x',\n  \"名前\" TEXT NOT NULL DEFAULT NULL,\n  \"idx\" double precision,\n  PRIMARY KEY (length, amount),\n  CONSTRAINT tck CHECK (created BETWEEN 0 AND 10))"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx2",
+          "def": "CREATE INDEX [docs_idx2] ON `docs` (\"CHECK\" ASC)",
+          "table": "docs",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "docs_idx1",
+          "def": "CREATE UNIQUE INDEX docs_idx1 ON `docs` (\"CHECK\" COLLATE NOCASE)",
+          "table": "docs",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX \"docs_idx0\" ON docs (`CHECK`)",
+          "table": "docs",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "docs",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "docs",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (\n  \"CHECK\" CHARACTER(20) PRIMARY KEY Check (\"CHECK\"\n    \u003e 0)\n)"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "ANY",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "a b",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "REAL",
+          "nullable": true,
+          "default": "0"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx2",
+          "def": "CREATE INDEX posts_idx2 ON posts ([a b])",
+          "table": "posts",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "posts_idx1",
+          "def": "CREATE UNIQUE INDEX \"posts_idx1\" ON `posts` (\"é\" COLLATE NOCASE, \"código\") WHERE `é` IS NOT NULL",
+          "table": "posts",
+          "columns": [
+            "é",
+            "código"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX \"posts_idx0\" ON posts (\"a b\" ASC)",
+          "table": "posts",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "UNIQUE (from, código)",
+          "table": "posts",
+          "columns": [
+            "from",
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (é) REFERENCES notes (e) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "notes",
+          "columns": [
+            "é"
+          ],
+          "referenced_columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (from, código)",
+          "table": "posts",
+          "columns": [
+            "from",
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"é\" BETWEEN 0 AND 10)",
+          "table": "posts",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check    ([from] != '')",
+          "table": "posts",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (\"código\" IN (1, 2, 3))",
+          "table": "posts",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE posts (\n  `código` INT NOT NULL CONSTRAINT ck CHECK  (\"é\" BETWEEN 0 AND 10),\n\t\"é\" ANY DEFAULT 0 check /* c */ ([from] != '') REFERENCES notes (e) ON DELETE NO ACTION,\n\t[a b] TEXT,\n\t\"from\" REAL DEFAULT 0 CONSTRAINT ck CHECK -- c\n  (\"código\" IN (1, 2, 3)),\n\tUNIQUE (\"from\", [código])) STRICT"
+    }
+  ],
+  "relations": [
+    {
+      "table": "posts",
+      "columns": [
+        "é"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "e"
+      ],
+      "def": "FOREIGN KEY (é) REFERENCES notes (e) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

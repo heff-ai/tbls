@@ -1,0 +1,357 @@
+{
+  "name": "synth_058.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "logs",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "logs",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"type\" + 1) * 2) \u003e 0)",
+          "table": "logs",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (`type` LIKE '%(%'))",
+          "table": "logs",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"logs\" (\n  Title DECIMAL(10, 2) PRIMARY KEY DESC NOT NULL UNIQUE COLLATE NOCASE, \"type\" TEXT NOT NULL, amount CHECK\t(((\"type\" + 1) * 2) \u003e 0), CONSTRAINT tck CHECK (`type` LIKE '%(%'))"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "idx",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "CHECK",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "1.5"
+        },
+        {
+          "name": "status",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_users_3",
+          "def": "UNIQUE (idx)",
+          "table": "users",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "def": "UNIQUE (type)",
+          "table": "users",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (Order)",
+          "table": "users",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx)",
+          "table": "users",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (type)",
+          "table": "users",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Order)",
+          "table": "users",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"Order\" BETWEEN 0 AND 10)",
+          "table": "users",
+          "columns": [
+            "Order",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (`idx` IN (1, 2, 3))",
+          "table": "users",
+          "columns": [
+            "idx",
+            "id",
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (\n  \"Order\" BLOB PRIMARY KEY CHECK\t(\"Order\" BETWEEN 0 AND 10), \"type\" BOOLEAN DEFAULT (datetime('now')) UNIQUE COLLATE NOCASE, \"idx\" INT UNIQUE COLLATE NOCASE, `id` VARCHAR(10) NOT NULL, \"CHECK\" TEXT DEFAULT 1.5, [status] BIGINT, x INTEGER Check\t(length([CHECK]) \u003e 9), check (`idx` IN (1, 2, 3))\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "key",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "1.5"
+        },
+        {
+          "name": "CHECK",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "x",
+          "type": "REAL",
+          "nullable": false,
+          "default": "TRUE"
+        },
+        {
+          "name": "body",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX CamelCase_idx0 ON CamelCase (`x`) WHERE \"x\" IS NOT NULL",
+          "table": "CamelCase",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (amount, idx)",
+          "table": "CamelCase",
+          "columns": [
+            "amount",
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (amount, idx)",
+          "table": "CamelCase",
+          "columns": [
+            "amount",
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ((amount \u003e= 0 AND amount \u003c 100))",
+          "table": "CamelCase",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (\"idx\" BOOLEAN DEFAULT '',\n  [key] INTEGER,\n  \"from\" INTEGER GENERATED ALWAYS AS (\"idx\" || '') VIRTUAL,\n  \"amount\" varchar (255) DEFAULT 1.5 check\n  ((amount \u003e= 0 AND amount \u003c 100)),\n  \"CHECK\" DATETIME DEFAULT (datetime('now')),\n  x REAL NOT NULL DEFAULT TRUE,\n  body CHARACTER(20) NOT NULL,\n  PRIMARY KEY ([amount], \"idx\")\n)"
+    },
+    {
+      "name": "v_CamelCase0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "x",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_CamelCase0] AS\n  SELECT x, \"key\", \"CHECK\", \"idx\", [body], amount, \"from\" FROM CamelCase",
+      "referenced_tables": [
+        "CamelCase"
+      ]
+    },
+    {
+      "name": "v_logs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_logs1 AS SELECT [Title] FROM \"logs\"",
+      "referenced_tables": [
+        "\"logs\""
+      ]
+    },
+    {
+      "name": "v_logs2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_logs2 AS  SELECT t.`Title` AS c0, u.\"idx\" AS c1 FROM logs AS t LEFT JOIN CamelCase AS u ON 1 = 1",
+      "referenced_tables": [
+        "logs",
+        "CamelCase"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

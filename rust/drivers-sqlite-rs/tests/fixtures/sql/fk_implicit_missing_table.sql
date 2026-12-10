@@ -1,0 +1,1 @@
+CREATE TABLE orphan2 (id INTEGER PRIMARY KEY, ghost_id INT REFERENCES ghost);

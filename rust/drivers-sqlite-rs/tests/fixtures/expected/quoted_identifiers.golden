@@ -1,0 +1,190 @@
+{
+  "name": "quoted_identifiers.db",
+  "tables": [
+    {
+      "name": "my table",
+      "type": "table",
+      "columns": [
+        {
+          "name": "my id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "bracket col",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "backtick col",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "single col",
+          "type": "INT",
+          "nullable": false,
+          "default": "0"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx \"quoted\"",
+          "def": "CREATE INDEX \"idx \"\"quoted\"\"\" ON \"my table\" (\"bracket col\")",
+          "table": "my table",
+          "columns": [
+            "bracket col"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "my id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (my id)",
+          "table": "my table",
+          "columns": [
+            "my id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"my table\" (\n  \"my id\" INTEGER PRIMARY KEY,\n  [bracket col] TEXT,\n  `backtick col` TEXT DEFAULT 'x',\n  'single col' INT NOT NULL DEFAULT 0\n)"
+    },
+    {
+      "name": "Bracket Table",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "a\"b",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx bracket",
+          "def": "CREATE INDEX [idx bracket] ON [Bracket Table] (\"a\"\"b\" DESC)",
+          "table": "Bracket Table",
+          "columns": [
+            "a\"b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Bracket Table_1",
+          "def": "UNIQUE (a\"b)",
+          "table": "Bracket Table",
+          "columns": [
+            "a\"b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "Bracket Table",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Bracket Table_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a\"b)",
+          "table": "Bracket Table",
+          "columns": [
+            "a\"b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [Bracket Table] (id INTEGER PRIMARY KEY, \"a\"\"b\" TEXT UNIQUE)"
+    },
+    {
+      "name": "with(paren)",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "c,d",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "with(paren)",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"with(paren)\" (id INTEGER PRIMARY KEY, \"c,d\" TEXT)"
+    },
+    {
+      "name": "Mixed_Case",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "Name",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Id)",
+          "table": "Mixed_Case",
+          "columns": [
+            "Id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Mixed_Case\" (Id INTEGER PRIMARY KEY, Name TEXT COLLATE NOCASE)"
+    },
+    {
+      "name": "my view",
+      "type": "view",
+      "columns": [
+        {
+          "name": "my id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "bracket col",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"my view\" AS SELECT \"my id\", [bracket col] FROM \"my table\"",
+      "referenced_tables": [
+        "\"my table\""
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

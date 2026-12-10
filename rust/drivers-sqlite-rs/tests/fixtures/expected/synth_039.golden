@@ -1,0 +1,217 @@
+{
+  "name": "synth_039.db",
+  "tables": [
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "código",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "'x'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx0",
+          "def": "CREATE UNIQUE INDEX [users_idx0] ON `users` (z9)",
+          "table": "users",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (idx)",
+          "table": "users",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (idx)",
+          "table": "users",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (z9 IN (1, 2, 3))",
+          "table": "users",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((`idx` \u003e= 0 AND `idx` \u003c 100))",
+          "table": "users",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (\"idx\" REAL PRIMARY KEY NOT NULL, \"z9\" DECIMAL(10, 2) DEFAULT 1, \"código\" double precision NOT NULL, \"type\" INT CONSTRAINT ck CHECK\n  (z9 IN (1, 2, 3)), \"value\" varchar (255) DEFAULT 'x', CHECK ((`idx` \u003e= 0 AND `idx` \u003c 100))\n)"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "ANY",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "e",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx1",
+          "def": "CREATE INDEX \"a_idx1\" ON \"a\" ([e] COLLATE NOCASE) WHERE e IS NOT NULL",
+          "table": "a",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE UNIQUE INDEX a_idx0 ON [a] (\"Order\" COLLATE NOCASE, amount)",
+          "table": "a",
+          "columns": [
+            "Order",
+            "amount"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"a\" (\n  [status] INT NOT NULL COLLATE NOCASE,\n  name REAL,\n  \"código\" ANY COLLATE NOCASE,\n  \"Order\" REAL NOT NULL,\n  e INT,\n  \"amount\" TEXT) STRICT"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "1.5"
+        },
+        {
+          "name": "key",
+          "type": "BIGINT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX logs_idx0 ON logs ([id] COLLATE NOCASE, \"é\")",
+          "table": "logs",
+          "columns": [
+            "id",
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (é) REFERENCES a (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "a",
+          "columns": [
+            "é"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (id \u003e 0)",
+          "table": "logs",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\n  `é` NUMERIC NOT NULL CONSTRAINT ck CHECK\t(id\n    \u003e 0) REFERENCES a (name), [id] TEXT NOT NULL DEFAULT 1.5, \"key\" BIGINT NOT NULL)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "logs",
+      "columns": [
+        "é"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "name"
+      ],
+      "def": "FOREIGN KEY (é) REFERENCES a (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

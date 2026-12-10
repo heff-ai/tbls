@@ -1,0 +1,206 @@
+{
+  "name": "synth_021.db",
+  "tables": [
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "código",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "1 + 2"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx1",
+          "def": "CREATE UNIQUE INDEX posts_idx1 ON posts (\"ü\")",
+          "table": "posts",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX posts_idx0 ON [posts] (\"ü\") WHERE \"ü\" IS NOT NULL",
+          "table": "posts",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_4",
+          "def": "UNIQUE (é, col-1)",
+          "table": "posts",
+          "columns": [
+            "é",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_3",
+          "def": "UNIQUE (ü)",
+          "table": "posts",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "def": "UNIQUE (idx)",
+          "table": "posts",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (type)",
+          "table": "posts",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_posts_4",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é, col-1)",
+          "table": "posts",
+          "columns": [
+            "é",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü)",
+          "table": "posts",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx)",
+          "table": "posts",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (type)",
+          "table": "posts",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"idx\" != '')",
+          "table": "posts",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"posts\" (\n  \"type\" BLOB PRIMARY KEY DESC, `名前` NUMERIC, \"é\" INTEGER, \"idx\" varchar (255) UNIQUE, \"ü\" BIGINT NOT NULL UNIQUE COLLATE NOCASE, \"código\" CHARACTER(20) NOT NULL, \"col-1\" DECIMAL(10, 2) DEFAULT (1 + 2) check (\"idx\" != ''), UNIQUE (\"é\", \"col-1\")\n) WITHOUT ROWID"
+    },
+    {
+      "name": "v_posts0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_posts0 AS -- c\n  SELECT \"idx\", \"type\", \"col-1\", \"ü\", \"código\", \"é\" FROM posts",
+      "referenced_tables": [
+        "posts"
+      ]
+    },
+    {
+      "name": "v_posts1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "código",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_posts1` AS SELECT \"código\" FROM posts",
+      "referenced_tables": [
+        "posts"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

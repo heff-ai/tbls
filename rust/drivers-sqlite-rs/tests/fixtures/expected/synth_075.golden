@@ -1,0 +1,605 @@
+{
+  "name": "synth_075.db",
+  "tables": [
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE UNIQUE INDEX CamelCase_idx0 ON `CamelCase` (`col-1` COLLATE NOCASE)",
+          "table": "CamelCase",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "def": "UNIQUE (CHECK)",
+          "table": "CamelCase",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "CamelCase",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (CHECK)",
+          "table": "CamelCase",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "CamelCase",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((`post_id` + 1) * 2) \u003e 0)",
+          "table": "CamelCase",
+          "columns": [
+            "CHECK",
+            "post_id",
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (\"id\" != '')",
+          "table": "CamelCase",
+          "columns": [
+            "CHECK",
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (\n  \"col-1\" VARCHAR(10) PRIMARY KEY CHECK\n  (((`post_id` + 1) * 2) \u003e 0),\n  \"CHECK\" NUMERIC UNIQUE,\n  \"idx\",\n  post_id BLOB NOT NULL CHECK /* c */ (\"id\" != ''),\n  [a b] VARCHAR(10),\n  id varchar (255) GENERATED ALWAYS AS (\"col-1\" || '') VIRTUAL)"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "value",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "e",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx1",
+          "def": "CREATE UNIQUE INDEX `posts_idx1` ON posts (`value` ASC)",
+          "table": "posts",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX \"posts_idx0\" ON `posts` (lower(value), `value`) WHERE \"value\" IS NOT NULL",
+          "table": "posts",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "UNIQUE (key)",
+          "table": "posts",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created, value) REFERENCES CamelCase (a b, col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "created",
+            "value"
+          ],
+          "referenced_columns": [
+            "a b",
+            "col-1"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (name) REFERENCES CamelCase (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "name"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (e) REFERENCES CamelCase (CHECK) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "e"
+          ],
+          "referenced_columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key)",
+          "table": "posts",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (name IS NOT NULL)",
+          "table": "posts",
+          "columns": [
+            "e",
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE posts (\n  value REAL, created REAL GENERATED ALWAYS AS ([value] || '') STORED, `key` CHARACTER(20) NOT NULL UNIQUE CHECK  (name IS NOT NULL), e CHARACTER(20) REFERENCES [CamelCase] (\"CHECK\"), [name] REFERENCES \"CamelCase\" (\"col-1\"), CONSTRAINT fk1 FOREIGN KEY (\"created\", value) REFERENCES CamelCase (\"a b\", \"col-1\"))"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "名前",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "idx",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx2",
+          "def": "CREATE INDEX \"notes_idx2\" ON \"notes\" (\"idx\", \"名前\") WHERE \"idx\" IS NOT NULL",
+          "table": "notes",
+          "columns": [
+            "idx",
+            "名前"
+          ]
+        },
+        {
+          "name": "notes_idx1",
+          "def": "CREATE INDEX notes_idx1 ON \"notes\" (`from` ASC)",
+          "table": "notes",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX \"notes_idx0\" ON notes (lower(check_col))",
+          "table": "notes",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_notes_3",
+          "def": "UNIQUE (名前, idx)",
+          "table": "notes",
+          "columns": [
+            "名前",
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (from)",
+          "table": "notes",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "notes",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前, idx) REFERENCES posts (e, created) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "posts",
+          "columns": [
+            "名前",
+            "idx"
+          ],
+          "referenced_columns": [
+            "e",
+            "created"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (check_col) REFERENCES posts (e) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "posts",
+          "columns": [
+            "check_col"
+          ],
+          "referenced_columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (名前, idx)",
+          "table": "notes",
+          "columns": [
+            "名前",
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (from)",
+          "table": "notes",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "notes",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (\"idx\" LIKE '%(%'), data INTEGER GENERATED ALWAYS AS (check_col || ''), UNIQUE (`名前`, \"idx\"), check ([idx] != ''), CONSTRAINT fk2 FOREIGN KEY (`名前`, `idx`) REFERENCES posts (\"e\", \"created\") )",
+          "table": "notes",
+          "columns": [
+            "check_col",
+            "名前",
+            "idx",
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\n  \"check_col\" DECIMAL(10, 2) PRIMARY KEY REFERENCES posts ([e]),\n  \"from\" DEFAULT X'00' UNIQUE,\n  \"名前\" DECIMAL(10, 2) NOT NULL,\n  \"idx\" BLOB CONSTRAINT ck CHECK /* c */ (\"idx\" LIKE '%(%'),\n  data INTEGER GENERATED ALWAYS AS (check_col || ''),\n  UNIQUE (`名前`, \"idx\"),\n  check ([idx] != ''),\n  CONSTRAINT fk2 FOREIGN KEY (`名前`, `idx`) REFERENCES posts (\"e\", \"created\")\n)"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "from",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "REAL",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "created",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (from, z9)",
+          "table": "logs",
+          "columns": [
+            "from",
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "UNIQUE (col-1)",
+          "table": "logs",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (col-1) REFERENCES posts (created) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE",
+          "table": "logs",
+          "referenced_table": "posts",
+          "columns": [
+            "col-1"
+          ],
+          "referenced_columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (from, z9)",
+          "table": "logs",
+          "columns": [
+            "from",
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1)",
+          "table": "logs",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((\"from\" \u003e= 0 AND \"from\" \u003c 100))",
+          "table": "logs",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `logs` (\"from\" BOOLEAN,\n  \"z9\" REAL DEFAULT (1 + 2),\n  created INT,\n  \"idx\" GENERATED ALWAYS AS (\"from\" || ''),\n  \"col-1\" BLOB UNIQUE REFERENCES posts (created) ON DELETE SET NULL,\n  UNIQUE (`from`, z9),\n  CONSTRAINT tck CHECK ((\"from\" \u003e= 0 AND \"from\" \u003c 100))\n)"
+    },
+    {
+      "name": "v_posts0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "value",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_posts0 AS\tSELECT `value` FROM \"posts\" UNION ALL SELECT \"value\" FROM [posts]",
+      "referenced_tables": [
+        "\"posts\"",
+        "[posts]"
+      ]
+    },
+    {
+      "name": "v_logs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_logs1 AS -- c\n  SELECT t.`from` AS c0, u.\"value\" AS c1 FROM logs AS t  LEFT JOIN [posts] AS u ON 1 = 1",
+      "referenced_tables": [
+        "logs",
+        "[posts]"
+      ]
+    },
+    {
+      "name": "v_notes2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_notes2 AS\n  WITH w AS (SELECT \"check_col\" AS k FROM [notes]) SELECT k FROM w",
+      "referenced_tables": [
+        "[notes]"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "posts",
+      "columns": [
+        "created",
+        "value"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "a b",
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (created, value) REFERENCES CamelCase (a b, col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "posts",
+      "columns": [
+        "name"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (name) REFERENCES CamelCase (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "posts",
+      "columns": [
+        "e"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "CHECK"
+      ],
+      "def": "FOREIGN KEY (e) REFERENCES CamelCase (CHECK) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "名前",
+        "idx"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "e",
+        "created"
+      ],
+      "def": "FOREIGN KEY (名前, idx) REFERENCES posts (e, created) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "check_col"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "e"
+      ],
+      "def": "FOREIGN KEY (check_col) REFERENCES posts (e) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "col-1"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "created"
+      ],
+      "def": "FOREIGN KEY (col-1) REFERENCES posts (created) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

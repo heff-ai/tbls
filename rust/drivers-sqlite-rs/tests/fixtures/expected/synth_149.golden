@@ -1,0 +1,103 @@
+{
+  "name": "synth_149.db",
+  "tables": [
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "post_id",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "BLOB",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX \"tags_idx0\" ON tags (lower(\"col-1\"))",
+          "table": "tags",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "def": "UNIQUE (col-1, post_id)",
+          "table": "tags",
+          "columns": [
+            "col-1",
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "UNIQUE (col-1)",
+          "table": "tags",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1, post_id)",
+          "table": "tags",
+          "columns": [
+            "col-1",
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1)",
+          "table": "tags",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_tags",
+          "def": "CREATE TRIGGER trg_tags AFTER INSERT ON tags BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE [tags] (\"idx\" DATETIME NOT NULL,\n  post_id DATETIME,\n  \"col-1\" BLOB NOT NULL UNIQUE,\n  UNIQUE (\"col-1\", [post_id]))"
+    },
+    {
+      "name": "v_tags0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_tags0] AS\n  SELECT post_id, \"col-1\" FROM \"tags\"",
+      "referenced_tables": [
+        "\"tags\""
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

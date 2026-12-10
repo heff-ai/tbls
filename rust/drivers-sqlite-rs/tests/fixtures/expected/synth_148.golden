@@ -1,0 +1,590 @@
+{
+  "name": "synth_148.db",
+  "tables": [
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "Title",
+          "type": "INT",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "código",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "BLOB",
+          "nullable": false,
+          "default": "'it''s'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen-t_idx2",
+          "def": "CREATE INDEX \"hyphen-t_idx2\" ON \"hyphen-t\" (lower(e))",
+          "table": "hyphen-t",
+          "columns": null
+        },
+        {
+          "name": "hyphen_t_idx1",
+          "def": "CREATE INDEX hyphen_t_idx1 ON \"hyphen-t\" (status COLLATE NOCASE) WHERE `status` IS NOT NULL",
+          "table": "hyphen-t",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "hyphen-t_idx0",
+          "def": "CREATE UNIQUE INDEX [hyphen-t_idx0] ON [hyphen-t] (status)",
+          "table": "hyphen-t",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (名前)",
+          "table": "hyphen-t",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "hyphen-t",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\"名前\" TEXT PRIMARY KEY,\n  created INTEGER NOT NULL,\n  [Title] INT DEFAULT CURRENT_TIMESTAMP COLLATE NOCASE,\n  \"código\" TEXT,\n  \"idx\" INTEGER,\n  `e` INTEGER,\n  \"status\" BLOB NOT NULL DEFAULT 'it''s'\n) STRICT"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "ü",
+          "type": "VARCHAR(10)",
+          "nullable": false,
+          "default": "TRUE"
+        },
+        {
+          "name": "z9",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx2",
+          "def": "CREATE INDEX `posts_idx2` ON posts (\"type\")",
+          "table": "posts",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "posts_idx1",
+          "def": "CREATE INDEX posts_idx1 ON \"posts\" (\"名前\" DESC) WHERE `名前` IS NOT NULL",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX \"posts_idx0\" ON \"posts\" (z9 COLLATE NOCASE)",
+          "table": "posts",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "def": "UNIQUE (ü)",
+          "table": "posts",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (名前)",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type) REFERENCES hyphen-t (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "type"
+          ],
+          "referenced_columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü)",
+          "table": "posts",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"type\" IS NOT NULL)",
+          "table": "posts",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (z9 \u003e 0)",
+          "table": "posts",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `posts` (\n  \"名前\" BIGINT PRIMARY KEY CONSTRAINT ck CHECK (\"type\" IS NOT NULL),\n\t[x] NUMERIC NOT NULL,\n\t\"type\" TEXT Check /* c */ (updated\n    \u003e 0) REFERENCES [hyphen-t],\n\t\"updated\" BIGINT,\n\t\"Order\" DEFAULT 'x',\n\t[ü] VARCHAR(10) NOT NULL DEFAULT TRUE UNIQUE,\n\t[z9] VARCHAR(10) NOT NULL CONSTRAINT ck CHECK (z9\n    \u003e 0)\n)"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "idx",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx2",
+          "def": "CREATE INDEX \"b_idx2\" ON \"b\" (body) WHERE \"body\" IS NOT NULL",
+          "table": "b",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "b_idx1",
+          "def": "CREATE INDEX `b_idx1` ON b (lower(\"idx\"), \"idx\")",
+          "table": "b",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON b ([body] DESC, \"a b\")",
+          "table": "b",
+          "columns": [
+            "body",
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (a b)",
+          "table": "b",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b)",
+          "table": "b",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"b\" (\"a b\" DECIMAL(10, 2) PRIMARY KEY COLLATE NOCASE, body REAL NOT NULL Check\t((\"idx\" \u003e= 0 AND \"idx\" \u003c 100)), `idx` REAL)"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "user_id",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "REAL",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "名前",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx2",
+          "def": "CREATE INDEX \"Ünï_idx2\" ON [Ünï] (\"a b\")",
+          "table": "Ünï",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "Ünï_idx1",
+          "def": "CREATE UNIQUE INDEX \"Ünï_idx1\" ON \"Ünï\" (user_id DESC, amount)",
+          "table": "Ünï",
+          "columns": [
+            "user_id",
+            "amount"
+          ]
+        },
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE INDEX \"Ünï_idx0\" ON [Ünï] (\"key\" ASC)",
+          "table": "Ünï",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_3",
+          "def": "UNIQUE (a b)",
+          "table": "Ünï",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "def": "UNIQUE (data)",
+          "table": "Ünï",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (updated)",
+          "table": "Ünï",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b)",
+          "table": "Ünï",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data)",
+          "table": "Ünï",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (updated)",
+          "table": "Ünï",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"updated\" IS NOT NULL)",
+          "table": "Ünï",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"key\" + 1) * 2) \u003e 0)",
+          "table": "Ünï",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `Ünï` (`updated` BOOLEAN PRIMARY KEY NOT NULL, [key] TEXT GENERATED ALWAYS AS (updated || ''), data INT UNIQUE check (\"updated\" IS NOT NULL), amount VARCHAR(10) DEFAULT '日本', `user_id` BLOB GENERATED ALWAYS AS (updated || ''), [a b] REAL DEFAULT 'it''s' UNIQUE, \"名前\" varchar (255), CHECK (((\"key\" + 1) * 2) \u003e 0)\n)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx2",
+          "def": "CREATE INDEX t2_idx2 ON [t2] (\"z9\")",
+          "table": "t2",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX t2_idx1 ON t2 (\"a b\")",
+          "table": "t2",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX t2_idx0 ON \"t2\" (\"a b\" COLLATE NOCASE)",
+          "table": "t2",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "def": "UNIQUE (body, a b)",
+          "table": "t2",
+          "columns": [
+            "body",
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (body)",
+          "table": "t2",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (Order)",
+          "table": "t2",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (body, a b)",
+          "table": "t2",
+          "columns": [
+            "body",
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (body)",
+          "table": "t2",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Order)",
+          "table": "t2",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (typeof(z9) = 'text')",
+          "table": "t2",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (\n  \"Order\" DECIMAL(10, 2) PRIMARY KEY DESC NOT NULL check (typeof(z9) = 'text'),\n  \"a b\" INTEGER COLLATE NOCASE,\n  \"body\" TEXT UNIQUE,\n  z9 varchar (255),\n  UNIQUE (\"body\", \"a b\")\n) WITHOUT ROWID"
+    },
+    {
+      "name": "fts_2",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE fts_2 USING fts5(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "posts",
+      "columns": [
+        "type"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "名前"
+      ],
+      "def": "FOREIGN KEY (type) REFERENCES hyphen-t (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

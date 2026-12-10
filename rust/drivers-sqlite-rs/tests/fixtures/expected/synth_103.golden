@@ -1,0 +1,460 @@
+{
+  "name": "synth_103.db",
+  "tables": [
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx1",
+          "def": "CREATE INDEX b_idx1 ON b (\"col-1\" COLLATE NOCASE)",
+          "table": "b",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX \"b_idx0\" ON b (lower(`col-1`), \"col-1\")",
+          "table": "b",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE b (\n  \"col-1\" TEXT\n)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_tags_3",
+          "def": "UNIQUE (col-1, x)",
+          "table": "tags",
+          "columns": [
+            "col-1",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "def": "UNIQUE (col-1)",
+          "table": "tags",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "tags",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (col-1) REFERENCES b (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "b",
+          "columns": [
+            "col-1"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1, x)",
+          "table": "tags",
+          "columns": [
+            "col-1",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1)",
+          "table": "tags",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "tags",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\n  z9 REAL PRIMARY KEY DESC, \"col-1\" TEXT UNIQUE, x REAL Check /* c */ (length(z9) \u003e 6), UNIQUE (\"col-1\", x), CONSTRAINT fk1 FOREIGN KEY (\"col-1\") REFERENCES \"b\" (\"col-1\"))"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "def": "UNIQUE (idx, 名前)",
+          "table": "t1",
+          "columns": [
+            "idx",
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (名前)",
+          "table": "t1",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "t1",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES tags (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "tags",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (check_col) REFERENCES b (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "b",
+          "columns": [
+            "check_col"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx, 名前)",
+          "table": "t1",
+          "columns": [
+            "idx",
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (名前)",
+          "table": "t1",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "t1",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\n  check_col TEXT PRIMARY KEY COLLATE NOCASE REFERENCES \"b\" (\"col-1\"),\n  \"idx\" REAL,\n  \"名前\" double precision UNIQUE REFERENCES \"tags\" (x) ON DELETE NO ACTION,\n  UNIQUE (\"idx\", \"名前\")\n)"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "double precision",
+          "nullable": true,
+          "default": "'it''s'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX items_idx0 ON `items` (status DESC)",
+          "table": "items",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "items",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "items",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (status \u003e 0)",
+          "table": "items",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_items",
+          "def": "CREATE TRIGGER trg_items AFTER INSERT ON items BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE [items] ([user_id] PRIMARY KEY NOT NULL, status double precision DEFAULT 'it''s', CONSTRAINT tck CHECK (status\n    \u003e 0)\n)"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "varchar (255)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE UNIQUE INDEX hyphen_t_idx0 ON \"hyphen-t\" (post_id)",
+          "table": "hyphen-t",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "hyphen-t",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (post_id) REFERENCES b (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "b",
+          "columns": [
+            "post_id"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "hyphen-t",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\n  post_id varchar (255) PRIMARY KEY NOT NULL REFERENCES \"b\" (\"col-1\")\n)"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx0",
+          "def": "CREATE UNIQUE INDEX users_idx0 ON `users` (\"código\")",
+          "table": "users",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (código)",
+          "table": "users",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código)",
+          "table": "users",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (\n  \"código\" PRIMARY KEY\n) WITHOUT ROWID"
+    },
+    {
+      "name": "v_tags0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_tags0\" AS -- c\n  SELECT t.z9 AS c0, u.\"código\" AS c1 FROM tags AS t /* c */ LEFT JOIN \"users\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "tags",
+        "\"users\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "tags",
+      "columns": [
+        "col-1"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (col-1) REFERENCES b (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "tags",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES tags (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "check_col"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (check_col) REFERENCES b (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "post_id"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (post_id) REFERENCES b (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

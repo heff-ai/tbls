@@ -1,0 +1,390 @@
+{
+  "name": "synth_059.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "REAL",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx1",
+          "def": "CREATE UNIQUE INDEX logs_idx1 ON \"logs\" (\"col-1\")",
+          "table": "logs",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX logs_idx0 ON \"logs\" (lower(\"col-1\"))",
+          "table": "logs",
+          "columns": null
+        }
+      ],
+      "def": "CREATE TABLE logs (`col-1` REAL NOT NULL Check (\"col-1\" LIKE '%(%'))"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "ANY",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "REAL",
+          "nullable": false,
+          "default": "1.5"
+        },
+        {
+          "name": "user_id",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "INT",
+          "nullable": false,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX t1_idx0 ON \"t1\" (\"type\" DESC, \"user_id\") WHERE [type] IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "type",
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (type)",
+          "table": "t1",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (data)",
+          "table": "t1",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type) REFERENCES logs (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "logs",
+          "columns": [
+            "type"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES logs (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "logs",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (type)",
+          "table": "t1",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (data)",
+          "table": "t1",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((\"data\" \u003e= 0 AND \"data\" \u003c 100))",
+          "table": "t1",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"type\" LIKE '%(%'), \"type\" INT NOT NULL DEFAULT '\u003c\u0026\u003e' UNIQUE, CONSTRAINT fk1 FOREIGN KEY (`type`) REFERENCES logs (\"col-1\") MATCH SIMPLE)",
+          "table": "t1",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\n  data BLOB PRIMARY KEY DESC CONSTRAINT ck CHECK\t((\"data\" \u003e= 0 AND \"data\" \u003c 100)) REFERENCES \"logs\" (\"col-1\"), [value] ANY Check ([type] BETWEEN 0 AND 10) COLLATE NOCASE, \"length\" REAL NOT NULL DEFAULT 1.5, user_id REAL check (\"type\" LIKE '%(%'), \"type\" INT NOT NULL DEFAULT '\u003c\u0026\u003e' UNIQUE, CONSTRAINT fk1 FOREIGN KEY (`type`) REFERENCES logs (\"col-1\") MATCH SIMPLE) STRICT"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "name",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "from",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "status",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE INDEX [snake_case_t_idx0] ON [snake_case_t] (status DESC) WHERE status IS NOT NULL",
+          "table": "snake_case_t",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "UNIQUE (名前, status)",
+          "table": "snake_case_t",
+          "columns": [
+            "名前",
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (from) REFERENCES t1 (type) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "t1",
+          "columns": [
+            "from"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (name) REFERENCES t1 (user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "t1",
+          "columns": [
+            "name"
+          ],
+          "referenced_columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (名前, status)",
+          "table": "snake_case_t",
+          "columns": [
+            "名前",
+            "status"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\n  \"name\" varchar (255) NOT NULL REFERENCES \"t1\" (user_id), \"名前\" BIGINT NOT NULL, \"from\" NUMERIC DEFAULT -1 REFERENCES t1 (`type`) ON DELETE SET DEFAULT, status DECIMAL(10, 2) NOT NULL, UNIQUE (\"名前\", status))"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "NUMERIC",
+          "nullable": false,
+          "default": "1 + 2"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx1",
+          "def": "CREATE INDEX \"items_idx1\" ON items (amount)",
+          "table": "items",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "items_idx0",
+          "def": "CREATE UNIQUE INDEX items_idx0 ON items (\"key\" COLLATE NOCASE, [amount]) WHERE \"key\" IS NOT NULL",
+          "table": "items",
+          "columns": [
+            "key",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (amount, key)",
+          "table": "items",
+          "columns": [
+            "amount",
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (amount, key)",
+          "table": "items",
+          "columns": [
+            "amount",
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"key\" IN (1, 2, 3))",
+          "table": "items",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"key\" + 1) * 2) \u003e 0)",
+          "table": "items",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"items\" (\n  `key` DECIMAL(10, 2) CONSTRAINT ck CHECK (\"key\" IN (1, 2, 3)),\n\tamount NUMERIC NOT NULL DEFAULT (1 + 2),\n\tPRIMARY KEY (\"amount\", [key]),\n\tCHECK (((\"key\" + 1) * 2) \u003e 0))"
+    },
+    {
+      "name": "v_logs0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_logs0 AS\tSELECT t.[col-1] AS c0, u.\"key\" AS c1 FROM \"logs\" AS t LEFT JOIN items AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"logs\"",
+        "items"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t1",
+      "columns": [
+        "type"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (type) REFERENCES logs (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES logs (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "from"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (from) REFERENCES t1 (type) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "name"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "user_id"
+      ],
+      "def": "FOREIGN KEY (name) REFERENCES t1 (user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

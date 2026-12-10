@@ -1,0 +1,146 @@
+{
+  "name": "synth_117.db",
+  "tables": [
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "idx",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "from",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx1",
+          "def": "CREATE INDEX docs_idx1 ON `docs` (lower([from]), \"from\")",
+          "table": "docs",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX \"docs_idx0\" ON docs (created DESC)",
+          "table": "docs",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_3",
+          "def": "UNIQUE (from)",
+          "table": "docs",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "def": "UNIQUE (é)",
+          "table": "docs",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "docs",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (from)",
+          "table": "docs",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é)",
+          "table": "docs",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "docs",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (((`x` + 1) * 2) \u003e 0)",
+          "table": "docs",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"idx\" LIKE '%(%'), amount INT, \"value\" NUMERIC, CONSTRAINT tck CHECK (abs([created]) \u003c 5))",
+          "table": "docs",
+          "columns": [
+            "x",
+            "idx",
+            "created",
+            "amount",
+            "value"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (x DATETIME PRIMARY KEY, \"é\" CHARACTER(20) DEFAULT -1 UNIQUE, \"idx\" DECIMAL(10, 2) GENERATED ALWAYS AS ([x] || '') STORED, created INTEGER DEFAULT '日本' CHECK -- c\n  (((`x` + 1) * 2) \u003e 0), \"from\" UNIQUE CONSTRAINT ck CHECK (\"idx\" LIKE '%(%'), amount INT, \"value\" NUMERIC, CONSTRAINT tck CHECK (abs([created]) \u003c 5))"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

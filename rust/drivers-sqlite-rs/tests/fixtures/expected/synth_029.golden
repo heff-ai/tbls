@@ -1,0 +1,391 @@
+{
+  "name": "synth_029.db",
+  "tables": [
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "INT",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "y",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "'it''s'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx0",
+          "def": "CREATE UNIQUE INDEX orders_idx0 ON orders (\"a b\" ASC, [col-1])",
+          "table": "orders",
+          "columns": [
+            "a b",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_3",
+          "def": "UNIQUE (col-1, length)",
+          "table": "orders",
+          "columns": [
+            "col-1",
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "def": "UNIQUE (a b)",
+          "table": "orders",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "orders",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1, length)",
+          "table": "orders",
+          "columns": [
+            "col-1",
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b)",
+          "table": "orders",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "orders",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"orders\" (\"col-1\" INT PRIMARY KEY,\n  \"a b\" INT UNIQUE,\n  x INT DEFAULT '',\n  y TEXT,\n  length BLOB DEFAULT 'it''s',\n  UNIQUE ([col-1], length)) STRICT"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "REAL",
+          "nullable": false,
+          "default": "0"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE INDEX snake_case_t_idx0 ON snake_case_t ([body] DESC, check_col)",
+          "table": "snake_case_t",
+          "columns": [
+            "body",
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "def": "PRIMARY KEY (check_col, body)",
+          "table": "snake_case_t",
+          "columns": [
+            "check_col",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "UNIQUE (check_col)",
+          "table": "snake_case_t",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (check_col, body)",
+          "table": "snake_case_t",
+          "columns": [
+            "check_col",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (check_col)",
+          "table": "snake_case_t",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_snake_case_t",
+          "def": "CREATE TRIGGER trg_snake_case_t AFTER INSERT ON \"snake_case_t\" BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\n  `check_col` INTEGER UNIQUE, \"body\" REAL NOT NULL DEFAULT 0, PRIMARY KEY ([check_col], \"body\")\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (length)",
+          "table": "CamelCase",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (y) REFERENCES snake_case_t (body) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "y"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (length)",
+          "table": "CamelCase",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (updated \u003e 0)",
+          "table": "CamelCase",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (\n  length BOOLEAN PRIMARY KEY Check /* c */ (length(body) \u003e 5),\n\t`check_col` DATETIME GENERATED ALWAYS AS (length || ''),\n\tpost_id NUMERIC GENERATED ALWAYS AS (\"length\" || '') VIRTUAL,\n\tbody BIGINT,\n\t`x` BOOLEAN,\n\t\"updated\" INTEGER check  (updated \u003e 0),\n\ty BIGINT Check (post_id \u003e 0) REFERENCES `snake_case_t` (body) ON DELETE SET NULL\n) WITHOUT ROWID"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "length",
+          "type": "REAL",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx2",
+          "def": "CREATE UNIQUE INDEX [docs_idx2] ON docs (lower(\"key\"))",
+          "table": "docs",
+          "columns": null
+        },
+        {
+          "name": "docs_idx1",
+          "def": "CREATE UNIQUE INDEX docs_idx1 ON docs (`length`) WHERE length IS NOT NULL",
+          "table": "docs",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX docs_idx0 ON [docs] (\"key\" DESC)",
+          "table": "docs",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (key)",
+          "table": "docs",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "docs",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(length) \u003e 3)",
+          "table": "docs",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (\n  [key] NUMERIC PRIMARY KEY NOT NULL, length REAL NOT NULL, CHECK (length(length) \u003e 3))"
+    },
+    {
+      "name": "v_CamelCase0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_CamelCase0 AS -- c\n  SELECT t.length AS c0, u.[key] AS c1 FROM `CamelCase` AS t  LEFT JOIN \"docs\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "CamelCase",
+        "\"docs\""
+      ]
+    },
+    {
+      "name": "v_docs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_docs1` AS  SELECT t.\"key\" AS c0, u.\"col-1\" AS c1 FROM [docs] AS t /* c */ LEFT JOIN \"orders\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "[docs]",
+        "\"orders\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "CamelCase",
+      "columns": [
+        "y"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (y) REFERENCES snake_case_t (body) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,449 @@
+{
+  "name": "synth_079.db",
+  "tables": [
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "key",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "BOOLEAN",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx1",
+          "def": "CREATE INDEX `tags_idx1` ON tags (\"key\")",
+          "table": "tags",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX tags_idx0 ON \"tags\" (\"Order\")",
+          "table": "tags",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (check_col, Order)",
+          "table": "tags",
+          "columns": [
+            "check_col",
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (check_col, Order)",
+          "table": "tags",
+          "columns": [
+            "check_col",
+            "Order"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"key\" IN (1, 2, 3))",
+          "table": "tags",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"tags\" (\n  \"Order\" INTEGER DEFAULT CURRENT_TIMESTAMP, \"key\" NOT NULL, check_col BOOLEAN NOT NULL, PRIMARY KEY (check_col, \"Order\"), check (\"key\" IN (1, 2, 3))\n)"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx2",
+          "def": "CREATE INDEX posts_idx2 ON posts (lower(\"idx\")) WHERE \"idx\" IS NOT NULL",
+          "table": "posts",
+          "columns": null
+        },
+        {
+          "name": "posts_idx1",
+          "def": "CREATE INDEX posts_idx1 ON posts (\"idx\")",
+          "table": "posts",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX posts_idx0 ON posts (\"idx\")",
+          "table": "posts",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (idx)",
+          "table": "posts",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (idx)",
+          "table": "posts",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (typeof(\"idx\") = 'text')",
+          "table": "posts",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE posts (\n  \"idx\" INT PRIMARY KEY check\n  (typeof(\"idx\") = 'text'))"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX Comments_idx1 ON Comments (\"é\" DESC)",
+          "table": "Comments",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX Comments_idx0 ON \"Comments\" (`é` COLLATE NOCASE) WHERE \"é\" IS NOT NULL",
+          "table": "Comments",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "é",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (é)",
+          "table": "Comments",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (é) REFERENCES posts (idx) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "posts",
+          "columns": [
+            "é"
+          ],
+          "referenced_columns": [
+            "idx"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_Comments",
+          "def": "CREATE TRIGGER trg_Comments AFTER INSERT ON \"Comments\" BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE `Comments` (\n  [é] INTEGER PRIMARY KEY REFERENCES [posts]) STRICT"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "z9",
+          "type": "",
+          "nullable": false,
+          "default": "TRUE"
+        },
+        {
+          "name": "value",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx2",
+          "def": "CREATE INDEX \"テーブル_idx2\" ON [テーブル] (`z9`, [id])",
+          "table": "テーブル",
+          "columns": [
+            "z9",
+            "id"
+          ]
+        },
+        {
+          "name": "テーブル_idx1",
+          "def": "CREATE INDEX \"テーブル_idx1\" ON \"テーブル\" ([value] DESC) WHERE value IS NOT NULL",
+          "table": "テーブル",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE INDEX \"テーブル_idx0\" ON \"テーブル\" (z9 ASC) WHERE z9 IS NOT NULL",
+          "table": "テーブル",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_4",
+          "def": "UNIQUE (id, updated)",
+          "table": "テーブル",
+          "columns": [
+            "id",
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_3",
+          "def": "PRIMARY KEY (updated, z9)",
+          "table": "テーブル",
+          "columns": [
+            "updated",
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_2",
+          "def": "UNIQUE (z9)",
+          "table": "テーブル",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "UNIQUE (id)",
+          "table": "テーブル",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (updated, value) REFERENCES tags (Order, key) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "tags",
+          "columns": [
+            "updated",
+            "value"
+          ],
+          "referenced_columns": [
+            "Order",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_4",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id, updated)",
+          "table": "テーブル",
+          "columns": [
+            "id",
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_3",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (updated, z9)",
+          "table": "テーブル",
+          "columns": [
+            "updated",
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9)",
+          "table": "テーブル",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id)",
+          "table": "テーブル",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (abs(updated) \u003c 5)",
+          "table": "テーブル",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (id NUMERIC UNIQUE check\t(abs(updated) \u003c 5), \"updated\" varchar (255) DEFAULT (datetime('now')) COLLATE NOCASE, z9 NOT NULL DEFAULT TRUE UNIQUE, \"value\" INTEGER NOT NULL COLLATE NOCASE, PRIMARY KEY (updated, z9), UNIQUE (id, updated), CONSTRAINT fk3 FOREIGN KEY (\"updated\", value) REFERENCES [tags] (`Order`, \"key\") ON UPDATE RESTRICT)"
+    },
+    {
+      "name": "v_tags0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_tags0 AS\n  SELECT check_col, \"Order\", \"key\" FROM tags",
+      "referenced_tables": [
+        "tags"
+      ]
+    },
+    {
+      "name": "v_posts1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_posts1\" AS SELECT `idx` FROM posts UNION ALL SELECT \"idx\" FROM posts",
+      "referenced_tables": [
+        "posts"
+      ]
+    },
+    {
+      "name": "v_tags2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_tags2 AS SELECT \"Order\", \"check_col\", \"key\" FROM \"tags\"",
+      "referenced_tables": [
+        "\"tags\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "Comments",
+      "columns": [
+        "é"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "idx"
+      ],
+      "def": "FOREIGN KEY (é) REFERENCES posts (idx) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "updated",
+        "value"
+      ],
+      "parent_table": "tags",
+      "parent_columns": [
+        "Order",
+        "key"
+      ],
+      "def": "FOREIGN KEY (updated, value) REFERENCES tags (Order, key) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

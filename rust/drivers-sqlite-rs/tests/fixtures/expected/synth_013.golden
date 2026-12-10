@@ -1,0 +1,424 @@
+{
+  "name": "synth_013.db",
+  "tables": [
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "ANY",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "0"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX `CamelCase_idx0` ON \"CamelCase\" (\"名前\" ASC, created)",
+          "table": "CamelCase",
+          "columns": [
+            "名前",
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_3",
+          "def": "UNIQUE (created)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "def": "UNIQUE (status)",
+          "table": "CamelCase",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "CamelCase",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_CamelCase_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (created)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (status)",
+          "table": "CamelCase",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "CamelCase",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (`名前` IN (1, 2, 3))",
+          "table": "CamelCase",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (abs(\"a b\") \u003c 5)",
+          "table": "CamelCase",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"CamelCase\" (`z9` TEXT PRIMARY KEY check\n  (`名前` IN (1, 2, 3)),\n\t\"名前\" BLOB,\n\tstatus ANY UNIQUE,\n\tcreated INTEGER UNIQUE,\n\t\"a b\" TEXT DEFAULT 0 check (abs(\"a b\") \u003c 5)\n) STRICT"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "é",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "name",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (updated, é)",
+          "table": "a",
+          "columns": [
+            "updated",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "UNIQUE (é)",
+          "table": "a",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (name) REFERENCES CamelCase (z9) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "a",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "name"
+          ],
+          "referenced_columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (é) REFERENCES CamelCase (z9) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "a",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "é"
+          ],
+          "referenced_columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (updated, é)",
+          "table": "a",
+          "columns": [
+            "updated",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é)",
+          "table": "a",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"é\" LIKE '%(%'))",
+          "table": "a",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (\n  \"updated\" DATETIME DEFAULT '', \"é\" DATETIME DEFAULT 0 UNIQUE REFERENCES CamelCase ON DELETE SET DEFAULT, \"name\" varchar (255) REFERENCES \"CamelCase\" (z9) ON DELETE RESTRICT, UNIQUE (\"updated\", \"é\"), check (\"é\" LIKE '%(%'))"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "key",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "",
+          "nullable": true,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx2",
+          "def": "CREATE INDEX t1_idx2 ON t1 (\"名前\")",
+          "table": "t1",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "t1_idx1",
+          "def": "CREATE INDEX t1_idx1 ON t1 (e COLLATE NOCASE)",
+          "table": "t1",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX \"t1_idx0\" ON t1 (\"名前\" DESC)",
+          "table": "t1",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "def": "UNIQUE (e, Title)",
+          "table": "t1",
+          "columns": [
+            "e",
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "PRIMARY KEY (e, key)",
+          "table": "t1",
+          "columns": [
+            "e",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "UNIQUE (e)",
+          "table": "t1",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (e, Title)",
+          "table": "t1",
+          "columns": [
+            "e",
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (e, key)",
+          "table": "t1",
+          "columns": [
+            "e",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (e)",
+          "table": "t1",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"e\" IS NOT NULL)",
+          "table": "t1",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\n  \"y\" VARCHAR(10) CHECK\n  (\"e\" IS NOT NULL), `e` varchar (255) DEFAULT (datetime('now')) UNIQUE, \"key\" BLOB, Title NOT NULL Check  (length(\"名前\") \u003e 9), \"名前\" DEFAULT TRUE, PRIMARY KEY (`e`, \"key\"), UNIQUE ([e], Title)\n)"
+    },
+    {
+      "name": "v_CamelCase0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_CamelCase0 AS -- c\n  WITH w AS (SELECT z9 AS k FROM [CamelCase]) SELECT k FROM w",
+      "referenced_tables": [
+        "[CamelCase]"
+      ]
+    },
+    {
+      "name": "v_CamelCase1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_CamelCase1\" AS  SELECT t.\"z9\" AS c0, u.\"updated\" AS c1 FROM \"CamelCase\" AS t  LEFT JOIN a AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"CamelCase\"",
+        "a"
+      ]
+    },
+    {
+      "name": "v_a2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_a2\" AS WITH w AS (SELECT updated AS k FROM a) SELECT k FROM w",
+      "referenced_tables": [
+        "a"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "a",
+      "columns": [
+        "name"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "z9"
+      ],
+      "def": "FOREIGN KEY (name) REFERENCES CamelCase (z9) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "é"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "z9"
+      ],
+      "def": "FOREIGN KEY (é) REFERENCES CamelCase (z9) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

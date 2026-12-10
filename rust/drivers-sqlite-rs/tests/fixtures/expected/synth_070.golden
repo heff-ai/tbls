@@ -1,0 +1,549 @@
+{
+  "name": "synth_070.db",
+  "tables": [
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "código",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "REAL",
+          "nullable": false,
+          "default": "X'00'"
+        },
+        {
+          "name": "name",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE INDEX \"snake_case_t_idx0\" ON \"snake_case_t\" (data) WHERE `data` IS NOT NULL",
+          "table": "snake_case_t",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_3",
+          "def": "UNIQUE (data, código)",
+          "table": "snake_case_t",
+          "columns": [
+            "data",
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "def": "UNIQUE (código)",
+          "table": "snake_case_t",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "PRIMARY KEY (名前)",
+          "table": "snake_case_t",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_snake_case_t_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data, código)",
+          "table": "snake_case_t",
+          "columns": [
+            "data",
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (código)",
+          "table": "snake_case_t",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "snake_case_t",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(value) \u003e 0)",
+          "table": "snake_case_t",
+          "columns": [
+            "value"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"snake_case_t\" (\n  \"名前\" DECIMAL(10, 2) PRIMARY KEY NOT NULL,\n  \"código\" VARCHAR(10) NOT NULL UNIQUE,\n  value BOOLEAN NOT NULL CONSTRAINT ck CHECK (length(value) \u003e 0),\n  data REAL NOT NULL DEFAULT X'00',\n  \"name\" INTEGER NOT NULL,\n  UNIQUE (\"data\", \"código\"))"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "varchar (255)",
+          "nullable": false,
+          "default": "'x'"
+        },
+        {
+          "name": "body",
+          "type": "varchar (255)",
+          "nullable": false,
+          "default": "'日本'"
+        },
+        {
+          "name": "name",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx1",
+          "def": "CREATE UNIQUE INDEX users_idx1 ON users (x COLLATE NOCASE, name) WHERE x IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "x",
+            "name"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX users_idx0 ON users (\"body\" DESC) WHERE body IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_3",
+          "def": "UNIQUE (x, Order)",
+          "table": "users",
+          "columns": [
+            "x",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "def": "PRIMARY KEY (Order, body)",
+          "table": "users",
+          "columns": [
+            "Order",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "UNIQUE (body)",
+          "table": "users",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body) REFERENCES snake_case_t (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "users",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "body"
+          ],
+          "referenced_columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (name) REFERENCES snake_case_t (名前) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "users",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "name"
+          ],
+          "referenced_columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body) REFERENCES snake_case_t (value) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "users",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "body"
+          ],
+          "referenced_columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 3)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (x) REFERENCES snake_case_t (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "users",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "x"
+          ],
+          "referenced_columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (x, Order)",
+          "table": "users",
+          "columns": [
+            "x",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Order, body)",
+          "table": "users",
+          "columns": [
+            "Order",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (body)",
+          "table": "users",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (body LIKE '%(%'), body varchar (255) NOT NULL DEFAULT '日本' UNIQUE CONSTRAINT ck CHECK -- c ((([Order] + 1) * 2) \u003e 0) REFERENCES snake_case_t (value), name INTEGER check -- c (\"Order\" \u003e 0) REFERENCES \"snake_case_t\" (\"名前\") ON DELETE SET DEFAULT, PRIMARY KEY (`Order`, body), UNIQUE (x, \"Order\"), FOREIGN KEY (body) REFERENCES snake_case_t)",
+          "table": "users",
+          "columns": [
+            "x",
+            "Order",
+            "body",
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (x BOOLEAN COLLATE NOCASE REFERENCES `snake_case_t`,\n\t\"Order\" varchar (255) NOT NULL DEFAULT 'x' CHECK /* c */ (body LIKE '%(%'),\n\tbody varchar (255) NOT NULL DEFAULT '日本' UNIQUE CONSTRAINT ck CHECK -- c\n  ((([Order] + 1) * 2) \u003e 0) REFERENCES snake_case_t (value),\n\tname INTEGER check -- c\n  (\"Order\" \u003e 0) REFERENCES \"snake_case_t\" (\"名前\") ON DELETE SET DEFAULT,\n\tPRIMARY KEY (`Order`, body),\n\tUNIQUE (x, \"Order\"),\n\tFOREIGN KEY (body) REFERENCES snake_case_t)"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "ü",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "REAL",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "col-1",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX \"logs_idx0\" ON \"logs\" (lower(\"col-1\"), \"col-1\") WHERE \"col-1\" IS NOT NULL",
+          "table": "logs",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "UNIQUE (id)",
+          "table": "logs",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (ü) REFERENCES users (x) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "logs",
+          "referenced_table": "users",
+          "columns": [
+            "ü"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id)",
+          "table": "logs",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (abs(\"ü\") \u003c 5)",
+          "table": "logs",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check   (\"col-1\" \u003e 0)",
+          "table": "logs",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\n  `id` BOOLEAN NOT NULL UNIQUE CHECK  (abs(\"ü\") \u003c 5),\n\t\"ü\" INT COLLATE NOCASE REFERENCES \"users\" (x) ON DELETE RESTRICT,\n\t\"body\" REAL DEFAULT '日本' Check  ([ü] != ''),\n\t\"col-1\" NUMERIC NOT NULL,\n\t\"user_id\" INT GENERATED ALWAYS AS (\"id\" || ''),\n\tTitle double precision check -- c\n  (\"col-1\" \u003e 0)\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "ANY",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx2",
+          "def": "CREATE INDEX \"CamelCase_idx2\" ON [CamelCase] (created) WHERE \"created\" IS NOT NULL",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE INDEX CamelCase_idx1 ON CamelCase (updated COLLATE NOCASE, created)",
+          "table": "CamelCase",
+          "columns": [
+            "updated",
+            "created"
+          ]
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX CamelCase_idx0 ON CamelCase (lower(created))",
+          "table": "CamelCase",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (updated)",
+          "table": "CamelCase",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created) REFERENCES users (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "users",
+          "columns": [
+            "created"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (updated)",
+          "table": "CamelCase",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (\"created\" \u003e 0)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (`updated` BLOB PRIMARY KEY NOT NULL CHECK -- c\n  (\"created\"\n    \u003e 0),\n\tcreated ANY REFERENCES users (body)\n) STRICT, WITHOUT ROWID"
+    },
+    {
+      "name": "v_logs0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_logs0` AS /* c */ WITH w AS (SELECT \"id\" AS k FROM logs) SELECT k FROM w",
+      "referenced_tables": [
+        "logs"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "users",
+      "columns": [
+        "body"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "名前"
+      ],
+      "def": "FOREIGN KEY (body) REFERENCES snake_case_t (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "users",
+      "columns": [
+        "name"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "名前"
+      ],
+      "def": "FOREIGN KEY (name) REFERENCES snake_case_t (名前) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    },
+    {
+      "table": "users",
+      "columns": [
+        "body"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "value"
+      ],
+      "def": "FOREIGN KEY (body) REFERENCES snake_case_t (value) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "users",
+      "columns": [
+        "x"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "名前"
+      ],
+      "def": "FOREIGN KEY (x) REFERENCES snake_case_t (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "ü"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (ü) REFERENCES users (x) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "created"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (created) REFERENCES users (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

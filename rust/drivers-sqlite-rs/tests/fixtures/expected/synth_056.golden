@@ -1,0 +1,128 @@
+{
+  "name": "synth_056.db",
+  "tables": [
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX posts_idx0 ON posts (lower(`é`)) WHERE [é] IS NOT NULL",
+          "table": "posts",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "def": "PRIMARY KEY (length, é)",
+          "table": "posts",
+          "columns": [
+            "length",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "UNIQUE (é)",
+          "table": "posts",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (length, é)",
+          "table": "posts",
+          "columns": [
+            "length",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é)",
+          "table": "posts",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE posts (length TEXT NOT NULL,\n  x BOOLEAN,\n  \"é\" DATETIME DEFAULT TRUE UNIQUE,\n  PRIMARY KEY (length, \"é\")\n) WITHOUT ROWID"
+    },
+    {
+      "name": "v_posts0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_posts0\" AS -- c\n  SELECT x FROM posts",
+      "referenced_tables": [
+        "posts"
+      ]
+    },
+    {
+      "name": "v_posts1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_posts1 AS\n  SELECT [x], \"é\" FROM posts",
+      "referenced_tables": [
+        "posts"
+      ]
+    },
+    {
+      "name": "v_posts2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_posts2 AS -- c\n  SELECT \"x\" FROM posts",
+      "referenced_tables": [
+        "posts"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

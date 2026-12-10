@@ -1,0 +1,323 @@
+{
+  "name": "synth_011.db",
+  "tables": [
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX a_idx0 ON a (\"x\" ASC, \"é\") WHERE x IS NOT NULL",
+          "table": "a",
+          "columns": [
+            "x",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (é)",
+          "table": "a",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (é)",
+          "table": "a",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (\"é\" NUMERIC PRIMARY KEY DESC,\n\t`post_id` NUMERIC,\n\tx BOOLEAN NOT NULL)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "value",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "data",
+          "type": "INT",
+          "nullable": true,
+          "default": "-1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx1",
+          "def": "CREATE INDEX tags_idx1 ON \"tags\" (check_col COLLATE NOCASE, data)",
+          "table": "tags",
+          "columns": [
+            "check_col",
+            "data"
+          ]
+        },
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX `tags_idx0` ON \"tags\" (lower(value))",
+          "table": "tags",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "def": "UNIQUE (data, check_col)",
+          "table": "tags",
+          "columns": [
+            "data",
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (value)",
+          "table": "tags",
+          "columns": [
+            "value"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES a (é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "a",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES a (é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "a",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data, check_col)",
+          "table": "tags",
+          "columns": [
+            "data",
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (value)",
+          "table": "tags",
+          "columns": [
+            "value"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\n  \"value\" REAL PRIMARY KEY,\n\t\"check_col\" BLOB DEFAULT 'it''s',\n\t[data] INT DEFAULT -1 REFERENCES a ([é]),\n\tUNIQUE (data, `check_col`),\n\tFOREIGN KEY (data) REFERENCES `a`) STRICT"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "length",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "def": "PRIMARY KEY (z9, name)",
+          "table": "CamelCase",
+          "columns": [
+            "z9",
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "UNIQUE (name)",
+          "table": "CamelCase",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (name) REFERENCES tags (value) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "tags",
+          "columns": [
+            "name"
+          ],
+          "referenced_columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9, name)",
+          "table": "CamelCase",
+          "columns": [
+            "z9",
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (name)",
+          "table": "CamelCase",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [CamelCase] (\"z9\" TEXT DEFAULT 0,\n  \"length\" REAL,\n  name TEXT NOT NULL UNIQUE REFERENCES \"tags\",\n  PRIMARY KEY (\"z9\", \"name\")\n) STRICT"
+    },
+    {
+      "name": "v_tags0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "value",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_tags0\" AS SELECT value FROM `tags` UNION ALL SELECT value FROM tags",
+      "referenced_tables": [
+        "tags"
+      ]
+    },
+    {
+      "name": "v_tags1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_tags1 AS\n  WITH w AS (SELECT value AS k FROM tags) SELECT k FROM w",
+      "referenced_tables": [
+        "tags"
+      ]
+    },
+    {
+      "name": "v_a2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_a2\" AS -- c\n  SELECT \"é\" FROM `a` UNION ALL SELECT \"é\" FROM [a]",
+      "referenced_tables": [
+        "a",
+        "[a]"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "tags",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "é"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES a (é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "é"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES a (é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "name"
+      ],
+      "parent_table": "tags",
+      "parent_columns": [
+        "value"
+      ],
+      "def": "FOREIGN KEY (name) REFERENCES tags (value) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,535 @@
+{
+  "name": "synth_142.db",
+  "tables": [
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "BOOLEAN",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (x, length)",
+          "table": "Ünï",
+          "columns": [
+            "x",
+            "length"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x, length)",
+          "table": "Ünï",
+          "columns": [
+            "x",
+            "length"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check    (x LIKE '%(%') COLLATE NOCASE, PRIMARY KEY (x, length) )",
+          "table": "Ünï",
+          "columns": [
+            "x",
+            "length"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [Ünï] ([x] INT,\n\tlength BOOLEAN NOT NULL check /* c */ (x LIKE '%(%') COLLATE NOCASE,\n\tPRIMARY KEY (x, length)\n)"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "BIGINT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx1",
+          "def": "CREATE INDEX \"a_idx1\" ON `a` (check_col) WHERE \"check_col\" IS NOT NULL",
+          "table": "a",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE UNIQUE INDEX `a_idx0` ON `a` (lower(x))",
+          "table": "a",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (check_col, Title)",
+          "table": "a",
+          "columns": [
+            "check_col",
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "a",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Title) REFERENCES Ünï (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "Ünï",
+          "columns": [
+            "Title"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (check_col) REFERENCES Ünï (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "Ünï",
+          "columns": [
+            "check_col"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (check_col, Title)",
+          "table": "a",
+          "columns": [
+            "check_col",
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "a",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (check_col CHARACTER(20) PRIMARY KEY NOT NULL REFERENCES [Ünï] (length) ON DELETE NO ACTION,\n  \"col-1\" INT NOT NULL,\n  x BOOLEAN,\n  \"Title\" double precision REFERENCES \"Ünï\" (length),\n  \"body\" double precision COLLATE NOCASE,\n  e BIGINT NOT NULL,\n  UNIQUE (check_col, Title))"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx0",
+          "def": "CREATE UNIQUE INDEX [docs_idx0] ON `docs` (\"key\" DESC)",
+          "table": "docs",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "UNIQUE (código)",
+          "table": "docs",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (value, key) REFERENCES a (body, col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "docs",
+          "referenced_table": "a",
+          "columns": [
+            "value",
+            "key"
+          ],
+          "referenced_columns": [
+            "body",
+            "col-1"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código) REFERENCES Ünï (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "docs",
+          "referenced_table": "Ünï",
+          "columns": [
+            "código"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (key) REFERENCES Ünï (length) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE",
+          "table": "docs",
+          "referenced_table": "Ünï",
+          "columns": [
+            "key"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (código)",
+          "table": "docs",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((\"key\" \u003e= 0 AND \"key\" \u003c 100))",
+          "table": "docs",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"key\" + 1) * 2) \u003e 0)",
+          "table": "docs",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (\n  \"key\" DATETIME REFERENCES \"Ünï\" (`length`) ON DELETE SET NULL,\n  \"código\" REAL UNIQUE REFERENCES \"Ünï\" (`x`),\n  value VARCHAR(10) DEFAULT TRUE CONSTRAINT ck CHECK ((\"key\" \u003e= 0 AND \"key\" \u003c 100)),\n  CHECK (((\"key\" + 1) * 2) \u003e 0),\n  CONSTRAINT fk2 FOREIGN KEY (`value`, \"key\") REFERENCES `a` (body, [col-1])\n)"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "名前",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "NUMERIC",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx1",
+          "def": "CREATE INDEX b_idx1 ON b ([data]) WHERE `data` IS NOT NULL",
+          "table": "b",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON [b] (\"col-1\" ASC)",
+          "table": "b",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_3",
+          "def": "UNIQUE (ü)",
+          "table": "b",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "def": "UNIQUE (名前)",
+          "table": "b",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "b",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_b_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü)",
+          "table": "b",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (名前)",
+          "table": "b",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "b",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (updated IN (1, 2, 3))",
+          "table": "b",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"post_id\" != '')",
+          "table": "b",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"b\" (post_id varchar (255) PRIMARY KEY,\n\t\"col-1\" GENERATED ALWAYS AS (post_id || '') VIRTUAL,\n\t\"updated\",\n\tdata BOOLEAN DEFAULT (1 + 2),\n\t\"名前\" double precision UNIQUE CHECK\t(updated IN (1, 2, 3)),\n\t\"ü\" double precision NOT NULL UNIQUE,\n\tstatus NUMERIC NOT NULL CHECK (\"post_id\" != '') COLLATE NOCASE\n)"
+    },
+    {
+      "name": "v_a0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_a0\" AS SELECT [check_col] FROM `a` UNION ALL SELECT \"check_col\" FROM a",
+      "referenced_tables": [
+        "a"
+      ]
+    },
+    {
+      "name": "v_a1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_a1 AS  SELECT \"col-1\", x, \"Title\" FROM a",
+      "referenced_tables": [
+        "a"
+      ]
+    },
+    {
+      "name": "fts_6",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE \"fts_6\" USING fts5(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "a",
+      "columns": [
+        "Title"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (Title) REFERENCES Ünï (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "check_col"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (check_col) REFERENCES Ünï (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "docs",
+      "columns": [
+        "value",
+        "key"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "body",
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (value, key) REFERENCES a (body, col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "docs",
+      "columns": [
+        "código"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (código) REFERENCES Ünï (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "docs",
+      "columns": [
+        "key"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (key) REFERENCES Ünï (length) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,520 @@
+{
+  "name": "synth_130.db",
+  "tables": [
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "REAL",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "docs",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "docs",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((`id` + 1) * 2) \u003e 0)",
+          "table": "docs",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (id REAL PRIMARY KEY,\n  CONSTRAINT tck CHECK (((`id` + 1) * 2) \u003e 0)\n) STRICT"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx1",
+          "def": "CREATE INDEX \"hyphen_t_idx1\" ON \"hyphen-t\" (\"a b\")",
+          "table": "hyphen-t",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX hyphen_t_idx0 ON \"hyphen-t\" (lower(\"a b\"))",
+          "table": "hyphen-t",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "def": "UNIQUE (amount)",
+          "table": "hyphen-t",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "UNIQUE (z9)",
+          "table": "hyphen-t",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length) REFERENCES docs (id) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "docs",
+          "columns": [
+            "length"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount)",
+          "table": "hyphen-t",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9)",
+          "table": "hyphen-t",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"é\" != '')",
+          "table": "hyphen-t",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `hyphen-t` (e,\n  \"length\" varchar (255) REFERENCES docs (id) ON DELETE SET DEFAULT,\n  \"é\" DATETIME NOT NULL,\n  z9 NOT NULL UNIQUE Check -- c\n  (((length + 1) * 2) \u003e 0),\n  \"a b\" NUMERIC NOT NULL,\n  \"amount\" TEXT DEFAULT 1 UNIQUE,\n  CHECK (\"é\" != ''))"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx2",
+          "def": "CREATE INDEX \"logs_idx2\" ON logs (`body` COLLATE NOCASE)",
+          "table": "logs",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "logs_idx1",
+          "def": "CREATE INDEX logs_idx1 ON \"logs\" (lower(body), body)",
+          "table": "logs",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "logs_idx0",
+          "def": "CREATE UNIQUE INDEX [logs_idx0] ON [logs] (body) WHERE [body] IS NOT NULL",
+          "table": "logs",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "logs",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "logs",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof(body) = 'text')",
+          "table": "logs",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\n  `body` TEXT PRIMARY KEY DESC,\n  CHECK (typeof(body) = 'text'))"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "ü",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx2",
+          "def": "CREATE UNIQUE INDEX Comments_idx2 ON \"Comments\" (check_col ASC)",
+          "table": "Comments",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX \"Comments_idx1\" ON Comments (Title)",
+          "table": "Comments",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX Comments_idx0 ON Comments (\"CHECK\" DESC, \"ü\") WHERE \"CHECK\" IS NOT NULL",
+          "table": "Comments",
+          "columns": [
+            "CHECK",
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Title) REFERENCES logs (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "logs",
+          "columns": [
+            "Title"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [Comments] (Title BOOLEAN, \"CHECK\" INTEGER DEFAULT 'it''s', \"ü\" INT COLLATE NOCASE, check_col VARCHAR(10) Check\n  (\"ü\" != ''), CONSTRAINT fk3 FOREIGN KEY (\"Title\") REFERENCES logs (body))"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (ü)",
+          "table": "users",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (ü)",
+          "table": "users",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (abs(data) \u003c 5)",
+          "table": "users",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"users\" (\n  `ü` BOOLEAN PRIMARY KEY, post_id VARCHAR(10) NOT NULL COLLATE NOCASE, data BOOLEAN, CHECK (abs(data) \u003c 5)\n)"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX a_idx0 ON a ([status] DESC, \"CHECK\") WHERE status IS NOT NULL",
+          "table": "a",
+          "columns": [
+            "status",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "a",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (CHECK) REFERENCES logs (body) ON UPDATE CASCADE ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "logs",
+          "columns": [
+            "CHECK"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (status) REFERENCES hyphen-t (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "status"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "a",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (\n  [CHECK] VARCHAR(10) PRIMARY KEY DESC,\n  \"status\" REAL COLLATE NOCASE REFERENCES \"hyphen-t\" (length),\n  CONSTRAINT fk5 FOREIGN KEY (\"CHECK\") REFERENCES logs (\"body\") ON UPDATE CASCADE\n)"
+    },
+    {
+      "name": "v_users0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_users0\" AS  SELECT \"post_id\", `data` FROM \"users\"",
+      "referenced_tables": [
+        "\"users\""
+      ]
+    },
+    {
+      "name": "v_hyphen-t1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_hyphen-t1\" AS WITH w AS (SELECT \"e\" AS k FROM \"hyphen-t\") SELECT k FROM w",
+      "referenced_tables": [
+        "\"hyphen-t\""
+      ]
+    },
+    {
+      "name": "v_docs2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_docs2\" AS\n  WITH w AS (SELECT id AS k FROM docs) SELECT k FROM w",
+      "referenced_tables": [
+        "docs"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "length"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (length) REFERENCES docs (id) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    },
+    {
+      "table": "Comments",
+      "columns": [
+        "Title"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (Title) REFERENCES logs (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "CHECK"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (CHECK) REFERENCES logs (body) ON UPDATE CASCADE ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "status"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (status) REFERENCES hyphen-t (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

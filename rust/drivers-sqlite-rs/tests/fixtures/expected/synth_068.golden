@@ -1,0 +1,491 @@
+{
+  "name": "synth_068.db",
+  "tables": [
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "INT",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "length",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "ANY",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "'日本'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "UNIQUE (key)",
+          "table": "t1",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key)",
+          "table": "t1",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(\"amount\") \u003e 7)",
+          "table": "t1",
+          "columns": [
+            "amount",
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `t1` (\"key\" INT DEFAULT 'it''s' UNIQUE CONSTRAINT ck CHECK (length(\"amount\") \u003e 7),\n  \"length\" INT,\n  amount ANY,\n  e BLOB DEFAULT '日本') STRICT"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx1",
+          "def": "CREATE INDEX \"docs_idx1\" ON \"docs\" (lower(x), x)",
+          "table": "docs",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX docs_idx0 ON \"docs\" (\"from\")",
+          "table": "docs",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "def": "UNIQUE (z9)",
+          "table": "docs",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "docs",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (key) REFERENCES t1 (e) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "docs",
+          "referenced_table": "t1",
+          "columns": [
+            "key"
+          ],
+          "referenced_columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9)",
+          "table": "docs",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "docs",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"key\" IS NOT NULL)",
+          "table": "docs",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [docs] ([x] NUMERIC PRIMARY KEY Check\n  ((`x` \u003e= 0 AND `x` \u003c 100)),\n  \"key\" BIGINT REFERENCES t1 (\"e\"),\n  \"from\" BOOLEAN GENERATED ALWAYS AS (x || '') STORED,\n  z9 DECIMAL(10, 2) UNIQUE,\n  CHECK (\"key\" IS NOT NULL)\n) WITHOUT ROWID"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "1 + 2"
+        },
+        {
+          "name": "value",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE INDEX `CamelCase_idx1` ON CamelCase (created)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE UNIQUE INDEX \"CamelCase_idx0\" ON CamelCase (created ASC)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "def": "UNIQUE (value)",
+          "table": "CamelCase",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (updated)",
+          "table": "CamelCase",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (updated) REFERENCES t1 (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "t1",
+          "columns": [
+            "updated"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (value)",
+          "table": "CamelCase",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (updated)",
+          "table": "CamelCase",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (\n  [updated] VARCHAR(10) PRIMARY KEY DESC Check -- c\n  (\"created\"\n    \u003e 0) REFERENCES t1 (length) ON DELETE NO ACTION,\n  created DATETIME NOT NULL DEFAULT (1 + 2),\n  value DECIMAL(10, 2) UNIQUE\n) WITHOUT ROWID"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "INT",
+          "nullable": false,
+          "default": "'x'"
+        },
+        {
+          "name": "名前",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "e",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX [items_idx0] ON items (\"name\", value)",
+          "table": "items",
+          "columns": [
+            "name",
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "UNIQUE (key, value)",
+          "table": "items",
+          "columns": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (key)",
+          "table": "items",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key, value)",
+          "table": "items",
+          "columns": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "items",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"key\" + 1) * 2) \u003e 0)",
+          "table": "items",
+          "columns": [
+            "key",
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\"key\" BLOB PRIMARY KEY DESC NOT NULL CONSTRAINT ck CHECK  (((\"key\" + 1) * 2) \u003e 0),\n  name BOOLEAN NOT NULL,\n  \"value\" INT NOT NULL DEFAULT 'x',\n  [名前] DATETIME DEFAULT 0 COLLATE NOCASE,\n  e BLOB GENERATED ALWAYS AS ([key] || '') STORED,\n  UNIQUE (\"key\", `value`))"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "value",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "double precision",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "UNIQUE (updated, key)",
+          "table": "orders",
+          "columns": [
+            "updated",
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (updated, key)",
+          "table": "orders",
+          "columns": [
+            "updated",
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [orders] (\n  \"key\" INTEGER DEFAULT '', [value] CHARACTER(20) COLLATE NOCASE, `updated` double precision NOT NULL, UNIQUE (updated, \"key\"))"
+    },
+    {
+      "name": "v_t10",
+      "type": "view",
+      "columns": [
+        {
+          "name": "key",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_t10 AS SELECT \"key\", amount, e FROM \"t1\"",
+      "referenced_tables": [
+        "\"t1\""
+      ]
+    },
+    {
+      "name": "v_t11",
+      "type": "view",
+      "columns": [
+        {
+          "name": "key",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_t11 AS /* c */ SELECT [key] FROM t1 UNION ALL SELECT \"key\" FROM [t1]",
+      "referenced_tables": [
+        "t1",
+        "[t1]"
+      ]
+    },
+    {
+      "name": "v_t12",
+      "type": "view",
+      "columns": [
+        {
+          "name": "key",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_t12\" AS\tSELECT \"key\", amount, length FROM t1",
+      "referenced_tables": [
+        "t1"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "docs",
+      "columns": [
+        "key"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "e"
+      ],
+      "def": "FOREIGN KEY (key) REFERENCES t1 (e) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "updated"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (updated) REFERENCES t1 (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

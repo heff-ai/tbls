@@ -1,0 +1,228 @@
+{
+  "name": "synth_144.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "REAL",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (from)",
+          "table": "logs",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (amount)",
+          "table": "logs",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (from)",
+          "table": "logs",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (amount)",
+          "table": "logs",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\"amount\" TEXT PRIMARY KEY, `from` REAL NOT NULL DEFAULT CURRENT_TIMESTAMP UNIQUE)"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "key",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "Order",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "e",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX orders_idx0 ON orders (`key` DESC, \"Order\")",
+          "table": "orders",
+          "columns": [
+            "key",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "UNIQUE (Order, updated)",
+          "table": "orders",
+          "columns": [
+            "Order",
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (e) REFERENCES logs (amount) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "logs",
+          "columns": [
+            "e"
+          ],
+          "referenced_columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order, updated)",
+          "table": "orders",
+          "columns": [
+            "Order",
+            "updated"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `orders` ([body] BOOLEAN NOT NULL DEFAULT 0 Check\n  (\"Order\" != ''),\n  \"key\" varchar (255),\n  check_col CHARACTER(20),\n  `from` REAL NOT NULL,\n  [Order] BOOLEAN NOT NULL,\n  `updated` DATETIME NOT NULL DEFAULT (datetime('now')) COLLATE NOCASE,\n  e INTEGER REFERENCES [logs],\n  UNIQUE (\"Order\", updated)\n)"
+    },
+    {
+      "name": "v_orders0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_orders0 AS\tWITH w AS (SELECT `body` AS k FROM `orders`) SELECT k FROM w",
+      "referenced_tables": [
+        "orders"
+      ]
+    },
+    {
+      "name": "v_logs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_logs1 AS -- c\n  SELECT t.amount AS c0, u.\"body\" AS c1 FROM logs AS t  LEFT JOIN orders AS u ON 1 = 1",
+      "referenced_tables": [
+        "logs",
+        "orders"
+      ]
+    },
+    {
+      "name": "v_orders2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "e",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_orders2 AS -- c\n  SELECT \"e\", `from`, check_col FROM orders",
+      "referenced_tables": [
+        "orders"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "orders",
+      "columns": [
+        "e"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "amount"
+      ],
+      "def": "FOREIGN KEY (e) REFERENCES logs (amount) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

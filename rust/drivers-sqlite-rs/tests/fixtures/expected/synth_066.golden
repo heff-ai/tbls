@@ -1,0 +1,591 @@
+{
+  "name": "synth_066.db",
+  "tables": [
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "1.5"
+        },
+        {
+          "name": "código",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx2",
+          "def": "CREATE INDEX users_idx2 ON users (\"z9\") WHERE z9 IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX [users_idx1] ON users (updated ASC, \"col-1\")",
+          "table": "users",
+          "columns": [
+            "updated",
+            "col-1"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX \"users_idx0\" ON users (\"CHECK\")",
+          "table": "users",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_3",
+          "def": "UNIQUE (y, col-1)",
+          "table": "users",
+          "columns": [
+            "y",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "def": "UNIQUE (y)",
+          "table": "users",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "users",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (y, col-1)",
+          "table": "users",
+          "columns": [
+            "y",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (y)",
+          "table": "users",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "users",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (((\"y\" + 1) * 2) \u003e 0)",
+          "table": "users",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    ([y] \u003e 0)",
+          "table": "users",
+          "columns": [
+            "y",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"y\" \u003e 0)",
+          "table": "users",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `users` (\"col-1\" PRIMARY KEY NOT NULL check (((\"y\" + 1) * 2) \u003e 0),\n\tupdated CHARACTER(20) DEFAULT 1.5 CONSTRAINT ck CHECK /* c */ ([y]\n    \u003e 0),\n\t`código` CHARACTER(20),\n\tz9 BLOB NOT NULL,\n\t`y` REAL NOT NULL UNIQUE,\n\t[name] INT check (\"y\"\n    \u003e 0),\n\t\"CHECK\" CHARACTER(20),\n\tUNIQUE (\"y\", \"col-1\"))"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx2",
+          "def": "CREATE INDEX items_idx2 ON `items` (\"post_id\")",
+          "table": "items",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "items_idx1",
+          "def": "CREATE INDEX items_idx1 ON items (lower([name]))",
+          "table": "items",
+          "columns": null
+        },
+        {
+          "name": "items_idx0",
+          "def": "CREATE UNIQUE INDEX [items_idx0] ON items (\"post_id\")",
+          "table": "items",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "UNIQUE (name, post_id)",
+          "table": "items",
+          "columns": [
+            "name",
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "UNIQUE (post_id)",
+          "table": "items",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (name, post_id) REFERENCES users (col-1, z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "users",
+          "columns": [
+            "name",
+            "post_id"
+          ],
+          "referenced_columns": [
+            "col-1",
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (name, post_id)",
+          "table": "items",
+          "columns": [
+            "name",
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (post_id)",
+          "table": "items",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\n  [post_id] DATETIME UNIQUE,\n  name DECIMAL(10, 2),\n  UNIQUE (\"name\", \"post_id\"),\n  CONSTRAINT fk1 FOREIGN KEY (name, post_id) REFERENCES users (\"col-1\", \"z9\"))"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx2",
+          "def": "CREATE INDEX \"tags_idx2\" ON tags ([id] DESC) WHERE id IS NOT NULL",
+          "table": "tags",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "tags_idx1",
+          "def": "CREATE UNIQUE INDEX tags_idx1 ON `tags` (id)",
+          "table": "tags",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX tags_idx0 ON tags (id DESC)",
+          "table": "tags",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\"id\" BIGINT\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "é",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "varchar (255)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx2",
+          "def": "CREATE INDEX t1_idx2 ON `t1` (`name`) WHERE name IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "t1_idx1",
+          "def": "CREATE UNIQUE INDEX [t1_idx1] ON \"t1\" (\"CHECK\")",
+          "table": "t1",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX t1_idx0 ON [t1] (\"é\")",
+          "table": "t1",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "PRIMARY KEY (é, name)",
+          "table": "t1",
+          "columns": [
+            "é",
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "UNIQUE (amount)",
+          "table": "t1",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (é, name)",
+          "table": "t1",
+          "columns": [
+            "é",
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount)",
+          "table": "t1",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (\"col-1\" IS NOT NULL)",
+          "table": "t1",
+          "columns": [
+            "CHECK",
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `t1` (\n  [CHECK] BOOLEAN DEFAULT NULL CHECK -- c\n  (\"col-1\" IS NOT NULL),\n\t\"é\" BIGINT,\n\t`col-1` BOOLEAN,\n\tamount UNIQUE,\n\tname varchar (255) NOT NULL,\n\tPRIMARY KEY (\"é\", name)\n) WITHOUT ROWID"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "double precision",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "é",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx1",
+          "def": "CREATE INDEX [テーブル_idx1] ON \"テーブル\" (lower([é])) WHERE \"é\" IS NOT NULL",
+          "table": "テーブル",
+          "columns": null
+        },
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE INDEX \"テーブル_idx0\" ON \"テーブル\" (\"é\")",
+          "table": "テーブル",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_2",
+          "def": "UNIQUE (Order)",
+          "table": "テーブル",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "UNIQUE (z9)",
+          "table": "テーブル",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_テーブル_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order)",
+          "table": "テーブル",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9)",
+          "table": "テーブル",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (((\"é\" + 1) * 2) \u003e 0)",
+          "table": "テーブル",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (\n  z9 double precision DEFAULT '\u003c\u0026\u003e' UNIQUE Check\n  (`z9` LIKE '%(%') COLLATE NOCASE,\n  \"é\" BOOLEAN GENERATED ALWAYS AS (\"z9\" || ''),\n  \"Order\" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP UNIQUE,\n  check (((\"é\" + 1) * 2) \u003e 0))"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "REAL",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "from",
+          "type": "REAL",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "created",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen-t_idx1",
+          "def": "CREATE UNIQUE INDEX `hyphen-t_idx1` ON \"hyphen-t\" (\"from\" DESC) WHERE \"from\" IS NOT NULL",
+          "table": "hyphen-t",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX hyphen_t_idx0 ON \"hyphen-t\" (`from`)",
+          "table": "hyphen-t",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "hyphen-t",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (from) REFERENCES テーブル (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "テーブル",
+          "columns": [
+            "from"
+          ],
+          "referenced_columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "hyphen-t",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\n  z9 VARCHAR(10) PRIMARY KEY NOT NULL UNIQUE,\n\tupdated REAL DEFAULT -1,\n\t\"from\" REAL DEFAULT 'x' REFERENCES \"テーブル\" (\"z9\"),\n\tcreated NUMERIC)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "items",
+      "columns": [
+        "name",
+        "post_id"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "col-1",
+        "z9"
+      ],
+      "def": "FOREIGN KEY (name, post_id) REFERENCES users (col-1, z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "from"
+      ],
+      "parent_table": "テーブル",
+      "parent_columns": [
+        "z9"
+      ],
+      "def": "FOREIGN KEY (from) REFERENCES テーブル (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

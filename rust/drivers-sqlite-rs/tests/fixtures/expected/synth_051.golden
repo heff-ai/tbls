@@ -1,0 +1,451 @@
+{
+  "name": "synth_051.db",
+  "tables": [
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "from",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "REAL",
+          "nullable": false,
+          "default": "'it''s'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "UNIQUE (data, from)",
+          "table": "items",
+          "columns": [
+            "data",
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (a b, data)",
+          "table": "items",
+          "columns": [
+            "a b",
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data, from)",
+          "table": "items",
+          "columns": [
+            "data",
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b, data)",
+          "table": "items",
+          "columns": [
+            "a b",
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\"from\" REAL,\n\tdata INTEGER NOT NULL,\n\t`a b` REAL NOT NULL DEFAULT 'it''s',\n\tPRIMARY KEY (\"a b\", data),\n\tUNIQUE (\"data\", \"from\"))"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx0",
+          "def": "CREATE UNIQUE INDEX tags_idx0 ON \"tags\" (lower(\"type\"), \"type\")",
+          "table": "tags",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type) REFERENCES items (data) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "tags",
+          "referenced_table": "items",
+          "columns": [
+            "type"
+          ],
+          "referenced_columns": [
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (`type` TEXT REFERENCES \"items\" (\"data\") ON DELETE RESTRICT)"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx0",
+          "def": "CREATE UNIQUE INDEX a_idx0 ON `a` (post_id)",
+          "table": "a",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (Title, post_id)",
+          "table": "a",
+          "columns": [
+            "Title",
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "a",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title, post_id)",
+          "table": "a",
+          "columns": [
+            "Title",
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "a",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [a] (post_id VARCHAR(10) PRIMARY KEY, Title varchar (255), UNIQUE (Title, \"post_id\")\n)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "INT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX t2_idx1 ON t2 (lower(\"key\"), \"key\")",
+          "table": "t2",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE UNIQUE INDEX t2_idx0 ON t2 (`key`)",
+          "table": "t2",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "UNIQUE (key)",
+          "table": "t2",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key)",
+          "table": "t2",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(\"key\") \u003e 2)",
+          "table": "t2",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (\n  `key` INT NOT NULL UNIQUE, CONSTRAINT tck CHECK (length(\"key\") \u003e 2))"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx2",
+          "def": "CREATE UNIQUE INDEX \"CamelCase_idx2\" ON CamelCase (e DESC) WHERE e IS NOT NULL",
+          "table": "CamelCase",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE INDEX CamelCase_idx1 ON CamelCase ([e])",
+          "table": "CamelCase",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE UNIQUE INDEX `CamelCase_idx0` ON CamelCase (lower(e), \"e\")",
+          "table": "CamelCase",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (\n  e BIGINT)"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "check_col",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "body",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "PRIMARY KEY (ü)",
+          "table": "snake_case_t",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES t2 (key) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "t2",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (check_col) REFERENCES a (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "a",
+          "columns": [
+            "check_col"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (ü)",
+          "table": "snake_case_t",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\"ü\" varchar (255) PRIMARY KEY Check (\"body\" IN (1, 2, 3)) COLLATE NOCASE,\n  \"user_id\" TEXT DEFAULT '',\n  check_col varchar (255) REFERENCES a ON DELETE NO ACTION,\n  \"idx\" NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  body BOOLEAN,\n  CONSTRAINT fk5 FOREIGN KEY (user_id) REFERENCES \"t2\" (\"key\")) WITHOUT ROWID"
+    },
+    {
+      "name": "v_tags0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "type",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_tags0\" AS\n  SELECT \"type\" FROM tags",
+      "referenced_tables": [
+        "tags"
+      ]
+    },
+    {
+      "name": "v_CamelCase1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_CamelCase1 AS\n  WITH w AS (SELECT e AS k FROM CamelCase) SELECT k FROM w",
+      "referenced_tables": [
+        "CamelCase"
+      ]
+    },
+    {
+      "name": "v_tags2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "type",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_tags2 AS  SELECT \"type\" FROM tags UNION ALL SELECT \"type\" FROM \"tags\"",
+      "referenced_tables": [
+        "tags",
+        "\"tags\""
+      ]
+    },
+    {
+      "name": "fts_1",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE fts_1 USING fts5(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "tags",
+      "columns": [
+        "type"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "data"
+      ],
+      "def": "FOREIGN KEY (type) REFERENCES items (data) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "key"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES t2 (key) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "check_col"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (check_col) REFERENCES a (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

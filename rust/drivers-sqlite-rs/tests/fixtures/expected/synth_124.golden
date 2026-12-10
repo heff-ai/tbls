@@ -1,0 +1,576 @@
+{
+  "name": "synth_124.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx1",
+          "def": "CREATE INDEX notes_idx1 ON `notes` (\"updated\")",
+          "table": "notes",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "notes_idx0",
+          "def": "CREATE UNIQUE INDEX `notes_idx0` ON notes (\"updated\")",
+          "table": "notes",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (updated, z9)",
+          "table": "notes",
+          "columns": [
+            "updated",
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (updated)",
+          "table": "notes",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (updated, z9)",
+          "table": "notes",
+          "columns": [
+            "updated",
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (updated)",
+          "table": "notes",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\n  updated REAL PRIMARY KEY, z9 DATETIME NOT NULL DEFAULT TRUE, UNIQUE (\"updated\", z9))"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "length",
+          "type": "REAL",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "z9",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "double precision",
+          "nullable": false,
+          "default": "'日本'"
+        },
+        {
+          "name": "created",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "col-1",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx1",
+          "def": "CREATE INDEX \"Ünï_idx1\" ON \"Ünï\" (status)",
+          "table": "Ünï",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE INDEX \"Ünï_idx0\" ON \"Ünï\" (lower(z9))",
+          "table": "Ünï",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_3",
+          "def": "UNIQUE (col-1)",
+          "table": "Ünï",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "def": "UNIQUE (código)",
+          "table": "Ünï",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (status)",
+          "table": "Ünï",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length) REFERENCES notes (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Ünï",
+          "referenced_table": "notes",
+          "columns": [
+            "length"
+          ],
+          "referenced_columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (status) REFERENCES notes (updated) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Ünï",
+          "referenced_table": "notes",
+          "columns": [
+            "status"
+          ],
+          "referenced_columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1)",
+          "table": "Ünï",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (código)",
+          "table": "Ünï",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (status)",
+          "table": "Ünï",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `Ünï` (\n  `status` BOOLEAN PRIMARY KEY NOT NULL Check (\"código\" IS NOT NULL) REFERENCES \"notes\" (updated),\n  \"length\" REAL DEFAULT '' REFERENCES notes (z9),\n  z9 DECIMAL(10, 2),\n  `código` double precision NOT NULL DEFAULT '日本' UNIQUE,\n  created DECIMAL(10, 2) DEFAULT CURRENT_TIMESTAMP,\n  `col-1` REAL UNIQUE)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "double precision",
+          "nullable": true,
+          "default": "NULL"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX `CamelCase_idx0` ON \"CamelCase\" (\"名前\")",
+          "table": "CamelCase",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (a b)",
+          "table": "CamelCase",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código, 名前) REFERENCES Ünï (col-1, length) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "Ünï",
+          "columns": [
+            "código",
+            "名前"
+          ],
+          "referenced_columns": [
+            "col-1",
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b)",
+          "table": "CamelCase",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [CamelCase] (\n  \"a b\" INT PRIMARY KEY, \"名前\" NUMERIC NOT NULL, `id` VARCHAR(10) COLLATE NOCASE, `código` double precision DEFAULT NULL, CONSTRAINT fk2 FOREIGN KEY (\"código\", [名前]) REFERENCES \"Ünï\" (\"col-1\", `length`) ON UPDATE RESTRICT MATCH SIMPLE\n)"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "def": "UNIQUE (check_col)",
+          "table": "orders",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "orders",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES CamelCase (código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (check_col)",
+          "table": "orders",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "orders",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"orders\" (\n  x BOOLEAN PRIMARY KEY Check ([x] LIKE '%(%'),\n  updated double precision,\n  e INTEGER NOT NULL,\n  \"data\" INT REFERENCES CamelCase (\"código\"),\n  \"ü\" TEXT,\n  check_col REAL UNIQUE\n)"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "REAL",
+          "nullable": false,
+          "default": "'it''s'"
+        },
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx2",
+          "def": "CREATE INDEX \"users_idx2\" ON users (\"type\" COLLATE NOCASE) WHERE `type` IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX users_idx1 ON users (\"Title\", id)",
+          "table": "users",
+          "columns": [
+            "Title",
+            "id"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE UNIQUE INDEX users_idx0 ON \"users\" (user_id) WHERE \"user_id\" IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "def": "UNIQUE (user_id)",
+          "table": "users",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (created)",
+          "table": "users",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id)",
+          "table": "users",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (created)",
+          "table": "users",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    ((\"id\" \u003e= 0 AND \"id\" \u003c 100))",
+          "table": "users",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [users] (\n  created DECIMAL(10, 2) PRIMARY KEY CONSTRAINT ck CHECK /* c */ ((\"id\" \u003e= 0 AND \"id\" \u003c 100)),\n  `user_id` REAL NOT NULL DEFAULT 'it''s' UNIQUE,\n  id BIGINT,\n  \"Title\" INT,\n  \"type\" NUMERIC,\n  y REAL GENERATED ALWAYS AS (\"created\" || '') VIRTUAL)"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "'x'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON b (x)",
+          "table": "b",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE b (\n  \"x\" DATETIME DEFAULT 'x'\n)"
+    },
+    {
+      "name": "fts_0",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE \"fts_0\" USING FTS5(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "Ünï",
+      "columns": [
+        "length"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "z9"
+      ],
+      "def": "FOREIGN KEY (length) REFERENCES notes (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Ünï",
+      "columns": [
+        "status"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "updated"
+      ],
+      "def": "FOREIGN KEY (status) REFERENCES notes (updated) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "código",
+        "名前"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "col-1",
+        "length"
+      ],
+      "def": "FOREIGN KEY (código, 名前) REFERENCES Ünï (col-1, length) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "orders",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "código"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES CamelCase (código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

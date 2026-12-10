@@ -1,0 +1,275 @@
+{
+  "name": "synth_125.db",
+  "tables": [
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx1",
+          "def": "CREATE INDEX \"orders_idx1\" ON orders (\"a b\" DESC)",
+          "table": "orders",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX `orders_idx0` ON orders (lower(`Order`), `Order`)",
+          "table": "orders",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (Order)",
+          "table": "orders",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Order)",
+          "table": "orders",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_orders",
+          "def": "CREATE TRIGGER trg_orders AFTER INSERT ON \"orders\" BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE orders ([Order] DECIMAL(10, 2) PRIMARY KEY,\n  \"a b\" DECIMAL(10, 2),\n  `updated` BIGINT,\n  value BIGINT\n)"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "user_id",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "status",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx2",
+          "def": "CREATE UNIQUE INDEX logs_idx2 ON logs (lower(\"名前\"))",
+          "table": "logs",
+          "columns": null
+        },
+        {
+          "name": "logs_idx1",
+          "def": "CREATE INDEX `logs_idx1` ON [logs] (lower(status))",
+          "table": "logs",
+          "columns": null
+        },
+        {
+          "name": "logs_idx0",
+          "def": "CREATE UNIQUE INDEX `logs_idx0` ON logs (lower(`key`), \"key\")",
+          "table": "logs",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (名前)",
+          "table": "logs",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "logs",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES orders (Order) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "orders",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9) REFERENCES orders (Order) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "orders",
+          "columns": [
+            "z9"
+          ],
+          "referenced_columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (名前)",
+          "table": "logs",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "logs",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (id IN (1, 2, 3))",
+          "table": "logs",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (id \u003e 0)",
+          "table": "logs",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"logs\" (`id` BOOLEAN PRIMARY KEY CHECK /* c */ (id IN (1, 2, 3)),\n  \"key\" INT,\n  z9 DATETIME NOT NULL CHECK\n  (id \u003e 0) REFERENCES orders,\n  \"名前\" CHARACTER(20) DEFAULT 1 UNIQUE COLLATE NOCASE,\n  user_id CHARACTER(20) DEFAULT '日本' REFERENCES `orders` (\"Order\"),\n  \"status\" DATETIME DEFAULT NULL)"
+    },
+    {
+      "name": "v_logs0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "key",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_logs0 AS -- c\n  SELECT \"key\" FROM logs",
+      "referenced_tables": [
+        "logs"
+      ]
+    },
+    {
+      "name": "v_orders1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_orders1 AS -- c\n  WITH w AS (SELECT \"Order\" AS k FROM orders) SELECT k FROM w",
+      "referenced_tables": [
+        "orders"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "logs",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "orders",
+      "parent_columns": [
+        "Order"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES orders (Order) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "z9"
+      ],
+      "parent_table": "orders",
+      "parent_columns": [
+        "Order"
+      ],
+      "def": "FOREIGN KEY (z9) REFERENCES orders (Order) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

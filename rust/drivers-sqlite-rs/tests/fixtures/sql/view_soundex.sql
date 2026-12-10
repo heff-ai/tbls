@@ -1,0 +1,2 @@
+CREATE TABLE n (id INTEGER PRIMARY KEY, name TEXT);
+CREATE VIEW sx AS SELECT soundex(name) AS s FROM n;

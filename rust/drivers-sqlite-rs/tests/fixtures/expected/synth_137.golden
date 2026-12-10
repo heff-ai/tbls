@@ -1,0 +1,638 @@
+{
+  "name": "synth_137.db",
+  "tables": [
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "CHECK",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE UNIQUE INDEX `Comments_idx0` ON Comments (Title)",
+          "table": "Comments",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (typeof(body) = 'text')",
+          "table": "Comments",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (status NUMERIC NOT NULL, \"名前\" DATETIME, id BIGINT DEFAULT 'it''s', \"CHECK\" NUMERIC check\n  (typeof(body) = 'text'), \"código\" double precision COLLATE NOCASE, [body] TEXT, \"Title\" INTEGER GENERATED ALWAYS AS (status || '') STORED)"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "1.5"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx2",
+          "def": "CREATE UNIQUE INDEX [users_idx2] ON \"users\" (\"col-1\" DESC)",
+          "table": "users",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX [users_idx1] ON `users` (lower(\"col-1\"))",
+          "table": "users",
+          "columns": null
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX users_idx0 ON [users] (`col-1`)",
+          "table": "users",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ([col-1] != '')",
+          "table": "users",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_users",
+          "def": "CREATE TRIGGER trg_users AFTER INSERT ON users BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE users (\"col-1\" TEXT NOT NULL DEFAULT 1.5 COLLATE NOCASE,\n\tcheck ([col-1] != '')) STRICT"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "name",
+          "type": "double precision",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "código",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "user_id",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "NULL"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx2",
+          "def": "CREATE INDEX t1_idx2 ON t1 (\"é\" ASC, \"código\")",
+          "table": "t1",
+          "columns": [
+            "é",
+            "código"
+          ]
+        },
+        {
+          "name": "t1_idx1",
+          "def": "CREATE INDEX t1_idx1 ON t1 (user_id COLLATE NOCASE) WHERE \"user_id\" IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX \"t1_idx0\" ON [t1] ([é] COLLATE NOCASE, [name])",
+          "table": "t1",
+          "columns": [
+            "é",
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (user_id, é)",
+          "table": "t1",
+          "columns": [
+            "user_id",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (name, código)",
+          "table": "t1",
+          "columns": [
+            "name",
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES Comments (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "Comments",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id, é)",
+          "table": "t1",
+          "columns": [
+            "user_id",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (name, código)",
+          "table": "t1",
+          "columns": [
+            "name",
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (name IS NOT NULL)",
+          "table": "t1",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t1\" (\n  name double precision DEFAULT 1,\n\t\"código\" NUMERIC DEFAULT 0,\n\t\"é\" NUMERIC DEFAULT -1,\n\t\"user_id\" INTEGER DEFAULT NULL REFERENCES Comments (id),\n\tPRIMARY KEY (`name`, [código]),\n\tUNIQUE ([user_id], [é]),\n\tCHECK (name IS NOT NULL)\n)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "ANY",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx1",
+          "def": "CREATE INDEX \"tags_idx1\" ON \"tags\" (\"key\" DESC) WHERE \"key\" IS NOT NULL",
+          "table": "tags",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX tags_idx0 ON \"tags\" (\"y\")",
+          "table": "tags",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "tags",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body, key) REFERENCES Comments (CHECK, status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "Comments",
+          "columns": [
+            "body",
+            "key"
+          ],
+          "referenced_columns": [
+            "CHECK",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "tags",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (typeof(`body`) = 'text')",
+          "table": "tags",
+          "columns": [
+            "body",
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"key\" IS NOT NULL)",
+          "table": "tags",
+          "columns": [
+            "y",
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\n  body BLOB PRIMARY KEY DESC check (typeof(`body`) = 'text'), \"status\" BLOB CHECK\n  (\"key\" IS NOT NULL), y ANY, \"key\" TEXT NOT NULL, CONSTRAINT fk3 FOREIGN KEY (`body`, \"key\") REFERENCES Comments (`CHECK`, \"status\")\n) STRICT"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx2",
+          "def": "CREATE INDEX posts_idx2 ON \"posts\" (lower(\"名前\"), `名前`)",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "posts_idx1",
+          "def": "CREATE INDEX \"posts_idx1\" ON \"posts\" (lower(`名前`), \"名前\")",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX `posts_idx0` ON `posts` ([名前] COLLATE NOCASE) WHERE [名前] IS NOT NULL",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (名前)",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES Comments (CHECK) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "posts",
+          "referenced_table": "Comments",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE posts (\"名前\" REAL PRIMARY KEY REFERENCES Comments (\"CHECK\") ON DELETE SET DEFAULT)"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "BLOB",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx1",
+          "def": "CREATE INDEX \"a_idx1\" ON \"a\" ([post_id])",
+          "table": "a",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX \"a_idx0\" ON \"a\" (lower(post_id))",
+          "table": "a",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (post_id, y)",
+          "table": "a",
+          "columns": [
+            "post_id",
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "a",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (post_id, y)",
+          "table": "a",
+          "columns": [
+            "post_id",
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "a",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (y BETWEEN 0 AND 10)",
+          "table": "a",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"post_id\" \u003e 0)",
+          "table": "a",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (\"post_id\" PRIMARY KEY NOT NULL CONSTRAINT ck CHECK  (y BETWEEN 0 AND 10),\n  y BLOB NOT NULL,\n  UNIQUE (\"post_id\", y),\n  CHECK (\"post_id\"\n    \u003e 0)\n)"
+    },
+    {
+      "name": "v_Comments0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_Comments0` AS -- c\n  SELECT Title, `名前`, id, status, \"CHECK\", body FROM \"Comments\"",
+      "referenced_tables": [
+        "\"Comments\""
+      ]
+    },
+    {
+      "name": "v_t11",
+      "type": "view",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_t11 AS SELECT user_id, name FROM \"t1\"",
+      "referenced_tables": [
+        "\"t1\""
+      ]
+    },
+    {
+      "name": "v_Comments2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_Comments2 AS SELECT [CHECK], `body`, \"id\", \"名前\", Title FROM `Comments`",
+      "referenced_tables": [
+        "Comments"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t1",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES Comments (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "body",
+        "key"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "CHECK",
+        "status"
+      ],
+      "def": "FOREIGN KEY (body, key) REFERENCES Comments (CHECK, status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "posts",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "CHECK"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES Comments (CHECK) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

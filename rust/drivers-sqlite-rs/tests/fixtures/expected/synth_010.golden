@@ -1,0 +1,122 @@
+{
+  "name": "synth_010.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx1",
+          "def": "CREATE INDEX \"notes_idx1\" ON notes (`body` COLLATE NOCASE)",
+          "table": "notes",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "notes_idx0",
+          "def": "CREATE UNIQUE INDEX notes_idx0 ON notes (body) WHERE body IS NOT NULL",
+          "table": "notes",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "notes",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "notes",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (abs(body) \u003c 5)",
+          "table": "notes",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `notes` (\"body\" VARCHAR(10) PRIMARY KEY, check (abs(body) \u003c 5))"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "DATETIME",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX `Comments_idx0` ON \"Comments\" (lower(\"post_id\"))",
+          "table": "Comments",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (post_id, 名前)",
+          "table": "Comments",
+          "columns": [
+            "post_id",
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id, 名前)",
+          "table": "Comments",
+          "columns": [
+            "post_id",
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([名前] != '')",
+          "table": "Comments",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (\n  [post_id] REAL,\n  \"名前\" DATETIME NOT NULL CHECK ([名前] != ''),\n  PRIMARY KEY ([post_id], \"名前\"))"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

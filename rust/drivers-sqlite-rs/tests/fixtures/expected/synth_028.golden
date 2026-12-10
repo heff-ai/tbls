@@ -1,0 +1,554 @@
+{
+  "name": "synth_028.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx2",
+          "def": "CREATE INDEX notes_idx2 ON \"notes\" (\"z9\" COLLATE NOCASE)",
+          "table": "notes",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "notes_idx1",
+          "def": "CREATE INDEX notes_idx1 ON notes (`body`)",
+          "table": "notes",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX notes_idx0 ON \"notes\" (lower(body)) WHERE body IS NOT NULL",
+          "table": "notes",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (z9, body)",
+          "table": "notes",
+          "columns": [
+            "z9",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "UNIQUE (body)",
+          "table": "notes",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9, body)",
+          "table": "notes",
+          "columns": [
+            "z9",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (body)",
+          "table": "notes",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\n  \"y\" REAL,\n  body CHARACTER(20) NOT NULL UNIQUE,\n  [z9] REAL,\n  UNIQUE (z9, body)\n)"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "def": "UNIQUE (name, e)",
+          "table": "Ünï",
+          "columns": [
+            "name",
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (type)",
+          "table": "Ünï",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (name) REFERENCES notes (z9) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "Ünï",
+          "referenced_table": "notes",
+          "columns": [
+            "name"
+          ],
+          "referenced_columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (CHECK) REFERENCES notes (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Ünï",
+          "referenced_table": "notes",
+          "columns": [
+            "CHECK"
+          ],
+          "referenced_columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (name, e)",
+          "table": "Ünï",
+          "columns": [
+            "name",
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (type)",
+          "table": "Ünï",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" (\n  \"type\" double precision PRIMARY KEY NOT NULL,\n  created INT,\n  \"CHECK\" VARCHAR(10) REFERENCES \"notes\" (\"z9\"),\n  name BOOLEAN REFERENCES notes (z9) ON DELETE RESTRICT,\n  \"from\" NUMERIC,\n  e double precision Check (created LIKE '%(%'),\n  \"user_id\" NUMERIC,\n  UNIQUE (name, `e`)\n)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "DATETIME",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx2",
+          "def": "CREATE INDEX `tags_idx2` ON [tags] (\"x\", `data`)",
+          "table": "tags",
+          "columns": [
+            "x",
+            "data"
+          ]
+        },
+        {
+          "name": "tags_idx1",
+          "def": "CREATE INDEX \"tags_idx1\" ON tags (lower(\"data\"), \"data\")",
+          "table": "tags",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX tags_idx0 ON tags (\"data\")",
+          "table": "tags",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (data)",
+          "table": "tags",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES Ünï (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "Ünï",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (data)",
+          "table": "tags",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((data \u003e= 0 AND data \u003c 100))",
+          "table": "tags",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\n  \"data\" INTEGER PRIMARY KEY DESC,\n  body INT,\n  \"x\" DATETIME NOT NULL,\n  CONSTRAINT tck CHECK ((data \u003e= 0 AND data \u003c 100)),\n  FOREIGN KEY (\"data\") REFERENCES \"Ünï\"\n) WITHOUT ROWID"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx2",
+          "def": "CREATE INDEX t1_idx2 ON t1 (length COLLATE NOCASE)",
+          "table": "t1",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "t1_idx1",
+          "def": "CREATE INDEX t1_idx1 ON [t1] (\"código\" ASC, length)",
+          "table": "t1",
+          "columns": [
+            "código",
+            "length"
+          ]
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX `t1_idx0` ON [t1] (lower(\"名前\"), `名前`)",
+          "table": "t1",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "def": "UNIQUE (名前, código)",
+          "table": "t1",
+          "columns": [
+            "名前",
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (length)",
+          "table": "t1",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "t1",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (post_id, length) REFERENCES notes (z9, y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "notes",
+          "columns": [
+            "post_id",
+            "length"
+          ],
+          "referenced_columns": [
+            "z9",
+            "y"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES Ünï (CHECK) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "Ünï",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (post_id) REFERENCES tags (data) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "t1",
+          "referenced_table": "tags",
+          "columns": [
+            "post_id"
+          ],
+          "referenced_columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (名前, código)",
+          "table": "t1",
+          "columns": [
+            "名前",
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (length)",
+          "table": "t1",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "t1",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (post_id IN (1, 2, 3))",
+          "table": "t1",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"código\" IS NOT NULL)",
+          "table": "t1",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t1\" (post_id DECIMAL(10, 2) PRIMARY KEY CONSTRAINT ck CHECK (post_id IN (1, 2, 3)) REFERENCES tags ON DELETE SET DEFAULT,\n\t\"名前\" BLOB REFERENCES \"Ünï\" ([CHECK]),\n\t\"from\" VARCHAR(10),\n\t\"col-1\" NUMERIC GENERATED ALWAYS AS (post_id || ''),\n\t\"código\" VARCHAR(10),\n\tlength REAL UNIQUE,\n\tUNIQUE (\"名前\", \"código\"),\n\tcheck (\"código\" IS NOT NULL),\n\tCONSTRAINT fk3 FOREIGN KEY (post_id, length) REFERENCES notes (z9, y)\n) WITHOUT ROWID"
+    },
+    {
+      "name": "v_tags0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_tags0\" AS WITH w AS (SELECT data AS k FROM tags) SELECT k FROM w",
+      "referenced_tables": [
+        "tags"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "Ünï",
+      "columns": [
+        "name"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "z9"
+      ],
+      "def": "FOREIGN KEY (name) REFERENCES notes (z9) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "Ünï",
+      "columns": [
+        "CHECK"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "z9"
+      ],
+      "def": "FOREIGN KEY (CHECK) REFERENCES notes (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES Ünï (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "post_id",
+        "length"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "z9",
+        "y"
+      ],
+      "def": "FOREIGN KEY (post_id, length) REFERENCES notes (z9, y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "CHECK"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES Ünï (CHECK) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "post_id"
+      ],
+      "parent_table": "tags",
+      "parent_columns": [
+        "data"
+      ],
+      "def": "FOREIGN KEY (post_id) REFERENCES tags (data) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

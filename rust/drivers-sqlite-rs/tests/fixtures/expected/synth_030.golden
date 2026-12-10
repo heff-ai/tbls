@@ -1,0 +1,170 @@
+{
+  "name": "synth_030.db",
+  "tables": [
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "type",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "-1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "def": "UNIQUE (type)",
+          "table": "Ünï",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "Ünï",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (type)",
+          "table": "Ünï",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "Ünï",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" (`id` BOOLEAN PRIMARY KEY UNIQUE,\n\t\"a b\" DECIMAL(10, 2) DEFAULT (1 + 2) Check\n  (length(`type`) \u003e 2),\n\t\"type\" DATETIME NOT NULL DEFAULT -1 UNIQUE)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx2",
+          "def": "CREATE INDEX t2_idx2 ON t2 ([id] COLLATE NOCASE)",
+          "table": "t2",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "t2_idx1",
+          "def": "CREATE UNIQUE INDEX t2_idx1 ON t2 (\"id\" ASC)",
+          "table": "t2",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX \"t2_idx0\" ON t2 (id)",
+          "table": "t2",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "t2",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "t2",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [t2] (\n  id PRIMARY KEY\n)"
+    },
+    {
+      "name": "v_Ünï0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_Ünï0\" AS\tSELECT t.`id` AS c0, u.id AS c1 FROM [Ünï] AS t LEFT JOIN t2 AS u ON 1 = 1",
+      "referenced_tables": [
+        "[Ünï]",
+        "t2"
+      ]
+    },
+    {
+      "name": "v_t21",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_t21` AS /* c */ SELECT t.id AS c0, u.`id` AS c1 FROM t2 AS t\tLEFT JOIN [Ünï] AS u ON 1 = 1",
+      "referenced_tables": [
+        "t2",
+        "[Ünï]"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

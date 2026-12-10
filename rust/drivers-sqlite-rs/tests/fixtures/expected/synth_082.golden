@@ -1,0 +1,180 @@
+{
+  "name": "synth_082.db",
+  "tables": [
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX t1_idx0 ON t1 (lower(z9), z9)",
+          "table": "t1",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (type, é)",
+          "table": "t1",
+          "columns": [
+            "type",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "t1",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (type, é)",
+          "table": "t1",
+          "columns": [
+            "type",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "t1",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (\"z9\" IN (1, 2, 3))",
+          "table": "t1",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (typeof(data) = 'text')",
+          "table": "t1",
+          "columns": [
+            "data",
+            "type"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_t1",
+          "def": "CREATE TRIGGER trg_t1 AFTER INSERT ON t1 BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE t1 (z9 TEXT PRIMARY KEY CONSTRAINT ck CHECK /* c */ (\"z9\" IN (1, 2, 3)), [é] varchar (255), \"Order\" VARCHAR(10) COLLATE NOCASE, data CHARACTER(20), \"type\" varchar (255), \"from\" NOT NULL CHECK /* c */ (typeof(data) = 'text'), UNIQUE (\"type\", `é`))"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "ANY",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (updated) REFERENCES t1 (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "t1",
+          "columns": [
+            "updated"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (`user_id` TEXT,\n\t\"updated\" ANY REFERENCES t1 (\"type\")) STRICT"
+    },
+    {
+      "name": "v_t10",
+      "type": "view",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_t10 AS SELECT \"z9\" FROM t1 UNION ALL SELECT z9 FROM \"t1\"",
+      "referenced_tables": [
+        "t1",
+        "\"t1\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "a",
+      "columns": [
+        "updated"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (updated) REFERENCES t1 (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

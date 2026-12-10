@@ -1,0 +1,301 @@
+{
+  "name": "synth_063.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "varchar (255)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX \"notes_idx0\" ON notes (Title)",
+          "table": "notes",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "notes",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "notes",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\"Title\" varchar (255) PRIMARY KEY NOT NULL Check -- c\n  (\"Title\"\n    \u003e 0)\n)"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "'日本'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx2",
+          "def": "CREATE INDEX `orders_idx2` ON orders (`length` ASC, `ü`) WHERE length IS NOT NULL",
+          "table": "orders",
+          "columns": [
+            "length",
+            "ü"
+          ]
+        },
+        {
+          "name": "orders_idx1",
+          "def": "CREATE INDEX orders_idx1 ON \"orders\" (check_col ASC, \"ü\")",
+          "table": "orders",
+          "columns": [
+            "check_col",
+            "ü"
+          ]
+        },
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX orders_idx0 ON orders (\"código\") WHERE \"código\" IS NOT NULL",
+          "table": "orders",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "def": "UNIQUE (código)",
+          "table": "orders",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "UNIQUE (length)",
+          "table": "orders",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (código)",
+          "table": "orders",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (length)",
+          "table": "orders",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (length(`ü`) \u003e 7)",
+          "table": "orders",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (([código] \u003e= 0 AND [código] \u003c 100))",
+          "table": "orders",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE orders (check_col INTEGER,\n  \"ü\" BIGINT,\n  length double precision NOT NULL UNIQUE,\n  \"x\" DATETIME,\n  \"código\" DATETIME DEFAULT '日本' UNIQUE check (length(`ü`) \u003e 7),\n  CONSTRAINT tck CHECK (([código] \u003e= 0 AND [código] \u003c 100))\n)"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx1",
+          "def": "CREATE UNIQUE INDEX [hyphen_t_idx1] ON \"hyphen-t\" (lower(`type`))",
+          "table": "hyphen-t",
+          "columns": null
+        },
+        {
+          "name": "hyphen-t_idx0",
+          "def": "CREATE UNIQUE INDEX \"hyphen-t_idx0\" ON \"hyphen-t\" ([updated] ASC)",
+          "table": "hyphen-t",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_3",
+          "def": "UNIQUE (type)",
+          "table": "hyphen-t",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "def": "UNIQUE (id)",
+          "table": "hyphen-t",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (y)",
+          "table": "hyphen-t",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (type)",
+          "table": "hyphen-t",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id)",
+          "table": "hyphen-t",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y)",
+          "table": "hyphen-t",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"y\" \u003e 0)",
+          "table": "hyphen-t",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\n  \"y\" TEXT PRIMARY KEY DESC UNIQUE COLLATE NOCASE,\n\t\"updated\" DATETIME NOT NULL,\n\t\"id\" INT UNIQUE,\n\t\"type\" INTEGER DEFAULT TRUE UNIQUE Check  ((`type` \u003e= 0 AND `type` \u003c 100)),\n\tCHECK (\"y\"\n    \u003e 0))"
+    },
+    {
+      "name": "v_orders0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_orders0 AS\n  SELECT check_col FROM orders UNION ALL SELECT check_col FROM orders",
+      "referenced_tables": [
+        "orders"
+      ]
+    },
+    {
+      "name": "v_notes1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_notes1\" AS SELECT \"Title\" FROM \"notes\"",
+      "referenced_tables": [
+        "\"notes\""
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

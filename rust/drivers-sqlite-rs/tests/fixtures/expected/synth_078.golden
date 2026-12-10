@@ -1,0 +1,128 @@
+{
+  "name": "synth_078.db",
+  "tables": [
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "length",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "REAL",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "user_id",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (user_id, amount)",
+          "table": "t2",
+          "columns": [
+            "user_id",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (amount)",
+          "table": "t2",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id, amount)",
+          "table": "t2",
+          "columns": [
+            "user_id",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (amount)",
+          "table": "t2",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (`body` \u003e 0)",
+          "table": "t2",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [t2] (\n  amount INT PRIMARY KEY,\n  \"ü\" VARCHAR(10) DEFAULT 'it''s' CHECK  (`body`\n    \u003e 0),\n  body TEXT,\n  \"col-1\" TEXT DEFAULT NULL COLLATE NOCASE,\n  length DECIMAL(10, 2) GENERATED ALWAYS AS (`amount` || '') STORED,\n  \"name\" REAL DEFAULT NULL,\n  [user_id] NUMERIC DEFAULT '\u003c\u0026\u003e',\n  UNIQUE ([user_id], amount))"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "NULL"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   ((\"ü\" \u003e= 0 AND \"ü\" \u003c 100))",
+          "table": "posts",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"posts\" (\"ü\" BOOLEAN NOT NULL DEFAULT NULL CHECK -- c\n  ((\"ü\" \u003e= 0 AND \"ü\" \u003c 100)))"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

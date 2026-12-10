@@ -1,0 +1,320 @@
+{
+  "name": "synth_077.db",
+  "tables": [
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "def": "UNIQUE (type, length)",
+          "table": "orders",
+          "columns": [
+            "type",
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (length)",
+          "table": "orders",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (type, length)",
+          "table": "orders",
+          "columns": [
+            "type",
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (length)",
+          "table": "orders",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE orders (\n  \"length\" PRIMARY KEY COLLATE NOCASE,\n  \"type\" BIGINT,\n  UNIQUE (\"type\", `length`))"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx2",
+          "def": "CREATE INDEX snake_case_t_idx2 ON snake_case_t (`a b`) WHERE \"a b\" IS NOT NULL",
+          "table": "snake_case_t",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "snake_case_t_idx1",
+          "def": "CREATE INDEX `snake_case_t_idx1` ON `snake_case_t` (lower(\"x\"))",
+          "table": "snake_case_t",
+          "columns": null
+        },
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE INDEX [snake_case_t_idx0] ON \"snake_case_t\" (`a b`)",
+          "table": "snake_case_t",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "def": "UNIQUE (id)",
+          "table": "snake_case_t",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "PRIMARY KEY (a b)",
+          "table": "snake_case_t",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (x) REFERENCES orders (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "orders",
+          "columns": [
+            "x"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b) REFERENCES orders (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "orders",
+          "columns": [
+            "a b"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id)",
+          "table": "snake_case_t",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b)",
+          "table": "snake_case_t",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (id LIKE '%(%') REFERENCES `orders`, x BOOLEAN, id varchar (255) UNIQUE, FOREIGN KEY (\"x\") REFERENCES \"orders\")",
+          "table": "snake_case_t",
+          "columns": [
+            "x",
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\"a b\" INTEGER PRIMARY KEY DESC check  (id LIKE '%(%') REFERENCES `orders`, x BOOLEAN, id varchar (255) UNIQUE, FOREIGN KEY (\"x\") REFERENCES \"orders\")"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "from",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false,
+          "default": "1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx0",
+          "def": "CREATE UNIQUE INDEX posts_idx0 ON posts (\"from\")",
+          "table": "posts",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (from)",
+          "table": "posts",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (from)",
+          "table": "posts",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"col-1\" LIKE '%(%'))",
+          "table": "posts",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE posts (\"from\" varchar (255) PRIMARY KEY,\n  \"col-1\" DECIMAL(10, 2) NOT NULL DEFAULT 1,\n  CONSTRAINT tck CHECK (\"col-1\" LIKE '%(%'))"
+    },
+    {
+      "name": "v_posts0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "from",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_posts0] AS -- c\n  SELECT \"from\", \"col-1\" FROM \"posts\"",
+      "referenced_tables": [
+        "\"posts\""
+      ]
+    },
+    {
+      "name": "v_orders1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_orders1] AS\tSELECT t.`length` AS c0, u.\"a b\" AS c1 FROM `orders` AS t -- c\n  LEFT JOIN [snake_case_t] AS u ON 1 = 1",
+      "referenced_tables": [
+        "orders",
+        "[snake_case_t]"
+      ]
+    },
+    {
+      "name": "v_orders2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "length",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_orders2 AS\tSELECT length FROM orders",
+      "referenced_tables": [
+        "orders"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "x"
+      ],
+      "parent_table": "orders",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (x) REFERENCES orders (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "a b"
+      ],
+      "parent_table": "orders",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (a b) REFERENCES orders (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

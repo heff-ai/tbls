@@ -1,0 +1,128 @@
+{
+  "name": "synth_123.db",
+  "tables": [
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX `users_idx0` ON `users` (e) WHERE e IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [users] (e BLOB DEFAULT CURRENT_TIMESTAMP\n)"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (idx, updated)",
+          "table": "Ünï",
+          "columns": [
+            "idx",
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (idx, updated)",
+          "table": "Ünï",
+          "columns": [
+            "idx",
+            "updated"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" (\n  status DECIMAL(10, 2),\n\t[idx] CHARACTER(20) NOT NULL,\n\tupdated NUMERIC,\n\tamount CHARACTER(20) COLLATE NOCASE,\n\tPRIMARY KEY (\"idx\", \"updated\")\n)"
+    },
+    {
+      "name": "v_Ünï0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "status",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_Ünï0\" AS SELECT status, \"idx\", updated FROM \"Ünï\"",
+      "referenced_tables": [
+        "\"Ünï\""
+      ]
+    },
+    {
+      "name": "v_Ünï1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_Ünï1\" AS\tSELECT t.status AS c0, u.e AS c1 FROM [Ünï] AS t  LEFT JOIN users AS u ON 1 = 1",
+      "referenced_tables": [
+        "[Ünï]",
+        "users"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,235 @@
+{
+  "name": "synth_007.db",
+  "tables": [
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "1.5"
+        },
+        {
+          "name": "y",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false,
+          "default": "NULL"
+        },
+        {
+          "name": "post_id",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "'日本'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX \"tags_idx0\" ON tags (\"a b\" COLLATE NOCASE)",
+          "table": "tags",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "def": "UNIQUE (post_id)",
+          "table": "tags",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (a b)",
+          "table": "tags",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (post_id)",
+          "table": "tags",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b)",
+          "table": "tags",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (abs(\"a b\") \u003c 5)",
+          "table": "tags",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\n  \"a b\" BOOLEAN PRIMARY KEY CONSTRAINT ck CHECK (abs(\"a b\") \u003c 5), \"from\" BIGINT NOT NULL, \"é\" DATETIME NOT NULL DEFAULT 1.5, y DECIMAL(10, 2) NOT NULL DEFAULT NULL, \"post_id\" DATETIME DEFAULT '日本' UNIQUE)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "VARCHAR(10)",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "user_id",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "ü",
+          "type": "NUMERIC",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (type)",
+          "table": "t2",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (type)",
+          "table": "t2",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ((\"type\" \u003e= 0 AND \"type\" \u003c 100))",
+          "table": "t2",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"type\" != '')",
+          "table": "t2",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t2\" ([type] double precision PRIMARY KEY,\n\tbody VARCHAR(10) NOT NULL DEFAULT 1 check ((\"type\" \u003e= 0 AND \"type\" \u003c 100)),\n\tuser_id DECIMAL(10, 2) NOT NULL COLLATE NOCASE,\n\t\"ü\" NUMERIC NOT NULL CHECK\t(\"type\" != '')\n)"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "DATETIME",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (key)",
+          "table": "docs",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "docs",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `docs` (\n  \"key\" DATETIME PRIMARY KEY NOT NULL UNIQUE\n)"
+    },
+    {
+      "name": "v_tags0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "from",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_tags0 AS SELECT \"from\", \"é\" FROM \"tags\"",
+      "referenced_tables": [
+        "\"tags\""
+      ]
+    },
+    {
+      "name": "v_tags1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_tags1 AS -- c\n  SELECT \"a b\" FROM \"tags\" UNION ALL SELECT \"a b\" FROM tags",
+      "referenced_tables": [
+        "\"tags\"",
+        "tags"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

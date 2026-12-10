@@ -1,0 +1,517 @@
+{
+  "name": "synth_016.db",
+  "tables": [
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX users_idx1 ON \"users\" ([CHECK])",
+          "table": "users",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX [users_idx0] ON users (\"CHECK\" COLLATE NOCASE)",
+          "table": "users",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "UNIQUE (Title, CHECK)",
+          "table": "users",
+          "columns": [
+            "Title",
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title, CHECK)",
+          "table": "users",
+          "columns": [
+            "Title",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (abs(Title) \u003c 5)",
+          "table": "users",
+          "columns": [
+            "CHECK",
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (\n  \"CHECK\" TEXT, \"Title\" NUMERIC, UNIQUE (\"Title\", [CHECK]), CHECK (abs(Title) \u003c 5))"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "é",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "status",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx2",
+          "def": "CREATE INDEX b_idx2 ON b (lower(e))",
+          "table": "b",
+          "columns": null
+        },
+        {
+          "name": "b_idx1",
+          "def": "CREATE UNIQUE INDEX \"b_idx1\" ON \"b\" (\"created\" DESC) WHERE [created] IS NOT NULL",
+          "table": "b",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "b_idx0",
+          "def": "CREATE UNIQUE INDEX \"b_idx0\" ON `b` (created, `e`)",
+          "table": "b",
+          "columns": [
+            "created",
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "def": "UNIQUE (created, status)",
+          "table": "b",
+          "columns": [
+            "created",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (created)",
+          "table": "b",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (e) REFERENCES users (Title) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "b",
+          "referenced_table": "users",
+          "columns": [
+            "e"
+          ],
+          "referenced_columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (created, status)",
+          "table": "b",
+          "columns": [
+            "created",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (created)",
+          "table": "b",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof(\"e\") = 'text')",
+          "table": "b",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([e] BETWEEN 0 AND 10)",
+          "table": "b",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"código\" IS NOT NULL)",
+          "table": "b",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"b\" (created PRIMARY KEY DESC CONSTRAINT ck CHECK\t(typeof(\"e\") = 'text'),\n  \"código\" varchar (255) GENERATED ALWAYS AS (\"created\" || '') VIRTUAL,\n  \"e\" VARCHAR(10) DEFAULT '日本' REFERENCES users (Title),\n  `é` DATETIME DEFAULT 0 CHECK ([e] BETWEEN 0 AND 10),\n  status INTEGER,\n  UNIQUE (created, status),\n  CHECK (\"código\" IS NOT NULL))"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "type",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "UNIQUE (amount)",
+          "table": "hyphen-t",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount)",
+          "table": "hyphen-t",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\n  \"amount\" DEFAULT NULL UNIQUE,\n  [type] BIGINT NOT NULL Check\n  (amount \u003e 0),\n  \"a b\" BOOLEAN,\n  post_id REAL)"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "double precision",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "a b",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "id",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "'日本'"
+        },
+        {
+          "name": "idx",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx1",
+          "def": "CREATE INDEX \"docs_idx1\" ON \"docs\" (x ASC, name)",
+          "table": "docs",
+          "columns": [
+            "x",
+            "name"
+          ]
+        },
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX docs_idx0 ON [docs] (lower(`idx`))",
+          "table": "docs",
+          "columns": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (idx) REFERENCES users (Title) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "docs",
+          "referenced_table": "users",
+          "columns": [
+            "idx"
+          ],
+          "referenced_columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (x CHARACTER(20),\n\t\"name\" double precision DEFAULT (1 + 2),\n\t\"a b\" varchar (255) DEFAULT '日本',\n\tid DATETIME NOT NULL DEFAULT '日本',\n\t\"idx\" CHARACTER(20) REFERENCES users (Title)\n)"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "body",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "CHARACTER(20)",
+          "nullable": false,
+          "default": "1.5"
+        },
+        {
+          "name": "y",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE INDEX snake_case_t_idx0 ON snake_case_t (y)",
+          "table": "snake_case_t",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "def": "UNIQUE (body)",
+          "table": "snake_case_t",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "snake_case_t",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (x) REFERENCES users (CHECK) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "users",
+          "columns": [
+            "x"
+          ],
+          "referenced_columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (body)",
+          "table": "snake_case_t",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "snake_case_t",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\"CHECK\" varchar (255) PRIMARY KEY, user_id CHARACTER(20) DEFAULT (datetime('now')), \"body\" REAL UNIQUE, \"updated\" CHARACTER(20) NOT NULL DEFAULT 1.5 COLLATE NOCASE, `y` VARCHAR(10) GENERATED ALWAYS AS (\"CHECK\" || '') STORED, \"x\" REAL REFERENCES \"users\" (\"CHECK\") ON DELETE NO ACTION, e varchar (255)\n)"
+    },
+    {
+      "name": "v_docs0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "x",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_docs0 AS SELECT \"x\", \"id\", \"name\", \"idx\", \"a b\" FROM \"docs\"",
+      "referenced_tables": [
+        "\"docs\""
+      ]
+    },
+    {
+      "name": "v_hyphen_t1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_hyphen_t1 AS -- c\n  SELECT \"amount\" FROM \"hyphen-t\" UNION ALL SELECT amount FROM [hyphen-t]",
+      "referenced_tables": [
+        "\"hyphen-t\"",
+        "[hyphen"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "b",
+      "columns": [
+        "e"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "Title"
+      ],
+      "def": "FOREIGN KEY (e) REFERENCES users (Title) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "docs",
+      "columns": [
+        "idx"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "Title"
+      ],
+      "def": "FOREIGN KEY (idx) REFERENCES users (Title) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "x"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "CHECK"
+      ],
+      "def": "FOREIGN KEY (x) REFERENCES users (CHECK) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

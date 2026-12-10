@@ -1,0 +1,249 @@
+{
+  "name": "synth_020.db",
+  "tables": [
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "NUMERIC",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE UNIQUE INDEX [CamelCase_idx0] ON [CamelCase] (\"col-1\" COLLATE NOCASE)",
+          "table": "CamelCase",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "CamelCase",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "CamelCase",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"col-1\" BETWEEN 0 AND 10)",
+          "table": "CamelCase",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (\"col-1\" NUMERIC PRIMARY KEY DESC NOT NULL,\n\tCHECK (\"col-1\" BETWEEN 0 AND 10)\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "data",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX t1_idx0 ON t1 ([from] COLLATE NOCASE)",
+          "table": "t1",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (data)",
+          "table": "t1",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "t1",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type) REFERENCES CamelCase (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "type"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data)",
+          "table": "t1",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "t1",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof(\"from\") = 'text')",
+          "table": "t1",
+          "columns": [
+            "type",
+            "from"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t1\" (\n  `Title` PRIMARY KEY DESC, [type] double precision REFERENCES CamelCase ON DELETE NO ACTION, \"post_id\" varchar (255) CONSTRAINT ck CHECK (typeof(\"from\") = 'text'), \"from\" INTEGER DEFAULT '\u003c\u0026\u003e', `data` INTEGER UNIQUE)"
+    },
+    {
+      "name": "v_t10",
+      "type": "view",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_t10 AS  SELECT post_id, \"type\", `data` FROM t1",
+      "referenced_tables": [
+        "t1"
+      ]
+    },
+    {
+      "name": "v_t11",
+      "type": "view",
+      "columns": [
+        {
+          "name": "data",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_t11 AS SELECT [data], [type], \"Title\", [from], `post_id` FROM \"t1\"",
+      "referenced_tables": [
+        "\"t1\""
+      ]
+    },
+    {
+      "name": "v_CamelCase2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_CamelCase2] AS SELECT \"col-1\" FROM `CamelCase` UNION ALL SELECT \"col-1\" FROM CamelCase",
+      "referenced_tables": [
+        "CamelCase"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t1",
+      "columns": [
+        "type"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (type) REFERENCES CamelCase (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

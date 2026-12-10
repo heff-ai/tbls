@@ -1,0 +1,103 @@
+{
+  "name": "synth_017.db",
+  "tables": [
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX [Comments_idx1] ON Comments (\"名前\")",
+          "table": "Comments",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX Comments_idx0 ON Comments (user_id)",
+          "table": "Comments",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (名前)",
+          "table": "Comments",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "Comments",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (\"名前\" PRIMARY KEY NOT NULL,\n\tuser_id INT GENERATED ALWAYS AS (\"名前\" || '') VIRTUAL\n) WITHOUT ROWID"
+    },
+    {
+      "name": "v_Comments0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_Comments0` AS -- c\n  SELECT user_id, \"名前\" FROM \"Comments\"",
+      "referenced_tables": [
+        "\"Comments\""
+      ]
+    },
+    {
+      "name": "v_Comments1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_Comments1 AS\tSELECT [名前], \"user_id\" FROM \"Comments\"",
+      "referenced_tables": [
+        "\"Comments\""
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

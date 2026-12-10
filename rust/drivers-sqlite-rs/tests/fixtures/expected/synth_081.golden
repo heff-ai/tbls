@@ -1,0 +1,441 @@
+{
+  "name": "synth_081.db",
+  "tables": [
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "value",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "length",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "Order",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx1",
+          "def": "CREATE INDEX t1_idx1 ON t1 (Title DESC) WHERE \"Title\" IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX [t1_idx0] ON \"t1\" (\"CHECK\" DESC, [key])",
+          "table": "t1",
+          "columns": [
+            "CHECK",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (key)",
+          "table": "t1",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "t1",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key)",
+          "table": "t1",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "t1",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((`length` + 1) * 2) \u003e 0)",
+          "table": "t1",
+          "columns": [
+            "CHECK",
+            "length"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t1\" (\"CHECK\" TEXT PRIMARY KEY,\n\t`key` varchar (255) UNIQUE,\n\t\"Title\" BIGINT DEFAULT '日本' CHECK  (((`length` + 1) * 2) \u003e 0),\n\tvalue DECIMAL(10, 2) DEFAULT X'00',\n\tlength VARCHAR(10) NOT NULL COLLATE NOCASE,\n\t[Order] TEXT\n)"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "INT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx2",
+          "def": "CREATE INDEX docs_idx2 ON \"docs\" (lower(\"código\"))",
+          "table": "docs",
+          "columns": null
+        },
+        {
+          "name": "docs_idx1",
+          "def": "CREATE INDEX \"docs_idx1\" ON `docs` (\"código\" COLLATE NOCASE) WHERE \"código\" IS NOT NULL",
+          "table": "docs",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX \"docs_idx0\" ON docs (lower(\"código\"), [código]) WHERE [código] IS NOT NULL",
+          "table": "docs",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (código)",
+          "table": "docs",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código)",
+          "table": "docs",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"código\" != '')",
+          "table": "docs",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof(\"código\") = 'text')",
+          "table": "docs",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (\n  \"código\" INT PRIMARY KEY check (\"código\" != ''),\n\tCONSTRAINT tck CHECK (typeof(\"código\") = 'text')\n) WITHOUT ROWID"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "idx",
+          "type": "INT",
+          "nullable": true,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Comments_2",
+          "def": "UNIQUE (idx)",
+          "table": "Comments",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (y)",
+          "table": "Comments",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx)",
+          "table": "Comments",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y)",
+          "table": "Comments",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (y IS NOT NULL)",
+          "table": "Comments",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Comments\" (y BOOLEAN PRIMARY KEY CHECK /* c */ (y IS NOT NULL),\n\t[idx] INT DEFAULT TRUE UNIQUE\n) WITHOUT ROWID"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "BLOB",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE INDEX snake_case_t_idx0 ON [snake_case_t] (\"col-1\")",
+          "table": "snake_case_t",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "def": "UNIQUE (Title, col-1)",
+          "table": "snake_case_t",
+          "columns": [
+            "Title",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "snake_case_t",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title, col-1)",
+          "table": "snake_case_t",
+          "columns": [
+            "Title",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "snake_case_t",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\n  Title TEXT PRIMARY KEY,\n  \"col-1\" BLOB NOT NULL,\n  UNIQUE (Title, \"col-1\")\n)"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "col-1",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "1.5"
+        },
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (amount)",
+          "table": "テーブル",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES Comments (y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "Comments",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9) REFERENCES snake_case_t (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "z9"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (amount)",
+          "table": "テーブル",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (amount \u003e 0)",
+          "table": "テーブル",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (\n  amount BOOLEAN PRIMARY KEY UNIQUE,\n  \"idx\" BIGINT,\n  \"Order\" VARCHAR(10) DEFAULT (1 + 2),\n  \"col-1\" TEXT,\n  \"CHECK\" NOT NULL check\t(amount\n    \u003e 0),\n  z9 VARCHAR(10) DEFAULT 1.5 REFERENCES snake_case_t (\"col-1\"),\n  id BIGINT DEFAULT '\u003c\u0026\u003e' REFERENCES `Comments`)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "テーブル",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "y"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES Comments (y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "z9"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (z9) REFERENCES snake_case_t (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

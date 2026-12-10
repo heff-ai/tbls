@@ -1,0 +1,443 @@
+{
+  "name": "synth_139.db",
+  "tables": [
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "status",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "def": "PRIMARY KEY (status, check_col)",
+          "table": "CamelCase",
+          "columns": [
+            "status",
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "UNIQUE (y)",
+          "table": "CamelCase",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (status, check_col)",
+          "table": "CamelCase",
+          "columns": [
+            "status",
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (y)",
+          "table": "CamelCase",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   ([status] LIKE '%(%'), body varchar (255) GENERATED ALWAYS AS (`check_col` || '') VIRTUAL, y NUMERIC UNIQUE, PRIMARY KEY (\"status\", \"check_col\") )",
+          "table": "CamelCase",
+          "columns": [
+            "check_col",
+            "status",
+            "body",
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"CamelCase\" (check_col DEFAULT 'x',\n\tstatus DECIMAL(10, 2) CONSTRAINT ck CHECK -- c\n  ([status] LIKE '%(%'),\n\tbody varchar (255) GENERATED ALWAYS AS (`check_col` || '') VIRTUAL,\n\ty NUMERIC UNIQUE,\n\tPRIMARY KEY (\"status\", \"check_col\")\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "'x'"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b, CHECK) REFERENCES CamelCase (body, check_col) ON UPDATE SET DEFAULT ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "a b",
+            "CHECK"
+          ],
+          "referenced_columns": [
+            "body",
+            "check_col"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (CHECK) REFERENCES CamelCase (status) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "t1",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "CHECK"
+          ],
+          "referenced_columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (abs(\"a b\") \u003c 5)",
+          "table": "t1",
+          "columns": [
+            "CHECK",
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `t1` (\n  \"CHECK\" BLOB NOT NULL REFERENCES `CamelCase` (\"status\") ON DELETE CASCADE,\n  \"a b\" BOOLEAN DEFAULT 'x',\n  CONSTRAINT tck CHECK (abs(\"a b\") \u003c 5),\n  CONSTRAINT fk1 FOREIGN KEY (\"a b\", \"CHECK\") REFERENCES CamelCase (body, check_col) ON UPDATE SET DEFAULT)"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "col-1",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx1",
+          "def": "CREATE INDEX `items_idx1` ON items (`Title` DESC, `col-1`) WHERE [Title] IS NOT NULL",
+          "table": "items",
+          "columns": [
+            "Title",
+            "col-1"
+          ]
+        },
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX items_idx0 ON `items` (\"ü\")",
+          "table": "items",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (ü)",
+          "table": "items",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (ü)",
+          "table": "items",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (check_col != '')",
+          "table": "items",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"check_col\" IS NOT NULL)",
+          "table": "items",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check   (\"Title\" \u003e 0)",
+          "table": "items",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\"ü\" BOOLEAN PRIMARY KEY NOT NULL,\n  check_col INTEGER DEFAULT 0 CHECK  (check_col != ''),\n  \"col-1\" CHECK  (\"check_col\" IS NOT NULL),\n  \"Title\" CHARACTER(20) check -- c\n  (\"Title\"\n    \u003e 0)) WITHOUT ROWID"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "INT",
+          "nullable": true,
+          "default": "0"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx2",
+          "def": "CREATE INDEX users_idx2 ON users (lower(body), [body])",
+          "table": "users",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX users_idx1 ON users (lower(\"type\"), \"type\") WHERE \"type\" IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX \"users_idx0\" ON `users` (body COLLATE NOCASE)",
+          "table": "users",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (type)",
+          "table": "users",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type, body) REFERENCES t1 (CHECK, a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "users",
+          "referenced_table": "t1",
+          "columns": [
+            "type",
+            "body"
+          ],
+          "referenced_columns": [
+            "CHECK",
+            "a b"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body) REFERENCES items (ü) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "users",
+          "referenced_table": "items",
+          "columns": [
+            "body"
+          ],
+          "referenced_columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (type)",
+          "table": "users",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (\n  \"type\" INT PRIMARY KEY,\n\tbody INT DEFAULT 0 REFERENCES items (\"ü\"),\n\tCONSTRAINT fk3 FOREIGN KEY (\"type\", body) REFERENCES `t1` (\"CHECK\", `a b`)\n)"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX orders_idx0 ON orders (y DESC) WHERE \"y\" IS NOT NULL",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (y)",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y)",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [orders] (`y` NUMERIC PRIMARY KEY)"
+    },
+    {
+      "name": "v_t10",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_t10\" AS\tSELECT t.[CHECK] AS c0, u.\"type\" AS c1 FROM t1 AS t  LEFT JOIN users AS u ON 1 = 1",
+      "referenced_tables": [
+        "t1",
+        "users"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t1",
+      "columns": [
+        "a b",
+        "CHECK"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "body",
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (a b, CHECK) REFERENCES CamelCase (body, check_col) ON UPDATE SET DEFAULT ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "CHECK"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "status"
+      ],
+      "def": "FOREIGN KEY (CHECK) REFERENCES CamelCase (status) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    },
+    {
+      "table": "users",
+      "columns": [
+        "type",
+        "body"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "CHECK",
+        "a b"
+      ],
+      "def": "FOREIGN KEY (type, body) REFERENCES t1 (CHECK, a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "users",
+      "columns": [
+        "body"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "ü"
+      ],
+      "def": "FOREIGN KEY (body) REFERENCES items (ü) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

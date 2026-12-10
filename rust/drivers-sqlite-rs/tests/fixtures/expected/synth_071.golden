@@ -1,0 +1,544 @@
+{
+  "name": "synth_071.db",
+  "tables": [
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (created)",
+          "table": "hyphen-t",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (created)",
+          "table": "hyphen-t",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\n  [created] TEXT PRIMARY KEY COLLATE NOCASE,\n\t\"key\" REAL,\n\tlength GENERATED ALWAYS AS (created || '') STORED\n)"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX orders_idx0 ON orders (updated, created)",
+          "table": "orders",
+          "columns": [
+            "updated",
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "UNIQUE (updated)",
+          "table": "orders",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "updated",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (updated)",
+          "table": "orders",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (updated)",
+          "table": "orders",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (created LIKE '%(%') )",
+          "table": "orders",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE orders (`updated` INTEGER PRIMARY KEY UNIQUE,\n\t\"created\" BLOB GENERATED ALWAYS AS (\"updated\" || '') STORED,\n\tCONSTRAINT tck CHECK (created LIKE '%(%')\n)"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "CHECK",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "'it''s'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "PRIMARY KEY (CHECK, x)",
+          "table": "snake_case_t",
+          "columns": [
+            "CHECK",
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b, x) REFERENCES hyphen-t (key, length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "a b",
+            "x"
+          ],
+          "referenced_columns": [
+            "key",
+            "length"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (CHECK) REFERENCES hyphen-t (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "CHECK"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (CHECK, x)",
+          "table": "snake_case_t",
+          "columns": [
+            "CHECK",
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([key] LIKE '%(%'), \"key\" DECIMAL(10, 2) DEFAULT 'it''s', PRIMARY KEY (\"CHECK\", `x`), CONSTRAINT fk2 FOREIGN KEY (\"a b\", x) REFERENCES \"hyphen-t\" (\"key\", length))",
+          "table": "snake_case_t",
+          "columns": [
+            "x",
+            "a b",
+            "CHECK",
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `snake_case_t` (\n  updated INTEGER NOT NULL Check\n  (\"a b\" LIKE '%(%'),\n  x BIGINT,\n  \"a b\" NUMERIC,\n  \"ü\" DECIMAL(10, 2) NOT NULL,\n  \"CHECK\" BIGINT NOT NULL Check\t(\"key\" BETWEEN 0 AND 10) REFERENCES [hyphen-t] ([length]),\n  \"type\" CHARACTER(20) NOT NULL CONSTRAINT ck CHECK\t([key] LIKE '%(%'),\n  \"key\" DECIMAL(10, 2) DEFAULT 'it''s',\n  PRIMARY KEY (\"CHECK\", `x`),\n  CONSTRAINT fk2 FOREIGN KEY (\"a b\", x) REFERENCES \"hyphen-t\" (\"key\", length))"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "from",
+          "type": "INT",
+          "nullable": false,
+          "default": "'it''s'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "def": "UNIQUE (é)",
+          "table": "docs",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (Order)",
+          "table": "docs",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (é, from) REFERENCES snake_case_t (key, x) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE",
+          "table": "docs",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "é",
+            "from"
+          ],
+          "referenced_columns": [
+            "key",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é)",
+          "table": "docs",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Order)",
+          "table": "docs",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"docs\" (\n  \"Order\" INT PRIMARY KEY, \"é\" TEXT DEFAULT CURRENT_TIMESTAMP UNIQUE, \"from\" INT NOT NULL DEFAULT 'it''s', CONSTRAINT fk3 FOREIGN KEY (\"é\", \"from\") REFERENCES snake_case_t (\"key\", x) ON UPDATE RESTRICT\n) STRICT"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "BIGINT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX t2_idx1 ON t2 (\"ü\")",
+          "table": "t2",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX t2_idx0 ON \"t2\" (lower(\"ü\"), \"ü\") WHERE \"ü\" IS NOT NULL",
+          "table": "t2",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "UNIQUE (ü)",
+          "table": "t2",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "ü",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (ü)",
+          "table": "t2",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü)",
+          "table": "t2",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"value\" IN (1, 2, 3))",
+          "table": "t2",
+          "columns": [
+            "value"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (\"ü\" INTEGER PRIMARY KEY UNIQUE CHECK  (\"value\" IN (1, 2, 3)), \"value\" BIGINT NOT NULL Check\n  ((\"value\" \u003e= 0 AND \"value\" \u003c 100)))"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "CHECK",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "check_col",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX `posts_idx0` ON \"posts\" ([created])",
+          "table": "posts",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "def": "UNIQUE (CHECK)",
+          "table": "posts",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (amount)",
+          "table": "posts",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (amount) REFERENCES hyphen-t (created) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "amount"
+          ],
+          "referenced_columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (CHECK)",
+          "table": "posts",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (amount)",
+          "table": "posts",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (e \u003e 0)",
+          "table": "posts",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (check_col \u003e 0)",
+          "table": "posts",
+          "columns": [
+            "CHECK",
+            "e",
+            "check_col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE posts (\n  amount BOOLEAN PRIMARY KEY NOT NULL,\n  \"CHECK\" BLOB UNIQUE check  (e\n    \u003e 0),\n  e TEXT DEFAULT CURRENT_TIMESTAMP CHECK (check_col \u003e 0),\n  check_col INTEGER,\n  \"created\" INT,\n  [length] VARCHAR(10),\n  \"ü\" varchar (255) GENERATED ALWAYS AS (`amount` || ''),\n  FOREIGN KEY (amount) REFERENCES `hyphen-t`\n)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "a b",
+        "x"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "key",
+        "length"
+      ],
+      "def": "FOREIGN KEY (a b, x) REFERENCES hyphen-t (key, length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "CHECK"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (CHECK) REFERENCES hyphen-t (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "docs",
+      "columns": [
+        "é",
+        "from"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "key",
+        "x"
+      ],
+      "def": "FOREIGN KEY (é, from) REFERENCES snake_case_t (key, x) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "posts",
+      "columns": [
+        "amount"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "created"
+      ],
+      "def": "FOREIGN KEY (amount) REFERENCES hyphen-t (created) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

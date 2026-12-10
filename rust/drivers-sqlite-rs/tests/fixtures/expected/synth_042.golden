@@ -1,0 +1,802 @@
+{
+  "name": "synth_042.db",
+  "tables": [
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "BLOB",
+          "nullable": false,
+          "default": "'it''s'"
+        },
+        {
+          "name": "e",
+          "type": "ANY",
+          "nullable": false,
+          "default": "1 + 2"
+        },
+        {
+          "name": "check_col",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx2",
+          "def": "CREATE INDEX items_idx2 ON items ([é] COLLATE NOCASE)",
+          "table": "items",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "items_idx1",
+          "def": "CREATE INDEX items_idx1 ON \"items\" (check_col) WHERE [check_col] IS NOT NULL",
+          "table": "items",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX [items_idx0] ON \"items\" (\"check_col\") WHERE check_col IS NOT NULL",
+          "table": "items",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "PRIMARY KEY (e, Title)",
+          "table": "items",
+          "columns": [
+            "e",
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "UNIQUE (check_col)",
+          "table": "items",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (e, Title)",
+          "table": "items",
+          "columns": [
+            "e",
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (check_col)",
+          "table": "items",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"é\" IS NOT NULL)",
+          "table": "items",
+          "columns": [
+            "e",
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(created) \u003e 5)",
+          "table": "items",
+          "columns": [
+            "e",
+            "created"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\n  Title BLOB DEFAULT 'it''s' check (\"é\" IS NOT NULL),\n\t\"e\" ANY DEFAULT (1 + 2) COLLATE NOCASE,\n\tcheck_col TEXT UNIQUE,\n\t\"é\" BLOB,\n\tcreated BLOB,\n\tPRIMARY KEY (e, `Title`),\n\tCHECK (length(created) \u003e 5)) STRICT"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"type\" \u003e 0)",
+          "table": "posts",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ((\"type\" \u003e= 0 AND \"type\" \u003c 100))",
+          "table": "posts",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_posts",
+          "def": "CREATE TRIGGER \"trg_posts\" AFTER INSERT ON `posts` BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE posts (\"type\" REAL CONSTRAINT ck CHECK\n  (\"type\"\n    \u003e 0) COLLATE NOCASE,\n  check ((\"type\" \u003e= 0 AND \"type\" \u003c 100)))"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "'it''s'"
+        },
+        {
+          "name": "e",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "ANY",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "from",
+          "type": "REAL",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "col-1",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "user_id",
+          "type": "REAL",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx1",
+          "def": "CREATE INDEX [b_idx1] ON \"b\" (user_id) WHERE user_id IS NOT NULL",
+          "table": "b",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON b (\"key\" ASC, user_id)",
+          "table": "b",
+          "columns": [
+            "key",
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_3",
+          "def": "PRIMARY KEY (a b, key)",
+          "table": "b",
+          "columns": [
+            "a b",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "def": "UNIQUE (a b)",
+          "table": "b",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "UNIQUE (key)",
+          "table": "b",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES items (é) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "b",
+          "referenced_table": "items",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (from) REFERENCES items (Title) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE",
+          "table": "b",
+          "referenced_table": "items",
+          "columns": [
+            "from"
+          ],
+          "referenced_columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_3",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b, key)",
+          "table": "b",
+          "columns": [
+            "a b",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b)",
+          "table": "b",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key)",
+          "table": "b",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (abs([from]) \u003c 5)",
+          "table": "b",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"b\" (\"key\" INTEGER NOT NULL DEFAULT 'it''s' UNIQUE COLLATE NOCASE,\n  \"e\" BLOB NOT NULL,\n  \"a b\" ANY UNIQUE,\n  value BLOB NOT NULL,\n  `from` REAL DEFAULT (1 + 2) REFERENCES items ([Title]) ON DELETE SET NULL,\n  \"col-1\" INTEGER DEFAULT '',\n  user_id REAL DEFAULT CURRENT_TIMESTAMP REFERENCES items (\"é\") ON DELETE CASCADE,\n  PRIMARY KEY (\"a b\", \"key\"),\n  CONSTRAINT tck CHECK (abs([from]) \u003c 5)\n) STRICT"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "código",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "REAL",
+          "nullable": false,
+          "default": "1 + 2"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx1",
+          "def": "CREATE INDEX a_idx1 ON \"a\" (body DESC) WHERE body IS NOT NULL",
+          "table": "a",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX a_idx0 ON a (\"value\" DESC, \"a b\")",
+          "table": "a",
+          "columns": [
+            "value",
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "a",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (value) REFERENCES b (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "b",
+          "columns": [
+            "value"
+          ],
+          "referenced_columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código) REFERENCES items (created) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "a",
+          "referenced_table": "items",
+          "columns": [
+            "código"
+          ],
+          "referenced_columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "a",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (`value` IS NOT NULL)",
+          "table": "a",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((`value` \u003e= 0 AND `value` \u003c 100))",
+          "table": "a",
+          "columns": [
+            "value"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [a] (\n  \"body\" INT PRIMARY KEY CONSTRAINT ck CHECK\t(`value` IS NOT NULL),\n  \"código\" INTEGER REFERENCES items (created) ON DELETE SET DEFAULT,\n  [a b] INTEGER COLLATE NOCASE,\n  \"value\" REAL NOT NULL DEFAULT (1 + 2) REFERENCES b (\"a b\"),\n  CONSTRAINT tck CHECK ((`value` \u003e= 0 AND `value` \u003c 100))\n) STRICT"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "'it''s'"
+        },
+        {
+          "name": "CHECK",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "y",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx2",
+          "def": "CREATE INDEX \"Ünï_idx2\" ON `Ünï` ([name])",
+          "table": "Ünï",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "Ünï_idx1",
+          "def": "CREATE UNIQUE INDEX \"Ünï_idx1\" ON `Ünï` (\"name\" ASC, y)",
+          "table": "Ünï",
+          "columns": [
+            "name",
+            "y"
+          ]
+        },
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE INDEX \"Ünï_idx0\" ON [Ünï] (\"created\")",
+          "table": "Ünï",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (updated)",
+          "table": "Ünï",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (updated)",
+          "table": "Ünï",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    ([CHECK] IN (1, 2, 3))",
+          "table": "Ünï",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (updated LIKE '%(%') )",
+          "table": "Ünï",
+          "columns": [
+            "updated",
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" (\"updated\" PRIMARY KEY,\n  name INTEGER NOT NULL DEFAULT 'it''s' COLLATE NOCASE,\n  [CHECK] BOOLEAN DEFAULT 0,\n  y INT NOT NULL,\n  created DECIMAL(10, 2) CONSTRAINT ck CHECK /* c */ ([CHECK] IN (1, 2, 3)),\n  \"key\" INTEGER CHECK (updated LIKE '%(%')\n)"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "check_col",
+          "type": "varchar (255)",
+          "nullable": false,
+          "default": "'x'"
+        },
+        {
+          "name": "post_id",
+          "type": "INT",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "name",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx1",
+          "def": "CREATE INDEX `snake_case_t_idx1` ON \"snake_case_t\" (post_id DESC) WHERE [post_id] IS NOT NULL",
+          "table": "snake_case_t",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE INDEX [snake_case_t_idx0] ON \"snake_case_t\" (\"名前\" ASC) WHERE \"名前\" IS NOT NULL",
+          "table": "snake_case_t",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_4",
+          "def": "UNIQUE (é, 名前)",
+          "table": "snake_case_t",
+          "columns": [
+            "é",
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_3",
+          "def": "UNIQUE (é)",
+          "table": "snake_case_t",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "def": "UNIQUE (name)",
+          "table": "snake_case_t",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "UNIQUE (CHECK)",
+          "table": "snake_case_t",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (é) REFERENCES posts (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "posts",
+          "columns": [
+            "é"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (CHECK) REFERENCES a (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "a",
+          "columns": [
+            "CHECK"
+          ],
+          "referenced_columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_4",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é, 名前)",
+          "table": "snake_case_t",
+          "columns": [
+            "é",
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é)",
+          "table": "snake_case_t",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (name)",
+          "table": "snake_case_t",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (CHECK)",
+          "table": "snake_case_t",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"CHECK\" IN (1, 2, 3))",
+          "table": "snake_case_t",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (typeof(\"é\") = 'text')",
+          "table": "snake_case_t",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"CHECK\" \u003e 0)",
+          "table": "snake_case_t",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\"CHECK\" NUMERIC DEFAULT '日本' UNIQUE check\n  (\"CHECK\" IN (1, 2, 3)) REFERENCES a (\"a b\"), check_col varchar (255) NOT NULL DEFAULT 'x', \"post_id\" INT DEFAULT 1 COLLATE NOCASE, \"name\" INT UNIQUE check (typeof(\"é\") = 'text'), `名前` BIGINT NOT NULL, \"é\" DECIMAL(10, 2) UNIQUE REFERENCES posts ([type]), UNIQUE (\"é\", [名前]), CONSTRAINT tck CHECK (\"CHECK\" \u003e 0)\n)"
+    },
+    {
+      "name": "fts_7",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE fts_7 USING fts3(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "b",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "é"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES items (é) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    },
+    {
+      "table": "b",
+      "columns": [
+        "from"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "Title"
+      ],
+      "def": "FOREIGN KEY (from) REFERENCES items (Title) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "value"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "a b"
+      ],
+      "def": "FOREIGN KEY (value) REFERENCES b (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "código"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "created"
+      ],
+      "def": "FOREIGN KEY (código) REFERENCES items (created) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "é"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (é) REFERENCES posts (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "CHECK"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "a b"
+      ],
+      "def": "FOREIGN KEY (CHECK) REFERENCES a (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

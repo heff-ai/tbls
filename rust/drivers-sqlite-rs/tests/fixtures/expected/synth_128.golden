@@ -1,0 +1,546 @@
+{
+  "name": "synth_128.db",
+  "tables": [
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "ü",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "e",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx2",
+          "def": "CREATE INDEX \"b_idx2\" ON b (`status`) WHERE \"status\" IS NOT NULL",
+          "table": "b",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "b_idx1",
+          "def": "CREATE INDEX `b_idx1` ON b (\"ü\" COLLATE NOCASE, y)",
+          "table": "b",
+          "columns": [
+            "ü",
+            "y"
+          ]
+        },
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON b (user_id)",
+          "table": "b",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "b",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "b",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (x LIKE '%(%'), user_id TEXT NOT NULL )",
+          "table": "b",
+          "columns": [
+            "x",
+            "e",
+            "user_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [b] (x PRIMARY KEY DESC NOT NULL UNIQUE,\n  `status` CHARACTER(20) DEFAULT X'00',\n  \"ü\" TEXT,\n  updated BLOB NOT NULL,\n  \"y\" CHARACTER(20) NOT NULL,\n  [e] varchar (255) NOT NULL check (x LIKE '%(%'),\n  user_id TEXT NOT NULL\n)"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "'it''s'"
+        },
+        {
+          "name": "idx",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "created",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx2",
+          "def": "CREATE INDEX logs_idx2 ON \"logs\" (\"名前\" DESC, \"e\")",
+          "table": "logs",
+          "columns": [
+            "名前",
+            "e"
+          ]
+        },
+        {
+          "name": "logs_idx1",
+          "def": "CREATE INDEX logs_idx1 ON logs (\"名前\")",
+          "table": "logs",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX logs_idx0 ON logs (\"名前\")",
+          "table": "logs",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (e, created)",
+          "table": "logs",
+          "columns": [
+            "e",
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (e)",
+          "table": "logs",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES b (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "b",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES b (y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "b",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (e, created)",
+          "table": "logs",
+          "columns": [
+            "e",
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (e)",
+          "table": "logs",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"e\" + 1) * 2) \u003e 0)",
+          "table": "logs",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs ([e] DATETIME PRIMARY KEY,\n\t\"名前\" DATETIME NOT NULL DEFAULT 'it''s' REFERENCES b (y),\n\t\"idx\" VARCHAR(10) DEFAULT TRUE,\n\t\"created\",\n\tUNIQUE (e, \"created\"),\n\tCONSTRAINT tck CHECK (((\"e\" + 1) * 2) \u003e 0),\n\tFOREIGN KEY ([名前]) REFERENCES b\n)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "varchar (255)",
+          "nullable": false,
+          "default": "X'00'"
+        },
+        {
+          "name": "Order",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "e",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX t2_idx1 ON t2 (\"e\", check_col)",
+          "table": "t2",
+          "columns": [
+            "e",
+            "check_col"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE UNIQUE INDEX t2_idx0 ON t2 (\"é\" ASC, updated)",
+          "table": "t2",
+          "columns": [
+            "é",
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (é)",
+          "table": "t2",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (é)",
+          "table": "t2",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"e\" LIKE '%(%'), \"名前\" NUMERIC, updated varchar (255) NOT NULL DEFAULT X'00', \"Order\" NOT NULL, e INT GENERATED ALWAYS AS (\"é\" || '') VIRTUAL, \"check_col\" BOOLEAN, [body] VARCHAR(10) GENERATED ALWAYS AS (\"é\" || '') STORED, CHECK (length(e) \u003e 9))",
+          "table": "t2",
+          "columns": [
+            "é",
+            "名前",
+            "updated",
+            "Order",
+            "e",
+            "check_col",
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (\"é\" DECIMAL(10, 2) PRIMARY KEY NOT NULL check (\"e\" LIKE '%(%'),\n\t\"名前\" NUMERIC,\n\tupdated varchar (255) NOT NULL DEFAULT X'00',\n\t\"Order\" NOT NULL,\n\te INT GENERATED ALWAYS AS (\"é\" || '') VIRTUAL,\n\t\"check_col\" BOOLEAN,\n\t[body] VARCHAR(10) GENERATED ALWAYS AS (\"é\" || '') STORED,\n\tCHECK (length(e) \u003e 9))"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "idx",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_a_3",
+          "def": "UNIQUE (x, key)",
+          "table": "a",
+          "columns": [
+            "x",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (Order)",
+          "table": "a",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (key)",
+          "table": "a",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Order, key) REFERENCES b (e, status) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "b",
+          "columns": [
+            "Order",
+            "key"
+          ],
+          "referenced_columns": [
+            "e",
+            "status"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (idx) REFERENCES logs (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "logs",
+          "columns": [
+            "idx"
+          ],
+          "referenced_columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (x, key)",
+          "table": "a",
+          "columns": [
+            "x",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order)",
+          "table": "a",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "a",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (e IN (1, 2, 3))",
+          "table": "a",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (\n  \"key\" double precision PRIMARY KEY DESC,\n\t\"Order\" BIGINT DEFAULT '日本' UNIQUE,\n\t\"idx\" TEXT REFERENCES \"logs\" (`名前`),\n\t\"e\" TEXT,\n\tx INTEGER,\n\t`col-1` BIGINT,\n\tUNIQUE (x, \"key\"),\n\tCHECK (e IN (1, 2, 3)),\n\tCONSTRAINT fk3 FOREIGN KEY (\"Order\", \"key\") REFERENCES \"b\" (e, \"status\") ON UPDATE RESTRICT\n)"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "REAL",
+          "nullable": true,
+          "default": "0"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX users_idx1 ON users (e)",
+          "table": "users",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX \"users_idx0\" ON users ([e])",
+          "table": "users",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"users\" (e REAL DEFAULT 0 Check (e \u003e 0))"
+    }
+  ],
+  "relations": [
+    {
+      "table": "logs",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES b (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "y"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES b (y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "Order",
+        "key"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "e",
+        "status"
+      ],
+      "def": "FOREIGN KEY (Order, key) REFERENCES b (e, status) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "idx"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "名前"
+      ],
+      "def": "FOREIGN KEY (idx) REFERENCES logs (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

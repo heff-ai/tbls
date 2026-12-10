@@ -1,0 +1,160 @@
+{
+  "name": "synth_109.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "a b",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "NULL"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (a b)",
+          "table": "logs",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "logs",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b)",
+          "table": "logs",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "logs",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (user_id \u003e 0)",
+          "table": "logs",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"logs\" (\n  user_id REAL PRIMARY KEY DESC CHECK (user_id\n    \u003e 0),\n\t\"ü\",\n\tamount BIGINT DEFAULT TRUE,\n\t\"a b\" BIGINT DEFAULT NULL UNIQUE)"
+    },
+    {
+      "name": "v_logs0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_logs0] AS\n  SELECT \"amount\", \"ü\", \"a b\", user_id FROM logs",
+      "referenced_tables": [
+        "logs"
+      ]
+    },
+    {
+      "name": "v_logs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_logs1\" AS SELECT [a b] FROM logs",
+      "referenced_tables": [
+        "logs"
+      ]
+    },
+    {
+      "name": "v_logs2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_logs2 AS\tSELECT \"ü\", \"user_id\", `amount`, \"a b\" FROM \"logs\"",
+      "referenced_tables": [
+        "\"logs\""
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

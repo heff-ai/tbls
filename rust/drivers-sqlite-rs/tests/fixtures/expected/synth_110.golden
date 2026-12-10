@@ -1,0 +1,215 @@
+{
+  "name": "synth_110.db",
+  "tables": [
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "x",
+          "type": "NUMERIC",
+          "nullable": false,
+          "default": "''"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE UNIQUE INDEX t1_idx0 ON t1 (\"key\")",
+          "table": "t1",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (é)",
+          "table": "t1",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (é)",
+          "table": "t1",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (user_id LIKE '%(%'), [key] BIGINT DEFAULT 0, x NUMERIC NOT NULL DEFAULT '')",
+          "table": "t1",
+          "columns": [
+            "user_id",
+            "key",
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\"é\" varchar (255) PRIMARY KEY DESC UNIQUE COLLATE NOCASE, user_id BOOLEAN GENERATED ALWAYS AS (\"é\" || '') STORED, updated CHARACTER(20) check  (user_id LIKE '%(%'), [key] BIGINT DEFAULT 0, x NUMERIC NOT NULL DEFAULT '')"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx1",
+          "def": "CREATE INDEX `orders_idx1` ON orders (id DESC, \"y\")",
+          "table": "orders",
+          "columns": [
+            "id",
+            "y"
+          ]
+        },
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX orders_idx0 ON orders (lower(`y`), \"y\")",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (y)",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (y) REFERENCES t1 (é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "t1",
+          "columns": [
+            "y"
+          ],
+          "referenced_columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y)",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [orders] (\"y\" TEXT PRIMARY KEY UNIQUE REFERENCES t1, \"id\" BIGINT DEFAULT CURRENT_TIMESTAMP)"
+    },
+    {
+      "name": "v_t10",
+      "type": "view",
+      "columns": [
+        {
+          "name": "é",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_t10 AS -- c\n  SELECT \"é\", \"key\", user_id, updated FROM [t1]",
+      "referenced_tables": [
+        "[t1]"
+      ]
+    },
+    {
+      "name": "v_orders1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_orders1 AS  SELECT id, y FROM orders",
+      "referenced_tables": [
+        "orders"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "orders",
+      "columns": [
+        "y"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "é"
+      ],
+      "def": "FOREIGN KEY (y) REFERENCES t1 (é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

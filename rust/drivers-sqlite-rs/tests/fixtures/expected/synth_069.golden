@@ -1,0 +1,288 @@
+{
+  "name": "synth_069.db",
+  "tables": [
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "código",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "y",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (updated)",
+          "table": "posts",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (updated)",
+          "table": "posts",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (abs(y) \u003c 5)",
+          "table": "posts",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"名前\" != '')",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE posts (\n  \"updated\" DECIMAL(10, 2) PRIMARY KEY Check -- c\n  (\"ü\" BETWEEN 0 AND 10),\n  \"名前\" REAL NOT NULL,\n  \"código\" VARCHAR(10),\n  [ü] TEXT DEFAULT NULL,\n  y INTEGER CONSTRAINT ck CHECK\t(abs(y) \u003c 5),\n  \"key\" DATETIME,\n  CONSTRAINT tck CHECK (\"名前\" != ''))"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "NUMERIC",
+          "nullable": false,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON b (created DESC) WHERE created IS NOT NULL",
+          "table": "b",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "b",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "b",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE b (body DECIMAL(10, 2) PRIMARY KEY DESC, [created] NUMERIC NOT NULL DEFAULT '\u003c\u0026\u003e'\n)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "Order",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "NUMERIC",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "length",
+          "type": "INT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX \"tags_idx0\" ON \"tags\" (\"Order\" DESC)",
+          "table": "tags",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (post_id, CHECK)",
+          "table": "tags",
+          "columns": [
+            "post_id",
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id, CHECK)",
+          "table": "tags",
+          "columns": [
+            "post_id",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (post_id LIKE '%(%'), PRIMARY KEY (post_id, \"CHECK\"), CONSTRAINT tck CHECK (id IN (1, 2, 3)) )",
+          "table": "tags",
+          "columns": [
+            "id",
+            "post_id",
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\n  \"id\" INT,\n\t\"post_id\" BLOB NOT NULL,\n\t[Order] VARCHAR(10),\n\t\"CHECK\" NUMERIC NOT NULL DEFAULT '',\n\t\"length\" INT NOT NULL CONSTRAINT ck CHECK  (post_id LIKE '%(%'),\n\tPRIMARY KEY (post_id, \"CHECK\"),\n\tCONSTRAINT tck CHECK (id IN (1, 2, 3))\n)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "def": "UNIQUE (data, 名前)",
+          "table": "t2",
+          "columns": [
+            "data",
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (id)",
+          "table": "t2",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (data)",
+          "table": "t2",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data, 名前)",
+          "table": "t2",
+          "columns": [
+            "data",
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id)",
+          "table": "t2",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (data)",
+          "table": "t2",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (data PRIMARY KEY DESC NOT NULL,\n\t\"名前\" INT,\n\t\"id\" BLOB DEFAULT TRUE UNIQUE,\n\tUNIQUE (\"data\", \"名前\"))"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

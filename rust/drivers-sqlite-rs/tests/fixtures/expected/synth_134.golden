@@ -1,0 +1,487 @@
+{
+  "name": "synth_134.db",
+  "tables": [
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "double precision",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "é",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "y",
+          "type": "",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "updated",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "''"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON b (\"key\" DESC)",
+          "table": "b",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "def": "UNIQUE (key, type)",
+          "table": "b",
+          "columns": [
+            "key",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "b",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_b_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key, type)",
+          "table": "b",
+          "columns": [
+            "key",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "b",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (y BETWEEN 0 AND 10)",
+          "table": "b",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"y\" IN (1, 2, 3))",
+          "table": "b",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [b] (\n  \"id\" CHARACTER(20) PRIMARY KEY,\n\t\"body\" CHARACTER(20) CONSTRAINT ck CHECK /* c */ (y BETWEEN 0 AND 10),\n\t\"key\" GENERATED ALWAYS AS (id || '') STORED,\n\t\"type\" double precision DEFAULT '' check (\"y\" IN (1, 2, 3)),\n\t`é` DATETIME DEFAULT X'00' Check (\"key\" \u003e 0),\n\ty DEFAULT (1 + 2),\n\tupdated INTEGER DEFAULT '',\n\tUNIQUE (\"key\", \"type\"))"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "from",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (idx)",
+          "table": "users",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Title, ü) REFERENCES b (é, updated) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "users",
+          "referenced_table": "b",
+          "columns": [
+            "Title",
+            "ü"
+          ],
+          "referenced_columns": [
+            "é",
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (idx)",
+          "table": "users",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (`ü` \u003e 0)",
+          "table": "users",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (((Title + 1) * 2) \u003e 0)",
+          "table": "users",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"from\" IS NOT NULL)",
+          "table": "users",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"from\" IN (1, 2, 3))",
+          "table": "users",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (\"idx\" DATETIME PRIMARY KEY check\t(`ü`\n    \u003e 0),\n\t\"ü\" DECIMAL(10, 2) NOT NULL CHECK /* c */ (((Title + 1) * 2) \u003e 0),\n\t\"from\" REAL NOT NULL,\n\tdata DECIMAL(10, 2) check (\"from\" IS NOT NULL),\n\tTitle,\n\tCONSTRAINT tck CHECK (\"from\" IN (1, 2, 3)),\n\tCONSTRAINT fk1 FOREIGN KEY (\"Title\", \"ü\") REFERENCES b (\"é\", updated)\n)"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "DATETIME",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX `Comments_idx0` ON Comments (\"created\" COLLATE NOCASE, \"id\")",
+          "table": "Comments",
+          "columns": [
+            "created",
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created) REFERENCES users (data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "users",
+          "columns": [
+            "created"
+          ],
+          "referenced_columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body) REFERENCES users (from) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "users",
+          "columns": [
+            "body"
+          ],
+          "referenced_columns": [
+            "from"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (body NUMERIC NOT NULL REFERENCES users (\"from\"), [created] TEXT REFERENCES \"users\" (`data`), \"id\" DATETIME NOT NULL COLLATE NOCASE)"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "name",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "REAL",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx2",
+          "def": "CREATE INDEX [orders_idx2] ON \"orders\" (lower([e]))",
+          "table": "orders",
+          "columns": null
+        },
+        {
+          "name": "orders_idx1",
+          "def": "CREATE UNIQUE INDEX orders_idx1 ON orders (\"e\" ASC)",
+          "table": "orders",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX orders_idx0 ON \"orders\" (lower(\"from\"), [from])",
+          "table": "orders",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "UNIQUE (name)",
+          "table": "orders",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (from) REFERENCES users (data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "users",
+          "columns": [
+            "from"
+          ],
+          "referenced_columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (name)",
+          "table": "orders",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (((\"a b\" + 1) * 2) \u003e 0)",
+          "table": "orders",
+          "columns": [
+            "a b",
+            "e"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_orders",
+          "def": "CREATE TRIGGER trg_orders AFTER INSERT ON [orders] BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE orders (`a b` INTEGER DEFAULT NULL check  (((\"a b\" + 1) * 2) \u003e 0) COLLATE NOCASE,\n\tname REAL NOT NULL UNIQUE,\n\t[col-1] INT,\n\t\"e\" VARCHAR(10),\n\t\"body\" NUMERIC,\n\t\"Order\" DATETIME,\n\t\"from\" REAL NOT NULL REFERENCES \"users\" (data))"
+    },
+    {
+      "name": "v_b0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_b0` AS SELECT t.\"id\" AS c0, u.\"idx\" AS c1 FROM \"b\" AS t\tLEFT JOIN users AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"b\"",
+        "users"
+      ]
+    },
+    {
+      "name": "fts_6",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE \"fts_6\" USING fts4(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "users",
+      "columns": [
+        "Title",
+        "ü"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "é",
+        "updated"
+      ],
+      "def": "FOREIGN KEY (Title, ü) REFERENCES b (é, updated) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Comments",
+      "columns": [
+        "created"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "data"
+      ],
+      "def": "FOREIGN KEY (created) REFERENCES users (data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Comments",
+      "columns": [
+        "body"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "from"
+      ],
+      "def": "FOREIGN KEY (body) REFERENCES users (from) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "orders",
+      "columns": [
+        "from"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "data"
+      ],
+      "def": "FOREIGN KEY (from) REFERENCES users (data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

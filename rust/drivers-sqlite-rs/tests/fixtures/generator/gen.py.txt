@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Regenerate tests/fixtures/expected from tests/fixtures/sql with the Go probe.
+
+Run from the probe directory after `go build -tags "timetzdata sqlite_fts5 sqlite_json1
+minicore_disabled" -o probe .`. CRATE may be overridden with the first argument.
+"""
+import json, os, subprocess, sys, shutil
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CRATE = sys.argv[1] if len(sys.argv) > 1 else '/home/user/tbls/rust/drivers-sqlite-rs'
+FIX = os.path.join(CRATE, 'tests', 'fixtures')
+SQL = os.path.join(FIX, 'sql')
+EXP = os.path.join(FIX, 'expected')
+DBS = os.path.join(HERE, 'dbs')
+PROBE = os.path.join(HERE, 'probe')
+INLINE_LIMIT = 200_000
+
+shutil.rmtree(EXP, ignore_errors=True)
+os.makedirs(EXP)
+shutil.rmtree(DBS, ignore_errors=True)
+os.makedirs(DBS)
+
+
+def run(*args):
+    out = subprocess.run([PROBE, *args], check=True, capture_output=True).stdout
+    return json.loads(out)
+
+
+def build(case):
+    db = os.path.join(DBS, case + '.db')
+    r = run('build', os.path.join(SQL, case + '.sql'), db)
+    if r['error'] is not None:
+        sys.exit(f'{case}: Go could not build the database: {r["error"]}')
+    return db
+
+
+def write(prefix, r):
+    if r['error'] is not None:
+        with open(prefix + '.error', 'w', encoding='utf-8', newline='') as f:
+            f.write(r['error'])
+        return 'error'
+    with open(prefix + '.golden', 'w', encoding='utf-8', newline='') as f:
+        f.write(r['json'])
+    if len(r['json_inline']) <= INLINE_LIMIT and not os.path.basename(prefix).startswith('synth_'):
+        with open(prefix + '.inline.golden', 'w', encoding='utf-8', newline='') as f:
+            f.write(r['json_inline'])
+    return 'ok'
+
+
+cases = sorted(f[:-4] for f in os.listdir(SQL) if f.endswith('.sql'))
+counts = {'ok': 0, 'error': 0}
+for case in cases:
+    db = build(case)
+    [r] = run('analyze', db)
+    counts[write(os.path.join(EXP, case), r)] += 1
+
+# Sequences: several databases analyzed one after the other in ONE process, so Go's
+# package-level shadowTables leaks from one Analyze to the next.
+with open(os.path.join(FIX, 'sequences.json')) as f:
+    seqs = json.load(f)
+for i, seq in enumerate(seqs):
+    dbs = [build(c) for c in seq]
+    for j, (case, r) in enumerate(zip(seq, run('analyze', *dbs))):
+        counts[write(os.path.join(EXP, f'seq{i}-{j}-{case}'), r)] += 1
+print(len(cases), 'cases,', len(seqs), 'sequences', counts)

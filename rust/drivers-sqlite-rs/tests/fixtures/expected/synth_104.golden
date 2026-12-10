@@ -1,0 +1,622 @@
+{
+  "name": "synth_104.db",
+  "tables": [
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "'it''s'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX CamelCase_idx0 ON \"CamelCase\" (Title)",
+          "table": "CamelCase",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "CamelCase",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "CamelCase",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (\n  Title varchar (255) PRIMARY KEY DESC NOT NULL, y TEXT, \"length\" CHARACTER(20) NOT NULL, \"é\" TEXT DEFAULT 'it''s')"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "CHARACTER(20)",
+          "nullable": false,
+          "default": "-1"
+        },
+        {
+          "name": "CHECK",
+          "type": "varchar (255)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx2",
+          "def": "CREATE INDEX Comments_idx2 ON Comments (lower(\"type\")) WHERE `type` IS NOT NULL",
+          "table": "Comments",
+          "columns": null
+        },
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX Comments_idx1 ON Comments (\"type\")",
+          "table": "Comments",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE UNIQUE INDEX Comments_idx0 ON Comments (\"type\")",
+          "table": "Comments",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "Comments",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (col-1) REFERENCES CamelCase (Title) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "col-1"
+          ],
+          "referenced_columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "Comments",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (\n  \"col-1\" double precision PRIMARY KEY DESC REFERENCES CamelCase,\n\t`type` CHARACTER(20) NOT NULL DEFAULT -1,\n\t\"CHECK\" varchar (255) NOT NULL)"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx2",
+          "def": "CREATE INDEX snake_case_t_idx2 ON snake_case_t (lower(\"é\")) WHERE \"é\" IS NOT NULL",
+          "table": "snake_case_t",
+          "columns": null
+        },
+        {
+          "name": "snake_case_t_idx1",
+          "def": "CREATE UNIQUE INDEX [snake_case_t_idx1] ON snake_case_t (\"é\" ASC)",
+          "table": "snake_case_t",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE UNIQUE INDEX snake_case_t_idx0 ON snake_case_t (lower([body]))",
+          "table": "snake_case_t",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_3",
+          "def": "UNIQUE (length)",
+          "table": "snake_case_t",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "def": "UNIQUE (created)",
+          "table": "snake_case_t",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "UNIQUE (key)",
+          "table": "snake_case_t",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_snake_case_t_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (length)",
+          "table": "snake_case_t",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (created)",
+          "table": "snake_case_t",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key)",
+          "table": "snake_case_t",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"é\" LIKE '%(%'), \"é\" DECIMAL(10, 2), \"idx\" INTEGER NOT NULL, created DECIMAL(10, 2) UNIQUE, body BLOB, \"length\" NOT NULL UNIQUE, check (\"created\" BETWEEN 0 AND 10))",
+          "table": "snake_case_t",
+          "columns": [
+            "é",
+            "idx",
+            "created",
+            "body",
+            "length"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_snake_case_t",
+          "def": "CREATE TRIGGER [trg_snake_case_t] AFTER INSERT ON snake_case_t BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\n  \"key\" INTEGER UNIQUE check (\"é\" LIKE '%(%'),\n\t\"é\" DECIMAL(10, 2),\n\t\"idx\" INTEGER NOT NULL,\n\tcreated DECIMAL(10, 2) UNIQUE,\n\tbody BLOB,\n\t\"length\" NOT NULL UNIQUE,\n\tcheck (\"created\" BETWEEN 0 AND 10))"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx2",
+          "def": "CREATE INDEX hyphen_t_idx2 ON [hyphen-t] (z9 DESC) WHERE \"z9\" IS NOT NULL",
+          "table": "hyphen-t",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "hyphen_t_idx1",
+          "def": "CREATE INDEX \"hyphen_t_idx1\" ON \"hyphen-t\" (z9 COLLATE NOCASE)",
+          "table": "hyphen-t",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX hyphen_t_idx0 ON \"hyphen-t\" (lower([z9]))",
+          "table": "hyphen-t",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "hyphen-t",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "hyphen-t",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"z9\" != '')",
+          "table": "hyphen-t",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (z9 double precision PRIMARY KEY UNIQUE COLLATE NOCASE,\n  CHECK (\"z9\" != ''))"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "from",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "ü",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "INT",
+          "nullable": false,
+          "default": "'日本'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx1",
+          "def": "CREATE INDEX \"Ünï_idx1\" ON [Ünï] (\"ü\")",
+          "table": "Ünï",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE INDEX \"Ünï_idx0\" ON \"Ünï\" (`é` DESC)",
+          "table": "Ünï",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" (\"from\" TEXT DEFAULT '',\n\t[ü] NUMERIC NOT NULL,\n\tcreated REAL NOT NULL,\n\t`é` INT NOT NULL DEFAULT '日本'\n)"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx1",
+          "def": "CREATE INDEX \"logs_idx1\" ON logs (\"y\") WHERE y IS NOT NULL",
+          "table": "logs",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX \"logs_idx0\" ON logs (data ASC)",
+          "table": "logs",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (Order)",
+          "table": "logs",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (名前)",
+          "table": "logs",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (post_id, Title) REFERENCES Comments (col-1, type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "Comments",
+          "columns": [
+            "post_id",
+            "Title"
+          ],
+          "referenced_columns": [
+            "col-1",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order)",
+          "table": "logs",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "logs",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((\"Order\" \u003e= 0 AND \"Order\" \u003c 100))",
+          "table": "logs",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (`post_id` \u003e 0)",
+          "table": "logs",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"名前\" \u003e 0)",
+          "table": "logs",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (Title \u003e 0)",
+          "table": "logs",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (`名前` double precision PRIMARY KEY NOT NULL CONSTRAINT ck CHECK ((\"Order\" \u003e= 0 AND \"Order\" \u003c 100)),\n  \"y\" NUMERIC,\n  \"Title\" double precision,\n  \"data\" DECIMAL(10, 2),\n  `post_id` BLOB check (`post_id` \u003e 0),\n  \"Order\" DECIMAL(10, 2) UNIQUE CONSTRAINT ck CHECK\t(\"名前\" \u003e 0),\n  check (Title\n    \u003e 0),\n  CONSTRAINT fk5 FOREIGN KEY (post_id, Title) REFERENCES `Comments` ([col-1], \"type\")\n)"
+    },
+    {
+      "name": "v_hyphen_t0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_hyphen_t0\" AS\tSELECT t.z9 AS c0, u.Title AS c1 FROM \"hyphen-t\" AS t  LEFT JOIN [CamelCase] AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"hyphen-t\"",
+        "[CamelCase]"
+      ]
+    },
+    {
+      "name": "v_Ünï1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_Ünï1\" AS  SELECT \"ü\", \"é\", created, \"from\" FROM \"Ünï\"",
+      "referenced_tables": [
+        "\"Ünï\""
+      ]
+    },
+    {
+      "name": "v_logs2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_logs2` AS\n  SELECT \"名前\" FROM [logs] UNION ALL SELECT \"名前\" FROM logs",
+      "referenced_tables": [
+        "[logs]",
+        "logs"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "Comments",
+      "columns": [
+        "col-1"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "Title"
+      ],
+      "def": "FOREIGN KEY (col-1) REFERENCES CamelCase (Title) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "post_id",
+        "Title"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "col-1",
+        "type"
+      ],
+      "def": "FOREIGN KEY (post_id, Title) REFERENCES Comments (col-1, type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

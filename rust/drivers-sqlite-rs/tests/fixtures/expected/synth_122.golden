@@ -1,0 +1,490 @@
+{
+  "name": "synth_122.db",
+  "tables": [
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "REAL",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX `t1_idx0` ON t1 (\"type\")",
+          "table": "t1",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "def": "UNIQUE (value, id)",
+          "table": "t1",
+          "columns": [
+            "value",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (user_id)",
+          "table": "t1",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (type)",
+          "table": "t1",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (value, id)",
+          "table": "t1",
+          "columns": [
+            "value",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id)",
+          "table": "t1",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (type)",
+          "table": "t1",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t1\" (\n  \"type\" TEXT PRIMARY KEY NOT NULL, \"id\" REAL NOT NULL, value REAL, \"Order\" varchar (255), user_id REAL NOT NULL DEFAULT CURRENT_TIMESTAMP UNIQUE, UNIQUE (value, id)\n)"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "from",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "INT",
+          "nullable": true,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "y",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "ANY",
+          "nullable": false,
+          "default": "''"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "PRIMARY KEY (name, from)",
+          "table": "a",
+          "columns": [
+            "name",
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "UNIQUE (from)",
+          "table": "a",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES t1 (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "t1",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (name, from)",
+          "table": "a",
+          "columns": [
+            "name",
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (from)",
+          "table": "a",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `a` (\"é\" INTEGER COLLATE NOCASE, data INT, name INT, \"from\" REAL NOT NULL UNIQUE, \"名前\" INT DEFAULT (datetime('now')) REFERENCES t1 (`type`), \"y\" INTEGER NOT NULL, \"key\" ANY NOT NULL DEFAULT '', PRIMARY KEY (name, `from`)) STRICT"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "length",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX logs_idx0 ON \"logs\" (lower(status))",
+          "table": "logs",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (status)",
+          "table": "logs",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (status)",
+          "table": "logs",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((status + 1) * 2) \u003e 0)",
+          "table": "logs",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\n  `status` VARCHAR(10) PRIMARY KEY CONSTRAINT ck CHECK (((status + 1) * 2) \u003e 0),\n  length TEXT\n) WITHOUT ROWID"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX hyphen_t_idx0 ON \"hyphen-t\" (\"Title\" COLLATE NOCASE, status)",
+          "table": "hyphen-t",
+          "columns": [
+            "Title",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "def": "UNIQUE (Title, status)",
+          "table": "hyphen-t",
+          "columns": [
+            "Title",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "hyphen-t",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title, status)",
+          "table": "hyphen-t",
+          "columns": [
+            "Title",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "hyphen-t",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\"Title\" NUMERIC PRIMARY KEY, body TEXT GENERATED ALWAYS AS (Title || '') VIRTUAL, status DECIMAL(10, 2), UNIQUE (`Title`, status)\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "INT",
+          "nullable": true,
+          "default": "NULL"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE INDEX [CamelCase_idx1] ON \"CamelCase\" (id)",
+          "table": "CamelCase",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX `CamelCase_idx0` ON CamelCase (\"ü\")",
+          "table": "CamelCase",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "CamelCase",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES logs (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "logs",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "CamelCase",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (id double precision PRIMARY KEY REFERENCES [logs] (length),\n  `ü`,\n  \"é\" INT DEFAULT NULL\n)"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "CHECK",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (col-1, CHECK)",
+          "table": "notes",
+          "columns": [
+            "col-1",
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (col-1, CHECK)",
+          "table": "notes",
+          "columns": [
+            "col-1",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof([col-1]) = 'text')",
+          "table": "notes",
+          "columns": [
+            "col-1",
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\"col-1\" BLOB NOT NULL,\n\t\"CHECK\" DECIMAL(10, 2) NOT NULL,\n\tPRIMARY KEY (\"col-1\", \"CHECK\"),\n\tCHECK (typeof([col-1]) = 'text')\n) WITHOUT ROWID"
+    },
+    {
+      "name": "v_hyphen-t0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_hyphen-t0\" AS\tSELECT Title FROM [hyphen-t]",
+      "referenced_tables": [
+        "[hyphen"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "a",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES t1 (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES logs (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

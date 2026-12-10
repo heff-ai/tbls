@@ -1,0 +1,476 @@
+{
+  "name": "synth_055.db",
+  "tables": [
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "ANY",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE UNIQUE INDEX \"テーブル_idx0\" ON \"テーブル\" (\"idx\" ASC)",
+          "table": "テーブル",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (idx)",
+          "table": "テーブル",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (idx)",
+          "table": "テーブル",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (`idx` IN (1, 2, 3))",
+          "table": "テーブル",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `テーブル` (\n  \"idx\" ANY PRIMARY KEY COLLATE NOCASE, CONSTRAINT tck CHECK (`idx` IN (1, 2, 3))\n) STRICT"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "varchar (255)",
+          "nullable": false,
+          "default": "'it''s'"
+        },
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "-1"
+        },
+        {
+          "name": "body",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "a b",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "'x'"
+        },
+        {
+          "name": "Title",
+          "type": "double precision",
+          "nullable": true,
+          "default": "'it''s'"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (abs(\"código\") \u003c 5)",
+          "table": "snake_case_t",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"x\" IS NOT NULL)",
+          "table": "snake_case_t",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\"ü\" varchar (255) NOT NULL DEFAULT 'it''s',\n  x BOOLEAN NOT NULL DEFAULT -1 check (abs(\"código\") \u003c 5),\n  body DECIMAL(10, 2),\n  \"código\" varchar (255) DEFAULT (1 + 2),\n  \"a b\" DATETIME NOT NULL DEFAULT 'x',\n  Title double precision DEFAULT 'it''s' CONSTRAINT ck CHECK\t(\"x\" IS NOT NULL)\n)"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "1.5"
+        },
+        {
+          "name": "ü",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "UNIQUE (ü)",
+          "table": "notes",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES snake_case_t (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length) REFERENCES テーブル (idx) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "テーブル",
+          "columns": [
+            "length"
+          ],
+          "referenced_columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES snake_case_t (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü)",
+          "table": "notes",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (length([amount]) \u003e 4)",
+          "table": "notes",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\n  [data] BIGINT DEFAULT 1.5 REFERENCES [snake_case_t] (body),\n\t`ü` UNIQUE,\n\t\"col-1\" VARCHAR(10) check (length([amount]) \u003e 4),\n\t`length` CHARACTER(20) NOT NULL REFERENCES \"テーブル\",\n\t`amount` TEXT COLLATE NOCASE,\n\t`id` INT REFERENCES snake_case_t (x)\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (key)",
+          "table": "t1",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "t1",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `t1` (\n  \"key\" VARCHAR(10) PRIMARY KEY NOT NULL\n)"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen-t_idx1",
+          "def": "CREATE INDEX [hyphen-t_idx1] ON \"hyphen-t\" (lower(\"key\")) WHERE \"key\" IS NOT NULL",
+          "table": "hyphen-t",
+          "columns": null
+        },
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX `hyphen_t_idx0` ON \"hyphen-t\" (\"key\" COLLATE NOCASE, x)",
+          "table": "hyphen-t",
+          "columns": [
+            "key",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (key, ü)",
+          "table": "hyphen-t",
+          "columns": [
+            "key",
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key, ü)",
+          "table": "hyphen-t",
+          "columns": [
+            "key",
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\"ü\" double precision NOT NULL,\n\tx INTEGER GENERATED ALWAYS AS (`ü` || '') VIRTUAL,\n\t\"key\" DATETIME,\n\tPRIMARY KEY (\"key\", \"ü\")\n)"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "INT",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "amount",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx1",
+          "def": "CREATE UNIQUE INDEX `posts_idx1` ON \"posts\" (\"a b\")",
+          "table": "posts",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE UNIQUE INDEX posts_idx0 ON posts (\"a b\" DESC)",
+          "table": "posts",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_3",
+          "def": "PRIMARY KEY (post_id, a b)",
+          "table": "posts",
+          "columns": [
+            "post_id",
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "def": "UNIQUE (amount)",
+          "table": "posts",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "UNIQUE (post_id)",
+          "table": "posts",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b) REFERENCES t1 (key) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "t1",
+          "columns": [
+            "a b"
+          ],
+          "referenced_columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_3",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id, a b)",
+          "table": "posts",
+          "columns": [
+            "post_id",
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount)",
+          "table": "posts",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (post_id)",
+          "table": "posts",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"posts\" (\n  `a b` TEXT REFERENCES t1 (\"key\"), \"post_id\" INT DEFAULT '\u003c\u0026\u003e' UNIQUE, amount TEXT UNIQUE, PRIMARY KEY (post_id, [a b])\n)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "notes",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES snake_case_t (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "length"
+      ],
+      "parent_table": "テーブル",
+      "parent_columns": [
+        "idx"
+      ],
+      "def": "FOREIGN KEY (length) REFERENCES テーブル (idx) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES snake_case_t (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "posts",
+      "columns": [
+        "a b"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "key"
+      ],
+      "def": "FOREIGN KEY (a b) REFERENCES t1 (key) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

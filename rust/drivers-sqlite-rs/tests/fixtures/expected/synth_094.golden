@@ -1,0 +1,532 @@
+{
+  "name": "synth_094.db",
+  "tables": [
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false,
+          "default": "X'00'"
+        },
+        {
+          "name": "amount",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "CHECK",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "double precision",
+          "nullable": true,
+          "default": "1.5"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx2",
+          "def": "CREATE UNIQUE INDEX `テーブル_idx2` ON \"テーブル\" (`amount`, \"名前\")",
+          "table": "テーブル",
+          "columns": [
+            "amount",
+            "名前"
+          ]
+        },
+        {
+          "name": "テーブル_idx1",
+          "def": "CREATE UNIQUE INDEX \"テーブル_idx1\" ON \"テーブル\" (\"é\" DESC, \"名前\")",
+          "table": "テーブル",
+          "columns": [
+            "é",
+            "名前"
+          ]
+        },
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE INDEX \"テーブル_idx0\" ON `テーブル` (amount)",
+          "table": "テーブル",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_3",
+          "def": "UNIQUE (amount, CHECK)",
+          "table": "テーブル",
+          "columns": [
+            "amount",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_2",
+          "def": "UNIQUE (CHECK)",
+          "table": "テーブル",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (名前)",
+          "table": "テーブル",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_テーブル_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount, CHECK)",
+          "table": "テーブル",
+          "columns": [
+            "amount",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (CHECK)",
+          "table": "テーブル",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "テーブル",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"check_col\" LIKE '%(%'), \"check_col\" DECIMAL(10, 2) NOT NULL DEFAULT X'00' COLLATE NOCASE, amount INT NOT NULL, \"CHECK\" INT UNIQUE, \"é\" double precision DEFAULT 1.5, UNIQUE (amount, \"CHECK\"), CONSTRAINT tck CHECK (\"é\" \u003e 0))",
+          "table": "テーブル",
+          "columns": [
+            "check_col",
+            "amount",
+            "CHECK",
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (\"名前\" varchar (255) PRIMARY KEY DESC check\t(\"check_col\" LIKE '%(%'),\n  \"check_col\" DECIMAL(10, 2) NOT NULL DEFAULT X'00' COLLATE NOCASE,\n  amount INT NOT NULL,\n  \"CHECK\" INT UNIQUE,\n  \"é\" double precision DEFAULT 1.5,\n  UNIQUE (amount, \"CHECK\"),\n  CONSTRAINT tck CHECK (\"é\"\n    \u003e 0)) WITHOUT ROWID"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "REAL",
+          "nullable": true,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx2",
+          "def": "CREATE INDEX `CamelCase_idx2` ON CamelCase (\"type\") WHERE \"type\" IS NOT NULL",
+          "table": "CamelCase",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE INDEX CamelCase_idx1 ON CamelCase (\"type\") WHERE \"type\" IS NOT NULL",
+          "table": "CamelCase",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE UNIQUE INDEX CamelCase_idx0 ON `CamelCase` (\"type\" COLLATE NOCASE)",
+          "table": "CamelCase",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"CamelCase\" (\"type\" REAL DEFAULT TRUE)"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX `orders_idx0` ON \"orders\" (`CHECK`)",
+          "table": "orders",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "UNIQUE (updated)",
+          "table": "orders",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (key) REFERENCES CamelCase (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "key"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (key) REFERENCES CamelCase (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "key"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (e) REFERENCES テーブル (amount) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "テーブル",
+          "columns": [
+            "e"
+          ],
+          "referenced_columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (updated)",
+          "table": "orders",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (updated \u003e 0)",
+          "table": "orders",
+          "columns": [
+            "e",
+            "CHECK",
+            "updated"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_orders",
+          "def": "CREATE TRIGGER \"trg_orders\" AFTER INSERT ON \"orders\" BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE orders (e NUMERIC REFERENCES [テーブル] (amount),\n  \"CHECK\" INT CONSTRAINT ck CHECK (updated \u003e 0),\n  \"updated\" DATETIME UNIQUE COLLATE NOCASE,\n  \"key\" BLOB REFERENCES CamelCase (\"type\") ON DELETE NO ACTION,\n  CONSTRAINT fk2 FOREIGN KEY (`key`) REFERENCES \"CamelCase\" (\"type\"))"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "z9",
+          "type": "NUMERIC",
+          "nullable": false,
+          "default": "NULL"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx2",
+          "def": "CREATE INDEX \"t2_idx2\" ON [t2] (\"body\" DESC, \"a b\")",
+          "table": "t2",
+          "columns": [
+            "body",
+            "a b"
+          ]
+        },
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX \"t2_idx1\" ON [t2] (\"z9\" ASC)",
+          "table": "t2",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE UNIQUE INDEX t2_idx0 ON t2 ([body]) WHERE body IS NOT NULL",
+          "table": "t2",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (type, body)",
+          "table": "t2",
+          "columns": [
+            "type",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (a b)",
+          "table": "t2",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body) REFERENCES orders (key) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "t2",
+          "referenced_table": "orders",
+          "columns": [
+            "body"
+          ],
+          "referenced_columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b) REFERENCES CamelCase (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "a b"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (type, body)",
+          "table": "t2",
+          "columns": [
+            "type",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b)",
+          "table": "t2",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `t2` (\n  \"a b\" REAL PRIMARY KEY UNIQUE REFERENCES CamelCase (\"type\"),\n\t\"body\" INT REFERENCES orders (`key`) ON DELETE CASCADE,\n\t`type` VARCHAR(10) Check ((\"type\" \u003e= 0 AND \"type\" \u003c 100)),\n\t\"user_id\" INTEGER DEFAULT 1,\n\t\"z9\" NUMERIC NOT NULL DEFAULT NULL,\n\tUNIQUE (\"type\", \"body\"))"
+    },
+    {
+      "name": "v_t20",
+      "type": "view",
+      "columns": [
+        {
+          "name": "type",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_t20\" AS\n  SELECT \"type\", user_id, \"a b\", `z9` FROM \"t2\"",
+      "referenced_tables": [
+        "\"t2\""
+      ]
+    },
+    {
+      "name": "v_CamelCase1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "type",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_CamelCase1] AS SELECT \"type\" FROM CamelCase",
+      "referenced_tables": [
+        "CamelCase"
+      ]
+    },
+    {
+      "name": "v_CamelCase2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "type",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_CamelCase2` AS /* c */ SELECT \"type\" FROM \"CamelCase\" UNION ALL SELECT [type] FROM `CamelCase`",
+      "referenced_tables": [
+        "\"CamelCase\"",
+        "CamelCase"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "orders",
+      "columns": [
+        "key"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (key) REFERENCES CamelCase (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "orders",
+      "columns": [
+        "key"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (key) REFERENCES CamelCase (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "orders",
+      "columns": [
+        "e"
+      ],
+      "parent_table": "テーブル",
+      "parent_columns": [
+        "amount"
+      ],
+      "def": "FOREIGN KEY (e) REFERENCES テーブル (amount) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "body"
+      ],
+      "parent_table": "orders",
+      "parent_columns": [
+        "key"
+      ],
+      "def": "FOREIGN KEY (body) REFERENCES orders (key) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "a b"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (a b) REFERENCES CamelCase (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

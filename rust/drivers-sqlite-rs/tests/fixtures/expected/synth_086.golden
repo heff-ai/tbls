@@ -1,0 +1,198 @@
+{
+  "name": "synth_086.db",
+  "tables": [
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "body",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "CHECK",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx2",
+          "def": "CREATE INDEX Comments_idx2 ON `Comments` ([body] ASC, \"y\")",
+          "table": "Comments",
+          "columns": [
+            "body",
+            "y"
+          ]
+        },
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX Comments_idx1 ON `Comments` (\"e\" DESC, [CHECK])",
+          "table": "Comments",
+          "columns": [
+            "e",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE UNIQUE INDEX Comments_idx0 ON `Comments` ([body])",
+          "table": "Comments",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (body, e)",
+          "table": "Comments",
+          "columns": [
+            "body",
+            "e"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body, e)",
+          "table": "Comments",
+          "columns": [
+            "body",
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (\n  [y] CHARACTER(20) DEFAULT '日本',\n\tbody BIGINT DEFAULT 1 Check\n  (\"body\" BETWEEN 0 AND 10),\n\t`CHECK`,\n\tdata varchar (255),\n\te INTEGER,\n\tPRIMARY KEY (body, e)\n)"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "datetime('now')"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (a b)",
+          "table": "notes",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "notes",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b)",
+          "table": "notes",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "notes",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (\"type\" LIKE '%(%'), \"type\" VARCHAR(10) DEFAULT (datetime('now')) COLLATE NOCASE, check ((\"z9\" \u003e= 0 AND \"z9\" \u003c 100)))",
+          "table": "notes",
+          "columns": [
+            "z9",
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"notes\" (\n  user_id BOOLEAN PRIMARY KEY,\n\t[z9] REAL COLLATE NOCASE,\n\t\"a b\" double precision NOT NULL UNIQUE,\n\tcheck_col CHARACTER(20) NOT NULL CONSTRAINT ck CHECK /* c */ (\"type\" LIKE '%(%'),\n\t\"type\" VARCHAR(10) DEFAULT (datetime('now')) COLLATE NOCASE,\n\tcheck ((\"z9\" \u003e= 0 AND \"z9\" \u003c 100))) WITHOUT ROWID"
+    },
+    {
+      "name": "v_Comments0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "e",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_Comments0 AS /* c */ SELECT e, \"y\", \"body\" FROM \"Comments\"",
+      "referenced_tables": [
+        "\"Comments\""
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

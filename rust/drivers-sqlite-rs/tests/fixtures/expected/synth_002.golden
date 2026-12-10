@@ -1,0 +1,389 @@
+{
+  "name": "synth_002.db",
+  "tables": [
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "value",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "INT",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx2",
+          "def": "CREATE INDEX \"orders_idx2\" ON \"orders\" (lower(y))",
+          "table": "orders",
+          "columns": null
+        },
+        {
+          "name": "orders_idx1",
+          "def": "CREATE INDEX `orders_idx1` ON `orders` (\"Order\" COLLATE NOCASE, `é`)",
+          "table": "orders",
+          "columns": [
+            "Order",
+            "é"
+          ]
+        },
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX orders_idx0 ON orders (`value` ASC)",
+          "table": "orders",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (y, ü)",
+          "table": "orders",
+          "columns": [
+            "y",
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y, ü)",
+          "table": "orders",
+          "columns": [
+            "y",
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (y != '')",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (typeof(post_id) = 'text')",
+          "table": "orders",
+          "columns": [
+            "post_id",
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE orders (`value` BOOLEAN DEFAULT TRUE COLLATE NOCASE, \"é\" NUMERIC CONSTRAINT ck CHECK (y != ''), [post_id] VARCHAR(10) check  (typeof(post_id) = 'text'), \"ü\" varchar (255), \"Order\" VARCHAR(10) GENERATED ALWAYS AS (value || ''), y INT DEFAULT '\u003c\u0026\u003e', PRIMARY KEY (\"y\", \"ü\")\n)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx2",
+          "def": "CREATE INDEX t2_idx2 ON t2 (lower(\"idx\"), \"idx\")",
+          "table": "t2",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX \"t2_idx1\" ON \"t2\" (z9, \"idx\")",
+          "table": "t2",
+          "columns": [
+            "z9",
+            "idx"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE UNIQUE INDEX t2_idx0 ON [t2] (\"idx\" DESC) WHERE \"idx\" IS NOT NULL",
+          "table": "t2",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "UNIQUE (idx, z9)",
+          "table": "t2",
+          "columns": [
+            "idx",
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx, z9)",
+          "table": "t2",
+          "columns": [
+            "idx",
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (\n  \"col-1\" REAL Check\t(\"idx\" IN (1, 2, 3)), \"idx\" BIGINT, [z9] VARCHAR(10) Check (((z9 + 1) * 2) \u003e 0), UNIQUE (\"idx\", z9)\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "z9",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "VARCHAR(10)",
+          "nullable": false,
+          "default": "X'00'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t1_5",
+          "def": "UNIQUE (id, amount)",
+          "table": "t1",
+          "columns": [
+            "id",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_4",
+          "def": "PRIMARY KEY (data, amount)",
+          "table": "t1",
+          "columns": [
+            "data",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "def": "UNIQUE (data)",
+          "table": "t1",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (Title)",
+          "table": "t1",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "UNIQUE (amount)",
+          "table": "t1",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created, updated) REFERENCES t2 (col-1, z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "t2",
+          "columns": [
+            "created",
+            "updated"
+          ],
+          "referenced_columns": [
+            "col-1",
+            "z9"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9) REFERENCES t2 (idx) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "t2",
+          "columns": [
+            "z9"
+          ],
+          "referenced_columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_5",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id, amount)",
+          "table": "t1",
+          "columns": [
+            "id",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_4",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (data, amount)",
+          "table": "t1",
+          "columns": [
+            "data",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data)",
+          "table": "t1",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title)",
+          "table": "t1",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount)",
+          "table": "t1",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (([created] \u003e= 0 AND [created] \u003c 100))",
+          "table": "t1",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_t1",
+          "def": "CREATE TRIGGER trg_t1 AFTER INSERT ON \"t1\" BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE \"t1\" (\n  id BOOLEAN,\n\tamount VARCHAR(10) DEFAULT (1 + 2) UNIQUE CHECK /* c */ (([created] \u003e= 0 AND [created] \u003c 100)),\n\tz9 VARCHAR(10) REFERENCES t2 (\"idx\"),\n\tcreated TEXT,\n\tTitle double precision NOT NULL UNIQUE,\n\tdata DATETIME UNIQUE,\n\t\"updated\" VARCHAR(10) NOT NULL DEFAULT X'00',\n\tPRIMARY KEY (\"data\", [amount]),\n\tUNIQUE (\"id\", amount),\n\tCONSTRAINT fk2 FOREIGN KEY (created, \"updated\") REFERENCES t2 (\"col-1\", z9)\n)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "t1",
+      "columns": [
+        "created",
+        "updated"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "col-1",
+        "z9"
+      ],
+      "def": "FOREIGN KEY (created, updated) REFERENCES t2 (col-1, z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "z9"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "idx"
+      ],
+      "def": "FOREIGN KEY (z9) REFERENCES t2 (idx) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

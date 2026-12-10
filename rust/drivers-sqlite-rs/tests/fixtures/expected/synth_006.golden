@@ -1,0 +1,274 @@
+{
+  "name": "synth_006.db",
+  "tables": [
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx1",
+          "def": "CREATE INDEX a_idx1 ON a (lower(user_id), user_id)",
+          "table": "a",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX a_idx0 ON a (lower(user_id), [user_id])",
+          "table": "a",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "a",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "a",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a ([user_id] BIGINT PRIMARY KEY\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (x) REFERENCES a (user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "a",
+          "columns": [
+            "x"
+          ],
+          "referenced_columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (`x` LIKE '%(%') )",
+          "table": "t1",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (x INT REFERENCES a (\"user_id\"),\n  CHECK (`x` LIKE '%(%')\n) STRICT"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "BLOB",
+          "nullable": false,
+          "default": "datetime('now')"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX `Comments_idx1` ON `Comments` (lower(\"z9\"), z9)",
+          "table": "Comments",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX Comments_idx0 ON \"Comments\" (\"key\" COLLATE NOCASE)",
+          "table": "Comments",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "Comments",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (key) REFERENCES t1 (x) ON UPDATE SET NULL ON DELETE NO ACTION MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "t1",
+          "columns": [
+            "key"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "Comments",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (\n  z9 REAL PRIMARY KEY NOT NULL, \"key\" BLOB NOT NULL DEFAULT (datetime('now')), CONSTRAINT fk2 FOREIGN KEY (`key`) REFERENCES t1 (x) ON UPDATE SET NULL) STRICT"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "from",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR(10)",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "ü",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "status",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "0"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE INDEX `snake_case_t_idx0` ON \"snake_case_t\" (status ASC)",
+          "table": "snake_case_t",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "PRIMARY KEY (from)",
+          "table": "snake_case_t",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (ü) REFERENCES t1 (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "t1",
+          "columns": [
+            "ü"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (from)",
+          "table": "snake_case_t",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t ([from] INT PRIMARY KEY,\n  \"value\" TEXT,\n  [name] VARCHAR(10) NOT NULL DEFAULT 0,\n  \"ü\" DATETIME DEFAULT '\u003c\u0026\u003e' Check /* c */ (length([from]) \u003e 5) REFERENCES t1 (x) ON DELETE NO ACTION,\n  `status` NUMERIC DEFAULT 0)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "t1",
+      "columns": [
+        "x"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "user_id"
+      ],
+      "def": "FOREIGN KEY (x) REFERENCES a (user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Comments",
+      "columns": [
+        "key"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (key) REFERENCES t1 (x) ON UPDATE SET NULL ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "ü"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (ü) REFERENCES t1 (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

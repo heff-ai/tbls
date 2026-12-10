@@ -1,0 +1,783 @@
+{
+  "name": "synth_084.db",
+  "tables": [
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX users_idx1 ON users (status)",
+          "table": "users",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX users_idx0 ON users (lower(status))",
+          "table": "users",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_users_3",
+          "def": "UNIQUE (status, Order)",
+          "table": "users",
+          "columns": [
+            "status",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "def": "PRIMARY KEY (Order, status)",
+          "table": "users",
+          "columns": [
+            "Order",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "UNIQUE (Order)",
+          "table": "users",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (status, Order)",
+          "table": "users",
+          "columns": [
+            "status",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Order, status)",
+          "table": "users",
+          "columns": [
+            "Order",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order)",
+          "table": "users",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [users] (\n  \"status\" REAL,\n  \"Order\" REAL UNIQUE,\n  PRIMARY KEY (\"Order\", \"status\"),\n  UNIQUE (\"status\", \"Order\"))"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx2",
+          "def": "CREATE INDEX \"snake_case_t_idx2\" ON snake_case_t (\"col-1\" DESC, `é`)",
+          "table": "snake_case_t",
+          "columns": [
+            "col-1",
+            "é"
+          ]
+        },
+        {
+          "name": "snake_case_t_idx1",
+          "def": "CREATE UNIQUE INDEX snake_case_t_idx1 ON \"snake_case_t\" (\"é\")",
+          "table": "snake_case_t",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE INDEX snake_case_t_idx0 ON [snake_case_t] (\"é\")",
+          "table": "snake_case_t",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_3",
+          "def": "UNIQUE (é, col-1)",
+          "table": "snake_case_t",
+          "columns": [
+            "é",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "def": "UNIQUE (col-1)",
+          "table": "snake_case_t",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "PRIMARY KEY (é)",
+          "table": "snake_case_t",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_snake_case_t_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é, col-1)",
+          "table": "snake_case_t",
+          "columns": [
+            "é",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1)",
+          "table": "snake_case_t",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (é)",
+          "table": "snake_case_t",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\"é\" BLOB PRIMARY KEY NOT NULL,\n  \"col-1\" NUMERIC UNIQUE,\n  UNIQUE (\"é\", [col-1])) WITHOUT ROWID"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "type",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx1",
+          "def": "CREATE INDEX t1_idx1 ON t1 (lower([user_id]))",
+          "table": "t1",
+          "columns": null
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX `t1_idx0` ON t1 (\"a b\") WHERE `a b` IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (key, user_id)",
+          "table": "t1",
+          "columns": [
+            "key",
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type, user_id) REFERENCES snake_case_t (col-1, é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "type",
+            "user_id"
+          ],
+          "referenced_columns": [
+            "col-1",
+            "é"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (key) REFERENCES snake_case_t (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "key"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users (status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "users",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 3)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b) REFERENCES users (Order) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "users",
+          "columns": [
+            "a b"
+          ],
+          "referenced_columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key, user_id)",
+          "table": "t1",
+          "columns": [
+            "key",
+            "user_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `t1` (\n  id BOOLEAN NOT NULL, \"updated\" VARCHAR(10), \"a b\" REFERENCES [users] (\"Order\"), user_id VARCHAR(10) DEFAULT X'00' REFERENCES \"users\" (status), [type] INTEGER NOT NULL, \"key\" BOOLEAN REFERENCES `snake_case_t` ([col-1]), PRIMARY KEY (\"key\", \"user_id\"), CONSTRAINT fk2 FOREIGN KEY (\"type\", user_id) REFERENCES \"snake_case_t\" (\"col-1\", `é`)\n)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "BLOB",
+          "nullable": false,
+          "default": "1 + 2"
+        },
+        {
+          "name": "value",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "",
+          "nullable": false,
+          "default": "'x'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX t2_idx1 ON \"t2\" ([名前])",
+          "table": "t2",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX \"t2_idx0\" ON t2 (amount ASC)",
+          "table": "t2",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (value)",
+          "table": "t2",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "UNIQUE (amount)",
+          "table": "t2",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (amount, value) REFERENCES users (Order, status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "users",
+          "columns": [
+            "amount",
+            "value"
+          ],
+          "referenced_columns": [
+            "Order",
+            "status"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (amount) REFERENCES t1 (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "t1",
+          "columns": [
+            "amount"
+          ],
+          "referenced_columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (value)",
+          "table": "t2",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount)",
+          "table": "t2",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (amount BLOB NOT NULL DEFAULT (1 + 2) UNIQUE REFERENCES t1 (\"a b\"),\n\t\"value\" TEXT UNIQUE,\n\t\"名前\" NOT NULL DEFAULT 'x',\n\tFOREIGN KEY (\"amount\", value) REFERENCES `users`\n)"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "length",
+          "type": "CHARACTER(20)",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "post_id",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "-1"
+        },
+        {
+          "name": "key",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(10)",
+          "nullable": false,
+          "default": "'it''s'"
+        },
+        {
+          "name": "CHECK",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx2",
+          "def": "CREATE UNIQUE INDEX \"posts_idx2\" ON posts ([key] DESC) WHERE [key] IS NOT NULL",
+          "table": "posts",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "posts_idx1",
+          "def": "CREATE INDEX posts_idx1 ON \"posts\" (\"CHECK\")",
+          "table": "posts",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX `posts_idx0` ON posts (\"key\" ASC, \"CHECK\") WHERE \"key\" IS NOT NULL",
+          "table": "posts",
+          "columns": [
+            "key",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "def": "UNIQUE (length, status)",
+          "table": "posts",
+          "columns": [
+            "length",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (status, CHECK)",
+          "table": "posts",
+          "columns": [
+            "status",
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (status) REFERENCES t1 (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "t1",
+          "columns": [
+            "status"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length) REFERENCES t2 (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "t2",
+          "columns": [
+            "length"
+          ],
+          "referenced_columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (length, status)",
+          "table": "posts",
+          "columns": [
+            "length",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (status, CHECK)",
+          "table": "posts",
+          "columns": [
+            "status",
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"posts\" (\n  \"a b\" INT NOT NULL,\n  `length` CHARACTER(20) NOT NULL DEFAULT 1 REFERENCES \"t2\" (\"名前\"),\n  post_id INTEGER NOT NULL DEFAULT -1,\n  \"key\" INTEGER DEFAULT 'it''s',\n  [status] VARCHAR(10) NOT NULL DEFAULT 'it''s' REFERENCES t1 (\"type\") ON DELETE NO ACTION,\n  \"CHECK\" CHARACTER(20),\n  PRIMARY KEY (\"status\", \"CHECK\"),\n  UNIQUE (length, [status])\n)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX tags_idx0 ON [tags] (\"é\" ASC, \"user_id\") WHERE [é] IS NOT NULL",
+          "table": "tags",
+          "columns": [
+            "é",
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "tags",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "tags",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"user_id\" != '')",
+          "table": "tags",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\"user_id\" REAL PRIMARY KEY UNIQUE,\n  \"é\" varchar (255) COLLATE NOCASE,\n  CHECK (\"user_id\" != ''))"
+    },
+    {
+      "name": "v_users0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_users0] AS\tSELECT t.status AS c0, u.`id` AS c1 FROM users AS t LEFT JOIN `t1` AS u ON 1 = 1",
+      "referenced_tables": [
+        "users",
+        "t1"
+      ]
+    },
+    {
+      "name": "v_t11",
+      "type": "view",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_t11` AS SELECT \"a b\", \"key\", \"type\", user_id FROM [t1]",
+      "referenced_tables": [
+        "[t1]"
+      ]
+    },
+    {
+      "name": "v_t12",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_t12\" AS WITH w AS (SELECT \"id\" AS k FROM t1) SELECT k FROM w",
+      "referenced_tables": [
+        "t1"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t1",
+      "columns": [
+        "type",
+        "user_id"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "col-1",
+        "é"
+      ],
+      "def": "FOREIGN KEY (type, user_id) REFERENCES snake_case_t (col-1, é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "key"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (key) REFERENCES snake_case_t (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "status"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES users (status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "a b"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "Order"
+      ],
+      "def": "FOREIGN KEY (a b) REFERENCES users (Order) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "amount",
+        "value"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "Order",
+        "status"
+      ],
+      "def": "FOREIGN KEY (amount, value) REFERENCES users (Order, status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "amount"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "a b"
+      ],
+      "def": "FOREIGN KEY (amount) REFERENCES t1 (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "posts",
+      "columns": [
+        "status"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (status) REFERENCES t1 (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "posts",
+      "columns": [
+        "length"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "名前"
+      ],
+      "def": "FOREIGN KEY (length) REFERENCES t2 (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "name": "synth_092.db",
+  "tables": [
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "ANY",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "key",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "post_id",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx2",
+          "def": "CREATE INDEX \"hyphen_t_idx2\" ON \"hyphen-t\" (lower([é]))",
+          "table": "hyphen-t",
+          "columns": null
+        },
+        {
+          "name": "hyphen_t_idx1",
+          "def": "CREATE INDEX `hyphen_t_idx1` ON \"hyphen-t\" (z9 ASC)",
+          "table": "hyphen-t",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX hyphen_t_idx0 ON \"hyphen-t\" (z9 ASC, \"é\") WHERE `z9` IS NOT NULL",
+          "table": "hyphen-t",
+          "columns": [
+            "z9",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (é)",
+          "table": "hyphen-t",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (é)",
+          "table": "hyphen-t",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\"é\" ANY PRIMARY KEY NOT NULL,\n  z9 REAL NOT NULL,\n  [x] INTEGER NOT NULL,\n  \"data\" BLOB DEFAULT NULL,\n  [key] INTEGER DEFAULT -1,\n  post_id BLOB DEFAULT TRUE Check /* c */ (\"é\" != '')) STRICT"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "REAL",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx2",
+          "def": "CREATE INDEX `a_idx2` ON `a` (updated)",
+          "table": "a",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "a_idx1",
+          "def": "CREATE INDEX a_idx1 ON \"a\" (\"updated\" COLLATE NOCASE, \"check_col\")",
+          "table": "a",
+          "columns": [
+            "updated",
+            "check_col"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX a_idx0 ON \"a\" (check_col ASC, updated)",
+          "table": "a",
+          "columns": [
+            "check_col",
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "a",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "a",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((\"check_col\" \u003e= 0 AND \"check_col\" \u003c 100))",
+          "table": "a",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (\n  check_col DATETIME PRIMARY KEY,\n  updated REAL NOT NULL,\n  CHECK ((\"check_col\" \u003e= 0 AND \"check_col\" \u003c 100)))"
+    },
+    {
+      "name": "v_a0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_a0\" AS /* c */ SELECT t.check_col AS c0, u.\"é\" AS c1 FROM a AS t LEFT JOIN \"hyphen-t\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "a",
+        "\"hyphen-t\""
+      ]
+    },
+    {
+      "name": "v_a1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_a1\" AS -- c\n  WITH w AS (SELECT check_col AS k FROM a) SELECT k FROM w",
+      "referenced_tables": [
+        "a"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

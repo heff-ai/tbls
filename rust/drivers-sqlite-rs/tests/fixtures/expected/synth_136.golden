@@ -1,0 +1,471 @@
+{
+  "name": "synth_136.db",
+  "tables": [
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx2",
+          "def": "CREATE INDEX `users_idx2` ON \"users\" (z9)",
+          "table": "users",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX \"users_idx1\" ON users (lower(z9))",
+          "table": "users",
+          "columns": null
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX \"users_idx0\" ON [users] (z9 ASC) WHERE z9 IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `users` (`z9` varchar (255), `x` BOOLEAN)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "Title",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "ü",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "t2",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES users (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "users",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "t2",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([data] IN (1, 2, 3))",
+          "table": "t2",
+          "columns": [
+            "CHECK",
+            "data"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"data\" \u003e 0)",
+          "table": "t2",
+          "columns": [
+            "CHECK",
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (\"CHECK\" varchar (255) PRIMARY KEY DESC,\n  updated BOOLEAN NOT NULL,\n  Title NUMERIC DEFAULT 'x',\n  \"ü\" BIGINT,\n  \"data\" CONSTRAINT ck CHECK\t([data] IN (1, 2, 3)) REFERENCES users (\"z9\"),\n  CONSTRAINT tck CHECK (\"data\"\n    \u003e 0))"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "col-1",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "CHECK",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "z9",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (a b, Order)",
+          "table": "notes",
+          "columns": [
+            "a b",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (CHECK, a b)",
+          "table": "notes",
+          "columns": [
+            "CHECK",
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (CHECK) REFERENCES users (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "users",
+          "columns": [
+            "CHECK"
+          ],
+          "referenced_columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (col-1) REFERENCES t2 (ü) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "t2",
+          "columns": [
+            "col-1"
+          ],
+          "referenced_columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b, Order)",
+          "table": "notes",
+          "columns": [
+            "a b",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (CHECK, a b)",
+          "table": "notes",
+          "columns": [
+            "CHECK",
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\n  user_id DATETIME DEFAULT '日本',\n  [col-1] VARCHAR(10) NOT NULL REFERENCES t2 (\"ü\"),\n  [CHECK] VARCHAR(10) NOT NULL REFERENCES \"users\" (\"z9\"),\n  \"a b\" DEFAULT '\u003c\u0026\u003e',\n  z9,\n  \"Order\" DECIMAL(10, 2) GENERATED ALWAYS AS (\"user_id\" || '') STORED,\n  PRIMARY KEY (\"CHECK\", \"a b\"),\n  UNIQUE (\"a b\", \"Order\")\n)"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX \"orders_idx0\" ON orders (lower(\"y\"), y)",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "UNIQUE (z9, y)",
+          "table": "orders",
+          "columns": [
+            "z9",
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (y, z9) REFERENCES users (z9, x) ON UPDATE CASCADE ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "users",
+          "columns": [
+            "y",
+            "z9"
+          ],
+          "referenced_columns": [
+            "z9",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9, y)",
+          "table": "orders",
+          "columns": [
+            "z9",
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (`y` \u003e 0)",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof(\"y\") = 'text')",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (y \u003e 0)",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [orders] (\"y\" CHARACTER(20) NOT NULL check (`y` \u003e 0), z9 DATETIME CHECK\t(typeof(\"y\") = 'text'), UNIQUE (z9, y), check (y \u003e 0), CONSTRAINT fk3 FOREIGN KEY (y, z9) REFERENCES users (z9, x) ON UPDATE CASCADE\n)"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "data",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx1",
+          "def": "CREATE INDEX hyphen_t_idx1 ON \"hyphen-t\" (\"a b\") WHERE `a b` IS NOT NULL",
+          "table": "hyphen-t",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "hyphen-t_idx0",
+          "def": "CREATE INDEX `hyphen-t_idx0` ON \"hyphen-t\" (lower(\"CHECK\"), [CHECK]) WHERE \"CHECK\" IS NOT NULL",
+          "table": "hyphen-t",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "def": "UNIQUE (data, y)",
+          "table": "hyphen-t",
+          "columns": [
+            "data",
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "UNIQUE (y)",
+          "table": "hyphen-t",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data, y)",
+          "table": "hyphen-t",
+          "columns": [
+            "data",
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (y)",
+          "table": "hyphen-t",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\n  \"CHECK\" BOOLEAN,\n  value,\n  \"a b\" DECIMAL(10, 2) NOT NULL,\n  \"y\" DATETIME DEFAULT (1 + 2) UNIQUE,\n  data VARCHAR(10),\n  UNIQUE (data, [y])\n)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "t2",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "z9"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES users (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "CHECK"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "z9"
+      ],
+      "def": "FOREIGN KEY (CHECK) REFERENCES users (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "col-1"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "ü"
+      ],
+      "def": "FOREIGN KEY (col-1) REFERENCES t2 (ü) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "orders",
+      "columns": [
+        "y",
+        "z9"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "z9",
+        "x"
+      ],
+      "def": "FOREIGN KEY (y, z9) REFERENCES users (z9, x) ON UPDATE CASCADE ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

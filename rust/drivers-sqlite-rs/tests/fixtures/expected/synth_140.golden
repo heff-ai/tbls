@@ -1,0 +1,670 @@
+{
+  "name": "synth_140.db",
+  "tables": [
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "from",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX tags_idx0 ON \"tags\" ([col-1], \"from\")",
+          "table": "tags",
+          "columns": [
+            "col-1",
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "tags",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "tags",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(\"col-1\") \u003e 9)",
+          "table": "tags",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_tags",
+          "def": "CREATE TRIGGER \"trg_tags\" AFTER INSERT ON tags BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE tags (`col-1` varchar (255) PRIMARY KEY NOT NULL, \"from\" INTEGER CONSTRAINT ck CHECK\t(length(\"col-1\") \u003e 9))"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "TRUE"
+        },
+        {
+          "name": "a b",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx2",
+          "def": "CREATE INDEX t2_idx2 ON \"t2\" (\"a b\")",
+          "table": "t2",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX [t2_idx1] ON [t2] (lower(`a b`), \"a b\")",
+          "table": "t2",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX \"t2_idx0\" ON \"t2\" (lower(`a b`)) WHERE \"a b\" IS NOT NULL",
+          "table": "t2",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "PRIMARY KEY (código, amount)",
+          "table": "t2",
+          "columns": [
+            "código",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "UNIQUE (amount)",
+          "table": "t2",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código) REFERENCES tags (from) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "tags",
+          "columns": [
+            "código"
+          ],
+          "referenced_columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código, amount)",
+          "table": "t2",
+          "columns": [
+            "código",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount)",
+          "table": "t2",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (\"código\" CHARACTER(20) NOT NULL REFERENCES [tags] (\"from\"),\n\t\"amount\" BOOLEAN DEFAULT TRUE UNIQUE,\n\t\"a b\" VARCHAR(10) NOT NULL,\n\tPRIMARY KEY (\"código\", \"amount\")\n) WITHOUT ROWID"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "value",
+          "type": "ANY",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "1 + 2"
+        },
+        {
+          "name": "y",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "ANY",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx1",
+          "def": "CREATE INDEX items_idx1 ON \"items\" (lower(y))",
+          "table": "items",
+          "columns": null
+        },
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX `items_idx0` ON items (lower(\"value\")) WHERE \"value\" IS NOT NULL",
+          "table": "items",
+          "columns": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES tags (from) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "items",
+          "referenced_table": "tags",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (y) REFERENCES t2 (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "t2",
+          "columns": [
+            "y"
+          ],
+          "referenced_columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([id] IN (1, 2, 3))",
+          "table": "items",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\n  value ANY, \"amount\" TEXT NOT NULL DEFAULT (1 + 2), y INTEGER CONSTRAINT ck CHECK\n  ([id] IN (1, 2, 3)) REFERENCES t2 (\"a b\"), e ANY, \"id\" TEXT REFERENCES `tags` (\"from\") ON DELETE SET DEFAULT) STRICT"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "REAL",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "x",
+          "type": "INT",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "length",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "id",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE UNIQUE INDEX `t1_idx0` ON [t1] (\"a b\") WHERE \"a b\" IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "def": "PRIMARY KEY (a b, x)",
+          "table": "t1",
+          "columns": [
+            "a b",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (id)",
+          "table": "t1",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "UNIQUE (x)",
+          "table": "t1",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length) REFERENCES tags (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "tags",
+          "columns": [
+            "length"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b, x)",
+          "table": "t1",
+          "columns": [
+            "a b",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id)",
+          "table": "t1",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (x)",
+          "table": "t1",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (((\"a b\" + 1) * 2) \u003e 0)",
+          "table": "t1",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ([id] != '')",
+          "table": "t1",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check    (post_id != '')",
+          "table": "t1",
+          "columns": [
+            "post_id",
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [t1] (\"post_id\" REAL DEFAULT NULL, \"x\" INT DEFAULT 0 UNIQUE CHECK -- c\n  (((\"a b\" + 1) * 2) \u003e 0), length BLOB DEFAULT 'x' REFERENCES tags (\"col-1\"), id VARCHAR(10) UNIQUE check ([id] != ''), \"a b\" BOOLEAN check /* c */ (post_id != ''), PRIMARY KEY (\"a b\", x))"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "1.5"
+        },
+        {
+          "name": "a b",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "REAL",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE UNIQUE INDEX [CamelCase_idx1] ON \"CamelCase\" (\"type\" ASC, [y]) WHERE `type` IS NOT NULL",
+          "table": "CamelCase",
+          "columns": [
+            "type",
+            "y"
+          ]
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX \"CamelCase_idx0\" ON CamelCase (amount) WHERE amount IS NOT NULL",
+          "table": "CamelCase",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (amount, a b) REFERENCES items (y, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "items",
+          "columns": [
+            "amount",
+            "a b"
+          ],
+          "referenced_columns": [
+            "y",
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (\"name\" != '')",
+          "table": "CamelCase",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([a b] \u003e 0)",
+          "table": "CamelCase",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"CamelCase\" (\n  data varchar (255) DEFAULT 1.5,\n\t\"a b\" double precision,\n\t[type] NUMERIC,\n\ty REAL DEFAULT 'it''s' CHECK -- c\n  (\"name\" != ''),\n\tname VARCHAR(10),\n\t\"código\" INTEGER CHECK\t([a b]\n    \u003e 0),\n\t\"amount\" BOOLEAN,\n\tCONSTRAINT fk4 FOREIGN KEY (amount, `a b`) REFERENCES [items] (\"y\", id) ON UPDATE NO ACTION MATCH SIMPLE)"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "from",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "value",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx1",
+          "def": "CREATE INDEX \"テーブル_idx1\" ON \"テーブル\" (value COLLATE NOCASE)",
+          "table": "テーブル",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE INDEX \"テーブル_idx0\" ON \"テーブル\" (\"from\" ASC, \"a b\")",
+          "table": "テーブル",
+          "columns": [
+            "from",
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_2",
+          "def": "UNIQUE (value, from)",
+          "table": "テーブル",
+          "columns": [
+            "value",
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (from)",
+          "table": "テーブル",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_テーブル_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (value, from)",
+          "table": "テーブル",
+          "columns": [
+            "value",
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (from)",
+          "table": "テーブル",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   ((x \u003e= 0 AND x \u003c 100))",
+          "table": "テーブル",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (\n  `from` varchar (255) PRIMARY KEY CONSTRAINT ck CHECK -- c\n  ((x \u003e= 0 AND x \u003c 100)),\n\t\"a b\" NUMERIC,\n\tz9 INTEGER,\n\t`x` INTEGER DEFAULT X'00',\n\tvalue varchar (255),\n\tUNIQUE (value, \"from\"))"
+    },
+    {
+      "name": "v_t10",
+      "type": "view",
+      "columns": [
+        {
+          "name": "x",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_t10\" AS -- c\n  SELECT [x], `length` FROM \"t1\"",
+      "referenced_tables": [
+        "\"t1\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t2",
+      "columns": [
+        "código"
+      ],
+      "parent_table": "tags",
+      "parent_columns": [
+        "from"
+      ],
+      "def": "FOREIGN KEY (código) REFERENCES tags (from) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "tags",
+      "parent_columns": [
+        "from"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES tags (from) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "y"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "a b"
+      ],
+      "def": "FOREIGN KEY (y) REFERENCES t2 (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "length"
+      ],
+      "parent_table": "tags",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (length) REFERENCES tags (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "amount",
+        "a b"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "y",
+        "id"
+      ],
+      "def": "FOREIGN KEY (amount, a b) REFERENCES items (y, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

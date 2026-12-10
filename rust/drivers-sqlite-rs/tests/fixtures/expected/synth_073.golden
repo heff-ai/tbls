@@ -1,0 +1,178 @@
+{
+  "name": "synth_073.db",
+  "tables": [
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "idx",
+          "type": "VARCHAR(10)",
+          "nullable": false,
+          "default": "-1"
+        },
+        {
+          "name": "data",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE TABLE a (e BIGINT,\n  body DATETIME,\n  [x] NUMERIC GENERATED ALWAYS AS (e || '') VIRTUAL,\n  \"名前\" BLOB DEFAULT TRUE,\n  \"idx\" VARCHAR(10) NOT NULL DEFAULT -1 COLLATE NOCASE,\n  data VARCHAR(10))"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "updated",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "from",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx2",
+          "def": "CREATE INDEX Comments_idx2 ON Comments (lower(updated), updated) WHERE \"updated\" IS NOT NULL",
+          "table": "Comments",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX Comments_idx1 ON Comments (\"from\" DESC)",
+          "table": "Comments",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE UNIQUE INDEX [Comments_idx0] ON `Comments` (\"from\") WHERE \"from\" IS NOT NULL",
+          "table": "Comments",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (from, CHECK)",
+          "table": "Comments",
+          "columns": [
+            "from",
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (from, CHECK)",
+          "table": "Comments",
+          "columns": [
+            "from",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (\"CHECK\" \u003e 0)",
+          "table": "Comments",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (abs(\"CHECK\") \u003c 5)",
+          "table": "Comments",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Comments\" (\n  \"CHECK\" BLOB DEFAULT 1,\n\tupdated DATETIME DEFAULT (1 + 2),\n\t\"from\" INT CHECK -- c\n  (\"CHECK\"\n    \u003e 0),\n\tPRIMARY KEY (\"from\", \"CHECK\"),\n\tCONSTRAINT tck CHECK (abs(\"CHECK\") \u003c 5))"
+    },
+    {
+      "name": "v_Comments0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_Comments0` AS SELECT \"updated\", \"from\" FROM Comments",
+      "referenced_tables": [
+        "Comments"
+      ]
+    },
+    {
+      "name": "v_a1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_a1 AS SELECT t.e AS c0, u.\"CHECK\" AS c1 FROM [a] AS t LEFT JOIN Comments AS u ON 1 = 1",
+      "referenced_tables": [
+        "[a]",
+        "Comments"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

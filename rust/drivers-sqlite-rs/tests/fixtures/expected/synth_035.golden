@@ -1,0 +1,453 @@
+{
+  "name": "synth_035.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "idx",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx1",
+          "def": "CREATE UNIQUE INDEX `logs_idx1` ON logs (lower(x), x) WHERE \"x\" IS NOT NULL",
+          "table": "logs",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "logs_idx0",
+          "def": "CREATE UNIQUE INDEX logs_idx0 ON \"logs\" (lower(\"x\"))",
+          "table": "logs",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (idx, id)",
+          "table": "logs",
+          "columns": [
+            "idx",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (id, idx)",
+          "table": "logs",
+          "columns": [
+            "id",
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx, id)",
+          "table": "logs",
+          "columns": [
+            "idx",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id, idx)",
+          "table": "logs",
+          "columns": [
+            "id",
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (\"col-1\" BETWEEN 0 AND 10)",
+          "table": "logs",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\"id\" INTEGER DEFAULT '' COLLATE NOCASE,\n  `idx` BOOLEAN,\n  x DECIMAL(10, 2) CONSTRAINT ck CHECK -- c\n  (\"col-1\" BETWEEN 0 AND 10),\n  \"col-1\" INTEGER,\n  PRIMARY KEY (\"id\", \"idx\"),\n  UNIQUE (\"idx\", id)\n) WITHOUT ROWID"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "BIGINT",
+          "nullable": false,
+          "default": "'x'"
+        },
+        {
+          "name": "amount",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "名前",
+          "type": "INT",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "key",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX \"hyphen_t_idx0\" ON \"hyphen-t\" ([amount] ASC)",
+          "table": "hyphen-t",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "UNIQUE (é, updated)",
+          "table": "hyphen-t",
+          "columns": [
+            "é",
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (updated, é) REFERENCES logs (id, idx) ON UPDATE SET NULL ON DELETE NO ACTION MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "logs",
+          "columns": [
+            "updated",
+            "é"
+          ],
+          "referenced_columns": [
+            "id",
+            "idx"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES logs (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "logs",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é, updated)",
+          "table": "hyphen-t",
+          "columns": [
+            "é",
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof(\"é\") = 'text')",
+          "table": "hyphen-t",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"é\" \u003e 0)",
+          "table": "hyphen-t",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([from] BETWEEN 0 AND 10)",
+          "table": "hyphen-t",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\"é\" BOOLEAN CHECK (typeof(\"é\") = 'text'), \"from\" BIGINT NOT NULL DEFAULT 'x', amount DATETIME CONSTRAINT ck CHECK (\"é\"\n    \u003e 0), updated DATETIME DEFAULT '\u003c\u0026\u003e', \"名前\" INT DEFAULT X'00' REFERENCES \"logs\" (\"x\"), [key] DECIMAL(10, 2), `check_col` CHARACTER(20), UNIQUE (\"é\", `updated`), CONSTRAINT tck CHECK ([from] BETWEEN 0 AND 10), CONSTRAINT fk1 FOREIGN KEY (updated, \"é\") REFERENCES `logs` (id, \"idx\") ON UPDATE SET NULL)"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE INDEX \"snake_case_t_idx0\" ON snake_case_t (Title) WHERE Title IS NOT NULL",
+          "table": "snake_case_t",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "def": "UNIQUE (Title)",
+          "table": "snake_case_t",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "snake_case_t",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Title, post_id) REFERENCES logs (id, idx) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "logs",
+          "columns": [
+            "Title",
+            "post_id"
+          ],
+          "referenced_columns": [
+            "id",
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title)",
+          "table": "snake_case_t",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "snake_case_t",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ([é] \u003e 0)",
+          "table": "snake_case_t",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"é\" \u003e 0)",
+          "table": "snake_case_t",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `snake_case_t` (\n  `post_id` CHARACTER(20) PRIMARY KEY,\n\t\"Title\" REAL NOT NULL UNIQUE,\n\t\"é\" BOOLEAN check\t([é] \u003e 0),\n\tCONSTRAINT tck CHECK (\"é\" \u003e 0),\n\tCONSTRAINT fk2 FOREIGN KEY (Title, post_id) REFERENCES \"logs\" (`id`, \"idx\")\n)"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "BOOLEAN",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON b (lower(id))",
+          "table": "b",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_b_3",
+          "def": "UNIQUE (id, status)",
+          "table": "b",
+          "columns": [
+            "id",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "def": "UNIQUE (status)",
+          "table": "b",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "b",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_b_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id, status)",
+          "table": "b",
+          "columns": [
+            "id",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (status)",
+          "table": "b",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "b",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE b (id VARCHAR(10) PRIMARY KEY DESC UNIQUE,\n\t\"status\" BOOLEAN NOT NULL UNIQUE,\n\tUNIQUE (\"id\", [status])\n)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "updated",
+        "é"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "id",
+        "idx"
+      ],
+      "def": "FOREIGN KEY (updated, é) REFERENCES logs (id, idx) ON UPDATE SET NULL ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES logs (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "Title",
+        "post_id"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "id",
+        "idx"
+      ],
+      "def": "FOREIGN KEY (Title, post_id) REFERENCES logs (id, idx) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

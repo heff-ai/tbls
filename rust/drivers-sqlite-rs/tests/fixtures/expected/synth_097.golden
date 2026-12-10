@@ -1,0 +1,280 @@
+{
+  "name": "synth_097.db",
+  "tables": [
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "name",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "Title",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "Order",
+          "type": "REAL",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "x",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_users_2",
+          "def": "PRIMARY KEY (x, updated)",
+          "table": "users",
+          "columns": [
+            "x",
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "UNIQUE (Order)",
+          "table": "users",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x, updated)",
+          "table": "users",
+          "columns": [
+            "x",
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order)",
+          "table": "users",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (\"Order\" BETWEEN 0 AND 10)",
+          "table": "users",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users ([name] BOOLEAN NOT NULL CONSTRAINT ck CHECK /* c */ (\"Order\" BETWEEN 0 AND 10),\n  \"updated\" NUMERIC,\n  `length` NUMERIC NOT NULL,\n  [Title] BIGINT DEFAULT 'x',\n  \"Order\" REAL DEFAULT 'it''s' UNIQUE,\n  x CHARACTER(20),\n  PRIMARY KEY (x, `updated`)\n)"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "from",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_a_3",
+          "def": "UNIQUE (value)",
+          "table": "a",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (z9)",
+          "table": "a",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (updated)",
+          "table": "a",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (from, updated) REFERENCES users (x, updated) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "users",
+          "columns": [
+            "from",
+            "updated"
+          ],
+          "referenced_columns": [
+            "x",
+            "updated"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body) REFERENCES users (Order) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE",
+          "table": "a",
+          "referenced_table": "users",
+          "columns": [
+            "body"
+          ],
+          "referenced_columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (updated) REFERENCES users (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "users",
+          "columns": [
+            "updated"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (value)",
+          "table": "a",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9)",
+          "table": "a",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (updated)",
+          "table": "a",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ((value \u003e= 0 AND value \u003c 100))",
+          "table": "a",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"from\" \u003e 0)",
+          "table": "a",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (\n  updated BLOB PRIMARY KEY DESC REFERENCES \"users\" ([x]), z9 varchar (255) UNIQUE, body CHARACTER(20) NOT NULL REFERENCES \"users\" (\"Order\") ON DELETE SET NULL, \"from\" double precision NOT NULL check\n  ((value \u003e= 0 AND value \u003c 100)), value double precision UNIQUE check (\"from\" \u003e 0), FOREIGN KEY ([from], updated) REFERENCES users)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "a",
+      "columns": [
+        "from",
+        "updated"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "x",
+        "updated"
+      ],
+      "def": "FOREIGN KEY (from, updated) REFERENCES users (x, updated) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "body"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "Order"
+      ],
+      "def": "FOREIGN KEY (body) REFERENCES users (Order) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "updated"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (updated) REFERENCES users (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,2 @@
+CREATE TABLE ok (id INTEGER PRIMARY KEY, v TEXT);
+CREATE INDEX "idx`v" ON ok (v);

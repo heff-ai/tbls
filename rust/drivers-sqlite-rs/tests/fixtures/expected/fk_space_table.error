@@ -1,0 +1,1 @@
+can not parse foreign key: FOREIGN KEY (user_id) REFERENCES user list (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE

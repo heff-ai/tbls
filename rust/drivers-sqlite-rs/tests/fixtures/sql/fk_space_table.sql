@@ -1,0 +1,2 @@
+CREATE TABLE "user list" (id INTEGER PRIMARY KEY);
+CREATE TABLE posts (id INTEGER PRIMARY KEY, user_id INT REFERENCES "user list" (id));

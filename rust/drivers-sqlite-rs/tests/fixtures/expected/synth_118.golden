@@ -1,0 +1,171 @@
+{
+  "name": "synth_118.db",
+  "tables": [
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "é",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "e",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "value",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Ünï_3",
+          "def": "UNIQUE (Order, idx)",
+          "table": "Ünï",
+          "columns": [
+            "Order",
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "def": "UNIQUE (value)",
+          "table": "Ünï",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "UNIQUE (idx)",
+          "table": "Ünï",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order, idx)",
+          "table": "Ünï",
+          "columns": [
+            "Order",
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (value)",
+          "table": "Ünï",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx)",
+          "table": "Ünï",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (e IN (1, 2, 3))",
+          "table": "Ünï",
+          "columns": [
+            "e",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"e\" LIKE '%(%'))",
+          "table": "Ünï",
+          "columns": [
+            "e",
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" (\n  \"Order\" NUMERIC DEFAULT NULL, [é] CHARACTER(20) DEFAULT '日本', e CHARACTER(20), \"CHECK\" INT CONSTRAINT ck CHECK (e IN (1, 2, 3)), \"idx\" NUMERIC DEFAULT (1 + 2) UNIQUE, value VARCHAR(10) UNIQUE, UNIQUE (\"Order\", \"idx\"), CHECK (\"e\" LIKE '%(%'))"
+    },
+    {
+      "name": "v_Ünï0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "é",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_Ünï0] AS -- c\n  SELECT \"é\", value, [Order], e FROM \"Ünï\"",
+      "referenced_tables": [
+        "\"Ünï\""
+      ]
+    },
+    {
+      "name": "v_Ünï1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "value",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_Ünï1\" AS -- c\n  SELECT [value] FROM \"Ünï\"",
+      "referenced_tables": [
+        "\"Ünï\""
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,619 @@
+{
+  "name": "synth_067.db",
+  "tables": [
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "BLOB",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX `hyphen_t_idx0` ON `hyphen-t` (lower([é]), \"é\")",
+          "table": "hyphen-t",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (é)",
+          "table": "hyphen-t",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (é)",
+          "table": "hyphen-t",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\"é\" NUMERIC PRIMARY KEY UNIQUE,\n  [ü] BLOB NOT NULL)"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "from",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "INT",
+          "nullable": true,
+          "default": "1.5"
+        },
+        {
+          "name": "post_id",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "double precision",
+          "nullable": false,
+          "default": "datetime('now')"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_notes_4",
+          "def": "UNIQUE (ü, id)",
+          "table": "notes",
+          "columns": [
+            "ü",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_3",
+          "def": "UNIQUE (a b)",
+          "table": "notes",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (x)",
+          "table": "notes",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "notes",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (from) REFERENCES hyphen-t (é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "from"
+          ],
+          "referenced_columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_4",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü, id)",
+          "table": "notes",
+          "columns": [
+            "ü",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b)",
+          "table": "notes",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (x)",
+          "table": "notes",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "notes",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\"id\" DATETIME PRIMARY KEY,\n\t\"from\" DATETIME,\n\t\"ü\" VARCHAR(10) GENERATED ALWAYS AS (\"id\" || ''),\n\t\"x\" INT DEFAULT 1.5 UNIQUE,\n\t\"post_id\",\n\t\"a b\" INT UNIQUE,\n\t\"value\" double precision NOT NULL DEFAULT (datetime('now')),\n\tUNIQUE (\"ü\", [id]),\n\tFOREIGN KEY (\"from\") REFERENCES \"hyphen-t\"\n) WITHOUT ROWID"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX orders_idx0 ON `orders` (lower([id]))",
+          "table": "orders",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (key)",
+          "table": "orders",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "orders",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"key\" \u003e 0)",
+          "table": "orders",
+          "columns": [
+            "key",
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE orders (\"key\" REAL PRIMARY KEY DESC,\n  [e] INTEGER NOT NULL CONSTRAINT ck CHECK (\"key\"\n    \u003e 0),\n  \"id\" VARCHAR(10)\n)"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX `Comments_idx1` ON \"Comments\" (length) WHERE length IS NOT NULL",
+          "table": "Comments",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX Comments_idx0 ON \"Comments\" ([x]) WHERE x IS NOT NULL",
+          "table": "Comments",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "Comments",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (check_col, x) REFERENCES hyphen-t (ü, é) ON UPDATE CASCADE ON DELETE NO ACTION MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "check_col",
+            "x"
+          ],
+          "referenced_columns": [
+            "ü",
+            "é"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (check_col) REFERENCES notes (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "notes",
+          "columns": [
+            "check_col"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "Comments",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (check_col double precision PRIMARY KEY DESC REFERENCES notes ON DELETE NO ACTION, \"x\" NUMERIC, length CHARACTER(20) NOT NULL, CONSTRAINT fk3 FOREIGN KEY (check_col, x) REFERENCES \"hyphen-t\" (\"ü\", \"é\") ON UPDATE CASCADE\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "REAL",
+          "nullable": false,
+          "default": "'it''s'"
+        },
+        {
+          "name": "código",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "length",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX \"t1_idx0\" ON \"t1\" (\"é\") WHERE \"é\" IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "PRIMARY KEY (amount, código)",
+          "table": "t1",
+          "columns": [
+            "amount",
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "UNIQUE (código)",
+          "table": "t1",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (amount, código)",
+          "table": "t1",
+          "columns": [
+            "amount",
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (código)",
+          "table": "t1",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\n  \"amount\" REAL NOT NULL DEFAULT 'it''s',\n  \"código\" BOOLEAN UNIQUE,\n  \"é\" CHARACTER(20) NOT NULL,\n  \"length\",\n  PRIMARY KEY (amount, \"código\")\n)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "post_id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx0",
+          "def": "CREATE UNIQUE INDEX tags_idx0 ON tags (lower(\"amount\"))",
+          "table": "tags",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (post_id, amount)",
+          "table": "tags",
+          "columns": [
+            "post_id",
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (amount) REFERENCES Comments (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "Comments",
+          "columns": [
+            "amount"
+          ],
+          "referenced_columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (amount) REFERENCES Comments (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "Comments",
+          "columns": [
+            "amount"
+          ],
+          "referenced_columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id, amount)",
+          "table": "tags",
+          "columns": [
+            "post_id",
+            "amount"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (post_id IN (1, 2, 3))",
+          "table": "tags",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"col-1\" + 1) * 2) \u003e 0)",
+          "table": "tags",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\"col-1\" DECIMAL(10, 2),\n  z9 VARCHAR(10) NOT NULL,\n  post_id INTEGER CONSTRAINT ck CHECK  (post_id IN (1, 2, 3)),\n  \"updated\" varchar (255),\n  `amount` BLOB NOT NULL REFERENCES \"Comments\",\n  data BOOLEAN GENERATED ALWAYS AS (\"col-1\" || '') VIRTUAL,\n  PRIMARY KEY (\"post_id\", \"amount\"),\n  CONSTRAINT tck CHECK (((\"col-1\" + 1) * 2) \u003e 0),\n  FOREIGN KEY ([amount]) REFERENCES \"Comments\")"
+    },
+    {
+      "name": "v_hyphen_t0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_hyphen_t0` AS  SELECT t.`é` AS c0, u.id AS c1 FROM \"hyphen-t\" AS t  LEFT JOIN \"notes\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"hyphen-t\"",
+        "\"notes\""
+      ]
+    },
+    {
+      "name": "v_Comments1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_Comments1 AS /* c */ SELECT t.check_col AS c0, u.\"id\" AS c1 FROM `Comments` AS t /* c */ LEFT JOIN notes AS u ON 1 = 1",
+      "referenced_tables": [
+        "Comments",
+        "notes"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "notes",
+      "columns": [
+        "from"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "é"
+      ],
+      "def": "FOREIGN KEY (from) REFERENCES hyphen-t (é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Comments",
+      "columns": [
+        "check_col",
+        "x"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "ü",
+        "é"
+      ],
+      "def": "FOREIGN KEY (check_col, x) REFERENCES hyphen-t (ü, é) ON UPDATE CASCADE ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Comments",
+      "columns": [
+        "check_col"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (check_col) REFERENCES notes (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "amount"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (amount) REFERENCES Comments (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "amount"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (amount) REFERENCES Comments (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

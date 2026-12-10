@@ -1,0 +1,605 @@
+{
+  "name": "synth_108.db",
+  "tables": [
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "a b",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false,
+          "default": "X'00'"
+        },
+        {
+          "name": "body",
+          "type": "BIGINT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX `docs_idx0` ON docs (name)",
+          "table": "docs",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (é)",
+          "table": "docs",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (é)",
+          "table": "docs",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"é\" \u003e 0)",
+          "table": "docs",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"a b\" \u003e 0)",
+          "table": "docs",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ((`name` \u003e= 0 AND `name` \u003c 100))",
+          "table": "docs",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `docs` (\n  \"é\" DECIMAL(10, 2) PRIMARY KEY check (\"é\" \u003e 0),\n  \"código\" VARCHAR(10) CHECK\t(\"a b\" \u003e 0),\n  `updated` BLOB DEFAULT CURRENT_TIMESTAMP check  ((`name` \u003e= 0 AND `name` \u003c 100)),\n  \"a b\" double precision NOT NULL,\n  `name` DECIMAL(10, 2) NOT NULL DEFAULT X'00',\n  body BIGINT NOT NULL)"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "created",
+          "type": "BLOB",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx2",
+          "def": "CREATE INDEX \"b_idx2\" ON \"b\" (`y`)",
+          "table": "b",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "b_idx1",
+          "def": "CREATE INDEX `b_idx1` ON b (\"名前\") WHERE \"名前\" IS NOT NULL",
+          "table": "b",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON b (lower(\"CHECK\"), [CHECK])",
+          "table": "b",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "def": "PRIMARY KEY (名前, CHECK)",
+          "table": "b",
+          "columns": [
+            "名前",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "UNIQUE (CHECK)",
+          "table": "b",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (idx) REFERENCES docs (é) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "b",
+          "referenced_table": "docs",
+          "columns": [
+            "idx"
+          ],
+          "referenced_columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前, CHECK)",
+          "table": "b",
+          "columns": [
+            "名前",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (CHECK)",
+          "table": "b",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"b\" (\"名前\" DATETIME, y DECIMAL(10, 2) GENERATED ALWAYS AS (\"名前\" || '') VIRTUAL, \"idx\" VARCHAR(10) REFERENCES [docs] ON DELETE CASCADE, \"CHECK\" TEXT NOT NULL DEFAULT (datetime('now')) UNIQUE, created BLOB NOT NULL, PRIMARY KEY (\"名前\", \"CHECK\"))"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "ANY",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx1",
+          "def": "CREATE UNIQUE INDEX tags_idx1 ON \"tags\" (\"status\" COLLATE NOCASE) WHERE status IS NOT NULL",
+          "table": "tags",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX `tags_idx0` ON tags (created) WHERE [created] IS NOT NULL",
+          "table": "tags",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (`created` INTEGER,\n  status ANY\n) STRICT"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "REAL",
+          "nullable": true,
+          "default": "''"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (e BETWEEN 0 AND 10)",
+          "table": "Comments",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (e REAL DEFAULT '',\n  CONSTRAINT tck CHECK (e BETWEEN 0 AND 10))"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "name",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "ü",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "id",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx1",
+          "def": "CREATE INDEX items_idx1 ON items (\"código\")",
+          "table": "items",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX items_idx0 ON items (\"código\" ASC)",
+          "table": "items",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (código)",
+          "table": "items",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES Comments (e) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "Comments",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES tags (created) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "items",
+          "referenced_table": "tags",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código)",
+          "table": "items",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([ü] != '')",
+          "table": "items",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((user_id + 1) * 2) \u003e 0)",
+          "table": "items",
+          "columns": [
+            "user_id",
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ((\"名前\" \u003e= 0 AND \"名前\" \u003c 100))",
+          "table": "items",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\"código\" REAL PRIMARY KEY UNIQUE CHECK ([ü] != ''), `名前` TEXT DEFAULT 1, [name] DECIMAL(10, 2) NOT NULL DEFAULT '', \"ü\" INTEGER NOT NULL Check (abs([名前]) \u003c 5) COLLATE NOCASE, user_id varchar (255) DEFAULT 'x' REFERENCES tags ([created]) ON DELETE RESTRICT, `id` REAL CONSTRAINT ck CHECK (((user_id + 1) * 2) \u003e 0), check ((\"名前\" \u003e= 0 AND \"名前\" \u003c 100)), CONSTRAINT fk4 FOREIGN KEY ([名前]) REFERENCES [Comments] (e) ON UPDATE NO ACTION\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "ü",
+          "type": "DATETIME",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx1",
+          "def": "CREATE INDEX \"t1_idx1\" ON \"t1\" (length DESC)",
+          "table": "t1",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX t1_idx0 ON t1 (lower(\"ü\"), \"ü\")",
+          "table": "t1",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (x)",
+          "table": "t1",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (length)",
+          "table": "t1",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (x)",
+          "table": "t1",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (length)",
+          "table": "t1",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"ü\" IS NOT NULL)",
+          "table": "t1",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check   (((length + 1) * 2) \u003e 0)",
+          "table": "t1",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (length BOOLEAN PRIMARY KEY DESC UNIQUE, user_id double precision, x BOOLEAN UNIQUE COLLATE NOCASE, check_col BOOLEAN NOT NULL check\t(\"ü\" IS NOT NULL), \"ü\" DATETIME NOT NULL check -- c\n  (((length + 1) * 2) \u003e 0))"
+    },
+    {
+      "name": "v_t10",
+      "type": "view",
+      "columns": [
+        {
+          "name": "length",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_t10\" AS\n  SELECT length, \"x\" FROM \"t1\"",
+      "referenced_tables": [
+        "\"t1\""
+      ]
+    },
+    {
+      "name": "v_b1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_b1\" AS\tSELECT t.`名前` AS c0, u.length AS c1 FROM [b] AS t /* c */ LEFT JOIN t1 AS u ON 1 = 1",
+      "referenced_tables": [
+        "[b]",
+        "t1"
+      ]
+    },
+    {
+      "name": "v_tags2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_tags2 AS SELECT t.created AS c0, u.`名前` AS c1 FROM \"tags\" AS t  LEFT JOIN b AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"tags\"",
+        "b"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "b",
+      "columns": [
+        "idx"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "é"
+      ],
+      "def": "FOREIGN KEY (idx) REFERENCES docs (é) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "e"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES Comments (e) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "tags",
+      "parent_columns": [
+        "created"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES tags (created) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

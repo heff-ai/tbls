@@ -1,0 +1,630 @@
+{
+  "name": "synth_115.db",
+  "tables": [
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "def": "UNIQUE (key)",
+          "table": "posts",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "posts",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key)",
+          "table": "posts",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "posts",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (\"名前\" BETWEEN 0 AND 10)",
+          "table": "posts",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"user_id\" \u003e 0)",
+          "table": "posts",
+          "columns": [
+            "user_id",
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE posts (\n  user_id double precision PRIMARY KEY,\n\t`id` VARCHAR(10) NOT NULL,\n\t\"key\" TEXT UNIQUE,\n\t`名前` TEXT CHECK -- c\n  (\"名前\" BETWEEN 0 AND 10),\n\tpost_id TEXT DEFAULT NULL,\n\tCONSTRAINT tck CHECK (\"user_id\" \u003e 0))"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": false,
+          "default": "'it''s'"
+        },
+        {
+          "name": "Title",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "datetime('now')"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx2",
+          "def": "CREATE UNIQUE INDEX \"users_idx2\" ON \"users\" (\"y\" COLLATE NOCASE)",
+          "table": "users",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX [users_idx1] ON \"users\" (lower(`id`))",
+          "table": "users",
+          "columns": null
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX users_idx0 ON \"users\" (\"Title\" ASC)",
+          "table": "users",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (check_col) REFERENCES posts (user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "users",
+          "referenced_table": "posts",
+          "columns": [
+            "check_col"
+          ],
+          "referenced_columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (abs(Title) \u003c 5)",
+          "table": "users",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (length(id) \u003e 8)",
+          "table": "users",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (Title LIKE '%(%'), FOREIGN KEY (check_col) REFERENCES [posts])",
+          "table": "users",
+          "columns": [
+            "Title",
+            "check_col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (`id` BIGINT NOT NULL DEFAULT 'it''s',\n  Title BLOB,\n  y VARCHAR(10) check (abs(Title) \u003c 5),\n  check_col INTEGER NOT NULL DEFAULT (datetime('now')) check (length(id) \u003e 8),\n  CHECK (Title LIKE '%(%'),\n  FOREIGN KEY (check_col) REFERENCES [posts])"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "z9",
+          "type": "BIGINT",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9) REFERENCES posts (key) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "posts",
+          "columns": [
+            "z9"
+          ],
+          "referenced_columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((y + 1) * 2) \u003e 0)",
+          "table": "snake_case_t",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `snake_case_t` (\n  \"é\" DATETIME COLLATE NOCASE, \"y\", \"from\" BIGINT DEFAULT (1 + 2) CHECK\n  (((y + 1) * 2) \u003e 0), [z9] BIGINT NOT NULL REFERENCES [posts] (\"key\") ON DELETE SET NULL)"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "x",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX Comments_idx1 ON Comments (lower(\"col-1\"))",
+          "table": "Comments",
+          "columns": null
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX Comments_idx0 ON \"Comments\" ([col-1])",
+          "table": "Comments",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (y) REFERENCES posts (key) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "posts",
+          "columns": [
+            "y"
+          ],
+          "referenced_columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof(\"col-1\") = 'text')",
+          "table": "Comments",
+          "columns": [
+            "col-1",
+            "y",
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Comments\" (\"col-1\" REAL,\n\ty varchar (255) DEFAULT CURRENT_TIMESTAMP CHECK\t(typeof(\"col-1\") = 'text') REFERENCES posts (`key`) ON DELETE SET DEFAULT,\n\t\"x\" DATETIME GENERATED ALWAYS AS (\"col-1\" || '') VIRTUAL)"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "double precision",
+          "nullable": true,
+          "default": "'日本'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx2",
+          "def": "CREATE INDEX \"orders_idx2\" ON orders ([idx] DESC) WHERE [idx] IS NOT NULL",
+          "table": "orders",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "orders_idx1",
+          "def": "CREATE INDEX orders_idx1 ON `orders` (z9, [key]) WHERE z9 IS NOT NULL",
+          "table": "orders",
+          "columns": [
+            "z9",
+            "key"
+          ]
+        },
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX orders_idx0 ON \"orders\" (lower(\"key\"), \"key\")",
+          "table": "orders",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "def": "UNIQUE (z9)",
+          "table": "orders",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (idx)",
+          "table": "orders",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9) REFERENCES posts (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "posts",
+          "columns": [
+            "z9"
+          ],
+          "referenced_columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9)",
+          "table": "orders",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (idx)",
+          "table": "orders",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"idx\" \u003e 0)",
+          "table": "orders",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE orders (\n  \"idx\" INT PRIMARY KEY NOT NULL Check  (\"idx\" IN (1, 2, 3)),\n\tz9 BLOB NOT NULL UNIQUE CHECK (\"idx\" \u003e 0) REFERENCES posts (\"名前\"),\n\t\"key\" double precision DEFAULT '日本'\n)"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "double precision",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "CHECK",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (key, CHECK)",
+          "table": "notes",
+          "columns": [
+            "key",
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (CHECK) REFERENCES Comments (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "Comments",
+          "columns": [
+            "CHECK"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (value) REFERENCES users (y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "users",
+          "columns": [
+            "value"
+          ],
+          "referenced_columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key, CHECK)",
+          "table": "notes",
+          "columns": [
+            "key",
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\n  \"名前\" varchar (255) NOT NULL,\n  [value] DECIMAL(10, 2) NOT NULL REFERENCES users (\"y\"),\n  \"key\" BIGINT NOT NULL,\n  \"col-1\" double precision DEFAULT 'it''s',\n  \"CHECK\" INT NOT NULL REFERENCES [Comments] (\"col-1\"),\n  \"a b\" INT,\n  PRIMARY KEY (\"key\", \"CHECK\")\n)"
+    },
+    {
+      "name": "v_notes0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "key",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_notes0\" AS SELECT \"key\", \"a b\", \"col-1\", [value] FROM \"notes\"",
+      "referenced_tables": [
+        "\"notes\""
+      ]
+    },
+    {
+      "name": "v_users1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_users1` AS\n  SELECT \"check_col\", id, y FROM `users`",
+      "referenced_tables": [
+        "users"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "users",
+      "columns": [
+        "check_col"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "user_id"
+      ],
+      "def": "FOREIGN KEY (check_col) REFERENCES posts (user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "z9"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "key"
+      ],
+      "def": "FOREIGN KEY (z9) REFERENCES posts (key) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE"
+    },
+    {
+      "table": "Comments",
+      "columns": [
+        "y"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "key"
+      ],
+      "def": "FOREIGN KEY (y) REFERENCES posts (key) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    },
+    {
+      "table": "orders",
+      "columns": [
+        "z9"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "名前"
+      ],
+      "def": "FOREIGN KEY (z9) REFERENCES posts (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "CHECK"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (CHECK) REFERENCES Comments (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "value"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "y"
+      ],
+      "def": "FOREIGN KEY (value) REFERENCES users (y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

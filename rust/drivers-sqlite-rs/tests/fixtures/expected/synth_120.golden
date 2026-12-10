@@ -1,0 +1,234 @@
+{
+  "name": "synth_120.db",
+  "tables": [
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx2",
+          "def": "CREATE INDEX \"Ünï_idx2\" ON \"Ünï\" (lower(\"data\"), data)",
+          "table": "Ünï",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "Ünï_idx1",
+          "def": "CREATE INDEX \"Ünï_idx1\" ON \"Ünï\" (\"post_id\") WHERE `post_id` IS NOT NULL",
+          "table": "Ünï",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE INDEX \"Ünï_idx0\" ON \"Ünï\" (post_id)",
+          "table": "Ünï",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "Ünï",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id)",
+          "table": "Ünï",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"data\" LIKE '%(%'))",
+          "table": "Ünï",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" (\n  `post_id` TEXT PRIMARY KEY NOT NULL UNIQUE, \"data\" DECIMAL(10, 2), CONSTRAINT tck CHECK (\"data\" LIKE '%(%'))"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "''"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "テーブル",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Order) REFERENCES Ünï (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "Ünï",
+          "columns": [
+            "Order"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (CHECK) REFERENCES Ünï (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "Ünï",
+          "columns": [
+            "CHECK"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "テーブル",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((\"CHECK\" \u003e= 0 AND \"CHECK\" \u003c 100))",
+          "table": "テーブル",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (\n  \"CHECK\" double precision PRIMARY KEY COLLATE NOCASE REFERENCES \"Ünï\" ON DELETE NO ACTION, \"Order\" BLOB DEFAULT '' REFERENCES `Ünï` (\"post_id\"), CHECK ((\"CHECK\" \u003e= 0 AND \"CHECK\" \u003c 100))\n)"
+    },
+    {
+      "name": "v_テーブル0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_テーブル0\" AS  WITH w AS (SELECT \"CHECK\" AS k FROM \"テーブル\") SELECT k FROM w",
+      "referenced_tables": [
+        "\"テーブル\""
+      ]
+    },
+    {
+      "name": "v_テーブル1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_テーブル1\" AS  SELECT t.`CHECK` AS c0, u.[post_id] AS c1 FROM \"テーブル\" AS t /* c */ LEFT JOIN [Ünï] AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"テーブル\"",
+        "[Ünï]"
+      ]
+    },
+    {
+      "name": "v_テーブル2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_テーブル2\" AS  SELECT \"CHECK\", \"Order\" FROM \"テーブル\"",
+      "referenced_tables": [
+        "\"テーブル\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "テーブル",
+      "columns": [
+        "Order"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (Order) REFERENCES Ünï (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "CHECK"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (CHECK) REFERENCES Ünï (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

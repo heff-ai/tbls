@@ -1,0 +1,38 @@
+{
+  "name": "empty_column_name.db",
+  "tables": [
+    {
+      "name": "emptycol",
+      "type": "table",
+      "columns": [
+        {
+          "name": "",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (x \u003e 0)",
+          "table": "emptycol",
+          "columns": [
+            "",
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE emptycol (\"\" TEXT, x INT, CHECK (x \u003e 0))"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

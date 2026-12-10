@@ -1,0 +1,32 @@
+{
+  "name": "shadow_victim_ok.db",
+  "tables": [
+    {
+      "name": "keep_me",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "keep_me",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE keep_me (id INTEGER PRIMARY KEY)"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

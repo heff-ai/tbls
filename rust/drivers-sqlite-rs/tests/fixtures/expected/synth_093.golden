@@ -1,0 +1,79 @@
+{
+  "name": "synth_093.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "''"
+        }
+      ],
+      "def": "CREATE TABLE notes (\n  length TEXT COLLATE NOCASE, \"idx\" BLOB DEFAULT '' Check /* c */ (\"idx\" != '') COLLATE NOCASE\n) STRICT"
+    },
+    {
+      "name": "v_notes0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "length",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_notes0 AS SELECT length FROM notes",
+      "referenced_tables": [
+        "notes"
+      ]
+    },
+    {
+      "name": "v_notes1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "length",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_notes1] AS SELECT `length`, [idx] FROM notes",
+      "referenced_tables": [
+        "notes"
+      ]
+    },
+    {
+      "name": "fts_0",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE \"fts_0\" USING fts5(a, b)"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

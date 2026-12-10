@@ -1,0 +1,270 @@
+{
+  "name": "synth_129.db",
+  "tables": [
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "from",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (key, é)",
+          "table": "CamelCase",
+          "columns": [
+            "key",
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key, é)",
+          "table": "CamelCase",
+          "columns": [
+            "key",
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"CamelCase\" (\n  \"é\" NUMERIC,\n\t\"key\" varchar (255) DEFAULT -1 COLLATE NOCASE,\n\t\"from\" INTEGER NOT NULL COLLATE NOCASE,\n\tPRIMARY KEY (\"key\", \"é\")\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "length",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9) REFERENCES CamelCase (from) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "t1",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "z9"
+          ],
+          "referenced_columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"updated\" IN (1, 2, 3))",
+          "table": "t1",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `t1` (y REAL,\n\t\"updated\" REAL NOT NULL CHECK (\"updated\" IN (1, 2, 3)),\n\tname varchar (255) DEFAULT '\u003c\u0026\u003e',\n\t\"length\" DECIMAL(10, 2) NOT NULL,\n\tz9 CHARACTER(20) NOT NULL REFERENCES CamelCase (\"from\") ON DELETE CASCADE)"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "código",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "Title",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "amount",
+          "type": "double precision",
+          "nullable": true,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "UNIQUE (amount, Title)",
+          "table": "items",
+          "columns": [
+            "amount",
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "items",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount, Title)",
+          "table": "items",
+          "columns": [
+            "amount",
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "items",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"código\" != '')",
+          "table": "items",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (`Title` != '')",
+          "table": "items",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\n  x BIGINT PRIMARY KEY NOT NULL check\n  (\"código\" != ''),\n  \"código\" TEXT DEFAULT X'00' CHECK (`Title` != ''),\n  \"Title\" varchar (255) DEFAULT -1,\n  amount double precision DEFAULT TRUE,\n  UNIQUE (amount, \"Title\")\n)"
+    },
+    {
+      "name": "v_items0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "x",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_items0` AS SELECT x FROM `items` UNION ALL SELECT x FROM [items]",
+      "referenced_tables": [
+        "items",
+        "[items]"
+      ]
+    },
+    {
+      "name": "v_CamelCase1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_CamelCase1\" AS  SELECT [é] FROM \"CamelCase\" UNION ALL SELECT [é] FROM CamelCase",
+      "referenced_tables": [
+        "\"CamelCase\"",
+        "CamelCase"
+      ]
+    },
+    {
+      "name": "v_t12",
+      "type": "view",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_t12 AS /* c */ SELECT `z9`, \"y\", length FROM t1",
+      "referenced_tables": [
+        "t1"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t1",
+      "columns": [
+        "z9"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "from"
+      ],
+      "def": "FOREIGN KEY (z9) REFERENCES CamelCase (from) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

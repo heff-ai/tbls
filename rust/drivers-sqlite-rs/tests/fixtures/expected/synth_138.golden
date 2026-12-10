@@ -1,0 +1,235 @@
+{
+  "name": "synth_138.db",
+  "tables": [
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx2",
+          "def": "CREATE INDEX [posts_idx2] ON posts (`created`) WHERE created IS NOT NULL",
+          "table": "posts",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "posts_idx1",
+          "def": "CREATE INDEX `posts_idx1` ON \"posts\" (lower(created), \"created\")",
+          "table": "posts",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX posts_idx0 ON posts (created) WHERE \"created\" IS NOT NULL",
+          "table": "posts",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (created)",
+          "table": "posts",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (created)",
+          "table": "posts",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"posts\" (\n  `created` INT PRIMARY KEY COLLATE NOCASE,\n  body NUMERIC Check /* c */ (`created` BETWEEN 0 AND 10) COLLATE NOCASE\n)"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE UNIQUE INDEX hyphen_t_idx0 ON \"hyphen-t\" (`col-1` COLLATE NOCASE) WHERE [col-1] IS NOT NULL",
+          "table": "hyphen-t",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "hyphen-t",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "hyphen-t",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\"col-1\" CHARACTER(20) PRIMARY KEY)"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "NUMERIC",
+          "nullable": false,
+          "default": "'日本'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX logs_idx0 ON \"logs\" (\"CHECK\" ASC) WHERE \"CHECK\" IS NOT NULL",
+          "table": "logs",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (type)",
+          "table": "logs",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length) REFERENCES posts (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "posts",
+          "columns": [
+            "length"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9) REFERENCES posts (created) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "logs",
+          "referenced_table": "posts",
+          "columns": [
+            "z9"
+          ],
+          "referenced_columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (type)",
+          "table": "logs",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_logs",
+          "def": "CREATE TRIGGER \"trg_logs\" AFTER INSERT ON logs BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE logs (\"type\" DECIMAL(10, 2) PRIMARY KEY,\n  [z9] TEXT REFERENCES posts (`created`) ON DELETE RESTRICT,\n  \"y\" BOOLEAN,\n  length CHARACTER(20) REFERENCES posts (body),\n  \"CHECK\" REAL,\n  amount NUMERIC NOT NULL DEFAULT '日本'\n)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "logs",
+      "columns": [
+        "length"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (length) REFERENCES posts (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "z9"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "created"
+      ],
+      "def": "FOREIGN KEY (z9) REFERENCES posts (created) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

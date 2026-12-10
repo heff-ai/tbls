@@ -1,0 +1,393 @@
+{
+  "name": "synth_099.db",
+  "tables": [
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "'x'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (status)",
+          "table": "a",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (ü)",
+          "table": "a",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (status)",
+          "table": "a",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (ü)",
+          "table": "a",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `a` (\n  [ü] REAL PRIMARY KEY NOT NULL, `col-1` CHARACTER(20) GENERATED ALWAYS AS ([ü] || ''), \"body\" varchar (255), `Order` varchar (255) NOT NULL, status BOOLEAN UNIQUE, [z9] CHARACTER(20) DEFAULT 'x')"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "from",
+          "type": "NUMERIC",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "t2",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (idx) REFERENCES a (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "a",
+          "columns": [
+            "idx"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "t2",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (\"user_id\" PRIMARY KEY,\n\t\"idx\" CHARACTER(20) REFERENCES \"a\" ([col-1]),\n\tamount DECIMAL(10, 2) DEFAULT '',\n\t\"from\" NUMERIC NOT NULL\n)"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX notes_idx0 ON notes (lower(\"idx\"))",
+          "table": "notes",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (length)",
+          "table": "notes",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (length)",
+          "table": "notes",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof(length) = 'text')",
+          "table": "notes",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"notes\" (\n  length double precision PRIMARY KEY NOT NULL,\n  [idx] INTEGER,\n  CONSTRAINT tck CHECK (typeof(length) = 'text'))"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (x BETWEEN 0 AND 10)",
+          "table": "snake_case_t",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\"x\" CHARACTER(20) Check /* c */ (x \u003e 0),\n\tCONSTRAINT tck CHECK (x BETWEEN 0 AND 10))"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "t1",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES snake_case_t (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b) REFERENCES notes (length) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "t1",
+          "referenced_table": "notes",
+          "columns": [
+            "a b"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "t1",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([a b] \u003e 0)",
+          "table": "t1",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\n  Title CHARACTER(20) PRIMARY KEY,\n\tdata REAL NOT NULL,\n\t\"a b\" INTEGER NOT NULL CONSTRAINT ck CHECK\n  ([a b]\n    \u003e 0) REFERENCES notes (length) ON DELETE RESTRICT,\n\tCONSTRAINT fk4 FOREIGN KEY (`data`) REFERENCES [snake_case_t] (x) ON UPDATE NO ACTION\n)"
+    },
+    {
+      "name": "v_t10",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_t10 AS\tSELECT t.Title AS c0, u.user_id AS c1 FROM \"t1\" AS t  LEFT JOIN [t2] AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"t1\"",
+        "[t2]"
+      ]
+    },
+    {
+      "name": "v_a1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_a1\" AS SELECT t.\"ü\" AS c0, u.x AS c1 FROM \"a\" AS t LEFT JOIN snake_case_t AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"a\"",
+        "snake_case_t"
+      ]
+    },
+    {
+      "name": "v_notes2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_notes2 AS  SELECT \"idx\" FROM \"notes\"",
+      "referenced_tables": [
+        "\"notes\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t2",
+      "columns": [
+        "idx"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (idx) REFERENCES a (col-1) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES snake_case_t (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "a b"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (a b) REFERENCES notes (length) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

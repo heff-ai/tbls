@@ -1,0 +1,573 @@
+{
+  "name": "synth_100.db",
+  "tables": [
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "CHECK",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "ANY",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE INDEX \"テーブル_idx0\" ON `テーブル` (body COLLATE NOCASE, id) WHERE `body` IS NOT NULL",
+          "table": "テーブル",
+          "columns": [
+            "body",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "テーブル",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "テーブル",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (value IN (1, 2, 3))",
+          "table": "テーブル",
+          "columns": [
+            "value",
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [テーブル] (\n  \"body\" INT PRIMARY KEY, value REAL, \"z9\" REAL, id TEXT DEFAULT TRUE, \"CHECK\" INTEGER, length ANY, CONSTRAINT tck CHECK (value IN (1, 2, 3))\n) STRICT"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "name",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "CHECK",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "y",
+          "type": "double precision",
+          "nullable": false,
+          "default": "'it''s'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_b_2",
+          "def": "PRIMARY KEY (length, check_col)",
+          "table": "b",
+          "columns": [
+            "length",
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "UNIQUE (y)",
+          "table": "b",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length) REFERENCES テーブル (CHECK) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "b",
+          "referenced_table": "テーブル",
+          "columns": [
+            "length"
+          ],
+          "referenced_columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (length, check_col)",
+          "table": "b",
+          "columns": [
+            "length",
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (y)",
+          "table": "b",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((check_col \u003e= 0 AND check_col \u003c 100))",
+          "table": "b",
+          "columns": [
+            "CHECK",
+            "check_col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `b` (\n  \"name\" INT, [idx] DECIMAL(10, 2) CONSTRAINT ck CHECK ((check_col \u003e= 0 AND check_col \u003c 100)) COLLATE NOCASE, length BOOLEAN NOT NULL DEFAULT 1 REFERENCES \"テーブル\" (\"CHECK\") ON DELETE SET DEFAULT, `CHECK` BLOB, \"código\" DECIMAL(10, 2), \"check_col\" VARCHAR(10) DEFAULT CURRENT_TIMESTAMP, y double precision NOT NULL DEFAULT 'it''s' UNIQUE, PRIMARY KEY (length, check_col))"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "código",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "amount",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "id",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX [t2_idx1] ON t2 (\"data\" DESC)",
+          "table": "t2",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX t2_idx0 ON `t2` (data) WHERE `data` IS NOT NULL",
+          "table": "t2",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "UNIQUE (name)",
+          "table": "t2",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES b (check_col) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "t2",
+          "referenced_table": "b",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES b (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "b",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (name)",
+          "table": "t2",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `t2` ([CHECK] NUMERIC NOT NULL, name INTEGER DEFAULT '\u003c\u0026\u003e' UNIQUE, \"código\" BIGINT DEFAULT TRUE, amount INTEGER NOT NULL DEFAULT 1, id double precision NOT NULL REFERENCES b (check_col), data varchar (255) REFERENCES b (\"check_col\") ON DELETE CASCADE, \"key\" VARCHAR(10) NOT NULL\n)"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "user_id",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "updated",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "col-1",
+          "type": "",
+          "nullable": false,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "UNIQUE (col-1, user_id)",
+          "table": "users",
+          "columns": [
+            "col-1",
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES t2 (name) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "users",
+          "referenced_table": "t2",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1, user_id)",
+          "table": "users",
+          "columns": [
+            "col-1",
+            "user_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `users` (\"名前\" DECIMAL(10, 2) DEFAULT 0,\n  `user_id` TEXT DEFAULT 'x' REFERENCES t2 (`name`) ON DELETE CASCADE,\n  updated DATETIME DEFAULT TRUE,\n  \"col-1\" NOT NULL DEFAULT TRUE,\n  UNIQUE (\"col-1\", user_id)\n)"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "value",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx2",
+          "def": "CREATE INDEX docs_idx2 ON \"docs\" (`a b`) WHERE \"a b\" IS NOT NULL",
+          "table": "docs",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "docs_idx1",
+          "def": "CREATE INDEX `docs_idx1` ON docs (\"value\") WHERE value IS NOT NULL",
+          "table": "docs",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX `docs_idx0` ON `docs` (lower(\"código\"), \"código\")",
+          "table": "docs",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "UNIQUE (col-1)",
+          "table": "docs",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "value",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (value)",
+          "table": "docs",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1)",
+          "table": "docs",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (\"código\" IN (1, 2, 3))",
+          "table": "docs",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"a b\" \u003e 0)",
+          "table": "docs",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"docs\" (\n  value INTEGER PRIMARY KEY NOT NULL,\n\t\"col-1\" UNIQUE CONSTRAINT ck CHECK -- c\n  (\"código\" IN (1, 2, 3)),\n\t[código] varchar (255),\n\t\"a b\" BIGINT CONSTRAINT ck CHECK (\"a b\" \u003e 0)\n)"
+    },
+    {
+      "name": "v_users0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_users0\" AS SELECT t.\"名前\" AS c0, u.[name] AS c1 FROM [users] AS t -- c\n  LEFT JOIN b AS u ON 1 = 1",
+      "referenced_tables": [
+        "[users]",
+        "b"
+      ]
+    },
+    {
+      "name": "v_docs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "value",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_docs1` AS SELECT value FROM docs UNION ALL SELECT \"value\" FROM \"docs\"",
+      "referenced_tables": [
+        "docs",
+        "\"docs\""
+      ]
+    },
+    {
+      "name": "v_users2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_users2 AS  SELECT t.`名前` AS c0, u.[name] AS c1 FROM users AS t\tLEFT JOIN b AS u ON 1 = 1",
+      "referenced_tables": [
+        "users",
+        "b"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "b",
+      "columns": [
+        "length"
+      ],
+      "parent_table": "テーブル",
+      "parent_columns": [
+        "CHECK"
+      ],
+      "def": "FOREIGN KEY (length) REFERENCES テーブル (CHECK) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES b (check_col) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES b (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "users",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "name"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES t2 (name) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

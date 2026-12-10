@@ -1,0 +1,261 @@
+{
+  "name": "synth_033.db",
+  "tables": [
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx2",
+          "def": "CREATE UNIQUE INDEX [Comments_idx2] ON Comments (`length` COLLATE NOCASE, \"e\")",
+          "table": "Comments",
+          "columns": [
+            "length",
+            "e"
+          ]
+        },
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX \"Comments_idx1\" ON \"Comments\" (name)",
+          "table": "Comments",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX \"Comments_idx0\" ON Comments (\"type\" COLLATE NOCASE, \"name\") WHERE \"type\" IS NOT NULL",
+          "table": "Comments",
+          "columns": [
+            "type",
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_3",
+          "def": "UNIQUE (name, created)",
+          "table": "Comments",
+          "columns": [
+            "name",
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_2",
+          "def": "UNIQUE (e)",
+          "table": "Comments",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (length)",
+          "table": "Comments",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (name, created)",
+          "table": "Comments",
+          "columns": [
+            "name",
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (e)",
+          "table": "Comments",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (length)",
+          "table": "Comments",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check   (length != '')",
+          "table": "Comments",
+          "columns": [
+            "length",
+            "e"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (created \u003e 0)",
+          "table": "Comments",
+          "columns": [
+            "created",
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Comments\" (`length` BLOB PRIMARY KEY,\n  x,\n  created TEXT,\n  \"type\" REAL GENERATED ALWAYS AS (length || '') VIRTUAL,\n  [a b] REAL,\n  \"e\" DATETIME UNIQUE check -- c\n  (length != ''),\n  \"name\" REAL check (created\n    \u003e 0),\n  UNIQUE (name, \"created\")\n)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx2",
+          "def": "CREATE INDEX t2_idx2 ON t2 (\"código\")",
+          "table": "t2",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX t2_idx1 ON t2 (lower(\"código\"), \"código\")",
+          "table": "t2",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE UNIQUE INDEX [t2_idx0] ON \"t2\" (`é` COLLATE NOCASE)",
+          "table": "t2",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (código, é)",
+          "table": "t2",
+          "columns": [
+            "código",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (código)",
+          "table": "t2",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código) REFERENCES Comments (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "Comments",
+          "columns": [
+            "código"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (código, é)",
+          "table": "t2",
+          "columns": [
+            "código",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código)",
+          "table": "t2",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t2\" (\"código\" INT PRIMARY KEY UNIQUE REFERENCES Comments (x),\n  \"é\" TEXT COLLATE NOCASE,\n  UNIQUE (`código`, \"é\"))"
+    }
+  ],
+  "relations": [
+    {
+      "table": "t2",
+      "columns": [
+        "código"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (código) REFERENCES Comments (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

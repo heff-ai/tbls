@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Write random SQLite schemas to tests/fixtures/sql/synth_NNN.sql (fixed seed).
+
+Every script is built once with the Go probe; scripts Go cannot build are redrawn.
+"""
+import os, random, subprocess, json, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CRATE = sys.argv[1] if len(sys.argv) > 1 else '/home/user/tbls/rust/drivers-sqlite-rs'
+SQL = os.path.join(CRATE, 'tests', 'fixtures', 'sql')
+N = 150
+rnd = random.Random(20261210)
+
+BASE = ['id', 'name', 'user_id', 'post_id', 'created', 'updated', 'Title', 'body', 'x', 'y',
+        'length', 'check_col', 'value', 'amount', 'status', 'código', '名前', 'a b', 'col-1',
+        'CHECK', 'type', 'key', 'Order', 'from', 'idx', 'data', 'e', 'é', 'ü', 'z9']
+TABLES = ['users', 'posts', 'Comments', 'logs', 'items', 'orders', 'tags', 'a', 'b', 'notes',
+          'Ünï', 'テーブル', 'hyphen-t', 'CamelCase', 'snake_case_t', 'docs', 't1', 't2']
+TYPES = ['INTEGER', 'INT', 'TEXT', 'VARCHAR(10)', 'REAL', 'NUMERIC', 'BLOB', '', 'DECIMAL(10, 2)',
+         'DATETIME', 'BOOLEAN', 'varchar (255)', 'double precision', 'CHARACTER(20)', 'BIGINT']
+STRICT_TYPES = ['INT', 'INTEGER', 'REAL', 'TEXT', 'BLOB', 'ANY']
+DEFAULTS = ["0", "1", "-1", "'x'", "'it''s'", "NULL", "CURRENT_TIMESTAMP", "(1 + 2)", "1.5",
+            "X'00'", "TRUE", "(datetime('now'))", "''", "'<&>'", "'日本'"]
+ACTIONS = ['CASCADE', 'SET NULL', 'SET DEFAULT', 'RESTRICT', 'NO ACTION']
+
+
+def plain(n):
+    return n.replace(' ', '_').replace('-', '_') if rnd.random() < 0.5 else n
+
+
+def q(n):
+    need = not n.replace('_', '').isascii() or not n.replace('_', '').isalnum() or n.upper() in (
+        'CHECK', 'ORDER', 'FROM', 'KEY', 'TYPE', 'IDX')
+    style = rnd.random()
+    if not need and style < 0.55:
+        return n
+    if style < 0.8:
+        return '"' + n.replace('"', '""') + '"'
+    if style < 0.9:
+        return '[' + n + ']'
+    return '`' + n + '`'
+
+
+def ws():
+    return rnd.choice([' ', ' ', ' ', '\n  ', '\t', '  ', ' /* c */ ', ' -- c\n  '])
+
+
+def expr(cols):
+    c = q(rnd.choice(cols))
+    return rnd.choice([
+        f'{c} > 0', f'length({c}) > {rnd.randint(0, 9)}', f'{c} IN (1, 2, 3)',
+        f'({c} >= 0 AND {c} < 100)', f'{c} IS NOT NULL', f"{c} != ''", f'(({c} + 1) * 2) > 0',
+        f'{c} BETWEEN 0 AND 10', f"typeof({c}) = 'text'", f'abs({c}) < 5',
+        f'{c} LIKE \'%(%\'', f'{c}\n    > 0',
+    ])
+
+
+def table(name, existing, idx):
+    ncol = rnd.randint(1, 7)
+    cols = []
+    for c in rnd.sample(BASE, ncol):
+        if c.lower() in [x.lower() for x in cols]:
+            continue
+        cols.append(c)
+    strict = rnd.random() < 0.1
+    pk_cols = []
+    defs = []
+    has_gen = False
+    for i, c in enumerate(cols):
+        typ = rnd.choice(STRICT_TYPES) if strict else rnd.choice(TYPES)
+        parts = [q(c), typ] if typ else [q(c)]
+        if i == 0 and rnd.random() < 0.6:
+            parts.append('PRIMARY KEY' + rnd.choice(['', '', ' AUTOINCREMENT' if typ == 'INTEGER' else '', ' DESC']))
+            pk_cols.append(c)
+        if rnd.random() < 0.3:
+            parts.append('NOT NULL')
+        if rnd.random() < 0.3 and not (i == 0 and pk_cols):
+            parts.append('DEFAULT ' + rnd.choice(DEFAULTS))
+        if rnd.random() < 0.15:
+            parts.append('UNIQUE')
+        if rnd.random() < 0.2:
+            parts.append(rnd.choice(['CHECK', 'check', 'Check', 'CONSTRAINT ck CHECK']) + ws() + '(' + expr(cols) + ')')
+        if rnd.random() < 0.08:
+            parts.append('COLLATE NOCASE')
+        if existing and rnd.random() < 0.2:
+            pt, pcols, ppk = rnd.choice(existing)
+            if rnd.random() < 0.3 and len(ppk) == 1:
+                parts.append(f'REFERENCES {q(pt)}')
+            else:
+                parts.append(f'REFERENCES {q(pt)} ({q(rnd.choice(pcols))})')
+            if rnd.random() < 0.4:
+                parts.append(f'ON DELETE {rnd.choice(ACTIONS)}')
+        if not pk_cols or i > 0:
+            if rnd.random() < 0.07 and not strict and i > 0:
+                parts = [q(c), typ, f'GENERATED ALWAYS AS ({q(cols[0])} || \'\')', rnd.choice(['VIRTUAL', 'STORED', ''])]
+                has_gen = True
+        defs.append(' '.join(p for p in parts if p))
+    if not pk_cols and len(cols) >= 2 and rnd.random() < 0.4:
+        pk = rnd.sample(cols, 2)
+        defs.append(f'PRIMARY KEY ({q(pk[0])}, {q(pk[1])})')
+        pk_cols = pk
+    if len(cols) >= 2 and rnd.random() < 0.3:
+        u = rnd.sample(cols, 2)
+        defs.append(f'UNIQUE ({q(u[0])}, {q(u[1])})')
+    if rnd.random() < 0.3:
+        defs.append(rnd.choice(['CHECK', 'check', 'CONSTRAINT tck CHECK']) + ' (' + expr(cols) + ')')
+    if existing and len(cols) >= 2 and rnd.random() < 0.25:
+        pt, pcols, ppk = rnd.choice(existing)
+        if len(ppk) >= 1 and rnd.random() < 0.4:
+            fc = rnd.sample(cols, min(len(ppk), len(cols)))
+            if len(fc) == len(ppk):
+                defs.append(f'FOREIGN KEY ({", ".join(q(c) for c in fc)}) REFERENCES {q(pt)}')
+        elif len(pcols) >= 1:
+            k = min(2, len(pcols), len(cols))
+            fc = rnd.sample(cols, k)
+            pc = rnd.sample(pcols, k)
+            defs.append(f'CONSTRAINT fk{idx} FOREIGN KEY ({", ".join(q(c) for c in fc)}) REFERENCES {q(pt)} ({", ".join(q(c) for c in pc)})'
+                        + (f' ON UPDATE {rnd.choice(ACTIONS)}' if rnd.random() < 0.4 else '')
+                        + (' MATCH SIMPLE' if rnd.random() < 0.1 else ''))
+    opts = []
+    if strict:
+        opts.append('STRICT')
+    if pk_cols and rnd.random() < 0.15 and 'AUTOINCREMENT' not in ' '.join(defs):
+        opts.append('WITHOUT ROWID')
+    sep = ',' + rnd.choice(['\n  ', ' ', '\n\t'])
+    sql = f'CREATE TABLE {q(name)} ({rnd.choice(["", chr(10) + "  "])}{sep.join(defs)}{rnd.choice(["", chr(10)])}){", ".join(opts) and " " + ", ".join(opts)};'
+    out = [sql]
+    for k in range(rnd.randint(0, 3)):
+        c = rnd.choice(cols)
+        iname = f'{plain(name)}_idx{k}'
+        kind = rnd.random()
+        if kind < 0.5:
+            body = q(c) + rnd.choice(['', ' DESC', ' ASC', ' COLLATE NOCASE'])
+            if len(cols) > 1 and rnd.random() < 0.4:
+                body += ', ' + q(rnd.choice([x for x in cols if x != c]))
+        elif kind < 0.75:
+            body = f'lower({q(c)})' + (f', {q(c)}' if rnd.random() < 0.5 else '')
+        else:
+            body = q(c)
+        where = f' WHERE {q(c)} IS NOT NULL' if rnd.random() < 0.25 else ''
+        out.append(f'CREATE {"UNIQUE " if rnd.random() < 0.2 else ""}INDEX {q(iname)} ON {q(name)} ({body}){where};')
+    return out, cols, pk_cols
+
+
+def script():
+    names = rnd.sample(TABLES, rnd.randint(1, 6))
+    existing = []
+    out = []
+    if rnd.random() < 0.3:
+        out.append(f'-- synthetic schema\nPRAGMA foreign_keys = {rnd.choice(["ON", "OFF"])};')
+    for i, n in enumerate(names):
+        stmts, cols, pk = table(n, existing, i)
+        out.extend(stmts)
+        existing.append((n, cols, pk))
+    for v in range(rnd.randint(0, 3)):
+        t, cols, _ = rnd.choice(existing)
+        sel = ', '.join(q(c) for c in rnd.sample(cols, rnd.randint(1, len(cols))))
+        kind = rnd.random()
+        if kind < 0.4 or len(existing) < 2:
+            body = f'SELECT {sel} FROM {q(t)}'
+        elif kind < 0.7:
+            u, ucols, _ = rnd.choice([e for e in existing if e[0] != t])
+            body = f'SELECT t.{q(cols[0])} AS c0, u.{q(ucols[0])} AS c1 FROM {q(t)} AS t{ws()}LEFT JOIN {q(u)} AS u ON 1 = 1'
+        elif kind < 0.85:
+            body = f'WITH w AS (SELECT {q(cols[0])} AS k FROM {q(t)}) SELECT k FROM w'
+        else:
+            body = f'SELECT {q(cols[0])} FROM {q(t)} UNION ALL SELECT {q(cols[0])} FROM {q(t)}'
+        out.append(f'CREATE VIEW {q("v_" + plain(t) + str(v))} AS{ws()}{body};')
+    if rnd.random() < 0.3:
+        t, cols, _ = rnd.choice(existing)
+        out.append(f'CREATE TRIGGER {q("trg_" + plain(t))} AFTER INSERT ON {q(t)} BEGIN SELECT 1; END;')
+    if rnd.random() < 0.15:
+        out.append(f'CREATE VIRTUAL TABLE {q("fts_" + str(rnd.randint(0, 9)))} USING {rnd.choice(["fts3", "fts4", "fts5", "FTS5"])}(a, b);')
+    return '\n'.join(out) + '\n'
+
+
+probe = os.path.join(HERE, 'probe')
+os.makedirs(os.path.join(HERE, 'synthdb'), exist_ok=True)
+for f in os.listdir(SQL):
+    if f.startswith('synth_'):
+        os.remove(os.path.join(SQL, f))
+made = 0
+tries = 0
+while made < N:
+    tries += 1
+    s = script()
+    path = os.path.join(SQL, f'synth_{made:03d}.sql')
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(s)
+    r = json.loads(subprocess.run([probe, 'build', path, os.path.join(HERE, 'synthdb', 'x.db')],
+                                  check=True, capture_output=True).stdout)
+    if r['error'] is None:
+        made += 1
+    else:
+        os.remove(path)
+print(made, 'scripts from', tries, 'tries')

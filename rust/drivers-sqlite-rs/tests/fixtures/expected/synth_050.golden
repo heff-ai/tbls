@@ -1,0 +1,218 @@
+{
+  "name": "synth_050.db",
+  "tables": [
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "name",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "body",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX hyphen_t_idx0 ON [hyphen-t] (lower(name))",
+          "table": "hyphen-t",
+          "columns": null
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\n  name BIGINT DEFAULT '',\n  \"body\")"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx1",
+          "def": "CREATE INDEX \"テーブル_idx1\" ON [テーブル] (\"a b\" COLLATE NOCASE)",
+          "table": "テーブル",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE INDEX \"テーブル_idx0\" ON `テーブル` (\"type\")",
+          "table": "テーブル",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b, type) REFERENCES hyphen-t (name, body) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "a b",
+            "type"
+          ],
+          "referenced_columns": [
+            "name",
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" ([a b] INT,\n\t\"type\" DATETIME,\n\t[id] TEXT Check  (\"type\" IN (1, 2, 3)),\n\tCONSTRAINT fk1 FOREIGN KEY ([a b], \"type\") REFERENCES \"hyphen-t\" (name, body) ON UPDATE RESTRICT\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "datetime('now')"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx1",
+          "def": "CREATE INDEX [t1_idx1] ON \"t1\" (`amount`)",
+          "table": "t1",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX t1_idx0 ON t1 (`z9` ASC)",
+          "table": "t1",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "t1",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "t1",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\n  z9 REAL PRIMARY KEY NOT NULL,\n\t\"amount\" DATETIME DEFAULT (datetime('now'))\n) WITHOUT ROWID"
+    },
+    {
+      "name": "v_テーブル0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_テーブル0\" AS -- c\n  SELECT \"id\", \"a b\" FROM \"テーブル\"",
+      "referenced_tables": [
+        "\"テーブル\""
+      ]
+    },
+    {
+      "name": "v_テーブル1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_テーブル1` AS\n  SELECT t.`a b` AS c0, u.[z9] AS c1 FROM \"テーブル\" AS t /* c */ LEFT JOIN \"t1\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"テーブル\"",
+        "\"t1\""
+      ]
+    },
+    {
+      "name": "v_t12",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_t12\" AS  WITH w AS (SELECT z9 AS k FROM \"t1\") SELECT k FROM w",
+      "referenced_tables": [
+        "\"t1\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "テーブル",
+      "columns": [
+        "a b",
+        "type"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "name",
+        "body"
+      ],
+      "def": "FOREIGN KEY (a b, type) REFERENCES hyphen-t (name, body) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

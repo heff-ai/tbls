@@ -1,0 +1,202 @@
+{
+  "name": "synth_106.db",
+  "tables": [
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "Order",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen-t_idx2",
+          "def": "CREATE INDEX \"hyphen-t_idx2\" ON \"hyphen-t\" (lower(\"y\"))",
+          "table": "hyphen-t",
+          "columns": null
+        },
+        {
+          "name": "hyphen_t_idx1",
+          "def": "CREATE INDEX [hyphen_t_idx1] ON \"hyphen-t\" (lower(y))",
+          "table": "hyphen-t",
+          "columns": null
+        },
+        {
+          "name": "hyphen-t_idx0",
+          "def": "CREATE INDEX \"hyphen-t_idx0\" ON `hyphen-t` (lower(\"Order\"))",
+          "table": "hyphen-t",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (y)",
+          "table": "hyphen-t",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y)",
+          "table": "hyphen-t",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\"y\" REAL PRIMARY KEY,\n\t\"Order\" TEXT) STRICT, WITHOUT ROWID"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx1",
+          "def": "CREATE INDEX posts_idx1 ON [posts] (\"type\" COLLATE NOCASE) WHERE \"type\" IS NOT NULL",
+          "table": "posts",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX \"posts_idx0\" ON `posts` ([key])",
+          "table": "posts",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "def": "UNIQUE (type)",
+          "table": "posts",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (key)",
+          "table": "posts",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type) REFERENCES hyphen-t (y) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "posts",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "type"
+          ],
+          "referenced_columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (type)",
+          "table": "posts",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "posts",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [posts] (\n  \"key\" PRIMARY KEY NOT NULL, \"type\" BLOB UNIQUE check\n  (\"key\" LIKE '%(%') REFERENCES \"hyphen-t\" ON DELETE SET DEFAULT, \"value\" BLOB CONSTRAINT ck CHECK\n  (value LIKE '%(%')\n)"
+    },
+    {
+      "name": "v_posts0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "value",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_posts0\" AS SELECT value, \"key\" FROM posts",
+      "referenced_tables": [
+        "posts"
+      ]
+    },
+    {
+      "name": "v_posts1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "type",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_posts1 AS SELECT \"type\" FROM posts",
+      "referenced_tables": [
+        "posts"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "posts",
+      "columns": [
+        "type"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "y"
+      ],
+      "def": "FOREIGN KEY (type) REFERENCES hyphen-t (y) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

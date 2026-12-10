@@ -1,0 +1,199 @@
+{
+  "name": "synth_089.db",
+  "tables": [
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx2",
+          "def": "CREATE INDEX t2_idx2 ON \"t2\" (lower([key]), \"key\")",
+          "table": "t2",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX `t2_idx1` ON t2 (\"key\") WHERE \"key\" IS NOT NULL",
+          "table": "t2",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX \"t2_idx0\" ON \"t2\" (lower(\"key\"))",
+          "table": "t2",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (key)",
+          "table": "t2",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "t2",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (abs(\"key\") \u003c 5)",
+          "table": "t2",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (\"key\" DATETIME PRIMARY KEY DESC check (abs(\"key\") \u003c 5)\n)"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX Comments_idx0 ON \"Comments\" (\"ü\")",
+          "table": "Comments",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (ü) REFERENCES t2 (key) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "t2",
+          "columns": [
+            "ü"
+          ],
+          "referenced_columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Comments\" (\n  \"ü\" CHARACTER(20) Check (\"ü\" != '') REFERENCES t2 (`key`)\n)"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "名前",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "logs",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"名前\" IN (1, 2, 3))",
+          "table": "logs",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (abs(\"user_id\") \u003c 5)",
+          "table": "logs",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"名前\" \u003e 0)",
+          "table": "logs",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `logs` ([名前] INTEGER PRIMARY KEY NOT NULL, user_id REAL check  (\"名前\" IN (1, 2, 3)), \"from\" INT CHECK -- c\n  (abs(\"user_id\") \u003c 5), CONSTRAINT tck CHECK (\"名前\" \u003e 0)) STRICT"
+    },
+    {
+      "name": "v_Comments0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_Comments0 AS SELECT \"ü\" FROM \"Comments\" UNION ALL SELECT \"ü\" FROM Comments",
+      "referenced_tables": [
+        "\"Comments\"",
+        "Comments"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "Comments",
+      "columns": [
+        "ü"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "key"
+      ],
+      "def": "FOREIGN KEY (ü) REFERENCES t2 (key) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

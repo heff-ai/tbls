@@ -1,0 +1,101 @@
+{
+  "name": "comments_in_ddl.db",
+  "tables": [
+    {
+      "name": "commented",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "age",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "commented_name",
+          "def": "CREATE INDEX commented_name /* idx */ ON commented (name)",
+          "table": "commented",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "commented",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (fake)",
+          "table": "commented"
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (also_fake \u003e 0)",
+          "table": "commented"
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (age \u003e 0)",
+          "table": "commented",
+          "columns": [
+            "age"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "commented_trg",
+          "def": "CREATE TRIGGER commented_trg AFTER INSERT ON commented\nBEGIN\n  -- comment inside trigger\n  UPDATE commented SET name = upper(name) WHERE id = NEW.id;\nEND"
+        }
+      ],
+      "def": "CREATE TABLE commented ( -- a table with comments\n  id INTEGER PRIMARY KEY, /* the id */\n  name TEXT NOT NULL, -- CHECK (fake) in a line comment\n  /* CHECK (also_fake \u003e 0) in a block comment */\n  age INTEGER CHECK (age \u003e 0) -- real one\n)"
+    },
+    {
+      "name": "commented_view",
+      "type": "view",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW commented_view AS\n  -- FROM fake_table\n  SELECT id, name /* FROM other_fake */ FROM commented",
+      "referenced_tables": [
+        "fake_table",
+        "other_fake",
+        "commented"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

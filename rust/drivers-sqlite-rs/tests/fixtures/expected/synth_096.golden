@@ -1,0 +1,263 @@
+{
+  "name": "synth_096.db",
+  "tables": [
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx1",
+          "def": "CREATE UNIQUE INDEX hyphen_t_idx1 ON \"hyphen-t\" (\"Order\" COLLATE NOCASE, updated) WHERE \"Order\" IS NOT NULL",
+          "table": "hyphen-t",
+          "columns": [
+            "Order",
+            "updated"
+          ]
+        },
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX hyphen_t_idx0 ON `hyphen-t` (lower(\"Order\"), \"Order\")",
+          "table": "hyphen-t",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (Order)",
+          "table": "hyphen-t",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Order)",
+          "table": "hyphen-t",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\n  `Order` CHARACTER(20) PRIMARY KEY, \"updated\" NOT NULL\n)"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "ü",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (código, ü)",
+          "table": "テーブル",
+          "columns": [
+            "código",
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código, ü)",
+          "table": "テーブル",
+          "columns": [
+            "código",
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (\n  \"código\" INTEGER NOT NULL, \"ü\" double precision NOT NULL, \"type\" VARCHAR(10), PRIMARY KEY (\"código\", \"ü\")) WITHOUT ROWID"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "e",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX users_idx1 ON users (e)",
+          "table": "users",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE UNIQUE INDEX \"users_idx0\" ON \"users\" (e) WHERE `e` IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (typeof([e]) = 'text')",
+          "table": "users",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"col-1\" != '')",
+          "table": "users",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"users\" (\n  \"col-1\" INT NOT NULL,\n  e BOOLEAN check  (typeof([e]) = 'text') COLLATE NOCASE,\n  CONSTRAINT tck CHECK (\"col-1\" != ''))"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "Comments",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "Comments",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"col-1\" BETWEEN 0 AND 10)",
+          "table": "Comments",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Comments\" (\n  \"col-1\" CHARACTER(20) PRIMARY KEY NOT NULL,\n  CHECK (\"col-1\" BETWEEN 0 AND 10))"
+    },
+    {
+      "name": "v_users0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_users0 AS\n  SELECT \"col-1\" FROM users UNION ALL SELECT \"col-1\" FROM users",
+      "referenced_tables": [
+        "users"
+      ]
+    },
+    {
+      "name": "v_users1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_users1 AS\tSELECT t.[col-1] AS c0, u.\"código\" AS c1 FROM `users` AS t\tLEFT JOIN \"テーブル\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "users",
+        "\"テーブル\""
+      ]
+    },
+    {
+      "name": "v_hyphen-t2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_hyphen-t2\" AS /* c */ SELECT t.\"Order\" AS c0, u.[col-1] AS c1 FROM \"hyphen-t\" AS t -- c\n  LEFT JOIN Comments AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"hyphen-t\"",
+        "Comments"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,567 @@
+{
+  "name": "synth_005.db",
+  "tables": [
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "Order",
+          "type": "double precision",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "value",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "1.5"
+        },
+        {
+          "name": "check_col",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "REAL",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx1",
+          "def": "CREATE INDEX \"b_idx1\" ON b (x COLLATE NOCASE)",
+          "table": "b",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON [b] (\"Order\")",
+          "table": "b",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "def": "UNIQUE (Order, value)",
+          "table": "b",
+          "columns": [
+            "Order",
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (key)",
+          "table": "b",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_b_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order, value)",
+          "table": "b",
+          "columns": [
+            "Order",
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "b",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (`x` LIKE '%(%'), [x] DECIMAL(10, 2) NOT NULL, \"Order\" double precision DEFAULT NULL check (value \u003e 0), value DATETIME DEFAULT 1.5, `check_col` BIGINT, [a b] REAL DEFAULT CURRENT_TIMESTAMP, UNIQUE (\"Order\", \"value\") )",
+          "table": "b",
+          "columns": [
+            "x",
+            "Order",
+            "value",
+            "check_col",
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"b\" (\"key\" varchar (255) PRIMARY KEY NOT NULL UNIQUE CHECK  (`x` LIKE '%(%'),\n  [x] DECIMAL(10, 2) NOT NULL,\n  \"Order\" double precision DEFAULT NULL check (value \u003e 0),\n  value DATETIME DEFAULT 1.5,\n  `check_col` BIGINT,\n  [a b] REAL DEFAULT CURRENT_TIMESTAMP,\n  UNIQUE (\"Order\", \"value\")\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "Order",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "UNIQUE (key)",
+          "table": "CamelCase",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "body",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "CamelCase",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (key) REFERENCES b (value) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "b",
+          "columns": [
+            "key"
+          ],
+          "referenced_columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key)",
+          "table": "CamelCase",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (`body` IN (1, 2, 3))",
+          "table": "CamelCase",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"check_col\" \u003e 0)",
+          "table": "CamelCase",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `CamelCase` (\n  [body] INTEGER PRIMARY KEY,\n  \"key\" DATETIME DEFAULT '' UNIQUE REFERENCES b (\"value\"),\n  \"Order\" BOOLEAN NOT NULL CHECK /* c */ (`body` IN (1, 2, 3)),\n  check_col BOOLEAN check  (\"check_col\" \u003e 0))"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "def": "UNIQUE (amount)",
+          "table": "Ünï",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "UNIQUE (col-1)",
+          "table": "Ünï",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES CamelCase (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Ünï",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (col-1) REFERENCES CamelCase (Order) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE",
+          "table": "Ünï",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "col-1"
+          ],
+          "referenced_columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount)",
+          "table": "Ünï",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1)",
+          "table": "Ünï",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"col-1\" IN (1, 2, 3))",
+          "table": "Ünï",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `Ünï` (\n  [post_id] double precision,\n  \"col-1\" REAL NOT NULL UNIQUE REFERENCES CamelCase ([Order]) ON DELETE SET NULL,\n  \"amount\" REAL UNIQUE,\n  [data] CHARACTER(20) REFERENCES CamelCase (\"check_col\"),\n  `check_col` BIGINT GENERATED ALWAYS AS (post_id || '') STORED,\n  CHECK (\"col-1\" IN (1, 2, 3)))"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Comments_2",
+          "def": "UNIQUE (post_id)",
+          "table": "Comments",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (e)",
+          "table": "Comments",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (post_id)",
+          "table": "Comments",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (e)",
+          "table": "Comments",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (e PRIMARY KEY DESC, \"a b\" REAL, \"post_id\" NUMERIC UNIQUE, \"key\" NUMERIC, \"from\" CHARACTER(20))"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "-1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX \"users_idx1\" ON [users] (\"key\") WHERE `key` IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE UNIQUE INDEX users_idx0 ON users (lower(`user_id`), [user_id])",
+          "table": "users",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (key)",
+          "table": "users",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "users",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check   (\"key\" \u003e 0)",
+          "table": "users",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_users",
+          "def": "CREATE TRIGGER [trg_users] AFTER INSERT ON users BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE users (\n  \"key\" CHARACTER(20) PRIMARY KEY, [user_id] BLOB DEFAULT -1 check -- c\n  (\"key\" \u003e 0))"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX tags_idx0 ON \"tags\" (lower(x))",
+          "table": "tags",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (a b)",
+          "table": "tags",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b)",
+          "table": "tags",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `tags` (\"a b\" NUMERIC PRIMARY KEY UNIQUE,\n\tx INT GENERATED ALWAYS AS (\"a b\" || '') STORED,\n\t\"código\" BOOLEAN DEFAULT TRUE) WITHOUT ROWID"
+    },
+    {
+      "name": "v_b0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_b0` AS\n  WITH w AS (SELECT \"key\" AS k FROM b) SELECT k FROM w",
+      "referenced_tables": [
+        "b"
+      ]
+    },
+    {
+      "name": "v_tags1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_tags1` AS /* c */ WITH w AS (SELECT `a b` AS k FROM tags) SELECT k FROM w",
+      "referenced_tables": [
+        "tags"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "CamelCase",
+      "columns": [
+        "key"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "value"
+      ],
+      "def": "FOREIGN KEY (key) REFERENCES b (value) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Ünï",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES CamelCase (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Ünï",
+      "columns": [
+        "col-1"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "Order"
+      ],
+      "def": "FOREIGN KEY (col-1) REFERENCES CamelCase (Order) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

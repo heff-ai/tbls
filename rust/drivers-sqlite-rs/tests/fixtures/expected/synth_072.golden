@@ -1,0 +1,600 @@
+{
+  "name": "synth_072.db",
+  "tables": [
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "名前",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx2",
+          "def": "CREATE INDEX \"hyphen_t_idx2\" ON \"hyphen-t\" (\"id\" ASC)",
+          "table": "hyphen-t",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "hyphen-t_idx1",
+          "def": "CREATE INDEX [hyphen-t_idx1] ON \"hyphen-t\" ([x] ASC, \"col-1\")",
+          "table": "hyphen-t",
+          "columns": [
+            "x",
+            "col-1"
+          ]
+        },
+        {
+          "name": "hyphen-t_idx0",
+          "def": "CREATE INDEX `hyphen-t_idx0` ON \"hyphen-t\" (lower(\"名前\"), \"名前\")",
+          "table": "hyphen-t",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "def": "UNIQUE (ü)",
+          "table": "hyphen-t",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "hyphen-t",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_hyphen-t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü)",
+          "table": "hyphen-t",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "hyphen-t",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"ü\" IS NOT NULL)",
+          "table": "hyphen-t",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (x DATETIME PRIMARY KEY NOT NULL UNIQUE,\n  [id] double precision,\n  \"col-1\" varchar (255) DEFAULT (1 + 2),\n  \"名前\" INT,\n  `ü` BOOLEAN NOT NULL UNIQUE CONSTRAINT ck CHECK  (\"ü\" IS NOT NULL),\n  created CHARACTER(20) COLLATE NOCASE,\n  `amount` COLLATE NOCASE\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (type)",
+          "table": "CamelCase",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type) REFERENCES hyphen-t (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "type"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (type)",
+          "table": "CamelCase",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"CamelCase\" (\"type\" DATETIME PRIMARY KEY REFERENCES \"hyphen-t\"\n)"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "ANY",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "ANY",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "ANY",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx2",
+          "def": "CREATE INDEX b_idx2 ON `b` ([Order]) WHERE [Order] IS NOT NULL",
+          "table": "b",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "b_idx1",
+          "def": "CREATE INDEX b_idx1 ON b (z9 ASC)",
+          "table": "b",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON b ([Order] ASC, \"status\")",
+          "table": "b",
+          "columns": [
+            "Order",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "def": "UNIQUE (z9)",
+          "table": "b",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (Order)",
+          "table": "b",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (status) REFERENCES hyphen-t (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "b",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "status"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9)",
+          "table": "b",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Order)",
+          "table": "b",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"Order\" \u003e 0)",
+          "table": "b",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"b\" (\"Order\" ANY PRIMARY KEY DESC,\n  status ANY REFERENCES \"hyphen-t\",\n  [z9] ANY UNIQUE check\n  (\"Order\"\n    \u003e 0)) STRICT"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "Title",
+          "type": "INT",
+          "nullable": false,
+          "default": "X'00'"
+        },
+        {
+          "name": "key",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE UNIQUE INDEX \"テーブル_idx0\" ON \"テーブル\" (\"status\" DESC)",
+          "table": "テーブル",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (status)",
+          "table": "テーブル",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (status) REFERENCES CamelCase (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "status"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Title) REFERENCES hyphen-t (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "Title"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES CamelCase (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (status)",
+          "table": "テーブル",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [テーブル] (\n  \"status\" INT PRIMARY KEY,\n\t\"名前\" NUMERIC DEFAULT 0 REFERENCES CamelCase ([type]),\n\tTitle INT NOT NULL DEFAULT X'00' REFERENCES \"hyphen-t\",\n\t\"key\" DECIMAL(10, 2),\n\tCONSTRAINT fk3 FOREIGN KEY (status) REFERENCES CamelCase ([type])\n) WITHOUT ROWID"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "'日本'"
+        },
+        {
+          "name": "Order",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "CHECK",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx1",
+          "def": "CREATE UNIQUE INDEX a_idx1 ON a (\"y\")",
+          "table": "a",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX `a_idx0` ON \"a\" (\"CHECK\") WHERE \"CHECK\" IS NOT NULL",
+          "table": "a",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (Order, CHECK)",
+          "table": "a",
+          "columns": [
+            "Order",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (é)",
+          "table": "a",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order, CHECK)",
+          "table": "a",
+          "columns": [
+            "Order",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (é)",
+          "table": "a",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check   (length(\"CHECK\") \u003e 7)",
+          "table": "a",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (\n  \"é\" INTEGER PRIMARY KEY DESC check -- c\n  (length(\"CHECK\") \u003e 7),\n\ty INT GENERATED ALWAYS AS (\"é\" || '') STORED,\n\t\"a b\" TEXT NOT NULL DEFAULT '日本',\n\t`Order` BLOB DEFAULT '',\n\t\"CHECK\" double precision,\n\tUNIQUE (\"Order\", \"CHECK\"))"
+    },
+    {
+      "name": "v_テーブル0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "status",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_テーブル0\" AS SELECT \"status\", [名前], Title, \"key\" FROM \"テーブル\"",
+      "referenced_tables": [
+        "\"テーブル\""
+      ]
+    },
+    {
+      "name": "v_CamelCase1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "type",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_CamelCase1 AS SELECT [type] FROM CamelCase",
+      "referenced_tables": [
+        "CamelCase"
+      ]
+    },
+    {
+      "name": "v_a2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_a2 AS -- c\n  SELECT \"CHECK\", \"é\", \"a b\" FROM [a]",
+      "referenced_tables": [
+        "[a]"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "CamelCase",
+      "columns": [
+        "type"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (type) REFERENCES hyphen-t (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "b",
+      "columns": [
+        "status"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (status) REFERENCES hyphen-t (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "status"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (status) REFERENCES CamelCase (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "Title"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (Title) REFERENCES hyphen-t (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES CamelCase (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

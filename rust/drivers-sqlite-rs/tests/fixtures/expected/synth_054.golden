@@ -1,0 +1,121 @@
+{
+  "name": "synth_054.db",
+  "tables": [
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "Order",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "varchar (255)",
+          "nullable": false,
+          "default": "'日本'"
+        },
+        {
+          "name": "idx",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "1 + 2"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX `orders_idx0` ON orders (id)",
+          "table": "orders",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_3",
+          "def": "UNIQUE (length, id)",
+          "table": "orders",
+          "columns": [
+            "length",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "def": "PRIMARY KEY (idx, length)",
+          "table": "orders",
+          "columns": [
+            "idx",
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "UNIQUE (length)",
+          "table": "orders",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (length, id)",
+          "table": "orders",
+          "columns": [
+            "length",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (idx, length)",
+          "table": "orders",
+          "columns": [
+            "idx",
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (length)",
+          "table": "orders",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"idx\" LIKE '%(%'), `length` varchar (255) DEFAULT '日本' UNIQUE, \"idx\" TEXT DEFAULT (1 + 2), PRIMARY KEY (\"idx\", \"length\"), UNIQUE (length, id) )",
+          "table": "orders",
+          "columns": [
+            "id",
+            "length",
+            "idx"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE orders (post_id INTEGER,\n\tid DECIMAL(10, 2) NOT NULL,\n\t\"Order\" BIGINT CHECK (\"idx\" LIKE '%(%'),\n\t`length` varchar (255) DEFAULT '日本' UNIQUE,\n\t\"idx\" TEXT DEFAULT (1 + 2),\n\tPRIMARY KEY (\"idx\", \"length\"),\n\tUNIQUE (length, id)\n) WITHOUT ROWID"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

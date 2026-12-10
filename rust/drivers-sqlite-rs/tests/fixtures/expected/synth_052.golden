@@ -1,0 +1,468 @@
+{
+  "name": "synth_052.db",
+  "tables": [
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "updated",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "user_id",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx2",
+          "def": "CREATE INDEX `docs_idx2` ON \"docs\" (z9 DESC, `updated`)",
+          "table": "docs",
+          "columns": [
+            "z9",
+            "updated"
+          ]
+        },
+        {
+          "name": "docs_idx1",
+          "def": "CREATE INDEX docs_idx1 ON docs (lower(\"length\")) WHERE length IS NOT NULL",
+          "table": "docs",
+          "columns": null
+        },
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX docs_idx0 ON docs (z9 ASC)",
+          "table": "docs",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "def": "UNIQUE (Title, user_id)",
+          "table": "docs",
+          "columns": [
+            "Title",
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "UNIQUE (ü)",
+          "table": "docs",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Title",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "docs",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title, user_id)",
+          "table": "docs",
+          "columns": [
+            "Title",
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü)",
+          "table": "docs",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (Title != '')",
+          "table": "docs",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (`Title` INTEGER PRIMARY KEY, x varchar (255) DEFAULT -1, \"updated\" INTEGER, \"ü\" DEFAULT CURRENT_TIMESTAMP UNIQUE, \"user_id\" VARCHAR(10), z9 BIGINT GENERATED ALWAYS AS (Title || '') VIRTUAL, \"length\" double precision COLLATE NOCASE, UNIQUE (\"Title\", \"user_id\"), CONSTRAINT tck CHECK (Title != ''))"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX \"t2_idx1\" ON t2 (\"é\")",
+          "table": "t2",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX \"t2_idx0\" ON \"t2\" (\"post_id\")",
+          "table": "t2",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "def": "UNIQUE (é, key)",
+          "table": "t2",
+          "columns": [
+            "é",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (key)",
+          "table": "t2",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (status)",
+          "table": "t2",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (post_id) REFERENCES docs (Title) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "docs",
+          "columns": [
+            "post_id"
+          ],
+          "referenced_columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (é) REFERENCES docs (Title) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "docs",
+          "columns": [
+            "é"
+          ],
+          "referenced_columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é, key)",
+          "table": "t2",
+          "columns": [
+            "é",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key)",
+          "table": "t2",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (status)",
+          "table": "t2",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (`status` REAL PRIMARY KEY DESC, \"é\" DATETIME REFERENCES docs, \"key\" UNIQUE, `post_id` NUMERIC, UNIQUE (\"é\", [key]), FOREIGN KEY (post_id) REFERENCES docs\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "value",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx2",
+          "def": "CREATE INDEX t1_idx2 ON t1 (e ASC)",
+          "table": "t1",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "t1_idx1",
+          "def": "CREATE INDEX [t1_idx1] ON t1 (lower(x), x)",
+          "table": "t1",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX t1_idx0 ON `t1` (\"Title\" COLLATE NOCASE, e)",
+          "table": "t1",
+          "columns": [
+            "Title",
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (x, Title)",
+          "table": "t1",
+          "columns": [
+            "x",
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "t1",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (value) REFERENCES docs (length) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "t1",
+          "referenced_table": "docs",
+          "columns": [
+            "value"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (x, Title)",
+          "table": "t1",
+          "columns": [
+            "x",
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "t1",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((e + 1) * 2) \u003e 0)",
+          "table": "t1",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\n  Title varchar (255) PRIMARY KEY, \"type\" NUMERIC DEFAULT X'00', \"value\" BLOB REFERENCES \"docs\" (`length`) ON DELETE SET DEFAULT, e TEXT GENERATED ALWAYS AS (Title || '') STORED, x INTEGER, UNIQUE (\"x\", Title), CHECK (((e + 1) * 2) \u003e 0)\n)"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "BLOB",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (a b)",
+          "table": "users",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b)",
+          "table": "users",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (\"a b\" BLOB PRIMARY KEY\n) STRICT"
+    },
+    {
+      "name": "v_t10",
+      "type": "view",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_t10 AS SELECT Title, \"value\" FROM t1",
+      "referenced_tables": [
+        "t1"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t2",
+      "columns": [
+        "post_id"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "Title"
+      ],
+      "def": "FOREIGN KEY (post_id) REFERENCES docs (Title) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "é"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "Title"
+      ],
+      "def": "FOREIGN KEY (é) REFERENCES docs (Title) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "value"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (value) REFERENCES docs (length) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

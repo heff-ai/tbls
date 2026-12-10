@@ -1,0 +1,223 @@
+{
+  "name": "synth_014.db",
+  "tables": [
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "INT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx2",
+          "def": "CREATE INDEX CamelCase_idx2 ON CamelCase (y)",
+          "table": "CamelCase",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE INDEX CamelCase_idx1 ON CamelCase (\"key\" ASC)",
+          "table": "CamelCase",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE UNIQUE INDEX CamelCase_idx0 ON CamelCase (lower(\"y\"), y) WHERE y IS NOT NULL",
+          "table": "CamelCase",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (y)",
+          "table": "CamelCase",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y)",
+          "table": "CamelCase",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"CamelCase\" (\"y\" DECIMAL(10, 2) PRIMARY KEY DESC COLLATE NOCASE,\n\t\"key\" INT NOT NULL\n) WITHOUT ROWID"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "body",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx1",
+          "def": "CREATE INDEX \"テーブル_idx1\" ON `テーブル` (lower(x), \"x\")",
+          "table": "テーブル",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE UNIQUE INDEX \"テーブル_idx0\" ON \"テーブル\" (x COLLATE NOCASE, [body]) WHERE `x` IS NOT NULL",
+          "table": "テーブル",
+          "columns": [
+            "x",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (body, x)",
+          "table": "テーブル",
+          "columns": [
+            "body",
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (x) REFERENCES CamelCase (key) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "x"
+          ],
+          "referenced_columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body, x)",
+          "table": "テーブル",
+          "columns": [
+            "body",
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (\n  x DATETIME DEFAULT (1 + 2) REFERENCES CamelCase (\"key\"), `body` BIGINT, PRIMARY KEY (body, \"x\")\n)"
+    },
+    {
+      "name": "v_CamelCase0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "key",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_CamelCase0 AS\n  SELECT \"key\" FROM CamelCase",
+      "referenced_tables": [
+        "CamelCase"
+      ]
+    },
+    {
+      "name": "v_テーブル1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_テーブル1` AS\n  WITH w AS (SELECT x AS k FROM \"テーブル\") SELECT k FROM w",
+      "referenced_tables": [
+        "\"テーブル\""
+      ]
+    },
+    {
+      "name": "v_CamelCase2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_CamelCase2\" AS\tSELECT t.\"y\" AS c0, u.x AS c1 FROM \"CamelCase\" AS t LEFT JOIN \"テーブル\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"CamelCase\"",
+        "\"テーブル\""
+      ]
+    },
+    {
+      "name": "fts_6",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE fts_6 USING FTS5(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "テーブル",
+      "columns": [
+        "x"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "key"
+      ],
+      "def": "FOREIGN KEY (x) REFERENCES CamelCase (key) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

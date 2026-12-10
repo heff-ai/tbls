@@ -1,0 +1,333 @@
+{
+  "name": "synth_101.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "data",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "CHARACTER(20)",
+          "nullable": false,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "length",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "1 + 2"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX logs_idx0 ON logs (`é` ASC)",
+          "table": "logs",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (updated BLOB,\n\t\"body\" DATETIME,\n\t`é` DATETIME DEFAULT NULL,\n\t[data] CHARACTER(20),\n\t[código] CHARACTER(20) NOT NULL DEFAULT '\u003c\u0026\u003e' COLLATE NOCASE,\n\t\"length\" DECIMAL(10, 2) DEFAULT (1 + 2)\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "NUMERIC",
+          "nullable": false,
+          "default": "'x'"
+        },
+        {
+          "name": "post_id",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX CamelCase_idx0 ON CamelCase (\"post_id\", [amount]) WHERE post_id IS NOT NULL",
+          "table": "CamelCase",
+          "columns": [
+            "post_id",
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (post_id BETWEEN 0 AND 10)",
+          "table": "CamelCase",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"CamelCase\" (\n  user_id INTEGER COLLATE NOCASE, `from` NUMERIC NOT NULL DEFAULT 'x', \"post_id\" INT, \"a b\" CHARACTER(20) GENERATED ALWAYS AS (user_id || '') STORED, amount INTEGER, [é] TEXT CHECK -- c\n  (post_id BETWEEN 0 AND 10), x BLOB GENERATED ALWAYS AS (`user_id` || '') VIRTUAL)"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "idx",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "-1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx1",
+          "def": "CREATE UNIQUE INDEX [users_idx1] ON users (Title ASC)",
+          "table": "users",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE UNIQUE INDEX users_idx0 ON users (\"idx\" DESC, amount)",
+          "table": "users",
+          "columns": [
+            "idx",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "def": "UNIQUE (value)",
+          "table": "users",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "users",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type, from) REFERENCES CamelCase (from, a b) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE",
+          "table": "users",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "type",
+            "from"
+          ],
+          "referenced_columns": [
+            "from",
+            "a b"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (from) REFERENCES logs (é) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "users",
+          "referenced_table": "logs",
+          "columns": [
+            "from"
+          ],
+          "referenced_columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type) REFERENCES logs (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "users",
+          "referenced_table": "logs",
+          "columns": [
+            "type"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (value)",
+          "table": "users",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "users",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (\n  \"Title\" varchar (255) PRIMARY KEY DESC,\n  `value` BOOLEAN NOT NULL UNIQUE,\n  \"type\" NUMERIC DEFAULT '\u003c\u0026\u003e' REFERENCES \"logs\" (`length`),\n  [idx] DATETIME GENERATED ALWAYS AS (Title || '') STORED,\n  [amount] INT Check\n  (amount != ''),\n  \"from\" BOOLEAN DEFAULT -1 REFERENCES \"logs\" ([é]) ON DELETE RESTRICT,\n  CONSTRAINT fk2 FOREIGN KEY (\"type\", \"from\") REFERENCES CamelCase (\"from\", \"a b\") ON UPDATE RESTRICT)"
+    },
+    {
+      "name": "v_users0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_users0` AS SELECT amount, \"idx\" FROM users",
+      "referenced_tables": [
+        "users"
+      ]
+    },
+    {
+      "name": "fts_8",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE fts_8 USING fts4(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "users",
+      "columns": [
+        "type",
+        "from"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "from",
+        "a b"
+      ],
+      "def": "FOREIGN KEY (type, from) REFERENCES CamelCase (from, a b) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "users",
+      "columns": [
+        "from"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "é"
+      ],
+      "def": "FOREIGN KEY (from) REFERENCES logs (é) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "users",
+      "columns": [
+        "type"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (type) REFERENCES logs (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

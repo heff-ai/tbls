@@ -1,0 +1,583 @@
+{
+  "name": "synth_126.db",
+  "tables": [
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "ANY",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "y",
+          "type": "ANY",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "type",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx1",
+          "def": "CREATE INDEX docs_idx1 ON docs (y ASC, \"a b\")",
+          "table": "docs",
+          "columns": [
+            "y",
+            "a b"
+          ]
+        },
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX docs_idx0 ON \"docs\" (amount)",
+          "table": "docs",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "def": "UNIQUE (a b)",
+          "table": "docs",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (amount)",
+          "table": "docs",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b)",
+          "table": "docs",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (amount)",
+          "table": "docs",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (y IN (1, 2, 3))",
+          "table": "docs",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (amount ANY PRIMARY KEY UNIQUE,\n  `a b` INTEGER DEFAULT NULL UNIQUE,\n  `y` ANY DEFAULT 1,\n  \"type\" TEXT NOT NULL CHECK  (y IN (1, 2, 3))) STRICT"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "post_id",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX [t1_idx0] ON \"t1\" (post_id)",
+          "table": "t1",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (type)",
+          "table": "t1",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (post_id) REFERENCES docs (y) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE",
+          "table": "t1",
+          "referenced_table": "docs",
+          "columns": [
+            "post_id"
+          ],
+          "referenced_columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type) REFERENCES docs (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "docs",
+          "columns": [
+            "type"
+          ],
+          "referenced_columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (type)",
+          "table": "t1",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [t1] (\"type\" varchar (255) PRIMARY KEY REFERENCES docs (\"a b\") ON DELETE NO ACTION,\n\tpost_id DECIMAL(10, 2) NOT NULL REFERENCES \"docs\" ([y]) ON DELETE SET NULL) WITHOUT ROWID"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx1",
+          "def": "CREATE UNIQUE INDEX orders_idx1 ON \"orders\" (\"Order\", \"idx\")",
+          "table": "orders",
+          "columns": [
+            "Order",
+            "idx"
+          ]
+        },
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX orders_idx0 ON \"orders\" (lower(\"idx\"), \"idx\")",
+          "table": "orders",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "orders",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "orders",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (x IN (1, 2, 3))",
+          "table": "orders",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"x\" + 1) * 2) \u003e 0)",
+          "table": "orders",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"orders\" (\n  x PRIMARY KEY DESC,\n  \"idx\" varchar (255) GENERATED ALWAYS AS (x || '') VIRTUAL,\n  \"Order\" CHARACTER(20) DEFAULT CURRENT_TIMESTAMP check (x IN (1, 2, 3)),\n  CHECK (((\"x\" + 1) * 2) \u003e 0))"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx2",
+          "def": "CREATE INDEX t2_idx2 ON \"t2\" (\"名前\")",
+          "table": "t2",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX t2_idx1 ON \"t2\" (\"from\" DESC)",
+          "table": "t2",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE UNIQUE INDEX t2_idx0 ON `t2` ([from] ASC) WHERE \"from\" IS NOT NULL",
+          "table": "t2",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "UNIQUE (from, col-1)",
+          "table": "t2",
+          "columns": [
+            "from",
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (col-1) REFERENCES docs (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "docs",
+          "columns": [
+            "col-1"
+          ],
+          "referenced_columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (from, col-1)",
+          "table": "t2",
+          "columns": [
+            "from",
+            "col-1"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"from\" != '')",
+          "table": "t2",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"idx\" + 1) * 2) \u003e 0)",
+          "table": "t2",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `t2` (\"idx\" INTEGER check (\"from\" != ''),\n\t\"名前\" INTEGER NOT NULL,\n\t\"col-1\" DECIMAL(10, 2) CHECK (((\"idx\" + 1) * 2) \u003e 0) REFERENCES \"docs\" (\"a b\") ON DELETE NO ACTION,\n\t\"from\" double precision Check\t(\"名前\" \u003e 0),\n\tUNIQUE (\"from\", \"col-1\"))"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "varchar (255)",
+          "nullable": false,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "length",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "código",
+          "type": "VARCHAR(10)",
+          "nullable": false,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx2",
+          "def": "CREATE INDEX users_idx2 ON users (data DESC, \"código\")",
+          "table": "users",
+          "columns": [
+            "data",
+            "código"
+          ]
+        },
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX `users_idx1` ON users (body DESC, [名前])",
+          "table": "users",
+          "columns": [
+            "body",
+            "名前"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX users_idx0 ON users (\"length\") WHERE length IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "def": "UNIQUE (length)",
+          "table": "users",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (名前)",
+          "table": "users",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (updated) REFERENCES orders (x) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "users",
+          "referenced_table": "orders",
+          "columns": [
+            "updated"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES docs (y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "users",
+          "referenced_table": "docs",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (length)",
+          "table": "users",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "users",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((`data` \u003e= 0 AND `data` \u003c 100))",
+          "table": "users",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(data) \u003e 0)",
+          "table": "users",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (\n  \"名前\" DECIMAL(10, 2) PRIMARY KEY CONSTRAINT ck CHECK\t((`data` \u003e= 0 AND `data` \u003c 100)) REFERENCES docs (y),\n\tupdated NUMERIC REFERENCES [orders] (x) ON DELETE CASCADE,\n\tbody VARCHAR(10),\n\tdata varchar (255) NOT NULL DEFAULT '\u003c\u0026\u003e' CONSTRAINT ck CHECK  (length(data) \u003e 0),\n\t[length] NUMERIC DEFAULT X'00' UNIQUE Check ((updated \u003e= 0 AND updated \u003c 100)),\n\t\"código\" VARCHAR(10) NOT NULL DEFAULT '\u003c\u0026\u003e')"
+    },
+    {
+      "name": "v_orders0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_orders0 AS /* c */ SELECT \"Order\", \"x\" FROM `orders`",
+      "referenced_tables": [
+        "orders"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t1",
+      "columns": [
+        "post_id"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "y"
+      ],
+      "def": "FOREIGN KEY (post_id) REFERENCES docs (y) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "type"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "a b"
+      ],
+      "def": "FOREIGN KEY (type) REFERENCES docs (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "col-1"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "a b"
+      ],
+      "def": "FOREIGN KEY (col-1) REFERENCES docs (a b) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "users",
+      "columns": [
+        "updated"
+      ],
+      "parent_table": "orders",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (updated) REFERENCES orders (x) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    },
+    {
+      "table": "users",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "y"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES docs (y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

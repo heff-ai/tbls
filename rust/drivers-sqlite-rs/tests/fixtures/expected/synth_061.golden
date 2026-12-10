@@ -1,0 +1,389 @@
+{
+  "name": "synth_061.db",
+  "tables": [
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "z9",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "key",
+          "type": "REAL",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "Title",
+          "type": "double precision",
+          "nullable": false,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE UNIQUE INDEX Comments_idx0 ON Comments (lower([key]))",
+          "table": "Comments",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_Comments_2",
+          "def": "UNIQUE (Title, key)",
+          "table": "Comments",
+          "columns": [
+            "Title",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "UNIQUE (z9)",
+          "table": "Comments",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title, key)",
+          "table": "Comments",
+          "columns": [
+            "Title",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9)",
+          "table": "Comments",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (abs(z9) \u003c 5)",
+          "table": "Comments",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"key\" + 1) * 2) \u003e 0)",
+          "table": "Comments",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (post_id IN (1, 2, 3))",
+          "table": "Comments",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_Comments",
+          "def": "CREATE TRIGGER trg_Comments AFTER INSERT ON \"Comments\" BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE [Comments] (\"post_id\" TEXT NOT NULL CONSTRAINT ck CHECK (abs(z9) \u003c 5),\n\t\"data\" DATETIME DEFAULT '',\n\tz9 NUMERIC DEFAULT TRUE UNIQUE CHECK\t(((\"key\" + 1) * 2) \u003e 0),\n\t`key` REAL DEFAULT CURRENT_TIMESTAMP CHECK (post_id IN (1, 2, 3)),\n\tTitle double precision NOT NULL DEFAULT '\u003c\u0026\u003e' Check  (`data` != ''),\n\tUNIQUE (\"Title\", \"key\"))"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx2",
+          "def": "CREATE INDEX \"a_idx2\" ON a ([código]) WHERE \"código\" IS NOT NULL",
+          "table": "a",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "a_idx1",
+          "def": "CREATE INDEX [a_idx1] ON \"a\" (\"idx\" COLLATE NOCASE, \"código\")",
+          "table": "a",
+          "columns": [
+            "idx",
+            "código"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE UNIQUE INDEX \"a_idx0\" ON \"a\" (z9 DESC)",
+          "table": "a",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (código)",
+          "table": "a",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código, updated) REFERENCES Comments (key, data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "Comments",
+          "columns": [
+            "código",
+            "updated"
+          ],
+          "referenced_columns": [
+            "key",
+            "data"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (idx) REFERENCES Comments (post_id) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE",
+          "table": "a",
+          "referenced_table": "Comments",
+          "columns": [
+            "idx"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código) REFERENCES Comments (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "Comments",
+          "columns": [
+            "código"
+          ],
+          "referenced_columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código)",
+          "table": "a",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length([idx]) \u003e 4)",
+          "table": "a",
+          "columns": [
+            "CHECK",
+            "idx"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (\"código\" BIGINT PRIMARY KEY REFERENCES Comments (`z9`), z9 BLOB GENERATED ALWAYS AS (\"código\" || '') VIRTUAL, \"CHECK\" CHARACTER(20), \"idx\" TEXT NOT NULL CHECK (length([idx]) \u003e 4) REFERENCES `Comments` (post_id) ON DELETE SET NULL, \"updated\" NUMERIC Check\n  (`idx` LIKE '%(%') COLLATE NOCASE, CONSTRAINT fk1 FOREIGN KEY (\"código\", \"updated\") REFERENCES \"Comments\" (\"key\", `data`) ON UPDATE NO ACTION)"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "from",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx1",
+          "def": "CREATE UNIQUE INDEX [hyphen_t_idx1] ON \"hyphen-t\" (lower(\"from\"))",
+          "table": "hyphen-t",
+          "columns": null
+        },
+        {
+          "name": "hyphen-t_idx0",
+          "def": "CREATE INDEX \"hyphen-t_idx0\" ON `hyphen-t` (status)",
+          "table": "hyphen-t",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type) REFERENCES a (código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "a",
+          "columns": [
+            "type"
+          ],
+          "referenced_columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check    (typeof(\"status\") = 'text')",
+          "table": "hyphen-t",
+          "columns": [
+            "status",
+            "type",
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"col-1\" \u003e 0)",
+          "table": "hyphen-t",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (status,\n  name varchar (255) NOT NULL,\n  \"from\" BLOB,\n  \"col-1\" DATETIME,\n  `type` CHARACTER(20) NOT NULL check /* c */ (typeof(\"status\") = 'text') COLLATE NOCASE REFERENCES a,\n  \"y\" TEXT NOT NULL,\n  CHECK (\"col-1\" \u003e 0))"
+    }
+  ],
+  "relations": [
+    {
+      "table": "a",
+      "columns": [
+        "código",
+        "updated"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "key",
+        "data"
+      ],
+      "def": "FOREIGN KEY (código, updated) REFERENCES Comments (key, data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "idx"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (idx) REFERENCES Comments (post_id) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "código"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "z9"
+      ],
+      "def": "FOREIGN KEY (código) REFERENCES Comments (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "type"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "código"
+      ],
+      "def": "FOREIGN KEY (type) REFERENCES a (código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

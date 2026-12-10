@@ -1,0 +1,29 @@
+[package]
+name = "drivers-sqlite-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Rust port of tbls `drivers/sqlite`: analyze a SQLite database into a schema_rs::Schema"
+
+[lib]
+name = "drivers_sqlite_rs"
+crate-type = ["rlib"]
+
+[dependencies]
+schema-rs = { path = "../schema-rs" }
+ddl-rs = { path = "../ddl-rs" }
+rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled"] }
+libsqlite3-sys = { version = "=0.40.0", default-features = false, features = ["bundled"] }
+regex = "1"
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"

@@ -1,0 +1,421 @@
+{
+  "name": "synth_098.db",
+  "tables": [
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "ü",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "idx",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Comments_3",
+          "def": "UNIQUE (idx)",
+          "table": "Comments",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_2",
+          "def": "UNIQUE (ü)",
+          "table": "Comments",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "Comments",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx)",
+          "table": "Comments",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü)",
+          "table": "Comments",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "Comments",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (([name] \u003e= 0 AND [name] \u003c 100))",
+          "table": "Comments",
+          "columns": [
+            "CHECK",
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Comments\" (`CHECK` INT PRIMARY KEY, [check_col] TEXT NOT NULL, \"ü\" REAL NOT NULL UNIQUE, \"idx\" UNIQUE, name double precision NOT NULL, \"data\" REAL CHECK (([name] \u003e= 0 AND [name] \u003c 100))) WITHOUT ROWID"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "from",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "X'00'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (from)",
+          "table": "posts",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (from)",
+          "table": "posts",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE posts (\n  \"from\" INTEGER PRIMARY KEY, amount CHARACTER(20) DEFAULT X'00'\n) WITHOUT ROWID"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "''"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX t2_idx0 ON t2 (lower(\"created\")) WHERE `created` IS NOT NULL",
+          "table": "t2",
+          "columns": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (`名前` \u003e 0)",
+          "table": "t2",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (\"ü\" BLOB,\n\tcreated INTEGER,\n\tTitle TEXT CONSTRAINT ck CHECK -- c\n  (`名前` \u003e 0),\n\t\"name\" BLOB,\n\t\"名前\" INTEGER NOT NULL DEFAULT ''\n) STRICT"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "INT",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "check_col",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx0",
+          "def": "CREATE UNIQUE INDEX docs_idx0 ON [docs] (\"z9\" COLLATE NOCASE)",
+          "table": "docs",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "def": "UNIQUE (z9)",
+          "table": "docs",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (y)",
+          "table": "docs",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b) REFERENCES Comments (CHECK) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "docs",
+          "referenced_table": "Comments",
+          "columns": [
+            "a b"
+          ],
+          "referenced_columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9)",
+          "table": "docs",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y)",
+          "table": "docs",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    ((\"a b\" \u003e= 0 AND \"a b\" \u003c 100))",
+          "table": "docs",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"docs\" (y DATETIME PRIMARY KEY,\n  z9 INT NOT NULL DEFAULT CURRENT_TIMESTAMP UNIQUE,\n  \"check_col\" BIGINT CHECK /* c */ ((\"a b\" \u003e= 0 AND \"a b\" \u003c 100)),\n  \"a b\" TEXT REFERENCES \"Comments\" ON DELETE CASCADE)"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "BIGINT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "users",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "users",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (\n  x BIGINT PRIMARY KEY NOT NULL)"
+    },
+    {
+      "name": "v_Comments0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_Comments0\" AS -- c\n  SELECT t.\"CHECK\" AS c0, u.`x` AS c1 FROM \"Comments\" AS t LEFT JOIN \"users\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"Comments\"",
+        "\"users\""
+      ]
+    },
+    {
+      "name": "v_Comments1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_Comments1\" AS -- c\n  SELECT t.\"CHECK\" AS c0, u.x AS c1 FROM \"Comments\" AS t /* c */ LEFT JOIN \"users\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"Comments\"",
+        "\"users\""
+      ]
+    },
+    {
+      "name": "v_Comments2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_Comments2 AS /* c */ SELECT \"idx\", \"CHECK\", \"ü\", data, check_col FROM [Comments]",
+      "referenced_tables": [
+        "[Comments]"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "docs",
+      "columns": [
+        "a b"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "CHECK"
+      ],
+      "def": "FOREIGN KEY (a b) REFERENCES Comments (CHECK) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

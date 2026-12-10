@@ -1,0 +1,93 @@
+{
+  "name": "synth_074.db",
+  "tables": [
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "INT",
+          "nullable": false,
+          "default": "'日本'"
+        },
+        {
+          "name": "updated",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX \"orders_idx0\" ON `orders` (length ASC)",
+          "table": "orders",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "UNIQUE (updated, e)",
+          "table": "orders",
+          "columns": [
+            "updated",
+            "e"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (updated, e)",
+          "table": "orders",
+          "columns": [
+            "updated",
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"orders\" (`e` INT NOT NULL DEFAULT '日本',\n\t\"updated\" BOOLEAN GENERATED ALWAYS AS (e || ''),\n\tlength BIGINT Check (\"length\" BETWEEN 0 AND 10),\n\tUNIQUE (updated, \"e\")\n)"
+    },
+    {
+      "name": "v_orders0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_orders0\" AS SELECT updated FROM \"orders\"",
+      "referenced_tables": [
+        "\"orders\""
+      ]
+    },
+    {
+      "name": "v_orders1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "e",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_orders1\" AS -- c\n  SELECT \"e\" FROM [orders]",
+      "referenced_tables": [
+        "[orders]"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

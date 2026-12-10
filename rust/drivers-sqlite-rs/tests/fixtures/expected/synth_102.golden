@@ -1,0 +1,457 @@
+{
+  "name": "synth_102.db",
+  "tables": [
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (`a b` IN (1, 2, 3))",
+          "table": "テーブル",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"código\" \u003e 0)",
+          "table": "テーブル",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (\"a b\" INTEGER CHECK (`a b` IN (1, 2, 3)) COLLATE NOCASE, \"código\" varchar (255) NOT NULL CONSTRAINT ck CHECK (\"código\"\n    \u003e 0) COLLATE NOCASE, check_col BOOLEAN Check ((check_col \u003e= 0 AND check_col \u003c 100)), [amount] BOOLEAN\n)"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX Comments_idx1 ON \"Comments\" (\"type\" DESC) WHERE `type` IS NOT NULL",
+          "table": "Comments",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX \"Comments_idx0\" ON \"Comments\" (\"type\" DESC) WHERE \"type\" IS NOT NULL",
+          "table": "Comments",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (type)",
+          "table": "Comments",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (type)",
+          "table": "Comments",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (length(\"type\") \u003e 4)",
+          "table": "Comments",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [Comments] (\"type\" DECIMAL(10, 2) PRIMARY KEY UNIQUE, check (length(\"type\") \u003e 4))"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "idx",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "varchar (255)",
+          "nullable": false,
+          "default": "NULL"
+        },
+        {
+          "name": "body",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "1.5"
+        },
+        {
+          "name": "length",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "UNIQUE (check_col)",
+          "table": "items",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (created)",
+          "table": "items",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length) REFERENCES Comments (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "Comments",
+          "columns": [
+            "length"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length) REFERENCES Comments (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "Comments",
+          "columns": [
+            "length"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (check_col)",
+          "table": "items",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (created)",
+          "table": "items",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (length(\"length\") \u003e 0)",
+          "table": "items",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"items\" (\n  created double precision PRIMARY KEY, check_col DECIMAL(10, 2) DEFAULT '日本' UNIQUE check (length(\"length\") \u003e 0), \"idx\" varchar (255) Check -- c\n  (\"body\" \u003e 0), \"name\" varchar (255) NOT NULL DEFAULT NULL, body DECIMAL(10, 2) DEFAULT 1.5, length INTEGER Check (((\"idx\" + 1) * 2) \u003e 0) REFERENCES Comments, \"key\" BOOLEAN, FOREIGN KEY (length) REFERENCES Comments\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE UNIQUE INDEX t1_idx0 ON t1 (\"a b\" COLLATE NOCASE, user_id)",
+          "table": "t1",
+          "columns": [
+            "a b",
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (a b, user_id)",
+          "table": "t1",
+          "columns": [
+            "a b",
+            "user_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b, user_id)",
+          "table": "t1",
+          "columns": [
+            "a b",
+            "user_id"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_t1",
+          "def": "CREATE TRIGGER \"trg_t1\" AFTER INSERT ON t1 BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE `t1` (user_id BLOB,\n\t`a b` BLOB,\n\tPRIMARY KEY (\"a b\", user_id)\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "",
+          "nullable": false,
+          "default": "-1"
+        },
+        {
+          "name": "user_id",
+          "type": "REAL",
+          "nullable": true,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "a b",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "Order",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE INDEX \"CamelCase_idx1\" ON \"CamelCase\" (\"Order\")",
+          "table": "CamelCase",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE UNIQUE INDEX \"CamelCase_idx0\" ON CamelCase (\"código\")",
+          "table": "CamelCase",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "UNIQUE (a b)",
+          "table": "CamelCase",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type) REFERENCES items (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "items",
+          "columns": [
+            "type"
+          ],
+          "referenced_columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b)",
+          "table": "CamelCase",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"Order\" != '')",
+          "table": "CamelCase",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `CamelCase` (\n  `código` NOT NULL DEFAULT -1,\n  \"user_id\" REAL DEFAULT (datetime('now')),\n  \"a b\" BIGINT UNIQUE CHECK (\"Order\" != ''),\n  body INTEGER NOT NULL,\n  \"Order\",\n  \"type\" CHARACTER(20) DEFAULT CURRENT_TIMESTAMP COLLATE NOCASE REFERENCES items (check_col))"
+    },
+    {
+      "name": "v_Comments0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_Comments0\" AS\n  SELECT t.\"type\" AS c0, u.created AS c1 FROM [Comments] AS t LEFT JOIN \"items\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "[Comments]",
+        "\"items\""
+      ]
+    },
+    {
+      "name": "v_Comments1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "type",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_Comments1 AS\tSELECT [type] FROM \"Comments\"",
+      "referenced_tables": [
+        "\"Comments\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "items",
+      "columns": [
+        "length"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (length) REFERENCES Comments (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "length"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (length) REFERENCES Comments (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "type"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (type) REFERENCES items (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

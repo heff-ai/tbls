@@ -1,0 +1,460 @@
+{
+  "name": "synth_113.db",
+  "tables": [
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "data",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "Order",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "código",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx0",
+          "def": "CREATE UNIQUE INDEX \"docs_idx0\" ON `docs` (lower(status), status)",
+          "table": "docs",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (length)",
+          "table": "docs",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (length)",
+          "table": "docs",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (length BOOLEAN PRIMARY KEY NOT NULL,\n  amount NOT NULL DEFAULT '',\n  data TEXT,\n  \"é\" NUMERIC NOT NULL,\n  \"Order\" double precision,\n  status DATETIME NOT NULL,\n  \"código\" CHARACTER(20)\n)"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "código",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "REAL",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "Order",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "users",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (idx) REFERENCES docs (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "users",
+          "referenced_table": "docs",
+          "columns": [
+            "idx"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código) REFERENCES docs (é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "users",
+          "referenced_table": "docs",
+          "columns": [
+            "código"
+          ],
+          "referenced_columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "users",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ((([Order] + 1) * 2) \u003e 0)",
+          "table": "users",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"idx\" IN (1, 2, 3))",
+          "table": "users",
+          "columns": [
+            "x",
+            "idx"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE users (\n  [x] INT PRIMARY KEY DESC,\n\t\"value\" BOOLEAN,\n\t\"idx\" BLOB DEFAULT 1 check\t((([Order] + 1) * 2) \u003e 0),\n\t\"código\" DECIMAL(10, 2) REFERENCES docs (\"é\") ON DELETE NO ACTION,\n\tname REAL DEFAULT NULL,\n\t`Order` double precision,\n\tCHECK (\"idx\" IN (1, 2, 3)),\n\tFOREIGN KEY (\"idx\") REFERENCES docs\n)"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx2",
+          "def": "CREATE INDEX [Comments_idx2] ON \"Comments\" (lower(amount))",
+          "table": "Comments",
+          "columns": null
+        },
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX Comments_idx1 ON Comments (z9, amount)",
+          "table": "Comments",
+          "columns": [
+            "z9",
+            "amount"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX Comments_idx0 ON \"Comments\" (z9 DESC)",
+          "table": "Comments",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_2",
+          "def": "UNIQUE (amount)",
+          "table": "Comments",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "Comments",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount)",
+          "table": "Comments",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "Comments",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (\n  [z9] NUMERIC PRIMARY KEY, [amount] BLOB UNIQUE\n)"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (data)",
+          "table": "Ünï",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (data)",
+          "table": "Ünï",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [Ünï] (\n  data VARCHAR(10) PRIMARY KEY UNIQUE)"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "0"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx1",
+          "def": "CREATE UNIQUE INDEX \"a_idx1\" ON a (\"código\" COLLATE NOCASE, body)",
+          "table": "a",
+          "columns": [
+            "código",
+            "body"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX [a_idx0] ON a (body, \"código\")",
+          "table": "a",
+          "columns": [
+            "body",
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "a",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前, código) REFERENCES docs (Order, data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "docs",
+          "columns": [
+            "名前",
+            "código"
+          ],
+          "referenced_columns": [
+            "Order",
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "a",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"updated\" IS NOT NULL)",
+          "table": "a",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (body PRIMARY KEY, \"名前\" VARCHAR(10) CONSTRAINT ck CHECK\t(\"updated\" IS NOT NULL), \"código\" REAL NOT NULL, \"updated\" CHARACTER(20) DEFAULT 0, CONSTRAINT fk4 FOREIGN KEY (\"名前\", \"código\") REFERENCES docs (\"Order\", data) MATCH SIMPLE) WITHOUT ROWID"
+    },
+    {
+      "name": "v_users0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_users0\" AS SELECT \"idx\", x, \"código\", \"Order\", \"value\" FROM users",
+      "referenced_tables": [
+        "users"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "users",
+      "columns": [
+        "idx"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (idx) REFERENCES docs (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "users",
+      "columns": [
+        "código"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "é"
+      ],
+      "def": "FOREIGN KEY (código) REFERENCES docs (é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "名前",
+        "código"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "Order",
+        "data"
+      ],
+      "def": "FOREIGN KEY (名前, código) REFERENCES docs (Order, data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

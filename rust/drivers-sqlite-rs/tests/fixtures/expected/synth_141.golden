@@ -1,0 +1,350 @@
+{
+  "name": "synth_141.db",
+  "tables": [
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "CHECK",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "",
+          "nullable": false,
+          "default": "-1"
+        },
+        {
+          "name": "updated",
+          "type": "",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "body",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx1",
+          "def": "CREATE INDEX \"tags_idx1\" ON \"tags\" (`body` COLLATE NOCASE, \"Order\")",
+          "table": "tags",
+          "columns": [
+            "body",
+            "Order"
+          ]
+        },
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX tags_idx0 ON `tags` (\"CHECK\")",
+          "table": "tags",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_3",
+          "def": "UNIQUE (Order)",
+          "table": "tags",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "def": "UNIQUE (key)",
+          "table": "tags",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "tags",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_tags_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order)",
+          "table": "tags",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key)",
+          "table": "tags",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (CHECK)",
+          "table": "tags",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (length(\"CHECK\") \u003e 2)",
+          "table": "tags",
+          "columns": [
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\n  \"CHECK\" REAL PRIMARY KEY NOT NULL, \"key\" varchar (255) UNIQUE Check (abs(updated) \u003c 5), \"Order\" varchar (255) UNIQUE CHECK -- c\n  (length(\"CHECK\") \u003e 2), data double precision, value NOT NULL DEFAULT -1, updated DEFAULT '\u003c\u0026\u003e', body BOOLEAN\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX \"t1_idx0\" ON t1 (\"é\" DESC) WHERE \"é\" IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (é)",
+          "table": "t1",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (é)",
+          "table": "t1",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\"é\" BOOLEAN PRIMARY KEY DESC, \"名前\" VARCHAR(10) DEFAULT 1\n)"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check   (amount \u003e 0)",
+          "table": "テーブル",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (\n  amount CHARACTER(20) check -- c\n  (amount \u003e 0)\n)"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx1",
+          "def": "CREATE INDEX b_idx1 ON [b] (z9 COLLATE NOCASE) WHERE z9 IS NOT NULL",
+          "table": "b",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX \"b_idx0\" ON b (z9)",
+          "table": "b",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "z9",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "b",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `b` (\"z9\" INTEGER PRIMARY KEY\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx2",
+          "def": "CREATE INDEX CamelCase_idx2 ON CamelCase (check_col DESC)",
+          "table": "CamelCase",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE INDEX CamelCase_idx1 ON \"CamelCase\" (\"idx\")",
+          "table": "CamelCase",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX \"CamelCase_idx0\" ON `CamelCase` (lower([idx])) WHERE \"idx\" IS NOT NULL",
+          "table": "CamelCase",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (idx, value)",
+          "table": "CamelCase",
+          "columns": [
+            "idx",
+            "value"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (idx, value)",
+          "table": "CamelCase",
+          "columns": [
+            "idx",
+            "value"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (check_col TEXT,\n\tvalue CHARACTER(20),\n\t`idx` BLOB,\n\tPRIMARY KEY (\"idx\", [value])\n)"
+    },
+    {
+      "name": "v_b0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_b0 AS SELECT t.z9 AS c0, u.check_col AS c1 FROM b AS t LEFT JOIN \"CamelCase\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "b",
+        "\"CamelCase\""
+      ]
+    },
+    {
+      "name": "fts_7",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE \"fts_7\" USING fts5(a, b)"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

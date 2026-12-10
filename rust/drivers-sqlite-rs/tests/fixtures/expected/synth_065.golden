@@ -1,0 +1,545 @@
+{
+  "name": "synth_065.db",
+  "tables": [
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "name",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "status",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx1",
+          "def": "CREATE INDEX `posts_idx1` ON posts (\"código\" COLLATE NOCASE, status)",
+          "table": "posts",
+          "columns": [
+            "código",
+            "status"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX posts_idx0 ON posts (lower(status), `status`)",
+          "table": "posts",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "def": "UNIQUE (status)",
+          "table": "posts",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (name)",
+          "table": "posts",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_posts_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (status)",
+          "table": "posts",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (name)",
+          "table": "posts",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof(status) = 'text')",
+          "table": "posts",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"posts\" (name BOOLEAN PRIMARY KEY UNIQUE,\n\t[código] NUMERIC DEFAULT (1 + 2),\n\tstatus NUMERIC UNIQUE,\n\tCHECK (typeof(status) = 'text')\n)"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (código)",
+          "table": "items",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código)",
+          "table": "items",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"é\" BETWEEN 0 AND 10)",
+          "table": "items",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (`código` BLOB PRIMARY KEY check  (\"é\" BETWEEN 0 AND 10),\n  `é` NUMERIC\n)"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "NUMERIC",
+          "nullable": false,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx2",
+          "def": "CREATE INDEX \"Comments_idx2\" ON `Comments` ([user_id] ASC, \"check_col\") WHERE [user_id] IS NOT NULL",
+          "table": "Comments",
+          "columns": [
+            "user_id",
+            "check_col"
+          ]
+        },
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE INDEX Comments_idx1 ON Comments (\"created\" ASC, \"CHECK\")",
+          "table": "Comments",
+          "columns": [
+            "created",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE UNIQUE INDEX `Comments_idx0` ON Comments (post_id) WHERE post_id IS NOT NULL",
+          "table": "Comments",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "UNIQUE (a b)",
+          "table": "Comments",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created, check_col) REFERENCES items (é, código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "items",
+          "columns": [
+            "created",
+            "check_col"
+          ],
+          "referenced_columns": [
+            "é",
+            "código"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b) REFERENCES posts (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "posts",
+          "columns": [
+            "a b"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES items (código) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "Comments",
+          "referenced_table": "items",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b)",
+          "table": "Comments",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (\"名前\" REAL COLLATE NOCASE REFERENCES \"items\" (`código`) ON DELETE RESTRICT,\n  `post_id` BOOLEAN NOT NULL,\n  \"a b\" UNIQUE REFERENCES posts ON DELETE NO ACTION,\n  created varchar (255),\n  check_col REAL,\n  `CHECK` DECIMAL(10, 2),\n  user_id NUMERIC NOT NULL DEFAULT '\u003c\u0026\u003e',\n  CONSTRAINT fk2 FOREIGN KEY (created, check_col) REFERENCES [items] (\"é\", [código])\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "double precision",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "CHECK",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "ü",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx2",
+          "def": "CREATE INDEX [CamelCase_idx2] ON \"CamelCase\" (body COLLATE NOCASE)",
+          "table": "CamelCase",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE INDEX \"CamelCase_idx1\" ON \"CamelCase\" (\"CHECK\" ASC) WHERE \"CHECK\" IS NOT NULL",
+          "table": "CamelCase",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX CamelCase_idx0 ON CamelCase (check_col DESC, \"ü\")",
+          "table": "CamelCase",
+          "columns": [
+            "check_col",
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "def": "UNIQUE (x, CHECK)",
+          "table": "CamelCase",
+          "columns": [
+            "x",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (名前)",
+          "table": "CamelCase",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (CHECK) REFERENCES Comments (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "Comments",
+          "columns": [
+            "CHECK"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES posts (status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "posts",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (x, CHECK)",
+          "table": "CamelCase",
+          "columns": [
+            "x",
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "CamelCase",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    ((body \u003e= 0 AND body \u003c 100))",
+          "table": "CamelCase",
+          "columns": [
+            "CHECK",
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (check_col LIKE '%(%') )",
+          "table": "CamelCase",
+          "columns": [
+            "check_col",
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [CamelCase] (\"名前\" DECIMAL(10, 2) PRIMARY KEY DESC REFERENCES \"posts\" (status) ON DELETE NO ACTION,\n\tx double precision NOT NULL,\n\tcheck_col CHARACTER(20) DEFAULT (datetime('now')) CHECK /* c */ ((body \u003e= 0 AND body \u003c 100)),\n\t`CHECK` BOOLEAN REFERENCES \"Comments\" (post_id),\n\tbody BIGINT NOT NULL,\n\t\"ü\" DATETIME DEFAULT '\u003c\u0026\u003e',\n\tUNIQUE (x, \"CHECK\"),\n\tCONSTRAINT tck CHECK (check_col LIKE '%(%')\n)"
+    },
+    {
+      "name": "v_Comments0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_Comments0 AS /* c */ SELECT t.[名前] AS c0, u.`código` AS c1 FROM [Comments] AS t LEFT JOIN \"items\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "[Comments]",
+        "\"items\""
+      ]
+    },
+    {
+      "name": "v_posts1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "name",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_posts1` AS  SELECT name, \"status\" FROM posts",
+      "referenced_tables": [
+        "posts"
+      ]
+    },
+    {
+      "name": "v_items2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_items2 AS SELECT t.\"código\" AS c0, u.\"名前\" AS c1 FROM items AS t\tLEFT JOIN \"CamelCase\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "items",
+        "\"CamelCase\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "Comments",
+      "columns": [
+        "created",
+        "check_col"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "é",
+        "código"
+      ],
+      "def": "FOREIGN KEY (created, check_col) REFERENCES items (é, código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Comments",
+      "columns": [
+        "a b"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "name"
+      ],
+      "def": "FOREIGN KEY (a b) REFERENCES posts (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Comments",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "código"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES items (código) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "CHECK"
+      ],
+      "parent_table": "Comments",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (CHECK) REFERENCES Comments (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "status"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES posts (status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

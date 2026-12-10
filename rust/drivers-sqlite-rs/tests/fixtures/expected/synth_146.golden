@@ -1,0 +1,231 @@
+{
+  "name": "synth_146.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "amount",
+          "type": "varchar (255)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX notes_idx0 ON notes (amount)",
+          "table": "notes",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (Title, amount)",
+          "table": "notes",
+          "columns": [
+            "Title",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "notes",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title, amount)",
+          "table": "notes",
+          "columns": [
+            "Title",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "notes",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (Title != '')",
+          "table": "notes",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [notes] (x varchar (255) PRIMARY KEY,\n\tTitle DATETIME NOT NULL Check  (abs(Title) \u003c 5),\n\t\"name\" DECIMAL(10, 2) DEFAULT '',\n\t\"amount\" varchar (255) NOT NULL,\n\tUNIQUE (Title, amount),\n\tCONSTRAINT tck CHECK (Title != ''))"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "BOOLEAN",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx1",
+          "def": "CREATE UNIQUE INDEX orders_idx1 ON \"orders\" (\"Title\" DESC)",
+          "table": "orders",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX `orders_idx0` ON orders (\"Order\")",
+          "table": "orders",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "def": "UNIQUE (código, Order)",
+          "table": "orders",
+          "columns": [
+            "código",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (Order)",
+          "table": "orders",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Title, Order) REFERENCES notes (amount, x) ON UPDATE CASCADE ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "notes",
+          "columns": [
+            "Title",
+            "Order"
+          ],
+          "referenced_columns": [
+            "amount",
+            "x"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body) REFERENCES notes (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "notes",
+          "columns": [
+            "body"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (código, Order)",
+          "table": "orders",
+          "columns": [
+            "código",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Order)",
+          "table": "orders",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `orders` (\"Order\" TEXT PRIMARY KEY, Title INTEGER GENERATED ALWAYS AS (\"Order\" || '') STORED, \"código\" NUMERIC GENERATED ALWAYS AS ([Order] || '') STORED, \"body\" BOOLEAN NOT NULL Check (typeof(\"Order\") = 'text') COLLATE NOCASE REFERENCES \"notes\" (\"name\") ON DELETE NO ACTION, UNIQUE (\"código\", \"Order\"), CONSTRAINT fk1 FOREIGN KEY (Title, \"Order\") REFERENCES \"notes\" (amount, x) ON UPDATE CASCADE MATCH SIMPLE\n)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "orders",
+      "columns": [
+        "Title",
+        "Order"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "amount",
+        "x"
+      ],
+      "def": "FOREIGN KEY (Title, Order) REFERENCES notes (amount, x) ON UPDATE CASCADE ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "orders",
+      "columns": [
+        "body"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "name"
+      ],
+      "def": "FOREIGN KEY (body) REFERENCES notes (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

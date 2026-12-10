@@ -1,0 +1,334 @@
+{
+  "name": "synth_049.db",
+  "tables": [
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "'it''s'"
+        },
+        {
+          "name": "y",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX users_idx1 ON \"users\" ([type] COLLATE NOCASE)",
+          "table": "users",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX \"users_idx0\" ON users (\"body\" DESC)",
+          "table": "users",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_3",
+          "def": "UNIQUE (data)",
+          "table": "users",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "def": "UNIQUE (updated)",
+          "table": "users",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (type)",
+          "table": "users",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data)",
+          "table": "users",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (updated)",
+          "table": "users",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (type)",
+          "table": "users",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"ü\" BETWEEN 0 AND 10)",
+          "table": "users",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (y != '')",
+          "table": "users",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [users] (\"type\" BIGINT PRIMARY KEY DESC,\n  [x] NUMERIC,\n  [updated] DECIMAL(10, 2) DEFAULT 'it''s' UNIQUE check\t(\"ü\" BETWEEN 0 AND 10),\n  y DECIMAL(10, 2) NOT NULL DEFAULT 0,\n  \"body\" TEXT NOT NULL COLLATE NOCASE,\n  data TEXT UNIQUE check (y != '') COLLATE NOCASE,\n  \"ü\"\n)"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "",
+          "nullable": true,
+          "default": "'日本'"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((Title + 1) * 2) \u003e 0)",
+          "table": "items",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (Title DEFAULT '日本' CONSTRAINT ck CHECK  (((Title + 1) * 2) \u003e 0)\n)"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx1",
+          "def": "CREATE UNIQUE INDEX \"Ünï_idx1\" ON `Ünï` ([Order])",
+          "table": "Ünï",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE INDEX \"Ünï_idx0\" ON \"Ünï\" (\"ü\" ASC)",
+          "table": "Ünï",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "def": "UNIQUE (ü, updated)",
+          "table": "Ünï",
+          "columns": [
+            "ü",
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (ü)",
+          "table": "Ünï",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü, updated)",
+          "table": "Ünï",
+          "columns": [
+            "ü",
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (ü)",
+          "table": "Ünï",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    ((\"ü\" \u003e= 0 AND \"ü\" \u003c 100))",
+          "table": "Ünï",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `Ünï` (\n  \"ü\" DECIMAL(10, 2) PRIMARY KEY, updated DATETIME GENERATED ALWAYS AS (\"ü\" || ''), \"Order\" REAL CONSTRAINT ck CHECK /* c */ ((\"ü\" \u003e= 0 AND \"ü\" \u003c 100)), UNIQUE (\"ü\", updated))"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "from",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX logs_idx0 ON logs (\"type\" COLLATE NOCASE, [from])",
+          "table": "logs",
+          "columns": [
+            "type",
+            "from"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (status) REFERENCES Ünï (updated) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "logs",
+          "referenced_table": "Ünï",
+          "columns": [
+            "status"
+          ],
+          "referenced_columns": [
+            "updated"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\n  \"post_id\" varchar (255) NOT NULL COLLATE NOCASE, \"from\" varchar (255) COLLATE NOCASE, \"status\" VARCHAR(10) REFERENCES \"Ünï\" (\"updated\") ON DELETE RESTRICT, \"type\" INTEGER\n)"
+    },
+    {
+      "name": "v_logs0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_logs0] AS WITH w AS (SELECT [post_id] AS k FROM logs) SELECT k FROM w",
+      "referenced_tables": [
+        "logs"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "logs",
+      "columns": [
+        "status"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "updated"
+      ],
+      "def": "FOREIGN KEY (status) REFERENCES Ünï (updated) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

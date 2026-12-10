@@ -1,0 +1,481 @@
+{
+  "name": "synth_004.db",
+  "tables": [
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx2",
+          "def": "CREATE INDEX `t1_idx2` ON t1 (\"CHECK\" ASC)",
+          "table": "t1",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "t1_idx1",
+          "def": "CREATE INDEX t1_idx1 ON t1 (\"código\" DESC, e) WHERE \"código\" IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "código",
+            "e"
+          ]
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX t1_idx0 ON t1 (e, created)",
+          "table": "t1",
+          "columns": [
+            "e",
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (post_id)",
+          "table": "t1",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (código)",
+          "table": "t1",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (post_id)",
+          "table": "t1",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (código)",
+          "table": "t1",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\"código\" NUMERIC PRIMARY KEY,\n\tpost_id INT NOT NULL UNIQUE,\n\tcreated DATETIME,\n\t`e` INT GENERATED ALWAYS AS (\"código\" || '') VIRTUAL,\n\t\"CHECK\" BIGINT,\n\tid CHARACTER(20) NOT NULL,\n\t`x` DATETIME)"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx2",
+          "def": "CREATE INDEX `orders_idx2` ON orders (lower(\"post_id\")) WHERE post_id IS NOT NULL",
+          "table": "orders",
+          "columns": null
+        },
+        {
+          "name": "orders_idx1",
+          "def": "CREATE INDEX orders_idx1 ON `orders` (post_id ASC)",
+          "table": "orders",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX orders_idx0 ON orders (post_id COLLATE NOCASE)",
+          "table": "orders",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE orders (\"post_id\" REAL) STRICT"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "value",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_docs_4",
+          "def": "UNIQUE (created, Order)",
+          "table": "docs",
+          "columns": [
+            "created",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_3",
+          "def": "UNIQUE (a b)",
+          "table": "docs",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "def": "UNIQUE (status)",
+          "table": "docs",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (value)",
+          "table": "docs",
+          "columns": [
+            "value"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created) REFERENCES orders (post_id) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "docs",
+          "referenced_table": "orders",
+          "columns": [
+            "created"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Order) REFERENCES orders (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "docs",
+          "referenced_table": "orders",
+          "columns": [
+            "Order"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_4",
+          "type": "UNIQUE",
+          "def": "UNIQUE (created, Order)",
+          "table": "docs",
+          "columns": [
+            "created",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b)",
+          "table": "docs",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (status)",
+          "table": "docs",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (value)",
+          "table": "docs",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (`status` IN (1, 2, 3))",
+          "table": "docs",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [docs] (\n  \"value\" DATETIME PRIMARY KEY DESC NOT NULL,\n\tstatus DECIMAL(10, 2) UNIQUE,\n\t\"a b\" varchar (255) UNIQUE,\n\t\"Order\" DECIMAL(10, 2) NOT NULL REFERENCES orders (\"post_id\"),\n\tcreated BLOB REFERENCES \"orders\" (`post_id`) ON DELETE RESTRICT,\n\tUNIQUE (created, `Order`),\n\tCONSTRAINT tck CHECK (`status` IN (1, 2, 3))\n)"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX logs_idx0 ON logs (z9 ASC) WHERE `z9` IS NOT NULL",
+          "table": "logs",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (data)",
+          "table": "logs",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (value) REFERENCES orders (post_id) ON UPDATE SET DEFAULT ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "orders",
+          "columns": [
+            "value"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (value) REFERENCES t1 (CHECK) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "logs",
+          "referenced_table": "t1",
+          "columns": [
+            "value"
+          ],
+          "referenced_columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (data)",
+          "table": "logs",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (data LIKE '%(%'), CONSTRAINT fk3 FOREIGN KEY (value) REFERENCES orders (`post_id`) ON UPDATE SET DEFAULT )",
+          "table": "logs",
+          "columns": [
+            "data",
+            "value"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\"data\" VARCHAR(10) PRIMARY KEY,\n  \"z9\" BIGINT NOT NULL,\n  value BIGINT REFERENCES t1 (\"CHECK\") ON DELETE RESTRICT,\n  \"idx\",\n  CHECK (data LIKE '%(%'),\n  CONSTRAINT fk3 FOREIGN KEY (value) REFERENCES orders (`post_id`) ON UPDATE SET DEFAULT\n)"
+    },
+    {
+      "name": "v_docs0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_docs0\" AS  SELECT t.\"value\" AS c0, u.\"código\" AS c1 FROM \"docs\" AS t LEFT JOIN \"t1\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"docs\"",
+        "\"t1\""
+      ]
+    },
+    {
+      "name": "v_docs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_docs1 AS -- c\n  SELECT `Order` FROM `docs`",
+      "referenced_tables": [
+        "docs"
+      ]
+    },
+    {
+      "name": "v_orders2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_orders2\" AS SELECT post_id FROM orders",
+      "referenced_tables": [
+        "orders"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "docs",
+      "columns": [
+        "created"
+      ],
+      "parent_table": "orders",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (created) REFERENCES orders (post_id) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "docs",
+      "columns": [
+        "Order"
+      ],
+      "parent_table": "orders",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (Order) REFERENCES orders (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "value"
+      ],
+      "parent_table": "orders",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (value) REFERENCES orders (post_id) ON UPDATE SET DEFAULT ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "value"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "CHECK"
+      ],
+      "def": "FOREIGN KEY (value) REFERENCES t1 (CHECK) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

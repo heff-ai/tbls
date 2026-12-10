@@ -1,0 +1,666 @@
+{
+  "name": "synth_032.db",
+  "tables": [
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "e",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "x",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "-1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx0",
+          "def": "CREATE UNIQUE INDEX `t1_idx0` ON t1 (lower(user_id))",
+          "table": "t1",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "PRIMARY KEY (x, from)",
+          "table": "t1",
+          "columns": [
+            "x",
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "UNIQUE (idx)",
+          "table": "t1",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x, from)",
+          "table": "t1",
+          "columns": [
+            "x",
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx)",
+          "table": "t1",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (x \u003e 0)",
+          "table": "t1",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t1 (\n  \"idx\" INTEGER NOT NULL DEFAULT '\u003c\u0026\u003e' UNIQUE COLLATE NOCASE, \"e\" NUMERIC CONSTRAINT ck CHECK /* c */ (x\n    \u003e 0), user_id DECIMAL(10, 2) DEFAULT 0, \"x\" REAL, \"from\" NOT NULL, \"é\" VARCHAR(10) DEFAULT -1, PRIMARY KEY ([x], \"from\")\n)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "REAL",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "key",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "BLOB",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx1",
+          "def": "CREATE INDEX tags_idx1 ON tags (name COLLATE NOCASE)",
+          "table": "tags",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX \"tags_idx0\" ON tags (z9 DESC, `x`) WHERE z9 IS NOT NULL",
+          "table": "tags",
+          "columns": [
+            "z9",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "def": "PRIMARY KEY (x, body)",
+          "table": "tags",
+          "columns": [
+            "x",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "UNIQUE (body)",
+          "table": "tags",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (key) REFERENCES t1 (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "t1",
+          "columns": [
+            "key"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (x) REFERENCES t1 (from) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "t1",
+          "columns": [
+            "x"
+          ],
+          "referenced_columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x, body)",
+          "table": "tags",
+          "columns": [
+            "x",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (body)",
+          "table": "tags",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (name != '')",
+          "table": "tags",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `tags` (\"ü\" REAL,\n  \"name\" BLOB,\n  x REAL NOT NULL DEFAULT '' REFERENCES t1 (\"from\"),\n  [key] INTEGER NOT NULL REFERENCES \"t1\" (\"x\"),\n  \"z9\" INT NOT NULL Check (body\n    \u003e 0),\n  body BLOB UNIQUE CHECK\n  (name != ''),\n  PRIMARY KEY (\"x\", body)\n) STRICT"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "NUMERIC",
+          "nullable": false,
+          "default": "-1"
+        },
+        {
+          "name": "é",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE UNIQUE INDEX \"Ünï_idx0\" ON \"Ünï\" (\"é\" ASC)",
+          "table": "Ünï",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "def": "PRIMARY KEY (name, e)",
+          "table": "Ünï",
+          "columns": [
+            "name",
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "UNIQUE (name)",
+          "table": "Ünï",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (e, name) REFERENCES t1 (x, é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Ünï",
+          "referenced_table": "t1",
+          "columns": [
+            "e",
+            "name"
+          ],
+          "referenced_columns": [
+            "x",
+            "é"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (from) REFERENCES t1 (from) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "Ünï",
+          "referenced_table": "t1",
+          "columns": [
+            "from"
+          ],
+          "referenced_columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (name, e)",
+          "table": "Ünï",
+          "columns": [
+            "name",
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (name)",
+          "table": "Ünï",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"é\" \u003e 0)",
+          "table": "Ünï",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" ([updated] BLOB,\n\t\"e\" REAL NOT NULL,\n\t\"name\" NUMERIC NOT NULL DEFAULT -1 UNIQUE Check -- c\n  (typeof(\"from\") = 'text'),\n\t\"é\" BIGINT GENERATED ALWAYS AS (updated || ''),\n\t\"from\" BIGINT REFERENCES \"t1\" (\"from\") ON DELETE RESTRICT,\n\tPRIMARY KEY (\"name\", e),\n\tCHECK (\"é\"\n    \u003e 0),\n\tCONSTRAINT fk2 FOREIGN KEY (`e`, \"name\") REFERENCES \"t1\" (x, \"é\")\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "Title",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "BLOB",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx2",
+          "def": "CREATE INDEX CamelCase_idx2 ON CamelCase (created DESC)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "CamelCase_idx1",
+          "def": "CREATE UNIQUE INDEX \"CamelCase_idx1\" ON CamelCase (lower(created))",
+          "table": "CamelCase",
+          "columns": null
+        },
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX \"CamelCase_idx0\" ON \"CamelCase\" (\"col-1\" DESC)",
+          "table": "CamelCase",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (created)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (é) REFERENCES t1 (é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "t1",
+          "columns": [
+            "é"
+          ],
+          "referenced_columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (created)",
+          "table": "CamelCase",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"CamelCase\" (\n  created varchar (255) PRIMARY KEY,\n\t\"é\" CHARACTER(20) NOT NULL REFERENCES [t1] (`é`),\n\t`Title` double precision,\n\t[col-1] BIGINT,\n\t\"código\" BLOB NOT NULL\n)"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "INT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX orders_idx0 ON orders (lower(y))",
+          "table": "orders",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (y)",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y)",
+          "table": "orders",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE orders (\n  y INT PRIMARY KEY NOT NULL UNIQUE)"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "",
+          "nullable": false,
+          "default": "1.5"
+        },
+        {
+          "name": "Title",
+          "type": "",
+          "nullable": true,
+          "default": "0"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Title, post_id) REFERENCES Ünï (name, e) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "Ünï",
+          "columns": [
+            "Title",
+            "post_id"
+          ],
+          "referenced_columns": [
+            "name",
+            "e"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Title) REFERENCES Ünï (from) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "Ünï",
+          "columns": [
+            "Title"
+          ],
+          "referenced_columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"value\" != '')",
+          "table": "hyphen-t",
+          "columns": [
+            "value",
+            "e"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"Title\" \u003e 0)",
+          "table": "hyphen-t",
+          "columns": [
+            "e",
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [hyphen-t] (\"idx\" DATETIME NOT NULL check (\"value\" != ''), value DECIMAL(10, 2) Check -- c\n  (\"value\" IN (1, 2, 3)), post_id VARCHAR(10), \"e\" NOT NULL DEFAULT 1.5, Title DEFAULT 0 REFERENCES \"Ünï\" (\"from\"), check (\"Title\"\n    \u003e 0), FOREIGN KEY (\"Title\", post_id) REFERENCES \"Ünï\")"
+    },
+    {
+      "name": "v_CamelCase0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "é",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_CamelCase0\" AS SELECT \"é\", \"col-1\" FROM CamelCase",
+      "referenced_tables": [
+        "CamelCase"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "tags",
+      "columns": [
+        "key"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (key) REFERENCES t1 (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "x"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "from"
+      ],
+      "def": "FOREIGN KEY (x) REFERENCES t1 (from) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Ünï",
+      "columns": [
+        "e",
+        "name"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "x",
+        "é"
+      ],
+      "def": "FOREIGN KEY (e, name) REFERENCES t1 (x, é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "Ünï",
+      "columns": [
+        "from"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "from"
+      ],
+      "def": "FOREIGN KEY (from) REFERENCES t1 (from) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "é"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "é"
+      ],
+      "def": "FOREIGN KEY (é) REFERENCES t1 (é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "Title",
+        "post_id"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "name",
+        "e"
+      ],
+      "def": "FOREIGN KEY (Title, post_id) REFERENCES Ünï (name, e) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "Title"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "from"
+      ],
+      "def": "FOREIGN KEY (Title) REFERENCES Ünï (from) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

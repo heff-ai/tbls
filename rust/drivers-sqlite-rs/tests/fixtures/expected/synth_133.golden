@@ -1,0 +1,423 @@
+{
+  "name": "synth_133.db",
+  "tables": [
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "double precision",
+          "nullable": false,
+          "default": "1.5"
+        },
+        {
+          "name": "código",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "-1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx1",
+          "def": "CREATE INDEX \"テーブル_idx1\" ON \"テーブル\" (id)",
+          "table": "テーブル",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE INDEX \"テーブル_idx0\" ON [テーブル] ([col-1] COLLATE NOCASE)",
+          "table": "テーブル",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `テーブル` (\n  \"col-1\" INTEGER, \"id\" double precision NOT NULL DEFAULT 1.5, \"código\" DATETIME DEFAULT -1)"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx1",
+          "def": "CREATE UNIQUE INDEX `orders_idx1` ON [orders] (\"created\" DESC, Title)",
+          "table": "orders",
+          "columns": [
+            "created",
+            "Title"
+          ]
+        },
+        {
+          "name": "orders_idx0",
+          "def": "CREATE INDEX \"orders_idx0\" ON \"orders\" (`body`)",
+          "table": "orders",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "def": "UNIQUE (check_col)",
+          "table": "orders",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "orders",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created, key) REFERENCES テーブル (código, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "テーブル",
+          "columns": [
+            "created",
+            "key"
+          ],
+          "referenced_columns": [
+            "código",
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (col-1) REFERENCES テーブル (código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "テーブル",
+          "columns": [
+            "col-1"
+          ],
+          "referenced_columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (check_col)",
+          "table": "orders",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "orders",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [orders] (\n  Title TEXT PRIMARY KEY,\n  \"col-1\" VARCHAR(10) REFERENCES \"テーブル\" (\"código\"),\n  \"é\" CHARACTER(20) NOT NULL,\n  check_col REAL NOT NULL UNIQUE,\n  created INTEGER NOT NULL,\n  `key` DECIMAL(10, 2),\n  \"body\" BIGINT,\n  CONSTRAINT fk1 FOREIGN KEY (`created`, \"key\") REFERENCES \"テーブル\" (`código`, id))"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "INT",
+          "nullable": true,
+          "default": "TRUE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx1",
+          "def": "CREATE INDEX a_idx1 ON a (`idx` COLLATE NOCASE)",
+          "table": "a",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX a_idx0 ON a ([body] DESC)",
+          "table": "a",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (idx)",
+          "table": "a",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "a",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx)",
+          "table": "a",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "a",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (\n  Title BIGINT PRIMARY KEY,\n  \"body\" CHARACTER(20),\n  \"check_col\" REAL,\n  \"idx\" INT DEFAULT TRUE UNIQUE)"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "data",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "1.5"
+        },
+        {
+          "name": "e",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "def": "PRIMARY KEY (user_id, status)",
+          "table": "docs",
+          "columns": [
+            "user_id",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "UNIQUE (status)",
+          "table": "docs",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body) REFERENCES テーブル (id) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "docs",
+          "referenced_table": "テーブル",
+          "columns": [
+            "body"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id, status)",
+          "table": "docs",
+          "columns": [
+            "user_id",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (status)",
+          "table": "docs",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_docs",
+          "def": "CREATE TRIGGER \"trg_docs\" AFTER INSERT ON \"docs\" BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE docs (\"col-1\" DATETIME NOT NULL,\n  z9 DECIMAL(10, 2) NOT NULL,\n  body BOOLEAN NOT NULL REFERENCES \"テーブル\" (id) ON DELETE RESTRICT,\n  \"status\" CHARACTER(20) DEFAULT NULL UNIQUE COLLATE NOCASE,\n  `data` VARCHAR(10) COLLATE NOCASE,\n  user_id DATETIME NOT NULL DEFAULT 1.5,\n  `e` DECIMAL(10, 2) NOT NULL,\n  PRIMARY KEY (user_id, `status`))"
+    },
+    {
+      "name": "v_orders0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "body",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_orders0\" AS SELECT body, check_col, \"key\" FROM orders",
+      "referenced_tables": [
+        "orders"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "orders",
+      "columns": [
+        "created",
+        "key"
+      ],
+      "parent_table": "テーブル",
+      "parent_columns": [
+        "código",
+        "id"
+      ],
+      "def": "FOREIGN KEY (created, key) REFERENCES テーブル (código, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "orders",
+      "columns": [
+        "col-1"
+      ],
+      "parent_table": "テーブル",
+      "parent_columns": [
+        "código"
+      ],
+      "def": "FOREIGN KEY (col-1) REFERENCES テーブル (código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "docs",
+      "columns": [
+        "body"
+      ],
+      "parent_table": "テーブル",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (body) REFERENCES テーブル (id) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

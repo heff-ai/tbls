@@ -1,0 +1,470 @@
+{
+  "name": "synth_018.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "name",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx1",
+          "def": "CREATE INDEX \"logs_idx1\" ON [logs] (lower([name]), name)",
+          "table": "logs",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX \"logs_idx0\" ON logs (name COLLATE NOCASE) WHERE name IS NOT NULL",
+          "table": "logs",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (name)",
+          "table": "logs",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (name)",
+          "table": "logs",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\n  name VARCHAR(10) PRIMARY KEY)"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "X'00'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (Title)",
+          "table": "b",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES logs (name) ON UPDATE SET NULL ON DELETE NO ACTION MATCH NONE",
+          "table": "b",
+          "referenced_table": "logs",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title)",
+          "table": "b",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (length(id) \u003e 3)",
+          "table": "b",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE b (\n  Title REAL PRIMARY KEY NOT NULL,\n\t`y`,\n\tid BIGINT DEFAULT X'00' CONSTRAINT ck CHECK -- c\n  (length(id) \u003e 3) COLLATE NOCASE,\n\tCONSTRAINT fk1 FOREIGN KEY (id) REFERENCES `logs` (name) ON UPDATE SET NULL)"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx2",
+          "def": "CREATE INDEX \"items_idx2\" ON [items] ([from])",
+          "table": "items",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "items_idx1",
+          "def": "CREATE INDEX `items_idx1` ON items (body)",
+          "table": "items",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX [items_idx0] ON \"items\" (\"data\")",
+          "table": "items",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "UNIQUE (body, data)",
+          "table": "items",
+          "columns": [
+            "body",
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (body, data)",
+          "table": "items",
+          "columns": [
+            "body",
+            "data"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (body IN (1, 2, 3))",
+          "table": "items",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (`body` DECIMAL(10, 2),\n  \"data\" double precision CONSTRAINT ck CHECK (body IN (1, 2, 3)) COLLATE NOCASE,\n  \"from\" DECIMAL(10, 2) GENERATED ALWAYS AS (body || ''),\n  UNIQUE (\"body\", [data])\n)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "TRUE"
+        },
+        {
+          "name": "Order",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "def": "UNIQUE (updated)",
+          "table": "tags",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (status)",
+          "table": "tags",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Order) REFERENCES items (data) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "tags",
+          "referenced_table": "items",
+          "columns": [
+            "Order"
+          ],
+          "referenced_columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (updated)",
+          "table": "tags",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (status)",
+          "table": "tags",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (abs(\"col-1\") \u003c 5)",
+          "table": "tags",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"tags\" ([status] DECIMAL(10, 2) PRIMARY KEY DESC, updated varchar (255) UNIQUE CONSTRAINT ck CHECK (abs(\"col-1\") \u003c 5), \"from\" TEXT NOT NULL DEFAULT TRUE COLLATE NOCASE, \"Order\" INT NOT NULL REFERENCES items (data) ON DELETE CASCADE, `col-1` BOOLEAN, z9 CHARACTER(20)\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "value",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (value)",
+          "table": "CamelCase",
+          "columns": [
+            "value"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (value)",
+          "table": "CamelCase",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (value \u003e 0)",
+          "table": "CamelCase",
+          "columns": [
+            "value"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (value varchar (255) PRIMARY KEY, CONSTRAINT tck CHECK (value \u003e 0)\n)"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "double precision",
+          "nullable": true,
+          "default": "0"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx2",
+          "def": "CREATE INDEX a_idx2 ON \"a\" (\"Order\" COLLATE NOCASE, id)",
+          "table": "a",
+          "columns": [
+            "Order",
+            "id"
+          ]
+        },
+        {
+          "name": "a_idx1",
+          "def": "CREATE INDEX a_idx1 ON \"a\" (lower(y), `y`) WHERE y IS NOT NULL",
+          "table": "a",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE UNIQUE INDEX `a_idx0` ON a (y)",
+          "table": "a",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (Order)",
+          "table": "a",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (y)",
+          "table": "a",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order)",
+          "table": "a",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y)",
+          "table": "a",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (id \u003e 0)",
+          "table": "a",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"id\" != '')",
+          "table": "a",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (y BLOB PRIMARY KEY NOT NULL,\n\t[id] BIGINT check\t(id \u003e 0),\n\t\"Order\" double precision DEFAULT 0 UNIQUE COLLATE NOCASE,\n\tCONSTRAINT tck CHECK (\"id\" != '')\n)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "b",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "name"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES logs (name) ON UPDATE SET NULL ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "Order"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "data"
+      ],
+      "def": "FOREIGN KEY (Order) REFERENCES items (data) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

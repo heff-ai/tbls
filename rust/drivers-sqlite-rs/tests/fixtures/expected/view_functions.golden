@@ -1,0 +1,97 @@
+{
+  "name": "view_functions.db",
+  "tables": [
+    {
+      "name": "n",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "doc",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "n",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE n (id INTEGER PRIMARY KEY, x REAL, doc TEXT)"
+    },
+    {
+      "name": "j",
+      "type": "view",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "o",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW j AS SELECT json_extract(doc, '$.a') AS a, json_object('k', x) AS o, jsonb(doc) AS b FROM n",
+      "referenced_tables": [
+        "n"
+      ]
+    },
+    {
+      "name": "m",
+      "type": "view",
+      "columns": [
+        {
+          "name": "ax",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "r",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "p",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "u",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW m AS SELECT abs(x) AS ax, round(x, 2) AS r, printf('%.2f', x) AS p, unixepoch() AS u FROM n",
+      "referenced_tables": [
+        "n"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

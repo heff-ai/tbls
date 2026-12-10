@@ -1,0 +1,78 @@
+{
+  "name": "shadow_victim_ok.db",
+  "tables": [
+    {
+      "name": "docs_fts5_data",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "docs_fts5_data",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs_fts5_data (id INTEGER PRIMARY KEY)"
+    },
+    {
+      "name": "old_fts_segdir",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "old_fts_segdir",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE old_fts_segdir (id INTEGER PRIMARY KEY)"
+    },
+    {
+      "name": "keep_me",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "keep_me",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE keep_me (id INTEGER PRIMARY KEY)"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

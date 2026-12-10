@@ -1,0 +1,481 @@
+{
+  "name": "synth_040.db",
+  "tables": [
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "post_id",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "'日本'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx2",
+          "def": "CREATE UNIQUE INDEX posts_idx2 ON [posts] (`post_id` COLLATE NOCASE)",
+          "table": "posts",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "posts_idx1",
+          "def": "CREATE INDEX `posts_idx1` ON [posts] (lower(post_id), post_id)",
+          "table": "posts",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX posts_idx0 ON \"posts\" (\"post_id\" ASC)",
+          "table": "posts",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "UNIQUE (post_id)",
+          "table": "posts",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (post_id)",
+          "table": "posts",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"posts\" (\n  post_id NUMERIC DEFAULT '日本' UNIQUE\n)"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx2",
+          "def": "CREATE UNIQUE INDEX b_idx2 ON `b` (`名前`)",
+          "table": "b",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "b_idx1",
+          "def": "CREATE INDEX \"b_idx1\" ON \"b\" ([name] COLLATE NOCASE)",
+          "table": "b",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON [b] (`名前` ASC)",
+          "table": "b",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "UNIQUE (id, name)",
+          "table": "b",
+          "columns": [
+            "id",
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (key) REFERENCES posts (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "b",
+          "referenced_table": "posts",
+          "columns": [
+            "key"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (名前) REFERENCES posts (post_id) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "b",
+          "referenced_table": "posts",
+          "columns": [
+            "名前"
+          ],
+          "referenced_columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id, name)",
+          "table": "b",
+          "columns": [
+            "id",
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (name IS NOT NULL)",
+          "table": "b",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE b (\"col-1\" VARCHAR(10),\n  \"a b\" BIGINT,\n  name INT GENERATED ALWAYS AS (\"col-1\" || '') STORED,\n  \"id\" BLOB NOT NULL,\n  \"名前\" REFERENCES `posts` (\"post_id\") ON DELETE RESTRICT,\n  \"key\" DATETIME CONSTRAINT ck CHECK  (name IS NOT NULL) REFERENCES posts (post_id) ON DELETE NO ACTION,\n  \"from\" BOOLEAN,\n  UNIQUE (\"id\", name)\n)"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "col-1",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (名前)",
+          "table": "テーブル",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (col-1, z9) REFERENCES b (a b, 名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "b",
+          "columns": [
+            "col-1",
+            "z9"
+          ],
+          "referenced_columns": [
+            "a b",
+            "名前"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9) REFERENCES b (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "b",
+          "columns": [
+            "z9"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "テーブル",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(\"type\") \u003e 3)",
+          "table": "テーブル",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (\n  \"名前\" CHARACTER(20) PRIMARY KEY DESC NOT NULL, \"type\" BIGINT NOT NULL, z9 NUMERIC DEFAULT 1 REFERENCES b (name), [col-1] BOOLEAN, CHECK (length(\"type\") \u003e 3), CONSTRAINT fk2 FOREIGN KEY (\"col-1\", \"z9\") REFERENCES \"b\" (\"a b\", \"名前\")\n) WITHOUT ROWID"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "INT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE INDEX \"Ünï_idx0\" ON \"Ünï\" (lower(\"check_col\"))",
+          "table": "Ünï",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "Ünï",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "Ünï",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof(\"check_col\") = 'text')",
+          "table": "Ünï",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `Ünï` (check_col INT PRIMARY KEY NOT NULL, CONSTRAINT tck CHECK (typeof(\"check_col\") = 'text')\n)"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "TRUE"
+        },
+        {
+          "name": "key",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id, key) REFERENCES テーブル (type, 名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "テーブル",
+          "columns": [
+            "user_id",
+            "key"
+          ],
+          "referenced_columns": [
+            "type",
+            "名前"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (key) REFERENCES Ünï (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "Ünï",
+          "columns": [
+            "key"
+          ],
+          "referenced_columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"user_id\" IS NOT NULL)",
+          "table": "CamelCase",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [CamelCase] (name TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  \"col-1\" INTEGER NOT NULL DEFAULT TRUE Check -- c\n  (name IS NOT NULL) COLLATE NOCASE,\n  \"key\" BLOB REFERENCES [Ünï] (\"check_col\"),\n  check (\"user_id\" IS NOT NULL),\n  CONSTRAINT fk4 FOREIGN KEY (\"user_id\", \"key\") REFERENCES \"テーブル\" (\"type\", \"名前\") MATCH SIMPLE\n) STRICT"
+    },
+    {
+      "name": "fts_4",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE fts_4 USING fts5(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "b",
+      "columns": [
+        "key"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (key) REFERENCES posts (post_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "b",
+      "columns": [
+        "名前"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "post_id"
+      ],
+      "def": "FOREIGN KEY (名前) REFERENCES posts (post_id) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "col-1",
+        "z9"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "a b",
+        "名前"
+      ],
+      "def": "FOREIGN KEY (col-1, z9) REFERENCES b (a b, 名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "z9"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "name"
+      ],
+      "def": "FOREIGN KEY (z9) REFERENCES b (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "user_id",
+        "key"
+      ],
+      "parent_table": "テーブル",
+      "parent_columns": [
+        "type",
+        "名前"
+      ],
+      "def": "FOREIGN KEY (user_id, key) REFERENCES テーブル (type, 名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "key"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (key) REFERENCES Ünï (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

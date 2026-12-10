@@ -1,0 +1,103 @@
+{
+  "name": "synth_015.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "value",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "1.5"
+        },
+        {
+          "name": "amount",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx0",
+          "def": "CREATE UNIQUE INDEX \"notes_idx0\" ON notes (amount)",
+          "table": "notes",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (value, id)",
+          "table": "notes",
+          "columns": [
+            "value",
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (value, id)",
+          "table": "notes",
+          "columns": [
+            "value",
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check    (typeof(value) = 'text')",
+          "table": "notes",
+          "columns": [
+            "value"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_notes",
+          "def": "CREATE TRIGGER trg_notes AFTER INSERT ON notes BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE notes (\n  value DATETIME NOT NULL DEFAULT 1.5 check /* c */ (typeof(value) = 'text'), amount NUMERIC NOT NULL COLLATE NOCASE, id, PRIMARY KEY (`value`, \"id\")\n)"
+    },
+    {
+      "name": "v_notes0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "value",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_notes0\" AS SELECT `value`, \"amount\", id FROM [notes]",
+      "referenced_tables": [
+        "[notes]"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,480 @@
+{
+  "name": "synth_060.db",
+  "tables": [
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "DATETIME",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE INDEX snake_case_t_idx0 ON \"snake_case_t\" (\"名前\" COLLATE NOCASE) WHERE \"名前\" IS NOT NULL",
+          "table": "snake_case_t",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "PRIMARY KEY (名前)",
+          "table": "snake_case_t",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前)",
+          "table": "snake_case_t",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"名前\" IS NOT NULL)",
+          "table": "snake_case_t",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\n  \"名前\" DATETIME PRIMARY KEY DESC NOT NULL, CHECK (\"名前\" IS NOT NULL))"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "def": "UNIQUE (código, e)",
+          "table": "t2",
+          "columns": [
+            "código",
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (value)",
+          "table": "t2",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (e)",
+          "table": "t2",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES snake_case_t (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (amount) REFERENCES snake_case_t (名前) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "t2",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "amount"
+          ],
+          "referenced_columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (código, e)",
+          "table": "t2",
+          "columns": [
+            "código",
+            "e"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (value)",
+          "table": "t2",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (e)",
+          "table": "t2",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t2\" (e BLOB PRIMARY KEY, amount NUMERIC NOT NULL REFERENCES snake_case_t (\"名前\") ON DELETE RESTRICT, id INTEGER, status BIGINT, length varchar (255), \"código\" varchar (255), value INTEGER UNIQUE, UNIQUE (\"código\", \"e\"), CONSTRAINT fk1 FOREIGN KEY (\"id\") REFERENCES snake_case_t (\"名前\"))"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "varchar (255)",
+          "nullable": false,
+          "default": "NULL"
+        },
+        {
+          "name": "Order",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx2",
+          "def": "CREATE INDEX \"hyphen_t_idx2\" ON \"hyphen-t\" (\"CHECK\")",
+          "table": "hyphen-t",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "hyphen_t_idx1",
+          "def": "CREATE INDEX \"hyphen_t_idx1\" ON \"hyphen-t\" (\"CHECK\" DESC, \"Order\")",
+          "table": "hyphen-t",
+          "columns": [
+            "CHECK",
+            "Order"
+          ]
+        },
+        {
+          "name": "hyphen-t_idx0",
+          "def": "CREATE INDEX \"hyphen-t_idx0\" ON \"hyphen-t\" (data ASC)",
+          "table": "hyphen-t",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "def": "PRIMARY KEY (data)",
+          "table": "hyphen-t",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Order) REFERENCES t2 (status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "t2",
+          "columns": [
+            "Order"
+          ],
+          "referenced_columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_hyphen-t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (data)",
+          "table": "hyphen-t",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\n  \"data\" INT PRIMARY KEY, \"CHECK\", \"名前\" varchar (255) NOT NULL DEFAULT NULL, \"Order\" BIGINT DEFAULT CURRENT_TIMESTAMP REFERENCES t2 (status))"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "REAL",
+          "nullable": true,
+          "default": "'x'"
+        },
+        {
+          "name": "updated",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "x",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX \"logs_idx0\" ON logs (\"data\" COLLATE NOCASE)",
+          "table": "logs",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "UNIQUE (data, x)",
+          "table": "logs",
+          "columns": [
+            "data",
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data, x)",
+          "table": "logs",
+          "columns": [
+            "data",
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\n  data REAL DEFAULT 'x',\n  \"updated\" varchar (255) DEFAULT X'00',\n  \"x\" INT,\n  UNIQUE (data, x)\n)"
+    },
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t1_idx2",
+          "def": "CREATE INDEX t1_idx2 ON \"t1\" (created) WHERE created IS NOT NULL",
+          "table": "t1",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "t1_idx1",
+          "def": "CREATE UNIQUE INDEX t1_idx1 ON t1 (\"created\" COLLATE NOCASE)",
+          "table": "t1",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "t1_idx0",
+          "def": "CREATE INDEX t1_idx0 ON t1 (lower(value))",
+          "table": "t1",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (value, created)",
+          "table": "t1",
+          "columns": [
+            "value",
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (created)",
+          "table": "t1",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created) REFERENCES hyphen-t (data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t1",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "created"
+          ],
+          "referenced_columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (value, created)",
+          "table": "t1",
+          "columns": [
+            "value",
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (created)",
+          "table": "t1",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t1\" ([created] INT PRIMARY KEY COLLATE NOCASE,\n  value VARCHAR(10) NOT NULL,\n  UNIQUE (value, \"created\"),\n  FOREIGN KEY (\"created\") REFERENCES [hyphen-t]\n)"
+    },
+    {
+      "name": "v_snake_case_t0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_snake_case_t0` AS -- c\n  SELECT \"名前\" FROM `snake_case_t`",
+      "referenced_tables": [
+        "snake_case_t"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t2",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "名前"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES snake_case_t (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "amount"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "名前"
+      ],
+      "def": "FOREIGN KEY (amount) REFERENCES snake_case_t (名前) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "Order"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "status"
+      ],
+      "def": "FOREIGN KEY (Order) REFERENCES t2 (status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t1",
+      "columns": [
+        "created"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "data"
+      ],
+      "def": "FOREIGN KEY (created) REFERENCES hyphen-t (data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

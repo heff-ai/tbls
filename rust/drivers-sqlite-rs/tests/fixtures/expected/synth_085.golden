@@ -1,0 +1,450 @@
+{
+  "name": "synth_085.db",
+  "tables": [
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "REAL",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (ü)",
+          "table": "t1",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (ü)",
+          "table": "t1",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"user_id\" \u003e 0)",
+          "table": "t1",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t1\" (\n  \"ü\" REAL PRIMARY KEY NOT NULL Check (user_id \u003e 0),\n  user_id REAL DEFAULT '\u003c\u0026\u003e' CONSTRAINT ck CHECK\n  (\"user_id\"\n    \u003e 0)\n)"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "ü",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "e",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx2",
+          "def": "CREATE UNIQUE INDEX users_idx2 ON \"users\" (\"Title\" ASC)",
+          "table": "users",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX \"users_idx1\" ON users (\"a b\") WHERE \"a b\" IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX users_idx0 ON [users] (Title DESC) WHERE Title IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (a b)",
+          "table": "users",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a b)",
+          "table": "users",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"ü\" IS NOT NULL)",
+          "table": "users",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (typeof(\"ü\") = 'text')",
+          "table": "users",
+          "columns": [
+            "ü",
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"users\" (\"a b\" TEXT PRIMARY KEY NOT NULL,\n  \"ü\" NOT NULL,\n  [e] NUMERIC CHECK  (\"ü\" IS NOT NULL),\n  Title BIGINT,\n  check (typeof(\"ü\") = 'text')\n)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx2",
+          "def": "CREATE INDEX t2_idx2 ON t2 (body)",
+          "table": "t2",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX t2_idx1 ON t2 (body DESC)",
+          "table": "t2",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX `t2_idx0` ON \"t2\" (lower(updated), \"updated\")",
+          "table": "t2",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `t2` (\n  \"updated\" DATETIME NOT NULL,\n\tuser_id NOT NULL,\n\tbody varchar (255)\n)"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "NUMERIC",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX a_idx0 ON a (lower(x), x)",
+          "table": "a",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (名前)",
+          "table": "a",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "a",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body) REFERENCES t2 (user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "t2",
+          "columns": [
+            "body"
+          ],
+          "referenced_columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (名前)",
+          "table": "a",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "a",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (`x` INT PRIMARY KEY,\n\t\"名前\" INT UNIQUE,\n\tbody INTEGER REFERENCES \"t2\" ([user_id]) ON DELETE NO ACTION,\n\t\"Order\" NUMERIC NOT NULL\n) WITHOUT ROWID"
+    },
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "type",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "'it''s'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelCase_idx0",
+          "def": "CREATE INDEX [CamelCase_idx0] ON [CamelCase] (\"Order\" COLLATE NOCASE)",
+          "table": "CamelCase",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_3",
+          "def": "UNIQUE (z9, type)",
+          "table": "CamelCase",
+          "columns": [
+            "z9",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "def": "UNIQUE (type)",
+          "table": "CamelCase",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "CamelCase",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código, z9) REFERENCES a (Order, 名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "a",
+          "columns": [
+            "código",
+            "z9"
+          ],
+          "referenced_columns": [
+            "Order",
+            "名前"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (código) REFERENCES t2 (user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "CamelCase",
+          "referenced_table": "t2",
+          "columns": [
+            "código"
+          ],
+          "referenced_columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9, type)",
+          "table": "CamelCase",
+          "columns": [
+            "z9",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (type)",
+          "table": "CamelCase",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_CamelCase_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "CamelCase",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"Order\" + 1) * 2) \u003e 0)",
+          "table": "CamelCase",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (\n  z9 REAL PRIMARY KEY DESC UNIQUE,\n\t\"Order\" DATETIME DEFAULT X'00',\n\t\"type\" CHARACTER(20) UNIQUE CONSTRAINT ck CHECK (((\"Order\" + 1) * 2) \u003e 0) COLLATE NOCASE,\n\t\"código\" VARCHAR(10) DEFAULT 'it''s' REFERENCES \"t2\" (user_id) ON DELETE NO ACTION,\n\tUNIQUE (z9, `type`),\n\tCONSTRAINT fk4 FOREIGN KEY (\"código\", z9) REFERENCES a (\"Order\", \"名前\")\n)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "a",
+      "columns": [
+        "body"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "user_id"
+      ],
+      "def": "FOREIGN KEY (body) REFERENCES t2 (user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "código",
+        "z9"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "Order",
+        "名前"
+      ],
+      "def": "FOREIGN KEY (código, z9) REFERENCES a (Order, 名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "CamelCase",
+      "columns": [
+        "código"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "user_id"
+      ],
+      "def": "FOREIGN KEY (código) REFERENCES t2 (user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,296 @@
+{
+  "name": "synth_057.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "NUMERIC",
+          "nullable": false,
+          "default": "'x'"
+        },
+        {
+          "name": "z9",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "a b",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "'x'"
+        },
+        {
+          "name": "e",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "value",
+          "type": "varchar (255)",
+          "nullable": false,
+          "default": "1 + 2"
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx1",
+          "def": "CREATE INDEX notes_idx1 ON notes ([z9] DESC)",
+          "table": "notes",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX notes_idx0 ON [notes] ([a b])",
+          "table": "notes",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (value)",
+          "table": "notes",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (updated)",
+          "table": "notes",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (value)",
+          "table": "notes",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (updated)",
+          "table": "notes",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (updated IS NOT NULL)",
+          "table": "notes",
+          "columns": [
+            "updated",
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\"updated\" CHARACTER(20) PRIMARY KEY,\n  data NUMERIC NOT NULL DEFAULT 'x',\n  [z9] CHARACTER(20) DEFAULT '日本' CHECK (updated IS NOT NULL),\n  \"a b\" INTEGER NOT NULL DEFAULT 'x',\n  e DATETIME DEFAULT TRUE COLLATE NOCASE,\n  value varchar (255) NOT NULL DEFAULT (1 + 2) UNIQUE,\n  id TEXT\n)"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "check_col",
+          "type": "BIGINT",
+          "nullable": true,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "amount",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx2",
+          "def": "CREATE INDEX \"a_idx2\" ON a (\"from\" DESC, id)",
+          "table": "a",
+          "columns": [
+            "from",
+            "id"
+          ]
+        },
+        {
+          "name": "a_idx1",
+          "def": "CREATE INDEX [a_idx1] ON \"a\" (lower(\"from\"), \"from\")",
+          "table": "a",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX \"a_idx0\" ON a (check_col) WHERE [check_col] IS NOT NULL",
+          "table": "a",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "a",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES notes (updated) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "notes",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (check_col) REFERENCES notes (updated) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "a",
+          "referenced_table": "notes",
+          "columns": [
+            "check_col"
+          ],
+          "referenced_columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "a",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"a\" (id BLOB PRIMARY KEY, \"from\" DATETIME NOT NULL, [check_col] BIGINT DEFAULT (datetime('now')) REFERENCES \"notes\" ON DELETE CASCADE, amount CHARACTER(20) NOT NULL, FOREIGN KEY (id) REFERENCES notes\n)"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (from) REFERENCES a (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "docs",
+          "referenced_table": "a",
+          "columns": [
+            "from"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (((\"from\" + 1) * 2) \u003e 0)",
+          "table": "docs",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (y,\n\t\"from\" BOOLEAN Check /* c */ (abs(\"from\") \u003c 5) REFERENCES a (id),\n\tcheck (((\"from\" + 1) * 2) \u003e 0))"
+    }
+  ],
+  "relations": [
+    {
+      "table": "a",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "updated"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES notes (updated) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "a",
+      "columns": [
+        "check_col"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "updated"
+      ],
+      "def": "FOREIGN KEY (check_col) REFERENCES notes (updated) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    },
+    {
+      "table": "docs",
+      "columns": [
+        "from"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (from) REFERENCES a (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

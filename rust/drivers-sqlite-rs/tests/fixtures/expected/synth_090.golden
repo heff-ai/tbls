@@ -1,0 +1,639 @@
+{
+  "name": "synth_090.db",
+  "tables": [
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "from",
+          "type": "",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "user_id",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_docs_3",
+          "def": "UNIQUE (a b, Order)",
+          "table": "docs",
+          "columns": [
+            "a b",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "def": "UNIQUE (Order)",
+          "table": "docs",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (data)",
+          "table": "docs",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a b, Order)",
+          "table": "docs",
+          "columns": [
+            "a b",
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order)",
+          "table": "docs",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (data)",
+          "table": "docs",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [docs] (data DECIMAL(10, 2) PRIMARY KEY NOT NULL,\n  \"from\" DEFAULT -1,\n  user_id VARCHAR(10),\n  \"a b\" BIGINT GENERATED ALWAYS AS (data || ''),\n  `Order` NUMERIC DEFAULT CURRENT_TIMESTAMP UNIQUE,\n  UNIQUE (\"a b\", `Order`)\n)"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx2",
+          "def": "CREATE INDEX \"Ünï_idx2\" ON \"Ünï\" (\"from\" ASC)",
+          "table": "Ünï",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "Ünï_idx1",
+          "def": "CREATE INDEX \"Ünï_idx1\" ON \"Ünï\" (lower(id)) WHERE id IS NOT NULL",
+          "table": "Ünï",
+          "columns": null
+        },
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE INDEX \"Ünï_idx0\" ON \"Ünï\" (\"from\" COLLATE NOCASE)",
+          "table": "Ünï",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "UNIQUE (data, from)",
+          "table": "Ünï",
+          "columns": [
+            "data",
+            "from"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "Ünï",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data, from)",
+          "table": "Ünï",
+          "columns": [
+            "data",
+            "from"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"from\" IN (1, 2, 3))",
+          "table": "Ünï",
+          "columns": [
+            "from"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"from\" BETWEEN 0 AND 10)",
+          "table": "Ünï",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_Ünï",
+          "def": "CREATE TRIGGER \"trg_Ünï\" AFTER INSERT ON \"Ünï\" BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" (\n  id INTEGER PRIMARY KEY AUTOINCREMENT check\t(\"from\" IN (1, 2, 3)),\n\t[data] DATETIME COLLATE NOCASE,\n\t\"from\" VARCHAR(10) NOT NULL check (\"from\" BETWEEN 0 AND 10),\n\tUNIQUE (`data`, [from])\n)"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "amount",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "INT",
+          "nullable": false,
+          "default": "1 + 2"
+        },
+        {
+          "name": "data",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "body",
+          "type": "BIGINT",
+          "nullable": false,
+          "default": "0"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_logs_4",
+          "def": "UNIQUE (body, idx)",
+          "table": "logs",
+          "columns": [
+            "body",
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_3",
+          "def": "UNIQUE (body)",
+          "table": "logs",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (data)",
+          "table": "logs",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (amount)",
+          "table": "logs",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body, idx) REFERENCES Ünï (id, data) ON UPDATE SET DEFAULT ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "Ünï",
+          "columns": [
+            "body",
+            "idx"
+          ],
+          "referenced_columns": [
+            "id",
+            "data"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (body) REFERENCES Ünï (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "logs",
+          "referenced_table": "Ünï",
+          "columns": [
+            "body"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (amount) REFERENCES Ünï (data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "logs",
+          "referenced_table": "Ünï",
+          "columns": [
+            "amount"
+          ],
+          "referenced_columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_4",
+          "type": "UNIQUE",
+          "def": "UNIQUE (body, idx)",
+          "table": "logs",
+          "columns": [
+            "body",
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (body)",
+          "table": "logs",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data)",
+          "table": "logs",
+          "columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (amount)",
+          "table": "logs",
+          "columns": [
+            "amount"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"name\" + 1) * 2) \u003e 0)",
+          "table": "logs",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (length(\"name\") \u003e 3)",
+          "table": "logs",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `logs` (amount DECIMAL(10, 2) PRIMARY KEY UNIQUE REFERENCES \"Ünï\" (data) ON DELETE NO ACTION,\n  z9 INT NOT NULL DEFAULT (1 + 2),\n  \"data\" INTEGER NOT NULL UNIQUE,\n  \"name\" VARCHAR(10) CHECK (((\"name\" + 1) * 2) \u003e 0),\n  `código` REAL CHECK /* c */ (length(\"name\") \u003e 3),\n  \"idx\" BOOLEAN DEFAULT X'00',\n  body BIGINT NOT NULL DEFAULT 0 UNIQUE REFERENCES \"Ünï\" ON DELETE CASCADE,\n  UNIQUE (\"body\", \"idx\"),\n  CONSTRAINT fk2 FOREIGN KEY (body, \"idx\") REFERENCES \"Ünï\" (id, data) ON UPDATE SET DEFAULT\n) WITHOUT ROWID"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "Title",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE INDEX \"テーブル_idx0\" ON \"テーブル\" (Title COLLATE NOCASE, status)",
+          "table": "テーブル",
+          "columns": [
+            "Title",
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (status)",
+          "table": "テーブル",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (status)",
+          "table": "テーブル",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (status BLOB PRIMARY KEY NOT NULL UNIQUE Check /* c */ (((status + 1) * 2) \u003e 0),\n\ty VARCHAR(10) DEFAULT NULL COLLATE NOCASE,\n\tTitle DATETIME\n)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx2",
+          "def": "CREATE INDEX tags_idx2 ON `tags` (lower([x])) WHERE x IS NOT NULL",
+          "table": "tags",
+          "columns": null
+        },
+        {
+          "name": "tags_idx1",
+          "def": "CREATE INDEX tags_idx1 ON [tags] (lower([x]))",
+          "table": "tags",
+          "columns": null
+        },
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX \"tags_idx0\" ON tags (lower(\"post_id\"), `post_id`)",
+          "table": "tags",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "def": "UNIQUE (status, x)",
+          "table": "tags",
+          "columns": [
+            "status",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (created)",
+          "table": "tags",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created, status) REFERENCES Ünï (data, from) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "Ünï",
+          "columns": [
+            "created",
+            "status"
+          ],
+          "referenced_columns": [
+            "data",
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (status, x)",
+          "table": "tags",
+          "columns": [
+            "status",
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (created)",
+          "table": "tags",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\n  created REAL PRIMARY KEY, x BLOB, [post_id] TEXT NOT NULL COLLATE NOCASE, \"status\" REAL, \"ü\" INTEGER Check\t(created IN (1, 2, 3)), UNIQUE (status, \"x\"), CONSTRAINT fk4 FOREIGN KEY (created, status) REFERENCES \"Ünï\" (data, `from`) MATCH SIMPLE\n) STRICT"
+    },
+    {
+      "name": "v_docs0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_docs0 AS SELECT \"Order\", \"a b\", \"user_id\", \"from\" FROM \"docs\"",
+      "referenced_tables": [
+        "\"docs\""
+      ]
+    },
+    {
+      "name": "v_Ünï1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_Ünï1` AS\n  SELECT t.id AS c0, u.`created` AS c1 FROM \"Ünï\" AS t -- c\n  LEFT JOIN tags AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"Ünï\"",
+        "tags"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "logs",
+      "columns": [
+        "body",
+        "idx"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "id",
+        "data"
+      ],
+      "def": "FOREIGN KEY (body, idx) REFERENCES Ünï (id, data) ON UPDATE SET DEFAULT ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "body"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (body) REFERENCES Ünï (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "amount"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "data"
+      ],
+      "def": "FOREIGN KEY (amount) REFERENCES Ünï (data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "created",
+        "status"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "data",
+        "from"
+      ],
+      "def": "FOREIGN KEY (created, status) REFERENCES Ünï (data, from) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

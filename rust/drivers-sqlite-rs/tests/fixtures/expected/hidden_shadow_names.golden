@@ -1,0 +1,72 @@
+{
+  "name": "hidden_shadow_names.db",
+  "tables": [
+    {
+      "name": "notes_data",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "notes_data",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes_data (id INTEGER PRIMARY KEY)"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "notes",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)"
+    },
+    {
+      "name": "notes_fts",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE notes_fts USING fts5(body)"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

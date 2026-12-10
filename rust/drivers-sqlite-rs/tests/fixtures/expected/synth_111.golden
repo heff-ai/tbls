@@ -1,0 +1,413 @@
+{
+  "name": "synth_111.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx1",
+          "def": "CREATE INDEX logs_idx1 ON [logs] (z9)",
+          "table": "logs",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX `logs_idx0` ON logs (lower([z9]))",
+          "table": "logs",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "logs",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "logs",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\n  [z9] VARCHAR(10) PRIMARY KEY) WITHOUT ROWID"
+    },
+    {
+      "name": "orders",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "id",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_idx0",
+          "def": "CREATE UNIQUE INDEX \"orders_idx0\" ON orders (id ASC)",
+          "table": "orders",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "def": "UNIQUE (idx, name)",
+          "table": "orders",
+          "columns": [
+            "idx",
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "def": "PRIMARY KEY (idx, created)",
+          "table": "orders",
+          "columns": [
+            "idx",
+            "created"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (idx) REFERENCES logs (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "logs",
+          "columns": [
+            "idx"
+          ],
+          "referenced_columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Order) REFERENCES logs (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "orders",
+          "referenced_table": "logs",
+          "columns": [
+            "Order"
+          ],
+          "referenced_columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx, name)",
+          "table": "orders",
+          "columns": [
+            "idx",
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_orders_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (idx, created)",
+          "table": "orders",
+          "columns": [
+            "idx",
+            "created"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE orders (\n  `idx` BOOLEAN COLLATE NOCASE, \"Order\" double precision COLLATE NOCASE REFERENCES logs (z9), \"name\" BLOB GENERATED ALWAYS AS (\"idx\" || '') VIRTUAL, created DATETIME DEFAULT NULL, id DATETIME GENERATED ALWAYS AS (\"idx\" || '') STORED, PRIMARY KEY (\"idx\", created), UNIQUE ([idx], [name]), CONSTRAINT fk1 FOREIGN KEY (`idx`) REFERENCES \"logs\" (z9))"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX t2_idx1 ON t2 (body COLLATE NOCASE)",
+          "table": "t2",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX t2_idx0 ON \"t2\" (\"id\" DESC, \"from\") WHERE id IS NOT NULL",
+          "table": "t2",
+          "columns": [
+            "id",
+            "from"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "def": "PRIMARY KEY (post_id, é)",
+          "table": "t2",
+          "columns": [
+            "post_id",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (z9)",
+          "table": "t2",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "UNIQUE (post_id)",
+          "table": "t2",
+          "columns": [
+            "post_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9) REFERENCES orders (created) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "orders",
+          "columns": [
+            "z9"
+          ],
+          "referenced_columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (post_id, é)",
+          "table": "t2",
+          "columns": [
+            "post_id",
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9)",
+          "table": "t2",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (post_id)",
+          "table": "t2",
+          "columns": [
+            "post_id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ((body \u003e= 0 AND body \u003c 100))",
+          "table": "t2",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t2\" (\n  body CHARACTER(20),\n\tid CHARACTER(20),\n\t\"é\" CHARACTER(20),\n\t\"from\" TEXT,\n\t`post_id` BIGINT NOT NULL UNIQUE,\n\t\"z9\" INTEGER UNIQUE REFERENCES orders (created),\n\tPRIMARY KEY (post_id, [é]),\n\tcheck ((body \u003e= 0 AND body \u003c 100))\n)"
+    },
+    {
+      "name": "v_orders0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_orders0 AS /* c */ WITH w AS (SELECT [idx] AS k FROM orders) SELECT k FROM w",
+      "referenced_tables": [
+        "orders"
+      ]
+    },
+    {
+      "name": "v_t21",
+      "type": "view",
+      "columns": [
+        {
+          "name": "from",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_t21 AS /* c */ SELECT \"from\", post_id, id, \"é\", \"body\" FROM t2",
+      "referenced_tables": [
+        "t2"
+      ]
+    },
+    {
+      "name": "v_orders2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "id",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_orders2\" AS SELECT \"id\", \"Order\", \"idx\", \"name\" FROM \"orders\"",
+      "referenced_tables": [
+        "\"orders\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "orders",
+      "columns": [
+        "idx"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "z9"
+      ],
+      "def": "FOREIGN KEY (idx) REFERENCES logs (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "orders",
+      "columns": [
+        "Order"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "z9"
+      ],
+      "def": "FOREIGN KEY (Order) REFERENCES logs (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "z9"
+      ],
+      "parent_table": "orders",
+      "parent_columns": [
+        "created"
+      ],
+      "def": "FOREIGN KEY (z9) REFERENCES orders (created) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

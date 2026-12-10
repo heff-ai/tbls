@@ -1,0 +1,10 @@
+CREATE TABLE a (id INTEGER PRIMARY KEY, name TEXT);
+CREATE TABLE b (id INTEGER PRIMARY KEY, a_id INT REFERENCES a (id), val REAL);
+CREATE VIEW v1 AS SELECT a.id, a.name, b.val FROM a JOIN b ON b.a_id = a.id;
+CREATE VIEW v2 AS SELECT * FROM v1 WHERE val > 0;
+CREATE VIEW v3 AS WITH recent AS (SELECT * FROM v2) SELECT recent.name FROM recent, a WHERE recent.id = a.id;
+CREATE VIEW v4 AS SELECT x.id FROM (SELECT id FROM a) AS x;
+CREATE VIEW v5 AS SELECT id FROM `a` UNION SELECT id FROM "b";
+CREATE VIEW v6(c1, c2) AS SELECT id, name FROM a;
+CREATE VIEW v7 AS SELECT count(*) AS n, typeof(1.5) AS t, 1 + 2 AS e FROM main.a;
+create view lower_v as select id from a left join b using (id);

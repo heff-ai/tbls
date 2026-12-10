@@ -1,0 +1,155 @@
+{
+  "name": "synth_036.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "key",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "'x'"
+        },
+        {
+          "name": "from",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "'it''s'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX \"notes_idx0\" ON `notes` (\"key\")",
+          "table": "notes",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (x)",
+          "table": "notes",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (key)",
+          "table": "notes",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (x)",
+          "table": "notes",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (key)",
+          "table": "notes",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"key\" LIKE '%(%'))",
+          "table": "notes",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\n  \"key\" BOOLEAN PRIMARY KEY DESC UNIQUE,\n  post_id DATETIME GENERATED ALWAYS AS (\"key\" || '') STORED,\n  \"código\" Check (\"from\" \u003e 0),\n  user_id CHARACTER(20),\n  \"x\" TEXT NOT NULL DEFAULT 'x' UNIQUE,\n  \"from\" varchar (255) DEFAULT 'it''s' check\t(\"key\" LIKE '%(%'))"
+    },
+    {
+      "name": "v_notes0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "key",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_notes0 AS SELECT \"key\" FROM `notes`",
+      "referenced_tables": [
+        "notes"
+      ]
+    },
+    {
+      "name": "v_notes1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_notes1 AS SELECT user_id, \"from\" FROM \"notes\"",
+      "referenced_tables": [
+        "\"notes\""
+      ]
+    },
+    {
+      "name": "fts_5",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE \"fts_5\" USING fts5(a, b)"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

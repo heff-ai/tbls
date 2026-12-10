@@ -1,0 +1,619 @@
+{
+  "name": "synth_027.db",
+  "tables": [
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "BLOB",
+          "nullable": false,
+          "default": "X'00'"
+        },
+        {
+          "name": "key",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "ANY",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "b_idx1",
+          "def": "CREATE INDEX b_idx1 ON b ([updated] ASC, [key])",
+          "table": "b",
+          "columns": [
+            "updated",
+            "key"
+          ]
+        },
+        {
+          "name": "b_idx0",
+          "def": "CREATE INDEX b_idx0 ON b (updated)",
+          "table": "b",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_3",
+          "def": "UNIQUE (e, key)",
+          "table": "b",
+          "columns": [
+            "e",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "def": "UNIQUE (updated)",
+          "table": "b",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (created)",
+          "table": "b",
+          "columns": [
+            "created"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_b_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (e, key)",
+          "table": "b",
+          "columns": [
+            "e",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (updated)",
+          "table": "b",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (created)",
+          "table": "b",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (e \u003e 0)",
+          "table": "b",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"updated\" BETWEEN 0 AND 10)",
+          "table": "b",
+          "columns": [
+            "updated",
+            "e"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_b",
+          "def": "CREATE TRIGGER trg_b AFTER INSERT ON \"b\" BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE b (\n  [created] REAL PRIMARY KEY NOT NULL,\n\t\"updated\" BLOB NOT NULL DEFAULT X'00' UNIQUE check (e \u003e 0),\n\t`key` TEXT COLLATE NOCASE,\n\t[e] ANY COLLATE NOCASE,\n\tUNIQUE (e, \"key\"),\n\tCHECK (\"updated\" BETWEEN 0 AND 10)) STRICT, WITHOUT ROWID"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "idx",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tags_idx2",
+          "def": "CREATE INDEX \"tags_idx2\" ON tags ([idx] DESC)",
+          "table": "tags",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "tags_idx1",
+          "def": "CREATE UNIQUE INDEX tags_idx1 ON [tags] (\"idx\") WHERE \"idx\" IS NOT NULL",
+          "table": "tags",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "tags_idx0",
+          "def": "CREATE INDEX \"tags_idx0\" ON tags (lower(\"idx\"), \"idx\")",
+          "table": "tags",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "tags",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (idx, x) REFERENCES b (e, created) ON UPDATE SET DEFAULT ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "b",
+          "columns": [
+            "idx",
+            "x"
+          ],
+          "referenced_columns": [
+            "e",
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "tags",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK    (typeof(\"x\") = 'text')",
+          "table": "tags",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"tags\" (\n  x varchar (255) PRIMARY KEY DESC,\n\t\"idx\" DATETIME CONSTRAINT ck CHECK /* c */ (typeof(\"x\") = 'text'),\n\tCONSTRAINT fk1 FOREIGN KEY (\"idx\", \"x\") REFERENCES b (e, \"created\") ON UPDATE SET DEFAULT\n) WITHOUT ROWID"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "from",
+          "type": "REAL",
+          "nullable": true,
+          "default": "0"
+        },
+        {
+          "name": "é",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "ANY",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "ANY",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "código",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx1",
+          "def": "CREATE UNIQUE INDEX hyphen_t_idx1 ON \"hyphen-t\" (\"z9\" COLLATE NOCASE)",
+          "table": "hyphen-t",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX hyphen_t_idx0 ON \"hyphen-t\" (\"código\" DESC)",
+          "table": "hyphen-t",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (é) REFERENCES b (created) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "b",
+          "columns": [
+            "é"
+          ],
+          "referenced_columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (typeof(\"a b\") = 'text')",
+          "table": "hyphen-t",
+          "columns": [
+            "x",
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\n  [from] REAL DEFAULT 0,\n\t\"é\" BLOB check  (typeof(\"a b\") = 'text') REFERENCES b (created),\n\t[post_id] REAL,\n\t\"x\" INTEGER,\n\t\"z9\" ANY,\n\t[a b] ANY DEFAULT (1 + 2),\n\t\"código\" TEXT) STRICT"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "INT",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "Title",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "''"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX \"t2_idx1\" ON t2 (\"x\" ASC)",
+          "table": "t2",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX \"t2_idx0\" ON t2 (\"user_id\")",
+          "table": "t2",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (user_id)",
+          "table": "t2",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "t2",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (x, body) REFERENCES tags (idx, x) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "tags",
+          "columns": [
+            "x",
+            "body"
+          ],
+          "referenced_columns": [
+            "idx",
+            "x"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES b (created) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "b",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id)",
+          "table": "t2",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "t2",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE t2 (\n  [body] DATETIME PRIMARY KEY,\n  x GENERATED ALWAYS AS (body || '') STORED,\n  [user_id] INT DEFAULT '\u003c\u0026\u003e' UNIQUE COLLATE NOCASE REFERENCES b,\n  Title DATETIME DEFAULT '',\n  CONSTRAINT fk3 FOREIGN KEY (x, `body`) REFERENCES tags (\"idx\", \"x\") ON UPDATE RESTRICT\n)"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "name",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "UNIQUE (amount)",
+          "table": "テーブル",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "テーブル",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (amount) REFERENCES tags (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "tags",
+          "columns": [
+            "amount"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount)",
+          "table": "テーブル",
+          "columns": [
+            "amount"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (id INTEGER PRIMARY KEY,\n  `amount` INTEGER DEFAULT TRUE UNIQUE REFERENCES tags,\n  \"name\" BIGINT\n)"
+    },
+    {
+      "name": "v_t20",
+      "type": "view",
+      "columns": [
+        {
+          "name": "body",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_t20` AS\tSELECT `body`, x, \"Title\" FROM \"t2\"",
+      "referenced_tables": [
+        "\"t2\""
+      ]
+    },
+    {
+      "name": "v_b1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "e",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW `v_b1` AS SELECT updated, \"key\", `created`, `e` FROM b",
+      "referenced_tables": [
+        "b"
+      ]
+    },
+    {
+      "name": "fts_3",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE fts_3 USING fts4(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "tags",
+      "columns": [
+        "idx",
+        "x"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "e",
+        "created"
+      ],
+      "def": "FOREIGN KEY (idx, x) REFERENCES b (e, created) ON UPDATE SET DEFAULT ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "é"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "created"
+      ],
+      "def": "FOREIGN KEY (é) REFERENCES b (created) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "x",
+        "body"
+      ],
+      "parent_table": "tags",
+      "parent_columns": [
+        "idx",
+        "x"
+      ],
+      "def": "FOREIGN KEY (x, body) REFERENCES tags (idx, x) ON UPDATE RESTRICT ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "b",
+      "parent_columns": [
+        "created"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES b (created) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "amount"
+      ],
+      "parent_table": "tags",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (amount) REFERENCES tags (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

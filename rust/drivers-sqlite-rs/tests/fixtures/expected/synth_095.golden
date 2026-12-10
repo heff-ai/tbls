@@ -1,0 +1,444 @@
+{
+  "name": "synth_095.db",
+  "tables": [
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "NULL"
+        },
+        {
+          "name": "名前",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "ü",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "datetime('now')"
+        },
+        {
+          "name": "y",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "-1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Ünï_idx0",
+          "def": "CREATE INDEX \"Ünï_idx0\" ON \"Ünï\" (\"código\" DESC)",
+          "table": "Ünï",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "UNIQUE (ü)",
+          "table": "Ünï",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü)",
+          "table": "Ünï",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" (check_col DATETIME NOT NULL DEFAULT NULL,\n\t\"名前\" BOOLEAN NOT NULL,\n\t\"ü\" INTEGER UNIQUE,\n\t\"código\" TEXT NOT NULL DEFAULT (datetime('now')),\n\ty DATETIME,\n\tz9 INTEGER DEFAULT -1)"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (amount, type)",
+          "table": "notes",
+          "columns": [
+            "amount",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (e, from)",
+          "table": "notes",
+          "columns": [
+            "e",
+            "from"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type) REFERENCES Ünï (ü) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "Ünï",
+          "columns": [
+            "type"
+          ],
+          "referenced_columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (amount, type)",
+          "table": "notes",
+          "columns": [
+            "amount",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (e, from)",
+          "table": "notes",
+          "columns": [
+            "e",
+            "from"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"status\" != '')",
+          "table": "notes",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (e BOOLEAN, status BOOLEAN NOT NULL, `type` INTEGER REFERENCES `Ünï` (\"ü\"), `from` double precision, name INTEGER, \"amount\" DECIMAL(10, 2) NOT NULL CHECK (\"status\" != ''), PRIMARY KEY (e, \"from\"), UNIQUE ([amount], [type])\n)"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "status",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (é)",
+          "table": "logs",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (status)",
+          "table": "logs",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é)",
+          "table": "logs",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (status)",
+          "table": "logs",
+          "columns": [
+            "status"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"logs\" (\n  status VARCHAR(10) PRIMARY KEY NOT NULL, \"é\" BIGINT UNIQUE COLLATE NOCASE\n)"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx1",
+          "def": "CREATE UNIQUE INDEX docs_idx1 ON docs (\"body\")",
+          "table": "docs",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX \"docs_idx0\" ON docs (lower(body), \"body\")",
+          "table": "docs",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "docs",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "docs",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (\n  \"body\" BOOLEAN PRIMARY KEY DESC)"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "CHARACTER(20)",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "y",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "código",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx1",
+          "def": "CREATE INDEX items_idx1 ON items (\"ü\" ASC) WHERE \"ü\" IS NOT NULL",
+          "table": "items",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX \"items_idx0\" ON items (`data` DESC)",
+          "table": "items",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES docs (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "docs",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (y) REFERENCES docs (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "docs",
+          "columns": [
+            "y"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [items] (\n  \"ü\" CHARACTER(20) NOT NULL DEFAULT 0 COLLATE NOCASE,\n  \"y\" REAL REFERENCES \"docs\" (body),\n  \"código\" DATETIME GENERATED ALWAYS AS (\"ü\" || '') STORED,\n  [data] REAL COLLATE NOCASE REFERENCES \"docs\"\n)"
+    },
+    {
+      "name": "v_items0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_items0 AS SELECT \"ü\" FROM items UNION ALL SELECT \"ü\" FROM \"items\"",
+      "referenced_tables": [
+        "items",
+        "\"items\""
+      ]
+    },
+    {
+      "name": "v_docs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "body",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_docs1 AS -- c\n  SELECT body FROM docs UNION ALL SELECT body FROM \"docs\"",
+      "referenced_tables": [
+        "docs",
+        "\"docs\""
+      ]
+    },
+    {
+      "name": "v_logs2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "é",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_logs2 AS /* c */ SELECT \"é\", status FROM logs",
+      "referenced_tables": [
+        "logs"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "notes",
+      "columns": [
+        "type"
+      ],
+      "parent_table": "Ünï",
+      "parent_columns": [
+        "ü"
+      ],
+      "def": "FOREIGN KEY (type) REFERENCES Ünï (ü) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES docs (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "y"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (y) REFERENCES docs (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,2 @@
+CREATE TABLE n (id INTEGER PRIMARY KEY, name TEXT);
+CREATE VIEW f AS SELECT nosuchfunc(name) AS s FROM n;

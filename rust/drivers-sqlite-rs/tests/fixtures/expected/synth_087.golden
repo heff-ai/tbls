@@ -1,0 +1,233 @@
+{
+  "name": "synth_087.db",
+  "tables": [
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "default": "'it''s'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX `notes_idx0` ON notes ([idx] DESC)",
+          "table": "notes",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (idx, col-1)",
+          "table": "notes",
+          "columns": [
+            "idx",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (idx)",
+          "table": "notes",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx, col-1)",
+          "table": "notes",
+          "columns": [
+            "idx",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (idx)",
+          "table": "notes",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"col-1\" + 1) * 2) \u003e 0)",
+          "table": "notes",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\"idx\" BIGINT PRIMARY KEY DESC UNIQUE,\n  \"col-1\" BLOB CHECK\t(((\"col-1\" + 1) * 2) \u003e 0),\n  \"Order\" VARCHAR(10) DEFAULT 'it''s',\n  UNIQUE (\"idx\", `col-1`))"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX \"items_idx0\" ON \"items\" (y, \"col-1\")",
+          "table": "items",
+          "columns": [
+            "y",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "UNIQUE (col-1)",
+          "table": "items",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "items",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (y) REFERENCES notes (Order) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "items",
+          "referenced_table": "notes",
+          "columns": [
+            "y"
+          ],
+          "referenced_columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1)",
+          "table": "items",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "items",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (z9 BETWEEN 0 AND 10)",
+          "table": "items",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\n  id INT PRIMARY KEY UNIQUE Check /* c */ (z9 IS NOT NULL),\n\t\"col-1\" NUMERIC UNIQUE CHECK -- c\n  (z9 BETWEEN 0 AND 10),\n\tstatus varchar (255) NOT NULL,\n\ty BOOLEAN REFERENCES \"notes\" (\"Order\") ON DELETE SET DEFAULT,\n\tz9\n)"
+    },
+    {
+      "name": "v_items0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "status",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "col-1",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_items0 AS\n  SELECT status, y, `z9`, \"col-1\" FROM items",
+      "referenced_tables": [
+        "items"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "items",
+      "columns": [
+        "y"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "Order"
+      ],
+      "def": "FOREIGN KEY (y) REFERENCES notes (Order) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

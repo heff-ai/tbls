@@ -1,0 +1,394 @@
+{
+  "name": "synth_046.db",
+  "tables": [
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "type",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "z9",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "from",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "X'00'"
+        },
+        {
+          "name": "updated",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "UNIQUE (código)",
+          "table": "users",
+          "columns": [
+            "código"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (código)",
+          "table": "users",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check    (typeof(updated) = 'text')",
+          "table": "users",
+          "columns": [
+            "type",
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (`updated` \u003e 0)",
+          "table": "users",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_users",
+          "def": "CREATE TRIGGER trg_users AFTER INSERT ON users BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE users (\"código\" DECIMAL(10, 2) NOT NULL DEFAULT '\u003c\u0026\u003e' UNIQUE,\n  \"type\" BIGINT NOT NULL,\n  \"z9\" DATETIME NOT NULL,\n  \"name\" BOOLEAN DEFAULT '日本' check /* c */ (typeof(updated) = 'text'),\n  [from] varchar (255) DEFAULT X'00',\n  updated CHECK (`updated` \u003e 0))"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "varchar (255)",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "''"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "UNIQUE (Title)",
+          "table": "items",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "items",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (updated, user_id) REFERENCES users (name, código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "users",
+          "columns": [
+            "updated",
+            "user_id"
+          ],
+          "referenced_columns": [
+            "name",
+            "código"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (updated) REFERENCES users (código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "users",
+          "columns": [
+            "updated"
+          ],
+          "referenced_columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title)",
+          "table": "items",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "items",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([Title] IN (1, 2, 3))",
+          "table": "items",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((([col-1] + 1) * 2) \u003e 0)",
+          "table": "items",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `items` (\n  \"col-1\" varchar (255) PRIMARY KEY DESC, length double precision CONSTRAINT ck CHECK\t([Title] IN (1, 2, 3)), Title UNIQUE, updated VARCHAR(10) NOT NULL CONSTRAINT ck CHECK ((([col-1] + 1) * 2) \u003e 0) REFERENCES [users] (\"código\"), user_id INTEGER NOT NULL DEFAULT '', CONSTRAINT fk1 FOREIGN KEY (\"updated\", \"user_id\") REFERENCES \"users\" (name, \"código\"))"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "código",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "idx",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "post_id",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "updated",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "INT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "docs_idx0",
+          "def": "CREATE INDEX \"docs_idx0\" ON [docs] (Title ASC, post_id)",
+          "table": "docs",
+          "columns": [
+            "Title",
+            "post_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "def": "UNIQUE (idx)",
+          "table": "docs",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Title) REFERENCES users (type) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "docs",
+          "referenced_table": "users",
+          "columns": [
+            "Title"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (updated) REFERENCES users (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "docs",
+          "referenced_table": "users",
+          "columns": [
+            "updated"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_docs_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx)",
+          "table": "docs",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (Title IS NOT NULL)",
+          "table": "docs",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE docs (`código` REAL NOT NULL,\n\t\"名前\" BLOB COLLATE NOCASE,\n\t`é` VARCHAR(10) NOT NULL,\n\t\"idx\" TEXT DEFAULT 1 UNIQUE COLLATE NOCASE,\n\t\"post_id\" DECIMAL(10, 2) NOT NULL DEFAULT '\u003c\u0026\u003e' Check (\"idx\" BETWEEN 0 AND 10),\n\tupdated double precision COLLATE NOCASE REFERENCES users (name),\n\tTitle INT NOT NULL REFERENCES \"users\" (\"type\") ON DELETE SET DEFAULT,\n\tcheck (Title IS NOT NULL)\n)"
+    },
+    {
+      "name": "v_docs0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_docs0 AS\n  SELECT updated, \"名前\", `post_id` FROM \"docs\"",
+      "referenced_tables": [
+        "\"docs\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "items",
+      "columns": [
+        "updated",
+        "user_id"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "name",
+        "código"
+      ],
+      "def": "FOREIGN KEY (updated, user_id) REFERENCES users (name, código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "updated"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "código"
+      ],
+      "def": "FOREIGN KEY (updated) REFERENCES users (código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "docs",
+      "columns": [
+        "Title"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (Title) REFERENCES users (type) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    },
+    {
+      "table": "docs",
+      "columns": [
+        "updated"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "name"
+      ],
+      "def": "FOREIGN KEY (updated) REFERENCES users (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

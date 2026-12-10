@@ -1,0 +1,302 @@
+{
+  "name": "synth_034.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        },
+        {
+          "name": "col-1",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX logs_idx0 ON logs (\"col-1\")",
+          "table": "logs",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (col-1)",
+          "table": "logs",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (y)",
+          "table": "logs",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (col-1)",
+          "table": "logs",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y)",
+          "table": "logs",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `logs` (y CHARACTER(20) PRIMARY KEY UNIQUE, \"col-1\" BOOLEAN UNIQUE, `length` REAL GENERATED ALWAYS AS (y || '') STORED) WITHOUT ROWID"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "name",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "BOOLEAN",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx2",
+          "def": "CREATE INDEX \"a_idx2\" ON `a` (`名前` ASC, \"value\") WHERE [名前] IS NOT NULL",
+          "table": "a",
+          "columns": [
+            "名前",
+            "value"
+          ]
+        },
+        {
+          "name": "a_idx1",
+          "def": "CREATE INDEX `a_idx1` ON \"a\" (\"名前\")",
+          "table": "a",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX \"a_idx0\" ON [a] (name, value)",
+          "table": "a",
+          "columns": [
+            "name",
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "PRIMARY KEY (名前, name)",
+          "table": "a",
+          "columns": [
+            "名前",
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (名前, name)",
+          "table": "a",
+          "columns": [
+            "名前",
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((\"name\" \u003e= 0 AND \"name\" \u003c 100))",
+          "table": "a",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE a (\n  [name] BLOB, `value` NUMERIC, \"名前\" BOOLEAN, PRIMARY KEY (`名前`, name), CONSTRAINT tck CHECK ((\"name\" \u003e= 0 AND \"name\" \u003c 100))) WITHOUT ROWID"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "ANY",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "ANY",
+          "nullable": true,
+          "default": "1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX `notes_idx0` ON notes (created COLLATE NOCASE)",
+          "table": "notes",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "UNIQUE (idx)",
+          "table": "notes",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (idx) REFERENCES logs (y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "logs",
+          "columns": [
+            "idx"
+          ],
+          "referenced_columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (x) REFERENCES a (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "a",
+          "columns": [
+            "x"
+          ],
+          "referenced_columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b) REFERENCES logs (y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "logs",
+          "columns": [
+            "a b"
+          ],
+          "referenced_columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (idx)",
+          "table": "notes",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (Title \u003e 0)",
+          "table": "notes",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [notes] (\"Title\" REAL NOT NULL,\n  \"a b\" ANY NOT NULL REFERENCES logs (y),\n  x BLOB NOT NULL Check (length(\"a b\") \u003e 2) REFERENCES \"a\" (\"名前\"),\n  \"idx\" INTEGER NOT NULL UNIQUE REFERENCES logs (y),\n  created ANY DEFAULT 1,\n  CONSTRAINT tck CHECK (Title \u003e 0)) STRICT"
+    }
+  ],
+  "relations": [
+    {
+      "table": "notes",
+      "columns": [
+        "idx"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "y"
+      ],
+      "def": "FOREIGN KEY (idx) REFERENCES logs (y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "x"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "名前"
+      ],
+      "def": "FOREIGN KEY (x) REFERENCES a (名前) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "a b"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "y"
+      ],
+      "def": "FOREIGN KEY (a b) REFERENCES logs (y) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,256 @@
+{
+  "name": "synth_048.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "INT",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "amount",
+          "type": "INT",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "key",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx2",
+          "def": "CREATE UNIQUE INDEX \"logs_idx2\" ON logs (\"key\" ASC, \"length\")",
+          "table": "logs",
+          "columns": [
+            "key",
+            "length"
+          ]
+        },
+        {
+          "name": "logs_idx1",
+          "def": "CREATE UNIQUE INDEX `logs_idx1` ON \"logs\" (`key` COLLATE NOCASE)",
+          "table": "logs",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX logs_idx0 ON `logs` (\"length\" DESC)",
+          "table": "logs",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"logs\" (\n  \"length\" INT DEFAULT CURRENT_TIMESTAMP, `amount` INT DEFAULT CURRENT_TIMESTAMP, [key] BOOLEAN\n)"
+    },
+    {
+      "name": "Ünï",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "Order",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "data",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_Ünï_3",
+          "def": "UNIQUE (ü)",
+          "table": "Ünï",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "def": "UNIQUE (é)",
+          "table": "Ünï",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "Ünï",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9) REFERENCES logs (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "Ünï",
+          "referenced_table": "logs",
+          "columns": [
+            "z9"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü)",
+          "table": "Ünï",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é)",
+          "table": "Ünï",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Ünï_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "Ünï",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (z9 BETWEEN 0 AND 10)",
+          "table": "Ünï",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((z9 + 1) * 2) \u003e 0)",
+          "table": "Ünï",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"Ünï\" (\n  \"body\" double precision PRIMARY KEY DESC,\n  \"é\" NUMERIC UNIQUE,\n  z9 DECIMAL(10, 2) DEFAULT '\u003c\u0026\u003e' CHECK (z9 BETWEEN 0 AND 10) REFERENCES logs ([length]),\n  \"Order\" DECIMAL(10, 2) CHECK\t(((z9 + 1) * 2) \u003e 0),\n  data VARCHAR(10) GENERATED ALWAYS AS (\"body\" || '') VIRTUAL,\n  \"ü\" INT UNIQUE\n)"
+    },
+    {
+      "name": "v_Ünï0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_Ünï0\" AS /* c */ SELECT t.[body] AS c0, u.\"length\" AS c1 FROM \"Ünï\" AS t\n  LEFT JOIN \"logs\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"Ünï\"",
+        "\"logs\""
+      ]
+    },
+    {
+      "name": "v_logs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_logs1\" AS SELECT t.length AS c0, u.body AS c1 FROM \"logs\" AS t /* c */ LEFT JOIN \"Ünï\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "\"logs\"",
+        "\"Ünï\""
+      ]
+    },
+    {
+      "name": "fts_3",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE fts_3 USING fts3(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "Ünï",
+      "columns": [
+        "z9"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (z9) REFERENCES logs (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

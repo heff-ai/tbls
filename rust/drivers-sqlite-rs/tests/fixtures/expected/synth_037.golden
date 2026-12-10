@@ -1,0 +1,778 @@
+{
+  "name": "synth_037.db",
+  "tables": [
+    {
+      "name": "t1",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "é",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "REAL",
+          "nullable": true,
+          "default": "1"
+        },
+        {
+          "name": "name",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "'日本'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_t1_4",
+          "def": "UNIQUE (id, amount)",
+          "table": "t1",
+          "columns": [
+            "id",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "def": "UNIQUE (id)",
+          "table": "t1",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "def": "UNIQUE (é)",
+          "table": "t1",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "t1",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_t1_4",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id, amount)",
+          "table": "t1",
+          "columns": [
+            "id",
+            "amount"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id)",
+          "table": "t1",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (é)",
+          "table": "t1",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t1_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "t1",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (\"é\" != '')",
+          "table": "t1",
+          "columns": [
+            "é"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t1\" (\n  body DATETIME PRIMARY KEY,\n  \"é\" DATETIME UNIQUE,\n  \"amount\" BLOB NOT NULL,\n  id REAL DEFAULT 1 UNIQUE,\n  name DECIMAL(10, 2) DEFAULT '日本' CONSTRAINT ck CHECK -- c\n  (\"é\" != ''),\n  UNIQUE (\"id\", \"amount\"))"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "BIGINT",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "from",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx1",
+          "def": "CREATE UNIQUE INDEX t2_idx1 ON [t2] (id DESC, \"user_id\")",
+          "table": "t2",
+          "columns": [
+            "id",
+            "user_id"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX [t2_idx0] ON t2 (updated COLLATE NOCASE)",
+          "table": "t2",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_4",
+          "def": "UNIQUE (id)",
+          "table": "t2",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "def": "UNIQUE (status)",
+          "table": "t2",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "def": "UNIQUE (user_id)",
+          "table": "t2",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "def": "PRIMARY KEY (updated)",
+          "table": "t2",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES t1 (name) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "t2",
+          "referenced_table": "t1",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES t1 (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "t1",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (updated) REFERENCES t1 (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "t2",
+          "referenced_table": "t1",
+          "columns": [
+            "updated"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_4",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id)",
+          "table": "t2",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (status)",
+          "table": "t2",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id)",
+          "table": "t2",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_t2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (updated)",
+          "table": "t2",
+          "columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((status \u003e= 0 AND status \u003c 100))",
+          "table": "t2",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"user_id\" LIKE '%(%'), status BIGINT NOT NULL DEFAULT 1 UNIQUE, \"from\" DECIMAL(10, 2), \"id\" DECIMAL(10, 2) UNIQUE CONSTRAINT ck CHECK (`from` IS NOT NULL) REFERENCES \"t1\" (\"name\") ON DELETE CASCADE )",
+          "table": "t2",
+          "columns": [
+            "user_id",
+            "status",
+            "from",
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"t2\" (\n  `updated` NUMERIC PRIMARY KEY CHECK ((status \u003e= 0 AND status \u003c 100)) REFERENCES t1, user_id INT NOT NULL UNIQUE REFERENCES [t1], \"é\" VARCHAR(10) CONSTRAINT ck CHECK\t(\"user_id\" LIKE '%(%'), status BIGINT NOT NULL DEFAULT 1 UNIQUE, \"from\" DECIMAL(10, 2), \"id\" DECIMAL(10, 2) UNIQUE CONSTRAINT ck CHECK\n  (`from` IS NOT NULL) REFERENCES \"t1\" (\"name\") ON DELETE CASCADE\n)"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "BLOB",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "varchar (255)",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "y",
+          "type": "NUMERIC",
+          "nullable": false,
+          "default": "-1"
+        },
+        {
+          "name": "x",
+          "type": "",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "amount",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "z9",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "notes_idx0",
+          "def": "CREATE INDEX \"notes_idx0\" ON notes (x DESC, check_col)",
+          "table": "notes",
+          "columns": [
+            "x",
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "def": "UNIQUE (z9, y)",
+          "table": "notes",
+          "columns": [
+            "z9",
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "notes",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES t2 (updated) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "t2",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (x) REFERENCES t1 (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "notes",
+          "referenced_table": "t1",
+          "columns": [
+            "x"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES t2 (updated) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "notes",
+          "referenced_table": "t2",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "updated"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (z9, y)",
+          "table": "notes",
+          "columns": [
+            "z9",
+            "y"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "notes",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (check_col != '')",
+          "table": "notes",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(\"check_col\") \u003e 8)",
+          "table": "notes",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"check_col\" IN (1, 2, 3))",
+          "table": "notes",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE notes (\"check_col\" BLOB PRIMARY KEY DESC, [id] varchar (255) DEFAULT '日本' check (check_col != '') REFERENCES \"t2\" ON DELETE RESTRICT, y NUMERIC NOT NULL DEFAULT -1 CHECK\n  (length(\"check_col\") \u003e 8), \"x\" DEFAULT -1 CHECK (\"check_col\" IN (1, 2, 3)) REFERENCES t1 (id), amount VARCHAR(10) Check (length(y) \u003e 9), \"name\" NUMERIC, z9 NUMERIC, UNIQUE (\"z9\", y), FOREIGN KEY (`id`) REFERENCES \"t2\")"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "ü",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "UNIQUE (name)",
+          "table": "posts",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (name) REFERENCES t2 (é) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE",
+          "table": "posts",
+          "referenced_table": "t2",
+          "columns": [
+            "name"
+          ],
+          "referenced_columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (ü) REFERENCES notes (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "notes",
+          "columns": [
+            "ü"
+          ],
+          "referenced_columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (name)",
+          "table": "posts",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE posts (\n  body DECIMAL(10, 2) DEFAULT '日本' COLLATE NOCASE,\n  \"ü\" VARCHAR(10) REFERENCES notes,\n  name REAL UNIQUE REFERENCES \"t2\" (\"é\") ON DELETE SET NULL)"
+    },
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "e",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx1",
+          "def": "CREATE INDEX [users_idx1] ON users (e COLLATE NOCASE) WHERE `e` IS NOT NULL",
+          "table": "users",
+          "columns": [
+            "e"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE UNIQUE INDEX \"users_idx0\" ON users (`e` DESC)",
+          "table": "users",
+          "columns": [
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"users\" (e DECIMAL(10, 2) NOT NULL)"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "INT",
+          "nullable": false,
+          "default": "1.5"
+        },
+        {
+          "name": "name",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx1",
+          "def": "CREATE UNIQUE INDEX \"items_idx1\" ON `items` (\"y\" ASC, \"a b\")",
+          "table": "items",
+          "columns": [
+            "y",
+            "a b"
+          ]
+        },
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX items_idx0 ON \"items\" (`a b`)",
+          "table": "items",
+          "columns": [
+            "a b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (y)",
+          "table": "items",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b, name) REFERENCES notes (x, name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "notes",
+          "columns": [
+            "a b",
+            "name"
+          ],
+          "referenced_columns": [
+            "x",
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y)",
+          "table": "items",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (((\"y\" + 1) * 2) \u003e 0)",
+          "table": "items",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [items] (\n  [y] INTEGER PRIMARY KEY UNIQUE,\n\t\"a b\" INT NOT NULL DEFAULT 1.5 CONSTRAINT ck CHECK (((\"y\" + 1) * 2) \u003e 0),\n\t[name],\n\tCONSTRAINT fk5 FOREIGN KEY (\"a b\", name) REFERENCES `notes` (x, name)) WITHOUT ROWID"
+    },
+    {
+      "name": "fts_1",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE fts_1 USING FTS5(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "t2",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "name"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES t1 (name) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES t1 (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "updated"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (updated) REFERENCES t1 (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "updated"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES t2 (updated) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "x"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (x) REFERENCES t1 (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "notes",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "updated"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES t2 (updated) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "posts",
+      "columns": [
+        "name"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "é"
+      ],
+      "def": "FOREIGN KEY (name) REFERENCES t2 (é) ON UPDATE NO ACTION ON DELETE SET NULL MATCH NONE"
+    },
+    {
+      "table": "posts",
+      "columns": [
+        "ü"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (ü) REFERENCES notes (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "a b",
+        "name"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "x",
+        "name"
+      ],
+      "def": "FOREIGN KEY (a b, name) REFERENCES notes (x, name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

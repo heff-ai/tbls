@@ -1,0 +1,416 @@
+{
+  "name": "synth_107.db",
+  "tables": [
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "datetime('now')"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE UNIQUE INDEX \"テーブル_idx0\" ON \"テーブル\" (\"Order\") WHERE \"Order\" IS NOT NULL",
+          "table": "テーブル",
+          "columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_3",
+          "def": "UNIQUE (Order, type)",
+          "table": "テーブル",
+          "columns": [
+            "Order",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_2",
+          "def": "UNIQUE (type)",
+          "table": "テーブル",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (Order)",
+          "table": "テーブル",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_テーブル_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order, type)",
+          "table": "テーブル",
+          "columns": [
+            "Order",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (type)",
+          "table": "テーブル",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Order)",
+          "table": "テーブル",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [テーブル] (\"Order\" varchar (255) PRIMARY KEY NOT NULL, \"type\" INTEGER DEFAULT (datetime('now')) UNIQUE, UNIQUE (`Order`, \"type\")\n)"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "BOOLEAN",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (idx) REFERENCES テーブル (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "テーブル",
+          "columns": [
+            "idx"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\n  [idx] VARCHAR(10) NOT NULL REFERENCES \"テーブル\" (\"type\"),\n\tx VARCHAR(10),\n\tvalue BOOLEAN NOT NULL\n)"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "NUMERIC",
+          "nullable": false
+        },
+        {
+          "name": "post_id",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX items_idx0 ON items (id DESC) WHERE id IS NOT NULL",
+          "table": "items",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "UNIQUE (id, user_id)",
+          "table": "items",
+          "columns": [
+            "id",
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "items",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (post_id) REFERENCES hyphen-t (value) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "post_id"
+          ],
+          "referenced_columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id, user_id)",
+          "table": "items",
+          "columns": [
+            "id",
+            "user_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "items",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_items",
+          "def": "CREATE TRIGGER \"trg_items\" AFTER INSERT ON items BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE items (\n  id NUMERIC PRIMARY KEY NOT NULL,\n\t\"post_id\" CHARACTER(20) REFERENCES [hyphen-t] (\"value\"),\n\tuser_id DECIMAL(10, 2) NOT NULL,\n\tUNIQUE (id, user_id)\n)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "BOOLEAN",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "REAL",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "key",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "código",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "user_id",
+          "type": "BOOLEAN",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "def": "PRIMARY KEY (id, key)",
+          "table": "tags",
+          "columns": [
+            "id",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "UNIQUE (length)",
+          "table": "tags",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES hyphen-t (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "hyphen-t",
+          "columns": [
+            "user_id"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data) REFERENCES テーブル (Order) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "テーブル",
+          "columns": [
+            "data"
+          ],
+          "referenced_columns": [
+            "Order"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length) REFERENCES items (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "tags",
+          "referenced_table": "items",
+          "columns": [
+            "length"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id, key)",
+          "table": "tags",
+          "columns": [
+            "id",
+            "key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (length)",
+          "table": "tags",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (length BOOLEAN NOT NULL UNIQUE REFERENCES \"items\" (\"id\") ON DELETE CASCADE,\n  data REAL NOT NULL DEFAULT 1 REFERENCES `テーブル` (\"Order\"),\n  \"key\" varchar (255) NOT NULL,\n  id NUMERIC DEFAULT (1 + 2),\n  \"código\" BOOLEAN,\n  \"Order\" CHARACTER(20) DEFAULT (1 + 2),\n  user_id BOOLEAN REFERENCES `hyphen-t` (x),\n  PRIMARY KEY (id, \"key\"),\n  UNIQUE (id, \"key\")\n)"
+    },
+    {
+      "name": "fts_4",
+      "type": "virtual table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIRTUAL TABLE fts_4 USING fts3(a, b)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "idx"
+      ],
+      "parent_table": "テーブル",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (idx) REFERENCES テーブル (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "post_id"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "value"
+      ],
+      "def": "FOREIGN KEY (post_id) REFERENCES hyphen-t (value) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "hyphen-t",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES hyphen-t (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "data"
+      ],
+      "parent_table": "テーブル",
+      "parent_columns": [
+        "Order"
+      ],
+      "def": "FOREIGN KEY (data) REFERENCES テーブル (Order) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "length"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (length) REFERENCES items (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

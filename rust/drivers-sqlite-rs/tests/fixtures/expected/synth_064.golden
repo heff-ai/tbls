@@ -1,0 +1,268 @@
+{
+  "name": "synth_064.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "data",
+          "type": "REAL",
+          "nullable": false,
+          "default": "'x'"
+        },
+        {
+          "name": "id",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "ü",
+          "type": "ANY",
+          "nullable": true,
+          "default": "NULL"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx1",
+          "def": "CREATE INDEX logs_idx1 ON logs (`ü` DESC, id)",
+          "table": "logs",
+          "columns": [
+            "ü",
+            "id"
+          ]
+        },
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX logs_idx0 ON logs (\"ü\" DESC)",
+          "table": "logs",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (data, id)",
+          "table": "logs",
+          "columns": [
+            "data",
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (data, id)",
+          "table": "logs",
+          "columns": [
+            "data",
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (abs(\"ü\") \u003c 5)",
+          "table": "logs",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\n  data REAL DEFAULT 'x', id REAL, \"ü\" ANY DEFAULT NULL, PRIMARY KEY (data, id), check (abs(\"ü\") \u003c 5)) STRICT"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "é",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "BOOLEAN",
+          "nullable": true
+        },
+        {
+          "name": "idx",
+          "type": "REAL",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "y",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "",
+          "nullable": true,
+          "default": "1 + 2"
+        },
+        {
+          "name": "x",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "col-1",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "datetime('now')"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX a_idx0 ON a ([名前] DESC)",
+          "table": "a",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "UNIQUE (y, id)",
+          "table": "a",
+          "columns": [
+            "y",
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (col-1, y) REFERENCES logs (id, data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "logs",
+          "columns": [
+            "col-1",
+            "y"
+          ],
+          "referenced_columns": [
+            "id",
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (y, id)",
+          "table": "a",
+          "columns": [
+            "y",
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"é\" != '')",
+          "table": "a",
+          "columns": [
+            "é"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ([id] IS NOT NULL)",
+          "table": "a",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"idx\" LIKE '%(%'), CONSTRAINT fk1 FOREIGN KEY (\"col-1\", `y`) REFERENCES logs (\"id\", data) )",
+          "table": "a",
+          "columns": [
+            "id",
+            "idx",
+            "y",
+            "x",
+            "col-1"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `a` (\"é\" varchar (255) NOT NULL CHECK\t(\"é\" != '') COLLATE NOCASE, id BOOLEAN Check ([idx] != ''), `idx` REAL NOT NULL DEFAULT CURRENT_TIMESTAMP, y NUMERIC GENERATED ALWAYS AS (\"é\" || '') VIRTUAL, \"名前\" DEFAULT (1 + 2), \"x\" DATETIME NOT NULL DEFAULT '' CHECK\n  ([id] IS NOT NULL), \"col-1\" TEXT DEFAULT (datetime('now')), UNIQUE ([y], id), CONSTRAINT tck CHECK (\"idx\" LIKE '%(%'), CONSTRAINT fk1 FOREIGN KEY (\"col-1\", `y`) REFERENCES logs (\"id\", data)\n)"
+    },
+    {
+      "name": "t2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "BOOLEAN",
+          "nullable": true,
+          "default": "1.5"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "t2_idx1",
+          "def": "CREATE INDEX \"t2_idx1\" ON t2 (`名前`) WHERE \"名前\" IS NOT NULL",
+          "table": "t2",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "t2_idx0",
+          "def": "CREATE INDEX \"t2_idx0\" ON \"t2\" (\"名前\") WHERE \"名前\" IS NOT NULL",
+          "table": "t2",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"名前\" IS NOT NULL)",
+          "table": "t2",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_t2",
+          "def": "CREATE TRIGGER trg_t2 AFTER INSERT ON t2 BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE t2 (\n  `名前` BOOLEAN DEFAULT 1.5,\n  check (\"名前\" IS NOT NULL)\n)"
+    }
+  ],
+  "relations": [
+    {
+      "table": "a",
+      "columns": [
+        "col-1",
+        "y"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "id",
+        "data"
+      ],
+      "def": "FOREIGN KEY (col-1, y) REFERENCES logs (id, data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

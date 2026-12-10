@@ -1,0 +1,146 @@
+{
+  "name": "reserved_words.db",
+  "tables": [
+    {
+      "name": "select",
+      "type": "table",
+      "columns": [
+        {
+          "name": "from",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "where",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "check",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "order",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_select_1",
+          "def": "PRIMARY KEY (order)",
+          "table": "select",
+          "columns": [
+            "order"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_select_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (order)",
+          "table": "select",
+          "columns": [
+            "order"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"check\" != '')",
+          "table": "select",
+          "columns": [
+            "check"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"select\" (\"from\" TEXT, \"where\" INT, \"check\" TEXT CHECK (\"check\" != ''), \"order\" INT PRIMARY KEY)"
+    },
+    {
+      "name": "table",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "select_id",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "index",
+          "def": "CREATE INDEX \"index\" ON \"table\" (\"select_id\")",
+          "table": "table",
+          "columns": [
+            "select_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "table",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (select_id) REFERENCES select (order) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "table",
+          "referenced_table": "select",
+          "columns": [
+            "select_id"
+          ],
+          "referenced_columns": [
+            "order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"table\" (id INTEGER PRIMARY KEY, \"select_id\" INT REFERENCES \"select\" (\"order\"))"
+    },
+    {
+      "name": "view",
+      "type": "view",
+      "columns": [
+        {
+          "name": "from",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"view\" AS SELECT \"from\" FROM \"select\" JOIN \"table\" ON \"table\".\"select_id\" = \"select\".\"order\"",
+      "referenced_tables": [
+        "\"select\"",
+        "\"table\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "table",
+      "columns": [
+        "select_id"
+      ],
+      "parent_table": "select",
+      "parent_columns": [
+        "order"
+      ],
+      "def": "FOREIGN KEY (select_id) REFERENCES select (order) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

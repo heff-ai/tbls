@@ -1,0 +1,176 @@
+{
+  "name": "without_rowid.db",
+  "tables": [
+    {
+      "name": "kv",
+      "type": "table",
+      "columns": [
+        {
+          "name": "k",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "v",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_kv_1",
+          "def": "PRIMARY KEY (k)",
+          "table": "kv",
+          "columns": [
+            "k"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_kv_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (k)",
+          "table": "kv",
+          "columns": [
+            "k"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE kv (\n  k TEXT PRIMARY KEY,\n  v BLOB\n) WITHOUT ROWID"
+    },
+    {
+      "name": "kv2",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "b",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "c",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "kv2_c",
+          "def": "CREATE UNIQUE INDEX kv2_c ON kv2 (c)",
+          "table": "kv2",
+          "columns": [
+            "c"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_kv2_1",
+          "def": "PRIMARY KEY (b, a)",
+          "table": "kv2",
+          "columns": [
+            "b",
+            "a"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_kv2_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (b, a)",
+          "table": "kv2",
+          "columns": [
+            "b",
+            "a"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE kv2 (\n  a INTEGER NOT NULL,\n  b TEXT NOT NULL,\n  c REAL,\n  PRIMARY KEY (b, a)\n) WITHOUT ROWID"
+    },
+    {
+      "name": "strict_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "n",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "t",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "a",
+          "type": "ANY",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "strict_t",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE strict_t (\n  id INTEGER PRIMARY KEY,\n  n INT NOT NULL,\n  t TEXT,\n  a ANY\n) STRICT"
+    },
+    {
+      "name": "strict_wr",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_strict_wr_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "strict_wr",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_strict_wr_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "strict_wr",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE strict_wr (id TEXT PRIMARY KEY, x INTEGER) STRICT, WITHOUT ROWID"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

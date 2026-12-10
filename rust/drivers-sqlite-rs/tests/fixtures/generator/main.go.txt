@@ -1,0 +1,124 @@
+// Probe for the drivers-sqlite-rs crate: builds SQLite databases from .sql scripts with the
+// real mattn/go-sqlite3 driver and dumps what drivers/sqlite Analyze produces, through
+// output/json, before any config modification.
+//
+// Build: go build -tags "timetzdata sqlite_fts5 sqlite_json1 minicore_disabled" -o probe .
+//
+//	probe compileopts                 -> {"version": ..., "options": [...]}
+//	probe build <script.sql> <db>      -> builds <db> (removed first); prints {"error": ...}
+//	probe analyze <db> [<db> ...]      -> analyzes each db in turn in ONE process (the
+//	                                      package-level shadowTables list leaks between
+//	                                      calls, as in Go); prints a JSON array of
+//	                                      {"name", "error", "json", "json_inline"}
+package main
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/k1LoW/tbls/drivers/sqlite"
+	jsonout "github.com/k1LoW/tbls/output/json"
+	"github.com/k1LoW/tbls/schema"
+	_ "github.com/mattn/go-sqlite3"
+)
+
+func errStr(err error) any {
+	if err == nil {
+		return nil
+	}
+	return err.Error()
+}
+
+func emit(v any) {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		panic(err)
+	}
+}
+
+func main() {
+	switch os.Args[1] {
+	case "compileopts":
+		db, err := sql.Open("sqlite3", ":memory:")
+		if err != nil {
+			panic(err)
+		}
+		var v string
+		if err := db.QueryRow("SELECT sqlite_version()").Scan(&v); err != nil {
+			panic(err)
+		}
+		rows, err := db.Query("PRAGMA compile_options")
+		if err != nil {
+			panic(err)
+		}
+		opts := []string{}
+		for rows.Next() {
+			var o string
+			if err := rows.Scan(&o); err != nil {
+				panic(err)
+			}
+			opts = append(opts, o)
+		}
+		emit(map[string]any{"version": v, "options": opts})
+	case "build":
+		script, err := os.ReadFile(os.Args[2])
+		if err != nil {
+			panic(err)
+		}
+		_ = os.Remove(os.Args[3])
+		db, err := sql.Open("sqlite3", os.Args[3])
+		if err != nil {
+			panic(err)
+		}
+		_, err = db.Exec(string(script))
+		_ = db.Close()
+		emit(map[string]any{"error": errStr(err)})
+	case "analyze":
+		out := []map[string]any{}
+		for _, path := range os.Args[2:] {
+			out = append(out, analyze(path))
+		}
+		emit(out)
+	default:
+		panic("unknown mode")
+	}
+}
+
+// analyze does what datasource.Analyze does for sq:// URLs: sql.Open, Ping, name, Analyze.
+func analyze(path string) map[string]any {
+	res := map[string]any{"name": filepath.Base(path)}
+	db, err := sql.Open("sqlite3", path)
+	if err != nil {
+		res["error"] = fmt.Sprintf("OPEN: %v", err)
+		return res
+	}
+	defer db.Close()
+	if err := db.Ping(); err != nil {
+		res["error"] = fmt.Sprintf("PING: %v", err)
+		return res
+	}
+	s := &schema.Schema{Name: filepath.Base(path)}
+	if err := sqlite.New(db).Analyze(s); err != nil {
+		res["error"] = err.Error()
+		return res
+	}
+	res["error"] = nil
+	for _, inline := range []bool{false, true} {
+		buf := &bytes.Buffer{}
+		if err := jsonout.New(inline).OutputSchema(buf, s); err != nil {
+			res["error"] = "OUTPUT: " + err.Error()
+			return res
+		}
+		if inline {
+			res["json_inline"] = buf.String()
+		} else {
+			res["json"] = buf.String()
+		}
+	}
+	return res
+}

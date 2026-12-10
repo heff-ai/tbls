@@ -1,0 +1,216 @@
+{
+  "name": "synth_041.db",
+  "tables": [
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "name",
+          "type": "REAL",
+          "nullable": false,
+          "default": "NULL"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE UNIQUE INDEX \"snake_case_t_idx0\" ON [snake_case_t] (lower(name)) WHERE name IS NOT NULL",
+          "table": "snake_case_t",
+          "columns": null
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_snake_case_t",
+          "def": "CREATE TRIGGER trg_snake_case_t AFTER INSERT ON \"snake_case_t\" BEGIN SELECT 1; END"
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\"name\" REAL NOT NULL DEFAULT NULL\n)"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "BLOB",
+          "nullable": true,
+          "default": "1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "PRIMARY KEY (idx)",
+          "table": "b",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (x) REFERENCES snake_case_t (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "b",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "x"
+          ],
+          "referenced_columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (idx)",
+          "table": "b",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (abs(\"idx\") \u003c 5)",
+          "table": "b",
+          "columns": [
+            "idx",
+            "x"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check ([x] != '')",
+          "table": "b",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE b (\"idx\" TEXT PRIMARY KEY DESC CONSTRAINT ck CHECK (abs(\"idx\") \u003c 5),\n\tx BLOB DEFAULT 1 REFERENCES `snake_case_t` (name),\n\tcheck ([x] != '')\n) WITHOUT ROWID"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "from",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE INDEX [テーブル_idx0] ON \"テーブル\" (lower(value), value)",
+          "table": "テーブル",
+          "columns": [
+            "value"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "PRIMARY KEY (from)",
+          "table": "テーブル",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (from)",
+          "table": "テーブル",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (\"from\" INT PRIMARY KEY UNIQUE,\n\t[value] double precision COLLATE NOCASE)"
+    },
+    {
+      "name": "v_b0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_b0 AS -- c\n  WITH w AS (SELECT `idx` AS k FROM b) SELECT k FROM w",
+      "referenced_tables": [
+        "b"
+      ]
+    },
+    {
+      "name": "v_b1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "x",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_b1\" AS -- c\n  SELECT \"idx\", x FROM b",
+      "referenced_tables": [
+        "b"
+      ]
+    },
+    {
+      "name": "v_テーブル2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "value",
+          "type": "double precision",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_テーブル2\" AS\tSELECT value FROM `テーブル`",
+      "referenced_tables": [
+        "テーブル"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "b",
+      "columns": [
+        "x"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "name"
+      ],
+      "def": "FOREIGN KEY (x) REFERENCES snake_case_t (name) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

@@ -1,0 +1,538 @@
+{
+  "name": "synth_001.db",
+  "tables": [
+    {
+      "name": "users",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "'日本'"
+        },
+        {
+          "name": "x",
+          "type": "NUMERIC",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "data",
+          "type": "",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_idx1",
+          "def": "CREATE UNIQUE INDEX users_idx1 ON \"users\" (x ASC)",
+          "table": "users",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "users_idx0",
+          "def": "CREATE INDEX users_idx0 ON `users` (x, \"data\")",
+          "table": "users",
+          "columns": [
+            "x",
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_users_1",
+          "def": "PRIMARY KEY (data, name)",
+          "table": "users",
+          "columns": [
+            "data",
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_users_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (data, name)",
+          "table": "users",
+          "columns": [
+            "data",
+            "name"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"data\" \u003e 0)",
+          "table": "users",
+          "columns": [
+            "data"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `users` (\n  \"col-1\" REAL,\n  name CHARACTER(20) DEFAULT '日本',\n  [x] NUMERIC DEFAULT -1,\n  \"data\",\n  PRIMARY KEY (data, name),\n  CHECK (\"data\"\n    \u003e 0))"
+    },
+    {
+      "name": "b",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_b_1",
+          "def": "UNIQUE (Title)",
+          "table": "b",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Title) REFERENCES users (data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "b",
+          "referenced_table": "users",
+          "columns": [
+            "Title"
+          ],
+          "referenced_columns": [
+            "data"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_b_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title)",
+          "table": "b",
+          "columns": [
+            "Title"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof([Title]) = 'text')",
+          "table": "b",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"b\" (\n  Title TEXT UNIQUE REFERENCES users (data),\n  CHECK (typeof([Title]) = 'text'))"
+    },
+    {
+      "name": "notes",
+      "type": "table",
+      "columns": [
+        {
+          "name": "check_col",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "notes",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_notes_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (check_col)",
+          "table": "notes",
+          "columns": [
+            "check_col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"notes\" (`check_col` TEXT PRIMARY KEY\n)"
+    },
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "varchar (255)",
+          "nullable": false
+        },
+        {
+          "name": "idx",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX items_idx0 ON items (\"idx\" ASC, \"type\")",
+          "table": "items",
+          "columns": [
+            "idx",
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "PRIMARY KEY (type)",
+          "table": "items",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (type) REFERENCES notes (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "items",
+          "referenced_table": "notes",
+          "columns": [
+            "type"
+          ],
+          "referenced_columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (type)",
+          "table": "items",
+          "columns": [
+            "type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"items\" (\n  \"type\" varchar (255) PRIMARY KEY DESC NOT NULL REFERENCES notes,\n  \"idx\" INT\n)"
+    },
+    {
+      "name": "tags",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "ANY",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "ANY",
+          "nullable": true,
+          "default": "''"
+        },
+        {
+          "name": "idx",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "e",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "def": "UNIQUE (body)",
+          "table": "tags",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "tags",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES items (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "items",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES users (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "tags",
+          "referenced_table": "users",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (body)",
+          "table": "tags",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tags_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "tags",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (length(updated) \u003e 0)",
+          "table": "tags",
+          "columns": [
+            "updated",
+            "e"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tags (\n  [id] INT PRIMARY KEY NOT NULL REFERENCES [users] (x),\n\tupdated ANY NOT NULL,\n\t\"body\" ANY DEFAULT '' UNIQUE,\n\t\"idx\" TEXT NOT NULL,\n\t\"e\" INT,\n\tCHECK (length(updated) \u003e 0),\n\tFOREIGN KEY (id) REFERENCES items\n) STRICT, WITHOUT ROWID"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "CHARACTER(20)",
+          "nullable": true,
+          "default": "TRUE"
+        },
+        {
+          "name": "ü",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "value",
+          "type": "CHARACTER(20)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE INDEX `snake_case_t_idx0` ON \"snake_case_t\" (z9 DESC)",
+          "table": "snake_case_t",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "def": "PRIMARY KEY (value, z9)",
+          "table": "snake_case_t",
+          "columns": [
+            "value",
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "UNIQUE (ü)",
+          "table": "snake_case_t",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9) REFERENCES notes (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "notes",
+          "columns": [
+            "z9"
+          ],
+          "referenced_columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (value, z9)",
+          "table": "snake_case_t",
+          "columns": [
+            "value",
+            "z9"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (ü)",
+          "table": "snake_case_t",
+          "columns": [
+            "ü"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (typeof([ü]) = 'text')",
+          "table": "snake_case_t",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\n  z9 CHARACTER(20) DEFAULT TRUE COLLATE NOCASE REFERENCES notes (check_col),\n\t\"ü\" TEXT UNIQUE,\n\tvalue CHARACTER(20) NOT NULL,\n\tPRIMARY KEY (value, z9),\n\tcheck (typeof([ü]) = 'text')\n)"
+    },
+    {
+      "name": "v_tags0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_tags0\" AS -- c\n  SELECT \"id\" FROM [tags] UNION ALL SELECT \"id\" FROM tags",
+      "referenced_tables": [
+        "[tags]",
+        "tags"
+      ]
+    },
+    {
+      "name": "v_tags1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "e",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_tags1\" AS -- c\n  SELECT \"e\" FROM [tags]",
+      "referenced_tables": [
+        "[tags]"
+      ]
+    },
+    {
+      "name": "v_users2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "REAL",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_users2\" AS SELECT \"col-1\" FROM users UNION ALL SELECT \"col-1\" FROM users",
+      "referenced_tables": [
+        "users"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "b",
+      "columns": [
+        "Title"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "data"
+      ],
+      "def": "FOREIGN KEY (Title) REFERENCES users (data) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "items",
+      "columns": [
+        "type"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (type) REFERENCES notes (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "items",
+      "parent_columns": [
+        "type"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES items (type) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "tags",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "users",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES users (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "z9"
+      ],
+      "parent_table": "notes",
+      "parent_columns": [
+        "check_col"
+      ],
+      "def": "FOREIGN KEY (z9) REFERENCES notes (check_col) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

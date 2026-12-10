@@ -1,0 +1,286 @@
+{
+  "name": "indexes.db",
+  "tables": [
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "sku",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "price",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "deleted",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "0"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_multiline",
+          "def": "CREATE INDEX items_multiline\n  ON items (\n    price,\n    name\n  )",
+          "table": "items",
+          "columns": [
+            "price",
+            "name"
+          ]
+        },
+        {
+          "name": "items_sku_ci",
+          "def": "CREATE UNIQUE INDEX items_sku_ci ON items (sku COLLATE NOCASE)",
+          "table": "items",
+          "columns": [
+            "sku"
+          ]
+        },
+        {
+          "name": "items_mixed",
+          "def": "CREATE INDEX items_mixed ON items (lower(name), price DESC, id)",
+          "table": "items",
+          "columns": [
+            "price",
+            "id"
+          ]
+        },
+        {
+          "name": "items_expr",
+          "def": "CREATE INDEX items_expr ON items (lower(name))",
+          "table": "items",
+          "columns": null
+        },
+        {
+          "name": "items_partial",
+          "def": "CREATE INDEX items_partial ON items (name) WHERE deleted = 0",
+          "table": "items",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "def": "UNIQUE (name, price)",
+          "table": "items",
+          "columns": [
+            "name",
+            "price"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "def": "UNIQUE (sku)",
+          "table": "items",
+          "columns": [
+            "sku"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "items",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (name, price)",
+          "table": "items",
+          "columns": [
+            "name",
+            "price"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (sku)",
+          "table": "items",
+          "columns": [
+            "sku"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE items (\n  id INTEGER PRIMARY KEY,\n  sku TEXT NOT NULL UNIQUE,\n  name TEXT,\n  price REAL,\n  deleted INTEGER DEFAULT 0,\n  UNIQUE (name, price)\n)"
+    },
+    {
+      "name": "pk_desc",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "v",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_pk_desc_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "pk_desc",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_pk_desc_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "pk_desc",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE pk_desc (id INTEGER PRIMARY KEY DESC, v TEXT)"
+    },
+    {
+      "name": "composite_pk",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "c",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_composite_pk_1",
+          "def": "PRIMARY KEY (a, b)",
+          "table": "composite_pk",
+          "columns": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_composite_pk_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (a, b)",
+          "table": "composite_pk",
+          "columns": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE composite_pk (a INT, b INT, c TEXT, PRIMARY KEY (a, b))"
+    },
+    {
+      "name": "pk_text",
+      "type": "table",
+      "columns": [
+        {
+          "name": "code",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_pk_text_2",
+          "def": "UNIQUE (label)",
+          "table": "pk_text",
+          "columns": [
+            "label"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_pk_text_1",
+          "def": "PRIMARY KEY (code)",
+          "table": "pk_text",
+          "columns": [
+            "code"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_pk_text_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (label)",
+          "table": "pk_text",
+          "columns": [
+            "label"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_pk_text_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (code)",
+          "table": "pk_text",
+          "columns": [
+            "code"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE pk_text (code TEXT PRIMARY KEY, label TEXT UNIQUE)"
+    },
+    {
+      "name": "no_pk",
+      "type": "table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE TABLE no_pk (a INT, b INT)"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

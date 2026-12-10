@@ -1,0 +1,474 @@
+{
+  "name": "synth_043.db",
+  "tables": [
+    {
+      "name": "CamelCase",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Order",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "ü",
+          "type": "REAL",
+          "nullable": true,
+          "default": "'\u003c\u0026\u003e'"
+        },
+        {
+          "name": "length",
+          "type": "CHARACTER(20)",
+          "nullable": false,
+          "default": "X'00'"
+        },
+        {
+          "name": "名前",
+          "type": "BIGINT",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (length(length) \u003e 1)",
+          "table": "CamelCase",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (typeof(\"Order\") = 'text')",
+          "table": "CamelCase",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE CamelCase (\"Order\" BIGINT NOT NULL,\n  \"ü\" REAL DEFAULT '\u003c\u0026\u003e',\n  length CHARACTER(20) NOT NULL DEFAULT X'00' check\t(length(length) \u003e 1),\n  \"名前\" BIGINT,\n  CONSTRAINT tck CHECK (typeof(\"Order\") = 'text')\n)"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX `posts_idx0` ON \"posts\" (lower([z9])) WHERE z9 IS NOT NULL",
+          "table": "posts",
+          "columns": null
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (z9)",
+          "table": "posts",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (z9) REFERENCES CamelCase (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "posts",
+          "referenced_table": "CamelCase",
+          "columns": [
+            "z9"
+          ],
+          "referenced_columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (z9)",
+          "table": "posts",
+          "columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (([z9] \u003e= 0 AND [z9] \u003c 100))",
+          "table": "posts",
+          "columns": [
+            "z9"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [posts] (z9 INT PRIMARY KEY CONSTRAINT ck CHECK\n  (([z9] \u003e= 0 AND [z9] \u003c 100)) REFERENCES \"CamelCase\" (length))"
+    },
+    {
+      "name": "hyphen-t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "name",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "from",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "BIGINT",
+          "nullable": true
+        },
+        {
+          "name": "a b",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen_t_idx2",
+          "def": "CREATE UNIQUE INDEX hyphen_t_idx2 ON `hyphen-t` (lower([name]))",
+          "table": "hyphen-t",
+          "columns": null
+        },
+        {
+          "name": "hyphen-t_idx1",
+          "def": "CREATE UNIQUE INDEX \"hyphen-t_idx1\" ON \"hyphen-t\" (lower(\"Order\"))",
+          "table": "hyphen-t",
+          "columns": null
+        },
+        {
+          "name": "hyphen_t_idx0",
+          "def": "CREATE INDEX hyphen_t_idx0 ON \"hyphen-t\" (lower(\"from\"), \"from\")",
+          "table": "hyphen-t",
+          "columns": [
+            "from"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (Order) REFERENCES posts (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "hyphen-t",
+          "referenced_table": "posts",
+          "columns": [
+            "Order"
+          ],
+          "referenced_columns": [
+            "z9"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"Order\" IN (1, 2, 3))",
+          "table": "hyphen-t",
+          "columns": [
+            "Order"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"hyphen-t\" (\n  \"name\" DATETIME Check (abs(\"name\") \u003c 5),\n\t`from` REAL,\n\t`Order` BIGINT REFERENCES \"posts\",\n\t\"a b\" INT,\n\tcheck (\"Order\" IN (1, 2, 3))\n)"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "updated",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx1",
+          "def": "CREATE UNIQUE INDEX snake_case_t_idx1 ON snake_case_t (\"key\" COLLATE NOCASE) WHERE \"key\" IS NOT NULL",
+          "table": "snake_case_t",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE UNIQUE INDEX \"snake_case_t_idx0\" ON snake_case_t (\"status\")",
+          "table": "snake_case_t",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "PRIMARY KEY (updated)",
+          "table": "snake_case_t",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (updated)",
+          "table": "snake_case_t",
+          "columns": [
+            "updated"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [snake_case_t] (\n  \"updated\" NUMERIC PRIMARY KEY UNIQUE Check  (((`status` + 1) * 2) \u003e 0) COLLATE NOCASE,\n\t`status` double precision,\n\t\"key\" TEXT\n)"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "ü",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "double precision",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "テーブル_idx0",
+          "def": "CREATE INDEX \"テーブル_idx0\" ON \"テーブル\" (y DESC, \"ü\")",
+          "table": "テーブル",
+          "columns": [
+            "y",
+            "ü"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (ü, y) REFERENCES snake_case_t (status, key) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "ü",
+            "y"
+          ],
+          "referenced_columns": [
+            "status",
+            "key"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((y \u003e= 0 AND y \u003c 100))",
+          "table": "テーブル",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"ü\" BETWEEN 0 AND 10)",
+          "table": "テーブル",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [テーブル] (\"ü\" TEXT NOT NULL,\n  y double precision NOT NULL CHECK ((y \u003e= 0 AND y \u003c 100)),\n  CONSTRAINT tck CHECK (\"ü\" BETWEEN 0 AND 10),\n  CONSTRAINT fk4 FOREIGN KEY (`ü`, [y]) REFERENCES `snake_case_t` (status, \"key\")\n)"
+    },
+    {
+      "name": "Comments",
+      "type": "table",
+      "columns": [
+        {
+          "name": "y",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "user_id",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "ü",
+          "type": "BLOB",
+          "nullable": false
+        },
+        {
+          "name": "data",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "1.5"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Comments_idx2",
+          "def": "CREATE INDEX [Comments_idx2] ON `Comments` (lower(\"user_id\"), user_id)",
+          "table": "Comments",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "name": "Comments_idx1",
+          "def": "CREATE UNIQUE INDEX Comments_idx1 ON Comments (\"user_id\", created) WHERE [user_id] IS NOT NULL",
+          "table": "Comments",
+          "columns": [
+            "user_id",
+            "created"
+          ]
+        },
+        {
+          "name": "Comments_idx0",
+          "def": "CREATE INDEX [Comments_idx0] ON \"Comments\" (created COLLATE NOCASE)",
+          "table": "Comments",
+          "columns": [
+            "created"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "def": "PRIMARY KEY (y)",
+          "table": "Comments",
+          "columns": [
+            "y"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_Comments_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y)",
+          "table": "Comments",
+          "columns": [
+            "y"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (\"ü\" IS NOT NULL)",
+          "table": "Comments",
+          "columns": [
+            "ü"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE Comments (\n  \"y\" INT PRIMARY KEY check (\"ü\" IS NOT NULL), user_id double precision, created DECIMAL(10, 2) NOT NULL COLLATE NOCASE, `key` TEXT, \"ü\" BLOB NOT NULL, data DATETIME DEFAULT 1.5)"
+    },
+    {
+      "name": "v_Comments0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "k",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_Comments0 AS\tWITH w AS (SELECT \"y\" AS k FROM [Comments]) SELECT k FROM w",
+      "referenced_tables": [
+        "[Comments]"
+      ]
+    },
+    {
+      "name": "v_posts1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "z9",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_posts1 AS -- c\n  SELECT z9 FROM [posts]",
+      "referenced_tables": [
+        "[posts]"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "posts",
+      "columns": [
+        "z9"
+      ],
+      "parent_table": "CamelCase",
+      "parent_columns": [
+        "length"
+      ],
+      "def": "FOREIGN KEY (z9) REFERENCES CamelCase (length) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "hyphen-t",
+      "columns": [
+        "Order"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "z9"
+      ],
+      "def": "FOREIGN KEY (Order) REFERENCES posts (z9) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "ü",
+        "y"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "status",
+        "key"
+      ],
+      "def": "FOREIGN KEY (ü, y) REFERENCES snake_case_t (status, key) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

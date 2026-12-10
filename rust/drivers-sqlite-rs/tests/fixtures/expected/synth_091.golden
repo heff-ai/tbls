@@ -1,0 +1,505 @@
+{
+  "name": "synth_091.db",
+  "tables": [
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "x",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "double precision",
+          "nullable": false,
+          "default": "'it''s'"
+        },
+        {
+          "name": "id",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "double precision",
+          "nullable": false,
+          "default": "TRUE"
+        },
+        {
+          "name": "código",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "NUMERIC",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "logs_idx0",
+          "def": "CREATE INDEX \"logs_idx0\" ON logs (lower(\"código\"), \"código\")",
+          "table": "logs",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_4",
+          "def": "UNIQUE (length)",
+          "table": "logs",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_3",
+          "def": "UNIQUE (id)",
+          "table": "logs",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "def": "UNIQUE (CHECK)",
+          "table": "logs",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (x)",
+          "table": "logs",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_logs_4",
+          "type": "UNIQUE",
+          "def": "UNIQUE (length)",
+          "table": "logs",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id)",
+          "table": "logs",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (CHECK)",
+          "table": "logs",
+          "columns": [
+            "CHECK"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "logs",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (\n  x NUMERIC PRIMARY KEY DESC UNIQUE,\n\t\"CHECK\" double precision NOT NULL DEFAULT 'it''s' UNIQUE,\n\t\"id\" DECIMAL(10, 2) UNIQUE COLLATE NOCASE,\n\t`length` REAL UNIQUE,\n\t\"Order\" double precision NOT NULL DEFAULT TRUE,\n\t\"código\" TEXT NOT NULL COLLATE NOCASE,\n\tstatus NUMERIC)"
+    },
+    {
+      "name": "a",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "DATETIME",
+          "nullable": false
+        },
+        {
+          "name": "名前",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "double precision",
+          "nullable": true,
+          "default": "-1"
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "a_idx2",
+          "def": "CREATE INDEX a_idx2 ON a ([body])",
+          "table": "a",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "a_idx1",
+          "def": "CREATE INDEX a_idx1 ON \"a\" (`名前`)",
+          "table": "a",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "a_idx0",
+          "def": "CREATE INDEX \"a_idx0\" ON [a] (\"名前\" COLLATE NOCASE)",
+          "table": "a",
+          "columns": [
+            "名前"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_3",
+          "def": "PRIMARY KEY (Title, body)",
+          "table": "a",
+          "columns": [
+            "Title",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "def": "UNIQUE (body)",
+          "table": "a",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "def": "UNIQUE (Title)",
+          "table": "a",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES logs (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "a",
+          "referenced_table": "logs",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_3",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Title, body)",
+          "table": "a",
+          "columns": [
+            "Title",
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (body)",
+          "table": "a",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_a_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Title)",
+          "table": "a",
+          "columns": [
+            "Title"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [a] (\"Title\" DATETIME NOT NULL UNIQUE,\n\t\"名前\" INTEGER NOT NULL,\n\t\"id\" double precision DEFAULT -1 REFERENCES `logs`,\n\tstatus VARCHAR(10),\n\tbody TEXT NOT NULL UNIQUE,\n\tPRIMARY KEY ([Title], body)\n)"
+    },
+    {
+      "name": "テーブル",
+      "type": "table",
+      "columns": [
+        {
+          "name": "type",
+          "type": "",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "DECIMAL(10, 2)",
+          "nullable": true
+        },
+        {
+          "name": "length",
+          "type": "DECIMAL(10, 2)",
+          "nullable": false,
+          "default": "1"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_テーブル_3",
+          "def": "UNIQUE (type, id)",
+          "table": "テーブル",
+          "columns": [
+            "type",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_2",
+          "def": "UNIQUE (length)",
+          "table": "テーブル",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "def": "UNIQUE (id)",
+          "table": "テーブル",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length, id) REFERENCES logs (status, Order) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "logs",
+          "columns": [
+            "length",
+            "id"
+          ],
+          "referenced_columns": [
+            "status",
+            "Order"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (length) REFERENCES a (status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "a",
+          "columns": [
+            "length"
+          ],
+          "referenced_columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id) REFERENCES a (status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "テーブル",
+          "referenced_table": "a",
+          "columns": [
+            "id"
+          ],
+          "referenced_columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (type, id)",
+          "table": "テーブル",
+          "columns": [
+            "type",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (length)",
+          "table": "テーブル",
+          "columns": [
+            "length"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_テーブル_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id)",
+          "table": "テーブル",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check (((id + 1) * 2) \u003e 0)",
+          "table": "テーブル",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"テーブル\" (\n  \"type\", id DECIMAL(10, 2) UNIQUE REFERENCES \"a\" (status), length DECIMAL(10, 2) NOT NULL DEFAULT 1 UNIQUE REFERENCES a (status), UNIQUE (\"type\", [id]), check (((id + 1) * 2) \u003e 0), CONSTRAINT fk2 FOREIGN KEY (length, \"id\") REFERENCES \"logs\" (status, \"Order\"))"
+    },
+    {
+      "name": "v_a0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "DATETIME",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_a0\" AS /* c */ SELECT t.[Title] AS c0, u.[type] AS c1 FROM a AS t\tLEFT JOIN \"テーブル\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "a",
+        "\"テーブル\""
+      ]
+    },
+    {
+      "name": "v_logs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "c0",
+          "type": "NUMERIC",
+          "nullable": true
+        },
+        {
+          "name": "c1",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW v_logs1 AS SELECT t.x AS c0, u.`Title` AS c1 FROM logs AS t\n  LEFT JOIN \"a\" AS u ON 1 = 1",
+      "referenced_tables": [
+        "logs",
+        "\"a\""
+      ]
+    },
+    {
+      "name": "v_a2",
+      "type": "view",
+      "columns": [
+        {
+          "name": "status",
+          "type": "VARCHAR(10)",
+          "nullable": true
+        },
+        {
+          "name": "名前",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "Title",
+          "type": "DATETIME",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_a2] AS SELECT [status], \"名前\", \"Title\" FROM \"a\"",
+      "referenced_tables": [
+        "\"a\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "a",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "x"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES logs (x) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "length",
+        "id"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "status",
+        "Order"
+      ],
+      "def": "FOREIGN KEY (length, id) REFERENCES logs (status, Order) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "length"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "status"
+      ],
+      "def": "FOREIGN KEY (length) REFERENCES a (status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "a",
+      "parent_columns": [
+        "status"
+      ],
+      "def": "FOREIGN KEY (id) REFERENCES a (status) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

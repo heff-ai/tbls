@@ -1,0 +1,471 @@
+{
+  "name": "synth_132.db",
+  "tables": [
+    {
+      "name": "items",
+      "type": "table",
+      "columns": [
+        {
+          "name": "length",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "items_idx0",
+          "def": "CREATE INDEX \"items_idx0\" ON items (\"length\" COLLATE NOCASE)",
+          "table": "items",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (\"length\" \u003e 0)",
+          "table": "items",
+          "columns": [
+            "length"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"items\" (\"length\" TEXT,\n  CONSTRAINT tck CHECK (\"length\" \u003e 0))"
+    },
+    {
+      "name": "posts",
+      "type": "table",
+      "columns": [
+        {
+          "name": "body",
+          "type": "VARCHAR(10)",
+          "nullable": false
+        },
+        {
+          "name": "código",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "key",
+          "type": "CHARACTER(20)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_idx2",
+          "def": "CREATE UNIQUE INDEX posts_idx2 ON posts (\"body\")",
+          "table": "posts",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "posts_idx1",
+          "def": "CREATE INDEX posts_idx1 ON posts (\"key\" ASC)",
+          "table": "posts",
+          "columns": [
+            "key"
+          ]
+        },
+        {
+          "name": "posts_idx0",
+          "def": "CREATE INDEX posts_idx0 ON [posts] ([body])",
+          "table": "posts",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "def": "PRIMARY KEY (body)",
+          "table": "posts",
+          "columns": [
+            "body"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_posts_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (body)",
+          "table": "posts",
+          "columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check    (\"código\" != '')",
+          "table": "posts",
+          "columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (length(\"key\") \u003e 4)",
+          "table": "posts",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE [posts] (\n  \"body\" VARCHAR(10) PRIMARY KEY check /* c */ (\"código\" != ''),\n  \"código\" INTEGER GENERATED ALWAYS AS (\"body\" || '') STORED,\n  \"key\" CHARACTER(20) CONSTRAINT ck CHECK -- c\n  (length(\"key\") \u003e 4)\n) WITHOUT ROWID"
+    },
+    {
+      "name": "docs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "INT",
+          "nullable": false
+        },
+        {
+          "name": "é",
+          "type": "INTEGER",
+          "nullable": true,
+          "default": "TRUE"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (é) REFERENCES posts (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "docs",
+          "referenced_table": "posts",
+          "columns": [
+            "é"
+          ],
+          "referenced_columns": [
+            "body"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (name) REFERENCES posts (código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "docs",
+          "referenced_table": "posts",
+          "columns": [
+            "name"
+          ],
+          "referenced_columns": [
+            "código"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"docs\" (\n  Title INTEGER,\n\tname INT NOT NULL REFERENCES \"posts\" (\"código\"),\n\t[é] INTEGER DEFAULT TRUE REFERENCES posts\n) STRICT"
+    },
+    {
+      "name": "snake_case_t",
+      "type": "table",
+      "columns": [
+        {
+          "name": "col-1",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "ANY",
+          "nullable": true
+        },
+        {
+          "name": "Order",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "check_col",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "CHECK",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "snake_case_t_idx2",
+          "def": "CREATE INDEX snake_case_t_idx2 ON snake_case_t (`check_col` ASC) WHERE check_col IS NOT NULL",
+          "table": "snake_case_t",
+          "columns": [
+            "check_col"
+          ]
+        },
+        {
+          "name": "snake_case_t_idx1",
+          "def": "CREATE UNIQUE INDEX \"snake_case_t_idx1\" ON \"snake_case_t\" (\"type\")",
+          "table": "snake_case_t",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "snake_case_t_idx0",
+          "def": "CREATE UNIQUE INDEX snake_case_t_idx0 ON snake_case_t (lower(\"type\"), [type]) WHERE \"type\" IS NOT NULL",
+          "table": "snake_case_t",
+          "columns": [
+            "type"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "def": "UNIQUE (Order, col-1)",
+          "table": "snake_case_t",
+          "columns": [
+            "Order",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "snake_case_t",
+          "columns": [
+            "col-1"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (CHECK, col-1) REFERENCES docs (Title, é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "docs",
+          "columns": [
+            "CHECK",
+            "col-1"
+          ],
+          "referenced_columns": [
+            "Title",
+            "é"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (check_col) REFERENCES posts (código) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE",
+          "table": "snake_case_t",
+          "referenced_table": "posts",
+          "columns": [
+            "check_col"
+          ],
+          "referenced_columns": [
+            "código"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (Order, col-1)",
+          "table": "snake_case_t",
+          "columns": [
+            "Order",
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_snake_case_t_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (col-1)",
+          "table": "snake_case_t",
+          "columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK   (abs([type]) \u003c 5)",
+          "table": "snake_case_t",
+          "columns": [
+            "type",
+            "CHECK"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE snake_case_t (\"col-1\" REAL PRIMARY KEY NOT NULL,\n\t\"key\" REAL,\n\tbody ANY CHECK -- c\n  (abs([type]) \u003c 5),\n\t`Order` INT,\n\t\"type\" INT,\n\tcheck_col REAL REFERENCES \"posts\" (\"código\") ON DELETE RESTRICT,\n\t\"CHECK\" INT,\n\tUNIQUE (\"Order\", \"col-1\"),\n\tCONSTRAINT fk3 FOREIGN KEY (\"CHECK\", `col-1`) REFERENCES [docs] (\"Title\", \"é\")\n) STRICT"
+    },
+    {
+      "name": "logs",
+      "type": "table",
+      "columns": [
+        {
+          "name": "idx",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "a b",
+          "type": "BLOB",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "def": "PRIMARY KEY (idx)",
+          "table": "logs",
+          "columns": [
+            "idx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (a b) REFERENCES snake_case_t (col-1) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE",
+          "table": "logs",
+          "referenced_table": "snake_case_t",
+          "columns": [
+            "a b"
+          ],
+          "referenced_columns": [
+            "col-1"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_logs_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (idx)",
+          "table": "logs",
+          "columns": [
+            "idx"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "check    (\"a b\" LIKE '%(%') REFERENCES snake_case_t ON DELETE SET DEFAULT, CHECK (\"a b\" IS NOT NULL))",
+          "table": "logs",
+          "columns": [
+            "a b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE logs (`idx` TEXT PRIMARY KEY NOT NULL UNIQUE, \"a b\" BLOB check /* c */ (\"a b\" LIKE '%(%') REFERENCES snake_case_t ON DELETE SET DEFAULT, CHECK (\"a b\" IS NOT NULL))"
+    },
+    {
+      "name": "v_docs0",
+      "type": "view",
+      "columns": [
+        {
+          "name": "Title",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW \"v_docs0\" AS\tSELECT Title FROM `docs`",
+      "referenced_tables": [
+        "docs"
+      ]
+    },
+    {
+      "name": "v_docs1",
+      "type": "view",
+      "columns": [
+        {
+          "name": "name",
+          "type": "INT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW [v_docs1] AS SELECT name FROM \"docs\"",
+      "referenced_tables": [
+        "\"docs\""
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "docs",
+      "columns": [
+        "é"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "body"
+      ],
+      "def": "FOREIGN KEY (é) REFERENCES posts (body) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "docs",
+      "columns": [
+        "name"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "código"
+      ],
+      "def": "FOREIGN KEY (name) REFERENCES posts (código) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "CHECK",
+        "col-1"
+      ],
+      "parent_table": "docs",
+      "parent_columns": [
+        "Title",
+        "é"
+      ],
+      "def": "FOREIGN KEY (CHECK, col-1) REFERENCES docs (Title, é) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "snake_case_t",
+      "columns": [
+        "check_col"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "código"
+      ],
+      "def": "FOREIGN KEY (check_col) REFERENCES posts (código) ON UPDATE NO ACTION ON DELETE RESTRICT MATCH NONE"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "a b"
+      ],
+      "parent_table": "snake_case_t",
+      "parent_columns": [
+        "col-1"
+      ],
+      "def": "FOREIGN KEY (a b) REFERENCES snake_case_t (col-1) ON UPDATE NO ACTION ON DELETE SET DEFAULT MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

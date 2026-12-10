@@ -1,0 +1,14 @@
+CREATE TABLE tags (
+  "a b" BOOLEAN PRIMARY KEY CONSTRAINT ck CHECK (abs("a b") < 5), "from" BIGINT NOT NULL, "é" DATETIME NOT NULL DEFAULT 1.5, y DECIMAL(10, 2) NOT NULL DEFAULT NULL, "post_id" DATETIME DEFAULT '日本' UNIQUE);
+CREATE INDEX "tags_idx0" ON tags ("a b" COLLATE NOCASE);
+CREATE TABLE "t2" ([type] double precision PRIMARY KEY,
+	body VARCHAR(10) NOT NULL DEFAULT 1 check (("type" >= 0 AND "type" < 100)),
+	user_id DECIMAL(10, 2) NOT NULL COLLATE NOCASE,
+	"ü" NUMERIC NOT NULL CHECK	("type" != '')
+);
+CREATE TABLE `docs` (
+  "key" DATETIME PRIMARY KEY NOT NULL UNIQUE
+);
+CREATE VIEW v_tags0 AS SELECT "from", "é" FROM "tags";
+CREATE VIEW v_tags1 AS -- c
+  SELECT "a b" FROM "tags" UNION ALL SELECT "a b" FROM tags;
