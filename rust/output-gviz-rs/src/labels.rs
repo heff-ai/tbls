@@ -12,11 +12,16 @@
 //! first candidate, above-left of the port, which lies on the table's text. This is C
 //! Graphviz 16.1.0's own result (graphviz-pure is byte identical to it).
 //!
-//! After the layout, a label whose text overlaps a table (the HTML table, without the
-//! margin) is moved to the nearest free position around its port: not over any table or
-//! other label, inside the drawing, and if possible not crossed by an edge. Labels that do
-//! not touch a table's text are left where Graphviz put them, so the other diagrams stay
-//! byte identical to graphviz-pure's output.
+//! After the layout, a label whose text reaches a table's text area (the HTML table
+//! without the margin, inset by its cell padding) is moved to the first free position of
+//! Graphviz's own candidates (`xladjust`'s order: every position where the label touches
+//! its port). Free means: the label's text is not over any table or another label's text,
+//! and the label stays inside the drawing (the canvas does not change); a position no edge
+//! crosses is preferred. A label with no free candidate (long foreign key definitions
+//! between close tables, which Graphviz 12 overlapped too) stays where Graphviz put it, as
+//! does every label that is not over a table's text, so the other diagrams stay byte
+//! identical to graphviz-pure's output. Over the 306 recorded diagrams this moves 37
+//! labels in 35 images.
 
 use graphviz_pure_core::charset::Charset;
 use graphviz_pure_core::font::LabelSubstContext;

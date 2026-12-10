@@ -1,0 +1,117 @@
+# output-gviz-rs
+
+Rust port of tbls `output/gviz/gviz.go`: the ER diagram images `tbls doc` writes
+(`schema.<fmt>`, `<table>.<fmt>`, `viewpoint-<id>.<fmt>`) and `tbls out -t svg|png|jpg`
+prints, for `er.format` `svg`, `png` and `jpg`. Hand-written crate (ADR-008). The DOT is
+`output-rs`' port of `output/dot` (byte for byte Go's); it is rendered in pure Rust with
+graphviz-pure 1.2.0 (Graphviz 16.1.0) instead of go-graphviz (Graphviz 12.1.2 as WASM),
+as ADR-009 and ADR-012 decided. Review and evidence:
+[research/graphviz-pure-review.md](../research/graphviz-pure-review.md), section
+"Fixes in output-gviz-rs".
+
+## API (`output_gviz_rs`)
+
+```rust
+// tbls doc: after ModifySchema, when c.need_to_generate_er_images()
+pub fn output(s: &Schema, c: &Config, force: bool, stdout: &mut dyn Write) -> Result<()>;
+
+// tbls out -t svg|png|jpg (set c.er.format to the -t value first, as cmd/out.go does)
+pub struct Gviz<'a>;
+Gviz::new(&Config)
+impl output_rs::Output for Gviz      // output_schema(wr, s), output_table(wr, s, t)
+Gviz::output_viewpoint(wr, &Viewpoint)
+Gviz::{schema_image, table_image, viewpoint_image} -> Result<Vec<u8>>
+
+pub fn image_files(s: &Schema, er_format: &str) -> Vec<ImageFile>;  // names, Go order
+pub mod render;   // render(dot, ImageFormat, Option<&CustomFont>), render_svg, render_raster,
+                  // *_with(.., fix_labels), moved_labels, label_stats
+pub mod fonts;    // resolve_er_font(keyword) (Go getFaceFunc), database(..)
+pub mod labels;   // keep_labels_off_tables(&mut Graph), stats(&Graph)
+pub use schema_rs::{Error, Result};
+```
+
+`output` follows `gviz.Output`: `filepath.Abs(docPath)`, "output ER diagram files already
+exists" without `force`, `MkdirAll(0755)`, then for each image: print
+`filepath.Join(docPath, name)`, create the file (`0644`, truncate), write it. Every image is
+rendered before the first side effect, so `Error::Unsupported` leaves nothing behind (no
+line, no file); a Go error happens where Go reports it, after the lines and empty files Go
+printed and created before it (a template execution error, `er.font` not found or not
+parsable: Go resolves the font for every format, SVG included).
+
+`Gviz::output_*` write nothing on error (Go renders from a buffer).
+
+### What returns `Unsupported`
+
+- `er.format` other than `svg`, `png`, `jpg` (tbls validates it before).
+- Whatever `output-rs` returns `Unsupported` for (user `templates:` for dot, ...).
+- A graphviz-pure error (tbls' own DOT never makes Graphviz fail; go-graphviz's messages
+  are not reproduced), DOT that is not UTF-8, a stdout or file write error, an errno whose
+  Go text is not in the table (`gostd.rs`).
+- `er.font`: an `.otf` that does not load (x/image/font/sfnt's messages are not
+  reproduced), a `.ttf` freetype accepts but fontdb does not, a font on which Go's
+  freetype parser would index out of range (Go panics).
+
+## The image path (differences from go-graphviz, all reviewed in ADR-012)
+
+- SVG: graphviz-pure's SVG of the DOT, byte identical to C Graphviz 16.1.0 (checked on all
+  306 recorded diagrams with C 16.1.0 built from source as an oracle).
+- Label fix (`labels.rs`, render time only, the DOT is not changed): a tail/head label that
+  Graphviz placed over a table's text is moved to the first free position among Graphviz's
+  own candidates around its port. 37 labels in 35 of the 306 recorded diagrams; every
+  other diagram is byte identical to graphviz-pure's output.
+- PNG/JPG: Graphviz's cairo SVG (`GraphJobs::render_raster_svg_as`) drawn with resvg 0.48
+  and this crate's fonts. Size: the page (drawing + `pad`) at 96 dpi, rounded from the
+  unrounded page as Graphviz does (equal to go-graphviz's PNG on all 22 recorded PNGs;
+  graphviz-pure-raster is off by one pixel on 14 of them). PNG over 32767 px is scaled
+  down like cairo; JPG is quality 90 on white.
+- Fonts (`fonts.rs`, `fonts/`): `Arial` with Arimo Regular, table names (`Arial Bold`) with
+  Arimo Bold (Pango's reading of that name), condensed (`textLength`) when a long name
+  would run into the `[TYPE]` after it, because Graphviz measures `Arial Bold` with Times'
+  metrics (`fit.rs`). `er.font` (path, or a system font keyword matched as
+  `k1LoW/ffff` does: `fontdir` directories, `sahilm/fuzzy` with Go's `sort.Stable`) draws
+  every character the bundled faces lack (CJK, ...), table names included; Latin, Greek
+  and Cyrillic keep the Arial-metric faces, which is what the layout measured.
+
+Bundled fonts: Arimo 1.341 Regular and Bold (static instances of Arimo[wght], subset,
+2 x 146 KB), SIL OFL 1.1: [fonts/OFL.txt](fonts/OFL.txt), provenance and commands in
+[fonts/SOURCES.txt](fonts/SOURCES.txt). The crate's license expression is `MIT AND
+OFL-1.1` for that reason.
+
+Pure Rust: the dependency tree (68 crates) has no `*-sys`, `cc`, `bindgen`, `links =`,
+C/C++/assembly or WASM; the 5 build scripts (crc32fast, libm, slotmap, proc-macro2,
+quote) only ask `rustc` for its version. fontdb is built without fontconfig or memmap.
+
+## Proof (`cargo test`, no Go or database needed)
+
+Fixtures (`tests/fixtures/`) come from the Go probe (`tests/fixtures/generator/*.txt`, run
+outside the repository from a copy of `rust/app-cases/files` against the compose
+databases):
+
+| file | what |
+|------|------|
+| `cases.json` | the 28 recorded `tbls doc` cases with ER images: args, env, config, and for each of the 306 images the path Go wrote, its DOT, the recorded fixture's sha256 (the probe checked go-graphviz's render of the DOT equals it, 306/306), PNG width/height |
+| `schemas/<case>.json` | `datasource.Analyze`'s schema before `ModifySchema` |
+| `dots/<case>/<image>.dot` | the DOT Go fed go-graphviz |
+| `testdata/*.yml` | the configs the cases load |
+| `errors.jsonl` | Go's real `gviz.Output` in 12 scenarios (success svg/png+font/jpg, existing files, doc path or parent is a file, image path is a directory, `er.font` not found / not TrueType / OpenType magic in a `.ttf`, `er.font` with svg): stdout, error, files left |
+
+- `tests/dot.rs`: config-rs `Load` (with `loadDocArgs`) + schema-rs `load_json` +
+  `ModifySchema` + output-rs dot give Go's DOT byte for byte for all 306 images, and the
+  image names joined to the doc path are the paths Go wrote. The MySQL foreign key to a
+  table of another database (`doc-detect-relations`), which Go's JSON cannot carry, is
+  rebuilt as the driver builds it.
+- `tests/svg.rs`: without the label fix the SVG equals `graphviz_pure::render_dot` for all
+  306; with it, only the moved edge-label `<text>` lines differ (35 images, 37 labels,
+  including the two regressions of ADR-012); no image gets more labels over a table, over
+  another label or crossed by an edge (totals 193 -> 156 over table text, 254 -> 239
+  crossed, 0 -> 0 over labels, of 620 labels with text); the 22 PNG have go-graphviz's
+  sizes; JPG has the PNG's size.
+- `tests/output.rs`: `output` in the 12 Go scenarios: same stdout, same error text, same
+  files (and the same empty files where Go failed after creating one).
+- Unit tests: fuzzy matcher and Go's `sort.Stable` with a `>=` Less, freetype's parse
+  errors, bundled faces resolve (`Arial` 400, `Arial Bold` 700), `MkdirAll` errors, label
+  geometry, entity decoding.
+
+Development tool: `cargo run --release --example render -- <svg|png|jpg> <font-or-"">
+<in.dot> <out>...` (`NO_LABEL_FIX=1` switches the label fix off, `LABEL_STATS=1` prints
+label statistics).

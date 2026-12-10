@@ -1,5 +1,5 @@
 //! Shared helpers: the recorded cases (`tests/fixtures/cases.json`, made by the Go probe,
-//! see `tests/fixtures/README.md`) and the Go `cmd/doc.go` pipeline up to the ER images:
+//! see the crate README) and the Go `cmd/doc.go` pipeline up to the ER images:
 //! `config.New` + `Load(configPath, loadDocArgs(args)...)`, the analyzed schema (as JSON)
 //! and `ModifySchema`.
 

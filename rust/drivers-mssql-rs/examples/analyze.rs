@@ -32,8 +32,9 @@ fn main() {
     let inline = args.iter().any(|a| a == "--inline");
     match run(url) {
         Ok(s) => print!("{}", String::from_utf8_lossy(&s.to_json_output(inline))),
+        Err(Error::Go(m)) => print!("ERR:{m}"),
         Err(e) => {
-            eprintln!("{e:?}");
+            print!("{e}");
             std::process::exit(1);
         }
     }
