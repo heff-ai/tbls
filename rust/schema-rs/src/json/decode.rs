@@ -77,6 +77,9 @@ const RELATION_ANON: &str = r#"struct { Table string "json:\"table\""; Columns [
 struct Slice<T> {
     back: Vec<T>,
     len: Option<usize>,
+    /// The slice belongs to a value decoded earlier (a key given twice): Go's backing array
+    /// may hold elements beyond `back` that this port no longer has.
+    untracked_tail: bool,
 }
 
 impl<T> Default for Slice<T> {
@@ -84,14 +87,21 @@ impl<T> Default for Slice<T> {
         Slice {
             back: Vec::new(),
             len: None,
+            untracked_tail: false,
         }
     }
 }
 
 impl<T> Slice<T> {
-    fn from_vec(v: Vec<T>) -> Self {
+    /// The slice of a struct being decoded; `reused` when Go decodes into a value it decoded
+    /// before (see [`Decoder::reused`]).
+    fn from_vec(v: Vec<T>, reused: bool) -> Self {
         let len = Some(v.len());
-        Slice { back: v, len }
+        Slice {
+            back: v,
+            len,
+            untracked_tail: reused,
+        }
     }
 
     /// The Go slice value.
@@ -114,6 +124,9 @@ pub(crate) struct Decoder<'s> {
     root: &'static str,
     /// JSON pointer tokens (escaped) from that root to the value being decoded.
     path: Vec<String>,
+    /// Depth of values being decoded into values Go decoded before (a key given twice, or a
+    /// slice element reused from the backing array).
+    reused: usize,
 }
 
 /// Iterate over an object's members matched to `fields`: calls `f(field_index, value)` with
@@ -160,6 +173,7 @@ impl<'s> Decoder<'s> {
             first_err: None,
             root: "Schema",
             path: Vec::new(),
+            reused: 0,
         }
     }
 
@@ -255,6 +269,11 @@ impl<'s> Decoder<'s> {
     ) {
         match v {
             Value::Array(items) => {
+                if st.untracked_tail && items.len() > st.back.len() {
+                    self.fail(Error::unsupported(
+                        "a key given twice merges into a slice whose earlier elements are not kept",
+                    ));
+                }
                 if items.is_empty() {
                     st.back.clear();
                     st.len = Some(0);
@@ -264,7 +283,9 @@ impl<'s> Decoder<'s> {
                     self.path.push(i.to_string());
                     if i < st.back.len() {
                         let old = st.back.remove(i);
+                        self.reused += 1;
                         let new = elem(self, it, Some(old));
+                        self.reused -= 1;
                         st.back.insert(i, new);
                     } else {
                         let new = elem(self, it, None);
@@ -634,7 +655,7 @@ impl<'s> Decoder<'s> {
     }
 
     fn index(&mut self, v: &Value, x: &mut Index) {
-        let mut columns = x.columns.take().map_or_else(Slice::default, Slice::from_vec);
+        let mut columns = x.columns.take().map_or_else(Slice::default, |c| Slice::from_vec(c, self.reused > 0));
         fields!(
             self,
             v,
@@ -654,8 +675,8 @@ impl<'s> Decoder<'s> {
     }
 
     fn constraint(&mut self, v: &Value, x: &mut Constraint) {
-        let mut columns = Slice::from_vec(std::mem::take(&mut x.columns));
-        let mut referenced_columns = Slice::from_vec(std::mem::take(&mut x.referenced_columns));
+        let mut columns = Slice::from_vec(std::mem::take(&mut x.columns), self.reused > 0);
+        let mut referenced_columns = Slice::from_vec(std::mem::take(&mut x.referenced_columns), self.reused > 0);
         fields!(
             self,
             v,
@@ -721,7 +742,7 @@ impl<'s> Decoder<'s> {
     }
 
     fn enum_(&mut self, v: &Value, x: &mut Enum) {
-        let mut values = x.values.take().map_or_else(Slice::default, Slice::from_vec);
+        let mut values = x.values.take().map_or_else(Slice::default, |c| Slice::from_vec(c, self.reused > 0));
         fields!(self, v, "schema.Enum", ["name", "values"], |i, val| {
             match i {
                 0 => self.string(val, &mut x.name),
@@ -736,7 +757,9 @@ impl<'s> Decoder<'s> {
         match v {
             Value::Null => *dst = None,
             Value::Object(_) => {
+                let reused = dst.is_some();
                 let mut x = dst.take().unwrap_or_default();
+                self.reused += usize::from(reused);
                 fields!(
                     self,
                     v,
@@ -750,6 +773,7 @@ impl<'s> Decoder<'s> {
                         }
                     }
                 );
+                self.reused -= usize::from(reused);
                 *dst = Some(x);
             }
             other => self.type_error(other, "schema.Driver"),
@@ -761,8 +785,9 @@ impl<'s> Decoder<'s> {
         match v {
             Value::Null => *dst = None,
             Value::Object(_) => {
+                let reused = dst.is_some() || self.reused > 0;
                 let mut x = dst.take().unwrap_or_default();
-                let mut search_paths = Slice::from_vec(std::mem::take(&mut x.search_paths));
+                let mut search_paths = Slice::from_vec(std::mem::take(&mut x.search_paths), reused);
                 fields!(
                     self,
                     v,
@@ -784,7 +809,8 @@ impl<'s> Decoder<'s> {
     }
 
     /// `*dict.Dict`: `Dict.UnmarshalJSON` (`json.Unmarshal` into a `map[string]string`, then
-    /// stored into the existing dict only when that succeeds).
+    /// stored into the existing dict; on an error nothing is stored, but then the whole decode
+    /// fails anyway).
     fn dict(&mut self, v: &Value, dst: &mut Option<Dict>) {
         if let Value::Null = v {
             *dst = None;
@@ -793,7 +819,6 @@ impl<'s> Decoder<'s> {
         let mut d = dst.take().unwrap_or_default();
         let entries = self.method(|dec| match v {
             Value::Object(members) => {
-                let before = dec.first_err.is_some();
                 let mut out = Vec::with_capacity(members.len());
                 for (k, val) in members {
                     dec.path.push(pointer_token(k));
@@ -802,7 +827,7 @@ impl<'s> Decoder<'s> {
                     dec.path.pop();
                     out.push((k.clone(), s));
                 }
-                (before || dec.first_err.is_none()).then_some(out)
+                Some(out)
             }
             other => {
                 dec.type_error(other, "map[string]string");
@@ -828,9 +853,9 @@ impl<'s> Decoder<'s> {
     }
 
     fn viewpoint(&mut self, v: &Value, x: &mut Viewpoint) {
-        let mut labels = Slice::from_vec(std::mem::take(&mut x.labels));
-        let mut tables = Slice::from_vec(std::mem::take(&mut x.tables));
-        let mut groups = Slice::from_vec(std::mem::take(&mut x.groups));
+        let mut labels = Slice::from_vec(std::mem::take(&mut x.labels), self.reused > 0);
+        let mut tables = Slice::from_vec(std::mem::take(&mut x.tables), self.reused > 0);
+        let mut groups = Slice::from_vec(std::mem::take(&mut x.groups), self.reused > 0);
         fields!(
             self,
             v,
@@ -862,8 +887,8 @@ impl<'s> Decoder<'s> {
     }
 
     fn viewpoint_group(&mut self, v: &Value, x: &mut ViewpointGroup) {
-        let mut labels = Slice::from_vec(std::mem::take(&mut x.labels));
-        let mut tables = Slice::from_vec(std::mem::take(&mut x.tables));
+        let mut labels = Slice::from_vec(std::mem::take(&mut x.labels), self.reused > 0);
+        let mut tables = Slice::from_vec(std::mem::take(&mut x.tables), self.reused > 0);
         fields!(
             self,
             v,
