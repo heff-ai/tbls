@@ -1,3 +1,3 @@
 credential_process_unsupported  # credential_process runs an external program (ADR-011: needs the user's approval)
 endpoint_discovery_enabled  # Go's DescribeEndpoints runs in a goroutine; which later request uses its result is timing-dependent
-login_session_profile  # AWS sign-in (login_session, DPoP-bound tokens) is not ported
+login_session_expired  # refreshing an AWS sign-in session (signin CreateOAuth2Token with a DPoP proof) is not ported

@@ -216,7 +216,10 @@ mod tests {
                     "Content-Type".to_string(),
                     vec!["application/x-amz-json-1.0".to_string()],
                 ),
-                ("X-Amz-Date".to_string(), vec!["20150830T123600Z".to_string()]),
+                (
+                    "X-Amz-Date".to_string(),
+                    vec!["20150830T123600Z".to_string()],
+                ),
                 (
                     "X-Amz-Target".to_string(),
                     vec!["DynamoDB_20120810.DescribeTable".to_string()],
@@ -253,7 +256,10 @@ mod tests {
         assert_eq!(strip_excess_spaces("  a  b   c "), "a b c");
         assert_eq!(escape_path("/a b/é"), "/a%20b/%C3%A9");
         assert_eq!(
-            encode_query(&[("role_name".into(), "a b+c".into()), ("account_id".into(), "1".into())]),
+            encode_query(&[
+                ("role_name".into(), "a b+c".into()),
+                ("account_id".into(), "1".into())
+            ]),
             "account_id=1&role_name=a%20b%2Bc"
         );
     }

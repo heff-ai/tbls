@@ -1,0 +1,7 @@
+{
+ "note": "Declined (unsupported.txt). The Go probe panics while signing the DPoP proof with this fixture's placeholder key; a real refresh calls signin CreateOAuth2Token, which is not ported.",
+ "error": null,
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

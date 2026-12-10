@@ -93,9 +93,9 @@ impl Provider {
                 sources: sources.clone(),
             },
             CredSpec::Sso { .. } => Kind::Sso(Box::new(crate::sso::SsoProvider::new(spec, now)?)),
-            CredSpec::Http { .. } => Kind::Http(Box::new(
-                crate::endpointcreds::HttpProvider::new(spec)?,
-            )),
+            CredSpec::Http { .. } => {
+                Kind::Http(Box::new(crate::endpointcreds::HttpProvider::new(spec)?))
+            }
             CredSpec::Imds { .. } => Kind::Imds(Box::new(crate::imds::ImdsProvider::new(spec)?)),
             CredSpec::Login { path, sources } => Kind::Login {
                 path: path.clone(),
@@ -126,8 +126,9 @@ impl Provider {
     /// `Retrieve(ctx)`.
     pub fn retrieve(&self, rt: &Runtime) -> OpResult<Credentials> {
         match &self.kind {
-            Kind::Static { creds, .. } => crate::credchain::static_retrieve(creds)
-                .map_err(|t| OpError::Go(GoError::text(t))),
+            Kind::Static { creds, .. } => {
+                crate::credchain::static_retrieve(creds).map_err(|t| OpError::Go(GoError::text(t)))
+            }
             Kind::Cached {
                 inner,
                 window_secs,
@@ -259,12 +260,16 @@ fn login_retrieve(rt: &Runtime, path: &str) -> OpResult<Credentials> {
     };
     if let Err(t) = gojson::check_valid(&b) {
         if t == gojson::UNSUPPORTED_SYNTAX {
-            return Err(OpError::Unsupported("a JSON syntax error text that is not reproduced".into()));
+            return Err(OpError::Unsupported(
+                "a JSON syntax error text that is not reproduced".into(),
+            ));
         }
         return fail(format!("load login token: {t}"));
     }
     if matches!(gojson::parse_valid(&b).kind, JKind::Null) {
-        return Err(OpError::Unsupported("a null login token (Go dereferences nil)".into()));
+        return Err(OpError::Unsupported(
+            "a null login token (Go dereferences nil)".into(),
+        ));
     }
     let rec = match gojson::unmarshal_struct_ptr(&b, &TOKEN) {
         Ok(r) => r,

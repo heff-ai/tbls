@@ -1,0 +1,11 @@
+import json, re, subprocess, sys
+crate, probe = sys.argv[1], sys.argv[2]
+dsns = [l.strip() for l in open(f"{crate}/tests/fixtures/live/dsns.txt") if l.strip()]
+out = json.loads(subprocess.run([probe, "analyze"] + dsns, capture_output=True, text=True, cwd=crate).stdout)
+recs = []
+for o in out:
+    e = o.get("error")
+    e = None if e is None else re.sub(r"Average RTT: \d+", "Average RTT: <rtt>", e)
+    recs.append({"dsn": o["dsn"], "error": e, "json": o.get("json"), "extra": o.get("extra")})
+    print((e or "ok")[:150])
+json.dump(recs, open(f"{crate}/tests/fixtures/live/expected.json", "w"), indent=1); open(f"{crate}/tests/fixtures/live/expected.json", "a").write("\n")

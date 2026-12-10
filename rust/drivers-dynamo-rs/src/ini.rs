@@ -101,7 +101,10 @@ impl Section {
 
     /// `String(k)`: "" when absent.
     pub fn string(&self, k: &str) -> String {
-        self.values.get(k).map(|v| v.str.clone()).unwrap_or_default()
+        self.values
+            .get(k)
+            .map(|v| v.str.clone())
+            .unwrap_or_default()
     }
 
     pub fn bool(&self, k: &str) -> Option<bool> {
@@ -269,16 +272,17 @@ pub fn parse(text: &str, path: &str) -> Option<Sections> {
     let mut sections = Sections::default();
     let mut csection = String::new();
     let mut ckey = String::new();
-    let handle_property = |sections: &mut Sections, csection: &str, ckey: &mut String, k: String, v: String| {
-        if csection.is_empty() {
-            return;
-        }
-        *ckey = k.clone();
-        if let Some(s) = sections.container.get_mut(csection) {
-            s.values.insert(k.clone(), Value { str: v, map: None });
-            s.source_file.insert(k, path.to_string());
-        }
-    };
+    let handle_property =
+        |sections: &mut Sections, csection: &str, ckey: &mut String, k: String, v: String| {
+            if csection.is_empty() {
+                return;
+            }
+            *ckey = k.clone();
+            if let Some(s) = sections.container.get_mut(csection) {
+                s.values.insert(k.clone(), Value { str: v, map: None });
+                s.source_file.insert(k, path.to_string());
+            }
+        };
     for tok in tokenize(text)? {
         match tok {
             Tok::Profile(typ, name) => {
@@ -353,11 +357,20 @@ mod tests {
         assert_eq!(d.string("output"), "json");
         assert_eq!(d.string("role_arn"), "arn:x");
         assert_eq!(
-            d.map("s3").expect("map").get("payload_signing_enabled").map(String::as_str),
+            d.map("s3")
+                .expect("map")
+                .get("payload_signing_enabled")
+                .map(String::as_str),
             Some("false")
         );
-        assert_eq!(s.get("profile dev").expect("dev").string("endpoint_url"), "http://x");
-        assert_eq!(s.list(), vec!["default".to_string(), "profile dev".to_string()]);
+        assert_eq!(
+            s.get("profile dev").expect("dev").string("endpoint_url"),
+            "http://x"
+        );
+        assert_eq!(
+            s.list(),
+            vec!["default".to_string(), "profile dev".to_string()]
+        );
     }
 
     #[test]

@@ -24,11 +24,7 @@ struct PartitionDef {
     config: Partition,
 }
 
-const fn p(
-    name: &'static str,
-    dns: &'static str,
-    dual: &'static str,
-) -> Partition {
+const fn p(name: &'static str, dns: &'static str, dual: &'static str) -> Partition {
     Partition {
         name,
         dns_suffix: dns,
@@ -122,16 +118,17 @@ static PARTITIONS: &[PartitionDef] = &[
 
 /// `^<prefix>\-\w+\-\d+$` (Go regexp: `\w` is `[0-9A-Za-z_]`, `\d` is `[0-9]`).
 fn matches_region_regex(prefix: &str, region: &str) -> bool {
-    let Some(rest) = region.strip_prefix(prefix).and_then(|r| r.strip_prefix('-')) else {
+    let Some(rest) = region
+        .strip_prefix(prefix)
+        .and_then(|r| r.strip_prefix('-'))
+    else {
         return false;
     };
     let Some((word, digits)) = rest.split_once('-') else {
         return false;
     };
     !word.is_empty()
-        && word
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'_')
+        && word.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
         && !digits.is_empty()
         && digits.bytes().all(|c| c.is_ascii_digit())
 }
@@ -157,7 +154,11 @@ pub fn get_partition(region: &str) -> Partition {
 /// `smithyhttp.ValidHostLabel`.
 pub fn valid_host_label(label: &str) -> bool {
     let l = label.len();
-    l != 0 && l <= 63 && label.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+    l != 0
+        && l <= 63
+        && label
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-')
 }
 
 /// `rulesfn.IsValidHostLabel`.
@@ -273,22 +274,21 @@ pub struct DdbParams {
 }
 
 static DDB_NODES: [i32; 270] = [
-    -1, 1, -1, 0, 6, 3, 1, 4, 100000035, 2, 100000001, 5, 3, 100000002, 100000004, 1, 85, 7, 2,
-    69, 8, 3, 38, 9, 4, 10, 100000035, 5, 100000007, 11, 11, 12, 77, 12, 18, 13, 13, 18, 14, 14,
-    18, 15, 15, 18, 16, 16, 18, 17, 32, 100000017, 77, 17, 37, 19, 18, 20, 25, 19, 21, 25, 20, 22,
-    25, 21, 23, 25, 22, 24, 25, 23, 36, 25, 24, 26, 32, 25, 27, 32, 26, 28, 32, 27, 29, 32, 28, 30,
-    32, 29, 31, 32, 30, 35, 32, 31, 33, 37, 33, 34, 100000026, 35, 100000033, 100000034, 35,
-    100000031, 100000032, 35, 100000029, 100000030, 32, 100000027, 77, 4, 39, 100000035, 5,
-    100000006, 40, 9, 41, 100000028, 11, 42, 68, 12, 48, 43, 13, 48, 44, 14, 48, 45, 15, 48, 46,
-    16, 48, 47, 32, 100000017, 68, 17, 67, 49, 18, 50, 55, 19, 51, 55, 20, 52, 55, 21, 53, 55, 22,
-    54, 55, 23, 66, 55, 24, 56, 62, 25, 57, 62, 26, 58, 62, 27, 59, 62, 28, 60, 62, 29, 61, 62, 30,
-    65, 62, 31, 63, 67, 33, 64, 100000026, 35, 100000024, 100000025, 35, 100000022, 100000023, 35,
-    100000020, 100000021, 32, 100000027, 68, 35, 100000018, 100000019, 3, 78, 70, 4, 71,
-    100000035, 5, 100000005, 72, 6, 73, 100000016, 11, 74, 75, 32, 100000008, 75, 34, 77, 76, 35,
-    100000014, 100000015, 35, 100000012, 100000013, 4, 79, 100000035, 5, 100000005, 80, 6, 81,
-    100000011, 9, 82, 100000011, 11, 83, 84, 32, 100000008, 84, 35, 100000009, 100000010, 2,
-    100000001, 86, 3, 100000002, 87, 4, 88, 100000004, 7, 89, 100000004, 8, 100000003, 90, 10,
-    100000003, 100000004,
+    -1, 1, -1, 0, 6, 3, 1, 4, 100000035, 2, 100000001, 5, 3, 100000002, 100000004, 1, 85, 7, 2, 69,
+    8, 3, 38, 9, 4, 10, 100000035, 5, 100000007, 11, 11, 12, 77, 12, 18, 13, 13, 18, 14, 14, 18,
+    15, 15, 18, 16, 16, 18, 17, 32, 100000017, 77, 17, 37, 19, 18, 20, 25, 19, 21, 25, 20, 22, 25,
+    21, 23, 25, 22, 24, 25, 23, 36, 25, 24, 26, 32, 25, 27, 32, 26, 28, 32, 27, 29, 32, 28, 30, 32,
+    29, 31, 32, 30, 35, 32, 31, 33, 37, 33, 34, 100000026, 35, 100000033, 100000034, 35, 100000031,
+    100000032, 35, 100000029, 100000030, 32, 100000027, 77, 4, 39, 100000035, 5, 100000006, 40, 9,
+    41, 100000028, 11, 42, 68, 12, 48, 43, 13, 48, 44, 14, 48, 45, 15, 48, 46, 16, 48, 47, 32,
+    100000017, 68, 17, 67, 49, 18, 50, 55, 19, 51, 55, 20, 52, 55, 21, 53, 55, 22, 54, 55, 23, 66,
+    55, 24, 56, 62, 25, 57, 62, 26, 58, 62, 27, 59, 62, 28, 60, 62, 29, 61, 62, 30, 65, 62, 31, 63,
+    67, 33, 64, 100000026, 35, 100000024, 100000025, 35, 100000022, 100000023, 35, 100000020,
+    100000021, 32, 100000027, 68, 35, 100000018, 100000019, 3, 78, 70, 4, 71, 100000035, 5,
+    100000005, 72, 6, 73, 100000016, 11, 74, 75, 32, 100000008, 75, 34, 77, 76, 35, 100000014,
+    100000015, 35, 100000012, 100000013, 4, 79, 100000035, 5, 100000005, 80, 6, 81, 100000011, 9,
+    82, 100000011, 11, 83, 84, 32, 100000008, 84, 35, 100000009, 100000010, 2, 100000001, 86, 3,
+    100000002, 87, 4, 88, 100000004, 7, 89, 100000004, 8, 100000003, 90, 10, 100000003, 100000004,
 ];
 
 /// DynamoDB's `resolver.ResolveEndpoint`.
@@ -325,7 +325,10 @@ pub fn resolve_dynamodb(p: &DdbParams) -> EpResult {
         },
         8 => {
             c.authority.as_deref()
-                == Some(&format!("dynamodb.{region}.{}", part(&c).dual_stack_dns_suffix))
+                == Some(&format!(
+                    "dynamodb.{region}.{}",
+                    part(&c).dual_stack_dns_suffix
+                ))
         }
         9 => part(&c).supports_dual_stack,
         10 => {
@@ -352,8 +355,14 @@ pub fn resolve_dynamodb(p: &DdbParams) -> EpResult {
         },
         20 => c.arn2.as_ref().is_some_and(|a| a.0 == "dynamodb"),
         21 => c.arn2.as_ref().is_some_and(|a| a.1 == region),
-        22 => c.arn2.as_ref().is_some_and(|a| is_valid_host_label(&a.2, false)),
-        23 => c.arn2.as_ref().is_some_and(|a| is_valid_host_label(&a.1, false)),
+        22 => c
+            .arn2
+            .as_ref()
+            .is_some_and(|a| is_valid_host_label(&a.2, false)),
+        23 => c
+            .arn2
+            .as_ref()
+            .is_some_and(|a| is_valid_host_label(&a.1, false)),
         // ResourceArnList is never bound by the operations this crate calls.
         24 | 25 => false,
         26 => match c.first_arn.as_deref().and_then(parse_arn) {
@@ -365,8 +374,14 @@ pub fn resolve_dynamodb(p: &DdbParams) -> EpResult {
         },
         27 => c.arn1.as_ref().is_some_and(|a| a.1 == region),
         28 => c.arn1.as_ref().is_some_and(|a| a.0 == "dynamodb"),
-        29 => c.arn1.as_ref().is_some_and(|a| is_valid_host_label(&a.2, false)),
-        30 => c.arn1.as_ref().is_some_and(|a| is_valid_host_label(&a.1, false)),
+        29 => c
+            .arn1
+            .as_ref()
+            .is_some_and(|a| is_valid_host_label(&a.2, false)),
+        30 => c
+            .arn1
+            .as_ref()
+            .is_some_and(|a| is_valid_host_label(&a.1, false)),
         31 => p.account_id.is_some(),
         32 => mode == "required",
         33 => is_valid_host_label(p.account_id.as_deref().unwrap_or_default(), false),
@@ -399,7 +414,9 @@ pub fn resolve_dynamodb(p: &DdbParams) -> EpResult {
         ),
         9 => ep(format!("https://search-dynamodb-fips.{region}.{ds}")),
         10 => ep(format!("https://dynamodb-fips.{region}.{ds}")),
-        11 => rule_err("FIPS and DualStack are enabled, but this partition does not support one or both"),
+        11 => rule_err(
+            "FIPS and DualStack are enabled, but this partition does not support one or both",
+        ),
         12 => ep(format!("https://search-dynamodb.{region}.{dns}")),
         13 => ep(format!("https://dynamodb.{region}.{dns}")),
         14 => ep(format!("https://search-dynamodb-fips.{region}.{dns}")),
@@ -417,7 +434,9 @@ pub fn resolve_dynamodb(p: &DdbParams) -> EpResult {
         24 => ep(format!("https://{acct}.search-ddb.{region}.{ds}")),
         25 => ep(format!("https://{acct}.ddb.{region}.{ds}")),
         26 => rule_err("Credentials-sourced account ID parameter is invalid"),
-        27 => rule_err("AccountIdEndpointMode is required but no AccountID was provided or able to be loaded"),
+        27 => rule_err(
+            "AccountIdEndpointMode is required but no AccountID was provided or able to be loaded",
+        ),
         28 => rule_err("DualStack is enabled but this partition does not support DualStack"),
         29 => ep(format!("https://{acct2}.search-ddb.{region}.{dns}")),
         30 => ep(format!("https://{acct2}.ddb.{region}.{dns}")),
@@ -501,8 +520,13 @@ pub fn resolve_sts(p: &Params) -> EpResult {
         3 => rule_err("Invalid Configuration: FIPS and custom endpoint are not supported"),
         4 => rule_err("Invalid Configuration: Dualstack and custom endpoint are not supported"),
         5 => ep(p.endpoint.clone().unwrap_or_default()),
-        6 => ep(format!("https://sts-fips.{region}.{}", pt.dual_stack_dns_suffix)),
-        7 => rule_err("FIPS and DualStack are enabled, but this partition does not support one or both"),
+        6 => ep(format!(
+            "https://sts-fips.{region}.{}",
+            pt.dual_stack_dns_suffix
+        )),
+        7 => rule_err(
+            "FIPS and DualStack are enabled, but this partition does not support one or both",
+        ),
         8 => ep(format!("https://sts.{region}.amazonaws.com")),
         9 => ep(format!("https://sts-fips.{region}.{}", pt.dns_suffix)),
         10 => rule_err("FIPS is enabled but this partition does not support FIPS"),
@@ -516,8 +540,8 @@ pub fn resolve_sts(p: &Params) -> EpResult {
 
 static SSO_NODES: [i32; 42] = [
     -1, 1, -1, 0, 13, 3, 1, 4, 100000012, 2, 5, 100000012, 3, 8, 6, 4, 7, 100000011, 5, 100000009,
-    100000010, 4, 11, 9, 6, 10, 100000008, 7, 100000006, 100000007, 5, 12, 100000005, 6,
-    100000004, 100000005, 3, 100000001, 14, 4, 100000002, 100000003,
+    100000010, 4, 11, 9, 6, 10, 100000008, 7, 100000006, 100000007, 5, 12, 100000005, 6, 100000004,
+    100000005, 3, 100000001, 14, 4, 100000002, 100000003,
 ];
 
 /// SSO (`portal.sso`) and SSO OIDC (`oidc`) share one rule shape (same node table).
@@ -551,12 +575,20 @@ pub fn resolve_sso_like(host: &str, p: &Params) -> EpResult {
         1 => rule_err("Invalid Configuration: FIPS and custom endpoint are not supported"),
         2 => rule_err("Invalid Configuration: Dualstack and custom endpoint are not supported"),
         3 => ep(p.endpoint.clone().unwrap_or_default()),
-        4 => ep(format!("https://{fips}.{region}.{}", pt.dual_stack_dns_suffix)),
-        5 => rule_err("FIPS and DualStack are enabled, but this partition does not support one or both"),
+        4 => ep(format!(
+            "https://{fips}.{region}.{}",
+            pt.dual_stack_dns_suffix
+        )),
+        5 => rule_err(
+            "FIPS and DualStack are enabled, but this partition does not support one or both",
+        ),
         6 => ep(format!("https://{plain}.{region}.amazonaws.com")),
         7 => ep(format!("https://{fips}.{region}.{}", pt.dns_suffix)),
         8 => rule_err("FIPS is enabled but this partition does not support FIPS"),
-        9 => ep(format!("https://{plain}.{region}.{}", pt.dual_stack_dns_suffix)),
+        9 => ep(format!(
+            "https://{plain}.{region}.{}",
+            pt.dual_stack_dns_suffix
+        )),
         10 => rule_err("DualStack is enabled but this partition does not support DualStack"),
         11 => ep(format!("https://{plain}.{region}.{}", pt.dns_suffix)),
         12 => rule_err("Invalid Configuration: Missing Region"),
@@ -595,10 +627,7 @@ pub fn validate_endpoint_host(host: &str) -> Result<(), String> {
         (host.to_string(), String::new())
     };
     if host.contains(':') {
-        let ok = port
-            .parse::<i64>()
-            .is_ok_and(|p| (0..=65535).contains(&p))
-            && go_atoi_ok(&port);
+        let ok = port.parse::<i64>().is_ok_and(|p| (0..=65535).contains(&p)) && go_atoi_ok(&port);
         if !ok {
             errors.push_str(&format!(
                 "port number should be in range [0-65535], got {port}"
@@ -675,7 +704,10 @@ pub fn split_host_port(hostport: &str) -> Result<(String, String), String> {
     if hostport.get(k..).unwrap_or_default().contains(']') {
         return addr_err("unexpected ']' in address");
     }
-    Ok((host.to_string(), hostport.get(i + 1..).unwrap_or_default().to_string()))
+    Ok((
+        host.to_string(),
+        hostport.get(i + 1..).unwrap_or_default().to_string(),
+    ))
 }
 
 #[cfg(test)]

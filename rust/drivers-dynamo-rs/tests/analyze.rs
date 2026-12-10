@@ -145,6 +145,18 @@ fn analyze(dsn: &str, base: Vec<(String, String)>) -> Result<Schema, Error> {
     Ok(s)
 }
 
+/// DynamoDB Local answers with a random request id; Go's text and the port's both carry the
+/// one their own request got.
+fn request_id_free(s: &str) -> String {
+    match s.split_once("RequestID: ") {
+        Some((a, b)) => {
+            let rest = b.split_once(',').map(|(_, r)| r).unwrap_or_default();
+            format!("{a}RequestID: *,{rest}")
+        }
+        None => s.to_string(),
+    }
+}
+
 #[test]
 fn live_dynamodb_matches_go() {
     if !live() {
@@ -155,6 +167,7 @@ fn live_dynamodb_matches_go() {
         .unwrap_or_default()
         .lines()
         .map(str::to_string)
+        .filter(|l| !l.is_empty())
         .collect();
     let mut cases: Vec<PathBuf> = fs::read_dir(fixtures().join("cases"))
         .unwrap()
@@ -185,7 +198,7 @@ fn live_dynamodb_matches_go() {
             if err_file.exists() {
                 let want = fs::read_to_string(&err_file).unwrap();
                 match result {
-                    Err(Error::Go(got)) if got == want => {}
+                    Err(Error::Go(got)) if request_id_free(&got) == request_id_free(&want) => {}
                     other => bad.push(format!("{stem}: expected Go error {want:?}, got {other:?}")),
                 }
                 continue;

@@ -107,7 +107,10 @@ fn run(name: &str, case: &Value) -> Outcome {
         }
         let mut m = serde_json::Map::new();
         m.insert("files".into(), Value::Object(files));
-        m.insert("dir".into(), Value::Array(dir.into_iter().map(Value::String).collect()));
+        m.insert(
+            "dir".into(),
+            Value::Array(dir.into_iter().map(Value::String).collect()),
+        );
         o.files = Some(Value::Object(m));
     }
     let _ = std::fs::remove_dir_all(&tmp);
@@ -137,9 +140,10 @@ fn aws_cases() {
         if only.as_ref().is_some_and(|o| o != name) {
             continue;
         }
-        let case: Value =
-            serde_json::from_str(&std::fs::read_to_string(dir.join(format!("{name}.json"))).unwrap())
-                .unwrap();
+        let case: Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.join(format!("{name}.json"))).unwrap(),
+        )
+        .unwrap();
         let exp: Value = serde_json::from_str(
             &std::fs::read_to_string(fixtures().join(format!("aws/expected/{name}.json"))).unwrap(),
         )
@@ -160,10 +164,18 @@ fn aws_cases() {
         let mut diffs = Vec::new();
         let s = |v: &Value| v.as_str().map(str::to_string);
         if o.error != s(&exp["error"]) {
-            diffs.push(format!("error:\n  go:   {:?}\n  rust: {:?}", s(&exp["error"]), o.error));
+            diffs.push(format!(
+                "error:\n  go:   {:?}\n  rust: {:?}",
+                s(&exp["error"]),
+                o.error
+            ));
         }
         if o.json != s(&exp["json"]) {
-            diffs.push(format!("json:\n  go:   {:?}\n  rust: {:?}", s(&exp["json"]), o.json));
+            diffs.push(format!(
+                "json:\n  go:   {:?}\n  rust: {:?}",
+                s(&exp["json"]),
+                o.json
+            ));
         }
         let ereq: Vec<String> = exp["requests"]
             .as_array()
@@ -194,7 +206,10 @@ fn aws_cases() {
             .map(|r| r.as_str().unwrap().to_string())
             .collect();
         if o.warnings != ew {
-            diffs.push(format!("warnings:\n  go:   {ew:?}\n  rust: {:?}", o.warnings));
+            diffs.push(format!(
+                "warnings:\n  go:   {ew:?}\n  rust: {:?}",
+                o.warnings
+            ));
         }
         if let Some(f) = &o.files
             && (f["files"] != exp["files"] || f["dir"] != exp["dir"])

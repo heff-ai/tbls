@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Generate tests/fixtures/mock/expected/<n>.json from the Go probe against the scripted
+servers (examples/mockmongo.rs), and run the Rust probe the same way for a quick diff.
+
+usage: gen_mock.py <crate dir> <go probe> [--rust] [n ...]
+"""
+import json, os, re, subprocess, sys, time
+
+crate, goprobe = sys.argv[1], sys.argv[2]
+rust = "--rust" in sys.argv
+only = {int(a) for a in sys.argv[3:] if a.isdigit()}
+mock = os.path.join(crate, "target/debug/examples/mockmongo")
+rsprobe = os.path.join(crate, "target/debug/examples/probe")
+fx = os.path.join(crate, "tests/fixtures/mock")
+os.makedirs(os.path.join(fx, "expected"), exist_ok=True)
+cases = [l.split(None, 1) for l in open(os.path.join(fx, "cases.txt")) if l.strip() and not l.startswith("#")]
+
+def norm(e):
+    return None if e is None else re.sub(r"Average RTT: \d+", "Average RTT: <rtt>", e)
+
+def run(cmd, scen, dsn):
+    log = f"/tmp/mock-{os.getpid()}.log"
+    for f in (log, log + ".aws"):
+        if os.path.exists(f): os.remove(f)
+    m = subprocess.Popen([mock, scen, log])
+    for _ in range(100):
+        if os.path.exists(log): break
+        time.sleep(0.05)
+    time.sleep(0.2)
+    try:
+        out = json.loads(subprocess.run(cmd + [dsn], capture_output=True, text=True, timeout=120, cwd=crate).stdout)[0]
+        time.sleep(0.3)
+    finally:
+        m.terminate(); m.wait()
+    reqs = open(log).read() if os.path.exists(log) else ""
+    aws = open(log + ".aws").read() if os.path.exists(log + ".aws") else ""
+    return {"dsn": dsn, "error": norm(out.get("error")), "json": out.get("json"),
+            "extra": out.get("extra"), "requests": reqs, "aws": aws}
+
+same = diff = 0
+for n, (scen, dsn) in enumerate(cases):
+    dsn = dsn.strip()
+    if only and n not in only: continue
+    g = run([goprobe, "analyze"], scen, dsn)
+    path = os.path.join(fx, "expected", f"{n:02d}.json")
+    gw = dict(g); gw["scenario"] = scen
+    if not rust:
+        json.dump(gw, open(path, "w"), indent=1, sort_keys=True); open(path, "a").write("\n")
+    status = ""
+    if rust:
+        r = run([rsprobe], scen, dsn)
+        keys = ("error", "json", "extra", "requests")
+        if r["error"] and r["error"].startswith("UNSUPPORTED"):
+            status = "UNSUP " + r["error"][:150]
+        elif all(g[k] == r[k] for k in keys):
+            status = "SAME"; same += 1
+        else:
+            status = "DIFF"; diff += 1
+            for k in keys:
+                if g[k] != r[k]:
+                    print(f"   {k}:\n     go: {g[k]!r:.900}\n     rs: {r[k]!r:.900}")
+    print(n, scen, dsn, "|", (g["error"] or "ok")[:160], "|", status)
+print("same", same, "diff", diff)

@@ -1,99 +1,157 @@
 # drivers-mongodb-rs
 
 Rust port of tbls `drivers/mongodb` (`mongodb.go`) together with the client part of
-`datasource/mongo.go` (`mongo.Connect` + `Ping`): reads a MongoDB database into a
-`schema_rs::Schema` exactly as the Go driver does (one table per `listCollections` entry named
-`<db>.<collection>`, its type, `Count of documents is N` from the `count` command, the
-`listIndexes` specifications with `bson.Raw.String()` definitions and `Unique`/`Non-unique,
-Version N` comments, and the columns inferred from a `$sample` of `sampleSize` documents with
-Go's type names, occurrences and percents).
+`datasource/mongo.go` (`mongo.Connect` + `Ping` + deferred `Disconnect`): reads a MongoDB
+database into a `schema_rs::Schema` exactly as the Go driver does (one table per
+`listCollections` entry named `<db>.<collection>`, its type, `Count of documents is N` from the
+`count` command, the `listIndexes` specifications with `bson.Raw.String()` definitions and
+`Unique`/`Non-unique, Version N` comments, and the columns inferred from a `$sample` of
+`sampleSize` documents with Go's type names, occurrences and percents).
+
+Underneath is a pure-Rust port of the parts of mongo-go-driver v1.17.10 tbls uses: the
+connection string, client options, server discovery and monitoring, server selection, TLS,
+authentication, sessions and the wire protocol, with Go's error texts.
+
+## API and glue
 
 ```rust
-// Analysis::Mongodb { uri, db_name, sample_size, multiple_field_type } from datasource-rs
+// datasource-rs: Analysis::Mongodb { uri, db_name, sample_size, multiple_field_type }
 let s = drivers_mongodb_rs::analyze_mongodb(&uri, &db_name, sample_size, multiple_field_type)?;
 ```
 
-## Public API
+That is the whole glue for `datasource.AnalyzeMongodb` (datasource-rs already did its URL
+checks; `mongodb+srv://` never reaches it through tbls, see below). Errors are
+`schema_rs::Error`: `Go(msg)` is exactly Go's `err.Error()`, `Unsupported(reason)` means the
+port declines (fall back to the Go original until the lift; afterwards report it).
 
-- `analyze_mongodb(uri, db_name, sample_size, multiple_field_type) -> Result<Schema>`: what
-  `datasource.AnalyzeMongodb` does after its URL checks (those are in datasource-rs).
-- `Mongodb::open(uri, db_name, sample_size, multiple_field_type) -> Result<Mongodb>`
-  (`mongo.Connect(options.Client().ApplyURI(uri))` + `Ping(readpref.Primary())` +
-  `mongodb.New`), `Mongodb::analyze(&self, &mut Schema) -> Result<()>` (Go `Analyze`),
-  `Mongodb::info() -> Result<Driver>` and `info() -> Driver` (Go `Info`).
-- `infer_columns(&[bson::Document], multiple_field_type)`: the column inference of
-  `listFields` over documents in server order.
-- `bson`, `scram`, `uri`, `wire`: the minimal client.
-- Re-exports `schema_rs::{Error, Result}`: `Error::Go(msg)` is exactly Go's `err.Error()`,
-  `Error::Unsupported(reason)` means: fall back to the Go original.
+- `analyze_mongodb(uri, db_name, sample_size, multiple_field_type) -> Result<Schema>`: connect,
+  ping, analyze, disconnect (`endSessions`, as Go's deferred `Disconnect`).
+- `Mongodb::open(uri, ..)`, `Mongodb::open_client(client, ..)`, `Mongodb::analyze(&self, &mut
+  Schema)`, `Mongodb::close()`, `Mongodb::info()`, `info()`.
+- `client::Client::connect(uri)` / `connect_with(uri, &srv::Resolver)` (`mongo.Connect`; the
+  resolver lets tests give `mongodb+srv` lookups and dialing a scripted DNS server),
+  `Client::ping()`, `run(Op)`, `cursor(Op)`, `disconnect()`.
+- Modules: `uri` (connstring parse/validate), `options` (ApplyURI, TLS files, authenticator
+  creation), `readpref`, `topology` (server descriptions, SDAM state machine, selectors,
+  monitors, `ServerSelectionError` text), `wire` (dial, legacy `OP_QUERY` handshake with the
+  client metadata document, `OP_MSG`), `auth` (all authenticators), `srv` (`mongodb+srv`
+  seed list and TXT options), `scram`, `bson`, `gostr` (Go `%q`, `Atoi`, URL unescape texts).
+- `infer_columns(&[bson::Document], multiple_field_type)`: the column inference.
 
-## Pure Rust
+## What is ported (all proved against Go, see Proof)
 
-The official `mongodb` crate (3.10.2) cannot be built without a TLS backend
-(`compile_error!` unless `rustls-tls` (ring, `cc`), `rustls-tls-aws-lc` (aws-lc-sys, C) or
-`openssl-tls` is on). This crate is instead a small synchronous client written here
-(`std::net::TcpStream`, OP_MSG, `getMore` cursors, SCRAM-SHA-1/256 on RustCrypto `sha1`,
-`sha2`, `hmac`, `md-5` with their `asm` features off, PBKDF2 written in `src/scram.rs`,
-`base64`, `getrandom` for nonces). `cargo tree -e normal,build` has no `*-sys`, `cc`, `cmake`,
-`bindgen`, `ring`, `aws-lc`, `openssl` or `links =`; the only build scripts are
-`generic-array`'s (`version_check`) and `libc`'s (rustc version probe).
+- Connection strings: `mongodb://` and `mongodb+srv://` (DNS SRV seed list with
+  `srvServiceName`, `srvMaxHosts` random subset, TXT options `authSource`/`replicaSet`/
+  `loadBalanced`, TLS on by default, Go's suffix and TXT rules, the second parse topology.New
+  does), every option the driver knows with Go's validation errors (`error parsing uri: ...`,
+  `error validating uri: ...`), unknown options ignored, `ApplyURI` errors (read preference,
+  TLS files) and `NewClient`'s order of errors (`error creating authenticator: ...` first).
+- Topologies: standalone, replica sets (discovery from any member, `replicaSet`, primary /
+  secondary / arbiter / hidden members, set name mismatches, stale primaries), mongos
+  (sharded), `directConnection` / `connect=direct`, several seeds. The SDAM state machine of
+  `fsm.go`, the wire-version compatibility error, the 30 s (`serverSelectionTimeoutMS`)
+  server selection with Go's
+  `server selection error: server selection timeout, current topology: { ... }` text (server
+  kinds, tags, `Average RTT`, last errors: Go's dial texts through `gonet`, TLS texts through
+  `gohttp`, `context deadline exceeded` for `connectTimeoutMS`).
+- Read preferences: all modes, tag sets, `maxStalenessSeconds` (with its errors), the latency
+  window, which operations select with them and which only send them (`listCollections`
+  selects the primary but sends the client's `$readPreference`; `listIndexes` neither; `count`
+  and `aggregate` both), `$readPreference` rules per topology (primaryPreferred for direct
+  connections to members), `readConcernLevel` on `count` and `aggregate`.
+- Sessions and gossip: the implicit session's `lsid` on every command (also `ping`), the
+  highest `$clusterTime` seen (monitors and replies), `endSessions` at disconnect.
+- Handshake: the legacy `OP_QUERY` `isMaster` (SecondaryOK) with Go's client metadata
+  (`driver` mongo-go-driver 1.17.10, `os` type and architecture, `platform` go1.27.3, FaaS /
+  container `env`, the 512-byte truncation steps), `saslSupportedMechs` only for the default
+  mechanism, `speculativeAuthenticate`, `compression` list.
+- TLS (`tls`/`ssl`, `tlsCAFile`, `tlsCertificateKeyFile` / `sslClientCertificateKeyFile`,
+  `tlsCertificateFile` + `tlsPrivateKeyFile`, `tlsInsecure`; `tlsAllowInvalidHostnames` /
+  `tlsAllowInvalidCertificates` are unknown to the Go driver and ignored as there) over
+  `gohttp` (rustls + RustCrypto): ServerName from the address, Go's verification texts, client
+  certificates (RSA, EC), the CA and key file errors (`open ...`, `read ...: is a directory`,
+  `the specified CA file does not contain any valid certificates`, `failed to find
+  CERTIFICATE`, `failed to find PRIVATE KEY`, `no password provided to decrypt private key`,
+  `tls: private key does not match public key`).
+- Authentication: SCRAM-SHA-256 (speculative) with negotiation down to SCRAM-SHA-1, explicit
+  SCRAM-SHA-1/256 (SASLprep for printable ASCII and Latin letters), MONGODB-CR, PLAIN,
+  MONGODB-X509 (speculative), MONGODB-AWS (SigV4 of `GetCallerIdentity` as the driver's
+  `internal/aws/signer/v4`, credentials from the URI or `AWS_ACCESS_KEY_ID` /
+  `AWS_SECRET_ACCESS_KEY` / `AWS_SESSION_TOKEN`), MONGODB-OIDC (`ENVIRONMENT:azure` and `gcp`
+  through `gohttp`'s client with Go's proxy rules, the other environments' and callbacks'
+  errors), GSSAPI's `GSSAPI support not enabled during build (-tags gssapi)` (tbls is built
+  without it), arbiters not authenticated. Go's exact wrapping
+  (`connection() error occurred during connection handshake: auth error: [sasl conversation
+  error: ]unable to authenticate using mechanism "M": ...`, `round trip error: ...`).
+- Server errors `(<codeName>) <errmsg>`; NamespaceNotFound from `listIndexes` gives no
+  indexes; `mongo://` URLs fail as in Go.
 
-## What Go does (and this crate keeps)
+## Unsupported (declined, never a silent difference)
 
-- Handshake like mongo-go-driver v1.17.10: `isMaster` with `saslSupportedMechs` and a
-  speculative SCRAM-SHA-256 `saslStart` (or the URI's mechanism); when the server answers the
-  speculative attempt the conversation is finished there, else the mechanism is chosen from
-  `saslSupportedMechs` (SCRAM-SHA-256 if listed, else SCRAM-SHA-1). Authentication failures
-  are Go errors with Go's exact wrapping, which differs by path:
-  `connection() error occurred during connection handshake: auth error: [sasl conversation
-  error: ]unable to authenticate using mechanism "<M>": (AuthenticationFailed) Authentication
-  failed.` (the `sasl conversation error: ` part only when the speculative attempt was not
-  answered, e.g. an unknown user or a SCRAM-SHA-1-only user).
-- Every command after the handshake carries an implicit-session `lsid` (as Go's do); server
-  errors are `(<codeName>) <errmsg>`.
-- `mongo://` URLs (accepted by tbls) always fail in the Go driver:
-  `error parsing uri: scheme must be "mongodb" or "mongodb+srv"`.
-- An empty database name (`mongodb://h/?...`) fails with `database name cannot be empty`.
-- `listIndexes` answering NamespaceNotFound gives no indexes.
-- Collections come in `listCollections` order (MongoDB 4.4: catalog order = order of the
-  collections' random UUIDs, so it changes when a database is re-created; it is stable for
-  one database). Columns are sorted by name.
-- Without `multipleFieldType`, a column's type is the type of the field in the first sampled
-  document that has it. `$sample` returns documents in random order (and with
-  `sampleSize` < 5% of a collection over 100 documents, a random subset that may repeat
-  documents), so for a field whose type varies between documents Go's output varies from run
-  to run. The port processes the server's order exactly like Go (`infer_columns`), so it
-  shows the same distribution; such outputs cannot be byte-compared (no fixture has one; the
-  unit tests cover both orders).
-- Index definitions are `bsoncore.Document.String()`: keys written raw (not escaped), values
-  in canonical extended JSON (`{"$numberDouble":"1.0"}` for the shell's `1`, `1E+21.0` for
-  `1e21`, `{"$numberDecimal":"1.50"}`, strings JSON-escaped with HTML escaping).
-- Index options are decoded with Go's default BSON decoders (`unique: 1` is unique,
-  `unique: null` is not, a fractional `expireAfterSeconds` fails decoding).
-
-## Unsupported (falls back to Go)
-
-- TLS (`tls`/`ssl` options), `mongodb+srv://`, several hosts, IPv6 host literals, every
-  connection string option the driver knows other than `authSource`, `authMechanism` and
-  `appName` (unknown options such as `sampleSize` are ignored, as in Go), auth mechanisms
-  other than SCRAM-SHA-1/256, credentials without a password, URL escape errors.
-- SCRAM-SHA-256 with a password that is not printable ASCII (SASLprep).
-- Network errors, servers older than 3.6, replica-set secondaries (Go would discover the
-  primary), handshake or ping failures, client-side SCRAM failures.
-- Server errors whose message echoes the command (they contain the random `lsid`, e.g.
-  `(Unauthorized) not authorized on test to execute command { listCollections: 1, ..., lsid:
-  { id: UUID("...") }, $db: "test" }`). Note: every database with a view hits this in Go
-  (`count` on `system.views` is not authorized even for `root`).
+- OCSP: a server certificate that names an OCSP responder or carries Must-Staple. Go checks a
+  stapled response and contacts responders; `gohttp` does not expose the staple or the verified
+  chain yet (asked of its owner). Certificates without responders (private CAs, current Let's
+  Encrypt) are fine.
+- Encrypted client keys with a password (`tlsCertificateKeyFilePassword`: legacy `DEK-Info`
+  PEM and PKCS#8 PBES2 decryption not ported); without a password Go's error is reproduced.
+- Wire compression (a compressor in `compressors` that the server also supports).
+- `loadBalanced=true`, `timeoutMS` (client-side operation timeouts), `MONGODB_LOG_*` set (Go
+  logs to stderr), Unix domain socket addresses (tbls' URL parsing never yields one), TLS to an
+  IPv6 literal.
+- MONGODB-AWS credentials from web identity, ECS or EC2 instance metadata (HTTP providers).
+- SCRAM-SHA-256 / default passwords outside printable ASCII and Latin-1 / Latin Extended-A
+  letters (full SASLprep).
+- Errors whose Go text holds per-process values: network errors after a connection is up
+  (`connection(host[-N]) ...`), server errors echoing the command with its random `lsid`
+  (every database with a view hits this in Go: `count` on `system.views`), monitor read
+  errors (`socket was unexpectedly closed`).
+- Retryable read errors (NotWritablePrimary and the other `RetryableCodes`) with
+  `retryReads` on: Go retries on a newly selected server.
+- A topology where every server's last check was declined fails fast instead of waiting for
+  the selection timeout.
 - Names or index specifications Go's decoder would reject, non-UTF-8 names, CodeWithScope in
   an index key.
 
+Behavior that is random in Go is random here too: which suitable server serves each
+operation, the `srvMaxHosts` subset, SRV weight shuffling, tag order of a set with several
+tags (Go map order; a server with several tags in an error text is declined), `$sample`.
+Topology changes during a run (re-checks every `heartbeatFrequencyMS`, SRV polling every 60
+s) are not modeled: a run checks each server until it is known.
+
+## Reachability through tbls
+
+`datasource.Analyze` sends only `mongodb://` and `mongo://` to the MongoDB driver, so
+`mongodb+srv://` cannot be reached through the tbls CLI (it goes to dburl / external drivers);
+the port supports it at the crate API for completeness (`Client::connect`).
+
+## Pure Rust
+
+No `*-sys`, `cc`, `cmake`, `bindgen`, `links =`, ring, aws-lc, openssl, native-tls or WASM in
+`cargo tree -e normal,build` (96 crates); build scripts only probe the compiler (`libc`,
+`generic-array`, `num-traits`, `curve25519-dalek`, `rustls`, `getrandom`, `serde_json`, ...).
+TLS is `gohttp` (rustls 0.23 + rustls-rustcrypto, rustls-webpki without ring), DNS and dialing
+`gonet`. The test-only TLS server uses the same rustls and RustCrypto provider.
+
 ## Proof
 
-`tests/analyze.rs` (live part gated by `TBLS_LIVE_DB=1`, needs the compose `mongo:4.4.18` on
-`localhost:27017` and `docker`): see `tests/fixtures/README.md`. 39 DSNs over 9 setup
-scripts: 36 byte-identical to Go (`output/json` indented and inline, plus occurrences and
-percents bit for bit), 3 Unsupported as listed. Offline unit tests cover BSON decoding,
-`formatDouble`, `escapeString`, `Decimal128.String` (values checked against Go), SCRAM (RFC
-7677 vector), the URI subset and the column inference.
+Go side: the probe of `tests/fixtures/generator/main.go.txt` (`datasource.Analyze`, mode
+`analyze`) and, for `mongodb+srv`, `srv_main.go.txt` (`AnalyzeMongodb`'s body), both built
+outside the repository with tbls' go.mod (mongo-go-driver v1.17.10, Go 1.27.3).
 
-    cd rust/drivers-mongodb-rs && TBLS_LIVE_DB=1 cargo test
+| Suite | How | Result |
+| --- | --- | --- |
+| `tests/mock.rs` (offline) | 50 DSNs against scripted servers (`tests/support/mock.rs`: replica set, mongos, standalones, TLS with client certificates); error/output **and every request** the Go driver sent, normalized | 46 identical, 4 declined (retryable read, `connection(...)` text, encrypted key with password, OCSP), 2 AWS signatures equal to Go's |
+| `tests/srv.rs` (offline) | 19 `mongodb+srv` DSNs, scripted DNS server (`tests/support/dns.rs`; Go ran in a mount namespace whose resolv.conf names it) | 19 identical (errors, output, requests) |
+| `tests/uri.rs` (offline) | 129 connection strings / options | 128 identical, 1 declined |
+| `tests/analyze.rs` (`TBLS_LIVE_DB=1`) | compose mongo 4.4.18, 39 DSNs over 9 setups | 37 identical, 2 declined (lsid echo) |
+| `tests/live.rs` (`TBLS_LIVE_TOPOLOGY=1`, `sh tests/fixtures/live/setup.sh`) | TLS-only mongod, X.509 users, 3-member replica set | 18 identical |
+
+Requests were also compared through a recording proxy against the real mongod (SCRAM default
+and SHA-1, PLAIN, MONGODB-CR, AWS, readPreference/readConcern): identical up to random values.
+
+    cd rust/drivers-mongodb-rs && cargo test                       # offline
+    TBLS_LIVE_DB=1 cargo test --test analyze                       # compose mongo
+    sh tests/fixtures/live/setup.sh && TBLS_LIVE_TOPOLOGY=1 cargo test --test live
+
+Requires live-account verification: MongoDB Atlas (SRV with real DNS, TLS with public CAs and
+OCSP-less certificates), MONGODB-AWS against real STS, MONGODB-OIDC on Azure / GCP.

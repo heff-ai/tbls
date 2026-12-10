@@ -278,3 +278,23 @@ corpora this is now the main remaining `Unsupported` cause (134 of 1,500 mutated
 Options: (a) keep declining (current); (b) carry byte strings from the reader through `schema-rs`
 to every output, reproducing Go's per-format behavior. (b) changes shared crates outside the
 SQLite driver and needs the user's decision.
+
+## ADR-019: No incidental telemetry; Spanner's background client metrics dropped (approved by the user, 2026-12-10)
+
+Context: outside the emulator, and unless `SPANNER_DISABLE_BUILTIN_METRICS=true`, Go's
+`cloud.google.com/go/spanner` client detects the GCP resource and exports OpenTelemetry client
+metrics to `monitoring.googleapis.com` in the background and at `Close`. tbls prints nothing about
+it, even when the export is rejected.
+
+Decision: `drivers-spanner-rs` sends no metrics. This is an intentional deviation from Go. Output,
+errors and exit codes are unchanged; credential errors the exporter's construction could raise
+first carry the same texts as the client's own (verified for every offline credential case).
+
+Standing policy (user, 2026-12-10): never reproduce incidental telemetry, analytics, usage
+reporting or background monitoring from upstream dependencies unless user-facing functionality
+needs it. Do preserve operational behaviour, authentication, diagnostics and user-configurable
+logging (e.g. `GOOGLE_SDK_GO_LOGGING_LEVEL`, `GRPC_GO_LOG_*`, `DEBUG`), which are features, not
+telemetry. Prefer fewer network requests, lower resource use, better privacy and simpler
+pure-Rust code. Each dropped behaviour is listed here and in the crate's README.
+
+Dropped so far: Spanner built-in client metrics (monitoring.googleapis.com).

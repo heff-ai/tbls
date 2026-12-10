@@ -35,3 +35,24 @@ then
 `gen.py` drops every `tblsm_*` database (and the `tblsm_auth` users), runs the case, analyzes
 each URL 5 times, writes the first result, reports the URLs whose output varied, and drops
 everything again.
+
+## Scripted servers, SRV, connection strings, live topologies
+
+- `mock/cases.txt`, `mock/expected/<n>.json`, `mock/unsupported.txt`: DSNs run against the
+  scripted servers of `tests/support/mock.rs` (`cargo run --example mockmongo -- <scenario>
+  <log>` serves a scenario for the Go probe and writes the requests it records). Each
+  expected file holds Go's error (`Average RTT` values replaced by `<rtt>`), `output/json`,
+  the extras, the normalized requests and, for MONGODB-AWS, Go's final payloads with the
+  server nonces. Regenerate with `generator/gen_mock.py.txt <crate dir> <go probe>` (add
+  `--rust` to compare the Rust probe without writing). TLS cases use `tls/` (test-only
+  certificates: CA, localhost server, other host, OCSP-responder server, RSA and EC client
+  certificates, an encrypted key with password `secret`); DSNs name them relative to the
+  crate directory, where Go and the tests run.
+- `srv/cases.txt`, `srv/expected/<n>.json`: `mongodb+srv` DSNs. Go side:
+  `generator/srv_main.go.txt` built as a slim probe, run by `generator/gen_srv.py.txt` in a
+  mount namespace whose `/etc/resolv.conf` is `nameserver 127.0.0.1`, with
+  `cargo run --example mockdns -- 127.0.0.1:53` serving `tests/support/dns.rs`'s zone.
+- `uri/uris.txt`, `uri/expected.json`: connection strings whose outcome is decided before a
+  server answers (`generator/gen_uri.py.txt`).
+- `live/setup.sh`, `live/dsns.txt`, `live/expected.json`: the TLS-only mongod and the replica
+  set of `tests/live.rs` (`generator/gen_live.py.txt`).

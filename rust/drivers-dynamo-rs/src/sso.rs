@@ -156,7 +156,9 @@ fn marshal_node(out: &mut String, n: &Node) -> OpResult<()> {
         Kind::Null => out.push_str("null"),
         Kind::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
         Kind::Number(_) => {
-            return unsupported("a numeric unknown field in the SSO token cache (Go re-encodes float64)");
+            return unsupported(
+                "a numeric unknown field in the SSO token cache (Go re-encodes float64)",
+            );
         }
         Kind::String(s) => gojson::append_string(out, s),
         Kind::Array(a) => {
@@ -326,7 +328,8 @@ impl SsoProvider {
         if t.client_secret.is_empty() || t.client_id.is_empty() || t.refresh_token.is_empty() {
             return go("cached SSO token is expired, or not present, and cannot be refreshed");
         }
-        let model = schema::model().ok_or_else(|| OpError::Unsupported("the embedded schemas".into()))?;
+        let model =
+            schema::model().ok_or_else(|| OpError::Unsupported("the embedded schemas".into()))?;
         let body = sjson::struct_of_strings(&[
             ("clientId", &t.client_id),
             ("clientSecret", &t.client_secret),
@@ -348,7 +351,12 @@ impl SsoProvider {
             if !(200..300).contains(&r.status) {
                 return Err(crate::proto::json_error(model, "ssooidc", r, true));
             }
-            crate::proto::json_output(model, "com.amazonaws.ssooidc#CreateTokenResponse", r.body, true)
+            crate::proto::json_output(
+                model,
+                "com.amazonaws.ssooidc#CreateTokenResponse",
+                r.body,
+                true,
+            )
         };
         let out = oidc
             .invoke(rt, &req, &de)
@@ -364,7 +372,11 @@ impl SsoProvider {
             }
             Err(e) => {
                 return Err(prefix(
-                    path_err(crate::awscfg::path_error("stat", &self.cached_token_filepath, &e)),
+                    path_err(crate::awscfg::path_error(
+                        "stat",
+                        &self.cached_token_filepath,
+                        &e,
+                    )),
                     "failed to stat cached SSO token file ",
                 ));
             }
@@ -398,7 +410,8 @@ impl SsoProvider {
                 t.access_token
             }
         };
-        let model = schema::model().ok_or_else(|| OpError::Unsupported("the embedded schemas".into()))?;
+        let model =
+            schema::model().ok_or_else(|| OpError::Unsupported("the embedded schemas".into()))?;
         let mut query = vec![
             ("account_id".to_string(), self.account_id.clone()),
             ("role_name".to_string(), self.role_name.clone()),
@@ -419,11 +432,18 @@ impl SsoProvider {
             if !(200..300).contains(&r.status) {
                 return Err(crate::proto::json_error(model, "sso", r, true));
             }
-            crate::proto::json_output(model, "com.amazonaws.sso#GetRoleCredentialsResponse", r.body, true)
+            crate::proto::json_output(
+                model,
+                "com.amazonaws.sso#GetRoleCredentialsResponse",
+                r.body,
+                true,
+            )
         };
         let out = self.sso.invoke(rt, &req, &de)?;
         let Some(rc) = out.get("roleCredentials") else {
-            return unsupported("a GetRoleCredentials response without roleCredentials (Go dereferences nil)");
+            return unsupported(
+                "a GetRoleCredentials response without roleCredentials (Go dereferences nil)",
+            );
         };
         let s = |k: &str| rc.str(k).unwrap_or_default().to_string();
         Ok(Credentials {

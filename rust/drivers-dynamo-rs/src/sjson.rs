@@ -145,7 +145,7 @@ impl<'a> Parser<'a> {
         self.p.get(i).copied().unwrap_or(0)
     }
 
-    pub fn next(&mut self) -> Result<Tok, PErr> {
+    pub fn next_token(&mut self) -> Result<Tok, PErr> {
         if self.done {
             return Err(PErr::Eof);
         }
@@ -275,7 +275,7 @@ impl<'a> Parser<'a> {
     pub fn skip(&mut self) -> Result<(), PErr> {
         let mut depth: i64 = 0;
         loop {
-            let t = self.next()?;
+            let t = self.next_token()?;
             match self.first(t) {
                 b'{' | b'[' => depth += 1,
                 b'}' | b']' => depth -= 1,
@@ -464,16 +464,16 @@ pub fn unquote(tok: &[u8]) -> Result<String, PErr> {
                     i += 4;
                     if (0xD800..0xE000).contains(&r) {
                         // utf16.IsSurrogate: try to combine with a following \uDC00..
-                        if inner.get(i) == Some(&b'\\') && inner.get(i + 1) == Some(&b'u') {
-                            if let Some(r2) = get4(i + 2)
-                                && (0xD800..0xDC00).contains(&r)
-                                && (0xDC00..0xE000).contains(&r2)
-                            {
-                                let c = 0x10000 + ((r - 0xD800) << 10) + (r2 - 0xDC00);
-                                out.push(char::from_u32(c).unwrap_or('\u{FFFD}'));
-                                i += 6;
-                                continue;
-                            }
+                        if inner.get(i) == Some(&b'\\')
+                            && inner.get(i + 1) == Some(&b'u')
+                            && let Some(r2) = get4(i + 2)
+                            && (0xD800..0xDC00).contains(&r)
+                            && (0xDC00..0xE000).contains(&r2)
+                        {
+                            let c = 0x10000 + ((r - 0xD800) << 10) + (r2 - 0xDC00);
+                            out.push(char::from_u32(c).unwrap_or('\u{FFFD}'));
+                            i += 6;
+                            continue;
                         }
                         out.push('\u{FFFD}');
                     } else {
@@ -574,14 +574,14 @@ impl<'a> Deser<'a> {
             self.p.escaped = self.peeked_escaped;
             return Ok(t);
         }
-        self.p.next()
+        self.p.next_token()
     }
 
     fn peek(&mut self) -> Result<Tok, PErr> {
         if let Some(t) = self.peeked {
             return Ok(t);
         }
-        let t = self.p.next()?;
+        let t = self.p.next_token()?;
         self.peeked = Some(t);
         self.peeked_escaped = self.p.escaped;
         Ok(t)
@@ -643,7 +643,10 @@ impl<'a> Deser<'a> {
         match self.c0(t) {
             b't' => Ok(true),
             b'f' => Ok(false),
-            _ => Err(DErr::Go(format!("expected bool, got {}", tok_str(self.b(t))))),
+            _ => Err(DErr::Go(format!(
+                "expected bool, got {}",
+                tok_str(self.b(t))
+            ))),
         }
     }
 
@@ -715,7 +718,12 @@ impl<'a> Deser<'a> {
         }
     }
 
-    fn member_from_token(&self, s: &'a Shape, tok: &[u8], escaped: bool) -> Result<Option<&'a Member>, DErr> {
+    fn member_from_token(
+        &self,
+        s: &'a Shape,
+        tok: &[u8],
+        escaped: bool,
+    ) -> Result<Option<&'a Member>, DErr> {
         let inner = tok.get(1..tok.len().saturating_sub(1)).unwrap_or_default();
         if let Some(m) = s.members.iter().find(|m| m.name.as_bytes() == inner) {
             return Ok(Some(m));
@@ -732,8 +740,7 @@ impl<'a> Deser<'a> {
 
     fn json_name_member(&self, s: &'a Shape, tok: &[u8]) -> Result<Option<&'a Member>, DErr> {
         let key = unquote(tok)?;
-        Ok(s
-            .members
+        Ok(s.members
             .iter()
             .find(|m| m.traits.json_name.as_deref() == Some(key.as_str())))
     }
@@ -808,16 +815,16 @@ impl<'a> Deser<'a> {
     fn skip_value(&mut self, t: Tok) -> Result<(), DErr> {
         match self.c0(t) {
             b'{' => loop {
-                let k = self.p.next()?;
+                let k = self.p.next_token()?;
                 if self.c0(k) == b'}' {
                     return Ok(());
                 }
                 unquote(self.b(k))?;
-                let v = self.p.next()?;
+                let v = self.p.next_token()?;
                 self.skip_value(v)?;
             },
             b'[' => loop {
-                let v = self.p.next()?;
+                let v = self.p.next_token()?;
                 if self.c0(v) == b']' {
                     return Ok(());
                 }
@@ -836,7 +843,10 @@ impl<'a> Deser<'a> {
     fn read_list(&mut self, s: &'a Shape) -> Result<Val, DErr> {
         let t = self.next()?;
         if self.c0(t) != b'[' {
-            return Err(DErr::Go(format!("expected '[', got {}", tok_str(self.b(t)))));
+            return Err(DErr::Go(format!(
+                "expected '[', got {}",
+                tok_str(self.b(t))
+            )));
         }
         self.head.push((Ctx::List, None));
         let elem = s.member("member");
@@ -867,7 +877,10 @@ impl<'a> Deser<'a> {
     fn read_map(&mut self, s: &'a Shape) -> Result<Val, DErr> {
         let t = self.next()?;
         if self.c0(t) != b'{' {
-            return Err(DErr::Go(format!("expected '{{', got {}", tok_str(self.b(t)))));
+            return Err(DErr::Go(format!(
+                "expected '{{', got {}",
+                tok_str(self.b(t))
+            )));
         }
         self.head.push((Ctx::Map, None));
         let value = s.member("value");
@@ -884,10 +897,16 @@ impl<'a> Deser<'a> {
             }
             let b = self.b(t);
             let key = if !self.p.escaped {
-                match String::from_utf8(b.get(1..b.len().saturating_sub(1)).unwrap_or_default().to_vec()) {
+                match String::from_utf8(
+                    b.get(1..b.len().saturating_sub(1))
+                        .unwrap_or_default()
+                        .to_vec(),
+                ) {
                     Ok(k) => k,
                     Err(_) => {
-                        return Err(DErr::Unsupported("a JSON key that is not valid UTF-8".into()));
+                        return Err(DErr::Unsupported(
+                            "a JSON key that is not valid UTF-8".into(),
+                        ));
                     }
                 }
             } else {
@@ -925,14 +944,18 @@ impl<'a> Deser<'a> {
     }
 
     fn read_union_member(&mut self, s: &'a Shape) -> Result<Option<&'a Member>, DErr> {
-        let in_this = matches!(self.head.last(), Some((Ctx::Union, Some(top))) if std::ptr::eq(*top, s));
+        let in_this =
+            matches!(self.head.last(), Some((Ctx::Union, Some(top))) if std::ptr::eq(*top, s));
         if !in_this {
             if self.read_nil()? {
                 return Ok(None);
             }
             let t = self.next()?;
             if self.c0(t) != b'{' {
-                return Err(DErr::Go(format!("expected '{{', got {}", tok_str(self.b(t)))));
+                return Err(DErr::Go(format!(
+                    "expected '{{', got {}",
+                    tok_str(self.b(t))
+                )));
             }
             self.head.push((Ctx::Union, Some(s)));
         }
@@ -1111,7 +1134,10 @@ mod tests {
             Err(DErr::Go("invalid literal at offset 5".into()))
         );
         assert_eq!(
-            de("com.amazonaws.dynamodb#TableDescription", r#"{"ItemCount":1.5}"#),
+            de(
+                "com.amazonaws.dynamodb#TableDescription",
+                r#"{"ItemCount":1.5}"#
+            ),
             Err(DErr::Go("invalid int: 1.5".into()))
         );
     }

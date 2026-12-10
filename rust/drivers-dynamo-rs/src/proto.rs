@@ -4,7 +4,7 @@
 
 use gcpauth::gojson::{self, FieldDef, Kind, StructDef, Ty};
 
-use crate::client::{OpError, OpResult, OpResponse};
+use crate::client::{OpError, OpResponse, OpResult};
 use crate::goerr::{GoError, Layer, Leaf};
 use crate::schema::{Model, Shape};
 use crate::sjson::{DErr, Deser, Val};
@@ -84,14 +84,11 @@ fn sanitize_error_code(code: &str) -> String {
     }
 }
 
-/// A modeled error value: its code and the message member the deserializer set.
+/// A modeled error value of a JSON protocol: its code (the generated `ErrorCode()` default,
+/// the shape name; awsQuery codes only apply to awsQuery services) and the message member the
+/// deserializer set.
 fn modeled(shape: &Shape, v: &Val) -> GoError {
-    let code = shape
-        .traits
-        .aws_query_error
-        .as_ref()
-        .map(|(c, _)| c.clone())
-        .unwrap_or_else(|| shape.id.rsplit('#').next().unwrap_or_default().to_string());
+    let code = shape.id.rsplit('#').next().unwrap_or_default().to_string();
     let message = ["message", "Message"]
         .iter()
         .find_map(|m| shape.member(m).and_then(|mm| v.str(&mm.name)))
@@ -153,7 +150,12 @@ pub fn json_error(model: &Model, service: &str, r: &OpResponse<'_>, rest: bool) 
 }
 
 /// Deserialize a JSON success payload (`len(payload) == 0`: an empty output).
-pub fn json_output(model: &Model, shape_id: &str, body: &[u8], use_json_name: bool) -> OpResult<Val> {
+pub fn json_output(
+    model: &Model,
+    shape_id: &str,
+    body: &[u8],
+    use_json_name: bool,
+) -> OpResult<Val> {
     let shape = model
         .shape(shape_id)
         .ok_or_else(|| OpError::Unsupported(format!("unknown shape {shape_id}")))?;
@@ -199,13 +201,21 @@ mod tests {
             err(400, &[], r#"{"__type":"com.amazonaws.dynamodb.v20120810#ResourceNotFoundException","message":"Requested resource not found"}"#).to_text(),
             "ResourceNotFoundException: Requested resource not found"
         );
-        assert_eq!(err(500, &[], "").to_text(), "api error UnknownError: UnknownError");
+        assert_eq!(
+            err(500, &[], "").to_text(),
+            "api error UnknownError: UnknownError"
+        );
         assert_eq!(
             err(500, &[], "<html>").to_text(),
             "deserialization failed, failed to decode response body, invalid character '<' looking for beginning of value"
         );
         assert_eq!(
-            err(400, &[("X-Amzn-ErrorType", "ThrottlingException:http://x")], r#"{"Message":"slow"}"#).to_text(),
+            err(
+                400,
+                &[("X-Amzn-ErrorType", "ThrottlingException:http://x")],
+                r#"{"Message":"slow"}"#
+            )
+            .to_text(),
             "ThrottlingException: slow"
         );
     }

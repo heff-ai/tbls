@@ -1,3 +1,0 @@
-00_compose.7
-00_compose.9
-00_compose.12

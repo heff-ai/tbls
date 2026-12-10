@@ -162,7 +162,11 @@ impl ImdsProvider {
         });
         let r = match rx.recv_timeout(Duration::from_secs(2)) {
             Ok(r) => r,
-            Err(_) => return unsupported("an IMDS endpoint that does not answer (Go's 500ms ResponseHeaderTimeout)"),
+            Err(_) => {
+                return unsupported(
+                    "an IMDS endpoint that does not answer (Go's 500ms ResponseHeaderTimeout)",
+                );
+            }
         };
         let resp = match r {
             Ok(resp) => resp,
@@ -175,7 +179,14 @@ impl ImdsProvider {
         Ok(resp)
     }
 
-    fn request(&self, method: &str, path: &str, attempt: usize, token: Option<&str>, ttl: bool) -> Result<Request, OpError> {
+    fn request(
+        &self,
+        method: &str,
+        path: &str,
+        attempt: usize,
+        token: Option<&str>,
+        ttl: bool,
+    ) -> Result<Request, OpError> {
         let mut u = match gohttp::url::parse(&self.endpoint) {
             Ok(u) => u,
             Err(gohttp::Error::Go(t)) => {
@@ -191,7 +202,8 @@ impl ImdsProvider {
             .map_err(|_| OpError::Unsupported("an IMDS URL Go builds differently".into()))?;
         req.header.set("User-Agent", &self.ua);
         if ttl {
-            req.header.set("X-Aws-Ec2-Metadata-Token-Ttl-Seconds", "300");
+            req.header
+                .set("X-Aws-Ec2-Metadata-Token-Ttl-Seconds", "300");
         }
         if let Some(t) = token {
             req.header.set("X-Aws-Ec2-Metadata-Token", t);
@@ -200,7 +212,11 @@ impl ImdsProvider {
             "Amz-Sdk-Request",
             &format!("attempt={attempt}; max={}", self.retryer.max_attempts),
         );
-        let host = if req.host.is_empty() { req.url.host.clone() } else { req.host.clone() };
+        let host = if req.host.is_empty() {
+            req.url.host.clone()
+        } else {
+            req.host.clone()
+        };
         if let Err(e) = crate::endpoints::validate_endpoint_host(&host) {
             return Err(OpError::Go(GoError::text(e)));
         }
@@ -244,7 +260,9 @@ impl ImdsProvider {
                 if !(200..300).contains(&status) {
                     return Err(Self::status_err(status));
                 }
-                let ttl_h = header.get("X-Aws-Ec2-Metadata-Token-Ttl-Seconds").to_string();
+                let ttl_h = header
+                    .get("X-Aws-Ec2-Metadata-Token-Ttl-Seconds")
+                    .to_string();
                 let ttl = parse_int10(&ttl_h).map_err(|why| {
                     OpError::Go(GoError::text(format!(
                         "unable to get deserialized result for response, unable to parse API token, strconv.ParseInt: parsing {}: {why}",
@@ -286,7 +304,7 @@ impl ImdsProvider {
             Err(OpError::Go(e)) => {
                 if let Some(s) = e.http_status() {
                     match s {
-                        403 | 404 | 405 => {
+                        403..=405 => {
                             if self.fallback_enabled {
                                 rt.warn(&format!("falling back to IMDSv1: {e}"));
                                 self.token_disabled.set(true);
@@ -304,7 +322,8 @@ impl ImdsProvider {
                 if !self.fallback_enabled {
                     // retryableError{isRetryable: false}
                     return Err(OpError::Go(
-                        e.wrap(Layer::NotRetryable).prefix("failed to get API token, "),
+                        e.wrap(Layer::NotRetryable)
+                            .prefix("failed to get API token, "),
                     ));
                 }
                 Ok(None)
@@ -398,14 +417,16 @@ impl ImdsProvider {
         };
         let lines = scan_lines(&list)?;
         let Some(name) = lines.first() else {
-            return Err(OpError::Go(GoError::text("unexpected empty EC2 IMDS role list")));
+            return Err(OpError::Go(GoError::text(
+                "unexpected empty EC2 IMDS role list",
+            )));
         };
         let body = match self.get_metadata(rt, &path_join("/iam/security-credentials/", name)) {
             Ok(b) => b,
             Err(OpError::Go(e)) => {
-                return Err(OpError::Go(
-                    e.prefix(format!("failed to get {name} EC2 IMDS role credentials, ")),
-                ));
+                return Err(OpError::Go(e.prefix(format!(
+                    "failed to get {name} EC2 IMDS role credentials, "
+                ))));
             }
             Err(u) => return Err(u),
         };
@@ -473,7 +494,11 @@ fn disabled_error() -> OpError {
 fn identity_document_region(body: &[u8]) -> OpResult<Option<String>> {
     use gcpauth::gojson::{self, FieldDef, Kind, StructDef, Ty};
     const fn f(name: &'static str, ty: Ty) -> FieldDef {
-        FieldDef { name, ty, embedded_in: None }
+        FieldDef {
+            name,
+            ty,
+            embedded_in: None,
+        }
     }
     static DEF: StructDef = StructDef {
         name: "InstanceIdentityDocument",
@@ -556,12 +581,36 @@ fn decode_role_creds(body: &[u8]) -> OpResult<RoleCreds> {
         name: "ec2RoleCredRespBody",
         type_string: "ec2rolecreds.ec2RoleCredRespBody",
         fields: &[
-            FieldDef { name: "Expiration", ty: Ty::Raw, embedded_in: None },
-            FieldDef { name: "AccessKeyID", ty: Ty::Str, embedded_in: None },
-            FieldDef { name: "SecretAccessKey", ty: Ty::Str, embedded_in: None },
-            FieldDef { name: "Token", ty: Ty::Str, embedded_in: None },
-            FieldDef { name: "Code", ty: Ty::Str, embedded_in: None },
-            FieldDef { name: "Message", ty: Ty::Str, embedded_in: None },
+            FieldDef {
+                name: "Expiration",
+                ty: Ty::Raw,
+                embedded_in: None,
+            },
+            FieldDef {
+                name: "AccessKeyID",
+                ty: Ty::Str,
+                embedded_in: None,
+            },
+            FieldDef {
+                name: "SecretAccessKey",
+                ty: Ty::Str,
+                embedded_in: None,
+            },
+            FieldDef {
+                name: "Token",
+                ty: Ty::Str,
+                embedded_in: None,
+            },
+            FieldDef {
+                name: "Code",
+                ty: Ty::Str,
+                embedded_in: None,
+            },
+            FieldDef {
+                name: "Message",
+                ty: Ty::Str,
+                embedded_in: None,
+            },
         ],
     };
     let rec = match gojson::decoder_decode_struct(body, &DEF) {
@@ -579,7 +628,9 @@ fn decode_role_creds(body: &[u8]) -> OpResult<RoleCreds> {
             Kind::Null => crate::sts::ZERO_TIME,
             Kind::String(s) => match crate::endpointcreds::parse_rfc3339(&s) {
                 Some(n) => n,
-                None => return unsupported(format!("an Expiration Go's time.Time may reject ({s})")),
+                None => {
+                    return unsupported(format!("an Expiration Go's time.Time may reject ({s})"));
+                }
             },
             _ => return unsupported("a non-string Expiration (time.Time.UnmarshalJSON)"),
         },
@@ -600,12 +651,18 @@ mod tests {
 
     #[test]
     fn paths() {
-        assert_eq!(metadata_path("/iam/security-credentials/"), "/latest/meta-data/iam/security-credentials/");
+        assert_eq!(
+            metadata_path("/iam/security-credentials/"),
+            "/latest/meta-data/iam/security-credentials/"
+        );
         assert_eq!(
             metadata_path(&path_join("/iam/security-credentials/", "role")),
             "/latest/meta-data/iam/security-credentials/role"
         );
-        assert_eq!(path_join("/iam/security-credentials/", ""), "/iam/security-credentials");
+        assert_eq!(
+            path_join("/iam/security-credentials/", ""),
+            "/iam/security-credentials"
+        );
         assert_eq!(path_join("/iam/security-credentials/", "../x"), "/iam/x");
     }
 

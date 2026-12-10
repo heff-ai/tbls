@@ -129,9 +129,6 @@ pub struct Client {
     env: crate::env::Env,
 }
 
-
-
-
 fn unsupported<T>(m: impl Into<String>) -> OpResult<T> {
     Err(OpError::Unsupported(m.into()))
 }
@@ -174,7 +171,6 @@ pub fn amz_date(t: Nanos) -> String {
     format!("{y:04}{m:02}{d:02}T{hh:02}{mm:02}{ss:02}Z")
 }
 
-
 impl Client {
     /// `<svc>.NewFromConfig(cfg)`.
     pub fn new(
@@ -202,13 +198,17 @@ impl Client {
         if max_attempts < 0 {
             return unsupported("a negative max_attempts");
         }
-        let max_attempts = if max_attempts == 0 { 3 } else { max_attempts as usize };
+        let max_attempts = if max_attempts == 0 {
+            3
+        } else {
+            max_attempts as usize
+        };
         let http = HttpClient::new(
             &cfg.sources_env,
             cfg.ca_bundle.as_deref(),
             &cfg.resolved_defaults_mode(&cfg.region),
         )
-            .map_err(|e| OpError::Unsupported(e.to_string()))?;
+        .map_err(|e| OpError::Unsupported(e.to_string()))?;
         let env = &cfg.sources_env;
         let trace = match (
             env.lookup("AWS_LAMBDA_FUNCTION_NAME"),
@@ -507,8 +507,8 @@ impl Client {
         if request_id.is_empty() {
             request_id = resp.header.get("X-Amz-Requestid").to_string();
         }
-        let retry_after = Some(resp.header.get("X-Amz-Retry-After").to_string())
-            .filter(|s| !s.is_empty());
+        let retry_after =
+            Some(resp.header.get("X-Amz-Retry-After").to_string()).filter(|s| !s.is_empty());
         let body = match resp.body {
             Ok(b) => b,
             Err(BodyErr::Unsupported(u)) => {
@@ -550,7 +550,9 @@ impl Client {
             } else if !expect.bytes().all(|c| c.is_ascii_digit()) {
                 Err("invalid syntax".into())
             } else {
-                expect.parse::<u32>().map_err(|_| "value out of range".into())
+                expect
+                    .parse::<u32>()
+                    .map_err(|_| "value out of range".into())
             };
             match want {
                 Err(why) => Err(OpError::Go(
@@ -674,7 +676,6 @@ impl Client {
     }
 }
 
-
 /// `v4Internal.SanitizeHostForHeader`: drop a default port.
 fn sanitize_host(scheme: &str, host: &str) -> String {
     let port = match host.find(':') {
@@ -684,7 +685,8 @@ fn sanitize_host(scheme: &str, host: &str) -> String {
         Some(i) => &host[i + 1..],
     };
     let s = scheme.to_ascii_lowercase();
-    let default = port.is_empty() || (s == "http" && port == "80") || (s == "https" && port == "443");
+    let default =
+        port.is_empty() || (s == "http" && port == "80") || (s == "https" && port == "443");
     if !default {
         return host.to_string();
     }
@@ -693,8 +695,6 @@ fn sanitize_host(scheme: &str, host: &str) -> String {
     }
     host.split(':').next().unwrap_or_default().to_string()
 }
-
-
 
 /// `runtime.GOOS` / `runtime.GOARCH` of this build, in Go's names.
 pub(crate) fn go_platform() -> (&'static str, &'static str) {
@@ -745,7 +745,18 @@ fn percent_encode_trace(s: &str) -> String {
         let keep = c.is_ascii_alphanumeric()
             || matches!(
                 c,
-                b'-' | b'=' | b';' | b':' | b'+' | b'&' | b'[' | b']' | b'{' | b'}' | b'"' | b'\'' | b','
+                b'-' | b'='
+                    | b';'
+                    | b':'
+                    | b'+'
+                    | b'&'
+                    | b'['
+                    | b']'
+                    | b'{'
+                    | b'}'
+                    | b'"'
+                    | b'\''
+                    | b','
             );
         if keep {
             out.push(char::from(c));
@@ -777,5 +788,4 @@ mod tests {
         assert_eq!(sanitize_host("http", "h:80"), "h");
         assert_eq!(sanitize_host("http", "[::1]:80"), "::1");
     }
-
 }

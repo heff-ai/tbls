@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Generate tests/fixtures/srv/expected/<n>.json: the slim Go probe in a mount namespace whose
+/etc/resolv.conf names the scripted DNS server (examples/mockdns.rs, already running on
+127.0.0.1:53), against examples/mockmongo.rs scenario "srv".
+usage: gen_srv.py <crate dir> <slim go probe>"""
+import json, os, re, subprocess, sys, time
+crate, probe = sys.argv[1], sys.argv[2]
+here = os.path.dirname(os.path.abspath(__file__))
+mock = os.path.join(crate, "target/debug/examples/mockmongo")
+fx = os.path.join(crate, "tests/fixtures/srv")
+os.makedirs(os.path.join(fx, "expected"), exist_ok=True)
+resolv = os.path.join(here, "resolv-mock.conf")
+open(resolv, "w").write("nameserver 127.0.0.1\n")
+cases = [l.split() for l in open(os.path.join(fx, "cases.txt")) if l.strip() and not l.startswith("#")]
+for n, c in enumerate(cases):
+    dsn = c[0]
+    log = os.path.join(here, f"srv-{os.getpid()}.log")
+    for f in (log,):
+        if os.path.exists(f): os.remove(f)
+    m = subprocess.Popen([mock, "srv", log])
+    for _ in range(100):
+        if os.path.exists(log): break
+        time.sleep(0.05)
+    time.sleep(0.2)
+    try:
+        cmd = f"mount --bind {resolv} /etc/resolv.conf && {probe} mongo '{dsn}'"
+        out = json.loads(subprocess.run(["unshare", "-m", "bash", "-c", cmd], capture_output=True, text=True, timeout=120).stdout)[0]
+        time.sleep(0.3)
+    finally:
+        m.terminate(); m.wait()
+    e = out.get("error")
+    e = None if e is None else re.sub(r"Average RTT: \d+", "Average RTT: <rtt>", e)
+    rec = {"dsn": dsn, "error": e, "json": out.get("json"), "extra": out.get("extra"),
+           "requests": open(log).read() if os.path.exists(log) else "", "random": "random" in c[1:]}
+    p = os.path.join(fx, "expected", f"{n:02d}.json")
+    json.dump(rec, open(p, "w"), indent=1, sort_keys=True); open(p, "a").write("\n")
+    print(n, dsn, "|", (e or "ok")[:200])

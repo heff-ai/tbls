@@ -96,10 +96,7 @@ impl Dynamodb {
             query: Vec::new(),
             headers: vec![
                 ("X-Amz-Target".into(), format!("DynamoDB_20120810.{op}")),
-                (
-                    "Content-Type".into(),
-                    "application/x-amz-json-1.0".into(),
-                ),
+                ("Content-Type".into(), "application/x-amz-json-1.0".into()),
                 ("Accept-Encoding".into(), "identity".into()),
             ],
             body: body.into_bytes(),
@@ -270,7 +267,9 @@ fn describe(td: &Val) -> Result<(Table, Vec<Column>)> {
     ] {
         for idx in td.list(field).unwrap_or_default() {
             let ks = key_schema(idx)?;
-            let projection = idx.get("Projection").map(|p| enum_string(p, "ProjectionType"));
+            let projection = idx
+                .get("Projection")
+                .map(|p| enum_string(p, "ProjectionType"));
             let def = format!(
                 "{kind} {{ {}, {} }}",
                 format_key_schema(&ks),
@@ -318,7 +317,9 @@ mod tests {
 
     fn td(json: &str) -> Val {
         let m = crate::schema::model().expect("model");
-        let s = m.shape("com.amazonaws.dynamodb#TableDescription").expect("shape");
+        let s = m
+            .shape("com.amazonaws.dynamodb#TableDescription")
+            .expect("shape");
         sjson::Deser::new(m, json.as_bytes(), false)
             .read_struct(s)
             .expect("deserialize")

@@ -1,0 +1,118 @@
+// Probe for drivers-mongodb-rs: datasource.AnalyzeMongodb's body (copied from
+// datasource/mongo.go, so that mongodb+srv:// URLs, which datasource.Analyze never routes to
+// it, can be analyzed) followed by output/json, printed like the main probe.
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+
+	"github.com/k1LoW/tbls/drivers/mongodb"
+	jsonout "github.com/k1LoW/tbls/output/json"
+	"github.com/k1LoW/tbls/schema"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/mongo/readpref"
+)
+
+func analyzeMongodb(urlstr string) (*schema.Schema, error) {
+	s := &schema.Schema{}
+	u, err := url.Parse(urlstr)
+	if err != nil {
+		return s, err
+	}
+	values := u.Query()
+	parsedPath := strings.Split(u.Path, "/")
+	if len(parsedPath) != 2 {
+		return nil, errors.New("no database name in the connection string")
+	}
+	dbName := parsedPath[1]
+	ctx := context.Background()
+	client, err := mongo.Connect(ctx, options.Client().ApplyURI(urlstr))
+	if err != nil {
+		return s, err
+	}
+	err = client.Ping(ctx, readpref.Primary())
+	if err != nil {
+		return s, err
+	}
+	defer func() {
+		if err = client.Disconnect(ctx); err != nil {
+			panic(err)
+		}
+	}()
+	sampleSize, err := strconv.ParseInt(values.Get("sampleSize"), 10, 0)
+	if err != nil {
+		sampleSize = 1000
+	}
+	multipleFieldType, err := strconv.ParseBool(values.Get("multipleFieldType"))
+	if err != nil {
+		multipleFieldType = false
+	}
+	driver, err := mongodb.New(ctx, client, dbName, sampleSize, multipleFieldType)
+	if err != nil {
+		return s, err
+	}
+	err = driver.Analyze(s)
+	if err != nil {
+		return s, err
+	}
+	return s, nil
+}
+
+func extra(s *schema.Schema) string {
+	var b strings.Builder
+	for _, t := range s.Tables {
+		for _, c := range t.Columns {
+			occ, pct := "-", "-"
+			if c.Occurrences.Valid {
+				occ = fmt.Sprintf("%d", c.Occurrences.Int32)
+			}
+			if c.Percents.Valid {
+				pct = fmt.Sprintf("%016x", math.Float64bits(c.Percents.Float64))
+			}
+			line, _ := json.Marshal([]string{t.Name, c.Name, occ, pct})
+			b.Write(line)
+			b.WriteByte('\n')
+		}
+	}
+	return b.String()
+}
+
+func main() {
+	out := []map[string]any{}
+	for _, dsn := range os.Args[2:] {
+		res := map[string]any{"dsn": dsn}
+		s, err := analyzeMongodb(dsn)
+		if err != nil {
+			res["error"] = err.Error()
+		} else {
+			res["error"] = nil
+			for _, inline := range []bool{false, true} {
+				buf := &bytes.Buffer{}
+				if err := jsonout.New(inline).OutputSchema(buf, s); err != nil {
+					res["error"] = "OUTPUT: " + err.Error()
+				}
+				if inline {
+					res["json_inline"] = buf.String()
+				} else {
+					res["json"] = buf.String()
+				}
+			}
+			res["extra"] = extra(s)
+		}
+		out = append(out, res)
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", " ")
+	_ = enc.Encode(out)
+}

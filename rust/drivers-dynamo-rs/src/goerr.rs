@@ -47,10 +47,7 @@ pub enum Leaf {
     },
     /// A `*url.Error` from `http.Client.Do` (`<Op> "<url>": <cause>`); the flags describe a
     /// `*net.DNSError` in its cause chain.
-    Url {
-        text: String,
-        dns: Option<Dns>,
-    },
+    Url { text: String, dns: Option<Dns> },
     /// `errors.Join(a, b)`.
     Join(Box<GoError>, Box<GoError>),
     /// endpointcreds' `*client.EndpointError` (`<code>: <message>`, with its own
@@ -193,12 +190,8 @@ impl fmt::Display for GoError {
         for l in &self.layers {
             match l {
                 Layer::Wrap(p) => f.write_str(p)?,
-                Layer::Operation { service, op } => {
-                    write!(f, "operation error {service}: {op}, ")?
-                }
-                Layer::MaxAttempts(n) => {
-                    write!(f, "exceeded maximum number of attempts, {n}, ")?
-                }
+                Layer::Operation { service, op } => write!(f, "operation error {service}: {op}, ")?,
+                Layer::MaxAttempts(n) => write!(f, "exceeded maximum number of attempts, {n}, ")?,
                 Layer::AwsResponse { status, request_id } => write!(
                     f,
                     "https response error StatusCode: {status}, RequestID: {request_id}, "

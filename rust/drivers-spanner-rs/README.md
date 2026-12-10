@@ -137,7 +137,8 @@ all of gcp.go's credential variables (via gcpauth).
   `SPANNER_DISABLE_BUILTIN_METRICS=true`, the Go client detects the GCP resource and exports
   client-side metrics (OpenTelemetry) to `monitoring.googleapis.com` in the background and at
   `Close`; failures are not printed (verified: no stderr with a rejected key). The Rust port
-  sends no telemetry. Credential errors the exporter's construction would raise first are the
+  sends no telemetry: an intentional deviation from Go, approved by the user (ADR-019,
+  no incidental telemetry). Credential errors the exporter's construction would raise first are the
   same texts as the Spanner client's (verified for every offline credential case).
 - Transport details: HTTP/2 SETTINGS/window sizes, keepalive pings (120 s), the exact
   `grpc-timeout` value (computed from the remaining deadline the same way), session creation

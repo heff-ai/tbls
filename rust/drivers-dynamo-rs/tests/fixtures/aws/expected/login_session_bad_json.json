@@ -1,0 +1,6 @@
+{
+ "error": "operation error DynamoDB: ListTables, get identity: get credentials: failed to refresh cached credentials, load login token: json: cannot unmarshal number into Go struct field .accessToken.accessKeyId of type string",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

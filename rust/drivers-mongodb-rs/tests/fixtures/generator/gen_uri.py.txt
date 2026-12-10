@@ -1,0 +1,21 @@
+"""Write tests/fixtures/uri/expected.json from the Go probe and compare the Rust probe.
+usage (from the crate directory, after `cargo build --example probe`):
+    python3 gen_uri.py tests/fixtures/uri/uris.txt tests/fixtures/uri/expected.json <go probe>"""
+import json, subprocess, sys
+GO = sys.argv[3]
+RS = "target/debug/examples/probe"
+uris = [l.rstrip("\n") for l in open(sys.argv[1]) if l.strip()]
+go = json.loads(subprocess.run([GO, "analyze"] + uris, capture_output=True, text=True).stdout)
+rs = json.loads(subprocess.run([RS] + uris, capture_output=True, text=True).stdout)
+out = []
+same = diff = uns = 0
+for u, g, r in zip(uris, go, rs):
+    ge, re_ = g.get("error"), r.get("error")
+    out.append({"dsn": u, "error": ge})
+    if re_ and re_.startswith("UNSUPPORTED"):
+        uns += 1; print("UNSUP", u, "|", re_[:120], "| go:", ge); continue
+    if ge == re_: same += 1
+    else:
+        diff += 1; print("DIFF", u, "\n  go:", ge, "\n  rs:", re_)
+json.dump(out, open(sys.argv[2], "w"), indent=1, ensure_ascii=False); open(sys.argv[2], "a").write("\n")
+print("same", same, "diff", diff, "unsupported", uns)

@@ -1,0 +1,110 @@
+[
+ {
+  "dsn": "mongodb://mongoadmin:secret@localhost:27030/tblsm_tls?authSource=admin&tls=true&tlsCAFile=tests/fixtures/tls/ca.pem",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_tls.items\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"n\",\n          \"type\": \"int64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"name\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"name_1\",\n          \"def\": \"{\\\"name\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_tls.items\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_tls.items\",\"n\",\"1\",\"4059000000000000\"]\n[\"tblsm_tls.items\",\"name\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://localhost:27030/tblsm_tls?authMechanism=MONGODB-X509&tls=true&tlsCAFile=tests/fixtures/tls/ca.pem&tlsCertificateKeyFile=tests/fixtures/tls/client.pem",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_tls.items\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"n\",\n          \"type\": \"int64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"name\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"name_1\",\n          \"def\": \"{\\\"name\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_tls.items\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_tls.items\",\"n\",\"1\",\"4059000000000000\"]\n[\"tblsm_tls.items\",\"name\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://localhost:27030/tblsm_tls?authMechanism=MONGODB-X509&tls=true&tlsCAFile=tests/fixtures/tls/ca.pem&tlsCertificateKeyFile=tests/fixtures/tls/clientec.pem",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_tls.items\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"n\",\n          \"type\": \"int64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"name\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"name_1\",\n          \"def\": \"{\\\"name\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_tls.items\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_tls.items\",\"n\",\"1\",\"4059000000000000\"]\n[\"tblsm_tls.items\",\"name\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://mongoadmin:secret@localhost:27030/tblsm_tls?authSource=admin&tls=true&serverSelectionTimeoutMS=1500",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:27030, Type: Unknown, Last error: tls: failed to verify certificate: x509: certificate signed by unknown authority }, ] }",
+  "json": null,
+  "extra": null
+ },
+ {
+  "dsn": "mongodb://mongoadmin:secret@127.0.0.1:27030/tblsm_tls?authSource=admin&tls=true&tlsCAFile=tests/fixtures/tls/ca.pem",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_tls.items\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"n\",\n          \"type\": \"int64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"name\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"name_1\",\n          \"def\": \"{\\\"name\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_tls.items\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_tls.items\",\"n\",\"1\",\"4059000000000000\"]\n[\"tblsm_tls.items\",\"name\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://mongoadmin:secret@localhost:27030/tblsm_tls?authSource=admin&tls=true&tlsInsecure=true",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_tls.items\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"n\",\n          \"type\": \"int64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"name\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"name_1\",\n          \"def\": \"{\\\"name\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_tls.items\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_tls.items\",\"n\",\"1\",\"4059000000000000\"]\n[\"tblsm_tls.items\",\"name\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://mongoadmin:secret@localhost:27030/tblsm_tls?authSource=admin&tls=true&tlsCAFile=tests/fixtures/tls/other-ca.pem&serverSelectionTimeoutMS=1500",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:27030, Type: Unknown, Last error: tls: failed to verify certificate: x509: certificate signed by unknown authority }, ] }",
+  "json": null,
+  "extra": null
+ },
+ {
+  "dsn": "mongodb://localhost:27030/tblsm_tls?authMechanism=MONGODB-X509&tls=true&tlsCAFile=tests/fixtures/tls/ca.pem",
+  "error": "connection() error occurred during connection handshake: auth error: round trip error: (AuthenticationFailed) No user name provided",
+  "json": null,
+  "extra": null
+ },
+ {
+  "dsn": "mongodb://mongoadmin:secret@localhost:27030/tblsm_tls?authSource=admin&authMechanism=SCRAM-SHA-1&tls=true&tlsCAFile=tests/fixtures/tls/ca.pem",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_tls.items\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"n\",\n          \"type\": \"int64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"name\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"name_1\",\n          \"def\": \"{\\\"name\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_tls.items\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_tls.items\",\"n\",\"1\",\"4059000000000000\"]\n[\"tblsm_tls.items\",\"name\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://localhost:27042/tblsm_rs",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_rs.c\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"a\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"a_1\",\n          \"def\": \"{\\\"a\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_rs.c\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_rs.c\",\"a\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://localhost:27043/tblsm_rs",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_rs.c\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"a\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"a_1\",\n          \"def\": \"{\\\"a\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_rs.c\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_rs.c\",\"a\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://localhost:27042/tblsm_rs?directConnection=true",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_rs.c\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"a\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"a_1\",\n          \"def\": \"{\\\"a\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_rs.c\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_rs.c\",\"a\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://localhost:27042/tblsm_rs?readPreference=secondary",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_rs.c\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"a\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"a_1\",\n          \"def\": \"{\\\"a\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_rs.c\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_rs.c\",\"a\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://localhost:27041/tblsm_rs?readPreference=secondaryPreferred&readPreferenceTags=dc:west",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_rs.c\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"a\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"a_1\",\n          \"def\": \"{\\\"a\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_rs.c\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_rs.c\",\"a\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://localhost:27041/tblsm_rs?replicaSet=rs0&readConcernLevel=majority",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_rs.c\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"a\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"a_1\",\n          \"def\": \"{\\\"a\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_rs.c\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_rs.c\",\"a\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://localhost:27041/tblsm_rs?replicaSet=rs1&serverSelectionTimeoutMS=1500",
+  "error": "server selection error: server selection timeout, current topology: { Type: ReplicaSetNoPrimary, Servers: [] }",
+  "json": null,
+  "extra": null
+ },
+ {
+  "dsn": "mongodb://localhost:27041,localhost:27017/tblsm_rs?serverSelectionTimeoutMS=1500",
+  "error": null,
+  "json": "{\n  \"tables\": [\n    {\n      \"name\": \"tblsm_rs.c\",\n      \"type\": \"collection\",\n      \"comment\": \"Count of documents is 1\",\n      \"columns\": [\n        {\n          \"name\": \"_id\",\n          \"type\": \"float64\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"a\",\n          \"type\": \"string\",\n          \"nullable\": false\n        }\n      ],\n      \"indexes\": [\n        {\n          \"name\": \"_id_\",\n          \"def\": \"{\\\"_id\\\": {\\\"$numberInt\\\":\\\"1\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        },\n        {\n          \"name\": \"a_1\",\n          \"def\": \"{\\\"a\\\": {\\\"$numberDouble\\\":\\\"1.0\\\"}}\",\n          \"table\": null,\n          \"columns\": null,\n          \"comment\": \"Non-unique, Version 2\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"mongodb\",\n    \"meta\": {\n      \"dict\": {\n        \"Column\": \"Attribute\",\n        \"Columns\": \"Attributes\",\n        \"Indexes\": \"Indexes\"\n      }\n    }\n  }\n}\n",
+  "extra": "[\"tblsm_rs.c\",\"_id\",\"1\",\"4059000000000000\"]\n[\"tblsm_rs.c\",\"a\",\"1\",\"4059000000000000\"]\n"
+ },
+ {
+  "dsn": "mongodb://localhost:27041/tblsm_rs?readPreference=secondary&readPreferenceTags=dc:north&serverSelectionTimeoutMS=1500",
+  "error": "server selection error: server selection timeout, current topology: { Type: ReplicaSetWithPrimary, Servers: [{ Addr: localhost:27041, Type: RSPrimary, Tag sets: dc=east, Average RTT: <rtt> }, { Addr: localhost:27042, Type: RSSecondary, Tag sets: dc=west, Average RTT: <rtt> }, { Addr: localhost:27043, Type: RSArbiter, Average RTT: <rtt> }, ] }",
+  "json": null,
+  "extra": null
+ }
+]

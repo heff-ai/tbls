@@ -10,8 +10,13 @@ use crate::sjson::Val;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Tok {
-    Start { local: String, attrs: Vec<(String, String)> },
-    End { local: String },
+    Start {
+        local: String,
+        attrs: Vec<(String, String)>,
+    },
+    End {
+        local: String,
+    },
     Text(String),
     /// Comments, processing instructions and directives (`xml.Comment`, `xml.ProcInst`,
     /// `xml.Directive`): their Go type names.
@@ -392,11 +397,13 @@ impl<'a> Deser<'a> {
     pub fn read_struct(&mut self, s: &'a Shape) -> Result<Val, XErr> {
         let mut out: Vec<(String, Val)> = Vec::new();
         while let Some(name) = self.next_start()? {
-            let Some(m) = s
-                .members
-                .iter()
-                .find(|m| m.traits.xml_name.as_deref().unwrap_or(&m.name).eq_ignore_ascii_case(&name))
-            else {
+            let Some(m) = s.members.iter().find(|m| {
+                m.traits
+                    .xml_name
+                    .as_deref()
+                    .unwrap_or(&m.name)
+                    .eq_ignore_ascii_case(&name)
+            }) else {
                 self.skip()?;
                 continue;
             };
@@ -431,10 +438,7 @@ impl<'a> Deser<'a> {
             Ty::Integer | Ty::IntEnum => 32,
             Ty::Long => 64,
             _ => {
-                return Err(XErr::Unsupported(format!(
-                    "an XML {:?} member",
-                    t.ty
-                )));
+                return Err(XErr::Unsupported(format!("an XML {:?} member", t.ty)));
             }
         };
         let text = self.chardata()?;
@@ -449,7 +453,9 @@ fn parse_int_bits(s: &str, bits: u32) -> Result<i64, XErr> {
     if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) {
         return derr(format!("strconv.ParseInt: parsing {q}: invalid syntax"));
     }
-    let v: i128 = s.parse().map_err(|_| XErr::Go(format!("strconv.ParseInt: parsing {q}: value out of range")))?;
+    let v: i128 = s
+        .parse()
+        .map_err(|_| XErr::Go(format!("strconv.ParseInt: parsing {q}: value out of range")))?;
     let max = (1i128 << (bits - 1)) - 1;
     if v > max || v < -max - 1 {
         return derr(format!("strconv.ParseInt: parsing {q}: value out of range"));
@@ -508,8 +514,27 @@ pub fn parse_date_time(s: &str) -> Option<i64> {
         _ => return None,
     };
     let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
-    let mdays = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    if !(1..=12).contains(&mo) || d < 1 || d > *mdays.get(mo as usize - 1)? || h > 23 || mi > 59 || sec > 59 {
+    let mdays = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    if !(1..=12).contains(&mo)
+        || d < 1
+        || d > *mdays.get(mo as usize - 1)?
+        || h > 23
+        || mi > 59
+        || sec > 59
+    {
         return None;
     }
     let days = crate::rt::days_from_civil(y, mo as u32, d as u32);
@@ -522,7 +547,9 @@ mod tests {
 
     #[test]
     fn tokens() {
-        let mut d = Decoder::new("<?xml version=\"1.0\"?>\n<a x='1'><b>t &amp; &#65;</b><c/><!-- k --></a>");
+        let mut d = Decoder::new(
+            "<?xml version=\"1.0\"?>\n<a x='1'><b>t &amp; &#65;</b><c/><!-- k --></a>",
+        );
         assert_eq!(d.token(), Ok(Tok::Other("xml.ProcInst")));
         assert_eq!(d.token(), Ok(Tok::Text("\n".into())));
         assert!(matches!(d.token(), Ok(Tok::Start { local, .. }) if local == "a"));
@@ -547,7 +574,10 @@ mod tests {
     #[test]
     fn dates() {
         assert_eq!(parse_date_time("1970-01-01T00:00:01Z"), Some(1_000_000_000));
-        assert_eq!(parse_date_time("1970-01-01T00:00:01.5+00:00"), Some(1_500_000_000));
+        assert_eq!(
+            parse_date_time("1970-01-01T00:00:01.5+00:00"),
+            Some(1_500_000_000)
+        );
         assert_eq!(parse_date_time("1970-01-01T01:00:00+01:00"), Some(0));
         assert_eq!(parse_date_time("yesterday"), None);
     }

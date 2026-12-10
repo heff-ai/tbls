@@ -251,8 +251,7 @@ pub fn new_env_config(env: &Env) -> Result<EnvConfig> {
     let k = "AWS_RETRY_MODE";
     let v = env.get(k);
     if !v.is_empty() {
-        c.retry_mode =
-            parse_retry_mode(&v).map_err(|e| go(format!("invalid {k} value, {e}")))?;
+        c.retry_mode = parse_retry_mode(&v).map_err(|e| go(format!("invalid {k} value, {e}")))?;
     }
     c.base_endpoint = env.get("AWS_ENDPOINT_URL");
     c.ignore_configured_endpoints = env_bool(env, "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS")?;
@@ -274,7 +273,11 @@ pub fn new_env_config(env: &Env) -> Result<EnvConfig> {
         "AWS_RESPONSE_CHECKSUM_VALIDATION",
     ] {
         let v = env.get(k);
-        if !v.is_empty() && !matches!(v.to_lowercase().as_str(), "when_supported" | "when_required")
+        if !v.is_empty()
+            && !matches!(
+                v.to_lowercase().as_str(),
+                "when_supported" | "when_required"
+            )
         {
             return Err(go(format!(
                 "invalid value for environment variable, {k}={v}, must be when_supported/when_required"
@@ -284,7 +287,12 @@ pub fn new_env_config(env: &Env) -> Result<EnvConfig> {
     c.auth_scheme_preference = auth_scheme_preference_list(&env.get("AWS_AUTH_SCHEME_PREFERENCE"));
     let k = "AWS_RESTRICT_FILE_PERMISSIONS";
     let v = env.get(k);
-    if !v.is_empty() && !matches!(v.to_lowercase().as_str(), "user_read_write" | "unrestricted") {
+    if !v.is_empty()
+        && !matches!(
+            v.to_lowercase().as_str(),
+            "user_read_write" | "unrestricted"
+        )
+    {
         return Err(go(format!(
             "invalid value for environment variable, {k}={v}, must be user_read_write/unrestricted"
         )));
@@ -316,7 +324,14 @@ fn imds_endpoint_mode(v: &str) -> std::result::Result<String, String> {
 
 /// `aws.DefaultsMode.SetFromString` (lower-cased canonical names).
 pub fn defaults_mode(v: &str) -> Option<String> {
-    for m in ["auto", "cross-region", "in-region", "legacy", "mobile", "standard"] {
+    for m in [
+        "auto",
+        "cross-region",
+        "in-region",
+        "legacy",
+        "mobile",
+        "standard",
+    ] {
         if v.eq_ignore_ascii_case(m) {
             return Some(m.to_string());
         }
@@ -511,7 +526,11 @@ impl SharedConfig {
     /// `GetServiceBaseEndpoint` (the `services` section's `endpoint_url`).
     pub fn service_base_endpoint(&self, sdk_id: &str) -> Option<String> {
         let key = sdk_id.to_lowercase().replace(' ', "_");
-        self.services.as_ref()?.get(&key)?.get("endpoint_url").cloned()
+        self.services
+            .as_ref()?
+            .get(&key)?
+            .get("endpoint_url")
+            .cloned()
     }
 }
 
@@ -705,7 +724,11 @@ fn set_from_ini_section(c: &mut SharedConfig, profile: &str, s: &Section) -> Res
             "a shared config section without a name (Go prints a map's values)",
         ));
     }
-    let wrap = |e: String| go(format!("error fetching config from profile, {profile}, {e}"));
+    let wrap = |e: String| {
+        go(format!(
+            "error fetching config from profile, {profile}, {e}"
+        ))
+    };
     if let Some(last) = s.errors.last() {
         let n = s.errors.len();
         return Err(wrap(format!("Error using profile: \n {n}, {last}\n")));
@@ -766,9 +789,8 @@ fn set_from_ini_section(c: &mut SharedConfig, profile: &str, s: &Section) -> Res
         })?;
     }
     if s.has("retry_mode") {
-        c.retry_mode = parse_retry_mode(&s.string("retry_mode")).map_err(|e| {
-            wrap(format!("failed to load retry_mode from shared config, {e}"))
-        })?;
+        c.retry_mode = parse_retry_mode(&s.string("retry_mode"))
+            .map_err(|e| wrap(format!("failed to load retry_mode from shared config, {e}")))?;
     }
     update_string(&mut c.custom_ca_bundle, s, "ca_bundle");
     update_string(&mut c.app_id, s, "sdk_ua_app_id");
@@ -827,10 +849,16 @@ fn set_from_ini_section(c: &mut SharedConfig, profile: &str, s: &Section) -> Res
             }
         }
     }
-    for k in ["request_checksum_calculation", "response_checksum_validation"] {
+    for k in [
+        "request_checksum_calculation",
+        "response_checksum_validation",
+    ] {
         if s.has(k) {
             let v = s.string(k);
-            if !matches!(v.to_lowercase().as_str(), "when_supported" | "when_required") {
+            if !matches!(
+                v.to_lowercase().as_str(),
+                "when_supported" | "when_required"
+            ) {
                 return Err(wrap(format!(
                     "failed to load {k} from shared config, invalid value for shared config profile field, {k}={v}, must be when_supported/when_required"
                 )));
@@ -1125,7 +1153,11 @@ impl ClientCfg {
         if goos == "android" || goos == "ios" {
             return "mobile".into();
         }
-        let mut current = if exec.is_empty() { String::new() } else { env_region.clone() };
+        let mut current = if exec.is_empty() {
+            String::new()
+        } else {
+            env_region.clone()
+        };
         if current.is_empty() && !imds_region.is_empty() {
             current = imds_region.clone();
         }
@@ -1140,9 +1172,7 @@ impl ClientCfg {
 
     /// `internalConfig.ResolveUseFIPSEndpoint` over [env, shared].
     pub fn use_fips(&self) -> Option<bool> {
-        self.env
-            .use_fips_endpoint
-            .or(self.shared.use_fips_endpoint)
+        self.env.use_fips_endpoint.or(self.shared.use_fips_endpoint)
     }
 
     pub fn use_dual_stack(&self) -> Option<bool> {
@@ -1356,12 +1386,18 @@ mod tests {
             "[default]\nregion = eu-west-1\n[profile a]\nrole_arn = arn:aws:iam::1:role/r\nsource_profile = b\n[profile b]\nregion = x\n[profile c]\nsource_profile = b\n",
         )
         .expect("write");
-        std::fs::write(&credf, "[b]\naws_access_key_id = K\naws_secret_access_key = S\n[p]\naws_access_key_id = K\n")
-            .expect("write");
+        std::fs::write(
+            &credf,
+            "[b]\naws_access_key_id = K\naws_secret_access_key = S\n[p]\naws_access_key_id = K\n",
+        )
+        .expect("write");
         let run = |profile: &str| {
             let e = env(&[
                 ("AWS_CONFIG_FILE", cfgf.to_str().unwrap_or_default()),
-                ("AWS_SHARED_CREDENTIALS_FILE", credf.to_str().unwrap_or_default()),
+                (
+                    "AWS_SHARED_CREDENTIALS_FILE",
+                    credf.to_str().unwrap_or_default(),
+                ),
                 ("AWS_PROFILE", profile),
             ]);
             let ec = new_env_config(&e).expect("env");
@@ -1373,7 +1409,9 @@ mod tests {
         assert_eq!(src.credentials.access_key_id, "K");
         assert_eq!(
             run("c").err(),
-            Some(go("credential type source_profile requires role_arn, profile c"))
+            Some(go(
+                "credential type source_profile requires role_arn, profile c"
+            ))
         );
         assert_eq!(
             run("nope").err(),
@@ -1382,7 +1420,7 @@ mod tests {
         assert_eq!(
             run("p").err(),
             Some(go(
-                "error fetching config from profile, p, Error using profile: \n 1, partial credentials found for profile p\n"
+                "error fetching config from profile, p, Error using profile: \n 2, partial credentials found for profile p\n"
             ))
         );
         let _ = std::fs::remove_dir_all(&dir);

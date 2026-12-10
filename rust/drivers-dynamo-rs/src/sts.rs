@@ -56,13 +56,21 @@ fn query_error(model: &Model, r: &OpResponse<'_>) -> OpError {
     };
     let (code, message, body) = match xml::protocol_error_info(text) {
         Ok((c, m, b)) => (
-            if c.is_empty() { "UnknownError".to_string() } else { c },
+            if c.is_empty() {
+                "UnknownError".to_string()
+            } else {
+                c
+            },
             m,
             b,
         ),
         Err(e) => return deser(xerr_go(e)),
     };
-    let message = if message.is_empty() { code.clone() } else { message };
+    let message = if message.is_empty() {
+        code.clone()
+    } else {
+        message
+    };
     let Some(shape) = model.query_error_shape("sts", &code) else {
         return OpError::Go(GoError::leaf(Leaf::Api {
             code,
@@ -71,10 +79,12 @@ fn query_error(model: &Model, r: &OpResponse<'_>) -> OpError {
         }));
     };
     let v = match body.as_deref().filter(|b| !b.is_empty()) {
-        Some(b) => match xml::Deser::over_element(model, b).and_then(|mut d| d.read_struct(shape)) {
-            Ok(v) => v,
-            Err(e) => return deser(xerr_go(e)),
-        },
+        Some(b) => {
+            match xml::Deser::over_element(model, b).and_then(|mut d| d.read_struct(shape)) {
+                Ok(v) => v,
+                Err(e) => return deser(xerr_go(e)),
+            }
+        }
         None => Val::Struct(Vec::new()),
     };
     let code = shape
@@ -97,7 +107,8 @@ fn query_error(model: &Model, r: &OpResponse<'_>) -> OpError {
 
 /// One STS operation: the deserialized `<Action>Result` (empty body: empty output).
 fn call(rt: &Runtime, sts: &Client, req: &OpRequest, action: &str) -> OpResult<Val> {
-    let model = schema::model().ok_or_else(|| OpError::Unsupported("the embedded schemas".into()))?;
+    let model =
+        schema::model().ok_or_else(|| OpError::Unsupported("the embedded schemas".into()))?;
     let out_shape = format!("com.amazonaws.sts#{action}Response");
     let de = |r: &OpResponse<'_>| -> OpResult<Val> {
         if !(200..300).contains(&r.status) {
@@ -119,7 +130,12 @@ fn call(rt: &Runtime, sts: &Client, req: &OpRequest, action: &str) -> OpResult<V
     sts.invoke(rt, req, &de)
 }
 
-fn sts_request(action: &'static str, body: String, anonymous: bool, retry_codes: Vec<String>) -> OpRequest {
+fn sts_request(
+    action: &'static str,
+    body: String,
+    anonymous: bool,
+    retry_codes: Vec<String>,
+) -> OpRequest {
     OpRequest {
         op: action,
         method: "POST",
@@ -147,7 +163,11 @@ fn credentials(out: &Val) -> Result<Credentials, String> {
         .and_then(|u| u.str("Arn"))
         .map(|arn| {
             let parts: Vec<&str> = arn.split(':').collect();
-            parts.get(4).filter(|_| parts.len() >= 5).map(|p| p.to_string()).unwrap_or_default()
+            parts
+                .get(4)
+                .filter(|_| parts.len() >= 5)
+                .map(|p| p.to_string())
+                .unwrap_or_default()
         })
         .unwrap_or_default();
     Ok(Credentials {
@@ -185,7 +205,12 @@ pub fn assume_role(
     if let Some(e) = external_id {
         members.push(("ExternalId", e.to_string()));
     }
-    let req = sts_request("AssumeRole", form("AssumeRole", &members), false, Vec::new());
+    let req = sts_request(
+        "AssumeRole",
+        form("AssumeRole", &members),
+        false,
+        Vec::new(),
+    );
     let out = call(rt, sts, &req, "AssumeRole")?;
     credentials(&out).map_err(|t| OpError::Go(GoError::text(t)))
 }
@@ -243,7 +268,13 @@ mod tests {
     #[test]
     fn forms() {
         assert_eq!(
-            form("AssumeRole", &[("RoleSessionName", "a b".into()), ("DurationSeconds", "900".into())]),
+            form(
+                "AssumeRole",
+                &[
+                    ("RoleSessionName", "a b".into()),
+                    ("DurationSeconds", "900".into())
+                ]
+            ),
             "Action=AssumeRole&DurationSeconds=900&RoleSessionName=a+b&Version=2011-06-15"
         );
     }

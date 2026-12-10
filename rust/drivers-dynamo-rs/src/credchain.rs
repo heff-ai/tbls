@@ -124,7 +124,10 @@ fn resolve_from_profile(
         sources.push(src::HTTP);
         http_provider(
             cfg,
-            format!("http://169.254.170.2{}", env.container_credentials_relative_path),
+            format!(
+                "http://169.254.170.2{}",
+                env.container_credentials_relative_path
+            ),
             sources.clone(),
         )
     } else if !env.container_credentials_endpoint.is_empty() {
@@ -221,9 +224,7 @@ fn assume_role(
             "assume role with MFA enabled, but AssumeRoleTokenProvider session option not set.",
         ));
     }
-    let duration_seconds = shared
-        .role_duration_seconds
-        .filter(|d| d / 60 > 15);
+    let duration_seconds = shared.role_duration_seconds.filter(|d| d / 60 > 15);
     Ok(CredSpec::AssumeRole {
         sts: snapshot(cfg, Some(base)),
         role_arn: shared.role_arn.clone(),
@@ -285,7 +286,9 @@ fn http_provider(cfg: &ClientCfg, url: String, sources: Vec<&'static str>) -> Cr
             cfg: snapshot(cfg, None),
             url,
             auth_token: cfg.env.container_authorization_token.clone(),
-            auth_token_file: cfg.sources_env.get("AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE"),
+            auth_token_file: cfg
+                .sources_env
+                .get("AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE"),
             sources,
         },
         300,
@@ -300,7 +303,9 @@ fn ip_allowed(ip: &std::net::IpAddr) -> bool {
     };
     let ecs: std::net::Ipv6Addr = std::net::Ipv4Addr::new(169, 254, 170, 2).to_ipv6_mapped();
     let eks4: std::net::Ipv6Addr = std::net::Ipv4Addr::new(169, 254, 170, 23).to_ipv6_mapped();
-    let eks6: std::net::Ipv6Addr = "fd00:ec2::23".parse().unwrap_or(std::net::Ipv6Addr::UNSPECIFIED);
+    let eks6: std::net::Ipv6Addr = "fd00:ec2::23"
+        .parse()
+        .unwrap_or(std::net::Ipv6Addr::UNSPECIFIED);
     let loopback = match ip {
         std::net::IpAddr::V4(v4) => v4.is_loopback(),
         std::net::IpAddr::V6(v6) => {
@@ -357,11 +362,7 @@ fn local_http_provider(
 }
 
 /// `resolveLoginCredentials`: `logincreds.StandardCachedTokenFilepath(session, dir)`.
-fn login_provider(
-    cfg: &ClientCfg,
-    session: &str,
-    sources: Vec<&'static str>,
-) -> Result<CredSpec> {
+fn login_provider(cfg: &ClientCfg, session: &str, sources: Vec<&'static str>) -> Result<CredSpec> {
     use sha2::Digest as _;
     let session = crate::ini::go_trim_space(session);
     let mut dir = cfg.sources_env.get("AWS_LOGIN_CACHE_DIRECTORY");

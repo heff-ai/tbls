@@ -191,9 +191,12 @@ impl Model {
             return Some(s);
         }
         let ids = self.errors.get(service)?;
-        ids.iter()
-            .filter_map(|id| self.shapes.get(id))
-            .find(|s| s.traits.aws_query_error.as_ref().is_some_and(|(c, _)| c == code))
+        ids.iter().filter_map(|id| self.shapes.get(id)).find(|s| {
+            s.traits
+                .aws_query_error
+                .as_ref()
+                .is_some_and(|(c, _)| c == code)
+        })
     }
 }
 
@@ -209,7 +212,10 @@ mod tests {
             .expect("shape");
         assert_eq!(s.ty, Ty::Structure);
         assert!(s.member("TableNames").is_some());
-        assert!(m.error_shape("dynamodb", "ResourceNotFoundException").is_some());
+        assert!(
+            m.error_shape("dynamodb", "ResourceNotFoundException")
+                .is_some()
+        );
         assert!(m.error_shape("dynamodb", "Nope").is_none());
     }
 }

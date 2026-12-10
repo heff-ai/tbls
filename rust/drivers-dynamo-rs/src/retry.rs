@@ -368,7 +368,8 @@ pub fn standard_retryable(e: &GoError) -> Option<bool> {
     if e.connection_error()
         || text.contains("use of closed network connection")
         || text.contains("connection reset")
-        || e.url_error().is_some_and(|u| u.contains("connection refused"))
+        || e.url_error()
+            .is_some_and(|u| u.contains("connection refused"))
     {
         return Some(true);
     }
@@ -415,7 +416,9 @@ mod tests {
         a.update(11 * SECOND, false);
         a.update(12 * SECOND, true);
         assert!(a.enabled);
-        assert!(a.acquire(12 * SECOND, 1.0).is_some());
+        // One token was refilled; the next one needs (1 - 0) / 0.784 seconds.
+        assert_eq!(a.acquire(12 * SECOND, 1.0), None);
+        assert_eq!(a.acquire(12 * SECOND, 1.0), Some((1.0 / 0.784 * SECOND as f64) as Nanos));
     }
 
     #[test]

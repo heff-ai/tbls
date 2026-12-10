@@ -31,6 +31,12 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   Debug a decline with `cargo run --example why -- <command> <args>` in `rust/cmd-rs`, from a
   copy of `rust/app-cases/files`.
 
+## Pending: user-configurable logging (ADR-019)
+
+ADR-019 keeps user-configurable logging as a feature. These are declined (fall back) today and
+must be implemented before `app lift`: `GOOGLE_SDK_GO_LOGGING_LEVEL` (BigQuery, Spanner),
+`GRPC_GO_LOG_*` and Spanner client-options logging. Check other drivers' READMEs for the same.
+
 ## Pending: benchmark Go vs Rust after the migration (user request, 2026-12-10)
 
 Run once the cloud-driver, TLS and audit workflows have landed and replay is 545/545, on a quiet

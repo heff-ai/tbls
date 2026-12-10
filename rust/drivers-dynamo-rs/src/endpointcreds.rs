@@ -175,7 +175,11 @@ impl HttpProvider {
                     Kind::Null => None,
                     Kind::String(s) => match parse_rfc3339(&s) {
                         Some(n) => Some(n),
-                        None => return unsupported(format!("an Expiration Go's time.Time may reject ({s})")),
+                        None => {
+                            return unsupported(format!(
+                                "an Expiration Go's time.Time may reject ({s})"
+                            ));
+                        }
                     },
                     _ => return unsupported("a non-string Expiration (time.Time.UnmarshalJSON)"),
                 }
@@ -206,14 +210,18 @@ impl HttpProvider {
             Err(gohttp::Error::Unsupported(u)) => return out(unsupported(u)),
         };
         if !matches!(req.url.scheme.as_str(), "http" | "https") {
-            return out(unsupported("a container endpoint scheme other than http/https"));
+            return out(unsupported(
+                "a container endpoint scheme other than http/https",
+            ));
         }
         req.header.set("Accept", "application/json");
         if !token.is_empty() {
             req.header.set("Authorization", token);
         }
-        req.header
-            .set("Amz-Sdk-Request", &format!("attempt={attempt}; max={}", self.retryer.max_attempts));
+        req.header.set(
+            "Amz-Sdk-Request",
+            &format!("attempt={attempt}; max={}", self.retryer.max_attempts),
+        );
         let host = if req.host.is_empty() {
             req.url.host.clone()
         } else {
@@ -245,7 +253,9 @@ impl HttpProvider {
                         status: resp.status,
                     }))),
                     Ok(None) => unsupported("a null error document (Go dereferences nil)"),
-                    Err(OpError::Go(g)) => Err(deser(format!("failed to decode error message, {g}"))),
+                    Err(OpError::Go(g)) => {
+                        Err(deser(format!("failed to decode error message, {g}")))
+                    }
                     Err(u) => Err(u),
                 });
             }
@@ -269,7 +279,12 @@ impl HttpProvider {
 
 /// `time.Time.UnmarshalJSON` of an RFC 3339 string (a zone is required).
 pub fn parse_rfc3339(s: &str) -> Option<i64> {
-    if !(s.ends_with('Z') || s.len() > 6 && s.as_bytes().get(s.len() - 6).is_some_and(|c| *c == b'+' || *c == b'-')) {
+    if !(s.ends_with('Z')
+        || s.len() > 6
+            && s.as_bytes()
+                .get(s.len() - 6)
+                .is_some_and(|c| *c == b'+' || *c == b'-'))
+    {
         return None;
     }
     crate::xml::parse_date_time(s)

@@ -85,7 +85,8 @@ pub fn parse_servers(case: &Value) -> Vec<ServerDef> {
                 .iter()
                 .map(|x| Reply {
                     status: x["status"].as_u64().unwrap_or(200) as u16,
-                    reason: s(x, "reason").unwrap_or_else(|| reason(x["status"].as_u64().unwrap_or(200) as u16)),
+                    reason: s(x, "reason")
+                        .unwrap_or_else(|| reason(x["status"].as_u64().unwrap_or(200) as u16)),
                     headers: x["headers"]
                         .as_array()
                         .cloned()
@@ -161,10 +162,11 @@ fn pem_blocks(path: &str, typ: &str) -> Vec<Vec<u8>> {
 }
 
 pub fn tls_config(certs_dir: &str) -> Arc<rustls::ServerConfig> {
-    let certs: Vec<CertificateDer<'static>> = pem_blocks(&format!("{certs_dir}/server.pem"), "CERTIFICATE")
-        .into_iter()
-        .map(CertificateDer::from)
-        .collect();
+    let certs: Vec<CertificateDer<'static>> =
+        pem_blocks(&format!("{certs_dir}/server.pem"), "CERTIFICATE")
+            .into_iter()
+            .map(CertificateDer::from)
+            .collect();
     let key = PrivateKeyDer::Pkcs8(
         pem_blocks(&format!("{certs_dir}/server.key"), "PRIVATE KEY")
             .remove(0)
@@ -251,10 +253,9 @@ fn pick(routes: &[Route], head: &str, body: &[u8]) -> Option<Reply> {
 fn serve(conn: Box<dyn Conn>, name: &str, routes: &[Route], log: &Arc<Mutex<Vec<String>>>) {
     let mut r = BufReader::new(conn);
     while let Some((head, body)) = read_request(&mut r) {
-        log.lock().unwrap().push(format!(
-            "{name}\n{head}{}",
-            String::from_utf8_lossy(&body)
-        ));
+        log.lock()
+            .unwrap()
+            .push(format!("{name}\n{head}{}", String::from_utf8_lossy(&body)));
         let reply = pick(routes, &head, &body).unwrap_or(Reply {
             status: 404,
             reason: "Not Found".into(),
@@ -321,12 +322,17 @@ pub fn start(case: &Value, certs_dir: &str) -> Servers {
                 thread::spawn(move || {
                     if d.proxy {
                         // CONNECT host:port, then TLS for that host.
-                        let mut r = BufReader::new(Box::new(s.try_clone().unwrap()) as Box<dyn Conn>);
-                        let Some((head, _)) = read_request(&mut r) else { return };
+                        let mut r =
+                            BufReader::new(Box::new(s.try_clone().unwrap()) as Box<dyn Conn>);
+                        let Some((head, _)) = read_request(&mut r) else {
+                            return;
+                        };
                         log.lock().unwrap().push(format!("{}\n{head}", d.name));
                         let mut w = s.try_clone().unwrap();
                         if !head.starts_with("CONNECT ") {
-                            let _ = w.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n");
+                            let _ = w.write_all(
+                                b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n",
+                            );
                             return;
                         }
                         let _ = w.write_all(b"HTTP/1.1 200 OK\r\n\r\n");
