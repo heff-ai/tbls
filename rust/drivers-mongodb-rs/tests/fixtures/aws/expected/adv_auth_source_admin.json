@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "error": "error parsing uri: auth source must be $external",
+ "extra": null,
+ "http": [],
+ "json": null,
+ "name": "adv_auth_source_admin",
+ "requests": ""
+}

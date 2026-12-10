@@ -13,6 +13,7 @@ crate-type = ["rlib"]
 [dependencies]
 schema-rs = { path = "../schema-rs" }
 config-rs = { path = "../config-rs" }
+gosys = { path = "../crates/gosys" }
 output-rs = { path = "../output-rs" }
 
 [dev-dependencies]

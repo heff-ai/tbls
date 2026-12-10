@@ -1,0 +1,288 @@
+errno	536870912	argument list too long
+errno	536870913	permission denied
+errno	536870914	address already in use
+errno	536870915	cannot assign requested address
+errno	536870916	advertise error
+errno	536870917	address family not supported by protocol
+errno	536870918	resource temporarily unavailable
+errno	536870919	operation already in progress
+errno	536870920	invalid exchange
+errno	536870921	bad file descriptor
+errno	536870922	file descriptor in bad state
+errno	536870923	bad message
+errno	536870924	invalid request descriptor
+errno	536870925	invalid request code
+errno	536870926	invalid slot
+errno	536870927	bad font file format
+errno	536870928	device or resource busy
+errno	536870929	operation canceled
+errno	536870930	no child processes
+errno	536870931	channel number out of range
+errno	536870932	communication error on send
+errno	536870933	software caused connection abort
+errno	536870934	connection refused
+errno	536870935	connection reset by peer
+errno	536870936	resource deadlock avoided
+errno	536870937	resource deadlock avoided
+errno	536870938	destination address required
+errno	536870939	numerical argument out of domain
+errno	536870940	RFS specific error
+errno	536870941	disk quota exceeded
+errno	536870942	file exists
+errno	536870943	bad address
+errno	536870944	file too large
+errno	536870945	host is down
+errno	536870946	no route to host
+errno	536870947	identifier removed
+errno	536870948	invalid or incomplete multibyte or wide character
+errno	536870949	operation now in progress
+errno	536870950	interrupted system call
+errno	536870951	invalid argument
+errno	536870952	input/output error
+errno	536870953	transport endpoint is already connected
+errno	536870954	is a directory
+errno	536870955	is a named type file
+errno	536870956	key has expired
+errno	536870957	key was rejected by service
+errno	536870958	key has been revoked
+errno	536870959	level 2 halted
+errno	536870960	level 2 not synchronized
+errno	536870961	level 3 halted
+errno	536870962	level 3 reset
+errno	536870963	can not access a needed shared library
+errno	536870964	accessing a corrupted shared library
+errno	536870965	cannot exec a shared library directly
+errno	536870966	attempting to link in too many shared libraries
+errno	536870967	.lib section in a.out corrupted
+errno	536870968	link number out of range
+errno	536870969	too many levels of symbolic links
+errno	536870970	wrong medium type
+errno	536870971	too many open files
+errno	536870972	too many links
+errno	536870973	message too long
+errno	536870974	multihop attempted
+errno	536870975	file name too long
+errno	536870976	no XENIX semaphores available
+errno	536870977	network is down
+errno	536870978	network dropped connection on reset
+errno	536870979	network is unreachable
+errno	536870980	too many open files in system
+errno	536870981	no anode
+errno	536870982	no buffer space available
+errno	536870983	no CSI structure available
+errno	536870984	no data available
+errno	536870985	no such device
+errno	536870986	exec format error
+errno	536870987	required key not available
+errno	536870988	no locks available
+errno	536870989	link has been severed
+errno	536870990	no medium found
+errno	536870991	cannot allocate memory
+errno	536870992	no message of desired type
+errno	536870993	machine is not on the network
+errno	536870994	package not installed
+errno	536870995	protocol not available
+errno	536870996	no space left on device
+errno	536870997	out of streams resources
+errno	536870998	device not a stream
+errno	536870999	function not implemented
+errno	536871000	block device required
+errno	536871001	transport endpoint is not connected
+errno	536871002	directory not empty
+errno	536871003	not a XENIX named type file
+errno	536871004	state not recoverable
+errno	536871005	socket operation on non-socket
+errno	536871006	operation not supported
+errno	536871007	inappropriate ioctl for device
+errno	536871008	name not unique on network
+errno	536871009	no such device or address
+errno	536871010	operation not supported
+errno	536871011	value too large for defined data type
+errno	536871012	owner died
+errno	536871013	operation not permitted
+errno	536871014	protocol family not supported
+errno	536871015	broken pipe
+errno	536871016	protocol error
+errno	536871017	protocol not supported
+errno	536871018	protocol wrong type for socket
+errno	536871019	numerical result out of range
+errno	536871020	remote address changed
+errno	536871021	object is remote
+errno	536871022	remote I/O error
+errno	536871023	interrupted system call should be restarted
+errno	536871024	read-only file system
+errno	536871025	cannot send after transport endpoint shutdown
+errno	536871026	socket type not supported
+errno	536871027	illegal seek
+errno	536871028	no such process
+errno	536871029	srmount error
+errno	536871030	stale NFS file handle
+errno	536871031	streams pipe error
+errno	536871032	timer expired
+errno	536871033	connection timed out
+errno	536871034	too many references: cannot splice
+errno	536871035	text file busy
+errno	536871036	structure needs cleaning
+errno	536871037	protocol driver not attached
+errno	536871038	too many users
+errno	536871039	resource temporarily unavailable
+errno	536871040	invalid cross-device link
+errno	536871041	exchange full
+errno	536871042	not supported by windows
+signal	-3	signal -3
+signal	-2	signal -2
+signal	-1	signal -1
+signal	0	signal 0
+signal	1	hangup
+signal	2	interrupt
+signal	3	quit
+signal	4	illegal instruction
+signal	5	trace/breakpoint trap
+signal	6	aborted
+signal	7	bus error
+signal	8	floating point exception
+signal	9	killed
+signal	10	user defined signal 1
+signal	11	segmentation fault
+signal	12	user defined signal 2
+signal	13	broken pipe
+signal	14	alarm clock
+signal	15	terminated
+signal	16	signal 16
+signal	17	signal 17
+signal	18	signal 18
+signal	19	signal 19
+signal	20	signal 20
+name	ENOENT	2
+name	ENOTDIR	3
+name	E2BIG	536870912
+name	EACCES	536870913
+name	EADDRINUSE	536870914
+name	EADDRNOTAVAIL	536870915
+name	EADV	536870916
+name	EAFNOSUPPORT	536870917
+name	EAGAIN	536870918
+name	EALREADY	536870919
+name	EBADE	536870920
+name	EBADF	536870921
+name	EBADFD	536870922
+name	EBADMSG	536870923
+name	EBADR	536870924
+name	EBADRQC	536870925
+name	EBADSLT	536870926
+name	EBFONT	536870927
+name	EBUSY	536870928
+name	ECANCELED	536870929
+name	ECHILD	536870930
+name	ECHRNG	536870931
+name	ECOMM	536870932
+name	ECONNABORTED	536870933
+name	ECONNREFUSED	536870934
+name	ECONNRESET	536870935
+name	EDEADLK	536870936
+name	EDEADLOCK	536870937
+name	EDESTADDRREQ	536870938
+name	EDOM	536870939
+name	EDOTDOT	536870940
+name	EDQUOT	536870941
+name	EEXIST	536870942
+name	EFAULT	536870943
+name	EFBIG	536870944
+name	EHOSTDOWN	536870945
+name	EHOSTUNREACH	536870946
+name	EIDRM	536870947
+name	EILSEQ	536870948
+name	EINPROGRESS	536870949
+name	EINTR	536870950
+name	EINVAL	536870951
+name	EIO	536870952
+name	EISCONN	536870953
+name	EISDIR	536870954
+name	EISNAM	536870955
+name	EKEYEXPIRED	536870956
+name	EKEYREJECTED	536870957
+name	EKEYREVOKED	536870958
+name	EL2HLT	536870959
+name	EL2NSYNC	536870960
+name	EL3HLT	536870961
+name	EL3RST	536870962
+name	ELIBACC	536870963
+name	ELIBBAD	536870964
+name	ELIBEXEC	536870965
+name	ELIBMAX	536870966
+name	ELIBSCN	536870967
+name	ELNRNG	536870968
+name	ELOOP	536870969
+name	EMEDIUMTYPE	536870970
+name	EMFILE	536870971
+name	EMLINK	536870972
+name	EMSGSIZE	536870973
+name	EMULTIHOP	536870974
+name	ENAMETOOLONG	536870975
+name	ENAVAIL	536870976
+name	ENETDOWN	536870977
+name	ENETRESET	536870978
+name	ENETUNREACH	536870979
+name	ENFILE	536870980
+name	ENOANO	536870981
+name	ENOBUFS	536870982
+name	ENOCSI	536870983
+name	ENODATA	536870984
+name	ENODEV	536870985
+name	ENOEXEC	536870986
+name	ENOKEY	536870987
+name	ENOLCK	536870988
+name	ENOLINK	536870989
+name	ENOMEDIUM	536870990
+name	ENOMEM	536870991
+name	ENOMSG	536870992
+name	ENONET	536870993
+name	ENOPKG	536870994
+name	ENOPROTOOPT	536870995
+name	ENOSPC	536870996
+name	ENOSR	536870997
+name	ENOSTR	536870998
+name	ENOSYS	536870999
+name	ENOTBLK	536871000
+name	ENOTCONN	536871001
+name	ENOTEMPTY	536871002
+name	ENOTNAM	536871003
+name	ENOTRECOVERABLE	536871004
+name	ENOTSOCK	536871005
+name	ENOTSUP	536871006
+name	ENOTTY	536871007
+name	ENOTUNIQ	536871008
+name	ENXIO	536871009
+name	EOPNOTSUPP	536871010
+name	EOVERFLOW	536871011
+name	EOWNERDEAD	536871012
+name	EPERM	536871013
+name	EPFNOSUPPORT	536871014
+name	EPIPE	536871015
+name	EPROTO	536871016
+name	EPROTONOSUPPORT	536871017
+name	EPROTOTYPE	536871018
+name	ERANGE	536871019
+name	EREMCHG	536871020
+name	EREMOTE	536871021
+name	EREMOTEIO	536871022
+name	ERESTART	536871023
+name	EROFS	536871024
+name	ESHUTDOWN	536871025
+name	ESOCKTNOSUPPORT	536871026
+name	ESPIPE	536871027
+name	ESRCH	536871028
+name	ESRMNT	536871029
+name	ESTALE	536871030
+name	ESTRPIPE	536871031
+name	ETIME	536871032
+name	ETIMEDOUT	536871033
+name	ETOOMANYREFS	536871034
+name	ETXTBSY	536871035
+name	EUCLEAN	536871036
+name	EUNATCH	536871037
+name	EUSERS	536871038
+name	EWOULDBLOCK	536871039
+name	EXDEV	536871040
+name	EXFULL	536871041
+name	EWINDOWS	536871042

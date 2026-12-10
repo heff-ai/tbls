@@ -2,15 +2,18 @@
 //! `templates/schema.mermaid.tmpl` and `templates/table.mermaid.tmpl`.
 
 use crate::Output;
-use crate::exec::{Rendered, custom_template, er_distance, er_switches};
+use crate::exec::{Rendered, er_distance, er_switches, run_user, user_template};
 use crate::funcs::{escape_double_quote, escape_mermaid, escape_nl, lcardi, rcardi};
+use crate::tmpl::GoData;
 use config_rs::Config;
 use schema_rs::{RelationId, Result, Schema, TableId};
 use std::io::Write;
+use std::path::{Path, PathBuf};
 
 /// Go `mermaid.Mermaid`.
 pub struct Mermaid<'a> {
     config: &'a Config,
+    cwd: Option<PathBuf>,
 }
 
 fn write_relations(o: &mut String, s: &Schema, relations: &[RelationId], sd: bool) {
@@ -69,11 +72,71 @@ fn write_entity(o: &mut String, s: &Schema, t: TableId, sc: bool) {
 impl<'a> Mermaid<'a> {
     /// Go `mermaid.New`.
     pub fn new(c: &'a Config) -> Self {
-        Mermaid { config: c }
+        Mermaid {
+            config: c,
+            cwd: None,
+        }
+    }
+
+    /// Read relative user template paths against `cwd` instead of the process's working
+    /// directory.
+    pub fn with_cwd(mut self, cwd: impl Into<PathBuf>) -> Self {
+        self.cwd = Some(cwd.into());
+        self
+    }
+
+    fn cwd(&self) -> Option<&Path> {
+        self.cwd.as_deref()
+    }
+
+    fn user_schema(&self, s: &Schema, text: &str) -> Result<Rendered> {
+        let (sc, sd) = er_switches(self.config);
+        let g = GoData::new();
+        let data = g.map(vec![
+            ("Schema", g.schema_ptr(s)),
+            ("showComment", g.bool(sc)),
+            ("showDef", g.bool(sd)),
+            (
+                "showColumnTypes",
+                g.show_column_types(self.config.er.show_column_types.as_ref()),
+            ),
+        ]);
+        run_user(&s.name, text, self.config, data)
+    }
+
+    fn user_table(
+        &self,
+        s: &Schema,
+        t: TableId,
+        tables: &[TableId],
+        relations: &[RelationId],
+        text: &str,
+    ) -> Result<Rendered> {
+        let (sc, sd) = er_switches(self.config);
+        let Some((&main, others)) = tables.split_first() else {
+            return Err(schema_rs::Error::Unsupported(
+                "CollectTablesAndRelations returned no table".into(),
+            ));
+        };
+        let g = GoData::new();
+        let data = g.map(vec![
+            ("Table", g.table_ptr(s, main)),
+            ("Tables", g.tables(s, others)),
+            ("Relations", g.relations(s, relations)),
+            ("showComment", g.bool(sc)),
+            ("showDef", g.bool(sd)),
+            (
+                "showColumnTypes",
+                g.show_column_types(self.config.er.show_column_types.as_ref()),
+            ),
+        ]);
+        run_user(&s.table(t).name, text, self.config, data)
     }
 
     fn render_schema(&self, s: &Schema) -> Result<Rendered> {
-        custom_template("mermaid schema", &self.config.templates.mermaid.schema)?;
+        if let Some(text) = user_template(&self.config.templates.mermaid.schema, self.cwd())? {
+            return self.user_schema(s, &text);
+        }
         let (sc, sd) = er_switches(self.config);
         let mut o = String::from("erDiagram\n");
         write_relations(&mut o, s, &s.relations, sd);
@@ -89,7 +152,9 @@ impl<'a> Mermaid<'a> {
     fn render_table(&self, s: &Schema, t: TableId) -> Result<Rendered> {
         let distance = er_distance(self.config)?;
         let (tables, relations) = s.collect_tables_and_relations(t, distance, true)?;
-        custom_template("mermaid table", &self.config.templates.mermaid.table)?;
+        if let Some(text) = user_template(&self.config.templates.mermaid.table, self.cwd())? {
+            return self.user_table(s, t, &tables, &relations, &text);
+        }
         let (sc, sd) = er_switches(self.config);
         let mut o = String::from("erDiagram\n");
         write_relations(&mut o, s, &relations, sd);

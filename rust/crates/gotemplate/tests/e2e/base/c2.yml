@@ -1,0 +1,34 @@
+dsn: sqlite://@BASE@/db.sqlite3
+docPath: docs2
+er:
+  skip: true
+format:
+  adjust: true
+templates:
+  md:
+    index: templates/fancy_index.md.tmpl
+    table: templates/fancy.md.tmpl
+    viewpoint: templates/vp.md.tmpl
+  dot:
+    schema: templates/mini.dot.tmpl
+    table: templates/mini.dot.tmpl
+  puml:
+    schema: templates/mini.puml.tmpl
+    table: templates/mini.puml.tmpl
+  mermaid:
+    schema: templates/mini.mermaid.tmpl
+    table: templates/mini.mermaid.tmpl
+viewpoints:
+  - name: blog
+    desc: Blog things
+    tables:
+      - posts
+      - comments
+      - users
+    groups:
+      - name: Posting
+        desc: Posts and comments
+        tables: [posts, comments]
+      - name: People
+        desc: Users
+        tables: [users]

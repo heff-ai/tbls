@@ -1,12 +1,19 @@
 //! gosnowflake `snowflakeConn` (`driver.go`, `connection.go`, `connection_util.go`,
-//! `telemetry.go`, `heartbeat.go`, `htap.go`) and `snowflakeRows` with its chunk
-//! downloader, for the statements tbls runs.
+//! `heartbeat.go`, `htap.go`) and `snowflakeRows` with its chunk downloader, for the
+//! statements tbls runs.
+//!
+//! ADR-019 (no incidental telemetry): gosnowflake's client telemetry (`telemetry.go`:
+//! `/telemetry/send` with the connection identifier shape, the connection parameters,
+//! `client_sql_exception` and the minicore lines) and its cloud platform detection
+//! (`platform_detection.go`: EC2/Azure/GCE metadata probes and a signed STS call, made only
+//! to fill the login request's `PLATFORM` list) are not reproduced. The login says
+//! `"PLATFORM":["disabled"]`, as Go does with `SNOWFLAKE_DISABLE_PLATFORM_DETECTION=true`.
+//! The heartbeat (session keep-alive) and session renewal are kept.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use datasource_rs::neturl::Values;
 use serde_json::Value;
@@ -17,12 +24,9 @@ use crate::errors::{Error, Result, SnowflakeError, go, unsupported};
 use crate::gojson::{self, JsonWriter, field, field_str};
 use crate::responses::{
     CHUNK, EXEC_RESPONSE, EXEC_RESPONSE_DATA, QUERY_CONTEXT, QUERY_CONTEXT_ENTRY,
-    QUERY_CONTEXT_TYPE, ROW_TYPE, TELEMETRY_RESPONSE, TELEMETRY_RESPONSE_TYPE,
+    QUERY_CONTEXT_TYPE, ROW_TYPE,
 };
-use crate::rest::{
-    GO_VERSION, HEARTBEAT_PATH, Rest, RetryCfg, SNOWFLAKE_GO_DRIVER_VERSION, TELEMETRY_PATH,
-    get_headers, set_header,
-};
+use crate::rest::{HEARTBEAT_PATH, Rest, RetryCfg, get_headers, set_header};
 use crate::rng::{Rand, new_uuid};
 
 /// A bound argument (tbls only binds strings).
@@ -36,47 +40,6 @@ struct QcEntry {
     id: i64,
     timestamp: i64,
     priority: i64,
-}
-
-#[derive(Debug, Clone)]
-struct TelemetryLog {
-    timestamp: i64,
-    message: BTreeMap<String, String>,
-}
-
-#[derive(Default)]
-struct Telemetry {
-    enabled: bool,
-    logs: Vec<TelemetryLog>,
-}
-
-/// Process-wide state gosnowflake keeps in package variables.
-struct Globals {
-    platforms: OnceLock<Vec<String>>,
-    minicore_logs_sent: AtomicBool,
-}
-
-fn globals() -> &'static Globals {
-    static G: OnceLock<Globals> = OnceLock::new();
-    G.get_or_init(|| Globals {
-        platforms: OnceLock::new(),
-        minicore_logs_sent: AtomicBool::new(false),
-    })
-}
-
-/// Start over as a new process would (gosnowflake's package state: the minicore log
-/// lines go out with the first telemetry batch of a process). For tests that run several
-/// tbls invocations in one process.
-#[doc(hidden)]
-pub fn reset_process_state() {
-    globals().minicore_logs_sent.store(false, Ordering::SeqCst);
-}
-
-fn now_millis() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
 }
 
 /// A column of a result (`query.ExecResponseRowType`, the parts used).
@@ -100,7 +63,6 @@ pub struct Conn {
     pub rest: Arc<Rest>,
     sequence: u64,
     sync_params: Arc<Mutex<BTreeMap<String, String>>>,
-    telemetry: Telemetry,
     qcc: Vec<QcEntry>,
     /// `sc.ctx`'s session id (after login).
     session_id: i64,
@@ -184,14 +146,6 @@ fn check_ocsp(cfg: &Config) -> Result<()> {
     Ok(())
 }
 
-fn platforms() -> Result<Vec<String>> {
-    if let Some(p) = globals().platforms.get() {
-        return Ok(p.clone());
-    }
-    let p = crate::platform::detect_platforms()?;
-    Ok(globals().platforms.get_or_init(|| p).clone())
-}
-
 impl Conn {
     /// `SnowflakeDriver.OpenWithConfig` for a configuration `ParseDSN` +
     /// `FillMissingConfigParameters` produced.
@@ -206,10 +160,6 @@ impl Conn {
             None => Arc::new(crate::transport::GoHttp::new()?),
         };
         check_ocsp(&cfg)?;
-        let plats = match &opts.platforms {
-            Some(p) => p.clone(),
-            None => platforms()?,
-        };
         let env = crate::env::client_env()?;
         let rest = Arc::new(Rest {
             protocol: cfg.protocol.clone(),
@@ -230,7 +180,6 @@ impl Conn {
             cfg: &cfg,
             env: &env,
             application_path: auth::application_path(),
-            platforms: plats,
             sync_params: &sync_params,
         };
         let data = match auth::authenticate(&rest, &input) {
@@ -253,19 +202,12 @@ impl Conn {
             rest,
             sequence: 0,
             sync_params: Arc::new(Mutex::new(sync_params)),
-            telemetry: Telemetry::default(),
             qcc: Vec::new(),
             session_id: data.session_id,
             heartbeat: None,
         };
         conn.populate_session_parameters(&data.parameters);
-        // configureTelemetry (never enabled with `skip_telemetry`, ADR-019)
-        if !opts.skip_telemetry && conn.param("client_telemetry_enabled").as_deref() == Some("true")
-        {
-            conn.telemetry.enabled = true;
-        }
-        conn.connection_identifier_shape_telemetry();
-        conn.connection_telemetry();
+        // ADR-019: no configureTelemetry / connection telemetry (see the module docs).
         conn.start_heartbeat();
         Ok(conn)
     }
@@ -274,13 +216,6 @@ impl Conn {
         match self.sync_params.lock() {
             Ok(p) => p.get(k).cloned(),
             Err(p) => p.into_inner().get(k).cloned(),
-        }
-    }
-
-    fn params_snapshot(&self) -> BTreeMap<String, String> {
-        match self.sync_params.lock() {
-            Ok(p) => p.clone(),
-            Err(p) => p.into_inner().clone(),
         }
     }
 
@@ -293,211 +228,6 @@ impl Conn {
         for (k, v) in params {
             p.insert(k.to_lowercase(), v.clone());
         }
-    }
-
-    fn add_log(&mut self, message: BTreeMap<String, String>) {
-        if !self.telemetry.enabled {
-            return;
-        }
-        self.telemetry.logs.push(TelemetryLog {
-            timestamp: now_millis(),
-            message,
-        });
-        if self.telemetry.logs.len() >= 100 {
-            self.send_batch();
-        }
-    }
-
-    fn base_message(&self, ty: &str) -> BTreeMap<String, String> {
-        let mut m = BTreeMap::new();
-        m.insert("type".to_string(), ty.to_string());
-        m.insert("source".to_string(), "golang_driver".to_string());
-        m.insert("DriverType".to_string(), "Go".to_string());
-        m.insert(
-            "DriverVersion".to_string(),
-            SNOWFLAKE_GO_DRIVER_VERSION.to_string(),
-        );
-        m.insert("GolangVersion".to_string(), GO_VERSION.to_string());
-        m
-    }
-
-    fn connection_identifier_shape_telemetry(&mut self) {
-        if std::env::var("SF_TELEMETRY_DISABLE_CONNECTION_SHAPE")
-            .is_ok_and(|v| v.eq_ignore_ascii_case("true"))
-        {
-            return;
-        }
-        let Some(shape) = self.cfg.shape else {
-            return;
-        };
-        let mut m = self.base_message("client_connection_identifier_shape");
-        for (k, v) in [
-            ("account_provided", shape.account_provided),
-            ("account_with_region", shape.account_with_region),
-            ("account_org_provided", shape.account_org_provided),
-            ("region_provided", shape.region_provided),
-            ("host_provided", shape.host_provided),
-        ] {
-            m.insert(k.to_string(), v.to_string());
-        }
-        self.add_log(m);
-    }
-
-    fn connection_telemetry(&mut self) {
-        let mut m = self.base_message("client_connection_parameters");
-        for (k, v) in self.params_snapshot() {
-            m.insert(k, v);
-        }
-        self.add_log(m);
-        self.send_batch();
-    }
-
-    /// `snowflakeTelemetry.sendBatch` (errors are logged, never returned to tbls).
-    fn send_batch(&mut self) {
-        if !self.telemetry.enabled {
-            return;
-        }
-        let mut logs = std::mem::take(&mut self.telemetry.logs);
-        if !globals().minicore_logs_sent.swap(true, Ordering::SeqCst) {
-            let mut m = BTreeMap::new();
-            m.insert(
-                "minicoreLogs".to_string(),
-                "[2562047h47m16.854775807s] minicore enabled at compile time: false; [2562047h47m16.854775807s] cgo enabled: true".to_string(),
-            );
-            logs.push(TelemetryLog {
-                timestamp: now_millis(),
-                message: m,
-            });
-        }
-        if logs.is_empty() {
-            return;
-        }
-        let mut w = JsonWriter::new();
-        w.begin_object();
-        w.key("logs");
-        w.begin_array_value();
-        for l in &logs {
-            w.begin_object_value();
-            if l.timestamp != 0 {
-                w.key("timestamp");
-                w.raw(&l.timestamp.to_string());
-            }
-            if !l.message.is_empty() {
-                w.key("message");
-                w.begin_object_value();
-                for (k, v) in &l.message {
-                    w.key(k);
-                    w.string(v);
-                }
-                w.end_object();
-            }
-            w.end_object();
-        }
-        w.end_array();
-        w.end_object();
-        let mut headers = get_headers();
-        let tok = self.rest.tokens();
-        if !tok.token.is_empty() {
-            set_header(
-                &mut headers,
-                "Authorization",
-                format!("Snowflake Token=\"{}\"", tok.token),
-            );
-        }
-        let url = self.rest.full_url(TELEMETRY_PATH, None);
-        let resp = match self.rest.post(
-            url,
-            &headers,
-            w.finish().into_bytes(),
-            Duration::from_secs(10),
-            RetryCfg::Nil,
-        ) {
-            Ok(r) => r,
-            Err(Error::Go(m)) => {
-                self.rest.logger.error(
-                    "telemetry.go:150",
-                    &format!("failed to upload metrics to telemetry. err: {m}"),
-                    None,
-                );
-                return;
-            }
-            Err(_) => {
-                // A transport this port cannot reproduce: Go only logs here.
-                return;
-            }
-        };
-        if resp.status != 200 {
-            self.rest.logger.error(
-                "telemetry.go:161",
-                &format!(
-                    "non-successful response from telemetry server: {}. disabling telemetry",
-                    resp.status
-                ),
-                None,
-            );
-            self.telemetry.enabled = false;
-            return;
-        }
-        let respd = match crate::rest::decode(&resp.body, &TELEMETRY_RESPONSE_TYPE) {
-            Ok(v) => v,
-            Err(Error::Go(m)) => {
-                self.rest.logger.error(
-                    "telemetry.go:167",
-                    &format!("cannot decode telemetry response body: {m}"),
-                    None,
-                );
-                self.telemetry.enabled = false;
-                return;
-            }
-            Err(_) => {
-                self.telemetry.enabled = false;
-                return;
-            }
-        };
-        if !gojson::field_bool(&respd, &TELEMETRY_RESPONSE, "success") {
-            self.rest.logger.error(
-                "telemetry.go:174",
-                &format!(
-                    "telemetry send failed with error code: {}, message: {}",
-                    field_str(&respd, &TELEMETRY_RESPONSE, "code"),
-                    field_str(&respd, &TELEMETRY_RESPONSE, "message")
-                ),
-                None,
-            );
-            self.telemetry.enabled = false;
-        }
-    }
-
-    /// `exceptionTelemetry` (the Go stack trace cannot be reproduced; see the README).
-    fn exception_telemetry(&mut self, e: &SnowflakeError) {
-        if !self.telemetry.enabled {
-            return;
-        }
-        let mut m = BTreeMap::new();
-        m.insert("type".to_string(), "client_sql_exception".to_string());
-        m.insert("source".to_string(), "golang_driver".to_string());
-        m.insert("DriverType".to_string(), "Go".to_string());
-        m.insert(
-            "DriverVersion".to_string(),
-            SNOWFLAKE_GO_DRIVER_VERSION.to_string(),
-        );
-        m.insert(
-            "Stacktrace".to_string(),
-            "stack trace not available (tbls Rust port of gosnowflake 2.4.0)".to_string(),
-        );
-        if !e.query_id.is_empty() {
-            m.insert("QueryID".to_string(), e.query_id.clone());
-        }
-        if !e.sql_state.is_empty() {
-            m.insert("SQLState".to_string(), e.sql_state.clone());
-        }
-        if !e.message.is_empty() {
-            m.insert("reason".to_string(), e.message.clone());
-        }
-        if e.number != 0 {
-            m.insert("ErrorNumber".to_string(), e.number.to_string());
-        }
-        self.add_log(m);
     }
 
     fn start_heartbeat(&mut self) {
@@ -552,7 +282,6 @@ impl Conn {
 
     /// `snowflakeConn.Close`.
     pub fn close(mut self) {
-        self.send_batch();
         self.stop_heartbeat();
         if !self.cfg.server_session_keep_alive {
             let sid = Some(self.session_id);
@@ -765,7 +494,6 @@ impl Conn {
             if !qid.is_empty() {
                 e.query_id = qid;
             }
-            self.exception_telemetry(&e);
             return Err(e.into());
         }
         let params = auth::parameters(field(&d, &EXEC_RESPONSE_DATA, "parameters"));

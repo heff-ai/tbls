@@ -87,7 +87,9 @@ production DynamoDB.
 11. **Shell completion at run time** (`cobra-rs/src/cli.rs:125,217`): the installed
     completion scripts call `tbls __complete ...` on every Tab press; it is not ported.
 12. **Custom templates** (`output-rs/src/exec.rs:102`, `output-md-rs/src/md.rs:54`;
-    README "Personalized Templates"): needs a Go `text/template` engine. Largest single item.
+    README "Personalized Templates"): closed 2026-12-10 by `crates/gotemplate` (Go
+    `text/template` port) and the Go value model `output-rs/src/tmpl.rs`; what remains
+    declined is listed in their READMEs (parse errors, where Go panics; address printing).
 13. **ClickHouse DSN parameters, `secure=true` and `ch+http(s)://`**
     (`drivers-clickhouse-rs/src/dsn.rs:41`, `clickhouse.rs:116`): ClickHouse Cloud needs
     `secure=true` (TLS).
@@ -191,7 +193,7 @@ in `cmd/*.go` (all 19 are in cobra-rs), every YAML key in `config/config.go` and
 | MySQL TLS (`tls=true|skip-verify|preferred`) and every other DSN parameter | none | unowned |
 | SQL Server encryption with certificate verification | skip-verify TLS only | unowned |
 | ClickHouse `secure=true`, `ch+http://`, `ch+https://`, any DSN parameter | none | unowned |
-| Custom templates `templates.{dot,puml,md}.{schema,table,index}` (README) | none (no Go `text/template` engine) | unowned (large) |
+| Custom templates `templates.{dot,puml,md}.{schema,table,index}` (README) | `crates/gotemplate` + `output-rs/src/tmpl.rs` (2026-12-10) | done (WP E) |
 | Runtime shell completion (`tbls __complete`, used by the scripts `tbls completion` writes) | none | unowned |
 | `DEBUG=1` error output (Go `%+v` stack traces) | none; not reproducible | user decision |
 | macOS and Windows builds (released by `.goreleaser/`) | Linux behavior only (section 6) | user decision + unowned |
@@ -210,6 +212,8 @@ section 8).
 
 These do not fall back; they would print something Go does not.
 
+- **Closed 2026-12-10 (package F, `crates/gosys`, ADR-022):** the two items below and the
+  Windows `filepath.Abs` decline; see HANDOFF "Platforms".
 - **errno tables are Linux-only but not gated**: `crates/gonet/src/errno.rs` (used by
   `dial.rs:100-169` for every connect error), `cobra-rs/src/gosys.rs` (used by
   `cli.rs:240`), `datasource-rs/src/datasource.rs:309`, `output-md-rs/src/gofs.rs:56` map raw
@@ -367,7 +371,7 @@ Each site in section 9 points to one group `G<n>`. Likelihood: common = ordinary
 | G94 | I | out -t | formats are validated first | never | - | internal error | 1 |
 | G95 | I | diff | - | never (cobra rejects first) | - | internal error | 1 |
 | G96 | E | out -o errors | tbls out -o /full-disk/x.json | exotic | unowned | port errno table | 2 |
-| G97 | F | Personalized templates (README; templates.dot/puml/md in config) | templates: {md: {table: templates/table.md.tmpl}} | plausible | unowned | port Go text/template (parse+exec+error texts) and tbls template funcs; large | 2 |
+| G97 | F | Personalized templates (README; templates.dot/puml/md in config) | templates: {md: {table: templates/table.md.tmpl}} | plausible | WP E | closed 2026-12-10: `crates/gotemplate` + `output-rs/src/tmpl.rs`; parse errors (Go panics) and address printing still decline | 0 |
 | G98 | R | md/dot output edge | adjust on a short row; viewpoint without schema; er.distance nil | go-panics | unowned | USER DECISION: Go panics; propose an error | 5 |
 | G99 | E | doc/out file errors | doc into a read-only or full directory (errno not in table) | exotic | unowned | port errno table / byte paths | 12 |
 | G100 | I | doc | cmd-rs always passes the writer | never | - | internal error | 1 |
@@ -1262,7 +1266,7 @@ Path relative to `rust/`. Reason is the decline text (format placeholders kept).
 | `output-md-rs/src/gofs.rs:184` | non-UTF-8 file name in {path} | E | exotic | G99 |
 | `output-md-rs/src/gofs.rs:200` | RemoveAll {path}: {e} | E | exotic | G99 |
 | `output-md-rs/src/md.rs:46` | write error: {e} | E | exotic | G99 |
-| `output-md-rs/src/md.rs:54` | custom md {kind} template ({path}) is not reproduced | F | plausible | G97 |
+| ~~`output-md-rs/src/md.rs:54`~~ | closed: user templates run on `crates/gotemplate` | F | plausible | G97 |
 | `output-md-rs/src/md.rs:79` | adjustTable on a short row (Go panics) | R | Go panics/crashes/random | G98 |
 | `output-md-rs/src/md.rs:294` | mermaid output is not UTF-8 | E | exotic | G99 |
 | `output-md-rs/src/md.rs:645` | viewpoint without a schema (Go dereferences a nil *Schema and panics) | R | Go panics/crashes/random | G98 |
@@ -1277,9 +1281,9 @@ Path relative to `rust/`. Reason is the decline text (format placeholders kept).
 | `output-rs/src/dot.rs:294` | viewpoint without a schema (Go dereferences a nil *Schema and panics) | R | Go panics/crashes/random | G98 |
 | `output-rs/src/exec.rs:24` | write error: {e} | E | exotic | G99 |
 | `output-rs/src/exec.rs:28` | write error: {e} | E | exotic | G99 |
-| `output-rs/src/exec.rs:75` | template error message would quote the template name {name:?} with Go's unicode.IsPrint | E | exotic | G99 |
+| `output-rs/src/exec.rs` | template error message for a template name holding '%' (IsPrint quoting now exact) | E | exotic | G99 |
 | `output-rs/src/exec.rs:93` | er.distance is nil (Go dereferences a nil *int and panics) | R | Go panics/crashes/random | G98 |
-| `output-rs/src/exec.rs:102` | custom {kind} template ({path}) is not reproduced | F | plausible | G97 |
+| ~~`output-rs/src/exec.rs:102`~~ | closed: user templates run on `crates/gotemplate` | F | plausible | G97 |
 
 ### output-xlsx-rs (8 sites)
 

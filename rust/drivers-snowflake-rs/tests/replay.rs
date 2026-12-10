@@ -5,6 +5,11 @@
 //! error text, gosnowflake's stderr log lines, and every HTTP request (method, target,
 //! header names and values in wire order, body), after normalizing per-run values
 //! (UUIDs, clock times, the executable path, the JWT's times).
+//!
+//! ADR-019: the port sends no client telemetry. Go's `/telemetry/send` requests and its
+//! `telemetry.go` stderr lines are left out of the expectation (and counted), and the port
+//! must send no `/telemetry/send` request at all. The Go runs had platform detection off
+//! (`SNOWFLAKE_DISABLE_PLATFORM_DETECTION=true`), which is what the port always sends.
 
 mod common;
 
@@ -169,14 +174,8 @@ fn first_diff(a: &str, b: &str) -> String {
 }
 
 fn run_rust(dsn: &str, transport: Option<Arc<dyn Transport>>) -> Outcome {
-    drivers_snowflake_rs::conn::reset_process_state();
     let (logger, lines) = Logger::capture();
-    let opts = Options {
-        platforms: Some(vec!["disabled".to_string()]),
-        logger,
-        transport,
-        ..Default::default()
-    };
+    let opts = Options { logger, transport };
     let r = (|| -> drivers_snowflake_rs::Result<schema_rs::Schema> {
         let t = match datasource_rs::analyze(&datasource_rs::Dsn::new(dsn)) {
             Ok(datasource_rs::Analysis::Sql(t)) => t,
@@ -233,6 +232,8 @@ fn replay_cases(transport: Option<Arc<dyn Transport>>) {
     let unsupported = unsupported_cases();
     let mut failures = Vec::new();
     let (mut same, mut declined) = (0, 0);
+    // ADR-019: Go's telemetry uploads and telemetry.go stderr lines left out.
+    let mut tele = (0usize, 0usize);
     for c in &cases {
         let name = c["name"].as_str().unwrap();
         if !only.is_empty() && !only.split(',').any(|o| o == name) {
@@ -291,7 +292,16 @@ fn replay_cases(transport: Option<Arc<dyn Transport>>) {
         if exp["json_inline"].as_str() != out.json_inline.as_deref() {
             diffs.push("json_inline differs".to_string());
         }
-        let want_err_lines = norm_stderr(&exp["stderr"].as_str().unwrap().replace("$PORT$", &port));
+        let want_stderr = exp["stderr"].as_str().unwrap().replace("$PORT$", &port);
+        let go_tele_lines = want_stderr
+            .lines()
+            .filter(|l| l.contains("source=telemetry.go:"))
+            .count();
+        let want_stderr: String = want_stderr
+            .split_inclusive('\n')
+            .filter(|l| !l.contains("source=telemetry.go:"))
+            .collect();
+        let want_err_lines = norm_stderr(&want_stderr);
         let got_err_lines = norm_stderr(&out.stderr);
         if want_err_lines != got_err_lines {
             diffs.push(format!(
@@ -303,6 +313,23 @@ fn replay_cases(transport: Option<Arc<dyn Transport>>) {
             .iter()
             .map(|r| serde_json::from_str(&r.to_string().replace("$PORT$", &port)).unwrap())
             .collect();
+        let is_tele = |r: &Value| {
+            r["target"]
+                .as_str()
+                .unwrap_or("")
+                .split('?')
+                .next()
+                .unwrap_or("")
+                .ends_with("/telemetry/send")
+        };
+        let go_tele = want_reqs.iter().filter(|r| is_tele(r)).count();
+        let want_reqs: Vec<Value> = want_reqs.into_iter().filter(|r| !is_tele(r)).collect();
+        tele.0 += go_tele;
+        tele.1 += go_tele_lines;
+        let rust_tele = got_reqs.iter().filter(|r| is_tele(r)).count();
+        if rust_tele != 0 {
+            diffs.push(format!("{rust_tele} /telemetry/send request(s) (ADR-019: none)"));
+        }
         let (wm, wc) = norm_requests(&want_reqs, &port);
         let (gm, gc) = norm_requests(&got_reqs, &port);
         if wm != gm {
@@ -335,7 +362,11 @@ fn replay_cases(transport: Option<Arc<dyn Transport>>) {
             failures.push(format!("{name}:\n{}", diffs.join("\n")));
         }
     }
-    eprintln!("replay: {same} identical, {declined} declined (Unsupported as listed)");
+    eprintln!(
+        "replay: {same} identical, {declined} declined (Unsupported as listed); ADR-019: Go's \
+         {} /telemetry/send request(s) and {} telemetry.go line(s) left out, the port sent none",
+        tele.0, tele.1
+    );
     assert!(
         failures.is_empty(),
         "{} case(s) differ:\n\n{}",

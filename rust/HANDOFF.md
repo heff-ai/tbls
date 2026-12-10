@@ -22,6 +22,14 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
 - Connection errors: `crates/gonet` ports Go's resolver and dialer texts: the pure Go resolver
   and the cgo path (glibc's `getaddrinfo`, NSS modules, named ports) without libc's resolver
   (ADR-021, open points for the user).
+- Platforms (2026-12-10): `crates/gosys` is the one copy of Go's per-OS behavior (errno and
+  signal tables for linux/darwin amd64+arm64 and windows, `FormatMessageW` on windows,
+  `*PathError`/`ProcessState` texts, Unix and Windows `path/filepath`), generated from and
+  checked against Go; every crate that printed an errno or handled a path uses it. The front
+  door type-checks for `{x86_64,aarch64}-apple-darwin`; `x86_64-pc-windows-gnu` still stops in
+  `crates/awscore/src/sso.rs` and `drivers-postgres-rs` (Unix-only file-mode code). gonet on
+  darwin calls libSystem's `getaddrinfo` like Go (ADR-022, proposed); windows dials decline.
+  Nothing was run on a Mac or Windows machine (list in `crates/gosys/README.md`).
 - JSON: Go 1.27.3's `encoding/json` is json/v2 underneath (GOEXPERIMENT=jsonv2 is on by
   default; the reference binary has `transformSyntacticError`, no v1 `decodeState`), so its
   error texts are v2's (`unexpected EOF` for every truncation, ``invalid escape sequence `\q`
@@ -29,12 +37,26 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   syntax check, `json.Decoder` read-buffer model and `strconv.IsPrint` tables; `schema-rs`
   reproduces `json://` decode errors and duplicate-key merges (0 mismatches over 12,455
   mutations, see its README).
+- `github://` (`datasource-github-rs`: ghfs, go-github-client, go-gh auth, go-github v90 on
+  `crates/gohttp`) is wired (2026-12-10); proved against `./tbls` on a scripted fake GitHub API
+  (`tests/probes/e2e.py`). Declines: gh config files, `gh auth token` (ADR-020 item 5), GitHub
+  App auth. Live checks with a real token are listed in its README.
 - BigQuery (`drivers-bq-rs`) and Spanner (`drivers-spanner-rs`) are wired (2026-12-10), over
   `crates/gohttp` (pure-Rust TLS/HTTP/1.1/HTTP/2) and `crates/gcpauth` (Google credentials).
   Proved against the Go driver on scripted servers and the local emulators; live-account checks
   are listed in each crate's README.
-- Remaining before `app lift`: Snowflake and Databricks (in progress), MongoDB TLS and production
-  DynamoDB (in progress), fallback closures, and the obligation registry (189 items, user review).
+- Snowflake, Databricks, MongoDB TLS/X.509/replica sets and production-style DynamoDB are
+  proved through the front door against Go `./tbls` (2026-12-10, 0 different; harnesses
+  `tests/frontdoor/` or `tests/tools/frontdoor.py` in each crate, on
+  `scripts/frontdoor_cloud.py` + `scripts/tlsfront.go.txt`); live accounts still unverified.
+- User templates (`templates:` in the config, README "Personalized Templates") run in Rust
+  (2026-12-10) on `crates/gotemplate`, a port of Go's `text/template` (lexer, parser, exec,
+  builtins, `fmt`) with a `reflect`-like value model, and `output-rs/src/tmpl.rs` (the Go
+  values tbls passes: `*schema.Schema`, `*schema.Table`, ... with Go's type names, fields
+  and method sets). A template Go cannot parse still declines (Go panics in
+  `template.Must`); see the two READMEs for the rest.
+- Remaining before `app lift`: fallback closures, and the obligation registry (189 items, user
+  review).
 - Old note, done: output formats (`output/yaml`, `output/config`, `output/dot`, `output/mermaid`,
   `output/plantuml`, `output/md`), then `lint` (config/lint.go), then the other drivers.
   Debug a decline with `cargo run --example why -- <command> <args>` in `rust/cmd-rs`, from a
@@ -44,7 +66,8 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
 
 ADR-019 keeps user-configurable logging as a feature. These are declined (fall back) today and
 must be implemented before `app lift`: `GOOGLE_SDK_GO_LOGGING_LEVEL` (BigQuery, Spanner),
-`GRPC_GO_LOG_*` and Spanner client-options logging. Check other drivers' READMEs for the same.
+`GRPC_GO_LOG_*`, Spanner client-options logging and `GODEBUG=http2debug=1|2` (x/net/http2's
+verbose logs; `crates/gohttp` declines https requests with HTTP/2 enabled). Check other drivers' READMEs for the same.
 
 ## Pending: benchmark Go vs Rust after the migration (user request, 2026-12-10)
 

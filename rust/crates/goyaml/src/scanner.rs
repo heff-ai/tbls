@@ -5,8 +5,8 @@
 //! because the re-parse of `MarshalYAML` output feeds token positions and origins into
 //! the printed YAML and into error messages.
 
-use super::token::{self as tk, Arena, Position, TT, TokId, Token};
-use crate::error::{Error, Result};
+use crate::token::{self as tk, Arena, Position, TT, TokId, Token};
+use crate::{Error, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum IndentState {
@@ -35,7 +35,7 @@ fn first_line_indent_column_by_opt(opt: &str) -> i64 {
     let o = o.strip_suffix('-').unwrap_or(o);
     let o = o.strip_suffix('+').unwrap_or(o);
     // strconv.ParseInt(opt, 10, 64) with the error ignored (0 on error).
-    super::gostr::parse_int(o, 10).unwrap_or(0)
+    crate::gostr::parse_int(o, 10).unwrap_or(0)
 }
 
 impl MultiLineState {
@@ -509,7 +509,7 @@ fn rune_of(code: i64) -> char {
 }
 
 fn go_quote_rune(c: char) -> String {
-    super::gostr::go_quote_rune(c)
+    crate::gostr::go_quote_rune(c)
 }
 
 impl Scanner {
@@ -1893,7 +1893,7 @@ fn validate_multi_line_header_option(opt: &str) -> std::result::Result<(), Strin
     if opt.is_empty() {
         return Ok(());
     }
-    let q = super::gostr::go_quote(opt);
+    let q = crate::gostr::go_quote(opt);
     let o = opt.strip_prefix('-').unwrap_or(opt);
     let o = o.strip_prefix('+').unwrap_or(o);
     let o = o.strip_suffix('-').unwrap_or(o);
@@ -1904,7 +1904,7 @@ fn validate_multi_line_header_option(opt: &str) -> std::result::Result<(), Strin
     if o == "0" {
         return Err(format!("invalid header option: {q}"));
     }
-    match super::gostr::parse_int(o, 10) {
+    match crate::gostr::parse_int(o, 10) {
         Ok(i) if i <= 9 => Ok(()),
         _ => Err(format!("invalid header option: {q}")),
     }

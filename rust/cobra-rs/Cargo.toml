@@ -9,11 +9,16 @@ description = "Rust port of what spf13/cobra v1.10.2 + spf13/pflag v1.0.9 do for
 crate-type = ["rlib"]
 
 [dependencies]
+gosys = { path = "../crates/gosys" }
 config-rs = { path = "../config-rs" }
 datasource-rs = { path = "../datasource-rs" }
 schema-rs = { path = "../schema-rs" }
 tbls-expr = { path = "../crates/tbls-expr" }
 serde_json = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# faccessat(AT_EACCESS), as os/exec's findExecutable calls it (OS binding, no C).
+nix = { version = "0.31", default-features = false, features = ["fs"] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

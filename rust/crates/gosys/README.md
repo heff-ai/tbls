@@ -1,0 +1,49 @@
+# gosys
+
+Go 1.27.3's OS-dependent standard-library texts and path rules, shared by every crate of the
+Rust tbls (one copy instead of six Linux-only ones), for the platforms tbls is released for
+(`.goreleaser/`: linux amd64/arm64, darwin amd64/arm64, windows amd64).
+
+| Module | Go | Per platform |
+|---|---|---|
+| `errno` | `syscall.Errno.Error()`, `syscall.E*` | tables of `zerrors_{linux,darwin}_{amd64,arm64}.go` (linux arm64 adds 133, darwin arm64 adds 106); windows: the invented errnos of `zerrors_windows.go`, every other number through `FormatMessageW` with Go's arguments (en-US, then language 0, else `winapi error #N`; 300-unit buffer; trailing CR/LF trimmed) |
+| `signal` | `syscall.Signal.String()` | linux, darwin, windows tables |
+| `oserror` | `*os.PathError`, `*os.LinkError`, `*os.SyscallError` | the caller lists the errnos whose system call matches Go's (with `errno::consts`, so the list follows the OS); a NUL byte in a path is Go's `EINVAL` |
+| `process` | `(*os.ProcessState).String()` | `exit status N`, windows `exit status 0x...` from 0x10000, `signal: <name>` and ` (core dumped)` |
+| `filepath` | `path/filepath`, `internal/filepathlite` | `Unix` and `Windows` rules (`Clean`, `Join`, `Split`, `Dir`, `Base`, `Ext`, `IsAbs`, `VolumeName` with drive letters, UNC, `\\?\`, `\\.\`, `\??\`, `SplitList` with quotes, `FromSlash`/`ToSlash`, `Localize`); `NATIVE` is the running OS's; `getwd` (`os.Getwd`) and `abs` (`filepath.Abs`: Unix `Join(Getwd(), p)`, windows `GetFullPathNameW` via `std::path::absolute`) |
+
+Selection is by `cfg(target_os)`/`cfg(target_arch)`; `*_for` functions take the platform as an
+argument so every table is tested on any host. A platform without tables answers `None` and
+the caller declines.
+
+## Proof
+
+- `probes/gen.sh <GOROOT> <scratch>` generates `src/tables.rs` and `tests/golden/*.txt` from
+  build-tag-free copies of Go's tables (`probes/gen_tables.go.txt`); the linux/amd64 copy is
+  checked against the real `syscall` package of the linux/amd64 Go that runs the generator.
+  `tests/tables.rs`: every number from -3 to past the end of each table (errno and signal,
+  4 unix platforms, windows' invented range, all `E*` constants), 0 mismatches.
+- `probes/filepath_probe.sh <GOROOT> <scratch> <n> <seed>` prints what Go answers for Unix
+  (the real `path/filepath`) and Windows (`probes/mkwinpath.py` copies the declarations of
+  `internal/filepathlite/path{,_windows}.go` and `path/filepath/path_windows.go` verbatim into
+  a build-tag-free package) for every string literal of Go's `path_test.go` (1,226, alone and
+  in pairs) and random paths from a token alphabet (drive letters, UNC, `\\?\`, `..`, `:`,
+  quotes, `;`, NUL, non-ASCII). `tests/filepath.rs` keeps 8,120 records
+  (`tests/golden/filepath.jsonl`); a run over 200,000 random cases (seed 20261210, 1,822,068
+  records, 3,644,136 answers for both rule sets) had 0 mismatches
+  (`GOSYS_FILEPATH_CORPUS=<file> cargo test --release --test filepath`).
+- `cargo clippy --all-targets --target {x86_64-unknown-linux-gnu,x86_64-apple-darwin,
+  aarch64-apple-darwin,x86_64-pc-windows-gnu} -- -D warnings` is clean.
+
+## Needs a real machine (not verifiable here)
+
+- windows: the `FormatMessageW` texts themselves (an English system gives Go's en-US texts;
+  a system without the en-US message table falls back to language 0, as Go does), and that
+  the error code Rust's `std` reports for a failed call equals the one Go's `syscall` gets for
+  its own call (both use `CreateFileW`/`CreateProcessW`/`GetFullPathNameW`, but with different
+  flags in places, e.g. Go opens directories with `FILE_FLAG_BACKUP_SEMANTICS`; callers
+  therefore only accept file/path-not-found on windows).
+- darwin: the tables are Go's own (generated), but that a Rust `std` call meets the same errno
+  as Go's call there was only reasoned, not run.
+- `Localize` on windows asks `RtlIsDosDeviceName_U` for names like `NUL.txt`; this crate
+  assumes Windows' answer (a device) for every such name.

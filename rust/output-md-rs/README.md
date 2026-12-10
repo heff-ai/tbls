@@ -62,9 +62,12 @@ compares bytes).
 
 ## What returns `Unsupported`
 
-- A user template: `templates.md.index`, `templates.md.table`, `templates.md.viewpoint`.
-- `er.format: mermaid` where output-rs declines (its user templates; `er.distance` unset in a
-  table page, which panics in Go).
+- A user template (`templates.md.index`, `templates.md.table`, `templates.md.viewpoint`,
+  run on `crates/gotemplate` with output-rs's Go value model) that Go cannot parse (Go
+  panics in `template.Must`) or that reaches something the engine declines (see
+  output-rs's README).
+- `er.format: mermaid` where output-rs declines (`er.distance` unset in a table page, which
+  panics in Go).
 - `output_viewpoint` of a viewpoint without a schema (Go dereferences nil and panics).
 - `doc` with ER images to generate and no `ErImageWriter`.
 - A failing writer (Go's template engine words the error itself), a file system error
@@ -100,7 +103,16 @@ compares bytes).
   variants: adjust, number, hide columns, showOnlyFirstParagraph, mermaid with
   comment/showColumnTypes/distance, skip, baseUrl+png, a Japanese dictionary, East Asian
   widths, sort); 54,117 outputs (README, every table, every viewpoint) compared by SHA-256,
-  length and error: 0 mismatches; 72 Unsupported, all user templates.
+  length and error: 0 mismatches, 0 Unsupported (user templates of
+  `out_templates_test_tbls.yml` included).
+- `tests/default_templates.rs`: Go's embedded `index/table/viewpoint.md.tmpl` run as user
+  templates give the hand-written ports' bytes on all 54,131 outputs of those cases.
+- `tests/user_templates.rs`: 21,887 Go records of 1,794 random user templates over tbls'
+  template data (md index/table/viewpoint, dot schema/table/viewpoint, plantuml and
+  mermaid schema/table) x 14 schemas (generator `fixtures/generator/usertmpl_*.go.txt`):
+  15,321 identical (output, partial output and error), 2,978 declined (mostly printing
+  pointer addresses, which Go prints as `0xc...`), 3,588 schema/config pairs Go rejects in
+  `ModifySchema` (reproduced), 0 mismatched.
 - `tests/files.rs`: 4,328 Go records of `DiffSchemas` (2,008), `DiffSchemaAndDocs` (1,636,
   with extra/unreadable files and missing directories), `Output` (680: files, printed
   paths, `force`) and its error paths (4): 0 mismatches.
@@ -111,7 +123,7 @@ compares bytes).
   `TBLS_DSN`/`TBLS_DOC_PATH`, the missing doc path error).
 - `tests/go_tests.rs`: ports of `md_test.go` (13 golden files of `TestOutput`,
   `TestDiffSchemaAndDocs`, `TestDiffSchemas`, `TestAdjustTableEastAsianWidth`; the user
-  template test asserts `Unsupported` with nothing written), `md_pipe_escape_test.go`,
+  template test `TestOutputTemplate` compares its 6 golden files), `md_pipe_escape_test.go`,
   `md_table_comment_escape_test.go`.
 - `tests/runewidth.rs`: 30,000+ strings x 2 modes of `StringWidth` and `FillRight`, and
   6,000+ `%.1f` floats. `tests/difflib.rs`: 600 unified diffs incl. the autojunk path.

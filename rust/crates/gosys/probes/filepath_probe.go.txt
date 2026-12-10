@@ -1,0 +1,90 @@
+// Filepath probe for crates/gosys: prints, as JSON lines, what Go 1.27.3's path/filepath
+// answers for a corpus of paths under Unix rules (the real package of this linux build) and
+// Windows rules (package winpath: a build-tag-free copy made by mkwinpath.py).
+// Usage: go run . <n random cases> <seed> < testlits.txt > corpus.jsonl
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"math/rand"
+	"os"
+	"path/filepath"
+	"strconv"
+
+	"gosysfp/winpath"
+)
+
+type rec struct {
+	Op   string   `json:"op"`
+	In   []string `json:"in"`
+	Unix any      `json:"unix"`
+	Win  any      `json:"win"`
+}
+
+var tokens = []string{"a", "b", "c", "C", "Z", ".", "..", "/", `\`, ":", "?", "??", "UNC", "unc",
+	"$", " ", "é", "//", `\\`, "c:", ";", `"`, "x.y", ".z", "a:b", "NUL", "\x00", "host", "share"}
+
+func randPath(r *rand.Rand) string {
+	n := r.Intn(9)
+	s := ""
+	for i := 0; i < n; i++ {
+		s += tokens[r.Intn(len(tokens))]
+	}
+	return s
+}
+
+func emit(w *json.Encoder, p []string) {
+	one := p[0]
+	us, uf := filepath.Split(one)
+	ws, wf := winpath.Split(one)
+	recs := []rec{
+		{"clean", []string{one}, filepath.Clean(one), winpath.Clean(one)},
+		{"split", []string{one}, []string{us, uf}, []string{ws, wf}},
+		{"dir", []string{one}, filepath.Dir(one), winpath.Dir(one)},
+		{"base", []string{one}, filepath.Base(one), winpath.Base(one)},
+		{"ext", []string{one}, filepath.Ext(one), winpath.Ext(one)},
+		{"isabs", []string{one}, filepath.IsAbs(one), winpath.IsAbs(one)},
+		{"volume", []string{one}, filepath.VolumeName(one), winpath.VolumeName(one)},
+		{"splitlist", []string{one}, filepath.SplitList(one), winpath.SplitList(one)},
+		{"join", p, filepath.Join(p...), winpath.Join(p...)},
+	}
+	for _, r := range recs {
+		if err := w.Encode(r); err != nil {
+			panic(err)
+		}
+	}
+}
+
+func main() {
+	n, _ := strconv.Atoi(os.Args[1])
+	seed, _ := strconv.ParseInt(os.Args[2], 10, 64)
+	w := json.NewEncoder(bufio.NewWriter(os.Stdout))
+	out := bufio.NewWriter(os.Stdout)
+	w = json.NewEncoder(out)
+	// Go's own test-table literals, alone and in pairs.
+	var lits []string
+	sc := bufio.NewScanner(os.Stdin)
+	for sc.Scan() {
+		s, err := strconv.Unquote(sc.Text())
+		if err == nil {
+			lits = append(lits, s)
+		}
+	}
+	for i, l := range lits {
+		emit(w, []string{l})
+		emit(w, []string{l, lits[(i*7+3)%len(lits)]})
+	}
+	r := rand.New(rand.NewSource(seed))
+	for i := 0; i < n; i++ {
+		k := 1 + r.Intn(4)
+		p := make([]string, k)
+		for j := range p {
+			p[j] = randPath(r)
+		}
+		emit(w, p)
+	}
+	out.Flush()
+	fmt.Fprintln(os.Stderr, "literals:", len(lits))
+}

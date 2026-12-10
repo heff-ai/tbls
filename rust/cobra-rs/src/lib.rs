@@ -1,6 +1,7 @@
 //! What spf13/cobra v1.10.2 and spf13/pflag v1.0.9 do for tbls' command tree (`cmd/*.go`):
 //! command routing, flag parsing and its errors, help and usage texts, argument checks,
-//! `tbls version`, `tbls completion bash|zsh|fish|powershell` (and `-o FILE`), and the root
+//! `tbls version`, `tbls completion bash|zsh|fish|powershell` (and `-o FILE`), the runtime
+//! completion protocol (`tbls __complete ...`, [`complete`]), and the root
 //! command (`cmd/root.go`): usage, `-h`, `--when`, unknown commands and flags, and external
 //! `tbls-<name>` subcommands.
 //!
@@ -8,7 +9,9 @@
 //! `coverage` it parses the flags exactly as pflag does and hands back [`Outcome::Run`]; the
 //! caller runs the command's `RunE` (cmd-rs). Anything not reproduced is an
 //! [`Outcome::Decline`]: run the Go original instead.
-
+// On windows `PathBuf` makes `Outcome::External` larger than clippy's threshold; the
+// variant is built once per run.
+#![cfg_attr(windows, allow(clippy::result_large_err))]
 #![forbid(unsafe_code)]
 #![cfg_attr(
     not(test),
@@ -16,6 +19,7 @@
 )]
 
 mod cli;
+pub mod complete;
 pub mod completion;
 mod external;
 mod gofmt;
@@ -121,6 +125,9 @@ pub struct Env {
     pub debug: Option<String>,
     pub godebug: Option<String>,
     pub tmpdir: Option<String>,
+    /// What `__complete` reads (`BASH_COMP_DEBUG_FILE`, `*_COMPLETION_DESCRIPTIONS`,
+    /// `*_ACTIVE_HELP`).
+    pub complete: complete::CompleteEnv,
 }
 
 impl Env {
@@ -131,6 +138,7 @@ impl Env {
             debug: get("DEBUG"),
             godebug: get("GODEBUG"),
             tmpdir: get("TMPDIR"),
+            complete: complete::CompleteEnv::from_process(),
         }
     }
 

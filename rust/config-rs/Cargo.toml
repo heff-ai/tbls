@@ -12,6 +12,12 @@ crate-type = ["rlib"]
 
 [dependencies]
 schema-rs = { path = "../schema-rs" }
+# goccy/go-yaml v1.19.2 (scanner, parser, decoder), shared with output-yaml-rs.
+goyaml = { path = "../crates/goyaml" }
+# json.Unmarshal's syntax check (k1LoW/expand isJSONString) and Go's lossy []rune decoding.
+gojson = { path = "../crates/gojson" }
+# Go's path/filepath, os.Getwd and errno texts per OS.
+gosys = { path = "../crates/gosys" }
 regex = "1"
 
 [dev-dependencies]

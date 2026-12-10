@@ -35,6 +35,9 @@ means the caller declines (never a guessed text).
 See `drivers-dynamo-rs/README.md` ("Unsupported"): `credential_process` (runs an external
 program; needs the user's approval, ADR-011), endpoint discovery, login-session refresh, IMDS
 bodies slower than 2 s (Go's 5 s operation timeout may apply), and the listed text cases.
+Timestamps (`xml::parse_date_time`, `endpointcreds::parse_rfc3339`) are Unix nanoseconds in an
+`i64`: a date outside 1677-09-21..2262-04-11 (e.g. a `0001-01-01T00:00:00Z` expiration) is
+declined rather than overflowing.
 
 ## Pure Rust
 

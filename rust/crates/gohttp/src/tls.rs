@@ -64,6 +64,9 @@ pub struct Config {
     pub min_version: u16,
     /// `MaxVersion` (0: TLS 1.3).
     pub max_version: u16,
+    /// `certificates[0]` comes from a `GetClientCertificate` callback (lib/pq, tbls' MySQL
+    /// dsn.tls): sent whenever the server asks, whatever CAs it lists.
+    pub get_client_certificate: bool,
 }
 
 /// The socket under a TLS connection: what Go's `net.Conn` gives the error texts.
@@ -507,7 +510,9 @@ impl GoVerifier {
         if let Ok(mut o) = self.outcome.lock() {
             *o = Some(e);
         }
-        rustls::Error::General("go verification failed".into())
+        // Go sends a bad_certificate alert when it rejects the server's certificates
+        // (rustls sends what this error maps to: BadEncoding -> bad_certificate).
+        rustls::Error::InvalidCertificate(rustls::CertificateError::BadEncoding)
     }
 
     fn take(&self) -> Option<Error> {
@@ -619,6 +624,7 @@ impl ServerCertVerifier for GoVerifier {
 #[derive(Debug)]
 struct GoClientCert {
     certs: Vec<(Certificate, Arc<CertifiedKey>)>,
+    always_first: bool,
 }
 
 impl ResolvesClientCert for GoClientCert {
@@ -627,6 +633,9 @@ impl ResolvesClientCert for GoClientCert {
         root_hint_subjects: &[&[u8]],
         sigschemes: &[SignatureScheme],
     ) -> Option<Arc<CertifiedKey>> {
+        if self.always_first {
+            return self.certs.first().map(|(_, ck)| ck.clone());
+        }
         for (c, ck) in &self.certs {
             let key_ok = match c.leaf.public_key_algorithm {
                 PublicKeyAlgorithm::Rsa => sigschemes.iter().any(|s| {
@@ -756,6 +765,33 @@ fn build_rustls(
                 .into(),
         ));
     }
+    // makeClientHello's checks, in Go's order.
+    let mut next_protos_len = 0usize;
+    for p in &cfg.next_protos {
+        if p.is_empty() || p.len() > 255 {
+            return Err(Error::Go("tls: invalid NextProtos value".into()));
+        }
+        next_protos_len += 1 + p.len();
+    }
+    if next_protos_len > 0xffff {
+        return Err(Error::Go("tls: NextProtos values too large".into()));
+    }
+    if matches!(crate::godebug("fips140").as_deref(), Some("on" | "only")) {
+        return Err(unsupported(
+            "GODEBUG=fips140 (FIPS 140-3 mode) is not reproduced",
+        ));
+    }
+    // Config.supportedVersions(roleClient).
+    let any_version = [0x0304u16, 0x0303, 0x0302, 0x0301].into_iter().any(|v| {
+        !(cfg.min_version == 0 && v < VERSION_TLS12)
+            && !(cfg.min_version != 0 && v < cfg.min_version)
+            && !(cfg.max_version != 0 && v > cfg.max_version)
+    });
+    if !any_version {
+        return Err(Error::Go(
+            "tls: no supported versions satisfy MinVersion and MaxVersion".into(),
+        ));
+    }
     let min = if cfg.min_version == 0 {
         VERSION_TLS12
     } else {
@@ -800,7 +836,10 @@ fn build_rustls(
             .collect();
         certs.push((c.clone(), Arc::new(CertifiedKey::new(chain, key))));
     }
-    let mut rc = builder.with_client_cert_resolver(Arc::new(GoClientCert { certs }));
+    let mut rc = builder.with_client_cert_resolver(Arc::new(GoClientCert {
+        certs,
+        always_first: cfg.get_client_certificate,
+    }));
     rc.resumption = Resumption::disabled();
     rc.enable_sni = true;
     rc.alpn_protocols = cfg

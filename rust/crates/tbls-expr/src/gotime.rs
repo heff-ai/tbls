@@ -3025,19 +3025,8 @@ fn errno_text(e: &std::io::Error) -> String {
         return "invalid argument".into();
     }
     match e.raw_os_error() {
-        Some(1) => "operation not permitted".into(),
-        Some(2) => "no such file or directory".into(),
-        Some(5) => "input/output error".into(),
-        Some(12) => "cannot allocate memory".into(),
-        Some(13) => "permission denied".into(),
-        Some(20) => "not a directory".into(),
-        Some(21) => "is a directory".into(),
-        Some(22) => "invalid argument".into(),
-        Some(23) => "too many open files in system".into(),
-        Some(24) => "too many open files".into(),
-        Some(36) => "file name too long".into(),
-        Some(40) => "too many levels of symbolic links".into(),
-        Some(n) => format!("errno {n}"),
+        // The running platform's table (`gosys`: zerrors_linux/darwin, FormatMessage).
+        Some(n) => gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}")),
         None => e.to_string(),
     }
 }

@@ -1,40 +1,19 @@
-//! Go's `path/filepath.Clean` on Unix (`path.Clean` rules with `/`).
+//! Go's `path/filepath` of the running OS (`Clean`, `Join`), from the shared `gosys` crate.
 
 pub fn clean(path: &str) -> String {
-    if path.is_empty() {
-        return ".".to_string();
-    }
-    let rooted = path.starts_with('/');
-    let mut parts: Vec<&str> = Vec::new();
-    for part in path.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                if parts.last().is_some_and(|p| *p != "..") {
-                    parts.pop();
-                } else if !rooted {
-                    parts.push("..");
-                }
-            }
-            p => parts.push(p),
-        }
-    }
-    let joined = parts.join("/");
-    match (rooted, joined.is_empty()) {
-        (true, _) => format!("/{joined}"),
-        (false, true) => ".".to_string(),
-        (false, false) => joined,
-    }
+    gosys::filepath::clean(path)
 }
 
-/// `filepath.Join(dir, file)` (both non-empty).
+/// `filepath.Join(dir, file)`.
 pub fn join(dir: &str, file: &str) -> String {
-    clean(&format!("{dir}/{file}"))
+    gosys::filepath::join(&[dir, file])
 }
 
 #[cfg(test)]
 mod tests {
-    use super::clean;
+    fn clean(p: &str) -> String {
+        gosys::filepath::Unix.clean(p)
+    }
 
     #[test]
     fn go_clean_table() {

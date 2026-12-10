@@ -8,7 +8,7 @@ mod common;
 
 use common::*;
 use config_rs::{Config, ConfigOption};
-use output_md_rs::{Error, GoEnv, Md, diff_schema_and_docs, diff_schemas, output};
+use output_md_rs::{GoEnv, Md, diff_schema_and_docs, diff_schemas, output};
 use schema_rs::{Column, Schema, Table};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -218,17 +218,56 @@ fn test_output() {
     }
 }
 
+// Port of md_test.go TestOutputTemplate: the user templates of testdata/templates
+// (index.md.tmpl, table.md.tmpl) through crates/gotemplate, against Go's goldens.
 #[test]
 fn test_output_template() {
-    // User templates are not reproduced: Unsupported, before anything is written.
-    for (adjust, number, sofp) in [
-        (false, false, false),
-        (true, false, false),
-        (false, true, false),
-        (false, true, true),
+    let testdata = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata");
+    for (name, adjust, number, sofp, got_file, want_file) in [
+        (
+            "README.md",
+            false,
+            false,
+            false,
+            "README.md",
+            "md_template_test_README.md",
+        ),
+        ("a.md", false, false, false, "a.md", "md_template_test_a.md"),
+        (
+            "view.md",
+            false,
+            false,
+            false,
+            "view.md",
+            "md_template_test_view.md",
+        ),
+        (
+            "--adjust option",
+            true,
+            false,
+            false,
+            "README.md",
+            "md_template_test_README.md.adjust",
+        ),
+        (
+            "number",
+            false,
+            true,
+            false,
+            "README.md",
+            "md_template_test_README.md.number",
+        ),
+        (
+            "showOnlyFirstParagraph",
+            false,
+            true,
+            true,
+            "README.md",
+            "md_template_test_README.md.first_para",
+        ),
     ] {
         let mut s = testutil_schema();
-        let dir = temp_dir().join("docs");
+        let dir = temp_dir();
         let mut c = load_config_with(
             "configs/out_templates_test_tbls.yml",
             &[
@@ -240,13 +279,16 @@ fn test_output_template() {
         )
         .expect("load");
         c.format.number = number;
+        let join = |p: &str| testdata.join(p).to_str().expect("path").to_string();
+        c.templates.md.table = join(&c.templates.md.table);
+        c.templates.md.index = join(&c.templates.md.index);
         c.modify_schema(&mut s).expect("modify");
         c.format.show_only_first_paragraph = sofp;
         let mut stdout = Vec::new();
-        let err = output(&s, &c, true, &env(), &mut stdout).expect_err("unsupported");
-        assert!(matches!(err, Error::Unsupported(_)), "{err:?}");
-        assert!(stdout.is_empty());
-        assert!(!dir.exists());
+        output(&s, &c, true, &env(), &mut stdout).expect("output");
+        let got = std::fs::read_to_string(dir.join(got_file)).expect("got file");
+        let want = read_str(&format!("go-tests/{want_file}.golden"));
+        assert_eq!(got, want, "{name}");
     }
 }
 

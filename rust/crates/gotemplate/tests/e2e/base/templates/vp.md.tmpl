@@ -1,0 +1,5 @@
+# VP {{ .Name }}
+{{ .Desc }}
+{{ range .Groups }}## {{ .Name }}
+{{ range .Tables }}{{ range . }}{{ . }}|{{ end }}
+{{ end }}{{ end }}{{ len .Schema.Tables }} tables in viewpoint schema

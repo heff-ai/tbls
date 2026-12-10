@@ -1,179 +1,183 @@
 //! Port of `k1LoW/expand` v0.16.7 `ExpandenvYAMLBytes` (`ReplaceYAML` with
 //! `InterpolateRepFn`), the pre-pass tbls runs over every config file before decoding it.
 //!
-//! Go tokenizes the file with go-yaml's lexer and rewrites every value token of type
-//! string / single-quoted / double-quoted: `${VAR}` expansion, then, for single-line tokens,
-//! re-quoting with Go's `strconv.Quote` whenever `token.IsNeedQuoted` says so (even when
-//! nothing was expanded). That re-quoting changes values: `'\n'` becomes a newline (Go
-//! unquotes it as a rune literal) and `"\e"` keeps its backslash. This module reproduces
-//! the rewrite on the spans found by [`super::parse`] and returns the rewritten text.
+//! Go tokenizes the file with go-yaml's lexer (the [`goyaml`] scanner port) and rebuilds
+//! the text from the tokens' `Origin`s, rewriting every line of each value token of type
+//! string / single-quoted / double-quoted: `${VAR}` expansion, then, for single-line
+//! tokens, re-quoting with Go's `strconv.Quote` whenever `token.IsNeedQuoted` says so (even
+//! when nothing was expanded). A lexer error or an interpolation error makes `ReplaceYAML`
+//! fail, and `ExpandYAML` then returns an empty document.
 
-use super::interpolate::{EnvLookup, interpolate_line};
-use super::parse::{Span, parse};
-use super::scalar::{is_need_quoted, number_stat_is_num};
+use super::interpolate::{EnvLookup, Rep, interpolate_line};
 use crate::error::{Result, unsupported};
-use crate::gostr::{go_trim_space, go_unquote, quote_value, trim_spaces};
+use crate::gostr::{go_trim_space, go_unquote};
+use goyaml::gostr::go_quote;
+use goyaml::token::{Arena, TT, is_need_quoted};
 
-/// Rewrite `src` like Go's `expand.ExpandYAML(src, os.LookupEnv)`.
-pub(crate) fn expand_yaml(src: &str, env: EnvLookup<'_>) -> Result<String> {
-    let parsed = parse(src)?;
-    let mut spans = parsed.spans;
-    spans.sort_by_key(|s| match s {
-        Span::Value { start, .. } | Span::BlockLine { start, .. } => *start,
-    });
-    let mut out = String::with_capacity(src.len());
-    let mut at = 0;
-    for sp in spans {
-        let (start, end, value) = match sp {
-            Span::Value { start, end } => (start, end, true),
-            Span::BlockLine { start, end } => (start, end, false),
-        };
-        if start < at {
-            return Err(unsupported("overlapping YAML tokens"));
-        }
-        out.push_str(&src[at..start]);
-        let tok = &src[start..end];
-        let origin;
-        let tok = if value && tok.starts_with('"') {
-            origin = double_quote_origin(tok)?;
-            origin.as_str()
-        } else {
-            tok
-        };
-        let line = interpolate_line(tok, env)?;
-        if value {
-            out.push_str(&rewrite_value(&line)?);
-        } else {
-            if line.contains('\n') {
-                return Err(unsupported(
-                    "an expanded variable with a line break inside a block scalar",
-                ));
-            }
-            out.push_str(&line);
-        }
-        at = end;
-    }
-    out.push_str(&src[at..]);
-    Ok(out)
-}
-
-/// go-yaml's `Token.Origin` of a single-line double-quoted scalar, which is what expand
-/// rewrites: the lexer does not record the hex digits of `\x`, `\u` and `\U` escapes in
-/// it, so `"\u00e9"` reaches expand (and so the decoder) as `"\"`.
-fn double_quote_origin(tok: &str) -> Result<String> {
-    let chars: Vec<char> = tok.chars().collect();
-    let close = chars.len().saturating_sub(1);
-    let hex = |from: usize, n: usize| -> Result<u32> {
-        let mut v = 0u32;
-        for &c in chars.get(from..from + n).unwrap_or(&[]) {
-            v = v * 16
-                + c.to_digit(16)
-                    .ok_or_else(|| unsupported("non-hex digit in a YAML \\u escape"))?;
-        }
-        Ok(v)
+/// Rewrite `s` like Go's `expand.ExpandYAML(s, os.LookupEnv)`.
+pub(crate) fn expand_yaml(s: &str, env: EnvLookup<'_>) -> Result<String> {
+    let mut a = Arena::new();
+    let tokens = goyaml::scanner::tokenize(&mut a, s)?;
+    let Some(&last) = tokens.last() else {
+        return Ok(String::new());
     };
-    let mut out = String::with_capacity(tok.len());
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        if c != '\\' || i == 0 || i >= close {
-            out.push(c);
-            i += 1;
-            continue;
+    let mut texts: Vec<String> = Vec::new();
+    let push = |texts: &mut Vec<String>, line: &str, first: bool| {
+        if first {
+            match texts.last_mut() {
+                Some(t) => t.push_str(line),
+                None => texts.push(line.to_string()),
+            }
+        } else {
+            texts.push(line.to_string());
         }
-        let next = chars[i + 1];
-        let progress = match next {
-            '0' | 'a' | 'b' | 't' | 'n' | 'v' | 'f' | 'r' | 'e' | ' ' | '"' | '/' | '\\' | 'N'
-            | '_' | 'L' | 'P' => {
-                out.push(c);
-                out.push(next);
-                1
+    };
+    for &id in &tokens {
+        let tk = a.get(id);
+        if !tk.error.is_empty() {
+            // "parse error: ..." -> ExpandYAML returns "".
+            return Ok(String::new());
+        }
+        let lines: Vec<&str> = tk.origin.split('\n').collect();
+        let is_map_key = tk.next.map(|n| a.get(n).typ) == Some(TT::MappingValue);
+        let mut nte = false;
+        let mut qt = false;
+        if !is_map_key && matches!(tk.typ, TT::String | TT::SingleQuote | TT::DoubleQuote) {
+            nte = true;
+            if lines.len() == 1 {
+                qt = true;
+            } else if lines.len() == 2 && lines[1].trim_matches(' ').is_empty() {
+                let prev_literal = tk.prev.map(|p| a.get(p).typ) == Some(TT::Literal);
+                qt = !prev_literal;
             }
-            'x' => {
-                out.push(c);
-                3
-            }
-            'u' => {
-                out.push(c);
-                let code = hex(i + 2, 4)?;
-                if (0xD800..=0xDBFF).contains(&code) {
-                    let low_ok = chars.get(i + 6) == Some(&'\\')
-                        && chars.get(i + 7) == Some(&'u')
-                        && (0xDC00..=0xDFFF).contains(&hex(i + 8, 4)?);
-                    if !low_ok {
-                        return Err(unsupported(
-                            "invalid UTF-16 surrogate escape (go-yaml lexer error)",
-                        ));
-                    }
-                    11
-                } else {
-                    5
+        }
+        for (idx, src) in lines.iter().enumerate() {
+            let mut line = (*src).to_string();
+            if nte && !line.is_empty() {
+                line = match interpolate_line(&line, env)? {
+                    Rep::Text(t) => t,
+                    Rep::Failed => return Ok(String::new()),
+                };
+                if is_need_quoted_line(qt, is_map_key, &line)? {
+                    line = quote_line(&line)?;
                 }
             }
-            'U' => {
-                out.push(c);
-                9
-            }
-            _ => {
-                return Err(unsupported(format!(
-                    "YAML double-quoted escape \\{next} (go-yaml lexer error: expand yields an empty document)"
-                )));
-            }
-        };
-        if i + progress >= close {
-            return Err(unsupported(
-                "YAML escape running into the closing quote (go-yaml lexer quirk)",
-            ));
+            push(&mut texts, &line, idx == 0);
         }
-        i += progress + 1;
     }
-    Ok(out)
+    let joined = texts.join("\n");
+    if s.ends_with('\n') && !a.get(last).value.ends_with('\n') {
+        return Ok(format!("{joined}\n"));
+    }
+    Ok(joined)
 }
 
-/// expand's `isNeedQuoted(qt=true, isMapKey=false, ...)` followed by `quoteLine`.
-fn rewrite_value(line: &str) -> Result<String> {
+/// expand's `isNeedQuoted` (with `quoteCollection` off).
+fn is_need_quoted_line(quote_target: bool, is_map_key: bool, line: &str) -> Result<bool> {
     let trimmed = go_trim_space(line);
     if trimmed.is_empty() || trimmed == "null" || trimmed == "true" || trimmed == "false" {
-        return Ok(line.to_string());
+        return Ok(false);
     }
-    let need = (!number_stat_is_num(trimmed) && is_need_quoted(trimmed)?) || line.contains('\n');
-    if !need {
-        return Ok(line.to_string());
+    let is_num = number_stat_is_num(trimmed);
+    if (quote_target && !is_num && is_need_quoted(trimmed)?) || line.contains('\n') {
+        if is_json_string(line) && !is_map_key {
+            return Ok(false);
+        }
+        return Ok(true);
     }
-    if trimmed.starts_with('[') || trimmed.starts_with('{') {
-        // isJSONString: a JSON array/object is left unquoted and read as inline YAML.
-        return Err(unsupported(
-            "a value that may be read as inline JSON by k1LoW/expand",
-        ));
+    Ok(false)
+}
+
+/// expand's `isJSONString`: an array or object `json.Unmarshal` accepts.
+fn is_json_string(line: &str) -> bool {
+    if !line.contains('{') && !line.contains('[') {
+        return false;
     }
-    quote_line(line)
+    let t = line.trim_matches(' ');
+    if gojson::check_valid(t.as_bytes()).is_err() {
+        return false;
+    }
+    matches!(
+        t.trim_start_matches([' ', '\t', '\n', '\r'])
+            .as_bytes()
+            .first(),
+        Some(b'[' | b'{')
+    )
+}
+
+/// expand's `quoteOnce`: `strconv.Quote(strconv.Unquote(s))`, or `Quote(s)`.
+fn quote_once(s: &str) -> Result<String> {
+    match go_unquote(s) {
+        Some(bytes) => match String::from_utf8(bytes) {
+            Ok(u) => Ok(go_quote(&u)),
+            Err(_) => Err(unsupported("Go strconv.Unquote yields invalid UTF-8")),
+        },
+        None => Ok(go_quote(s)),
+    }
 }
 
 /// expand's `quoteLine`.
 fn quote_line(line: &str) -> Result<String> {
-    let old = trim_spaces(line);
-    // quoteOnce: Quote(Unquote(old)) or Quote(old)
-    let x: String = match go_unquote(old) {
-        Some(bytes) => String::from_utf8(bytes)
-            .map_err(|_| unsupported("Go strconv.Unquote yields invalid UTF-8"))?,
-        None => old.to_string(),
-    };
-    let new_starts_dq = x.starts_with('"');
-    let new_ends_dq = x.ends_with('"');
-    // Go: two separate early-return cases (old already a quoted '"', new single-quoted).
-    let replaced = if (old.starts_with("\"\\\"") && old.ends_with("\\\"\""))
-        || (x.starts_with('\'') && x.ends_with('\''))
-    {
+    let old = line.trim_matches(' ');
+    let new = quote_once(old)?;
+    if old.starts_with("\"\\\"") && old.ends_with("\\\"\"") {
         return Ok(line.to_string());
-    } else if new_starts_dq && new_ends_dq {
-        if x.len() < 2 {
-            return Err(unsupported("k1LoW/expand quoting of a lone '\"'"));
-        }
-        quote_value(&x[1..x.len() - 1])
+    }
+    if new.starts_with("\"'") && new.ends_with("'\"") {
+        return Ok(line.to_string());
+    }
+    let new = if new.starts_with("\"\\\"") && new.ends_with("\\\"\"") {
+        let inner = new.strip_prefix("\"\\\"").unwrap_or(&new);
+        let inner = inner.strip_suffix("\\\"\"").unwrap_or(inner);
+        format!("\"{inner}\"")
     } else {
-        quote_value(&x)
+        new
     };
-    Ok(line.replacen(old, &replaced, 1))
+    Ok(line.replacen(old, &new, 1))
+}
+
+/// expand's `getNumberStat(str).isNum` (its own copy of go-yaml's number scan).
+pub(crate) fn number_stat_is_num(s: &str) -> bool {
+    let b = s.as_bytes();
+    if s.is_empty() || matches!(s, "-" | "." | "+" | "_") || b[0] == b'_' {
+        return false;
+    }
+    let mut dot_found = false;
+    let is_negative = b[0] == b'-';
+    let mut is_exponent = false;
+    for (idx, c) in s.char_indices() {
+        let ok = match c {
+            'x' | 'o' => (is_negative && idx == 2) || (!is_negative && idx == 1),
+            '0'..='9' => true,
+            'a'..='f' | 'A'..='F' => {
+                let hex = (b.len() > 2 && b[0] == b'0' && b[1] == b'x')
+                    || (b.len() > 3 && is_negative && b[1] == b'0' && b[2] == b'x');
+                let binary = c == 'b' && ((is_negative && idx == 2) || (!is_negative && idx == 1));
+                if hex || binary {
+                    true
+                } else if (c == 'e' || c == 'E') && dot_found {
+                    is_exponent = true;
+                    true
+                } else {
+                    false
+                }
+            }
+            '.' => {
+                if dot_found {
+                    return false;
+                }
+                dot_found = true;
+                true
+            }
+            '-' | '+' => idx == 0 || is_exponent,
+            '_' => true,
+            _ => false,
+        };
+        if !ok {
+            return false;
+        }
+    }
+    true
 }
 
 #[cfg(test)]
@@ -192,7 +196,7 @@ mod tests {
     fn rewrites() {
         assert_eq!(ex("a: '\\n'\n"), "a: \"\\n\"\n");
         assert_eq!(ex("a: \"x\\ey\"\n"), "a: \"x\\\\ey\"\n");
-        assert_eq!(ex("a: ${X} # c\n"), "a: \"a: b\" # c\n");
+        assert_eq!(ex("a: ${X} # c\n"), "a: \"a: b\" # c\n\n");
         assert_eq!(ex("a: [x, y]\n"), "a: [x, \"y\"]\n");
         assert_eq!(ex("a: 'it''s'\n"), "a: 'it''s'\n");
     }

@@ -1,11 +1,11 @@
 //! `rootCmd.Execute()` for tbls (cobra v1.10.2 `ExecuteC`, `Find`, `execute`) and the root
 //! command's `RunE` (`cmd/root.go`).
 
+use crate::complete::{self, SHELL_COMP_NO_DESC_REQUEST_CMD, SHELL_COMP_REQUEST_CMD};
 use crate::completion::{Shell, generate};
 use crate::external::{self, External};
 use crate::gopath;
 use crate::gostr::quote;
-use crate::gosys::errno_text;
 use crate::help::{help, usage_string};
 use crate::model::{
     ArgsRule, Command, NAME, ROOT, SUBCOMMANDS, VERSION, command_path, flags_with_help,
@@ -29,7 +29,7 @@ fn root_value_flag(s: &str) -> bool {
 }
 
 /// `stripFlags(args, root)`.
-fn strip_flags(args: &[String]) -> Vec<&str> {
+pub(crate) fn strip_flags(args: &[String]) -> Vec<&str> {
     let mut commands = Vec::new();
     let mut rest = args;
     while let Some((s, r)) = rest.split_first() {
@@ -52,7 +52,7 @@ fn strip_flags(args: &[String]) -> Vec<&str> {
 }
 
 /// `root.argsMinusFirstX(args, x)`.
-fn args_minus_first_x(args: &[String], x: &str) -> Vec<String> {
+pub(crate) fn args_minus_first_x(args: &[String], x: &str) -> Vec<String> {
     let mut pos = 0;
     while pos < args.len() {
         let s = &args[pos];
@@ -77,8 +77,9 @@ fn args_minus_first_x(args: &[String], x: &str) -> Vec<String> {
 enum Found {
     Root(Vec<String>),
     Sub(Command, Vec<String>),
-    /// The hidden `__complete` / `__completeNoDesc` command.
-    Complete,
+    /// The hidden `__complete` / `__completeNoDesc` command: the word that named it and its
+    /// arguments.
+    Complete(String, Vec<String>),
 }
 
 /// `root.Find(args)` (it never fails for tbls: root has `Args`, the others no subcommands).
@@ -87,8 +88,8 @@ fn find(args: &[String]) -> Found {
     let Some(next) = words.first() else {
         return Found::Root(args.to_vec());
     };
-    if *next == "__complete" || *next == "__completeNoDesc" {
-        return Found::Complete;
+    if *next == SHELL_COMP_REQUEST_CMD || *next == SHELL_COMP_NO_DESC_REQUEST_CMD {
+        return Found::Complete(next.to_string(), args_minus_first_x(args, next));
     }
     match SUBCOMMANDS.iter().find(|c| c.name == *next) {
         Some(c) => Found::Sub(*c, args_minus_first_x(args, next)),
@@ -122,7 +123,7 @@ pub fn execute(argv: &[String], env: &Env, loader: &mut dyn SchemaLoader) -> Out
         return Outcome::Decline("a binary named cobra.test ignores its arguments".into());
     }
     match find(args) {
-        Found::Complete => Outcome::Decline("__complete is not ported".into()),
+        Found::Complete(name, args) => complete_run(&name, &args, env),
         Found::Root(args) => root_run(&args, env, loader),
         Found::Sub(cmd, args) => execute_sub(&cmd, &args, env),
     }
@@ -213,11 +214,38 @@ fn help_run(parsed: &Parsed) -> Outcome {
     let cmd = match find(&parsed.args) {
         Found::Root(_) => ROOT,
         Found::Sub(c, _) => c,
-        Found::Complete => {
-            return Outcome::Decline("help for __complete is not ported".into());
-        }
+        // `__complete` only exists while it is being called: here `Find` stops at the root.
+        Found::Complete(..) => ROOT,
     };
     stdout(help(&cmd), 0)
+}
+
+/// The `__complete` command: `MinimumNArgs(1)`, then its `Run`. What it prints before the
+/// directive line's stderr text is written here, in cobra's order (stderr, stdout); the
+/// returned [`Done`] carries the final stderr line.
+fn complete_run(name: &str, args: &[String], env: &Env) -> Outcome {
+    use std::io::Write;
+    if args.is_empty() {
+        return print_error(env, "requires at least 1 arg(s), only received 0");
+    }
+    match complete::complete(name, args, env, &env.complete) {
+        complete::Answer::Decline(r) => Outcome::Decline(r),
+        complete::Answer::Done(d) => Outcome::Done(d),
+        complete::Answer::Completed(c) => {
+            // fmt.Fprint ignores write errors.
+            if !c.before.is_empty() {
+                let mut e = std::io::stderr().lock();
+                let _ = e.write_all(&c.before).and_then(|()| e.flush());
+            }
+            let mut o = std::io::stdout().lock();
+            let _ = o.write_all(&c.stdout).and_then(|()| o.flush());
+            Outcome::Done(Done {
+                stdout: Vec::new(),
+                stderr: c.after,
+                code: 0,
+            })
+        }
+    }
 }
 
 /// `cmd/completion.go` `RunE`.
@@ -235,10 +263,10 @@ fn completion_run(parsed: &Parsed, env: &Env) -> Outcome {
     let path = gopath::clean(&out);
     match create_and_write(&path, script.as_bytes()) {
         Ok(()) => stdout(Vec::new(), 0),
-        Err(CreateError::Open(e)) => match e.raw_os_error() {
-            // errors.WithStack(*PathError): "open <path>: <errno text>".
-            Some(n) => print_error(env, &format!("open {path}: {}", errno_text(n))),
-            None => Outcome::Decline(format!("os.Create {path}: {e}")),
+        // errors.WithStack(*PathError): "open <path>: <errno text>".
+        Err(CreateError::Open(e)) => match gosys::oserror::path_error_any("open", &path, &e) {
+            Ok(text) => print_error(env, &text),
+            Err(_) => Outcome::Decline(format!("os.Create {path}: {e}")),
         },
         Err(CreateError::Write(e)) => Outcome::Decline(format!("write {path}: {e}")),
     }

@@ -33,49 +33,19 @@ impl Rendered {
     }
 }
 
-/// Go `strconv.Quote` for the template names that can be reproduced with certainty:
-/// ASCII, and non-ASCII letters and numbers (always printable for Go). Anything else is
-/// `None` (Go's `unicode.IsPrint` tables are not reproduced).
-fn go_quote(s: &str) -> Option<String> {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '\u{7}' => out.push_str("\\a"),
-            '\u{8}' => out.push_str("\\b"),
-            '\u{c}' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            '\u{b}' => out.push_str("\\v"),
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            c if c.is_ascii() => {
-                if (' '..='~').contains(&c) {
-                    out.push(c);
-                } else {
-                    out.push_str(&format!("\\x{:02x}", u32::from(c)));
-                }
-            }
-            c if c.is_alphabetic() || c.is_numeric() => out.push(c),
-            _ => return None,
-        }
-    }
-    out.push('"');
-    Some(out)
-}
-
 /// The error Go's `text/template` returns when a builtin call fails:
 /// `template: NAME:LINE:COL: executing "NAME" at <CONTEXT>: error calling FN: MSG`.
+/// A name holding `%` is not reproduced (Go uses the location as a format string).
 pub(crate) fn exec_error(name: &str, line: usize, col: usize, context: &str, msg: &str) -> Error {
-    match go_quote(name) {
-        Some(q) => Error::Go(format!(
-            "template: {name}:{line}:{col}: executing {q} at <{context}>: {msg}"
-        )),
-        None => Error::Unsupported(format!(
-            "template error message would quote the template name {name:?} with Go's unicode.IsPrint"
-        )),
+    if name.contains('%') {
+        return Error::Unsupported(format!(
+            "template error message for a template name holding '%' ({name:?})"
+        ));
     }
+    let q = gotemplate::fmt::quote(name);
+    Error::Go(format!(
+        "template: {name}:{line}:{col}: executing {q} at <{context}>: {msg}"
+    ))
 }
 
 /// The message of `index x 0` on an empty slice.
@@ -94,14 +64,27 @@ pub(crate) fn er_distance(c: &Config) -> Result<i64> {
     })
 }
 
-/// A user template from `templates:` in the config: not reproduced.
-pub(crate) fn custom_template(kind: &str, path: &str) -> Result<()> {
+/// The text of the user template at `path` (`templates:` in the config), if one is set:
+/// Go `os.ReadFile(path)`, relative paths against `cwd` (the process's when `None`).
+pub(crate) fn user_template(path: &str, cwd: Option<&std::path::Path>) -> Result<Option<String>> {
     if path.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
-    Err(Error::Unsupported(format!(
-        "custom {kind} template ({path}) is not reproduced"
-    )))
+    crate::tmpl::read_template(path, cwd).map(Some)
+}
+
+/// Execute a user template named `name` over `data` with `output.Funcs(&MergedDict)`.
+pub(crate) fn run_user<'a>(
+    name: &str,
+    text: &str,
+    c: &'a Config,
+    data: gotemplate::value::Val<'a>,
+) -> Result<Rendered> {
+    let r = crate::tmpl::execute(name, text, &c.merged_dict, data)?;
+    Ok(Rendered {
+        out: r.out,
+        err: r.err,
+    })
 }
 
 #[cfg(test)]
@@ -109,10 +92,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn quote() {
-        assert_eq!(go_quote("x\"yé\u{1}").as_deref(), Some("\"x\\\"yé\\x01\""));
-        assert_eq!(go_quote("v\tp").as_deref(), Some("\"v\\tp\""));
-        assert_eq!(go_quote("a\u{7f}").as_deref(), Some("\"a\\x7f\""));
-        assert_eq!(go_quote("a\u{2028}"), None);
+    fn quoted_names() {
+        let e = exec_error("x\"yé\u{1}\u{2028}", 1, 2, "c", "m");
+        assert_eq!(
+            e,
+            Error::Go(
+                "template: x\"yé\u{1}\u{2028}:1:2: executing \"x\\\"yé\\x01\\u2028\" at <c>: m"
+                    .into()
+            )
+        );
+        assert!(exec_error("a%b", 1, 2, "c", "m").is_unsupported());
     }
 }

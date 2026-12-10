@@ -26,11 +26,10 @@ pub const TOKEN_REQUEST_PATH: &str = "/session/token-request";
 pub const AUTHENTICATOR_REQUEST_PATH: &str = "/session/authenticator-request";
 pub const SESSION_REQUEST_PATH: &str = "/session";
 pub const HEARTBEAT_PATH: &str = "/session/heartbeat";
-pub const TELEMETRY_PATH: &str = "/telemetry/send";
 
 pub const SNOWFLAKE_GO_DRIVER_VERSION: &str = "2.4.0";
 /// The Go toolchain tbls is built with (go.mod `go 1.27.3`): gosnowflake reports
-/// `runtime.Version()` in the User-Agent, the login request and telemetry.
+/// `runtime.Version()` in the User-Agent and the login request.
 pub const GO_VERSION: &str = "go1.27.3";
 
 /// `runtime.GOOS`.

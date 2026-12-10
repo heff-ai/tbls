@@ -1,0 +1,42 @@
+package main
+
+import (
+	"database/sql"
+	"fmt"
+	"reflect"
+
+	"github.com/k1LoW/tbls/dict"
+	"github.com/k1LoW/tbls/schema"
+)
+
+func dump(t reflect.Type) {
+	fmt.Printf("TYPE %s kind=%s", t.String(), t.Kind())
+	if t.Kind() == reflect.Struct {
+		fmt.Printf(" comparable=%v\n", t.Comparable())
+		for i := 0; i < t.NumField(); i++ {
+			f := t.Field(i)
+			fmt.Printf("  FIELD %s %s exported=%v\n", f.Name, f.Type.String(), f.IsExported())
+		}
+	} else {
+		fmt.Printf(" underlying-elem=%v\n", func() string {
+			switch t.Kind() {
+			case reflect.Slice, reflect.Pointer, reflect.Map:
+				return t.Elem().String()
+			}
+			return ""
+		}())
+	}
+	for _, tt := range []reflect.Type{t, reflect.PointerTo(t)} {
+		for i := 0; i < tt.NumMethod(); i++ {
+			m := tt.Method(i)
+			fmt.Printf("  METHOD recv=%s %s %s\n", tt.String(), m.Name, m.Type.String())
+		}
+	}
+}
+
+func main() {
+	for _, v := range []any{schema.Schema{}, schema.Table{}, schema.Column{}, schema.Relation{}, schema.Index{}, schema.Constraint{}, schema.Trigger{}, schema.Label{}, schema.Labels{}, schema.TableViewpoint{}, schema.Viewpoint{}, schema.Viewpoints{}, schema.ViewpointGroup{}, schema.Function{}, schema.Enum{}, schema.Driver{}, schema.DriverMeta{}, schema.Cardinality(""), sql.NullString{}, sql.NullInt32{}, sql.NullFloat64{}} {
+		dump(reflect.TypeOf(v))
+	}
+	dump(reflect.TypeOf((*dict.Dict)(nil)).Elem())
+}

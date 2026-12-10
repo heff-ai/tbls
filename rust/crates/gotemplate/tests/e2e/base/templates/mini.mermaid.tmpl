@@ -1,0 +1,6 @@
+erDiagram
+{{ with .Schema }}{{ range .Tables }}"{{ .Name | escape_mermaid }}" {
+{{ range .Columns }}  {{ .Type | escape_mermaid }} {{ .Name }}
+{{ end }}}
+{{ end }}{{ end }}{{ with .Table }}"{{ .Name }}" {}
+{{ end }}

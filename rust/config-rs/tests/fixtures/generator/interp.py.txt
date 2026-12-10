@@ -1,0 +1,16 @@
+import base64, json, random, sys
+R = random.Random(int(sys.argv[1]))
+ENV = {"ZZA": "hello", "ZZE": "", "ZZN": "123", "ZZC": "a: b", "ZZL": "x\ny", "ZZJ": '["a"]', "ZZé": "accent", "ZZU": "éèx"}
+P = ["$", "{", "}", ":", "-", "?", "\\", "a", "Z", "ZZA", "ZZE", "ZZU", "ZZX", "ZZé", "é", "٣", "Ⅰ", "1", "_", " ", "(", "${", "$$", "\\$", "${ZZA", "}", ":-", ":1", ":-2", ": -2", ":1:2", ":x", "?msg", "-d", "'", '"', "#", "�", "9223372036854775807", "-9223372036854775808"]
+for n in range(int(sys.argv[2])):
+    s = "".join(R.choice(P) for _ in range(R.randint(1, 10)))
+    q = R.random()
+    if q < 0.2:
+        v = "'" + s.replace("'", "''") + "'"
+    elif q < 0.35:
+        v = '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    else:
+        v = s
+    key = R.choice(["name", "desc", "dict:\n  k", "labels:\n  -", "comments:\n  - table"])
+    text = f"{key}: {v}\n" if not key.endswith("-") else f"{key} {v}\n"
+    sys.stdout.write(json.dumps({"id": f"i{n}", "b64": base64.b64encode(text.encode()).decode(), "env": ENV, "mode": "load"}) + "\n")

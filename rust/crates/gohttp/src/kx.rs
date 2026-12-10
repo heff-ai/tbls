@@ -11,7 +11,7 @@
 
 use crypto_common::Generate;
 use getrandom::rand_core::UnwrapErr;
-use ml_kem::kem::{Decapsulate, KeyExport, Kem};
+use ml_kem::kem::{Decapsulate, Kem, KeyExport};
 use ml_kem::{MlKem768, MlKem1024};
 use rustls::crypto::{ActiveKeyExchange, SharedSecret, SupportedKxGroup};
 use rustls::{NamedGroup, PeerMisbehaved, ProtocolVersion};
@@ -52,17 +52,20 @@ impl Ecdh {
                 (Ecdh::X25519(s), p)
             }
             NamedGroup::secp256r1 => {
-                let s = p256::ecdh::EphemeralSecret::try_generate_from_rng(&mut r).map_err(gen_err)?;
+                let s =
+                    p256::ecdh::EphemeralSecret::try_generate_from_rng(&mut r).map_err(gen_err)?;
                 let p = p256::PublicKey::from(&s).to_sec1_bytes().to_vec();
                 (Ecdh::P256(s), p)
             }
             NamedGroup::secp384r1 => {
-                let s = p384::ecdh::EphemeralSecret::try_generate_from_rng(&mut r).map_err(gen_err)?;
+                let s =
+                    p384::ecdh::EphemeralSecret::try_generate_from_rng(&mut r).map_err(gen_err)?;
                 let p = p384::PublicKey::from(&s).to_sec1_bytes().to_vec();
                 (Ecdh::P384(s), p)
             }
             NamedGroup::secp521r1 => {
-                let s = p521::ecdh::EphemeralSecret::try_generate_from_rng(&mut r).map_err(gen_err)?;
+                let s =
+                    p521::ecdh::EphemeralSecret::try_generate_from_rng(&mut r).map_err(gen_err)?;
                 let p = p521::PublicKey::from(&s).to_sec1_bytes().to_vec();
                 (Ecdh::P521(s), p)
             }
@@ -331,15 +334,22 @@ impl ActiveKeyExchange for HybridKx {
     }
 }
 
-/// Go 1.27.3's default key exchanges in preference order, for a rustls provider.
+/// Go 1.27.3's default key exchanges in preference order, for a rustls provider
+/// (`defaultCurveEnabled`: `GODEBUG=tlsmlkem=0` drops the three hybrids,
+/// `GODEBUG=tlssecpmlkem=0` the two SecP* hybrids).
 pub fn go_default_groups() -> Vec<&'static dyn SupportedKxGroup> {
     let rc = rustls_rustcrypto::provider().kx_groups;
     let find = |g: NamedGroup| rc.iter().copied().find(|k| k.name() == g);
-    let mut out: Vec<&'static dyn SupportedKxGroup> = vec![
-        &X25519_MLKEM768_GROUP,
-        &SECP256R1_MLKEM768_GROUP,
-        &SECP384R1_MLKEM1024_GROUP,
-    ];
+    let mlkem = crate::godebug("tlsmlkem").as_deref() != Some("0");
+    let secp_mlkem = mlkem && crate::godebug("tlssecpmlkem").as_deref() != Some("0");
+    let mut out: Vec<&'static dyn SupportedKxGroup> = Vec::new();
+    if mlkem {
+        out.push(&X25519_MLKEM768_GROUP);
+    }
+    if secp_mlkem {
+        out.push(&SECP256R1_MLKEM768_GROUP);
+        out.push(&SECP384R1_MLKEM1024_GROUP);
+    }
     out.extend(find(NamedGroup::X25519));
     out.extend(find(NamedGroup::secp256r1));
     out.extend(find(NamedGroup::secp384r1));

@@ -5,11 +5,15 @@
 use crate::conf::{HostAddr, System, get_fields, go_lines, parse_godebug};
 use crate::dns::{DnsError, LookupError, Transport};
 use crate::errno::errno_text;
+#[cfg(target_os = "linux")]
 use crate::glibc::gai::{self, Ctx, eai, gai_strerror};
+#[cfg(target_os = "linux")]
 use crate::glibc::nss::{AF_INET, AF_INET6, AF_UNSPEC};
+#[cfg(target_os = "linux")]
 use crate::ip::{Ip, zone_name};
 
 /// `ipVersion(network)`.
+#[cfg(target_os = "linux")]
 fn ip_version(network: &str) -> u8 {
     match network.as_bytes().last() {
         Some(b'4') => b'4',
@@ -18,7 +22,21 @@ fn ip_version(network: &str) -> u8 {
     }
 }
 
+/// `cgoLookupIP` off Linux: glibc is not there (darwin has its own path, `darwin.rs`).
+#[cfg(not(target_os = "linux"))]
+pub fn cgo_lookup_ip(
+    _sys: &System,
+    _t: &Transport,
+    _network: &str,
+    name: &str,
+) -> std::result::Result<Vec<HostAddr>, LookupError> {
+    Err(LookupError::Unsupported(format!(
+        "glibc's getaddrinfo off linux (lookup {name})"
+    )))
+}
+
 /// `cgoLookupIP(ctx, network, name)` (no deadline: the caller bounds it).
+#[cfg(target_os = "linux")]
 pub fn cgo_lookup_ip(
     sys: &System,
     t: &Transport,
@@ -27,7 +45,7 @@ pub fn cgo_lookup_ip(
 ) -> std::result::Result<Vec<HostAddr>, LookupError> {
     let dns_err = |e: String| LookupError::Dns(DnsError::new(e, name, ""));
     if name.contains('\0') {
-        return Err(dns_err(errno_text(22)));
+        return Err(dns_err(errno_text(crate::errno::consts::EINVAL)));
     }
     let family = match ip_version(network) {
         b'4' => AF_INET,
@@ -40,7 +58,11 @@ pub fn cgo_lookup_ip(
     })?;
     match r {
         Err(e) => Err(dns_err(match e.code {
-            eai::SYSTEM => errno_text(if e.errno == 0 { 24 } else { e.errno }),
+            eai::SYSTEM => errno_text(if e.errno == 0 {
+                crate::errno::consts::EMFILE
+            } else {
+                e.errno
+            }),
             eai::NONAME | eai::NODATA => "no such host".to_string(),
             code => gai_strerror(code),
         })),
@@ -187,6 +209,11 @@ pub fn lookup_port(
     service: &str,
 ) -> crate::Result<std::result::Result<u16, String>> {
     let (mut port, needs_lookup) = parse_port(service);
+    if needs_lookup && !cfg!(target_os = "linux") {
+        return Err(crate::unsupported(format!(
+            "lookup of the named port {network}/{service} off linux"
+        )));
+    }
     if needs_lookup {
         let go_only = parse_godebug(&sys.godebug).dns_mode == "go" || sys.netgo;
         if go_only {
@@ -211,7 +238,20 @@ pub fn lookup_port(
     }
 }
 
+/// `cgoLookupPort` off Linux: declined by [`lookup_port`] before it gets here.
+#[cfg(not(target_os = "linux"))]
+fn cgo_lookup_port(
+    _sys: &System,
+    network: &str,
+    service: &str,
+) -> crate::Result<std::result::Result<u16, String>> {
+    Err(crate::unsupported(format!(
+        "lookup of the named port {network}/{service} off linux"
+    )))
+}
+
 /// `cgoLookupPort` for a TCP network.
+#[cfg(target_os = "linux")]
 fn cgo_lookup_port(
     sys: &System,
     network: &str,
@@ -219,7 +259,10 @@ fn cgo_lookup_port(
 ) -> crate::Result<std::result::Result<u16, String>> {
     let name = format!("{network}/{service}");
     if service.contains('\0') {
-        return Ok(Err(format!("lookup {name}: {}", errno_text(22))));
+        return Ok(Err(format!(
+            "lookup {name}: {}",
+            errno_text(crate::errno::consts::EINVAL)
+        )));
     }
     let lower = service.as_bytes().to_ascii_lowercase();
     Ok(match gai::getaddrinfo_service(sys, &lower)? {

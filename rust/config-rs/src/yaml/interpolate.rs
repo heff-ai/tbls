@@ -1,17 +1,30 @@
-//! Port of `k1LoW/expand` `InterpolateRepFn` on top of `buildkite/interpolate` v0.1.5.
+//! Port of `k1LoW/expand` v0.16.7 `InterpolateRepFn` on top of `buildkite/interpolate`
+//! v0.1.5 (`Parse` + `Expand`), applied by `ReplaceYAML` to each line of a value token.
 //!
 //! Only `${...}` forms are expanded (a bare `$` not followed by `{` is protected by expand's
-//! `__NOT_INTERPOLATE_START__` replacer), and nothing happens at all unless the input matches
-//! `\${.+}`. Identifier characters outside ASCII (Go `unicode.IsLetter`/`IsNumber`) and every
-//! interpolation error (which makes Go's `ExpandYAML` return an empty document) are
-//! `Unsupported`.
+//! `__NOT_INTERPOLATE_START__` replacer), and nothing happens at all unless the line matches
+//! `\${.+}`. An interpolation error (bad brace expansion, `${VAR?}` on an unset variable,
+//! a substring offset that is not a number) is [`Rep::Failed`]: `ReplaceYAML` then returns
+//! an error and Go's `ExpandYAML` yields an empty document.
+//!
+//! `unicode.IsLetter` / `unicode.IsNumber` use tables generated from Go 1.27.3
+//! ([`super::unicode_tables`]).
 
+use super::unicode_tables::{LETTER, NUMBER};
 use crate::error::{Result, unsupported};
+use crate::gostr::go_trim_space;
 
 const NOT_REP: &str = "__NOT_INTERPOLATE_START__";
 
 /// Environment lookup (`os.LookupEnv`).
 pub type EnvLookup<'a> = &'a dyn Fn(&str) -> Result<Option<String>>;
+
+/// The result of the rep function on one line.
+pub(crate) enum Rep {
+    Text(String),
+    /// `interpolate.Interpolate` returned an error.
+    Failed,
+}
 
 /// expand's `envPlaceholderRe` = `\${.+}`: "${", at least one non-newline char, then "}"
 /// somewhere after it on the same line.
@@ -20,8 +33,6 @@ fn has_placeholder(s: &str) -> bool {
     let mut i = 0;
     while i + 1 < b.len() {
         if b[i] == b'$' && b[i + 1] == b'{' {
-            // need ".+}" : at least one char (not '\n') then a '}' (greedy, any later '}'
-            // with no newline in between)
             let mut j = i + 2;
             let mut count = 0;
             while j < b.len() && b[j] != b'\n' {
@@ -38,9 +49,9 @@ fn has_placeholder(s: &str) -> bool {
 }
 
 /// expand's `InterpolateRepFn(os.LookupEnv)` applied to one line.
-pub(crate) fn interpolate_line(input: &str, env: EnvLookup<'_>) -> Result<String> {
+pub(crate) fn interpolate_line(input: &str, env: EnvLookup<'_>) -> Result<Rep> {
     if !has_placeholder(input) {
-        return Ok(input.to_string());
+        return Ok(Rep::Text(input.to_string()));
     }
     // strings.NewReplacer("${", "${", "$", notRep)
     let mut replaced = String::with_capacity(input.len());
@@ -56,16 +67,18 @@ pub(crate) fn interpolate_line(input: &str, env: EnvLookup<'_>) -> Result<String
         }
     }
     replaced.push_str(rest);
-    if replaced.contains('\u{FFFD}') {
-        return Err(unsupported("interpolation over U+FFFD is not reproduced"));
-    }
     let mut p = Parser {
         input: &replaced,
         pos: 0,
     };
-    let expr = p.parse_expression(&[])?;
-    let out = expand(&expr, env)?;
-    Ok(out.replace(NOT_REP, "$"))
+    let expr = match p.parse_expression(&[])? {
+        Some(e) => e,
+        None => return Ok(Rep::Failed),
+    };
+    match expand(&expr, env)? {
+        Some(out) => Ok(Rep::Text(out.replace(NOT_REP, "$"))),
+        None => Ok(Rep::Failed),
+    }
 }
 
 enum Item {
@@ -74,13 +87,16 @@ enum Item {
     EmptyValue(String, Vec<Item>),
     UnsetValue(String, Vec<Item>),
     Escaped,
-    /// `${VAR:offset[:length]}` (never reproduced).
-    Substring,
-    /// `${VAR?message}`.
-    Required(String),
+    Substring {
+        id: String,
+        offset: i64,
+        length: Option<i64>,
+    },
+    Required(String, Vec<Item>),
 }
 
-fn expand(items: &[Item], env: EnvLookup<'_>) -> Result<String> {
+/// `Expression.Expand`; `None` is an expansion error.
+fn expand(items: &[Item], env: EnvLookup<'_>) -> Result<Option<String>> {
     let mut buf = String::new();
     for it in items {
         match it {
@@ -89,30 +105,71 @@ fn expand(items: &[Item], env: EnvLookup<'_>) -> Result<String> {
             Item::EmptyValue(id, content) => {
                 let v = env(id)?.unwrap_or_default();
                 if v.is_empty() {
-                    buf.push_str(&expand(content, env)?);
+                    match expand(content, env)? {
+                        Some(s) => buf.push_str(&s),
+                        None => return Ok(None),
+                    }
                 } else {
                     buf.push_str(&v);
                 }
             }
             Item::UnsetValue(id, content) => match env(id)? {
                 Some(v) => buf.push_str(&v),
-                None => buf.push_str(&expand(content, env)?),
+                None => match expand(content, env)? {
+                    Some(s) => buf.push_str(&s),
+                    None => return Ok(None),
+                },
             },
             Item::Escaped => buf.push('$'),
-            Item::Substring => {
-                return Err(unsupported("${VAR:offset} substring expansion"));
+            Item::Substring { id, offset, length } => {
+                let val = env(id)?.unwrap_or_default();
+                let len = val.len() as i64;
+                let mut from = *offset;
+                if from < 0 {
+                    from += len;
+                }
+                from = from.clamp(0, len);
+                let to = match length {
+                    None => len,
+                    Some(l) => {
+                        let mut to = *l;
+                        if to >= 0 {
+                            // Go's int addition wraps.
+                            to = to.wrapping_add(from);
+                        } else {
+                            to += len;
+                            if to < from {
+                                to = from;
+                            }
+                        }
+                        to.min(len)
+                    }
+                };
+                if to < from {
+                    return Err(unsupported(
+                        "${VAR:offset:length} overflowing int (Go panics: slice bounds out of range)",
+                    ));
+                }
+                match val.get(from as usize..to as usize) {
+                    Some(s) => buf.push_str(s),
+                    None => {
+                        return Err(unsupported(
+                            "${VAR:offset:length} cutting a multi-byte character",
+                        ));
+                    }
+                }
             }
-            Item::Required(id) => match env(id)? {
+            Item::Required(id, msg) => match env(id)? {
                 Some(v) => buf.push_str(&v),
                 None => {
-                    return Err(unsupported(
-                        "${VAR?} on an unset variable (Go's ExpandYAML yields an empty document)",
-                    ));
+                    // The message is expanded first; any outcome is an error.
+                    let _ = expand(msg, env)?;
+                    return Ok(None);
                 }
             },
         }
     }
-    Ok(buf)
+    Ok(Some(buf))
 }
 
 struct Parser<'a> {
@@ -120,14 +177,33 @@ struct Parser<'a> {
     pos: usize,
 }
 
+fn in_table(t: &[(u32, u32)], c: char) -> bool {
+    let c = c as u32;
+    t.binary_search_by(|&(lo, hi)| {
+        if hi < c {
+            std::cmp::Ordering::Less
+        } else if lo > c {
+            std::cmp::Ordering::Greater
+        } else {
+            std::cmp::Ordering::Equal
+        }
+    })
+    .is_ok()
+}
+
+/// Go `unicode.IsLetter` (tables generated from Go).
+fn go_is_letter(c: char) -> bool {
+    in_table(LETTER, c)
+}
+
+/// `unicode.IsLetter` of a peeked rune (`eof` is not a letter).
 fn is_letter(c: Option<char>) -> Result<bool> {
-    match c {
-        Some(c) if c.is_ascii() => Ok(c.is_ascii_alphabetic()),
-        Some(_) => Err(unsupported(
-            "non-ASCII character in an interpolation identifier position",
-        )),
-        None => Ok(false),
-    }
+    Ok(c.is_some_and(go_is_letter))
+}
+
+/// `!(unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_')`.
+fn not_identifier_char(c: char) -> Result<bool> {
+    Ok(!(go_is_letter(c) || in_table(NUMBER, c) || c == '_'))
 }
 
 impl Parser<'_> {
@@ -143,7 +219,20 @@ impl Parser<'_> {
         Some(c)
     }
 
-    fn parse_expression(&mut self, stop: &[char]) -> Result<Vec<Item>> {
+    /// Go `scanUntil`: stops at `f` or at U+FFFD (`utf8.RuneError`).
+    fn scan_until(&mut self, f: impl Fn(char) -> Result<bool>) -> Result<String> {
+        let start = self.pos;
+        while let Some(c) = self.peek() {
+            if c == '\u{FFFD}' || f(c)? {
+                break;
+            }
+            self.pos += c.len_utf8();
+        }
+        Ok(self.input[start..self.pos].to_string())
+    }
+
+    /// `None` is a parse error.
+    fn parse_expression(&mut self, stop: &[char]) -> Result<Option<Vec<Item>>> {
         let mut expr = Vec::new();
         loop {
             let c = match self.peek() {
@@ -168,108 +257,138 @@ impl Parser<'_> {
                 continue;
             }
             if c == '$' && self.pos < self.input.len() - 1 {
-                expr.push(self.parse_expansion()?);
+                match self.parse_expansion()? {
+                    Some(it) => expr.push(it),
+                    None => return Ok(None),
+                }
                 continue;
             }
             let mut text = String::new();
             if let Some(c) = self.next() {
                 text.push(c);
             }
-            while let Some(r) = self.peek() {
-                if r == '$' || r == '\\' || stop.contains(&r) {
-                    break;
-                }
-                text.push(r);
-                self.pos += r.len_utf8();
-            }
+            text.push_str(&self.scan_until(|r| Ok(r == '$' || r == '\\' || stop.contains(&r)))?);
             expr.push(Item::Text(text));
         }
-        Ok(expr)
+        Ok(Some(expr))
     }
 
-    /// Validates like Go (which only peeks and resets the position); the result is
-    /// always a literal `$`.
+    /// Go only peeks (the position is restored) and always yields a literal `$`; the
+    /// look-ahead can still meet a character this port cannot classify.
     fn parse_escaped_expansion(&mut self) -> Result<()> {
         let start = self.pos;
-        if self.peek() == Some('{') {
-            let _ = self.parse_brace_expansion();
+        let r = if self.peek() == Some('{') {
+            self.parse_brace_expansion().map(|_| ())
+        } else if is_letter(self.peek())? {
+            self.scan_identifier().map(|_| ())
         } else {
-            let _ = is_letter(self.peek())?;
-        }
+            Ok(())
+        };
         self.pos = start;
-        Ok(())
+        r
     }
 
-    fn parse_expansion(&mut self) -> Result<Item> {
+    fn parse_expansion(&mut self) -> Result<Option<Item>> {
         self.next(); // '$'
         let c = self.peek();
         if c == Some('{') {
             return self.parse_brace_expansion();
         }
         if !is_letter(c)? {
-            return Ok(Item::Text("$".into()));
+            return Ok(Some(Item::Text("$".into())));
         }
-        Ok(Item::Var(self.scan_identifier()?))
+        Ok(self.scan_identifier()?.map(Item::Var))
     }
 
-    fn scan_identifier(&mut self) -> Result<String> {
+    fn scan_identifier(&mut self) -> Result<Option<String>> {
         if !is_letter(self.peek())? {
-            return Err(unsupported("interpolation error: expected identifier"));
+            return Ok(None);
         }
-        let mut id = String::new();
-        while let Some(r) = self.peek() {
-            if !r.is_ascii() {
-                return Err(unsupported("non-ASCII character after an identifier"));
-            }
-            if r.is_ascii_alphanumeric() || r == '_' {
-                id.push(r);
-                self.pos += 1;
-            } else {
-                break;
-            }
-        }
-        Ok(id)
+        Ok(Some(self.scan_until(not_identifier_char)?))
     }
 
-    fn parse_brace_expansion(&mut self) -> Result<Item> {
+    fn parse_brace_expansion(&mut self) -> Result<Option<Item>> {
         if self.next() != Some('{') {
-            return Err(unsupported("interpolation error"));
+            return Ok(None);
         }
-        let ident = self.scan_identifier()?;
+        let Some(ident) = self.scan_identifier()? else {
+            return Ok(None);
+        };
         if self.peek() == Some('}') {
             self.next();
-            return Ok(Item::Var(ident));
+            return Ok(Some(Item::Var(ident)));
         }
         let item = match self.next() {
-            Some(':') => {
-                if self.peek() == Some('-') {
-                    self.next();
-                    Item::EmptyValue(ident, self.parse_expression(&['}'])?)
-                } else {
-                    // substring
-                    while let Some(c) = self.peek() {
-                        if c == '}' {
-                            break;
-                        }
-                        self.next();
-                    }
-                    Item::Substring
+            Some(':') if self.peek() == Some('-') => {
+                self.next();
+                match self.parse_expression(&['}'])? {
+                    Some(e) => Item::EmptyValue(ident, e),
+                    None => return Ok(None),
                 }
             }
-            Some('-') => Item::UnsetValue(ident, self.parse_expression(&['}'])?),
-            Some('?') => {
-                self.parse_expression(&['}'])?;
-                Item::Required(ident)
+            Some(':') => {
+                let offset = self.scan_until(|r| Ok(r == ':' || r == '}'))?;
+                let Some(offset) = atoi(go_trim_space(&offset)) else {
+                    return Ok(None);
+                };
+                if self.peek() == Some('}') {
+                    Item::Substring {
+                        id: ident,
+                        offset,
+                        length: None,
+                    }
+                } else {
+                    self.next();
+                    let length = self.scan_until(|r| Ok(r == '}'))?;
+                    let Some(length) = atoi(go_trim_space(&length)) else {
+                        return Ok(None);
+                    };
+                    Item::Substring {
+                        id: ident,
+                        offset,
+                        length: Some(length),
+                    }
+                }
             }
-            _ => return Err(unsupported("interpolation error: expected an operator")),
+            Some('-') => match self.parse_expression(&['}'])? {
+                Some(e) => Item::UnsetValue(ident, e),
+                None => return Ok(None),
+            },
+            Some('?') => match self.parse_expression(&['}'])? {
+                Some(e) => Item::Required(ident, e),
+                None => return Ok(None),
+            },
+            _ => return Ok(None),
         };
         if self.next() != Some('}') {
-            return Err(unsupported(
-                "interpolation error: brace expansion not closed",
-            ));
+            return Ok(None);
         }
-        Ok(item)
+        Ok(Some(item))
     }
+}
+
+/// Go `strconv.Atoi` (`None` on any error).
+fn atoi(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    let (neg, digits) = match b.first() {
+        Some(b'-') => (true, &s[1..]),
+        Some(b'+') => (false, &s[1..]),
+        _ => (false, s),
+    };
+    if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let mut v: i64 = 0;
+    for c in digits.bytes() {
+        v = v.checked_mul(10)?;
+        let d = i64::from(c - b'0');
+        v = if neg {
+            v.checked_sub(d)?
+        } else {
+            v.checked_add(d)?
+        };
+    }
+    Some(v)
 }
 
 #[cfg(test)]
@@ -281,9 +400,13 @@ mod tests {
         let env = |k: &str| match k {
             "A" => Ok(Some("x".to_string())),
             "E" => Ok(Some(String::new())),
+            "L" => Ok(Some("hello".to_string())),
             _ => Ok(None),
         };
-        let f = |s: &str| interpolate_line(s, &env).unwrap();
+        let f = |s: &str| match interpolate_line(s, &env).unwrap() {
+            Rep::Text(t) => t,
+            Rep::Failed => "<failed>".into(),
+        };
         assert_eq!(f("a${A}b"), "axb");
         assert_eq!(f("$A ${A}"), "$A x");
         assert_eq!(f("${B:-def}"), "def");
@@ -293,5 +416,10 @@ mod tests {
         assert_eq!(f("\\${A}"), "${A}");
         assert_eq!(f("no placeholder $A"), "no placeholder $A");
         assert_eq!(f("$${A}"), "$x");
+        assert_eq!(f("${L:1:3}"), "ell");
+        assert_eq!(f("${L:-2}"), "hello");
+        assert_eq!(f("${L: -2}"), "lo");
+        assert_eq!(f("${B?oops}"), "<failed>");
+        assert_eq!(f("${1}"), "<failed>");
     }
 }

@@ -16,6 +16,11 @@ pub fn fixture(rel: &str) -> PathBuf {
         .join(rel)
 }
 
+/// The repository's `testdata/` (read only).
+pub fn testdata_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata")
+}
+
 pub fn read(rel: &str) -> Vec<u8> {
     std::fs::read(fixture(rel)).unwrap_or_else(|e| panic!("read {rel}: {e}"))
 }
@@ -71,10 +76,12 @@ pub fn run(f: impl FnOnce(&mut Vec<u8>) -> output_rs::Result<()>) -> Got {
 /// `dot/viewpoint/1`, `plantuml/vpschema/0`).
 pub fn render_key(c: &Config, s: &Schema, key: &str) -> Got {
     let parts: Vec<&str> = key.split('/').collect();
+    // The Go probe ran in testdata/ (user templates are read relative to it).
+    let cwd = testdata_dir();
     let o: Box<dyn Output + '_> = match parts[0] {
-        "dot" => Box::new(Dot::new(c)),
-        "plantuml" => Box::new(PlantUml::new(c)),
-        "mermaid" => Box::new(Mermaid::new(c)),
+        "dot" => Box::new(Dot::new(c).with_cwd(&cwd)),
+        "plantuml" => Box::new(PlantUml::new(c).with_cwd(&cwd)),
+        "mermaid" => Box::new(Mermaid::new(c).with_cwd(&cwd)),
         f => panic!("format {f}"),
     };
     let idx = || -> usize { parts[2].parse().expect("index") };
@@ -88,7 +95,11 @@ pub fn render_key(c: &Config, s: &Schema, key: &str) -> Got {
                 .expect("viewpoint schema");
             run(|w| o.output_schema(w, vs))
         }
-        "viewpoint" => run(|w| Dot::new(c).output_viewpoint(w, &s.viewpoints[idx()])),
+        "viewpoint" => run(|w| {
+            Dot::new(c)
+                .with_cwd(&cwd)
+                .output_viewpoint(w, &s.viewpoints[idx()])
+        }),
         k => panic!("kind {k}"),
     }
 }

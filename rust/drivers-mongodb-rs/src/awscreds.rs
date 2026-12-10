@@ -347,16 +347,20 @@ fn decode(body: &[u8], def: &'static StructDef) -> Result<gojson::Rec> {
     }
 }
 
-/// A `time.Time` field (`Time.UnmarshalJSON`): missing or `null` is the zero time.
+/// A `time.Time` field: missing or `null` is the zero time. Go 1.27's json/v2 (v1
+/// semantics, loose RFC 3339) decodes a string with `Time.UnmarshalText`, whose
+/// `parseStrictRFC3339` keeps its strict checks disabled: the RFC 3339 fast path, else
+/// `time.Parse(time.RFC3339, s)` with its unwrapped `*time.ParseError` text (gcpauth's port).
 fn time_field(raw: Option<Vec<u8>>) -> Result<Time> {
     let Some(raw) = raw else {
         return Ok(ZERO);
     };
     match gojson::parse_valid(&raw).kind {
         Kind::Null => Ok(ZERO),
-        Kind::String(s) => match awscore::endpointcreds::parse_rfc3339(&s) {
-            Some(n) => Ok(Time::from(n)),
-            None => unsupported(format!("an Expiration Go's time.Time may reject ({s})")),
+        Kind::String(s) => match gcpauth::gotime::parse_rfc3339(&s) {
+            Ok(t) => Ok(t.0),
+            Err(Some(text)) => Err(Error::Go(text)),
+            Err(None) => unsupported(format!("an Expiration Go's time.Parse reads ({s})")),
         },
         _ => unsupported("a non-string Expiration (time.Time.UnmarshalJSON error text)"),
     }

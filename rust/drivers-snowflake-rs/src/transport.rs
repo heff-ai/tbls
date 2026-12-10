@@ -197,6 +197,10 @@ impl GoHttp {
             dial_timeout: Some(Duration::from_secs(30)),
             idle_conn_timeout: Some(Duration::from_secs(30 * 60)),
             max_idle_conns_per_host: 3,
+            // gosnowflake's &http.Transport{TLSClientConfig, DialContext, ...} has no
+            // ForceAttemptHTTP2: HTTP/1.1 only (no ALPN), as in Go.
+            force_attempt_http2: false,
+            custom_dial: true,
             ..gohttp::http::Transport::default()
         };
         if let Ok(v) = std::env::var("SNOWFLAKE_MIN_TLS_VERSION")

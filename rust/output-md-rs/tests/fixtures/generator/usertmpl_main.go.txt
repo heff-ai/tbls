@@ -1,0 +1,181 @@
+// Differential corpus for tbls user templates: random templates over tbls' template data
+// (md index/table/viewpoint, dot schema/table/viewpoint, plantuml and mermaid schema/table)
+// rendered by Go's output packages, for crates/gotemplate + output-rs/output-md-rs.
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"hash/fnv"
+	"math/rand"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	"github.com/k1LoW/tbls/output/dot"
+	"github.com/k1LoW/tbls/output/md"
+	"github.com/k1LoW/tbls/output/mermaid"
+	"github.com/k1LoW/tbls/output/plantuml"
+)
+
+var schemaFiles = []string{"testutil", "a2983c3df850b2e7", "f5291e7351fe6690", "b07e9422eafcecb9", "7385eccc68a34936",
+	"5586dd27f53b5c86", "1df0c5ba92ccf933", "893f21b1e1d30dc4", "8f118bf02798573f", "eeaad52b5b59ab4c", "91aae2d9f2d1298f",
+	"1ff07ed6472f2de8", "546bd17fa26ad555", "6a68f61ffeec3534"}
+
+type Rec struct {
+	K   string `json:"k"`   // kind
+	T   int    `json:"t"`   // template index
+	S   string `json:"s"`   // schema
+	O   string `json:"o,omitempty"`
+	H   string `json:"h,omitempty"` // fnv64 of output when long
+	L   int    `json:"l"`
+	E   string `json:"e,omitempty"`
+	P   string `json:"p,omitempty"` // panic
+}
+
+func fnvHex(b []byte) string {
+	h := fnv.New64a()
+	h.Write(b)
+	return fmt.Sprintf("%016x", h.Sum64())
+}
+
+func run(kind string, tmplPath string, schemaPath string) (out []byte, err error, panicked string) {
+	defer func() {
+		if r := recover(); r != nil {
+			panicked = fmt.Sprint(r)
+		}
+	}()
+	c, _ := config.New()
+	if err := c.Load("/home/user/tbls/rust/output-rs/tests/fixtures/configs/empty.yml"); err != nil {
+		panic(err)
+	}
+	s, e := datasource.AnalyzeJSONStringOrFile(schemaPath)
+	if e != nil {
+		panic(e)
+	}
+	if e := c.ModifySchema(s); e != nil {
+		panic(e)
+	}
+	parts := strings.Split(kind, "/")
+	buf := new(bytes.Buffer)
+	switch parts[0] {
+	case "md":
+		switch parts[1] {
+		case "index":
+			c.Templates.MD.Index = tmplPath
+			err = md.New(c).OutputSchema(buf, s)
+		case "table":
+			c.Templates.MD.Table = tmplPath
+			if len(s.Tables) == 0 {
+				return nil, nil, "SKIP"
+			}
+			err = md.New(c).OutputTable(buf, s.Tables[0])
+		case "viewpoint":
+			c.Templates.MD.Viewpoint = tmplPath
+			if len(s.Viewpoints) == 0 {
+				return nil, nil, "SKIP"
+			}
+			err = md.New(c).OutputViewpoint(buf, 0, s.Viewpoints[0])
+		}
+	case "dot":
+		switch parts[1] {
+		case "schema":
+			c.Templates.Dot.Schema = tmplPath
+			err = dot.New(c).OutputSchema(buf, s)
+		case "table":
+			c.Templates.Dot.Table = tmplPath
+			if len(s.Tables) == 0 {
+				return nil, nil, "SKIP"
+			}
+			err = dot.New(c).OutputTable(buf, s.Tables[0])
+		case "viewpoint":
+			c.Templates.Dot.Schema = tmplPath
+			if len(s.Viewpoints) == 0 {
+				return nil, nil, "SKIP"
+			}
+			err = dot.New(c).OutputViewpoint(buf, s.Viewpoints[0])
+		}
+	case "plantuml", "mermaid":
+		if parts[0] == "plantuml" {
+			c.Templates.PUML.Schema = tmplPath
+			c.Templates.PUML.Table = tmplPath
+		} else {
+			c.Templates.Mermaid.Schema = tmplPath
+			c.Templates.Mermaid.Table = tmplPath
+		}
+		c.ER.ShowColumnTypes = &config.ShowColumnTypes{Related: true}
+		var o interface {
+			OutputSchema(w *bytes.Buffer, x any) error
+		}
+		_ = o
+		if parts[1] == "schema" {
+			if parts[0] == "plantuml" {
+				err = plantuml.New(c).OutputSchema(buf, s)
+			} else {
+				err = mermaid.New(c).OutputSchema(buf, s)
+			}
+		} else {
+			if len(s.Tables) == 0 {
+				return nil, nil, "SKIP"
+			}
+			if parts[0] == "plantuml" {
+				err = plantuml.New(c).OutputTable(buf, s.Tables[0])
+			} else {
+				err = mermaid.New(c).OutputTable(buf, s.Tables[0])
+			}
+		}
+	}
+	return buf.Bytes(), err, ""
+}
+
+func main() {
+	outDir := os.Args[1]
+	g := &gen{r: rand.New(rand.NewSource(7))}
+	kinds := []string{"md/index", "md/table", "md/viewpoint", "dot/schema", "dot/table", "dot/viewpoint", "plantuml/schema", "plantuml/table", "mermaid/schema", "mermaid/table"}
+	type T struct {
+		K string `json:"k"`
+		T string `json:"t"`
+	}
+	var tmpls []T
+	for _, k := range kinds {
+		for _, t := range g.fixed(k) {
+			tmpls = append(tmpls, T{k, t})
+		}
+		for i := 0; i < 160; i++ {
+			tmpls = append(tmpls, T{k, g.template(k)})
+		}
+	}
+	tb, _ := json.Marshal(tmpls)
+	os.WriteFile(filepath.Join(outDir, "tbls_templates.json"), tb, 0o644)
+	dir, _ := os.MkdirTemp("", "tmplcorpus")
+	f, _ := os.Create(filepath.Join(outDir, "tbls_corpus.jsonl"))
+	enc := json.NewEncoder(f)
+	enc.SetEscapeHTML(false)
+	n := 0
+	for ti, t := range tmpls {
+		p := filepath.Join(dir, fmt.Sprintf("t%d.tmpl", ti))
+		os.WriteFile(p, []byte(t.T), 0o644)
+		for _, sf := range schemaFiles {
+			out, err, pn := run(t.K, p, "/home/user/tbls/rust/output-rs/tests/fixtures/schemas/"+sf+".json")
+			if pn == "SKIP" {
+				continue
+			}
+			r := Rec{K: t.K, T: ti, S: sf, L: len(out), P: pn}
+			if len(out) <= 600 {
+				r.O = string(out)
+			} else {
+				r.H = fnvHex(out)
+			}
+			if err != nil {
+				r.E = err.Error()
+			}
+			enc.Encode(r)
+			n++
+		}
+	}
+	f.Close()
+	fmt.Fprintln(os.Stderr, "records:", n, "templates:", len(tmpls))
+}

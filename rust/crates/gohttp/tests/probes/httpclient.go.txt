@@ -55,6 +55,7 @@ type Case struct {
 	Max                uint16      `json:"max"`
 	RHTMs              int         `json:"rht_ms"`
 	State              bool        `json:"state"`
+	NoForceH2          bool        `json:"no_force_h2"`
 }
 
 var ports map[string]int
@@ -67,8 +68,24 @@ func subst(s string) string {
 	return s
 }
 
-var addrRe = regexp.MustCompile(`(127\.0\.0\.1|\[::1\]|localhost|::1|proxied\.test):(\d+)`)
+var addrRe = regexp.MustCompile(`(127\.0\.0\.1|\[::1\]|localhost|::1|proxied\.test|10\.1\.2\.3|\[2001:db8::7\]):(\d+)`)
 var nowRe = regexp.MustCompile(`current time \S+ is`)
+var connRe = regexp.MustCompile(`conn=\d+`)
+var dateRe = regexp.MustCompile(`H Date: [^\n]*`)
+
+// connNames renames each distinct conn=N of one case's output c1, c2, ... by first
+// appearance (connection identities from the h2server probe).
+func connNames(s string) string {
+	seen := map[string]string{}
+	return connRe.ReplaceAllStringFunc(s, func(m string) string {
+		if v, ok := seen[m]; ok {
+			return v
+		}
+		v := fmt.Sprintf("conn=c%d", len(seen)+1)
+		seen[m] = v
+		return v
+	})
+}
 
 func norm(s string) string {
 	s = addrRe.ReplaceAllStringFunc(s, func(m string) string {
@@ -81,6 +98,7 @@ func norm(s string) string {
 		}
 		return m[:i+1] + "{eph}"
 	})
+	s = dateRe.ReplaceAllString(s, "H Date: {date}")
 	return nowRe.ReplaceAllString(s, "current time {now} is")
 }
 
@@ -128,6 +146,9 @@ func runHTTP(c *Case) string {
 	tr.DisableCompression = c.DisableCompression
 	tr.DisableKeepAlives = c.DisableKeepAlives
 	tr.ResponseHeaderTimeout = time.Duration(c.RHTMs) * time.Millisecond
+	if c.NoForceH2 {
+		tr.ForceAttemptHTTP2 = false
+	}
 	client := &http.Client{Transport: tr, Timeout: time.Duration(c.TimeoutMs) * time.Millisecond}
 	var outs []string
 	n := c.Repeat
@@ -229,6 +250,6 @@ func main() {
 		} else {
 			out = runHTTP(c)
 		}
-		enc.Encode(map[string]string{"name": c.Name, "out": norm(out)})
+		enc.Encode(map[string]string{"name": c.Name, "out": norm(connNames(out))})
 	}
 }

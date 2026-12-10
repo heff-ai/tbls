@@ -26,7 +26,7 @@ FX = os.path.join(CRATE, 'tests/fixtures')
 MOCK = os.path.join(CRATE, 'target/debug/examples/mock')
 TLSFRONT = os.environ.get('TLSFRONT', '/tmp/claude-0/s/471792556918/scratchpad/fdx/tlsfront/tlsfront')
 FULL = {'tpch_json', 'tpch_arrow', 'edge_json', 'edge_arrow', 'https_tpch'}
-TELEMETRY = {'go': 0, 'rust': 0, 'go_log_lines': 0}
+TELEMETRY = {'go': 0, 'rust': 0, 'fallback': 0, 'go_log_lines': 0}
 
 UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
 SUBS = [
@@ -54,7 +54,26 @@ def norm_jwt(s):
     return re.sub(r'"TOKEN":"([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)"', rep, s)
 
 
-def norm_requests(log):
+# ADR-019: the front door runs no platform detection (cloud metadata probes, a signed STS
+# call) and sends `"PLATFORM":["disabled"]` (as Go with SNOWFLAKE_DISABLE_PLATFORM_DETECTION);
+# the PLATFORM entry of the login request is left out of the comparison, and a front-door
+# login with any other PLATFORM is counted as a failure.
+PLATFORM = re.compile(r',"PLATFORM":\[[^\]]*\]')
+PLATFORMS = {'go_detected': 0, 'rust_not_disabled': 0}
+
+
+def norm_platform(body, side):
+    if '"CLIENT_ENVIRONMENT"' not in body:
+        return body
+    found = PLATFORM.findall(body)
+    if side == 'rust' and found != [',"PLATFORM":["disabled"]']:
+        PLATFORMS['rust_not_disabled'] += 1
+    if side == 'go' and found != [',"PLATFORM":["disabled"]']:
+        PLATFORMS['go_detected'] += 1
+    return PLATFORM.sub('', body)
+
+
+def norm_requests(log, side='go'):
     main, chunks, tele = [], [], 0
     for r in log:
         target = norm_text(r['target'])
@@ -63,7 +82,8 @@ def norm_requests(log):
             tele += 1
             continue
         hs = ['%s: %s' % (k, '<n>' if k.lower() == 'content-length' else v) for k, v in r['headers']]
-        text = '%s %s\n%s\n\n%s' % (r['method'], target, '\n'.join(hs), norm_jwt(norm_text(r['body'])))
+        text = '%s %s\n%s\n\n%s' % (r['method'], target, '\n'.join(hs),
+                                     norm_jwt(norm_text(norm_platform(r['body'], side))))
         (chunks if path.startswith('/chunks/') else main).append(text)
     return main + sorted(chunks), tele
 
@@ -112,8 +132,12 @@ def hook_for(scenario, port, https):
             for p in procs:
                 p.kill(); p.wait()
             log = [json.loads(l) for l in open(lf)] if os.path.exists(lf) else []
-            reqs, tele = norm_requests(log)
-            TELEMETRY[side] += tele
+            who = side
+            fb = env.get('RUST_ANYTHING_FALLBACK_LOG')
+            if fb and os.path.exists(fb) and os.path.getsize(fb) > 0:
+                who = 'fallback'  # a declined step ran the Go original
+            reqs, tele = norm_requests(log, who)
+            TELEMETRY[who] += tele
             cf = os.path.join(d, 'connects')
             conns = sorted(set(open(cf).read().split('\n'))) if os.path.exists(cf) else []
             shutil.rmtree(d, ignore_errors=True)
@@ -152,5 +176,8 @@ def cases():
 
 if __name__ == '__main__':
     code = fc.run(cases(), sys.argv[1:])
-    print('ADR-019 telemetry uploads left out: go=%(go)d rust=%(rust)d, Go telemetry log lines=%(go_log_lines)d' % TELEMETRY)
-    sys.exit(1 if code or TELEMETRY['rust'] else 0)
+    print('ADR-019 telemetry uploads left out: go=%(go)d rust=%(rust)d (declined steps, run by Go: '
+          '%(fallback)d), Go telemetry log lines=%(go_log_lines)d' % TELEMETRY)
+    print('ADR-019 platform detection: Go logins with a detected PLATFORM list: %(go_detected)d; '
+          'front-door logins without ["disabled"]: %(rust_not_disabled)d' % PLATFORMS)
+    sys.exit(1 if code or TELEMETRY['rust'] or PLATFORMS['rust_not_disabled'] else 0)

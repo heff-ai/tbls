@@ -92,7 +92,10 @@ fn outputs_match_go() {
         for (k, v) in dict {
             cfg.merged_dict.store(k, v);
         }
-        let md = Md::with_east_asian(&cfg, ea);
+        // The Go probe ran in testdata/ (user templates are read relative to it).
+        let md = Md::with_east_asian(&cfg, ea).with_cwd(Some(
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata"),
+        ));
         for o in c["o"].as_array().into_iter().flatten() {
             t.outputs += 1;
             let key = o[0].as_str().expect("key");

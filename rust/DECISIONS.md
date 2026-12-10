@@ -300,7 +300,23 @@ pure-Rust code. Each dropped behaviour is listed here and in the crate's README.
 Dropped so far:
 - Spanner built-in client metrics (monitoring.googleapis.com).
 - Databricks: databricks-sql-go's usage telemetry upload to `/telemetry-ext` (timings, OS and
-  process details) when the workspace enables it (`TelemetryPolicy::Skip` in cmd-rs).
+  process details) when the workspace enables it (`TelemetryPolicy::Off` in cmd-rs), and with
+  it the `RoundTripper returned a response & error; ignoring response` lines Go's `net/http`
+  logs to stderr when an upload fails.
+- Snowflake: gosnowflake's client telemetry to `/telemetry/send` (connection identifier shape,
+  connection parameters, `client_sql_exception` with a stack trace, the minicore lines) when
+  the account enables `CLIENT_TELEMETRY_ENABLED` (`Options::skip_telemetry` in cmd-rs), and
+  with it gosnowflake's `telemetry.go` error lines on stderr when an upload fails. The
+  front door sends no request to `/telemetry/send` at all.
+- Snowflake: gosnowflake's platform detection (Azure IMDS instance and managed-identity token
+  probes, GCE metadata probes, the AWS IMDS / credential chain with a signed STS
+  `GetCallerIdentity`), whose only use is the login request's `CLIENT_ENVIRONMENT.PLATFORM`
+  list. The front door sends `"PLATFORM":["disabled"]`, as Go does with
+  `SNOWFLAKE_DISABLE_PLATFORM_DETECTION=true` (`Options::platforms` in cmd-rs; the library
+  default still detects). Saves up to 200 ms and several requests per run; never shown to the user.
+- Databricks: databricks-sql-go's feature-flag GET
+  (`/api/2.0/connector-service/feature-flags/GOLANG/<version>`), whose only use in v1.19.0 is
+  deciding the telemetry upload (`TelemetryPolicy::Off` in cmd-rs; `Skip` still fetches).
 
 ## ADR-020 (proposed, awaiting the user's approval): authentication that needs an external program or the OS keychain
 
@@ -319,8 +335,11 @@ them today (they fall back to Go), so they block `app lift`:
    (Keychain Services, Windows Credential Manager). Reaching them needs OS API bindings
    (`security-framework` on macOS, which links the system framework but compiles no C;
    `windows-sys` on Windows). Linux uses a plain file and is ported.
+5. GitHub (`github://`, go-gh `auth.TokenForHost`) when no token is in the environment: go-gh
+   runs `gh auth token --secure-storage --hostname <host>` (`GH_PATH`, or `gh` found on
+   `PATH`); `datasource-github-rs` declines then.
 
-Proposal: 2 and 3 run programs the user chose and configured, the same reasoning as the approved
+Proposal: 2, 3 and 5 run programs the user chose and configured, the same reasoning as the approved
 `tbls-<name>` subcommands and external drivers: allow them, only where Go runs them. For 1, launch
 the platform's browser opener as Go does, and print the sign-in URL to stderr if it fails, as Go
 does. For 4, allow OS keychain bindings (OS bindings like `libc`, no C compiled).
@@ -370,3 +389,30 @@ Open points for the user:
    directories, DNS responses glibc would read past their end. Proposal: keep declining until
    one is seen in practice; for the lift, map each to the closest behavior (nscd: ignore it, as
    when it is not running).
+
+## ADR-022 (proposed, awaiting the user's approval): macOS and Windows targets; one shared `gosys` crate
+
+Context: tbls ships linux, darwin and windows binaries (`.goreleaser/`). The port had six
+Linux-only errno tables applied on every OS (on macOS a refused connection, errno 61, would have
+printed Linux's 61, `connect: no data available`) and Unix-only path handling.
+
+Decision: `crates/gosys` holds Go 1.27.3's per-platform behavior (errno and signal tables of
+`zerrors_{linux,darwin}_{amd64,arm64}.go` and `zerrors_windows.go`, generated and checked
+against Go; `FormatMessageW` with Go's arguments on windows; `*PathError`/`ProcessState` texts;
+`path/filepath` Unix and Windows rules, 3.6 million answers compared with Go, 0 mismatches).
+Every crate that printed an errno or handled a path uses it with `cfg(target_os)` selection;
+Linux output is unchanged. Windows declines what it cannot reproduce exactly (dial/lookup,
+external drivers, external subcommands that are not an `.exe`/`.com` under an absolute `PATH`
+entry, file errors other than file/path not found).
+
+Points for the user:
+
+1. darwin name resolution calls libSystem's `getaddrinfo` and `gai_strerror` through the
+   `libc` crate (an OS binding, no C compiled; `unsafe` confined to `crates/gonet/src/darwin.rs`),
+   because Go does the same on darwin (`goosPrefersCgo`) and the system resolver
+   (mDNSResponder) cannot be reproduced otherwise. Alternative: decline every lookup on macOS.
+2. windows: `gosys` calls `FormatMessageW` through `windows-sys` 0.101 (raw-dylib imports, no
+   import libraries), `unsafe` confined to `crates/gosys/src/winapi.rs`.
+3. Live verification needed (no Mac or Windows machine here; everything was type-checked with
+   `cargo clippy --target {x86_64,aarch64}-apple-darwin,x86_64-pc-windows-gnu`): see
+   `crates/gosys/README.md` and the gonet crate docs for the list.

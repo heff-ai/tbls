@@ -1,0 +1,10 @@
+{{- /* custom index */ -}}
+# {{ .Schema.Name }} [{{ .Schema.Driver.Name }} {{ .Schema.Driver.DatabaseVersion }}]
+{{ range $i, $t := .Schema.Tables }}{{ if lt $i 3 }}{{ $t.Name }}: {{ len $t.Columns }} columns{{ if $t.Comment }} - {{ $t.Comment | show_only_first_paragraph | nl2space }}{{ end }}
+{{ end }}{{ end -}}
+relations: {{ len .Schema.Relations }}{{ range .Schema.Relations }}
+  {{ .Table.Name }}.{{ range .Columns }}{{ .Name }}{{ end }} -> {{ .ParentTable.Name }} {{ .Def | printf "%.30s" }} virtual={{ .Virtual }}{{ end }}
+{{ with .Schema.FindTableByName "posts" }}posts found: {{ .Name }}{{ end }}
+{{ .Tables | len }} rows; first row: {{ index .Tables 0 }}
+{{ range .Functions }}{{ . }}{{ end }}
+{{ if .Schema.HasTableWithLabels }}labels!{{ else }}no labels{{ end }} {{ .showOnlyFirstParagraph }} {{ .erDiagram | printf "%.20q" }}

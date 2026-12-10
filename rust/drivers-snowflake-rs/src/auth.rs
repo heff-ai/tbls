@@ -65,7 +65,6 @@ pub struct LoginInput<'a> {
     pub cfg: &'a Config,
     pub env: &'a ClientEnv,
     pub application_path: String,
-    pub platforms: Vec<String>,
     /// `sc.syncParams` (the DSN's unknown parameters) at login.
     pub sync_params: &'a BTreeMap<String, String>,
 }
@@ -316,14 +315,12 @@ pub fn create_request_body(input: &LoginInput) -> Result<Vec<u8>> {
     w.string(GO_VERSION);
     w.key("CERT_REVOCATION_CHECK_MODE");
     w.string(cfg.cert_revocation_check_mode.as_str());
-    if !input.platforms.is_empty() {
-        w.key("PLATFORM");
-        w.begin_array_value();
-        for p in &input.platforms {
-            w.string(p);
-        }
-        w.end_array();
-    }
+    // ADR-019: no cloud platform detection (metadata probes made only for this list); the
+    // value Go sends with SNOWFLAKE_DISABLE_PLATFORM_DETECTION=true.
+    w.key("PLATFORM");
+    w.begin_array_value();
+    w.string("disabled");
+    w.end_array();
     w.key("CORE_LOAD_ERROR");
     w.string("Minicore is disabled at compile time (built with -tags minicore_disabled)");
     w.key("CGO_ENABLED");

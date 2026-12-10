@@ -106,7 +106,7 @@
 {"name":"close-on-connect","out":"ERR Get \"http://127.0.0.1:{close}/\": EOF"}
 {"name":"reset-on-request","out":"ERR Get \"http://127.0.0.1:{reset}/\": read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
 {"name":"https-reset","out":"ERR Get \"https://127.0.0.1:{reset}/\": read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
-{"name":"garbage-server","out":"ERR Get \"http://127.0.0.1:{garbage}/\": net/http: HTTP/1.x transport connection broken: malformed HTTP response \"SSH-2.0-OpenSSH_9.0\""}
+{"name":"garbage-server","out":"ERR Get \"http://127.0.0.1:{garbage}/\": malformed HTTP response \"SSH-2.0-OpenSSH_9.0\""}
 {"name":"bad-port","out":"ERR Get \"http://127.0.0.1:{eph}/\": dial tcp: address 99999: invalid port"}
 {"name":"method-lower","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY get /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
 {"name":"timeout-headers","out":"ERR Get \"http://127.0.0.1:{plain}/slow-headers\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)"}
@@ -182,6 +182,27 @@
 {"name":"proxy-noproxy-port-mismatch","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 136\nUNC false\nH Content-Length: 136\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test:{plain}/echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
 {"name":"proxy-socks","out":"ERR Get \"http://proxied.test:{plain}/echo\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)"}
 {"name":"proxy-https-target-only-http","out":"ERR Get \"https://proxied.test:{tls_good}/json\": dial tcp: lookup proxied.test on 203.0.113.53:53: no such host"}
+{"name":"socks-http","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"socks5h-http","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"socks-https","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{tls_good}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"socks-https-badcert","out":"ERR Get \"https://proxied.test:{tls_wronghost}/echo\": tls: failed to verify certificate: x509: certificate is valid for other.example, *.other.example, not proxied.test"}
+{"name":"socks-keepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 3\nUNC false\nH Content-Length: 3\nH Content-Type: text/plain\nBODY 112\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 3\nUNC false\nH Content-Length: 3\nH Content-Type: text/plain\nBODY 112\n"}
+{"name":"socks-ipv4-target","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 99\nUNC false\nH Content-Length: 99\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 10.1.2.3:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"socks-ipv6-target","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 104\nUNC false\nH Content-Length: 104\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: [2001:db8::7]:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"socks-default-port","out":"ERR Get \"http://proxied.test/echo\": proxyconnect tcp: dial tcp 127.0.0.1:{eph}: connect: connection refused"}
+{"name":"socks-auth","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"socks-auth-wrong","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_auth}-\u003eproxied.test:{plain}: username/password authentication failed"}
+{"name":"socks-auth-missing","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_auth}-\u003eproxied.test:{plain}: no acceptable authentication methods"}
+{"name":"socks-auth-empty-user","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_auth}-\u003eproxied.test:{plain}: invalid username/password"}
+{"name":"socks-auth-not-needed","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"socks-fail","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_fail}-\u003eproxied.test:{plain}: unknown error connection not allowed by ruleset"}
+{"name":"socks-badver","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_badver}-\u003eproxied.test:{plain}: unexpected protocol version 4"}
+{"name":"socks-close","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_close}-\u003eproxied.test:{plain}: EOF"}
+{"name":"socks-refused","out":"ERR Get \"http://proxied.test:{plain}/echo\": proxyconnect tcp: dial tcp 127.0.0.1:{refused}: connect: connection refused"}
+{"name":"socks-to-http-proxy","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{http400}-\u003eproxied.test:{plain}: unexpected protocol version 72"}
+{"name":"socks-garbage","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{garbage}-\u003eproxied.test:{plain}: unexpected protocol version 83"}
+{"name":"socks-reset","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{reset}-\u003eproxied.test:{plain}: read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
+{"name":"socks-target-refused","out":"ERR Get \"http://proxied.test:{refused}/echo\": socks connect tcp 127.0.0.1:{socks}-\u003eproxied.test:{refused}: unknown error connection refused"}
 {"name":"proxy-garbage","out":"ERR Get \"http://proxied.test:{plain}/echo\": net/http: HTTP/1.x transport connection broken: malformed HTTP response \"SSH-2.0-OpenSSH_9.0\""}
 {"name":"proxy-close","out":"ERR Get \"http://proxied.test:{plain}/echo\": EOF"}
 {"name":"proxy-reset","out":"ERR Get \"http://proxied.test:{plain}/echo\": read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
@@ -219,3 +240,104 @@
 {"name":"state-ocsp-chain-both-roots","out":"ALPN \nVERSION 304\nOCSP 0\\x03\\x0a\\x01\\x06stapled-by-gohttp-tests\nCHAIN 9bf2eb63cba9 ff0d90951a73\nCHAIN 9bf2eb63cba9 ff0d90951a73 f8f109e4cef1\nREAD echo: ping\\x0a"}
 {"name":"state-ocsp-insecure","out":"ALPN \nVERSION 304\nOCSP 0\\x03\\x0a\\x01\\x06stapled-by-gohttp-tests\nREAD echo: ping\\x0a"}
 {"name":"state-inter-root","out":"ALPN \nVERSION 304\nOCSP 0\\x03\\x0a\\x01\\x06stapled-by-gohttp-tests\nCHAIN 9bf2eb63cba9 ff0d90951a73\nREAD echo: ping\\x0a"}
+{"name":"x-socks-long-user","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_auth}-\u003eproxied.test:{plain}: invalid username/password"}
+{"name":"x-socks-long-pass","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_auth}-\u003eproxied.test:{plain}: invalid username/password"}
+{"name":"x-socks-255-user","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_auth}-\u003eproxied.test:{plain}: username/password authentication failed"}
+{"name":"x-socks-user-only","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_auth}-\u003eproxied.test:{plain}: username/password authentication failed"}
+{"name":"x-socks-empty-pass","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_auth}-\u003eproxied.test:{plain}: username/password authentication failed"}
+{"name":"x-socks-rht","out":"ERR Get \"http://proxied.test:{plain}/slow-headers\": net/http: timeout awaiting response headers"}
+{"name":"x-socks-timeout","out":"ERR Get \"http://proxied.test:{plain}/slow-headers\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)"}
+{"name":"x-socks-https-tls12","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{tls12}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-socks5h-ipv6","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 104\nUNC false\nH Content-Length: 104\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: [2001:db8::7]:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-socks-upper-scheme","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-socks-path","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-socks-https-default-port","out":"ERR Get \"https://proxied.test/echo\": socks connect tcp 127.0.0.1:{socks}-\u003eproxied.test:{eph}: unknown error connection refused"}
+{"name":"x-socks-redirect","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 150\nUNC false\nH Content-Length: 150\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aReferer: http://proxied.test:{plain}/redirect/0\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-socks-post","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 135\nUNC false\nH Content-Length: 135\nH Content-Type: text/plain\nBODY POST /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aContent-Length: 11\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0ahello socks\n"}
+{"name":"x-socks-nokeepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 3\nUNC false\nH Content-Length: 3\nH Content-Type: text/plain\nBODY 124\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 3\nUNC false\nH Content-Length: 3\nH Content-Type: text/plain\nBODY 125\n"}
+{"name":"x-socks-gzip","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC true\nH Vary: Accept-Encoding\nBODY {\"compressed\":true}\\x0a\n"}
+{"name":"x-socks-proxy-v6","out":"ERR Get \"http://proxied.test:{plain}/echo\": proxyconnect tcp: dial tcp [::1]:{socks}: socket: address family not supported by protocol"}
+{"name":"x-socks-insecure-selfsigned","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{tls_selfsigned}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-socks-fail-https","out":"ERR Get \"https://proxied.test:{tls_good}/echo\": socks connect tcp 127.0.0.1:{socks_fail}-\u003eproxied.test:{tls_good}: unknown error connection not allowed by ruleset"}
+{"name":"x-socks-badver-auth","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_badver}-\u003eproxied.test:{plain}: unexpected protocol version 4"}
+{"name":"x-socks-close-auth","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_close}-\u003eproxied.test:{plain}: EOF"}
+{"name":"x-socks-to-tls","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{tls_good}-\u003eproxied.test:{plain}: unexpected protocol version 21"}
+{"name":"x-socks-to-http-plain","out":"ERR Get \"http://proxied.test:{plain}/echo\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)"}
+{"name":"x-socks-bad-port","out":"ERR Get \"http://proxied.test:{plain}/echo\": proxyconnect tcp: dial tcp: address 99999: invalid port"}
+{"name":"x-socks-noproxy","out":"ERR Get \"http://proxied.test:{plain}/echo\": dial tcp: lookup proxied.test on 203.0.113.53:53: no such host"}
+{"name":"x-socks-userinfo-escaped","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-rht-head","out":"ERR Head \"http://127.0.0.1:{plain}/slow-headers\": net/http: timeout awaiting response headers"}
+{"name":"x-rht-post","out":"ERR Post \"http://127.0.0.1:{plain}/slow-headers\": net/http: timeout awaiting response headers"}
+{"name":"x-rht-connect-proxy","out":"ERR Get \"https://proxied.test:{tls_good}/slow-headers\": net/http: timeout awaiting response headers"}
+{"name":"x-rht-nokeepalive","out":"ERR Get \"http://127.0.0.1:{plain}/slow-headers\": net/http: timeout awaiting response headers"}
+{"name":"x-rht-gzip","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC true\nH Vary: Accept-Encoding\nBODY {\"compressed\":true}\\x0a\n"}
+{"name":"x-rht-raw-eof","out":"ERR Get \"http://127.0.0.1:{plain}/raw/eof\": EOF"}
+{"name":"x-rht-redirect-ok","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 144\nUNC false\nH Content-Length: 144\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aReferer: http://127.0.0.1:{plain}/redirect/0\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-rht-slow-body-timeout","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 10\nUNC false\nH Content-Length: 10\nBODYERR context deadline exceeded (Client.Timeout or context cancellation while reading body) after 5\n"}
+{"name":"x-rht-tls12","out":"ERR Get \"https://127.0.0.1:{tls12}/slow-headers\": net/http: timeout awaiting response headers"}
+{"name":"x-rht-repeat-fires","out":"ERR Get \"http://127.0.0.1:{plain}/slow-headers\": net/http: timeout awaiting response headers--\nERR Get \"http://127.0.0.1:{plain}/slow-headers\": net/http: timeout awaiting response headers"}
+{"name":"x-rht-proxy-plain","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 136\nUNC false\nH Content-Length: 136\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test:{plain}/echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-rht-garbage","out":"STATUS 400 Bad Request\nPROTO HTTP/1.1\nCL -1\nUNC false\nBODY \n"}
+{"name":"x-te-header","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 123\nUNC false\nH Content-Length: 123\nH Content-Type: text/plain\nBODY POST /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aContent-Length: 3\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0aabc\n"}
+{"name":"x-cl-header","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 129\nUNC false\nH Content-Length: 129\nH Content-Type: text/plain\nBODY POST /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aContent-Length: 9\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0aabcdefghi\n"}
+{"name":"x-host-header","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-conn-keepalive-hdr","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 3\nUNC false\nH Content-Length: 3\nH Content-Type: text/plain\nBODY 141\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 3\nUNC false\nH Content-Length: 3\nH Content-Type: text/plain\nBODY 142\n"}
+{"name":"x-no-path","out":"STATUS 404 Not Found\nPROTO HTTP/1.1\nCL 9\nUNC false\nH Content-Length: 9\nBODY not found\n"}
+{"name":"x-query-only","out":"STATUS 404 Not Found\nPROTO HTTP/1.1\nCL 9\nUNC false\nH Content-Length: 9\nBODY not found\n"}
+{"name":"x-utf8-header-value","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 112\nUNC false\nH Content-Length: 112\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aX-U: caf\\xc3\\xa9\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-del-header-value","out":"ERR Get \"http://127.0.0.1:{plain}/echo\": net/http: invalid header field value for \"X-Bad\""}
+{"name":"x-tab-header-value","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 112\nUNC false\nH Content-Length: 112\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aX-Tab: a\\x09b\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-nul-header-value","out":"ERR Get \"http://127.0.0.1:{plain}/echo\": net/http: invalid header field value for \"X-Nul\""}
+{"name":"x-utf8-header-name","out":"ERR Get \"http://127.0.0.1:{plain}/echo\": net/http: invalid header field name \"X-é\""}
+{"name":"x-get-with-body","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 126\nUNC false\nH Content-Length: 126\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aContent-Length: 7\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0agetbody\n"}
+{"name":"x-options","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 104\nUNC false\nH Content-Length: 104\nH Content-Type: text/plain\nBODY OPTIONS /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-patch-body","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 122\nUNC false\nH Content-Length: 122\nH Content-Type: text/plain\nBODY PATCH /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aContent-Length: 1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0ap\n"}
+{"name":"x-connect-method","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 104\nUNC false\nH Content-Length: 104\nH Content-Type: text/plain\nBODY CONNECT /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-host-override-socks","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: virtual.example\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-accept-encoding-identity","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 20\nUNC false\nH Content-Length: 20\nH Content-Type: application/json\nBODY {\"compressed\":true}\\x0a\n"}
+{"name":"x-https-servername-localhost","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_good}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"x-https-no-force-h2","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 24\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 24\n"}
+{"name":"x-state-tls12-noocsp","out":"ALPN \nVERSION 303\nOCSP \nCHAIN 12034b2c7854 f8f109e4cef1\nREAD echo: ping\\x0a"}
+{"name":"x-state-ocsp-max12","out":"ALPN \nVERSION 303\nOCSP 0\\x03\\x0a\\x01\\x06stapled-by-gohttp-tests\nCHAIN 12034b2c7854 f8f109e4cef1\nREAD echo: ping\\x0a"}
+{"name":"x-state-ocsp12-insecure","out":"ALPN \nVERSION 303\nOCSP 0\\x03\\x0a\\x01\\x06stapled-by-gohttp-tests\nREAD echo: ping\\x0a"}
+{"name":"x-state-chain-system","out":"ERR tls: failed to verify certificate: x509: certificate signed by unknown authority"}
+{"name":"x-state-clientauth","out":"ALPN \nVERSION 304\nOCSP \nCHAIN 12034b2c7854 f8f109e4cef1\nREAD echo: ping\\x0a"}
+{"name":"x-state-alpn","out":"ALPN mongodb\nVERSION 304\nOCSP \nCHAIN 12034b2c7854 f8f109e4cef1\nREAD echo: ping\\x0a"}
+{"name":"x-state-localhost","out":"ALPN \nVERSION 304\nOCSP 0\\x03\\x0a\\x01\\x06stapled-by-gohttp-tests\nCHAIN 12034b2c7854 f8f109e4cef1\nREAD echo: ping\\x0a"}
+{"name":"x-tls-max11","out":"ERR tls: no supported versions satisfy MinVersion and MaxVersion"}
+{"name":"x-tls-min-gt-max","out":"ERR tls: no supported versions satisfy MinVersion and MaxVersion"}
+{"name":"x-tls-alpn-empty","out":"ERR tls: invalid NextProtos value"}
+{"name":"x-tls-alpn-long","out":"ERR tls: invalid NextProtos value"}
+{"name":"x-tls-alpn-h2","out":"ALPN \nVERSION 304\nREAD echo: ping\\x0a"}
+{"name":"x-tls-sn-ip","out":"ALPN \nVERSION 304\nREAD echo: ping\\x0a"}
+{"name":"x-tls-sn-trailing-dot","out":"ALPN \nVERSION 304\nREAD echo: ping\\x0a"}
+{"name":"x-tls-sn-upper","out":"ALPN \nVERSION 304\nREAD echo: ping\\x0a"}
+{"name":"x-tls-min13-insecure","out":"ERR remote error: tls: protocol version not supported"}
+{"name":"x-tls-v6-sn","out":"ERR dial tcp [::1]:{echo_tls}: socket: address family not supported by protocol"}
+{"name":"y-socks-port-99999","out":"ERR Get \"http://proxied.test:{eph}/echo\": socks connect tcp: port number out of range 99999"}
+{"name":"y-socks-port-0","out":"ERR Get \"http://proxied.test:{eph}/echo\": socks connect tcp: port number out of range 0"}
+{"name":"y-socks-auth-https","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{tls_good}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"y-socks-auth-rht","out":"ERR Get \"http://proxied.test:{plain}/slow-headers\": net/http: timeout awaiting response headers"}
+{"name":"y-socks-close-rht","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_close}-\u003eproxied.test:{plain}: EOF"}
+{"name":"y-socks-auth-keepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 3\nUNC false\nH Content-Length: 3\nH Content-Type: text/plain\nBODY 154\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 3\nUNC false\nH Content-Length: 3\nH Content-Type: text/plain\nBODY 154\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 3\nUNC false\nH Content-Length: 3\nH Content-Type: text/plain\nBODY 154\n"}
+{"name":"y-socks-auth-pct-user","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_auth}-\u003eproxied.test:{plain}: username/password authentication failed"}
+{"name":"y-socks-https-proxy-cgi","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{tls_good}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"y-socks-noauth-userinfo-empty","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"y-socks-timeout-dial","out":"ERR Get \"http://proxied.test:{plain}/echo\": socks connect tcp 127.0.0.1:{socks_close}-\u003eproxied.test:{plain}: EOF"}
+{"name":"y-rht-gzip-redirect-keepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 144\nUNC false\nH Content-Length: 144\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aReferer: http://127.0.0.1:{plain}/redirect/0\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 144\nUNC false\nH Content-Length: 144\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aReferer: http://127.0.0.1:{plain}/redirect/0\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"y-rht-equal-big","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 10\nUNC false\nH Content-Length: 10\nBODY helloworld\n"}
+{"name":"y-rht-https-keepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 27\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 27\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 27\n"}
+{"name":"y-rht-proxy-connect-deny","out":"ERR Get \"https://proxied.test:{tls_good}/echo\": Forbidden"}
+{"name":"y-rht-https-badcert","out":"ERR Get \"https://127.0.0.1:{tls_wronghost}/echo\": tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because it doesn't contain any IP SANs"}
+{"name":"y-proxy-connect-socks-mix","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{tls_good}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"y-http-proxy-https-socks","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 136\nUNC false\nH Content-Length: 136\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test:{plain}/echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"y-tls-alpn-total-too-large","out":"ERR tls: NextProtos values too large"}
+{"name":"y-tls-alpn-255","out":"ALPN \nVERSION 304\nREAD echo: ping\\x0a"}
+{"name":"y-tls-max-12-min-0","out":"ALPN \nVERSION 303\nREAD echo: ping\\x0a"}
+{"name":"y-tls-min-0305","out":"ERR tls: no supported versions satisfy MinVersion and MaxVersion"}
+{"name":"y-tls-max-0200","out":"ERR tls: no supported versions satisfy MinVersion and MaxVersion"}
+{"name":"y-tls-alpn-empty-refused","out":"ERR dial tcp 127.0.0.1:{refused}: connect: connection refused"}
+{"name":"y-tls-alpn-empty-noname","out":"ERR tls: invalid NextProtos value"}
+{"name":"x-socks4-scheme","out":"ERR Get \"http://proxied.test:{plain}/echo\": net/http: HTTP/1.x transport connection broken: malformed HTTP response \"\\x05\\x00\""}
+{"name":"x-expect-continue","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 146\nUNC false\nH Content-Length: 146\nH Content-Type: text/plain\nBODY POST /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aContent-Length: 4\\x0d\\x0aExpect: 100-continue\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0adata\n"}
+{"name":"x-tls-min10-max10","out":"ERR remote error: tls: handshake failure"}

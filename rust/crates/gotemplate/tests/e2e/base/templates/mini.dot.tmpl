@@ -1,0 +1,2 @@
+digraph "{{ .Name }}" { {{ range .Tables }}"{{ .Name }}"; {{ end }}{{ range .Relations }}"{{ .Table.Name }}" -> "{{ .ParentTable.Name }}"; {{ end }}}
+{{ printf "%v" .showComment }}

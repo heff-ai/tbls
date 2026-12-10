@@ -14,11 +14,6 @@ pub(crate) fn go_is_space(c: char) -> bool {
     ) || (c as u32 > 0xFF && c.is_whitespace())
 }
 
-/// Go `strings.Trim(s, " ")`.
-pub(crate) fn trim_spaces(s: &str) -> &str {
-    s.trim_matches(' ')
-}
-
 fn unhex(b: u8) -> Option<u32> {
     match b {
         b'0'..=b'9' => Some(u32::from(b - b'0')),
@@ -191,115 +186,6 @@ pub(crate) fn go_unquote(s: &str) -> Option<Vec<u8>> {
     }
 }
 
-/// A double-quoted YAML/Go string literal for `s` whose YAML value is exactly `s`.
-///
-/// This stands in for Go `strconv.Quote` where only the decoded value matters (the text is
-/// parsed again by this crate's YAML reader). The first and last characters follow Go:
-/// `"` for the delimiters and `\"` for a leading or trailing double quote, which is what
-/// `k1LoW/expand`'s `quoteLine` inspects.
-pub(crate) fn quote_value(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20
-                || (0x7F..=0x9F).contains(&(c as u32))
-                || matches!(c, '\u{2028}' | '\u{2029}' | '\u{FEFF}') =>
-            {
-                out.push_str(&format!("\\u{:04x}", c as u32));
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
-
-/// Go `fmt.Sprint(f)` for a float64 (`%v`, i.e. `strconv.FormatFloat(f, 'g', -1, 64)`).
-pub(crate) fn go_format_float_v(f: f64) -> String {
-    if f.is_nan() {
-        return "NaN".into();
-    }
-    if f.is_infinite() {
-        return if f > 0.0 {
-            "+Inf".into()
-        } else {
-            "-Inf".into()
-        };
-    }
-    if f == 0.0 {
-        return if f.is_sign_negative() {
-            "-0".into()
-        } else {
-            "0".into()
-        };
-    }
-    // Shortest round-trip digits, from Rust's `{:e}` (e.g. "1.5e0", "-1.2345e-7").
-    let e = format!("{:e}", f);
-    let (mant, exp) = match e.split_once('e') {
-        Some(x) => x,
-        None => return e,
-    };
-    let exp: i32 = exp.parse().unwrap_or(0);
-    let neg = mant.starts_with('-');
-    let digits: String = mant.chars().filter(|c| c.is_ascii_digit()).collect();
-    let nd = digits.len() as i32;
-    // %e is used if the exponent from the conversion is less than -4 or greater than or
-    // equal to the precision; shortest uses precision 6 for this decision, except that
-    // eprec grows to nd when nd > 6 and the number is an integer... Go:
-    //   eprec := prec (-1 -> digs.nd); if eprec > digs.nd && digs.nd >= digs.dp {eprec = digs.nd}
-    //   if shortest {eprec = 6}
-    let eprec = 6;
-    let mut s = String::new();
-    if neg {
-        s.push('-');
-    }
-    if exp < -4 || exp >= eprec {
-        // d.ddddde±dd
-        s.push_str(&digits[..1]);
-        if nd > 1 {
-            s.push('.');
-            s.push_str(&digits[1..]);
-        }
-        s.push('e');
-        if exp < 0 {
-            s.push('-');
-        } else {
-            s.push('+');
-        }
-        let a = exp.unsigned_abs();
-        if a < 10 {
-            s.push('0');
-        }
-        s.push_str(&a.to_string());
-    } else {
-        // %f with the shortest digits
-        let dp = exp + 1; // digits before the decimal point
-        if dp <= 0 {
-            s.push_str("0.");
-            for _ in 0..(-dp) {
-                s.push('0');
-            }
-            s.push_str(&digits);
-        } else if dp >= nd {
-            s.push_str(&digits);
-            for _ in 0..(dp - nd) {
-                s.push('0');
-            }
-        } else {
-            s.push_str(&digits[..dp as usize]);
-            s.push('.');
-            s.push_str(&digits[dp as usize..]);
-        }
-    }
-    s
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -315,24 +201,5 @@ mod tests {
         assert_eq!(go_unquote("\"a\"b\""), None);
         assert_eq!(go_unquote("`abc`"), Some(b"abc".to_vec()));
         assert_eq!(go_unquote("\"\\101\""), Some(b"A".to_vec()));
-    }
-
-    #[test]
-    fn float_v() {
-        for (f, s) in [
-            (1.5, "1.5"),
-            (1.0, "1"),
-            (100.0, "100"),
-            (1e6, "1e+06"),
-            (123456.0, "123456"),
-            (1e-5, "1e-05"),
-            (0.0001, "0.0001"),
-            (1.5e300, "1.5e+300"),
-            (-2.25, "-2.25"),
-            (0.1, "0.1"),
-            (1234567.0, "1.234567e+06"),
-        ] {
-            assert_eq!(go_format_float_v(f), s, "{f}");
-        }
     }
 }

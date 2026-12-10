@@ -66,7 +66,7 @@ impl From<LookupError> for Error {
     }
 }
 
-const NO_SUCH_HOST: &str = "no such host";
+pub(crate) const NO_SUCH_HOST: &str = "no such host";
 const CANNOT_UNMARSHAL: &str = "cannot unmarshal DNS message";
 const SERVER_MISBEHAVING: &str = "server misbehaving";
 const I_O_TIMEOUT: &str = "i/o timeout";
@@ -612,6 +612,39 @@ pub fn go_lookup_ip(
     name: &str,
     deadline: Option<Instant>,
 ) -> std::result::Result<Vec<HostAddr>, LookupError> {
+    // darwin: Go prefers libSystem's getaddrinfo (`goosPrefersCgo`); its own resolver there
+    // (`GODEBUG=netdns=go`) is not reproduced. Other OSes than linux and darwin decline.
+    #[cfg(target_os = "macos")]
+    {
+        let _ = (t, deadline);
+        if r.order == Order::Cgo {
+            return crate::darwin::cgo_lookup_ip(network, name);
+        }
+        return Err(LookupError::Unsupported(
+            "Go's own resolver on darwin (GODEBUG=netdns=go) is not reproduced".into(),
+        ));
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        let _ = (t, deadline);
+        return Err(LookupError::Unsupported(format!(
+            "Go's resolver on this OS is not reproduced (lookup {name}, {:?})",
+            r.order
+        )));
+    }
+    #[cfg(target_os = "linux")]
+    go_lookup_ip_linux(r, t, network, name, deadline)
+}
+
+/// [`go_lookup_ip`] on Linux.
+#[cfg(target_os = "linux")]
+fn go_lookup_ip_linux(
+    r: &Arc<Resolv>,
+    t: &Transport,
+    network: &str,
+    name: &str,
+    deadline: Option<Instant>,
+) -> std::result::Result<Vec<HostAddr>, LookupError> {
     let order = r.order;
     if matches!(order, Order::FilesDns | Order::Files) {
         let addrs = lookup_files(r, name);
@@ -756,6 +789,13 @@ pub fn lookup(
     name: &str,
     qtype: u16,
 ) -> std::result::Result<(Vec<u8>, String), LookupError> {
+    if !cfg!(target_os = "linux") {
+        // darwin answers SRV/TXT through libresolv's res_nsearch (cgoResSearch): not
+        // reproduced; windows through DnsQuery.
+        return Err(LookupError::Unsupported(format!(
+            "DNS {qtype} lookup of {name} off linux is not reproduced"
+        )));
+    }
     if !is_domain_name(name) {
         return Err(LookupError::Dns(DnsError::new(NO_SUCH_HOST, name, "")));
     }
@@ -965,7 +1005,8 @@ pub fn lookup_txt(
     Ok(txts)
 }
 
-#[cfg(test)]
+// Linux resolver files and texts: only meaningful where Go reads them (linux).
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
 

@@ -369,6 +369,7 @@ fn help_usage(name: &str) -> &'static str {
         "ls" => "help for ls",
         "out" => "help for out",
         "version" => "help for version",
+        "__complete" => "help for __complete",
         _ => "help for this command",
     }
 }

@@ -126,8 +126,13 @@ DSNs in one `tbls diff`. No telemetry is involved (ADR-019: nothing dropped).
   logs to stderr), Unix domain socket addresses (tbls' URL parsing never yields one), TLS to an
   IPv6 literal.
 - MONGODB-AWS: a non-number `Expiration` in the STS reply (Go's float64 type error with the
-  JSON path as sent) and an ECS / EC2 `Expiration` that `time.Time` rejects (`parsing time`
-  texts); a credential response body that fails to read, or whose read hits the 10 s deadline.
+  JSON path as sent), a non-string ECS / EC2 `Expiration`; a credential response body that
+  fails to read, or whose read hits the 10 s deadline (also a `Content-Length` longer than the
+  JSON object: Go's decoder stops at the object's end, the port reads the whole body first);
+  `SSL_CERT_FILE` / `SSL_CERT_DIR` from the environment overlay that fail to load (Go reports
+  that only when a TLS handshake verifies). A string ECS / EC2 `Expiration` follows Go 1.27's
+  `Time.UnmarshalText` (RFC 3339 fast path, else `time.Parse`, strict checks disabled), with
+  its `parsing time` texts (gcpauth's `gotime`).
 - SCRAM-SHA-256 / default passwords outside printable ASCII and Latin-1 / Latin Extended-A
   letters (full SASLprep).
 - Errors whose Go text holds per-process values: network errors after a connection is up
@@ -170,11 +175,12 @@ outside the repository with tbls' go.mod (mongo-go-driver v1.17.10, Go 1.27.3).
 | Suite | How | Result |
 | --- | --- | --- |
 | `tests/mock.rs` (offline) | 50 DSNs against scripted servers (`tests/support/mock.rs`: replica set, mongos, standalones, TLS with client certificates); error/output **and every request** the Go driver sent, normalized | 46 identical, 4 declined (retryable read, `connection(...)` text, encrypted key with password, OCSP), 2 AWS signatures equal to Go's |
-| `tests/aws.rs` (offline) | 53 MONGODB-AWS cases (`tests/fixtures/aws/cases.json`): every provider, their errors, expiry and re-fetch, proxies, TLS trust, the 10 s deadline (2 cases wait 10 s); scripted STS / ECS / EC2 endpoints behind a proxy (`tests/support/aws.rs`) and the mock mongod; error/output, MongoDB requests, **every AWS request byte for byte**, and the final payloads' token and signature | 51 identical, 2 declined, 0 different; Go re-recorded twice, identical up to nonces and dates |
+| `tests/aws.rs` (offline) | 131 MONGODB-AWS cases (53, plus 78 `adv_*` cases of an independent verification: unescaped URL building, status lines and reasons, redirects, odd JSON, RFC 3339 edge cases, proxy variants, refresh after expiry) (`tests/fixtures/aws/cases.json`): every provider, their errors, expiry and re-fetch, proxies, TLS trust, the 10 s deadline (2 cases wait 10 s); scripted STS / ECS / EC2 endpoints behind a proxy (`tests/support/aws.rs`) and the mock mongod; error/output, MongoDB requests, **every AWS request byte for byte**, and the final payloads' token and signature | 128 identical, 3 declined, 0 different; Go re-recorded twice, identical up to nonces and dates (the 53) |
 | `tests/srv.rs` (offline) | 19 `mongodb+srv` DSNs, scripted DNS server (`tests/support/dns.rs`; Go ran in a mount namespace whose resolv.conf names it) | 19 identical (errors, output, requests) |
 | `tests/uri.rs` (offline) | 129 connection strings / options | 128 identical, 1 declined |
 | `tests/analyze.rs` (`TBLS_LIVE_DB=1`) | compose mongo 4.4.18, 39 DSNs over 9 setups | 37 identical, 2 declined (lsid echo) |
 | `tests/live.rs` (`TBLS_LIVE_TOPOLOGY=1`, `sh tests/fixtures/live/setup.sh`) | TLS-only mongod, X.509 users, 3-member replica set | 18 identical |
+| `tests/frontdoor/run.py` (`sh tests/frontdoor/setup.sh`) | the tbls front door (`rust/app/target/debug/tbls`) vs Go `./tbls` on the same TLS-only mongod (password, X.509 RSA and EC, SCRAM-SHA-1, `tlsInsecure`, wrong / missing CA and client files) and replica set (secondaries, arbiter, tags, read concern, wrong set name, mixed seeds): 22 DSNs x the command matrix of `rust/scripts/frontdoor_matrix.py` (doc with ER images, out json/yaml/md/dot/plantuml/mermaid/config/xlsx, lint, diff, ls; png, coverage and config variants for 5 DSNs); stdout, stderr, exit code, files | 356 steps: 340 identical, 16 declined (`lint -c` with `unrelatedTable` over two or more collections: Go prints them in random map order, a cmd-level decline), 0 different |
 
 Requests were also compared through a recording proxy against the real mongod (SCRAM default
 and SHA-1, PLAIN, MONGODB-CR, AWS, readPreference/readConcern): identical up to random values.
@@ -182,6 +188,7 @@ and SHA-1, PLAIN, MONGODB-CR, AWS, readPreference/readConcern): identical up to 
     cd rust/drivers-mongodb-rs && cargo test                       # offline
     TBLS_LIVE_DB=1 cargo test --test analyze                       # compose mongo
     sh tests/fixtures/live/setup.sh && TBLS_LIVE_TOPOLOGY=1 cargo test --test live
+    sh tests/frontdoor/setup.sh && python3 tests/frontdoor/run.py [results.json] -j 2; sh tests/frontdoor/setup.sh stop
 
 Requires live-account verification: MongoDB Atlas (SRV with real DNS, TLS with public CAs and
 OCSP-less certificates), MONGODB-AWS against real STS, MONGODB-OIDC on Azure / GCP.

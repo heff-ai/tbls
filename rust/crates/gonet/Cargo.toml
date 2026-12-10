@@ -11,12 +11,21 @@ license = "MIT"
 name = "gonet"
 
 [dependencies]
+# Go's syscall.Errno texts per GOOS/GOARCH (zerrors_*), shared with the other crates.
+gosys = { path = "../gosys" }
+
+[target.'cfg(unix)'.dependencies]
 # Safe wrappers over the socket syscalls glibc uses (socket, connect, setsockopt
 # IP_RECVERR, poll, netlink): only OS bindings (libc), no C code.
-nix = { version = "0.31", default-features = false, features = ["socket", "net", "poll", "uio"] }
+nix = { version = "0.31", default-features = false, features = ["socket", "net", "poll", "uio", "fs"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# libSystem's getaddrinfo/gai_strerror, which Go's darwin resolver calls (cgo_unix_syscall.go):
+# OS bindings only (`src/darwin.rs`).
+libc = "0.2"
 
 [lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 unused_lifetimes = "warn"
 trivial_numeric_casts = "warn"
 

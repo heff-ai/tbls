@@ -1,0 +1,34 @@
+[package]
+name = "gosys"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Go 1.27.3's OS-dependent standard-library texts and path rules for linux, darwin and windows: syscall.Errno and syscall.Signal texts (per GOOS/GOARCH, FormatMessage on windows), os.PathError/LinkError/SyscallError, os.ProcessState, os.Getwd and path/filepath"
+license = "MIT"
+
+[lib]
+name = "gosys"
+
+# FormatMessageW, the call Go's syscall.Errno.Error() makes on windows (raw-dylib imports,
+# no import libraries, no C).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", default-features = false, features = ["Win32_System_Diagnostics_Debug"] }
+
+[lints.rust]
+unsafe_code = "deny"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+
+[dev-dependencies]
+serde_json = "1"

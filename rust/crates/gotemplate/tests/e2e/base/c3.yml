@@ -1,0 +1,7 @@
+dsn: sqlite://@BASE@/db.sqlite3
+docPath: docs3
+er:
+  skip: true
+templates:
+  md:
+    table: templates/error.md.tmpl

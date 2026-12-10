@@ -144,37 +144,63 @@ fn mermaid_output_table() {
     output_table_case("mermaid", "mermaid_test_a");
 }
 
-/// `TestOutputSchemaTemplate` / `TestOutputTableTemplate`: user templates are not
-/// reproduced; every output reports `Unsupported` without writing anything.
+/// `TestOutputSchemaTemplate` / `TestOutputTableTemplate` of dot, plantuml and mermaid:
+/// the user templates of testdata/templates (run on crates/gotemplate) against Go's
+/// golden files in testdata/.
 #[test]
-fn custom_templates_are_unsupported() {
-    let mut s = testutil_schema();
-    let c = config_file("out_templates_test_tbls.yml");
-    c.merge_additional_data(&mut s).expect("merge");
-    let t = s.tables[0];
-    let outputs: [Box<dyn Output>; 3] = [
-        Box::new(Dot::new(&c)),
-        Box::new(PlantUml::new(&c)),
-        Box::new(Mermaid::new(&c)),
-    ];
-    for o in &outputs {
+fn user_templates_golden() {
+    let testdata = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata");
+    let join = |p: &str| testdata.join(p).to_str().expect("path").to_string();
+    let golden_td =
+        |n: &str| std::fs::read_to_string(testdata.join(format!("{n}.golden"))).expect("golden");
+    for (format, schema_golden, table_golden) in [
+        (
+            "dot",
+            "dot_template_test_schema.dot",
+            "dot_template_test_a.dot",
+        ),
+        (
+            "plantuml",
+            "plantuml_template_test_schema.puml",
+            "plantuml_template_test_a.puml",
+        ),
+        (
+            "mermaid",
+            "mermaid_template_test_schema",
+            "mermaid_template_test_a",
+        ),
+    ] {
+        // Schema: ModifySchema; table: MergeAdditionalData (as the Go tests).
+        let mut s = testutil_schema();
+        let mut c = config_file("out_templates_test_tbls.yml");
+        c.templates.dot.schema = join(&c.templates.dot.schema);
+        c.templates.puml.schema = join(&c.templates.puml.schema);
+        c.templates.mermaid.schema = join(&c.templates.mermaid.schema);
+        c.modify_schema(&mut s).expect("modify");
+        let o: Box<dyn Output> = match format {
+            "dot" => Box::new(Dot::new(&c)),
+            "plantuml" => Box::new(PlantUml::new(&c)),
+            _ => Box::new(Mermaid::new(&c)),
+        };
         let mut out = Vec::new();
-        assert!(matches!(
-            o.output_schema(&mut out, &s),
-            Err(Error::Unsupported(_))
-        ));
-        assert!(matches!(
-            o.output_table(&mut out, &s, t),
-            Err(Error::Unsupported(_))
-        ));
-        assert!(out.is_empty());
+        o.output_schema(&mut out, &s).expect("schema");
+        assert_eq!(text(out), golden_td(schema_golden), "{format} schema");
+
+        let mut s = testutil_schema();
+        let mut c = config_file("out_templates_test_tbls.yml");
+        c.templates.dot.table = join(&c.templates.dot.table);
+        c.templates.puml.table = join(&c.templates.puml.table);
+        c.templates.mermaid.table = join(&c.templates.mermaid.table);
+        c.merge_additional_data(&mut s).expect("merge");
+        let o: Box<dyn Output> = match format {
+            "dot" => Box::new(Dot::new(&c)),
+            "plantuml" => Box::new(PlantUml::new(&c)),
+            _ => Box::new(Mermaid::new(&c)),
+        };
+        let mut out = Vec::new();
+        o.output_table(&mut out, &s, s.tables[0]).expect("table");
+        assert_eq!(text(out), golden_td(table_golden), "{format} table");
     }
-    let mut out = Vec::new();
-    assert!(matches!(
-        Dot::new(&c).output_viewpoint(&mut out, &s.viewpoints[0]),
-        Err(Error::Unsupported(_))
-    ));
-    assert!(out.is_empty());
 }
 
 /// `output_test.go` `TestDistance` (`CollectTablesAndRelations` on testdata/testdb.json).
@@ -211,9 +237,9 @@ fn go_panics_are_unsupported() {
     assert!(out.is_empty());
 }
 
-/// A failing `index` writes the partial output, then returns Go's message; a template name
-/// whose `%q` form depends on Go's `unicode.IsPrint` tables is `Unsupported` and nothing is
-/// written.
+/// A failing `index` writes the partial output, then returns Go's message (the template
+/// name quoted with Go's `strconv.Quote`); a name holding `%` is `Unsupported` and nothing
+/// is written.
 #[test]
 fn template_error_partial_output_and_unquotable_name() {
     let json = r#"{"name":"n","tables":[{"name":"a","type":"t","columns":[{"name":"id","type":"int","nullable":false}]},{"name":"b","type":"t","columns":[{"name":"aid","type":"int","nullable":false}]}],
@@ -233,6 +259,18 @@ fn template_error_partial_output_and_unquotable_name() {
     );
     assert!(text(out).ends_with("\n\n  // Relations\n  \"b\":\"aid\" -> \"a\":"));
     s.name = "n\u{2028}".into();
+    let mut out = Vec::new();
+    let err = Dot::new(&c)
+        .output_schema(&mut out, &s)
+        .expect_err("index error");
+    assert_eq!(
+        err,
+        Error::Go(
+            "template: n\u{2028}:41:111: executing \"n\\u2028\" at <index $r.ParentColumns 0>: error calling index: reflect: slice index out of range"
+                .into()
+        )
+    );
+    s.name = "n%d".into();
     let mut out = Vec::new();
     assert!(matches!(
         Dot::new(&c).output_schema(&mut out, &s),

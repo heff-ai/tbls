@@ -13,6 +13,7 @@ crate-type = ["rlib"]
 [dependencies]
 schema-rs = { path = "../schema-rs" }
 config-rs = { path = "../config-rs" }
+goyaml = { path = "../crates/goyaml" }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

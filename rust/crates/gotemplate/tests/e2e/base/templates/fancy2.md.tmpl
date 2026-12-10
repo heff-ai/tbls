@@ -1,0 +1,13 @@
+# {{ .Table.Name }} ({{ .Table.Type }})
+{{ with .Table.Comment }}> {{ . | nl2br }}{{ end }}
+{{- $id := index .Table.Columns 0 }}
+id type: {{ $id.Type }} pk={{ $id.PK }} nullable={{ $id.Nullable }}
+{{ range $i, $c := .Table.Columns -}}
+{{ $i }}. {{ printf "%-12s|%8s|" $c.Name $c.Type }} default={{ if $c.Default.Valid }}{{ $c.Default.String }}{{ else }}NULL{{ end }} {{ $c.Default }} parents={{ len $c.ParentRelations }} children={{ len $c.ChildRelations }}{{ range $c.ParentRelations }} -> {{ .ParentTable.Name }}({{ lcardi .Cardinality }}{{ rcardi .ParentCardinality }}){{ end }}
+{{ end -}}
+show comment column: {{ .Table.ShowColumn "Comment" nil }}; labels: {{ .Table.Labels | label_join }}
+indexes:{{ range .Table.Indexes }} {{ .Name }}[{{ range $j, $c := .Columns }}{{ if $j }},{{ end }}{{ $c }}{{ end }}]{{ end }}
+constraints:{{ range .Table.Constraints }} {{ .Name }}:{{ .Type }}{{ with .ReferencedTable }} ref {{ . }}{{ end }}{{ end }}
+{{ range $l := .Columns }}{{ range $d := $l }}{{ $d | printf "%q " }}{{ end }}
+{{ end }}{{ "Columns" | lookup }} {{ .er }} {{ printf "%5.2f%%" 12.345 }} {{ html "<b>" }} {{ urlquery "a b" }} {{ js "it's" }}
+{{- define "join" }}{{ . }}{{ end }}

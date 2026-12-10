@@ -171,12 +171,12 @@ fn recorded_go_cases() {
         let text = |b: &[u8]| String::from_utf8_lossy(b).replace(&r, "$DIR");
         let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
         let code = out.status.code().unwrap_or(-1);
-        if case["expect_decline"].as_bool().unwrap() {
+        // A case recorded as a decline may be answered once its feature is ported (the Go
+        // answer is recorded for every case): it must then equal Go's.
+        if code == 100 && stderr.starts_with("DECLINE") {
             declined += 1;
-            if code != 100 || !stderr.starts_with("DECLINE") {
-                failures.push(format!(
-                    "{args:?}: expected a decline, got {code} {stdout:?} {stderr:?}"
-                ));
+            if !case["expect_decline"].as_bool().unwrap() {
+                failures.push(format!("{args:?}: unexpected decline {stderr:?}"));
             }
             continue;
         }

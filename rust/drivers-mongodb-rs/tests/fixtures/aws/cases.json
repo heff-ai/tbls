@@ -1884,5 +1884,2951 @@
     ]
    }
   ]
+ },
+ {
+  "name": "adv_web_session_space",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": [
+   "ASIASTS",
+   "stssecret",
+   "ststoken"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_token_hash",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "abc#def"
+  },
+  "creds": [
+   "ASIASTS",
+   "stssecret",
+   "ststoken"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_token_pct_query",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "abc%zz+/="
+  },
+  "creds": [
+   "ASIASTS",
+   "stssecret",
+   "ststoken"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_token_frag_bad_escape",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "a#%zz"
+  },
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_role_unicode",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::1:role/r\u00f4le",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": [
+   "ASIASTS",
+   "stssecret",
+   "ststoken"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_token_empty_file",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": ""
+  },
+  "creds": [
+   "ASIASTS",
+   "stssecret",
+   "ststoken"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_token_crlf_mid",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "ab\r\ncd"
+  },
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": []
+   }
+  ]
+ },
+ {
+  "name": "adv_web_201",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 201,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_custom_reason",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 500,
+        "body": "x",
+        "reason": "Kaboom  Reason"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_dup_keys",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": [
+   "ASIASTS",
+   "stssecret",
+   "ststoken"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIAONE\",\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_fold_dup",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": [
+   "ASIASTS",
+   "stssecret",
+   "ststoken"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"accesskeyid\":\"ASIAONE\",\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_trailing_garbage",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": [
+   "ASIASTS",
+   "stssecret",
+   "ststoken"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}xyz}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_null_response",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":null}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_expiration_zero",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": [
+   "ASIASTS2",
+   "stssecret2",
+   "ststoken2"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":0}}}}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS2\",\"SecretAccessKey\":\"stssecret2\",\"SessionToken\":\"ststoken2\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_expiration_negative",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": [
+   "ASIASTS2",
+   "stssecret2",
+   "ststoken2"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":-5.9}}}}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS2\",\"SecretAccessKey\":\"stssecret2\",\"SessionToken\":\"ststoken2\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_expiration_exponent",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": [
+   "ASIASTS",
+   "stssecret",
+   "ststoken"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4.0709088E9}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_session_token_bool",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"A\",\"SecretAccessKey\":\"s\",\"SessionToken\":true}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_escaped_strings",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": [
+   "ASIASTS",
+   "sts/secret",
+   "st\u00e9"
+  ],
+  "t": "st\u00e9",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIA\\u0053TS\",\"SecretAccessKey\":\"sts\\/secret\",\"SessionToken\":\"st\\u00e9\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_close",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "",
+        "close": true
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_expired_then_500",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":978307200}}}}"
+       },
+       {
+        "status": 500,
+        "body": "boom"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_expired_then_ecs",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":978307200}}}}"
+       },
+       {
+        "status": 500,
+        "body": "boom"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_cert_dir",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session",
+   "SSL_CERT_DIR": "$FIXTURES/certs"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": [
+   "ASIASTS",
+   "stssecret",
+   "ststoken"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_cert_file_is_dir",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session",
+   "SSL_CERT_DIR": "$TMP/nonexistent"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_https_proxy_tls",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "https://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_web_proxy_userinfo",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://us%20er:p%40ss@127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+   "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+   "AWS_ROLE_SESSION_NAME": "tbls-session"
+  },
+  "files": {
+   "$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"
+  },
+  "creds": [
+   "ASIASTS",
+   "stssecret",
+   "ststoken"
+  ],
+  "t": "ststoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "POST",
+      "path": "/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AssumeRoleWithWebIdentityResponse\":{\"AssumeRoleWithWebIdentityResult\":{\"Credentials\":{\"AccessKeyId\":\"ASIASTS\",\"SecretAccessKey\":\"stssecret\",\"SessionToken\":\"ststoken\",\"Expiration\":4070908800}}}}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_query",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "creds?x=1&y=a b"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/creds",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_space",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "v2/a b"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/v2/a%20b",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_bad_escape",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "v2/%zz"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": []
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_fragment",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "creds#frag"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/creds",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_unicode",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "cr\u00e9ds"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/cr%C3%A9ds",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_pct_encoded",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "a%2Fb"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/a%2Fb",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_redirect",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 302,
+        "body": "",
+        "headers": [
+         [
+          "Location",
+          "/v2/other"
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/v2/other",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_redirect_abs",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 307,
+        "body": "",
+        "headers": [
+         [
+          "Location",
+          "http://169.254.169.254/elsewhere"
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/elsewhere",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_301_no_location",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 301,
+        "body": "moved"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_redirect_loop",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 302,
+        "body": "",
+        "headers": [
+         [
+          "Location",
+          "/c"
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_empty_body",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": ""
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_ws_body",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "  \n\t"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_array_body",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "[]"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_token_number",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"A\",\"SecretAccessKey\":\"s\",\"Token\":5}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_chunked",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "6e\r\n{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00Z\"}\r\n0\r\n\r\n",
+        "headers": [
+         [
+          "Transfer-Encoding",
+          "chunked"
+         ],
+         [
+          "Content-Length",
+          "121"
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_close",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "",
+        "close": true
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_short_body",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00Z\"}",
+        "headers": [
+         [
+          "Content-Length",
+          "120"
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_lower_proxy",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "http_proxy": "127.0.0.1:37180",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_proxy_userinfo",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://u:p@127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_proxy_bad_url",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://[::1",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": []
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_proxy_socks_refused",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "socks5://127.0.0.1:1",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": []
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_exp_many_frac",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00.1234567891234Z\"}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS2\",\"SecretAccessKey\":\"ecssecret2\",\"Token\":\"ecstoken2\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_exp_lowercase",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01t00:00:00z\"}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS2\",\"SecretAccessKey\":\"ecssecret2\",\"Token\":\"ecstoken2\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_exp_hour24",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T24:00:00Z\"}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS2\",\"SecretAccessKey\":\"ecssecret2\",\"Token\":\"ecstoken2\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_exp_feb30",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-02-30T00:00:00Z\"}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS2\",\"SecretAccessKey\":\"ecssecret2\",\"Token\":\"ecstoken2\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_exp_no_tz",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00\"}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS2\",\"SecretAccessKey\":\"ecssecret2\",\"Token\":\"ecstoken2\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_exp_leap_second",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2016-12-31T23:59:60Z\"}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS2\",\"SecretAccessKey\":\"ecssecret2\",\"Token\":\"ecstoken2\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_exp_space_sep",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01 00:00:00Z\"}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS2\",\"SecretAccessKey\":\"ecssecret2\",\"Token\":\"ecstoken2\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_exp_empty",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"\"}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS2\",\"SecretAccessKey\":\"ecssecret2\",\"Token\":\"ecstoken2\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_exp_offset_past",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS2",
+   "ecssecret2",
+   "ecstoken2"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2001-01-01T00:00:00+14:00\"}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS2\",\"SecretAccessKey\":\"ecssecret2\",\"Token\":\"ecstoken2\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_exp_offset_bad",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS",
+   "ecssecret",
+   "ecstoken"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00+24:00\"}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS2\",\"SecretAccessKey\":\"ecssecret2\",\"Token\":\"ecstoken2\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_exp_year0",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": [
+   "ASIAECS2",
+   "ecssecret2",
+   "ecstoken2"
+  ],
+  "t": "ecstoken",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"0000-01-01T00:00:00Z\"}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS2\",\"SecretAccessKey\":\"ecssecret2\",\"Token\":\"ecstoken2\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ecs_exp_trailing_dot",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "GET",
+      "path": "/c",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS\",\"SecretAccessKey\":\"ecssecret\",\"Token\":\"ecstoken\",\"Expiration\":\"2099-01-01T00:00:00.Z\"}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAECS2\",\"SecretAccessKey\":\"ecssecret2\",\"Token\":\"ecstoken2\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_role_space",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "imdstoken"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "my role"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/my%20role",
+      "replies": [
+       {
+        "status": 404,
+        "body": "nf"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_role_query",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": [
+   "ASIAEC2",
+   "ec2secret",
+   "ec2token"
+  ],
+  "t": "ec2token",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "imdstoken"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "r?x=1"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/r",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAEC2\",\"SecretAccessKey\":\"ec2secret\",\"Token\":\"ec2token\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_role_hash",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "imdstoken"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "r#x"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_role_unicode",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "imdstoken"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "r\u00f4le"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_role_pct",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "imdstoken"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "r%41"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_role_bad_escape",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "imdstoken"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "r%zz"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_role_multiline",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "imdstoken"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "role1\nrole2"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_token_newline",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "tok\nx"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "tblsrole"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_token_trailing_newline",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "tok\n"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "tblsrole"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_token_nonascii",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "t\u00f6k"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 404,
+        "body": ""
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_role_201",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "imdstoken"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 201,
+        "body": "tblsrole"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_token_reason",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 403,
+        "body": "",
+        "reason": "Nope Nope"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_token_empty_reason",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 500,
+        "body": "",
+        "reason": ""
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_token_599",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 599,
+        "body": "",
+        "reason": "Weird"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_ec2_creds_null_exp",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": [
+   "ASIAEC2B",
+   "ec2secretb",
+   "ec2tokenb"
+  ],
+  "t": "ec2token",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "imdstoken"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "tblsrole"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/tblsrole",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAEC2\",\"SecretAccessKey\":\"ec2secret\",\"Token\":\"ec2token\",\"Expiration\":null}"
+       },
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAEC2B\",\"SecretAccessKey\":\"ec2secretb\",\"Token\":\"ec2tokenb\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_uri_token_only_env_keys",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS&authMechanismProperties=AWS_SESSION_TOKEN:uritok",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_ACCESS_KEY_ID": "AKIDENV",
+   "AWS_SECRET_ACCESS_KEY": "envsecret",
+   "AWS_SESSION_TOKEN": "envtok"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": []
+   }
+  ]
+ },
+ {
+  "name": "adv_env_token_only_then_ec2",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_SESSION_TOKEN": "envtok"
+  },
+  "files": {},
+  "creds": [
+   "ASIAEC2",
+   "ec2secret",
+   "ec2token"
+  ],
+  "t": "ec2token",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": [
+     {
+      "method": "PUT",
+      "path": "/latest/api/token",
+      "replies": [
+       {
+        "status": 200,
+        "body": "imdstoken"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/",
+      "replies": [
+       {
+        "status": 200,
+        "body": "tblsrole"
+       }
+      ]
+     },
+     {
+      "method": "GET",
+      "path": "/latest/meta-data/iam/security-credentials/tblsrole",
+      "replies": [
+       {
+        "status": 200,
+        "body": "{\"AccessKeyId\":\"ASIAEC2\",\"SecretAccessKey\":\"ec2secret\",\"Token\":\"ec2token\",\"Expiration\":\"2099-01-01T00:00:00Z\"}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "adv_auth_source_admin",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS&authSource=admin",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"
+  },
+  "files": {},
+  "creds": null,
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": []
+   }
+  ]
+ },
+ {
+  "name": "adv_auth_source_external",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS&authSource=$external",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_ACCESS_KEY_ID": "AKIDENV",
+   "AWS_SECRET_ACCESS_KEY": "envsecret"
+  },
+  "files": {},
+  "creds": [
+   "AKIDENV",
+   "envsecret",
+   ""
+  ],
+  "t": "",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": []
+   }
+  ]
+ },
+ {
+  "name": "adv_env_unicode_keys",
+  "dsn": "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:37180",
+   "HTTPS_PROXY": "http://127.0.0.1:37180",
+   "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem",
+   "AWS_ACCESS_KEY_ID": "AKID\u00e9",
+   "AWS_SECRET_ACCESS_KEY": "s\u00e9cret",
+   "AWS_SESSION_TOKEN": "t\u00f6k"
+  },
+  "files": {},
+  "creds": [
+   "AKID\u00e9",
+   "s\u00e9cret",
+   "t\u00f6k"
+  ],
+  "t": "t\u00f6k",
+  "servers": [
+   {
+    "name": "proxy",
+    "port": 37180,
+    "proxy": true,
+    "routes": []
+   }
+  ]
  }
 ]

@@ -1,0 +1,207 @@
+package main
+
+import (
+	"fmt"
+	"math/rand"
+	"strings"
+)
+
+type member struct {
+	expr string // ".Name" or method call " FindTableByName \"x\"" (leading space = method with args)
+	typ  string
+}
+
+var members = map[string][]member{
+	"*schema.Schema": {{".Name", "string"}, {".Desc", "string"}, {".Tables", "[]*schema.Table"}, {".Relations", "[]*schema.Relation"}, {".Functions", "[]*schema.Function"},
+		{".Enums", "[]*schema.Enum"}, {".Driver", "*schema.Driver"}, {".Labels", "schema.Labels"}, {".Viewpoints", "schema.Viewpoints"},
+		{".FindTableByName \"users\"", "*schema.Table"}, {".FindTableByName \"nope\"", "*schema.Table"}, {".HasTableWithLabels", "bool"},
+		{".NormalizeTableName \"users\"", "string"}, {".MatchTablesByName \"*\"", "[]*schema.Table"}, {".MatchTablesByName \"zz*\"", "[]*schema.Table"},
+		{".FindViewpoint \"x\"", "x"}, {".Nope", "x"}, {".ToJSONObject", "x"}, {".Sort", "x"}},
+	"*schema.Table": {{".Name", "string"}, {".Type", "string"}, {".Comment", "string"}, {".Columns", "[]*schema.Column"}, {".Viewpoints", "[]*schema.TableViewpoint"},
+		{".Indexes", "[]*schema.Index"}, {".Constraints", "[]*schema.Constraint"}, {".Triggers", "[]*schema.Trigger"}, {".Def", "string"}, {".Labels", "schema.Labels"},
+		{".ReferencedTables", "[]*schema.Table"}, {".External", "bool"}, {".FindColumnByName \"id\"", "*schema.Column"}, {".FindColumnByName \"nope\"", "*schema.Column"},
+		{".FindIndexByName \"PRIMARY\"", "*schema.Index"}, {".FindConstraintByName \"nope\"", "*schema.Constraint"}, {".FindTriggerByName \"x\"", "*schema.Trigger"},
+		{".FindConstrainsByColumnName \"id\"", "[]*schema.Constraint"}, {".ShowColumn \"Comment\" nil", "bool"}, {".ShowColumn \"Labels\" nil", "bool"}, {".ShowColumn \"Name\"", "bool"},
+		{".CollectTablesAndRelations 1 true", "x"}, {".name", "x"}, {".MarshalJSON", "x"}},
+	"*schema.Column": {{".Name", "string"}, {".Type", "string"}, {".Nullable", "bool"}, {".Default", "sql.NullString"}, {".Comment", "string"}, {".ExtraDef", "string"},
+		{".Occurrences", "sql.NullInt32"}, {".Percents", "sql.NullFloat64"}, {".Labels", "schema.Labels"}, {".ParentRelations", "[]*schema.Relation"},
+		{".ChildRelations", "[]*schema.Relation"}, {".PK", "bool"}, {".FK", "bool"}, {".HideForER", "bool"}},
+	"*schema.Relation": {{".Table", "*schema.Table"}, {".Columns", "[]*schema.Column"}, {".ParentTable", "*schema.Table"}, {".ParentColumns", "[]*schema.Column"},
+		{".Cardinality", "schema.Cardinality"}, {".ParentCardinality", "schema.Cardinality"}, {".Def", "string"}, {".Virtual", "bool"}, {".HideForER", "bool"}},
+	"*schema.Index":          {{".Name", "string"}, {".Def", "string"}, {".Table", "*string"}, {".Columns", "[]string"}, {".Comment", "string"}},
+	"*schema.Constraint":     {{".Name", "string"}, {".Type", "string"}, {".Def", "string"}, {".Table", "*string"}, {".ReferencedTable", "*string"}, {".Columns", "[]string"}, {".ReferencedColumns", "[]string"}, {".Comment", "string"}},
+	"*schema.Trigger":        {{".Name", "string"}, {".Def", "string"}, {".Comment", "string"}},
+	"*schema.TableViewpoint": {{".Index", "int"}, {".ID", "string"}, {".Name", "string"}, {".Desc", "string"}},
+	"*schema.Label":          {{".Name", "string"}, {".Virtual", "bool"}},
+	"*schema.Viewpoint":      {{".ID", "string"}, {".Name", "string"}, {".Desc", "string"}, {".Labels", "[]string"}, {".Tables", "[]string"}, {".Distance", "int"}, {".Groups", "[]*schema.ViewpointGroup"}, {".Schema", "*schema.Schema"}},
+	"*schema.ViewpointGroup": {{".Name", "string"}, {".Desc", "string"}, {".Labels", "[]string"}, {".Tables", "[]string"}, {".Color", "string"}},
+	"*schema.Function":       {{".Name", "string"}, {".ReturnType", "string"}, {".Arguments", "string"}, {".Type", "string"}},
+	"*schema.Enum":           {{".Name", "string"}, {".Values", "[]string"}},
+	"*schema.Driver":         {{".Name", "string"}, {".DatabaseVersion", "string"}, {".Meta", "*schema.DriverMeta"}},
+	"*schema.DriverMeta":     {{".CurrentSchema", "string"}, {".SearchPaths", "[]string"}, {".Dict", "*dict.Dict"}},
+	"*dict.Dict":             {{".Lookup \"Name\"", "string"}, {".Dump", "map[string]string"}, {".Store \"a\" \"b\"", "x"}, {".s", "x"}},
+	"sql.NullString":         {{".String", "string"}, {".Valid", "bool"}, {".Value", "any"}},
+	"sql.NullInt32":          {{".Int32", "int32"}, {".Valid", "bool"}, {".Value", "any"}},
+	"sql.NullFloat64":        {{".Float64", "float64"}, {".Valid", "bool"}, {".Value", "any"}},
+	"schema.Cardinality":     {{".String", "string"}},
+	"schema.Labels":          {{".Contains \"l1\"", "bool"}, {".Merge \"zz\"", "schema.Labels"}},
+	"*config.ShowColumnTypes": {{".Related", "bool"}, {".Primary", "bool"}},
+	"map[string]interface {}/mdgroup":  {{".Name", "string"}, {".Desc", "string"}, {".Tables", "[][]string"}, {".Nope", "x"}},
+	"map[string]interface {}/dotgroup": {{".Name", "string"}, {".Desc", "string"}, {".Tables", "[]*schema.Table"}, {".Color", "string"}},
+}
+
+func elemOf(t string) string {
+	switch t {
+	case "schema.Labels":
+		return "*schema.Label"
+	case "schema.Viewpoints":
+		return "*schema.Viewpoint"
+	case "[]map[string]interface {}/mdgroup":
+		return "map[string]interface {}/mdgroup"
+	case "[]map[string]interface {}/dotgroup":
+		return "map[string]interface {}/dotgroup"
+	}
+	if strings.HasPrefix(t, "[]") {
+		return t[2:]
+	}
+	return ""
+}
+
+func roots(kind string) []member {
+	md := []member{{".Schema", "*schema.Schema"}, {".Tables", "[][]string"}, {".Functions", "[][]string"}, {".Viewpoints", "[][]string"}, {".Enums", "[][]string"}, {".er", "bool"}, {".erDiagram", "string"}}
+	switch kind {
+	case "md/index":
+		return append(md, member{".showOnlyFirstParagraph", "bool"})
+	case "md/table":
+		return []member{{".Table", "*schema.Table"}, {".Columns", "[][]string"}, {".Viewpoints", "[][]string"}, {".Constraints", "[][]string"}, {".Indexes", "[][]string"}, {".Triggers", "[][]string"}, {".ReferencedTables", "[][]string"}, {".er", "bool"}, {".erDiagram", "string"}, {".Missing", "x"}}
+	case "md/viewpoint":
+		return append(md, member{".Name", "string"}, member{".Desc", "string"}, member{".Groups", "[]map[string]interface {}/mdgroup"})
+	case "dot/schema":
+		return []member{{".Name", "string"}, {".Tables", "[]*schema.Table"}, {".Relations", "[]*schema.Relation"}, {".showComment", "bool"}, {".showDef", "bool"}}
+	case "dot/table":
+		return []member{{".Table", "*schema.Table"}, {".Tables", "[]*schema.Table"}, {".Relations", "[]*schema.Relation"}, {".showComment", "bool"}, {".showDef", "bool"}}
+	case "dot/viewpoint":
+		return []member{{".Name", "string"}, {".Tables", "[]*schema.Table"}, {".Relations", "[]*schema.Relation"}, {".Groups", "[]map[string]interface {}/dotgroup"}, {".showComment", "bool"}, {".showDef", "bool"}}
+	case "plantuml/schema", "mermaid/schema":
+		return []member{{".Schema", "*schema.Schema"}, {".showComment", "bool"}, {".showDef", "bool"}, {".showColumnTypes", "*config.ShowColumnTypes"}}
+	default:
+		return []member{{".Table", "*schema.Table"}, {".Tables", "[]*schema.Table"}, {".Relations", "[]*schema.Relation"}, {".showComment", "bool"}, {".showDef", "bool"}, {".showColumnTypes", "*config.ShowColumnTypes"}}
+	}
+}
+
+type gen struct{ r *rand.Rand }
+
+func (g *gen) pick(n int) int { return g.r.Intn(n) }
+
+// expr walks from (e, t) a few steps.
+func (g *gen) walk(e, t string, steps int) (string, string) {
+	for i := 0; i < steps; i++ {
+		if el := elemOf(t); el != "" && t != "[]string" {
+			k := []int{0, 0, 1, 2, 7}[g.pick(5)]
+			e = fmt.Sprintf("(index %s %d)", e, k)
+			t = el
+			continue
+		}
+		ms := members[t]
+		if len(ms) == 0 {
+			break
+		}
+		m := ms[g.pick(len(ms))]
+		if strings.Contains(m.expr, " ") {
+			e = "(" + e + m.expr + ")"
+			if strings.HasPrefix(e, "(.") || strings.HasPrefix(e, "($") {
+				// ok
+			}
+		} else if strings.HasPrefix(e, "(") || strings.HasPrefix(e, "$") || strings.HasPrefix(e, ".") {
+			e = e + m.expr
+		} else {
+			e = "(" + e + ")" + m.expr
+		}
+		t = m.typ
+	}
+	return e, t
+}
+
+var verbs = []string{"%v", "%+v", "%#v", "%s", "%q", "%d", "%T", "%x", "%t", "%5.2f", "%-8v|", "%t"}
+
+func (g *gen) sink(e, t string) string {
+	switch g.pick(12) {
+	case 0, 1, 2:
+		return "{{" + e + "}}"
+	case 3:
+		return fmt.Sprintf("{{printf %q %s}}", verbs[g.pick(len(verbs))], e)
+	case 4:
+		return "{{len " + e + "}}"
+	case 5:
+		return "{{if " + e + "}}T{{else}}F{{end}}"
+	case 6:
+		body := "{{$i}}={{$e}};"
+		if el := elemOf(t); el != "" {
+			if ms := members[el]; len(ms) > 0 {
+				be, _ := g.walk("$e", el, 1+g.pick(2))
+				body = "{{$i}}=" + "{{" + be + "}};"
+			}
+		}
+		return "{{range $i, $e := " + e + "}}" + body + "{{else}}none{{end}}"
+	case 7:
+		return "{{with " + e + "}}<{{.}}>{{else}}-{{end}}"
+	case 8:
+		return "{{eq " + e + " " + e + "}}"
+	case 9:
+		switch t {
+		case "string":
+			return "{{" + e + " | " + []string{"nl2br", "nl2mdnl", "nl2space", "escape_nl", "escape_double_quote", "show_only_first_paragraph", "lookup", "escape", "escape_mermaid", "html", "js", "urlquery", "len"}[g.pick(13)] + "}}"
+		case "schema.Cardinality":
+			return "{{" + []string{"lcardi", "rcardi"}[g.pick(2)] + " " + e + "}}"
+		case "schema.Labels":
+			return "{{label_join " + e + "}}"
+		}
+		return "{{" + e + " | html}}"
+	case 10:
+		return "{{ne " + e + " nil}}"
+	default:
+		return "{{print " + e + " " + e + "}}"
+	}
+}
+
+func (g *gen) template(kind string) string {
+	rs := roots(kind)
+	var b strings.Builder
+	n := 1 + g.pick(4)
+	for i := 0; i < n; i++ {
+		r := rs[g.pick(len(rs))]
+		e, t := g.walk(r.expr, r.typ, g.pick(4))
+		b.WriteString(g.sink(e, t))
+		b.WriteString([]string{"\n", " ", "|", ""}[g.pick(4)])
+	}
+	return b.String()
+}
+
+func (g *gen) fixed(kind string) []string {
+	common := []string{
+		"{{.}}", "{{printf \"%v\" .}}", "{{range $k, $v := .}}{{$k}};{{end}}", "{{len .}}", "{{.Missing}}", "{{.showComment}}{{.showDef}}",
+	}
+	switch kind {
+	case "md/index", "md/viewpoint", "plantuml/schema", "mermaid/schema":
+		return append(common,
+			"{{.Schema.Name}}\n{{range .Schema.Tables}}{{.Name}} {{.Type}} {{len .Columns}}\n{{range .Columns}}  {{.Name}} {{.Type}} {{.Nullable}} {{.Default}} {{.Default.String}} {{.Default.Valid}} {{.Default.Value}} {{.Occurrences}} {{.Percents}} {{.PK}} {{.FK}} {{.HideForER}} {{label_join .Labels}} {{.Labels.Contains \"l1\"}}\n{{end}}{{range .Indexes}}  I {{.Name}} {{.Def}} {{.Table}} {{.Columns}} {{.Comment}}\n{{end}}{{range .Constraints}}  C {{.Name}} {{.Type}} {{.Table}} {{.ReferencedTable}} {{.Columns}} {{.ReferencedColumns}}\n{{end}}{{range .Triggers}}  T {{.Name}} {{.Def}}\n{{end}}{{range .Viewpoints}}  V {{.Index}} {{.ID}} {{.Name}} {{.Desc}}\n{{end}}{{end}}",
+			"{{range .Schema.Relations}}{{.Table.Name}}.{{range .Columns}}{{.Name}}{{end}} {{lcardi .Cardinality}}--{{rcardi .ParentCardinality}} {{.ParentTable.Name}} {{.Cardinality}} {{.Virtual}} {{.Def}}\n{{end}}",
+			"{{with .Schema.Driver}}{{.Name}} {{.DatabaseVersion}} {{with .Meta}}{{.CurrentSchema}} {{.SearchPaths}} {{.Dict}}{{with .Dict}}{{.Lookup \"Tables\"}} {{.Dump}}{{end}}{{end}}{{else}}no driver{{end}}",
+			"{{range .Schema.Viewpoints}}{{.Name}} {{.Desc}} {{.Labels}} {{.Tables}} {{.Distance}} {{range .Groups}}[{{.Name}} {{.Color}} {{.Tables}} {{.Labels}}]{{end}} {{with .Schema}}{{len .Tables}}{{end}}\n{{end}}",
+			"{{range .Schema.Functions}}{{.Name}}({{.Arguments}}) {{.ReturnType}} {{.Type}}\n{{end}}{{range .Schema.Enums}}{{.Name}} {{.Values}}\n{{end}}",
+			"{{.Schema.Labels}} {{label_join .Schema.Labels}} {{range .Schema.Labels}}{{.Name}}{{.Virtual}}{{end}} {{.Schema.HasTableWithLabels}}",
+			"{{$t := .Schema.FindTableByName \"users\"}}{{$t.Name}}", "{{(.Schema.FindTableByName \"posts\").Name}}{{(.Schema.MatchTablesByName \"p*\")}}",
+			"{{printf \"%+v\" .Schema.Driver}}", "{{printf \"%v\" (index .Schema.Tables 0).Columns}}", "{{index .Schema.Relations 0}}",
+			"{{.showColumnTypes}} {{printf \"%+v\" .showColumnTypes}} {{.showColumnTypes.Related}}",
+			"{{range .Tables}}{{range .}}{{.}}|{{end}}\n{{end}}{{.Tables}}", "{{.erDiagram}}{{.er}}{{.Name}}{{.Desc}}{{.Groups}}",
+		)
+	default:
+		return append(common,
+			"{{.Table.Name}} {{range .Table.Columns}}{{.Name}}:{{.Type}}{{if .PK}}*{{end}} {{end}}\n{{range .Tables}}{{.Name}} {{end}}\n{{range .Relations}}{{.Table.Name}}->{{.ParentTable.Name}} {{lcardi .Cardinality}}{{rcardi .ParentCardinality}}\n{{end}}",
+			"{{(.Table.FindColumnByName \"id\").Type}}", "{{.Table.FindColumnByName \"nope\"}}", "{{.Table.FindConstrainsByColumnName \"id\"}}", "{{len (.Table.FindConstrainsByColumnName \"id\")}}",
+			"{{.Table.ShowColumn \"Comment\" nil}}{{.Table.ShowColumn \"Labels\" (index .Columns 0)}}", "{{.Columns}}{{.Indexes}}{{.Constraints}}", "{{range .Groups}}{{.Name}} {{.Color}} {{.Desc}} {{range .Tables}}{{.Name}} {{end}}\n{{end}}",
+			"{{.Name}} {{len .Tables}} {{len .Relations}}", "{{range .Tables}}{{.Name}} {{.Comment | nl2br}} {{.Def | html}}\n{{end}}",
+			"{{index .Tables 0}}", "{{printf \"%#v\" .Tables}}", "{{.Table.Labels.Merge \"x\" | label_join}}",
+		)
+	}
+}

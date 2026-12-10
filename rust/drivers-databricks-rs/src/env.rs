@@ -134,6 +134,11 @@ pub trait Env: Send + Sync {
     fn file_exists(&self, path: &str) -> bool {
         std::path::Path::new(path).exists()
     }
+    /// Go's standard logger (`log.Printf`, which databricks-sdk-go's default `SimpleLogger`
+    /// writes its Info and Warn lines with): `2006/01/02 15:04:05 <msg>` on stderr.
+    fn log(&self, msg: &str) {
+        eprintln!("{} {msg}", crate::goutil::log_stamp(self.now_unix()));
+    }
 }
 
 /// Go `textproto.CanonicalMIMEHeaderKey` for ASCII keys.

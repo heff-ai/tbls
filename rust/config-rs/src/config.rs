@@ -493,9 +493,9 @@ impl Config {
 
     /// [`Config::load_config`] with an explicit environment lookup.
     pub fn load_config_with_env(&mut self, input: &[u8], env: EnvLookup<'_>) -> Result<()> {
-        let src = std::str::from_utf8(input)
-            .map_err(|_| unsupported("config file that is not valid UTF-8"))?;
-        let expanded = crate::yaml::expand::expand_yaml(src, env)?;
+        // Go's lexer reads `[]rune(string(in))`: every invalid byte becomes U+FFFD.
+        let src = gojson::go_string_lossy(input);
+        let expanded = crate::yaml::expand::expand_yaml(&src, env)?;
         crate::yaml::decode::decode_config(&expanded, self)?;
         let d = self.dict.dump();
         self.merged_dict.merge(d);

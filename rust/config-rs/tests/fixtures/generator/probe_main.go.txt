@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -223,8 +225,60 @@ func doMasked() {
 	}
 }
 
+type bCase struct {
+	ID   string            `json:"id"`
+	B64  string            `json:"b64"`
+	Env  map[string]string `json:"env"`
+	Mode string            `json:"mode"`
+}
+
+// doLoadB: one JSON case per input line (config bytes in base64), one result per line.
+// mode "load": config.New() + Load(path) (the CLI path); "loadconfig": LoadConfig(bytes).
+func doLoadB() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 64<<20), 64<<20)
+	for sc.Scan() {
+		var c bCase
+		if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
+			panic(err)
+		}
+		y, err := base64.StdEncoding.DecodeString(c.B64)
+		if err != nil {
+			panic(err)
+		}
+		applyEnv(c.Env)
+		config.DefaultERDistance = 1
+		cfg, _ := config.New()
+		r := M{"id": c.ID}
+		func() {
+			defer func() {
+				if e := recover(); e != nil {
+					r["panic"] = fmt.Sprint(e)
+				}
+			}()
+			if c.Mode == "loadconfig" {
+				err = cfg.LoadConfig(y)
+			} else {
+				p := writeWork("case", string(y))
+				err = cfg.Load(p)
+				if cfg.Path == p {
+					cfg.Path = "<PATH>"
+				}
+			}
+			if err != nil {
+				r["error"] = err.Error()
+			} else {
+				r["config"] = dumpConfig(cfg)
+			}
+		}()
+		out(r)
+	}
+}
+
 func main() {
 	switch os.Args[1] {
+	case "loadb":
+		doLoadB()
 	case "loadconfig":
 		doLoad(false)
 	case "load":

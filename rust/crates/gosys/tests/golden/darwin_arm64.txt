@@ -1,0 +1,155 @@
+errno	-3	errno -3
+errno	-2	errno -2
+errno	-1	errno -1
+errno	0	errno 0
+errno	1	operation not permitted
+errno	2	no such file or directory
+errno	3	no such process
+errno	4	interrupted system call
+errno	5	input/output error
+errno	6	device not configured
+errno	7	argument list too long
+errno	8	exec format error
+errno	9	bad file descriptor
+errno	10	no child processes
+errno	11	resource deadlock avoided
+errno	12	cannot allocate memory
+errno	13	permission denied
+errno	14	bad address
+errno	15	block device required
+errno	16	resource busy
+errno	17	file exists
+errno	18	cross-device link
+errno	19	operation not supported by device
+errno	20	not a directory
+errno	21	is a directory
+errno	22	invalid argument
+errno	23	too many open files in system
+errno	24	too many open files
+errno	25	inappropriate ioctl for device
+errno	26	text file busy
+errno	27	file too large
+errno	28	no space left on device
+errno	29	illegal seek
+errno	30	read-only file system
+errno	31	too many links
+errno	32	broken pipe
+errno	33	numerical argument out of domain
+errno	34	result too large
+errno	35	resource temporarily unavailable
+errno	36	operation now in progress
+errno	37	operation already in progress
+errno	38	socket operation on non-socket
+errno	39	destination address required
+errno	40	message too long
+errno	41	protocol wrong type for socket
+errno	42	protocol not available
+errno	43	protocol not supported
+errno	44	socket type not supported
+errno	45	operation not supported
+errno	46	protocol family not supported
+errno	47	address family not supported by protocol family
+errno	48	address already in use
+errno	49	can't assign requested address
+errno	50	network is down
+errno	51	network is unreachable
+errno	52	network dropped connection on reset
+errno	53	software caused connection abort
+errno	54	connection reset by peer
+errno	55	no buffer space available
+errno	56	socket is already connected
+errno	57	socket is not connected
+errno	58	can't send after socket shutdown
+errno	59	too many references: can't splice
+errno	60	operation timed out
+errno	61	connection refused
+errno	62	too many levels of symbolic links
+errno	63	file name too long
+errno	64	host is down
+errno	65	no route to host
+errno	66	directory not empty
+errno	67	too many processes
+errno	68	too many users
+errno	69	disc quota exceeded
+errno	70	stale NFS file handle
+errno	71	too many levels of remote in path
+errno	72	RPC struct is bad
+errno	73	RPC version wrong
+errno	74	RPC prog. not avail
+errno	75	program version wrong
+errno	76	bad procedure for program
+errno	77	no locks available
+errno	78	function not implemented
+errno	79	inappropriate file type or format
+errno	80	authentication error
+errno	81	need authenticator
+errno	82	device power is off
+errno	83	device error
+errno	84	value too large to be stored in data type
+errno	85	bad executable (or shared library)
+errno	86	bad CPU type in executable
+errno	87	shared library version mismatch
+errno	88	malformed Mach-o file
+errno	89	operation canceled
+errno	90	identifier removed
+errno	91	no message of desired type
+errno	92	illegal byte sequence
+errno	93	attribute not found
+errno	94	bad message
+errno	95	EMULTIHOP (Reserved)
+errno	96	no message available on STREAM
+errno	97	ENOLINK (Reserved)
+errno	98	no STREAM resources
+errno	99	not a STREAM
+errno	100	protocol error
+errno	101	STREAM ioctl timeout
+errno	102	operation not supported on socket
+errno	103	policy not found
+errno	104	state not recoverable
+errno	105	previous owner died
+errno	106	interface output queue is full
+errno	107	errno 107
+errno	108	errno 108
+errno	109	errno 109
+errno	110	errno 110
+errno	111	errno 111
+signal	-3	signal -3
+signal	-2	signal -2
+signal	-1	signal -1
+signal	0	signal 0
+signal	1	hangup
+signal	2	interrupt
+signal	3	quit
+signal	4	illegal instruction
+signal	5	trace/BPT trap
+signal	6	abort trap
+signal	7	EMT trap
+signal	8	floating point exception
+signal	9	killed
+signal	10	bus error
+signal	11	segmentation fault
+signal	12	bad system call
+signal	13	broken pipe
+signal	14	alarm clock
+signal	15	terminated
+signal	16	urgent I/O condition
+signal	17	suspended (signal)
+signal	18	suspended
+signal	19	continued
+signal	20	child exited
+signal	21	stopped (tty input)
+signal	22	stopped (tty output)
+signal	23	I/O possible
+signal	24	cputime limit exceeded
+signal	25	filesize limit exceeded
+signal	26	virtual timer expired
+signal	27	profiling timer expired
+signal	28	window size changes
+signal	29	information request
+signal	30	user defined signal 1
+signal	31	user defined signal 2
+signal	32	signal 32
+signal	33	signal 33
+signal	34	signal 34
+signal	35	signal 35
+signal	36	signal 36

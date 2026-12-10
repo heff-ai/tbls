@@ -1,0 +1,7 @@
+dsn: sqlite://@BASE@/db.sqlite3
+docPath: docs4
+templates:
+  md:
+    index: templates/missing.md.tmpl
+  dot:
+    schema: templates/nodir/x.tmpl

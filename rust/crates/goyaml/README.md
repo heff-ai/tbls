@@ -1,0 +1,51 @@
+# goyaml
+
+A port of goccy/go-yaml v1.19.2 (the version in tbls' `go.mod`) as tbls uses it, shared by
+`output-yaml-rs` (`tbls out -t yaml`, `-t config`) and `config-rs` (`.tbls.yml` loading).
+Pure Rust, no dependencies besides `schema-rs` (for the shared `Error` type).
+
+## Modules
+
+- `token`, `scanner` (`lexer.Tokenize`), `parser` (`parser.ParseBytes(src, 0)`: comment
+  tokens are dropped before grouping but stay linked in the token arena, as in Go), `ast`
+  (nodes and `String()`), `printer` (`FormatError` / `PrintErrorToken`), `encoder`,
+  `gostr` (`strconv.Quote` with Go's `IsPrint` tables, `ParseInt/ParseUint/ParseFloat`
+  incl. hex floats and underscores, `fmt` `%v` of a float64, `time.Parse` acceptance).
+  Moved here from `output-yaml-rs/src/goyaml/` (see its README for the encoder proof).
+- `decode` (`decode.go`, `yaml.Unmarshal`): `nodeToValue` over every document (anchors,
+  aliases with self-recursion, merge keys `<<` incl. sequences of maps, `!!str` `!!int`
+  `!!float` `!!bool` `!!null` `!!binary` (Go's partial base64 decode) `!!timestamp`
+  (`castToTime` and `time.Time.String()`), `%TAG` directives), the document filter of
+  `Decoder.parse`, then `decodeValue` of the first document over a value of a Go type
+  (`Ty`: string, bool, int, interface{}, pointer, slice, `map[string]T`, struct, and types
+  implementing `BytesUnmarshaler`): `createDecodedNewValue` overlay and alias reuse
+  (`anchorValueMap`, `castToAssignableValue`), `keyToNodeMap` (a non-string key makes Go skip
+  the whole struct), `decodeSlice` / `decodeMap` (merged keys are not duplicate-checked,
+  as in Go), int conversion with amd64 float-to-int semantics, `convertValue`, first error
+  in struct field order with `TypeError.StructFieldName` rewritten at each struct level.
+  Error texts are `internal/errors` (syntax, type, overflow, duplicate key, unexpected
+  node type), `[line:col]` and the source excerpt.
+- `format` (`internal/format.FormatNodeWithResolvedAlias`): the text a `BytesUnmarshaler`
+  receives (origins from the token chain, aliases replaced by their anchor's text,
+  indentation trimmed).
+
+## What returns `Unsupported`
+
+- Go panics: a `TagNode` used where a sequence is expected whose value is not a sequence
+  (`labels: !!str 1`: `ArrayRange()` returns nil and `decodeSlice` dereferences it), a flow
+  sequence holding a block entry (`[- a]`), nil anchor/alias names, `strings.Repeat` with a
+  negative count, alias recursion in the formatter (Go overflows its stack), slicing in
+  `${VAR:offset:length}` past `int` (config-rs).
+- Random map order: two or more keys of a merge (`<<`) map already present in a struct.
+- `fmt.Sprint` of a `!!timestamp` with a numeric zone offset (the zone name depends on
+  `time.Local`); a year with a sign.
+- An alias that would make a pointer field point at another field's storage.
+- `[]byte` (`!!binary`) that is not UTF-8 converted to a string.
+- Nesting deeper than this port recurses (parser 200 levels, decoder 2000).
+
+## Proof
+
+Through `config-rs/tests/corpus.rs` (39,920 configs, `config.Load` in Go vs Rust: 39,090
+identical, 820 Go panics declined, 10 time-zone declines, 0 mismatches) and the scratch runs
+listed in the config-rs README (249,920 configs, 0 mismatches); `output-yaml-rs`'s gates
+(25,108 encoder cases) are unchanged.

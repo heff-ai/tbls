@@ -42,7 +42,7 @@ impl Shell {
 }
 
 /// `configEnvVar(name, suffix)`: upper case, anything but `[A-Z0-9_]` replaced by `_`.
-fn config_env_var(name: &str, suffix: &str) -> String {
+pub(crate) fn config_env_var(name: &str, suffix: &str) -> String {
     format!("{name}_{suffix}")
         .to_uppercase()
         .chars()

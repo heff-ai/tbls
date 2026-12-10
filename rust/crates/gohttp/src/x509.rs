@@ -469,7 +469,12 @@ fn parse(der: &[u8]) -> Option<Certificate> {
         return None;
     }
     let mut doubt = None;
-    parse_name(issuer.content, &mut String::new(), &mut Vec::new(), &mut doubt)?;
+    parse_name(
+        issuer.content,
+        &mut String::new(),
+        &mut Vec::new(),
+        &mut doubt,
+    )?;
     parse_name(
         subject.content,
         &mut out.subject_common_name,
@@ -619,7 +624,10 @@ fn check_attribute_value(v: &Tlv<'_>, doubt: &mut Option<&'static str>) -> Optio
                 c = c.get(..c.len() - 2)?;
             }
             c.chunks(2).all(|p| {
-                let point = u16::from_be_bytes([p.first().copied().unwrap_or(0), p.get(1).copied().unwrap_or(0)]);
+                let point = u16::from_be_bytes([
+                    p.first().copied().unwrap_or(0),
+                    p.get(1).copied().unwrap_or(0),
+                ]);
                 !(point == 0xfffe
                     || point == 0xffff
                     || (0xfdd0..=0xfdef).contains(&point)
@@ -672,7 +680,8 @@ fn check_public_key(
         if !valid_integer(n.content, false) || !valid_integer(e.content, true) {
             return None;
         }
-        let positive = |b: &[u8]| b.first().is_some_and(|x| x & 0x80 == 0) && b.iter().any(|&x| x != 0);
+        let positive =
+            |b: &[u8]| b.first().is_some_and(|x| x & 0x80 == 0) && b.iter().any(|&x| x != 0);
         if !positive(n.content) || !positive(e.content) {
             return None;
         }
@@ -744,7 +753,9 @@ fn check_extension(
     critical: bool,
     doubt: &mut Option<&'static str>,
 ) -> Option<()> {
-    let seq = |v: &[u8]| -> Option<Vec<u8>> { Der::new(v).expect(TAG_SEQUENCE).map(|t| t.content.to_vec()) };
+    let seq = |v: &[u8]| -> Option<Vec<u8>> {
+        Der::new(v).expect(TAG_SEQUENCE).map(|t| t.content.to_vec())
+    };
     if oid == [0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x01, 0x01] {
         if critical {
             return None;
@@ -814,7 +825,10 @@ fn check_extension(
                     0x87 => match n.content.len() {
                         4 => {}
                         16 => {
-                            let v4_mapped = n.content.get(..10).is_some_and(|z| z.iter().all(|&b| b == 0))
+                            let v4_mapped = n
+                                .content
+                                .get(..10)
+                                .is_some_and(|z| z.iter().all(|&b| b == 0))
                                 && n.content.get(10..12) == Some(&[0xff, 0xff]);
                             if v4_mapped {
                                 return None;

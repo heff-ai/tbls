@@ -4,11 +4,11 @@
 //! value (field order, `omitempty` decisions, `nil`s and `BytesMarshaler` types), and the
 //! encoder turns it into the same AST Go builds, printed by the ported `String()` methods.
 
-use super::ast::{MappingNode, MappingValueNode, Node, SequenceNode};
-use super::gostr::go_quote;
-use super::parser::parse_document_body;
-use super::token::{self as tk, Arena, Position, is_need_quoted};
-use crate::error::{Error, Result};
+use crate::ast::{MappingNode, MappingValueNode, Node, SequenceNode};
+use crate::gostr::go_quote;
+use crate::parser::parse_document_body;
+use crate::token::{self as tk, Arena, Position, is_need_quoted};
+use crate::{Error, Result};
 
 /// A Go value as goccy/go-yaml's encoder sees it.
 #[derive(Debug, Clone)]
@@ -93,6 +93,7 @@ impl<'a> Encoder<'a> {
                     end: None,
                     is_flow: false,
                     values: Vec::new(),
+                    entries: Vec::new(),
                 };
                 for it in items {
                     let n = self.encode_value(it, c)?;
@@ -118,6 +119,7 @@ impl<'a> Encoder<'a> {
                     let key = self.encode_string(k, column)?;
                     node.values.push(MappingValueNode {
                         start: None,
+                        collect_entry: None,
                         key: Box::new(key),
                         value: Box::new(encoded),
                     });
@@ -140,6 +142,7 @@ impl<'a> Encoder<'a> {
                     let key = self.encode_string(name, column)?;
                     node.values.push(MappingValueNode {
                         start: None,
+                        collect_entry: None,
                         key: Box::new(key),
                         value: Box::new(encoded),
                     });

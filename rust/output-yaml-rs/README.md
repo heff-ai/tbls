@@ -12,7 +12,9 @@ goccy/go-yaml does not just emit: for every `BytesMarshaler` (`Table`, `Column`,
 parsed AST into the outer document. Token positions and origins from that re-parse decide
 indentation, blank lines and literal-block text in the output, and malformed re-parse input
 (e.g. a comment with mixed `\n`/`\r\n`/`\r` line breaks) makes `tbls` print a goccy syntax
-error with a source snippet. So `src/goyaml/` ports, line for line:
+error with a source snippet. So the goccy/go-yaml port (now the shared crate
+`rust/crates/goyaml`, also used by `config-rs` for decoding; re-exported here as
+`output_yaml_rs::goyaml`) has, line for line:
 
 - `token`: `IsNeedQuoted` (keywords incl. YAML 1.1 bools, `toNumber` with Go's
   `strconv.ParseUint/ParseInt/ParseFloat` acceptance, `time.Parse` for the five timestamp
@@ -48,7 +50,7 @@ error with a source snippet. So `src/goyaml/` ports, line for line:
 - `out -t config` when `format.hideColumnsWithoutValues` is non-empty or the DSN has
   `headers`/`tls`: Go's `MarshalYAML` recurses until the stack overflows (exit 2, e.g.
   `testdata/hide_test_tbls.yml`).
-- A re-parse containing a comment token (impossible: `#` is always quoted), nesting deeper
+- Nesting deeper
   than 200 levels or more than 200 document markers (Go's stacks grow; Rust's do not).
 - Go panics reproduced as refusals: a nil token dereference, `strings.Repeat` with a
   negative count, a buffer resliced beyond what was ever written, a scanner that would loop

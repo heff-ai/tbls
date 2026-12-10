@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "error": "connection() error occurred during connection handshake: auth error: sasl conversation error: unable to authenticate using mechanism \"MONGODB-AWS\": NoCredentialProviders: no valid providers in chain\ncaused by: failed to retrieve ACCESS_KEY_ID and SECRET_ACCESS_KEY\nfailed to retrieve ACCESS_KEY_ID and SECRET_ACCESS_KEY\nAWS_WEB_IDENTITY_TOKEN_FILE and AWS_ROLE_ARN are missing\nGet \"http://169.254.170.2/c\": proxyconnect tcp: dial tcp: lookup http on 203.0.113.53:53: no such host\nPut \"http://169.254.169.254/latest/api/token\": proxyconnect tcp: dial tcp: lookup http on 203.0.113.53:53: no such host",
+ "extra": null,
+ "http": [],
+ "json": null,
+ "name": "adv_ecs_proxy_bad_url",
+ "requests": "== server 37123\nQUERY {isMaster: 1, helloOk: true, compression: [], client: {driver: {name: \"mongo-go-driver\", version: \"1.17.10\"}, os: {type: \"linux\", architecture: \"amd64\"}, platform: \"go1.27.3\"}}\nMSG {saslStart: 1, mechanism: \"MONGODB-AWS\", payload: \"<52 bytes>\", $db: \"$external\"}\n"
+}

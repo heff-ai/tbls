@@ -1,19 +1,18 @@
 //! Port of goccy/go-yaml v1.19.2 `parser` (parser.go, token.go grouping, context.go,
 //! node.go) plus `internal/errors` syntax error formatting.
 //!
-//! Comments cannot come out of the encoder (`#` is always quoted), so documents with
-//! comment tokens return `Unsupported`; everything else is ported.
+//! Comments are dropped as `ParseBytes(src, 0)` does (no `ParseComments` mode).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use super::ast::{MappingNode, MappingValueNode, Node, SequenceNode};
-use super::gostr::go_quote;
-use super::printer::format_error;
-use super::scanner::tokenize;
-use super::token::{self as tk, Arena, TT, TokId};
-use crate::error::{Error, Result};
+use crate::ast::{MappingNode, MappingValueNode, Node, SequenceNode};
+use crate::gostr::go_quote;
+use crate::printer::format_error;
+use crate::scanner::tokenize;
+use crate::token::{self as tk, Arena, TT, TokId};
+use crate::{Error, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GT {
@@ -932,7 +931,9 @@ impl Parser<'_> {
                 node.end = raw(&t);
                 break;
             }
+            let mut entry_tk = None;
             if typ(self.a, Some(&t)) == TT::CollectEntry {
+                entry_tk = raw(&t);
                 ctx.go_next();
             } else if !is_first {
                 return Err(syntax(self.a, "',' or '}' must be specified", raw(&t)));
@@ -948,7 +949,7 @@ impl Parser<'_> {
                 GT::MapKeyValue => {
                     let mk = map_key_tk.ok_or_else(panic_unsupported)?;
                     let g = group_of(&mk).ok_or_else(panic_unsupported)?;
-                    let v = self.parse_map_key_value(&ctx.with_group(&g), &g)?;
+                    let v = self.parse_map_key_value(&ctx.with_group(&g), &g, entry_tk)?;
                     node.values.push(v);
                     ctx.go_next();
                 }
@@ -963,6 +964,7 @@ impl Parser<'_> {
                         let nt = c.insert_null_token(self.a, &colon)?;
                         let value = Node::Null(raw(&nt).ok_or_else(panic_unsupported)?);
                         node.values.push(MappingValueNode {
+                            collect_entry: entry_tk,
                             start: raw(&colon),
                             key: Box::new(key),
                             value: Box::new(value),
@@ -975,6 +977,7 @@ impl Parser<'_> {
                         }
                         let value = self.parse_token(&c, c.current())?;
                         node.values.push(MappingValueNode {
+                            collect_entry: entry_tk,
                             start: raw(&colon),
                             key: Box::new(key),
                             value: Box::new(value),
@@ -995,6 +998,7 @@ impl Parser<'_> {
                     let nt = ctx.insert_null_token(self.a, &mk)?;
                     let value = Node::Null(raw(&nt).ok_or_else(panic_unsupported)?);
                     node.values.push(MappingValueNode {
+                        collect_entry: entry_tk,
                         start: raw(&mk),
                         key: Box::new(key),
                         value: Box::new(value),
@@ -1032,7 +1036,7 @@ impl Parser<'_> {
             return Err(syntax(self.a, "unexpected map key", raw(&key_tk)));
         };
         let key_value_node = if key_group.borrow().typ == GT::MapKeyValue {
-            let n = self.parse_map_key_value(&ctx.with_group(&key_group), &key_group)?;
+            let n = self.parse_map_key_value(&ctx.with_group(&key_group), &key_group, None)?;
             ctx.go_next();
             self.validate_map_key_value_next_token(ctx, &key_tk, ctx.current().as_ref())?;
             n
@@ -1054,6 +1058,7 @@ impl Parser<'_> {
             let colon = group_last(&key_group).ok_or_else(panic_unsupported)?;
             let value = self.parse_map_value(&c, &key, &colon)?;
             MappingValueNode {
+                collect_entry: None,
                 start: raw(&colon),
                 key: Box::new(key),
                 value: Box::new(value),
@@ -1109,7 +1114,12 @@ impl Parser<'_> {
         ))
     }
 
-    fn parse_map_key_value(&mut self, ctx: &Ctx, g: &GroupRef) -> Result<MappingValueNode> {
+    fn parse_map_key_value(
+        &mut self,
+        ctx: &Ctx,
+        g: &GroupRef,
+        entry_tk: Option<TokId>,
+    ) -> Result<MappingValueNode> {
         if g.borrow().typ != GT::MapKeyValue {
             let r = raw_opt(g.borrow().tokens.first());
             return Err(syntax(self.a, "unexpected map key-value pair", r));
@@ -1125,6 +1135,7 @@ impl Parser<'_> {
         let value = self.parse_token(&c, group_last(g))?;
         let colon = group_last(&key_group).ok_or_else(panic_unsupported)?;
         Ok(MappingValueNode {
+            collect_entry: entry_tk,
             start: raw(&colon),
             key: Box::new(key),
             value: Box::new(value),
@@ -1425,6 +1436,7 @@ impl Parser<'_> {
         Ok(Node::Tag {
             start,
             value: Some(Box::new(value)),
+            directive: self.secondary_tag_directive,
         })
     }
 
@@ -1508,11 +1520,13 @@ impl Parser<'_> {
             end: None,
             is_flow: true,
             values: Vec::new(),
+            entries: Vec::new(),
         };
         ctx.go_next();
         let mut is_first = true;
         while ctx.next() {
             let t = ctx.current().ok_or_else(panic_unsupported)?;
+            let mut entry_tk = None;
             if typ(self.a, Some(&t)) == TT::SequenceEnd {
                 node.end = raw(&t);
                 break;
@@ -1525,6 +1539,7 @@ impl Parser<'_> {
                         raw(&t),
                     ));
                 }
+                entry_tk = raw(&t);
                 ctx.go_next();
             } else if !is_first {
                 return Err(syntax(self.a, "',' or ']' must be specified", raw(&t)));
@@ -1541,6 +1556,7 @@ impl Parser<'_> {
             let c = ctx.with_index(node.values.len());
             let value = self.parse_token(&c, c.current())?;
             node.values.push(value);
+            node.entries.push(entry_tk);
             is_first = false;
         }
         if node.end.is_none() {
@@ -1561,6 +1577,7 @@ impl Parser<'_> {
             end: None,
             is_flow: false,
             values: Vec::new(),
+            entries: Vec::new(),
         };
         let seq_col = column(self.a, Some(&seq_tk));
         let mut t = Some(seq_tk.clone());
@@ -1571,6 +1588,7 @@ impl Parser<'_> {
             let c = ctx.with_index(seq.values.len());
             let value = self.parse_sequence_value(&c, &cur)?;
             seq.values.push(value);
+            seq.entries.push(raw(&cur));
             t = ctx.current();
         }
         Ok(seq)
@@ -1747,29 +1765,35 @@ fn new_line_character_num(src: &str) -> i64 {
     num
 }
 
-/// Go `encoder.encodeDocument`: `parser.ParseBytes(doc, 0)`, then the body of the first
-/// document that has one. `Ok(None)` when no document has a body.
-pub fn parse_document_body(a: &mut Arena, doc: &str) -> Result<Option<Node>> {
-    let ids = tokenize(a, doc)?;
+/// Go `parser.ParseBytes(src, 0)` (no `ParseComments`): the body of every document,
+/// `None` for a document without one. Comment tokens are dropped before grouping but stay
+/// linked in the arena (`Prev`/`Next`), as in Go.
+pub fn parse_bytes(a: &mut Arena, src: &str) -> Result<Vec<Option<Node>>> {
+    let ids = tokenize(a, src)?;
+    parse_tokens(a, &ids)
+}
+
+/// Go `parser.Parse(tokens, 0)` over already scanned tokens.
+pub fn parse_tokens(a: &mut Arena, ids: &[TokId]) -> Result<Vec<Option<Node>>> {
     // Parse: the first invalid token is a syntax error.
-    for &id in &ids {
+    for &id in ids {
         if a.get(id).typ == TT::Invalid {
             let msg = a.get(id).error.clone();
             return Err(syntax(a, &msg, Some(id)));
         }
     }
-    if ids.iter().any(|&id| a.get(id).typ == TT::Comment) {
-        return Err(Error::Unsupported(
-            "goccy/go-yaml re-parse with a comment is not reproduced".into(),
-        ));
-    }
+    let ids: Vec<TokId> = ids
+        .iter()
+        .copied()
+        .filter(|&id| a.get(id).typ != TT::Comment)
+        .collect();
     let doc_markers = ids
         .iter()
         .filter(|&&id| matches!(a.get(id).typ, TT::DocumentHeader | TT::DocumentEnd))
         .count();
     if doc_markers > MAX_DEPTH {
         return Err(Error::Unsupported(
-            "goccy/go-yaml re-parse with more document markers than this port recurses".into(),
+            "goccy/go-yaml input with more document markers than this port recurses".into(),
         ));
     }
     let pts: Vec<PT> = ids.iter().map(|&id| new_pt(Some(id), None)).collect();
@@ -1802,7 +1826,13 @@ pub fn parse_document_body(a: &mut Arena, doc: &str) -> Result<Option<Node>> {
         let g = group_of(d).ok_or_else(panic_unsupported)?;
         bodies.push(p.parse_document(&root, &g)?);
     }
-    Ok(bodies.into_iter().flatten().next())
+    Ok(bodies)
+}
+
+/// Go `encoder.encodeDocument`: `parser.ParseBytes(doc, 0)`, then the body of the first
+/// document that has one. `Ok(None)` when no document has a body.
+pub fn parse_document_body(a: &mut Arena, doc: &str) -> Result<Option<Node>> {
+    Ok(parse_bytes(a, doc)?.into_iter().flatten().next())
 }
 
 #[cfg(test)]

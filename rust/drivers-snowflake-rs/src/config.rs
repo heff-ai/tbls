@@ -104,7 +104,9 @@ impl CertRevocationCheckMode {
     }
 }
 
-/// gosnowflake `ConnectionIdentifierShape` (connection-identifier-shape telemetry).
+/// gosnowflake `ConnectionIdentifierShape`: what the DSN provided. Go also reports it in
+/// connection-identifier-shape telemetry (not reproduced, ADR-019); `host_provided` decides
+/// whether `FillMissingConfigParameters` adds the region to the host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Shape {
     pub account_provided: bool,

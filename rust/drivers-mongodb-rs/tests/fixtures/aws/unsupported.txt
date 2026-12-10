@@ -1,2 +1,3 @@
 web_string_expiration  # Go: json/v2 type error for the float64 Expiration (path of the keys as sent); not reproduced
-ecs_bad_expiration  # Go: time.Time.UnmarshalJSON parse error text; not reproduced
+adv_web_cert_file_is_dir  # SSL_CERT_FILE/SSL_CERT_DIR the environment overlay names fail to load: Go reports it only at TLS verification; declined for the whole client
+adv_ecs_short_body  # Content-Length longer than the body: Go's json.Decoder stops at the end of the object; the port reads the whole body first and declines at the 10 s deadline

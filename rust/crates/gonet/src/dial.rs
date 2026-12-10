@@ -2,10 +2,14 @@
 //! `fd_unix.go`) with Go's `net.OpError` texts.
 
 use std::net::{SocketAddr, TcpStream, UdpSocket};
+#[cfg(unix)]
 use std::os::fd::{AsFd, AsRawFd, OwnedFd};
 
+#[cfg(unix)]
 use nix::errno::Errno;
+#[cfg(unix)]
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
+#[cfg(unix)]
 use nix::sys::socket::{
     AddressFamily, SockFlag, SockType, SockaddrStorage, connect, getsockopt, setsockopt, socket,
     sockopt,
@@ -16,6 +20,7 @@ use std::time::{Duration, Instant};
 
 use crate::conf::{HostAddr, System, parse_godebug, resolv};
 use crate::dns::{LookupError, Transport, lookup_ip_addr};
+#[cfg(unix)]
 use crate::errno::errno_text;
 use crate::ip::{Ip, addr_string, parse_addr, socket_addr};
 use crate::{Error, Result, unsupported};
@@ -64,6 +69,7 @@ pub fn split_host_port(hostport: &str) -> std::result::Result<(String, String), 
 }
 
 /// The `OpError` text of an errno from the named system call (`connect: ...`).
+#[cfg(unix)]
 fn syscall_text(call: &str, e: nix::errno::Errno) -> String {
     format!("{call}: {}", errno_text(e as i32))
 }
@@ -72,7 +78,11 @@ fn syscall_text(call: &str, e: nix::errno::Errno) -> String {
 pub(crate) type Dialed<T> = Result<std::result::Result<T, String>>;
 
 /// `sysSocket` + `setDefaultSockopts` for a stream or datagram socket to `ra`: the socket,
-/// or the failing call's text.
+/// or the failing call's text. Linux (`sock_cloexec.go`) opens it with `SOCK_NONBLOCK |
+/// SOCK_CLOEXEC`; darwin (`sys_cloexec.go`) sets close-on-exec (errors ignored) and then
+/// non-blocking mode (`setnonblock: ...`), and ignores an `IPV6_V6ONLY` failure
+/// (`sockopt_bsd.go`).
+#[cfg(unix)]
 fn go_socket(
     ra: &SocketAddr,
     stream: bool,
@@ -87,6 +97,7 @@ fn go_socket(
     } else {
         SockType::Datagram
     };
+    #[cfg(not(target_os = "macos"))]
     let fd = socket(
         family,
         ty,
@@ -94,9 +105,25 @@ fn go_socket(
         None,
     )
     .map_err(|e| syscall_text("socket", e))?;
+    #[cfg(target_os = "macos")]
+    let fd = {
+        use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl};
+        let fd =
+            socket(family, ty, SockFlag::empty(), None).map_err(|e| syscall_text("socket", e))?;
+        let _ = fcntl(&fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC));
+        let flags = fcntl(&fd, FcntlArg::F_GETFL).map_err(|e| syscall_text("setnonblock", e))?;
+        fcntl(
+            &fd,
+            FcntlArg::F_SETFL(OFlag::from_bits_retain(flags) | OFlag::O_NONBLOCK),
+        )
+        .map_err(|e| syscall_text("setnonblock", e))?;
+        fd
+    };
     if ra.is_ipv6() {
-        setsockopt(&fd, sockopt::Ipv6V6Only, &ipv6only)
-            .map_err(|e| syscall_text("setsockopt", e))?;
+        let set = setsockopt(&fd, sockopt::Ipv6V6Only, &ipv6only);
+        if cfg!(target_os = "linux") {
+            set.map_err(|e| syscall_text("setsockopt", e))?;
+        }
     }
     if !stream && ra.is_ipv4() {
         setsockopt(&fd, sockopt::Broadcast, &true).map_err(|e| syscall_text("setsockopt", e))?;
@@ -106,6 +133,7 @@ fn go_socket(
 
 /// `netFD.connect`: a non-blocking `connect`, then waiting for writability until
 /// `deadline` and reading `SO_ERROR`.
+#[cfg(unix)]
 fn go_connect(
     fd: &OwnedFd,
     ra: &SocketAddr,
@@ -152,7 +180,21 @@ fn go_connect(
     }
 }
 
+/// Where Go's dialer is not reproduced (windows: `ConnectEx`, WSA error texts): decline.
+#[cfg(not(unix))]
+fn dial_single(
+    _ra: SocketAddr,
+    ra_text: &str,
+    _deadline: Option<Instant>,
+    _ipv6only: bool,
+) -> Dialed<TcpStream> {
+    Err(unsupported(format!(
+        "dial tcp {ra_text}: Go's dialer on this OS is not reproduced"
+    )))
+}
+
 /// `dialSingle` for TCP to `ra` (printed as `ra_text`) until `deadline`.
+#[cfg(unix)]
 fn dial_single(
     ra: SocketAddr,
     ra_text: &str,
@@ -189,7 +231,16 @@ pub(crate) fn dial_tcp_addr(
     dial_single(addr, text, deadline, false)
 }
 
+/// `Dialer.DialContext("udp", server)` where Go's dialer is not reproduced: decline.
+#[cfg(not(unix))]
+pub(crate) fn dial_udp(text: &str, _addr: SocketAddr, _deadline: Instant) -> Dialed<UdpSocket> {
+    Err(unsupported(format!(
+        "dial udp {text}: Go's dialer on this OS is not reproduced"
+    )))
+}
+
 /// `Dialer.DialContext("udp", server)` to an IP literal address: socket + connect.
+#[cfg(unix)]
 pub(crate) fn dial_udp(text: &str, addr: SocketAddr, deadline: Instant) -> Dialed<UdpSocket> {
     if Instant::now() >= deadline {
         return Ok(Err(format!("dial udp {text}: i/o timeout")));
@@ -356,6 +407,7 @@ impl Default for Dialer {
 impl Dialer {
     /// `Resolver.LookupIP` (`net.LookupIP(host)`): network `ip`, no deadline.
     pub fn lookup_ip(&self, host: &str) -> Result<Vec<Ip>> {
+        crate::check_platform()?;
         let sys = self.system.clone().unwrap_or_else(System::load);
         check_godebug(&sys)?;
         if host.is_empty() {
@@ -371,6 +423,7 @@ impl Dialer {
 
     /// `Dialer.DialContext(ctx, network, address)` for `tcp`, `tcp4` and `tcp6`.
     pub fn dial(&self, network: &str, address: &str) -> Result<TcpStream> {
+        crate::check_platform()?;
         if !matches!(network, "tcp" | "tcp4" | "tcp6") {
             return Err(unsupported(format!("network {network}")));
         }
@@ -473,7 +526,8 @@ pub fn dial_tcp(address: &str, timeout: Option<Duration>) -> Result<TcpStream> {
     .dial("tcp", address)
 }
 
-#[cfg(test)]
+// Linux resolver files and texts: only meaningful where Go reads them (linux).
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
 

@@ -263,19 +263,6 @@ pub static RENEW_SESSION_RESPONSE: StructDef = StructDef {
 };
 pub static RENEW_SESSION_RESPONSE_TYPE: GoType = Struct(&RENEW_SESSION_RESPONSE);
 
-pub static TELEMETRY_RESPONSE: StructDef = StructDef {
-    name: "telemetryResponse",
-    type_string: "gosnowflake.telemetryResponse",
-    fields: &[
-        ("data", Any),
-        ("message", Str),
-        ("code", Str),
-        ("success", Bool),
-        ("headers", Map(&Str, "map[string]string")),
-    ],
-};
-pub static TELEMETRY_RESPONSE_TYPE: GoType = Struct(&TELEMETRY_RESPONSE);
-
 pub static QUERY_CONTEXT_ENTRY: StructDef = StructDef {
     name: "queryContextEntry",
     type_string: "gosnowflake.queryContextEntry",

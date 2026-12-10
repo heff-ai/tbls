@@ -1,0 +1,12 @@
+{
+ "aws": "",
+ "error": "connection() error occurred during connection handshake: auth error: sasl conversation error: unable to authenticate using mechanism \"MONGODB-AWS\": NoCredentialProviders: no valid providers in chain\ncaused by: failed to retrieve ACCESS_KEY_ID and SECRET_ACCESS_KEY\nfailed to retrieve ACCESS_KEY_ID and SECRET_ACCESS_KEY\nAWS_WEB_IDENTITY_TOKEN_FILE and AWS_ROLE_ARN are missing\nparsing time \"2016-12-31T23:59:60Z\": second out of range\nPUT http://169.254.169.254/latest/api/token failed: 404 Not Found",
+ "extra": null,
+ "http": [
+  "proxy\nGET http://169.254.170.2/c HTTP/1.1\r\nHost: 169.254.170.2\r\nUser-Agent: Go-http-client/1.1\r\nAccept: application/json\r\nAccept-Encoding: gzip\r\n\r\n",
+  "proxy\nPUT http://169.254.169.254/latest/api/token HTTP/1.1\r\nHost: 169.254.169.254\r\nUser-Agent: Go-http-client/1.1\r\nContent-Length: 0\r\nX-Aws-Ec2-Metadata-Token-Ttl-Seconds: 30\r\nAccept-Encoding: gzip\r\n\r\n"
+ ],
+ "json": null,
+ "name": "adv_ecs_exp_leap_second",
+ "requests": "== server 37123\nQUERY {isMaster: 1, helloOk: true, compression: [], client: {driver: {name: \"mongo-go-driver\", version: \"1.17.10\"}, os: {type: \"linux\", architecture: \"amd64\"}, platform: \"go1.27.3\"}}\nMSG {saslStart: 1, mechanism: \"MONGODB-AWS\", payload: \"<52 bytes>\", $db: \"$external\"}\n"
+}

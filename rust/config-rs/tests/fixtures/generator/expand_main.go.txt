@@ -1,27 +1,42 @@
 package main
 
 import (
+	"bufio"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 
+	"github.com/goccy/go-yaml/lexer"
 	"github.com/k1LoW/expand"
 )
 
 type in struct {
-	Env  map[string]string `json:"env"`
-	YAML string            `json:"yaml"`
+	Env map[string]string `json:"env"`
+	B64 string            `json:"b64"`
+	Tok bool              `json:"tok"`
 }
 
+// One JSON line in, one JSON line out: the expanded text (base64), and optionally the tokens.
 func main() {
-	b, _ := io.ReadAll(os.Stdin)
-	var ins []in
-	if err := json.Unmarshal(b, &ins); err != nil {
-		panic(err)
-	}
-	for _, i := range ins {
-		out := expand.ExpandYAML(i.YAML, func(k string) (string, bool) { v, ok := i.Env[k]; return v, ok })
-		fmt.Printf("=== %q\n%s\n", i.YAML, out)
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 64<<20), 64<<20)
+	for sc.Scan() {
+		var i in
+		if err := json.Unmarshal(sc.Bytes(), &i); err != nil {
+			panic(err)
+		}
+		y, _ := base64.StdEncoding.DecodeString(i.B64)
+		out := expand.ExpandYAMLBytes(y, func(k string) (string, bool) { v, ok := i.Env[k]; return v, ok })
+		r := map[string]any{"out": base64.StdEncoding.EncodeToString(out)}
+		if i.Tok {
+			ts := []map[string]any{}
+			for _, t := range lexer.Tokenize(string(y)) {
+				ts = append(ts, map[string]any{"type": t.Type.String(), "value": t.Value, "origin": t.Origin, "error": t.Error, "line": t.Position.Line, "col": t.Position.Column})
+			}
+			r["tokens"] = ts
+		}
+		b, _ := json.Marshal(r)
+		fmt.Println(string(b))
 	}
 }

@@ -54,9 +54,11 @@ State: `open`, `claimed by <session> <date>`, `done` (gate + replay results).
 | 3 | `output/config/`, `output/dot/`, `output/mermaid/`, `output/plantuml/` | done: `output-yaml-rs` (config), `output-rs`; wired | 0 mismatches vs Go |
 | 3 | `output/xlsx/` | done: `rust/output-xlsx-rs` (contents equal to Go, ADR-015); wired | |
 | 4 | `output/md/` | done: `rust/output-md-rs` (incl. diff, go-difflib, go-runewidth); wired | 0 mismatches vs Go |
+| 4 | user templates (`templates:` in the config; Go `text/template`) | done 2026-12-10: `crates/gotemplate` (text/template + parse + fmt port) and the Go value model `output-rs/src/tmpl.rs`; wired in output-rs/output-md-rs | 40,123 Go text/template cases, 21,887 user-template records over tbls data, 83 e2e command lines vs `./tbls`: 0 mismatches |
 | 4 | `output/gviz/` | in progress: `output-gviz-rs` on graphviz-pure (ADR-009, ADR-012) | |
 | 4 | `coverage/` | done: `rust/coverage-rs` (0 mismatches vs Go); wired | |
 | 5 | `datasource/` | done: `rust/datasource-rs` (0 mismatches vs Go over 6,536 DSNs; dburlscheme folded in), used by wired `out`/`ls` | non-SQLite drivers return their connection parameters; commands decline them |
+| 5 | `datasource/` `github://` (ghfs, go-github-client, go-gh auth, go-github v90) | done: `rust/datasource-github-rs` over `crates/gohttp`; wired in `cmd-rs/src/source.rs` (e2e vs `./tbls` on a scripted fake API, 0 mismatches) | declines gh config files, `gh auth token`, GitHub App auth |
 | 6 | `cmd/` | done: `rust/cmd-rs` (commands) + `rust/cobra-rs` (cobra/pflag surface, 740 command lines vs Go, 0 mismatches); replay 545/545, fallback 0.9% | |
 | 7 | `main.go` | open | |
 

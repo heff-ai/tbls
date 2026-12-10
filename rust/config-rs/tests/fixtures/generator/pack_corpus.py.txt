@@ -1,0 +1,37 @@
+"""Pack a corpus and the Go probe's results into tests/fixtures/corpus.jsonl.
+
+python3 pack_corpus.py OUT cases.jsonl go.jsonl rust.jsonl [cases2 go2 rust2 ...]
+
+Each output line: {"b64": config bytes, "k": "config"|"error"|"panic", "h": FNV-1a 64 of
+the canonical JSON (sorted keys, compact, UTF-8) of Go's {"config": ...} or {"error": ...}},
+plus "u": 1 where the Rust port declines (only Go panics and documented exotic cases).
+"e" names the environment: "c" is corpus.py's ENV, "f" is features.py's.
+"""
+import json, sys
+
+
+def fnv(s):
+    h = 0xcbf29ce484222325
+    for b in s.encode():
+        h ^= b
+        h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    return f"{h:016x}"
+
+
+out = open(sys.argv[1], "w")
+args = sys.argv[2:]
+for i in range(0, len(args), 3):
+    cases, gos, rss = (open(a) for a in args[i:i + 3])
+    for lc, lg, lr in zip(cases, gos, rss):
+        c, g, r = json.loads(lc), json.loads(lg), json.loads(lr)
+        assert c["id"] == g["id"] == r["id"]
+        rec = {"b64": c["b64"], "e": "f" if "ZZ\u00e9" in c["env"] else "c"}
+        if "panic" in g:
+            rec["k"] = "panic"
+        else:
+            body = {k: v for k, v in g.items() if k != "id"}
+            rec["k"] = "config" if "config" in body else "error"
+            rec["h"] = fnv(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+        if "unsupported" in r:
+            rec["u"] = 1
+        out.write(json.dumps(rec) + "\n")

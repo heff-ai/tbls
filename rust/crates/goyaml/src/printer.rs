@@ -1,7 +1,7 @@
 //! Port of goccy/go-yaml v1.19.2 `internal/errors.FormatError` and
 //! `printer.PrintErrorToken` (uncolored), which build `err.Error()` for syntax errors.
 
-use super::token::{Arena, TokId};
+use crate::token::{Arena, TokId};
 
 /// A detached copy of a token for printing (Go `Token.Clone`, which keeps `Prev`/`Next`).
 #[derive(Clone)]
@@ -194,7 +194,7 @@ fn print_tokens(tokens: &[PTk], annotate: i64) -> String {
 }
 
 /// Go `printer.PrintErrorToken(tk, false)`.
-fn print_error_token(a: &Arena, tk: TokId) -> String {
+pub fn print_error_token(a: &Arena, tk: TokId) -> String {
     let t = a.get(tk);
     let cur_line = t.pos.line;
     let mut cur_ext_line = cur_line + new_line_count(remove_left_side_new_line_char(&t.origin));

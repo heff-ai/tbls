@@ -252,8 +252,13 @@ pub enum TelemetryPolicy {
     #[default]
     Unsupported,
     /// Go on without sending telemetry (needs the user's approval as a deliberate
-    /// difference; it never changes tbls' output).
+    /// difference; it never changes tbls' output). The feature-flag GET that decides it is
+    /// still sent.
     Skip,
+    /// No telemetry at all: neither the upload nor the feature-flag GET
+    /// (`/api/2.0/connector-service/feature-flags/GOLANG/<version>`) whose only use in
+    /// databricks-sql-go v1.19.0 is deciding the upload (ADR-019; the tbls front door).
+    Off,
 }
 
 // ---------------------------------------------------------------------------------------
@@ -940,6 +945,9 @@ impl Connector {
             if r.status_code == 429 {
                 werr = request_error("rate limit exceeded (HTTP 429)", Some(&werr));
             }
+            // errorHandler returns the response with the error; the outer http.Client
+            // (retryablehttp's StandardClient) logs that through Go's standard logger.
+            env.log("RoundTripper returned a response & error; ignoring response");
         }
         Err(go(url_error(&req.method, &req.url, &werr)))
     }
@@ -1148,7 +1156,10 @@ impl Connector {
         conn.session_ok = status.code == 0;
         conn.session = resp.get_struct(3).map(session_handle).transpose()?;
         // telemetry.InitializeForConnection
-        if self.telemetry_enabled()? && self.telemetry == TelemetryPolicy::Unsupported {
+        if self.telemetry != TelemetryPolicy::Off
+            && self.telemetry_enabled()?
+            && self.telemetry == TelemetryPolicy::Unsupported
+        {
             return Err(unsupported(
                 "the server enables databricks-sql-go usage telemetry (uploads to /telemetry-ext are not ported)",
             ));

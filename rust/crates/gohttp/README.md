@@ -2,8 +2,10 @@
 
 Pure-Rust port (no C, no asm, no WASM; ADR-011) of the parts of Go 1.27.3's `crypto/tls`,
 `crypto/x509` (Linux system roots, `Certificate.Verify`), `encoding/pem`, `net/http`
-(HTTP/1.1 `Client`/`Transport`), `golang.org/x/net/http/httpproxy` (`ProxyFromEnvironment`)
-and a minimal HTTP/2 client for gRPC, with Go's exact error texts. TCP is dialed through
+(`Client`/`Transport`: HTTP/1.1, HTTP/2 over ALPN `h2` as `DefaultTransport`, HTTP(S) and
+SOCKS5 proxies), `golang.org/x/net/http/httpproxy` (`ProxyFromEnvironment`),
+`golang.org/x/crypto/ocsp` (v0.58.0) and a synchronous HTTP/2 client (also used by gRPC), with
+Go's exact error texts. TCP is dialed through
 `crates/gonet` (Go's resolver and dialer texts). TLS is rustls 0.23 with the RustCrypto
 provider (`rustls-rustcrypto`); certificate verification is a port of Go's verifier, not
 webpki's.
@@ -16,6 +18,30 @@ Everything Go does that this crate does not reproduce exactly returns
 ```rust
 use gohttp::{Error, Result};               // Error::Go(exact Go err.Error()) | Error::Unsupported(why)
 
+// ---- crypto/tls key exchanges (Go 1.27.3 defaults, in Go's order) -------------------------
+gohttp::kx::go_default_groups()                 // X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024,
+                                                // X25519, P-256, P-384, P-521 (RustCrypto ml-kem, x25519-dalek,
+                                                // p256/p384/p521); key shares X25519MLKEM768 + X25519 as Go;
+                                                // GODEBUG=tlsmlkem=0 / tlssecpmlkem=0 honoured (Go's GODEBUG
+                                                // parsing: last setting wins, exact names, `#` bisect suffix)
+
+// ---- golang.org/x/crypto/ocsp (primitives for mongo-go-driver / gosnowflake ports) -----------
+gohttp::ocsp::parse_response_for_cert(der, cert: Option<&Certificate>, issuer: Option<&Certificate>)
+    -> Result<ocsp::Response>                   // ocsp.ParseResponseForCert: ParseError/ResponseError texts,
+                                                // `bad OCSP signature: ...`, `bad signature on embedded certificate: ...`
+gohttp::ocsp::parse_response(der, issuer)       // ocsp.ParseResponse
+ocsp::Response { raw, status (GOOD|REVOKED|UNKNOWN), serial_number, produced_at, this_update, next_update,
+    revoked_at, revocation_reason, certificate, tbs_response_data, signature, signature_algorithm,
+    issuer_hash, raw_responder_name: Option, responder_key_hash: Option, extensions }
+resp.check_signature_from(&issuer)              // Response.CheckSignatureFrom
+gohttp::ocsp::create_request(cert, issuer, Option<Hash>) -> Result<Vec<u8>>   // ocsp.CreateRequest (SHA-1 default)
+gohttp::ocsp::parse_request(der) -> Result<ocsp::Request>   // ocsp.ParseRequest; Request::marshal()
+gohttp::ocsp::check_signature(cert, algo, signed, sig)      // x509.Certificate.CheckSignature (SHA-1 allowed)
+gohttp::ocsp::certificate_signature_algorithm(cert)         // Certificate.SignatureAlgorithm
+gohttp::ocsp::GoTime { secs, nanos }: .string() (time.Time.String(), UTC), .is_zero(), GoTime::zero()
+// Policies (must-staple, responder EKU, thisUpdate/nextUpdate windows, caches, responder
+// fetches over http::Client) are the consumers' (drivers-mongodb-rs, drivers-snowflake-rs).
+
 // ---- crypto/x509 -------------------------------------------------------------------
 gohttp::x509::CertPool::new() -> CertPool                         // x509.NewCertPool()
 gohttp::x509::CertPool::system() -> Result<CertPool>             // x509.SystemCertPool(): SSL_CERT_FILE,
@@ -24,6 +50,11 @@ pool.append_certs_from_pem(&pem_bytes) -> bool                    // CertPool.Ap
 pool.add_cert(gohttp::x509::parse_certificate(&der)?)            // CertPool.AddCert
 pool.len(); pool.subjects()
 gohttp::x509::verify(&leaf, &VerifyOptions{..}) -> Result<()>     // Certificate.Verify
+gohttp::x509::verify_chains(&leaf, &opts) -> Result<Vec<Vec<Arc<Certificate>>>>   // its chains, Go's order
+cert.extensions: Vec<x509::Extension{id, critical, value}>         // Certificate.Extensions (OID content bytes)
+cert.ocsp_server; cert.issuing_certificate_url                     // OCSPServer, IssuingCertificateURL
+cert.unverified: Option<&str>   // Go's parser validates a part this one cannot (P-224 point, ML-DSA/DSA
+                                // key, times in names, URI SANs, name constraints): Go outcome unknown
 gohttp::x509::load_on_disk_roots(file, dir)                       // loadOnDiskRoots (tests)
 
 // ---- crypto/tls ----------------------------------------------------------------------
@@ -39,7 +70,8 @@ pub struct gohttp::tls::Config {                // tls.Config (the fields driver
     pub next_protos: Vec<String>,               // ALPN
     pub min_version: u16,                       // 0 = Go default (TLS 1.2); tls::VERSION_TLS12/13
     pub max_version: u16,                       // 0 = Go default (TLS 1.3)
-}
+}   // makeClientHello's config errors: `tls: invalid NextProtos value`, `tls: NextProtos values
+    // too large`, `tls: no supported versions satisfy MinVersion and MaxVersion` (after the dial)
 
 pub trait gohttp::tls::Socket: Read + Write     // what a net.Conn gives the error texts
     { fn addrs(&self) -> Option<(SocketAddr, SocketAddr)>; fn set_read_timeout(..); fn set_write_timeout(..) }
@@ -58,6 +90,9 @@ gohttp::tls::go_error_of(&io::Error) -> Error                       //   `unexpe
                                                                     //   `read tcp L->R: read: connection reset by peer`
 conn.negotiated_protocol() -> Option<String>    // ConnectionState().NegotiatedProtocol
 conn.version() -> u16                           // ConnectionState().Version
+conn.verified_chains() -> Vec<Vec<Vec<u8>>>     // ConnectionState().VerifiedChains (DER, leaf first, Go's order;
+                                                //   empty with insecure_skip_verify)
+conn.ocsp_response() -> Vec<u8>                 // ConnectionState().OCSPResponse (stapled; TLS 1.2 and 1.3)
 conn.peer_certificates() -> Vec<Vec<u8>>        // DER, leaf first
 conn.get_ref() -> &S; conn.get_mut() -> &mut S; conn.close()        // close_notify
 
@@ -75,12 +110,20 @@ pub struct gohttp::http::Transport {
     pub disable_keep_alives: bool,
     pub dial_timeout: Option<Duration>,         // 30s
     pub tls_handshake_timeout: Option<Duration>,// 10s
-    pub response_header_timeout: Option<Duration>, // must stay None (declines otherwise)
+    pub response_header_timeout: Option<Duration>, // net/http: timeout awaiting response headers
+                                                //   (HTTP/2: http2: timeout awaiting response headers)
     pub idle_conn_timeout: Option<Duration>,    // 90s
     pub max_idle_conns_per_host: usize,         // 2
     pub proxy_connect_header: Header,
-    pub pool: ConnPool,                         // keep-alive pool, shared by clones
-}
+    pub pool: ConnPool,                         // keep-alive pools (HTTP/1.1, HTTP/2), shared by clones
+    pub force_attempt_http2: bool,              // true (DefaultTransport); HTTP/2 off when false and a
+    pub custom_dial: bool,                      //   tls_client_config or a Go DialContext (custom_dial) is set
+}                                               //   (Transport.protocols); GODEBUG=http2client=0 honoured
+// Proxy URLs: http, https, socks5, socks5h (SOCKS5 with user/password from the URL userinfo).
+// HTTPS to a server that picks ALPN h2: HTTP/2 (x/net/http2 as bundled in net/http): Proto
+// "HTTP/2.0", Status "<code> <StatusText>", Content-Length rules, transparent gzip, connection
+// reuse; HTTP/1.1 otherwise, unchanged.
+gohttp::http::status_text(code) -> &str         // http.StatusText
 #[derive(Clone, Default)]
 pub struct gohttp::http::Client { pub transport: Transport, pub timeout: Option<Duration> }   // http.Client
 client.do_request(req) -> Result<Response>      // Client.Do: errors are `Get "url": <cause>` (*url.Error)
@@ -88,6 +131,8 @@ client.get(url) -> Result<Response>             // Client.Get
 transport.round_trip(&req) -> Result<Response>  // Transport.RoundTrip (no redirects, no url.Error)
 gohttp::http::analyze_http_resource_get(url, headers) -> Result<Response>  // tbls' AnalyzeHTTPResource request
 gohttp::http::gunzip_bytes(&[u8]) -> Result<Vec<u8>>                       // compress/gzip ReadAll
+gohttp::http::unsolicited_response_seen() -> bool   // an idle HTTP/1.x conn had bytes waiting (Go logs `Unsolicited response ...`; not reproduced)
+body.has_bytes_after_body() -> bool                 // bytes buffered past this HTTP/1.x body's end (Go logs them once the body is read to its end)
 
 pub struct gohttp::http::Response {
     pub status: String, pub status_code: u16, pub proto: String, pub proto_major: u32, pub proto_minor: u32,
@@ -109,6 +154,8 @@ gohttp::h2::dial_tls(addr, &tls::Config, timeout) -> Result<h2::Conn<tls::Conn<T
 gohttp::h2::dial_h2c(addr, timeout) -> Result<h2::Conn<TcpConn>>       // prior knowledge (Spanner emulator)
 gohttp::h2::Conn::handshake(sock: impl Socket)
 conn.request(&h2::Request{method, scheme, authority, path, headers, body}) -> Result<h2::Response>
+conn.send_request(&req) -> Result<u32>          // streaming: stream id; then read_head(sid) -> h2::Head
+conn.read_head(sid); conn.read_data(sid) -> Result<Option<Vec<u8>>>; conn.take_trailers(); conn.usable()
 h2::Response { status, headers, body, trailers }; resp.get("grpc-status")
 gohttp::h2::grpc_frame(&msg) -> Vec<u8>; gohttp::h2::grpc_unframe(&body) -> Result<Vec<Vec<u8>>>
 
@@ -123,6 +170,9 @@ gohttp::gotime::format_local_rfc3339(unix_secs) -> Result<String>   // t.Format(
   `resp.body` as JSON. Go decodes from the stream (`json.NewDecoder(resp.Body).Decode`): a body
   read error is Go's decoder error; reading with `body.read_all()` first is identical unless the
   body fails after a complete JSON value (Go then succeeds): read incrementally to keep that.
+  Decline when `http::unsolicited_response_seen() || resp.body.has_bytes_after_body()`: Go's
+  transport then writes a timestamped `Unsolicited response received on idle HTTP channel`
+  line to stderr.
 - `github://`: no helper yet; ghfs/go-github-client (token env vars, contents API) must be
   ported on top of `http::Client` (unowned).
 - MongoDB TLS, Postgres/MySQL/SQL Server TLS: dial (gonet), speak the pre-TLS bytes, wrap the
@@ -141,22 +191,37 @@ gohttp::gotime::format_local_rfc3339(unix_secs) -> Result<String>   // t.Format(
 
 - TLS alerts that can come from rustls offering something Go does not (handshake_failure,
   illegal_parameter, insufficient_security, missing/unsupported_extension; protocol_version when
-  `min_version` < TLS 1.2): rustls-rustcrypto has no TLS 1.2 CBC suites, no TLS 1.0/1.1, no
-  X25519MLKEM768; any other rustls error without a Go text.
+  `min_version` < TLS 1.2): the ClientHello offers Go's key exchanges and key shares exactly
+  (`kx`), but rustls has no TLS 1.2 CBC suites (Go offers ECDHE AES-CBC-SHA) and no TLS
+  1.0/1.1 in any provider (no pure-Rust provider adds them: rustls itself lacks CBC and
+  TLS < 1.2), and RustCrypto has no ML-DSA or P-521 ECDSA signature verification (Go offers
+  those signature schemes); any other rustls error without a Go text.
 - Certificates: signature algorithms/keys the RustCrypto provider lacks (P-521, ECDSA with a
   hash not matching the curve pairs P-256/P-384 x SHA-256/384, unusual RSA-PSS parameters);
   chains needing name constraints or certificate-policy processing; certificates whose DER
   this parser rejects (Go's parse texts); a hint text with non-ASCII names.
 - `time.Local` from Go's embedded tzdata (zone name not found on disk).
-- HTTP: SOCKS proxies, IDNA host names, `Expect: 100-continue`, `ResponseHeaderTimeout`,
-  101 Switching Protocols, response `Trailer` declarations, failed request writes, corrupt
-  deflate data in gzip bodies (`flate: corrupt input before offset N`), non-UTF-8 status lines
-  and header values.
+- `GODEBUG=fips140=on|only` (FIPS 140-3 mode changes Go's TLS offer and crypto): TLS declines.
+- `GODEBUG` containing `http2debug=1` or `http2debug=2`: x/net/http2 logs to stderr (timestamps,
+  connection pointers) for every https request with HTTP/2 enabled, even to HTTP/1.1 servers
+  (its pooled-connection lookup logs first); such requests decline (user-configurable logging,
+  ADR-019: to implement before `app lift`).
+- Proxy URLs with other schemes (e.g. `socks4://`): Go's Transport speaks HTTP proxy to them.
+- HTTP: IDNA host names (Go's x/net/idna Lookup profile is not ported; the `idna` crate's
+  UTS 46 processing is not proved equal), `Expect: 100-continue`, 101 Switching Protocols,
+  HTTP/1.1 response `Trailer` declarations, failed request writes, corrupt deflate data in gzip
+  bodies (`flate: corrupt input before offset N`: Go's inflater offsets are not ported),
+  non-UTF-8 status lines and header values; SOCKS5 over an IPv6-zoned target.
+- HTTP/2 (`http::Client`): requests with `Connection`/`Upgrade`/`Transfer-Encoding`/`Keep-Alive`
+  headers or `close`, Hosts Go punycodes or rejects, `:path`s Go rewrites; HTTP/2 protocol
+  errors, stream resets, GOAWAY refusals and connection losses (x/net/http2's texts), DATA
+  beyond Content-Length, an HTTPS proxy that negotiates h2. A body abandoned before its end
+  closes the HTTP/2 connection (Go cancels the stream and keeps it).
+- OCSP: input Go's `encoding/asn1` rejects (its `asn1: ...` texts), times with zone offsets,
+  RSA-PSS, ML-DSA, P-224 and DSA keys, RSA keys Go's `crypto/rsa` rejects with other texts,
+  embedded responder certificates Go's parser judges with checks not ported (`unverified`).
 - Private keys Go reports with `asn1:` parse texts.
-- HTTP/2 protocol errors (stream resets, GOAWAY, bad frames) decline; HTTP/2 is not used for
-  `https://` requests of `http::Client` (ALPN offers `http/1.1`, where Go's DefaultTransport
-  offers `h2` and would speak HTTP/2 to servers that accept it: same responses, different
-  protocol on the wire).
+- HTTP/2 protocol errors (stream resets, GOAWAY, bad frames) decline.
 
 ## Proof (differential against Go 1.27.3; all tests run offline, without Go)
 
@@ -167,7 +232,10 @@ Probes live outside the repo (`/tmp/claude-0/s/471792556918/scratchpad/probes/go
 | test | oracle | result |
 |---|---|---|
 | `tests/x509_corpus.rs` | `cmd/x509corpus`: random chains (RSA/ECDSA/Ed25519/P-521 keys, expiry, CA flags, path length, key usage, EKU, SANs/IPs/wildcards/CN-only, critical extensions, decoy CAs with same subjects, missing/extra intermediates, self-signed leaves, time zones) and `Certificate.Verify` | 600 cases committed: 570 identical, 22 declined, 0 different; 10,000 more (seeds 2-11) run in scratch: 9,347 identical, 437 declined, 0 different |
-| `tests/http_diff.rs` | `cmd/httpclient` (net/http, crypto/tls) against the same in-process scripted servers (`tests/support`, `examples/testserver.rs`) | 206 cases: 205 identical, 1 declined (SOCKS), 0 different; the Go oracle re-recorded twice, identical |
+| `tests/http_diff.rs` | `cmd/httpclient` (net/http, crypto/tls) against the same in-process scripted servers (`tests/support`, `examples/testserver.rs`), incl. `ResponseHeaderTimeout`, SOCKS5 (auth, failures, IPv4/IPv6/FQDN targets, TLS through SOCKS), `ConnectionState` OCSP staples and verified chains; independent verification (2026-12-10) added 101 adversarial cases (SOCKS5 user/password/FQDN/port limits, socks5h, SOCKS with RHT/timeouts/redirects/keep-alive, RHT with HEAD/POST/CONNECT proxies/redirects/TLS 1.2, request header and method shapes, NextProtos and version errors, ConnectionState variants) | 343 cases: 340 identical, 3 declined (`socks4://` proxy, `Expect: 100-continue`, TLS 1.0-only), 0 different; Go recorded twice, identical; `garbage-server` races in Go (3 texts over 30 runs, `fixtures/http_go_alternatives.json`) |
+| `tests/h2_client.rs` (live) | `cmd/httpclient` against Go's net/http server (`probes/h2server.go.txt`) with HTTP/2 (`h2tls`) and without (`h1tls`); 70 adversarial cases (Connection/Upgrade/Te/Transfer-Encoding/Keep-Alive headers, invalid and uppercase Hosts, 60 headers, a 20 KB header, DEL/UTF-8 values, custom methods, GET bodies, HEAD and redirects, RHT with a 70 KB body and with reuse) | 170 cases: 161 identical, 9 declined (HTTP/1.1 Trailer; HTTP/2 connection-specific headers and an invalid Host), 0 different; Go recorded twice on fresh servers, identical (`/conn` prints fixed-width ids, so the expected bodies do not depend on the server's connection count); also identical under `GODEBUG=http2client=0`, ` http2client=0` (not a setting for Go), `http2client=0,http2client=1` and `x=1,http2client=0#x` |
+| `tests/kx_parity.rs` | `probes/kxprobe.go.txt`: Go's ClientHello; Go servers restricted to one key exchange each | supported_groups, key_share groups/lengths and versions identical (TLS 1.3 and 1.2-only), also under 12 `GODEBUG` values (`tlsmlkem=0`, `tlssecpmlkem=0`, ordering, spaces, `#` suffixes: `fixtures/kx_hello_godebug.json`, `GODEBUG=<v> kxprobe hello 0|303`; 24 ClientHellos identical); live: 14 servers, 11 identical, 3 declined (hybrid-only servers at TLS 1.2: Go gets handshake_failure), 0 different; with `GODEBUG=tlsmlkem=0` / `tlssecpmlkem=0` (`GOHTTP_KX_EXPECTED=fixtures/kx_handshake_tlsmlkem0.json` / `..._tlssecpmlkem0.json`): 8/6/0 and 9/5/0 |
+| `tests/ocsp_corpus.rs` | `probes/ocspcorpus.go.txt`: x/crypto/ocsp v0.58.0 + crypto/x509 on generated responses, requests and byte mutations | committed seed: 1,062 responses (633 identical, 429 declined, 0 different), 240 requests (127/113/0), 32 certificate field sets identical; seeds 2-6 in scratch: 25,370 responses (11,272 identical, 14,098 declined, 0 different), 6,300 requests (2,405/3,895/0); seeds 7-8 with 12 mutations (verification): 3,540 responses (1,832 identical, 1,708 declined, 0 different), 840 requests (368/472/0) |
 | `tests/proxy_table.rs` | `cmd/proxytable` (`httpproxy.Config.ProxyFunc`) | 3,000 identical, 0 different |
 | `tests/roots_table.rs` | `cmd/roots` (`x509.SystemCertPool` with `SSL_CERT_FILE`/`SSL_CERT_DIR`) | 16 identical; live default roots (ignored test) identical (121 certs) |
 | `tests/keypair_table.rs` | `cmd/keypair` (`tls.LoadX509KeyPair`) | 108 pairs: 98 identical, 10 declined (asn1 texts), 0 different |
@@ -179,5 +247,10 @@ The probe sources are kept in `tests/probes/` (`<name>.go.txt` is `cmd/<name>/ma
 copy them back into a module outside the repo, `go run ./cmd/gencerts tests/fixtures/certs` (new
 PKI), `python3 cases.py > tests/fixtures/http_cases.json`, then `record.sh.txt` (starts
 `examples/testserver`, runs `cmd/httpclient`, writes `http_expected.jsonl`) and the other
-probes as described at the top of each test file. Live tests: `GOHTTP_LIVE_SYSTEM_ROOTS=<cmd/roots
-output> cargo test -- --ignored`.
+probes as described at the top of each test file (`h2cases.py`, `h2server`, `kxprobe`,
+`ocspcorpus`). Live tests (`cargo test -- --ignored`): `GOHTTP_LIVE_SYSTEM_ROOTS=<cmd/roots
+output>`; `GOHTTP_H2_PORTS=<h2server tests/fixtures/certs output>`; `GOHTTP_KX_PORTS=<kxprobe
+serve tests/fixtures/certs output>` (`GOHTTP_KX_EXPECTED` for another oracle, e.g. under a
+`GODEBUG`); more OCSP seeds: `GOHTTP_OCSP_CORPUS=<ocspcorpus SEED N output>[,...]`. Ad-hoc case
+files: `GOHTTP_CASES`/`GOHTTP_EXPECTED` (`http_diff`, `GOHTTP_DUMP` writes Rust's outputs) and
+`GOHTTP_H2_CASES`/`GOHTTP_H2_EXPECTED` (`h2_client`).

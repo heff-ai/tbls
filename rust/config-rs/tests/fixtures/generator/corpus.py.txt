@@ -1,0 +1,227 @@
+"""Generate the config-decoding corpus (JSON lines: id, b64, env, mode) on stdout.
+
+python3 corpus.py N SEED > cases.jsonl
+
+Seeds: every testdata/*.yml and sample config, the YAML of tests/fixtures/load.json, the
+README examples, plus configs built at random from tbls' config keys with YAML features
+(block/flow styles, quoting styles, block scalars, anchors, aliases, merge keys, tags,
+comments, documents, CRLF/CR/tab/BOM, env expansion). Each seed is then mutated (byte
+edits with YAML-significant characters, line edits, value substitutions with typed scalars).
+Environment variable names start with ZZ so the process environment never matters.
+"""
+import base64, glob, json, os, random, sys
+
+ROOT = "/home/user/tbls"
+N = int(sys.argv[1]) if len(sys.argv) > 1 else 20000
+SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+R = random.Random(SEED)
+
+ENV = {
+    "ZZA": "hello",
+    "ZZE": "",
+    "ZZN": "123",
+    "ZZF": "1.5",
+    "ZZB": "true",
+    "ZZC": "a: b",
+    "ZZQ": '"',
+    "ZZS": "'",
+    "ZZL": "x\ny",
+    "ZZJ": '["a", "b"]',
+    "ZZO": '{"a": 1}',
+    "ZZH": "#c",
+    "ZZD": "sqlite://./x.db",
+    "ZZU": "éあ",
+    "ZZP": "${ZZA}",
+    "ZZT": "- a",
+    "ZZK": "k: [1",
+    "ZZBS": "a\\b",
+}
+
+seeds = []
+for p in sorted(glob.glob(ROOT + "/testdata/*.yml")) + sorted(glob.glob(ROOT + "/sample/*/.tbls.yml")):
+    with open(p, "rb") as f:
+        seeds.append(f.read())
+for p in sorted(glob.glob(ROOT + "/testdata/config/*.yml")) + sorted(glob.glob(ROOT + "/testdata/config/.*.yml")):
+    with open(p, "rb") as f:
+        seeds.append(f.read())
+try:
+    with open(ROOT + "/rust/config-rs/tests/fixtures/load.json") as f:
+        for c in json.load(f):
+            seeds.append(c["yaml"].encode())
+except OSError:
+    pass
+
+KEYS_TOP = ["name", "desc", "labels", "dsn", "docPath", "format", "er", "include", "exclude",
+            "distance", "lint", "lintExclude", "viewpoints", "relations", "comments", "dict",
+            "templates", "detectVirtualRelations", "baseUrl", "requiredVersion",
+            "disableOutputSchema", "unknownKey"]
+SCALARS = ["x", "hello world", "1", "-1", "0", "07", "0x1F", "0o17", "0b101", "1_000", "1.5", "-2.5",
+           "1e3", "1.0e+3", ".5", "99999999999999999999", "-99999999999999999999", "9223372036854775807",
+           "9223372036854775808", "18446744073709551616", "true", "false", "True", "FALSE", "yes", "no",
+           "on", "off", "y", "n", "null", "~", "Null", "NULL", "", "''", '""', "'a''b'", '"a\\"b"',
+           '"\\x41\\u00e9\\t"', '"\\q"', '"\\u12"', "'\\n'", ".inf", "-.inf", ".nan", ".NaN", "2020-01-01",
+           "2020-01-01T10:00:00Z", "12:30", "1:2:3", "a: b", "a:b", "a #b", "a#b", "'#'", "-", "--", "- a",
+           "[a, b]", "[]", "{}", "{a: b}", "[a, [b]]", "{a: [1, 2]}", "&x a", "*x", "!!str 1", "!!int \"7\"",
+           "!!int x", "!!float 1", "!!float x", "!!bool yes", "!!bool maybe", "!!null x", "!!binary aGk=",
+           "!!binary 1", "!!timestamp 2020-01-01", "!!map {a: b}", "!!seq [a]", "!foo bar", "!<x> y",
+           "|\n  lit\n  eral\n", ">\n  fold\n  ed\n", "|-\n  a\n", "|+\n  a\n\n", ">2\n   x\n", "${ZZA}",
+           "${ZZN}", "${ZZB}", "${ZZC}", "${ZZQ}", "${ZZS}", "${ZZL}", "${ZZJ}", "${ZZO}", "${ZZH}",
+           "${ZZE:-def}", "${ZZX:-def}", "${ZZX-d}", "${ZZE-d}", "${ZZX?gone}", "${ZZA:1}", "${ZZA:1:2}",
+           "${ZZA:-1}", "${ZZA: -2}", "${ZZA:x}", "${1}", "${}", "$ZZA", "$${ZZA}", "\\${ZZA}", "${ZZA",
+           "a ${ZZA} b", "'${ZZA}'", '"${ZZA}"', "${ZZU}", "${ZZP}", "${ZZT}", "${ZZK}", "${ZZBS}",
+           "é", "あい", "\U0001F600", "a\tb", "@x", "`x", "%x", "? x", "<<", "=", "a,b",
+           "a]b", "a}b", "sqlite://./testdb.sqlite3", "pg://u:p@h:5432/db?sslmode=disable",
+           "json://schema.json", "1.97", ">= 1.0", "< 1.0", "invalid version", "svg", "png", "mermaid", "gif"]
+COLLS = ["[]", "{}", "[a, b]", "[1, true, null]", "{a: b}", "- a\n- b", "- 1\n- [x]", "a: b\nc: d",
+         "- {name: n, desc: d}", "- name: n\n  desc: d", "*x", "&y [a]", "!!seq [a]", "null", "~", "x"]
+
+
+def scalar():
+    return R.choice(SCALARS)
+
+
+def indent(text, n):
+    pad = " " * n
+    return "\n".join(pad + l if l else l for l in text.split("\n"))
+
+
+def value(depth=0):
+    r = R.random()
+    if depth > 2 or r < 0.55:
+        return scalar()
+    if r < 0.7:
+        return R.choice(COLLS)
+    if r < 0.85:
+        items = [scalar() for _ in range(R.randint(0, 3))]
+        return "[" + ", ".join(i for i in items if "\n" not in i) + "]"
+    keys = R.sample(["name", "desc", "url", "enabled", "exclude", "tables", "skip", "format", "distance",
+                     "headers", "tls", "ca", "verify", "md", "table", "columns", "max", "x"], R.randint(1, 3))
+    return "\n".join(f"{k}: {value(depth + 1)}" if "\n" not in (v := value(depth + 1)) else f"{k}:\n{indent(v, 2)}"
+                     for k in keys)
+
+
+def emit(key, v, ind=0):
+    pad = " " * ind
+    if "\n" in v and not v.startswith(("|", ">")):
+        return f"{pad}{key}:\n{indent(v, ind + 2)}"
+    if v.startswith(("|", ">")):
+        head, _, body = v.partition("\n")
+        return f"{pad}{key}: {head}\n{indent(body, ind)}" if body else f"{pad}{key}: {head}"
+    return f"{pad}{key}: {v}"
+
+
+SUB = {
+    "dsn": lambda: R.choice([scalar(), "url: " + scalar(), "\n  url: " + scalar() + "\n  headers:\n    A: " + scalar(),
+                             "\n  url: x\n  tls:\n    ca: " + scalar() + "\n    verify: " + scalar(), "{url: x, tls: " + R.choice(COLLS[:6]) + "}"]),
+    "format": lambda: R.choice(["\n  adjust: " + scalar() + "\n  hideColumnsWithoutValues: " + R.choice(["true", "false", "[Parents, Children]", "[1, x]", scalar()]),
+                                "{sort: " + scalar() + ", number: " + scalar() + "}", scalar()]),
+    "er": lambda: R.choice(["\n  skip: " + scalar() + "\n  format: " + scalar(), "\n  distance: " + scalar(),
+                            "\n  showColumnTypes:\n    related: " + scalar(), "{showColumnTypes: " + R.choice(["null", "{primary: true}", scalar()]) + "}",
+                            "\n  font: " + scalar(), scalar()]),
+    "lint": lambda: "\n  " + R.choice(["requireTableComment", "columnCount", "requireColumns", "unrelatedTable", "labelStyleBigQuery"]) + ":\n    " +
+                    R.choice(["enabled: " + scalar(), "max: " + scalar(), "exclude: " + R.choice(COLLS[:5]),
+                              "columns:\n      - name: " + scalar() + "\n        exclude: [" + scalar() + "]"]),
+    "viewpoints": lambda: "\n  - name: " + scalar() + "\n    desc: " + scalar() + R.choice(["", "\n    id: " + scalar(), "\n    distance: " + scalar(),
+                                                                                            "\n    groups:\n      - name: g\n        desc: " + scalar() + "\n        color: " + scalar()]),
+    "relations": lambda: "\n  - table: " + scalar() + "\n    columns: " + R.choice(COLLS[:5]) + "\n    parentTable: p\n    parentColumns: [id]" + R.choice(["", "\n    override: " + scalar(), "\n    cardinality: " + scalar()]),
+    "comments": lambda: "\n  - table: " + scalar() + R.choice(["\n    tableComment: " + scalar(), "\n    columnComments:\n      " + scalar().replace("\n", " ") + ": " + scalar(),
+                                                               "\n    columnLabels:\n      c: " + R.choice(COLLS[:5]), "\n    labels: " + R.choice(COLLS[:5])]),
+    "dict": lambda: R.choice(["\n  a: " + scalar(), "\n  " + scalar().replace("\n", " ") + ": x", "{a: b, c: " + scalar() + "}", scalar()]),
+    "templates": lambda: "\n  md:\n    table: " + scalar(),
+    "detectVirtualRelations": lambda: "\n  enabled: " + scalar() + "\n  strategy: " + scalar(),
+}
+
+
+def build():
+    keys = R.sample(KEYS_TOP, R.randint(1, 7))
+    lines = []
+    if R.random() < 0.1:
+        lines.append(R.choice(["%YAML 1.2\n---", "---", "--- # doc", "# head comment", "%TAG ! tag:x,2000:\n---"]))
+    anchors = R.random() < 0.25
+    for k in keys:
+        if k in SUB and R.random() < 0.7:
+            v = SUB[k]()
+            if v.startswith("\n"):
+                lines.append(f"{k}:{v}")
+            else:
+                lines.append(emit(k, v))
+        else:
+            lines.append(emit(k, value()))
+        if anchors and R.random() < 0.3:
+            lines[-1] = lines[-1].replace(": ", ": &x ", 1) if ": " in lines[-1] else lines[-1]
+        if R.random() < 0.1:
+            lines.append(R.choice(["# comment", "  # indented comment", "", "<<: *x", "<<: {name: m}", "<<: [*x, {a: b}]"]))
+    text = "\n".join(lines)
+    if R.random() < 0.08:
+        text += "\n" + R.choice(["---\nname: second", "...", "---", "--- x", "...\n---\nname: y"])
+    if R.random() < 0.85:
+        text += "\n"
+    return text.encode()
+
+
+ALPHA = [b":", b"-", b" ", b"  ", b"\t", b"\n", b"\r\n", b"\r", b"#", b"&", b"*", b"!", b"|", b">", b"'", b'"',
+         b"{", b"}", b"[", b"]", b",", b"?", b"%", b"@", b"`", b"<<", b"\\", b"\xef\xbb\xbf", b"\x00", b"\xff",
+         b"\xc3", b"\xe3\x81\x82", b"\xc2\x85", b"\xe2\x80\xa8", b"$", b"${", b"}", b"~", b"x", b"0", b".", b"---",
+         b"...", b"\xc2\xa0"]
+
+
+def mutate(b):
+    for _ in range(R.choice([1, 1, 1, 2, 3])):
+        r = R.random()
+        if r < 0.35 and b:
+            i = R.randrange(len(b) + 1)
+            b = b[:i] + R.choice(ALPHA) + b[i:]
+        elif r < 0.55 and b:
+            i = R.randrange(len(b))
+            b = b[:i] + b[i + R.randint(1, 3):]
+        elif r < 0.7 and b:
+            i = R.randrange(len(b))
+            b = b[:i] + R.choice(ALPHA) + b[i + 1:]
+        elif r < 0.85:
+            ls = b.split(b"\n")
+            if ls:
+                i = R.randrange(len(ls))
+                op = R.random()
+                if op < 0.25:
+                    ls.insert(i, ls[i])
+                elif op < 0.45:
+                    del ls[i]
+                elif op < 0.65:
+                    ls[i] = b"  " + ls[i]
+                elif op < 0.8:
+                    ls[i] = ls[i][1:] if ls[i].startswith(b" ") else ls[i]
+                else:
+                    j = R.randrange(len(ls))
+                    ls[i], ls[j] = ls[j], ls[i]
+            b = b"\n".join(ls)
+        else:
+            # replace a value after ': ' with a typed scalar
+            idx = [i for i in range(len(b) - 1) if b[i:i + 2] == b": "]
+            if idx:
+                i = R.choice(idx) + 2
+                j = b.find(b"\n", i)
+                j = len(b) if j < 0 else j
+                v = scalar().replace("\n", "\n  ")
+                b = b[:i] + v.encode() + b[j:]
+    if R.random() < 0.05:
+        b = b.replace(b"\n", b"\r\n")
+    if R.random() < 0.02:
+        b = b"\xef\xbb\xbf" + b
+    return b
+
+
+out = sys.stdout
+n = 0
+for s in seeds:
+    out.write(json.dumps({"id": f"seed{n}", "b64": base64.b64encode(s).decode(), "env": ENV, "mode": "load"}) + "\n")
+    n += 1
+while n < N:
+    r = R.random()
+    if r < 0.35:
+        b = build()
+    elif r < 0.7:
+        b = mutate(build())
+    else:
+        b = mutate(R.choice(seeds))
+    out.write(json.dumps({"id": f"c{n}", "b64": base64.b64encode(b).decode(), "env": ENV, "mode": "load"}) + "\n")
+    n += 1

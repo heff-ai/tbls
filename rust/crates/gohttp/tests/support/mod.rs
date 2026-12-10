@@ -99,7 +99,9 @@ fn server_config_ocsp(
         b.with_no_client_auth()
     };
     let mut c = match ocsp {
-        Some(o) => b.with_single_cert_with_ocsp(certs, key, o.to_vec()).unwrap(),
+        Some(o) => b
+            .with_single_cert_with_ocsp(certs, key, o.to_vec())
+            .unwrap(),
         None => b.with_single_cert(certs, key).unwrap(),
     };
     c.alpn_protocols = alpn.iter().map(|p| p.as_bytes().to_vec()).collect();
@@ -582,6 +584,96 @@ fn handle_proxy(conn: Box<dyn Conn>, tcp: Option<TcpStream>, mode: &'static str)
     let _ = w.write_all(&ok("text/plain", &b));
 }
 
+/// A SOCKS5 server (RFC 1928/1929): `mode` "open", "auth" (user/pass), "fail" (reply 2),
+/// "badver" (answers version 4), "close" (closes after the greeting). CONNECT targets go
+/// to 127.0.0.1 on the requested port whatever the host.
+fn handle_socks(mut c: TcpStream, mode: &'static str) {
+    let mut hdr = [0u8; 2];
+    if c.read_exact(&mut hdr).is_err() {
+        return;
+    }
+    let mut methods = vec![0u8; usize::from(hdr[1])];
+    if c.read_exact(&mut methods).is_err() {
+        return;
+    }
+    match mode {
+        "close" => return,
+        "badver" => {
+            let _ = c.write_all(&[4, 0]);
+            thread::sleep(Duration::from_millis(200));
+            return;
+        }
+        "auth" => {
+            if !methods.contains(&2) {
+                let _ = c.write_all(&[5, 0xff]);
+                thread::sleep(Duration::from_millis(200));
+                return;
+            }
+            let _ = c.write_all(&[5, 2]);
+            let mut v = [0u8; 2];
+            if c.read_exact(&mut v).is_err() {
+                return;
+            }
+            let mut user = vec![0u8; usize::from(v[1])];
+            let mut pl = [0u8; 1];
+            if c.read_exact(&mut user).is_err() || c.read_exact(&mut pl).is_err() {
+                return;
+            }
+            let mut pass = vec![0u8; usize::from(pl[0])];
+            if c.read_exact(&mut pass).is_err() {
+                return;
+            }
+            let ok = user == b"user" && pass == b"pass";
+            let _ = c.write_all(&[1, if ok { 0 } else { 1 }]);
+            if !ok {
+                thread::sleep(Duration::from_millis(200));
+                return;
+            }
+        }
+        _ => {
+            let _ = c.write_all(&[5, 0]);
+        }
+    }
+    let mut req = [0u8; 4];
+    if c.read_exact(&mut req).is_err() {
+        return;
+    }
+    let skip = match req[3] {
+        1 => 4,
+        4 => 16,
+        3 => {
+            let mut l = [0u8; 1];
+            if c.read_exact(&mut l).is_err() {
+                return;
+            }
+            usize::from(l[0])
+        }
+        _ => return,
+    };
+    let mut addr = vec![0u8; skip + 2];
+    if c.read_exact(&mut addr).is_err() {
+        return;
+    }
+    let port = u16::from_be_bytes([addr[skip], addr[skip + 1]]);
+    if mode == "fail" {
+        let _ = c.write_all(&[5, 2, 0, 1, 0, 0, 0, 0, 0, 0]);
+        thread::sleep(Duration::from_millis(200));
+        return;
+    }
+    let Ok(up) = TcpStream::connect(("127.0.0.1", port)) else {
+        let _ = c.write_all(&[5, 5, 0, 1, 0, 0, 0, 0, 0, 0]);
+        return;
+    };
+    // Bound address: a domain name, as some servers answer.
+    let mut rep = vec![5, 0, 0, 3, 9];
+    rep.extend_from_slice(b"socks.box");
+    rep.extend_from_slice(&port.to_be_bytes());
+    if c.write_all(&rep).is_err() {
+        return;
+    }
+    pipe(c, up);
+}
+
 pub fn start(dir: &str) -> Servers {
     let mut ports = BTreeMap::new();
     let mut pending: Vec<(String, TcpListener)> = Vec::new();
@@ -615,6 +707,11 @@ pub fn start(dir: &str) -> Servers {
         "proxy_auth",
         "proxy_deny",
         "tls_proxy",
+        "socks",
+        "socks_auth",
+        "socks_fail",
+        "socks_badver",
+        "socks_close",
         "refused",
         "http400",
         "reset",
@@ -662,8 +759,12 @@ pub fn start(dir: &str) -> Servers {
                     "echo_tls_alpn" => tls("good", false, false, &["proto-a", "mongodb"]),
                     "echo_tls_clientauth" => tls("good", true, false, &[]),
                     "echo_tls12" => tls("good", false, true, &[]),
-                    "echo_tls_ocsp" => server_config_ocsp(dir, "good", false, false, &[], Some(STAPLE)),
-                    "echo_tls12_ocsp" => server_config_ocsp(dir, "good", false, true, &[], Some(STAPLE)),
+                    "echo_tls_ocsp" => {
+                        server_config_ocsp(dir, "good", false, false, &[], Some(STAPLE))
+                    }
+                    "echo_tls12_ocsp" => {
+                        server_config_ocsp(dir, "good", false, true, &[], Some(STAPLE))
+                    }
                     "echo_tls_chain_ocsp" => {
                         server_config_ocsp(dir, "chain", false, false, &[], Some(STAPLE))
                     }
@@ -713,6 +814,16 @@ pub fn start(dir: &str) -> Servers {
                 handle_proxy(Box::new(s), t, "auth")
             }),
             "proxy_deny" => spawn_accept(l, |s, _| handle_proxy(Box::new(s), None, "deny")),
+            n if n.starts_with("socks") => {
+                let mode = match n {
+                    "socks_auth" => "auth",
+                    "socks_fail" => "fail",
+                    "socks_badver" => "badver",
+                    "socks_close" => "close",
+                    _ => "open",
+                };
+                spawn_accept(l, move |s, _| handle_socks(s, mode));
+            }
             "tls_proxy" => {
                 let cfg = tls("good", false, false, &[]);
                 spawn_accept(l, move |s, _| {

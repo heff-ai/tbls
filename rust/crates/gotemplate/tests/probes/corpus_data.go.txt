@@ -1,0 +1,138 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/k1LoW/tbls/schema"
+)
+
+// Test types (mirrored by name in the Rust test's method table).
+
+type Inner struct {
+	Name    string
+	N       int
+	F       float64
+	Tags    []string
+	private int
+}
+
+func (i Inner) Hello(s string) string { return "hello " + s + " from " + i.Name }
+func (i *Inner) PtrM() string         { return "ptr:" + i.Name }
+func (i Inner) Err(fail bool) (string, error) {
+	if fail {
+		return "", errors.New("boom")
+	}
+	return "ok", nil
+}
+func (i Inner) Two() (int, int)                     { return 1, 2 }
+func (i Inner) Many(a int, rest ...string) string   { return fmt.Sprint(a, rest) }
+func (i Inner) Nothing()                            {}
+func (i Inner) Third() (string, int)                { return "x", 1 }
+func (i Inner) Sum(a, b int) int                    { return a + b }
+func (i Inner) Self() Inner                         { return i }
+func (i Inner) Ptr() *Inner                         { return &i }
+
+type Color string
+
+func (c Color) String() string { return "color:" + string(c) }
+
+type PColor string
+
+func (c *PColor) String() string { return "pcolor:" + string(*c) }
+
+type Num int
+
+type Outer struct {
+	In      Inner
+	P       *Inner
+	NilP    *Inner
+	M       map[string]int
+	MI      map[string]interface{}
+	S       []int
+	Strs    []string
+	Iface   interface{}
+	NilI    interface{}
+	Fn      func(string) string
+	NilFn   func() string
+	Col     Color
+	PCol    PColor
+	B       bool
+	U       uint8
+	I64     int64
+	Num     Num
+	Rows    [][]string
+	Inners  []Inner
+	PInners []*Inner
+	Labels  schema.Labels
+	Card    schema.Cardinality
+	private string
+}
+
+func upper(s string) string { return strings.ToUpper(s) }
+
+func newData() map[string]interface{} {
+	in := Inner{Name: "inner", N: 7, F: 2.25, Tags: []string{"t1", "t2"}, private: 9}
+	p := &Inner{Name: "pointed", N: -1, F: -0.5, Tags: nil}
+	o := &Outer{
+		In:      in,
+		P:       p,
+		M:       map[string]int{"b": 2, "a": 1, "c": 3},
+		MI:      map[string]interface{}{"x": 1, "y": "why", "z": nil, "w": []string{"p", "q"}},
+		S:       []int{3, 1, 2},
+		Strs:    []string{"x", "y", "z"},
+		Iface:   "in iface",
+		Fn:      upper,
+		Col:     Color("red"),
+		PCol:    PColor("blue"),
+		B:       true,
+		U:       200,
+		I64:     -9000000000,
+		Num:     Num(12),
+		Rows:    [][]string{{"a", "b"}, {"c", "d"}, {}},
+		Inners:  []Inner{in, {Name: "second", N: 2}},
+		PInners: []*Inner{p, nil},
+		Labels:  schema.Labels{{Name: "l1"}, {Name: "l2", Virtual: true}},
+		Card:    schema.ZeroOrMore,
+		private: "hidden",
+	}
+	return map[string]interface{}{
+		"Name":   "tbls",
+		"N":      3,
+		"Neg":    -2,
+		"F":      1.5,
+		"Big":    1e21,
+		"Small":  1e-7,
+		"Third":  1.0 / 3.0,
+		"T":      true,
+		"Fl":     false,
+		"S":      []interface{}{1, "a", 2.5, nil, true},
+		"Strs":   []string{"x", "y", "z"},
+		"Empty":  []string{},
+		"NilS":   []string(nil),
+		"M":      map[string]int{"b": 2, "a": 1, "c": 3},
+		"MI":     map[string]interface{}{"k": "v", "n": 1, "nil": nil},
+		"MM":     map[int]string{3: "c", 1: "a", -2: "neg"},
+		"MB":     map[bool]string{true: "yes", false: "no"},
+		"EmptyM": map[string]int{},
+		"Nil":    nil,
+		"O":      o,
+		"OV":     *o,
+		"In":     in,
+		"Col":    Color("green"),
+		"U":      uint(7),
+		"U64":    uint64(18446744073709551615),
+		"I8":     int8(-3),
+		"Str":    "héllo <b>&\"' =\\",
+		"Uni":    "日本語 \x01",
+		"Fn":     upper,
+		"Zero":   0,
+		"ZeroF":  0.0,
+		"NegZ":   -1.25e-300,
+		"Rows":   [][]string{{"a", "b"}, {"c", "d"}},
+		"Card":   schema.OneOrMore,
+		"Labels": schema.Labels{{Name: "x"}},
+		"Num":    Num(5),
+	}
+}

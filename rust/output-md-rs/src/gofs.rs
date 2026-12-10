@@ -35,9 +35,12 @@ impl GoEnv {
         }
     }
 
-    /// Go `filepath.Abs`.
+    /// Go `filepath.Abs` (the running OS's; against `cwd` when given).
     pub(crate) fn abs(&self, p: &str) -> Result<String> {
-        if p.starts_with('/') {
+        if self.cwd.is_none() {
+            return gopath::abs(p);
+        }
+        if gosys::filepath::is_abs(p) {
             return Ok(gopath::clean(p));
         }
         Ok(gopath::join(&self.getwd()?, p))
@@ -46,51 +49,63 @@ impl GoEnv {
     /// The OS path for a Go path (relative ones against `cwd` when given).
     pub(crate) fn os_path(&self, p: &str) -> PathBuf {
         match &self.cwd {
-            Some(c) if !p.starts_with('/') => PathBuf::from(gopath::join(c, p)),
+            Some(c) if !gosys::filepath::is_abs(p) => PathBuf::from(gopath::join(c, p)),
             _ => PathBuf::from(p),
         }
     }
 }
 
-/// Go's `syscall.Errno.Error()` for the errors a file operation can plausibly return.
-fn errno_text(code: i32) -> Option<&'static str> {
-    Some(match code {
-        1 => "operation not permitted",
-        2 => "no such file or directory",
-        5 => "input/output error",
-        12 => "cannot allocate memory",
-        13 => "permission denied",
-        16 => "device or resource busy",
-        17 => "file exists",
-        20 => "not a directory",
-        21 => "is a directory",
-        22 => "invalid argument",
-        23 => "too many open files in system",
-        24 => "too many open files",
-        26 => "text file busy",
-        27 => "file too large",
-        28 => "no space left on device",
-        30 => "read-only file system",
-        31 => "too many links",
-        36 => "file name too long",
-        39 => "directory not empty",
-        40 => "too many levels of symbolic links",
-        95 => "operation not supported",
-        122 => "disk quota exceeded",
-        _ => return None,
-    })
+/// The errnos a file operation can plausibly return whose system call is Go's too (the
+/// running OS's numbers, from `gosys`; on windows only `ENOENT`/`ENOTDIR`, file and path not
+/// found, can match).
+fn known_errnos() -> [i64; 22] {
+    use gosys::errno::consts::*;
+    [
+        EPERM,
+        ENOENT,
+        EIO,
+        ENOMEM,
+        EACCES,
+        EBUSY,
+        EEXIST,
+        ENOTDIR,
+        EISDIR,
+        EINVAL,
+        ENFILE,
+        EMFILE,
+        ETXTBSY,
+        EFBIG,
+        ENOSPC,
+        EROFS,
+        EMLINK,
+        ENAMETOOLONG,
+        ENOTEMPTY,
+        ELOOP,
+        EOPNOTSUPP,
+        EDQUOT,
+    ]
 }
 
-/// Go `&PathError{Op, Path, Err}` from a Rust I/O error.
+/// Go `&PathError{Op, Path, Err}` from a Rust I/O error (a NUL byte in the path: Go's
+/// `EINVAL` before the system call).
 pub(crate) fn path_error(op: &str, path: &str, e: &io::Error) -> Error {
-    if path.contains('\0') {
-        // Go refuses a NUL byte before the system call: EINVAL.
-        return Error::Go(format!("{op} {path}: invalid argument"));
+    match gosys::oserror::path_error(op, path, e, &known_errnos()) {
+        Ok(t) => Error::Go(t),
+        Err(r) => Error::Unsupported(r),
     }
-    match e.raw_os_error().and_then(errno_text) {
-        Some(t) => Error::Go(format!("{op} {path}: {t}")),
-        None => Error::Unsupported(format!("{op} {path}: {e}")),
+}
+
+/// Go `&PathError{Op, Path, Err: errno}` for an errno Go picks itself.
+fn errno_error(op: &str, path: &str, errno: i64) -> Error {
+    match gosys::errno::errno_text(errno) {
+        Some(t) => Error::Go(gosys::oserror::path_error_text(op, path, &t)),
+        None => Error::Unsupported(format!("{op} {path}: errno {errno}")),
     }
+}
+
+/// `os.IsPathSeparator` of the running OS.
+fn is_sep(c: u8) -> bool {
+    gosys::filepath::NATIVE.is_sep(c)
 }
 
 /// Go `os.Lstat(path) == nil`.
@@ -135,22 +150,24 @@ pub(crate) fn mkdir_all(env: &GoEnv, path: &str) -> Result<()> {
         if m.is_dir() {
             return Ok(());
         }
-        return Err(Error::Go(format!("mkdir {path}: not a directory")));
+        return Err(errno_error("mkdir", path, gosys::errno::consts::ENOTDIR));
     }
     let b = path.as_bytes();
     let mut i = b.len();
-    while i > 0 && b[i - 1] == b'/' {
+    while i > 0 && is_sep(b[i - 1]) {
         i -= 1;
     }
-    while i > 0 && b[i - 1] != b'/' {
+    while i > 0 && !is_sep(b[i - 1]) {
         i -= 1;
     }
-    // Go: i is the index of the separator (or 0); parent = path[:i].
+    // Go: i is the index of the separator (or 0); parent = path[:i], recursed into when it
+    // is longer than the volume name.
     let parent_end = i.saturating_sub(1);
     let parent = &path[..parent_end];
-    if !parent.is_empty() {
+    if parent.len() > gosys::filepath::NATIVE.volume_name_len(path) {
         mkdir_all(env, parent)?;
     }
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
     {

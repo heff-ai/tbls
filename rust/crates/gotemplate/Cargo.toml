@@ -1,0 +1,25 @@
+[package]
+name = "gotemplate"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Pure-Rust port of Go 1.27.3 text/template and text/template/parse (lexer, parser, exec, builtins) with the fmt verbs and a reflect-like value model, reproducing Go's output and error texts"
+license = "MIT"
+
+[lib]
+name = "gotemplate"
+
+[dependencies]
+gojson = { path = "../gojson" }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

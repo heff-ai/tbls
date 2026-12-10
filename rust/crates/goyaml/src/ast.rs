@@ -1,9 +1,9 @@
 //! Port of the goccy/go-yaml v1.19.2 `ast` node kinds the encoder and the re-parse of
 //! `MarshalYAML` output produce, with their `String()` (printing) and `AddColumn`.
 
-use super::gostr::go_quote;
-use super::token::{Arena, TT, TokId, detect_line_break_character, literal_block_header};
-use crate::error::{Error, Result};
+use crate::gostr::go_quote;
+use crate::token::{Arena, TT, TokId, detect_line_break_character, literal_block_header};
+use crate::{Error, Result};
 
 /// A go-yaml AST node.
 #[derive(Debug, Clone)]
@@ -44,10 +44,12 @@ pub enum Node {
         start: TokId,
         value: Option<Box<Node>>,
     },
-    /// `TagNode` (`!tag value`).
+    /// `TagNode` (`!tag value`); `directive` is whether `Directive` is set (a `%TAG`
+    /// directive for `!!` was seen).
     Tag {
         start: TokId,
         value: Option<Box<Node>>,
+        directive: bool,
     },
     /// `DirectiveNode` (`%NAME values`).
     Directive {
@@ -74,6 +76,8 @@ pub struct MappingNode {
 #[derive(Debug, Clone)]
 pub struct MappingValueNode {
     pub start: Option<TokId>,
+    /// `CollectEntry`: the ',' before this entry in a flow mapping.
+    pub collect_entry: Option<TokId>,
     pub key: Box<Node>,
     pub value: Box<Node>,
 }
@@ -85,6 +89,8 @@ pub struct SequenceNode {
     pub end: Option<TokId>,
     pub is_flow: bool,
     pub values: Vec<Node>,
+    /// `Entries[i].Start` of each value: the '-' (block) or ',' before it (flow).
+    pub entries: Vec<Option<TokId>>,
 }
 
 fn nil_deref() -> Error {
@@ -172,7 +178,7 @@ impl Node {
             }
             Node::MappingKey { start, value }
             | Node::Alias { start, value }
-            | Node::Tag { start, value } => {
+            | Node::Tag { start, value, .. } => {
                 a.add_column(Some(*start), col);
                 if let Some(v) = value {
                     v.add_column(a, col);
@@ -240,7 +246,7 @@ impl Node {
                 Ok(format!("{anchor} {vs}"))
             }
             Node::Alias { value, .. } => Ok(format!("*{}", need(value)?.string(a)?)),
-            Node::Tag { start, value } => {
+            Node::Tag { start, value, .. } => {
                 let v = need(value)?;
                 let vs = v.string(a)?;
                 if v.is_block_collection() {

@@ -1,0 +1,431 @@
+{
+ "tlsmlkem=0": {
+  "max0": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": [
+    {
+     "group": 29,
+     "len": 32
+    }
+   ],
+   "versions": [
+    772,
+    771
+   ]
+  },
+  "max303": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": null,
+   "versions": [
+    771
+   ]
+  }
+ },
+ "tlssecpmlkem=0": {
+  "max0": {
+   "groups": [
+    4588,
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": [
+    {
+     "group": 4588,
+     "len": 1216
+    },
+    {
+     "group": 29,
+     "len": 32
+    }
+   ],
+   "versions": [
+    772,
+    771
+   ]
+  },
+  "max303": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": null,
+   "versions": [
+    771
+   ]
+  }
+ },
+ "tlsmlkem=1,tlsmlkem=0": {
+  "max0": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": [
+    {
+     "group": 29,
+     "len": 32
+    }
+   ],
+   "versions": [
+    772,
+    771
+   ]
+  },
+  "max303": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": null,
+   "versions": [
+    771
+   ]
+  }
+ },
+ "tlsmlkem=0,tlsmlkem=1": {
+  "max0": {
+   "groups": [
+    4588,
+    4587,
+    4589,
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": [
+    {
+     "group": 4588,
+     "len": 1216
+    },
+    {
+     "group": 29,
+     "len": 32
+    }
+   ],
+   "versions": [
+    772,
+    771
+   ]
+  },
+  "max303": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": null,
+   "versions": [
+    771
+   ]
+  }
+ },
+ " tlsmlkem=0": {
+  "max0": {
+   "groups": [
+    4588,
+    4587,
+    4589,
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": [
+    {
+     "group": 4588,
+     "len": 1216
+    },
+    {
+     "group": 29,
+     "len": 32
+    }
+   ],
+   "versions": [
+    772,
+    771
+   ]
+  },
+  "max303": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": null,
+   "versions": [
+    771
+   ]
+  }
+ },
+ "tlsmlkem=0#abc": {
+  "max0": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": [
+    {
+     "group": 29,
+     "len": 32
+    }
+   ],
+   "versions": [
+    772,
+    771
+   ]
+  },
+  "max303": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": null,
+   "versions": [
+    771
+   ]
+  }
+ },
+ "tlssecpmlkem=0,tlsmlkem=1": {
+  "max0": {
+   "groups": [
+    4588,
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": [
+    {
+     "group": 4588,
+     "len": 1216
+    },
+    {
+     "group": 29,
+     "len": 32
+    }
+   ],
+   "versions": [
+    772,
+    771
+   ]
+  },
+  "max303": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": null,
+   "versions": [
+    771
+   ]
+  }
+ },
+ "tlsmlkem=00": {
+  "max0": {
+   "groups": [
+    4588,
+    4587,
+    4589,
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": [
+    {
+     "group": 4588,
+     "len": 1216
+    },
+    {
+     "group": 29,
+     "len": 32
+    }
+   ],
+   "versions": [
+    772,
+    771
+   ]
+  },
+  "max303": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": null,
+   "versions": [
+    771
+   ]
+  }
+ },
+ "x=1,tlsmlkem=0,y=2": {
+  "max0": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": [
+    {
+     "group": 29,
+     "len": 32
+    }
+   ],
+   "versions": [
+    772,
+    771
+   ]
+  },
+  "max303": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": null,
+   "versions": [
+    771
+   ]
+  }
+ },
+ "tlsmlkem=0,tlssecpmlkem=1": {
+  "max0": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": [
+    {
+     "group": 29,
+     "len": 32
+    }
+   ],
+   "versions": [
+    772,
+    771
+   ]
+  },
+  "max303": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": null,
+   "versions": [
+    771
+   ]
+  }
+ },
+ "TLSMLKEM=0": {
+  "max0": {
+   "groups": [
+    4588,
+    4587,
+    4589,
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": [
+    {
+     "group": 4588,
+     "len": 1216
+    },
+    {
+     "group": 29,
+     "len": 32
+    }
+   ],
+   "versions": [
+    772,
+    771
+   ]
+  },
+  "max303": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": null,
+   "versions": [
+    771
+   ]
+  }
+ },
+ "tlsmlkem=0 ": {
+  "max0": {
+   "groups": [
+    4588,
+    4587,
+    4589,
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": [
+    {
+     "group": 4588,
+     "len": 1216
+    },
+    {
+     "group": 29,
+     "len": 32
+    }
+   ],
+   "versions": [
+    772,
+    771
+   ]
+  },
+  "max303": {
+   "groups": [
+    29,
+    23,
+    24,
+    25
+   ],
+   "key_shares": null,
+   "versions": [
+    771
+   ]
+  }
+ }
+}

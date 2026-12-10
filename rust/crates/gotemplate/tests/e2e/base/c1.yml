@@ -1,0 +1,17 @@
+dsn: sqlite://@BASE@/db.sqlite3
+docPath: docs
+er:
+  format: mermaid
+templates:
+  md:
+    index: templates/index.md.tmpl
+    table: templates/table.md.tmpl
+  dot:
+    schema: templates/schema.dot.tmpl
+    table: templates/table.dot.tmpl
+  puml:
+    schema: templates/schema.puml.tmpl
+    table: templates/table.puml.tmpl
+  mermaid:
+    schema: templates/schema.mermaid.tmpl
+    table: templates/table.mermaid.tmpl

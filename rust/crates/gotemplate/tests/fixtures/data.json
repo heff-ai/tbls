@@ -1,0 +1,2960 @@
+{
+ "funcs": {
+  "add": "func(int, int) int",
+  "colorize": "func(main.Color) string",
+  "errf": "func(string) error",
+  "f64": "func(float64) float64",
+  "fail": "func() (string, error)",
+  "i8": "func(int8) int8",
+  "ident": "func(interface {}) interface {}",
+  "inner": "func() *main.Inner",
+  "isnil": "func(*main.Inner) bool",
+  "join": "func(string, ...string) string",
+  "mk": "func() map[string]int",
+  "nothing": "func() interface {}",
+  "panicky": "func() string",
+  "strs": "func() []string",
+  "u8": "func(uint8) uint8",
+  "upper": "func(string) string"
+ },
+ "roots": [
+  {
+   "t": "map[string]interface {}",
+   "v": [
+    [
+     {
+      "t": "string",
+      "v": "Rows"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "[][]string",
+       "v": {
+        "cap": 2,
+        "items": [
+         {
+          "t": "[]string",
+          "v": {
+           "cap": 2,
+           "items": [
+            {
+             "t": "string",
+             "v": "a"
+            },
+            {
+             "t": "string",
+             "v": "b"
+            }
+           ]
+          }
+         },
+         {
+          "t": "[]string",
+          "v": {
+           "cap": 2,
+           "items": [
+            {
+             "t": "string",
+             "v": "c"
+            },
+            {
+             "t": "string",
+             "v": "d"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Num"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "main.Num",
+       "v": "5"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Small"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "float64",
+       "v": "1e-07"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Strs"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "[]string",
+       "v": {
+        "cap": 3,
+        "items": [
+         {
+          "t": "string",
+          "v": "x"
+         },
+         {
+          "t": "string",
+          "v": "y"
+         },
+         {
+          "t": "string",
+          "v": "z"
+         }
+        ]
+       }
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "MB"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "map[bool]string",
+       "v": [
+        [
+         {
+          "t": "bool",
+          "v": true
+         },
+         {
+          "t": "string",
+          "v": "yes"
+         }
+        ],
+        [
+         {
+          "t": "bool",
+          "v": false
+         },
+         {
+          "t": "string",
+          "v": "no"
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "O"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "*main.Outer",
+       "v": {
+        "elem": {
+         "t": "main.Outer",
+         "v": [
+          {
+           "t": "main.Inner",
+           "v": [
+            {
+             "t": "string",
+             "v": "inner"
+            },
+            {
+             "t": "int",
+             "v": "7"
+            },
+            {
+             "t": "float64",
+             "v": "2.25"
+            },
+            {
+             "t": "[]string",
+             "v": {
+              "cap": 2,
+              "items": [
+               {
+                "t": "string",
+                "v": "t1"
+               },
+               {
+                "t": "string",
+                "v": "t2"
+               }
+              ]
+             }
+            },
+            {
+             "t": "int",
+             "v": "9"
+            }
+           ]
+          },
+          {
+           "t": "*main.Inner",
+           "v": {
+            "elem": {
+             "t": "main.Inner",
+             "v": [
+              {
+               "t": "string",
+               "v": "pointed"
+              },
+              {
+               "t": "int",
+               "v": "-1"
+              },
+              {
+               "t": "float64",
+               "v": "-0.5"
+              },
+              {
+               "t": "[]string",
+               "v": null
+              },
+              {
+               "t": "int",
+               "v": "0"
+              }
+             ]
+            },
+            "id": 2
+           }
+          },
+          {
+           "t": "*main.Inner",
+           "v": null
+          },
+          {
+           "t": "map[string]int",
+           "v": [
+            [
+             {
+              "t": "string",
+              "v": "b"
+             },
+             {
+              "t": "int",
+              "v": "2"
+             }
+            ],
+            [
+             {
+              "t": "string",
+              "v": "a"
+             },
+             {
+              "t": "int",
+              "v": "1"
+             }
+            ],
+            [
+             {
+              "t": "string",
+              "v": "c"
+             },
+             {
+              "t": "int",
+              "v": "3"
+             }
+            ]
+           ]
+          },
+          {
+           "t": "map[string]interface {}",
+           "v": [
+            [
+             {
+              "t": "string",
+              "v": "z"
+             },
+             {
+              "t": "interface {}",
+              "v": null
+             }
+            ],
+            [
+             {
+              "t": "string",
+              "v": "x"
+             },
+             {
+              "t": "interface {}",
+              "v": {
+               "t": "int",
+               "v": "1"
+              }
+             }
+            ],
+            [
+             {
+              "t": "string",
+              "v": "y"
+             },
+             {
+              "t": "interface {}",
+              "v": {
+               "t": "string",
+               "v": "why"
+              }
+             }
+            ],
+            [
+             {
+              "t": "string",
+              "v": "w"
+             },
+             {
+              "t": "interface {}",
+              "v": {
+               "t": "[]string",
+               "v": {
+                "cap": 2,
+                "items": [
+                 {
+                  "t": "string",
+                  "v": "p"
+                 },
+                 {
+                  "t": "string",
+                  "v": "q"
+                 }
+                ]
+               }
+              }
+             }
+            ]
+           ]
+          },
+          {
+           "t": "[]int",
+           "v": {
+            "cap": 3,
+            "items": [
+             {
+              "t": "int",
+              "v": "3"
+             },
+             {
+              "t": "int",
+              "v": "1"
+             },
+             {
+              "t": "int",
+              "v": "2"
+             }
+            ]
+           }
+          },
+          {
+           "t": "[]string",
+           "v": {
+            "cap": 3,
+            "items": [
+             {
+              "t": "string",
+              "v": "x"
+             },
+             {
+              "t": "string",
+              "v": "y"
+             },
+             {
+              "t": "string",
+              "v": "z"
+             }
+            ]
+           }
+          },
+          {
+           "t": "interface {}",
+           "v": {
+            "t": "string",
+            "v": "in iface"
+           }
+          },
+          {
+           "t": "interface {}",
+           "v": null
+          },
+          {
+           "t": "func(string) string",
+           "v": {
+            "fn": "upper"
+           }
+          },
+          {
+           "t": "func() string",
+           "v": null
+          },
+          {
+           "t": "main.Color",
+           "v": "red"
+          },
+          {
+           "t": "main.PColor",
+           "v": "blue"
+          },
+          {
+           "t": "bool",
+           "v": true
+          },
+          {
+           "t": "uint8",
+           "v": "200"
+          },
+          {
+           "t": "int64",
+           "v": "-9000000000"
+          },
+          {
+           "t": "main.Num",
+           "v": "12"
+          },
+          {
+           "t": "[][]string",
+           "v": {
+            "cap": 3,
+            "items": [
+             {
+              "t": "[]string",
+              "v": {
+               "cap": 2,
+               "items": [
+                {
+                 "t": "string",
+                 "v": "a"
+                },
+                {
+                 "t": "string",
+                 "v": "b"
+                }
+               ]
+              }
+             },
+             {
+              "t": "[]string",
+              "v": {
+               "cap": 2,
+               "items": [
+                {
+                 "t": "string",
+                 "v": "c"
+                },
+                {
+                 "t": "string",
+                 "v": "d"
+                }
+               ]
+              }
+             },
+             {
+              "t": "[]string",
+              "v": {
+               "cap": 0,
+               "items": []
+              }
+             }
+            ]
+           }
+          },
+          {
+           "t": "[]main.Inner",
+           "v": {
+            "cap": 2,
+            "items": [
+             {
+              "t": "main.Inner",
+              "v": [
+               {
+                "t": "string",
+                "v": "inner"
+               },
+               {
+                "t": "int",
+                "v": "7"
+               },
+               {
+                "t": "float64",
+                "v": "2.25"
+               },
+               {
+                "t": "[]string",
+                "v": {
+                 "cap": 2,
+                 "items": [
+                  {
+                   "t": "string",
+                   "v": "t1"
+                  },
+                  {
+                   "t": "string",
+                   "v": "t2"
+                  }
+                 ]
+                }
+               },
+               {
+                "t": "int",
+                "v": "9"
+               }
+              ]
+             },
+             {
+              "t": "main.Inner",
+              "v": [
+               {
+                "t": "string",
+                "v": "second"
+               },
+               {
+                "t": "int",
+                "v": "2"
+               },
+               {
+                "t": "float64",
+                "v": "0"
+               },
+               {
+                "t": "[]string",
+                "v": null
+               },
+               {
+                "t": "int",
+                "v": "0"
+               }
+              ]
+             }
+            ]
+           }
+          },
+          {
+           "t": "[]*main.Inner",
+           "v": {
+            "cap": 2,
+            "items": [
+             {
+              "t": "*main.Inner",
+              "v": {
+               "id": 2
+              }
+             },
+             {
+              "t": "*main.Inner",
+              "v": null
+             }
+            ]
+           }
+          },
+          {
+           "t": "schema.Labels",
+           "v": {
+            "cap": 2,
+            "items": [
+             {
+              "t": "*schema.Label",
+              "v": {
+               "elem": {
+                "t": "schema.Label",
+                "v": [
+                 {
+                  "t": "string",
+                  "v": "l1"
+                 },
+                 {
+                  "t": "bool",
+                  "v": false
+                 }
+                ]
+               },
+               "id": 3
+              }
+             },
+             {
+              "t": "*schema.Label",
+              "v": {
+               "elem": {
+                "t": "schema.Label",
+                "v": [
+                 {
+                  "t": "string",
+                  "v": "l2"
+                 },
+                 {
+                  "t": "bool",
+                  "v": true
+                 }
+                ]
+               },
+               "id": 4
+              }
+             }
+            ]
+           }
+          },
+          {
+           "t": "schema.Cardinality",
+           "v": "zero_or_more"
+          },
+          {
+           "t": "string",
+           "v": "hidden"
+          }
+         ]
+        },
+        "id": 1
+       }
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "OV"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "main.Outer",
+       "v": [
+        {
+         "t": "main.Inner",
+         "v": [
+          {
+           "t": "string",
+           "v": "inner"
+          },
+          {
+           "t": "int",
+           "v": "7"
+          },
+          {
+           "t": "float64",
+           "v": "2.25"
+          },
+          {
+           "t": "[]string",
+           "v": {
+            "cap": 2,
+            "items": [
+             {
+              "t": "string",
+              "v": "t1"
+             },
+             {
+              "t": "string",
+              "v": "t2"
+             }
+            ]
+           }
+          },
+          {
+           "t": "int",
+           "v": "9"
+          }
+         ]
+        },
+        {
+         "t": "*main.Inner",
+         "v": {
+          "id": 2
+         }
+        },
+        {
+         "t": "*main.Inner",
+         "v": null
+        },
+        {
+         "t": "map[string]int",
+         "v": [
+          [
+           {
+            "t": "string",
+            "v": "c"
+           },
+           {
+            "t": "int",
+            "v": "3"
+           }
+          ],
+          [
+           {
+            "t": "string",
+            "v": "b"
+           },
+           {
+            "t": "int",
+            "v": "2"
+           }
+          ],
+          [
+           {
+            "t": "string",
+            "v": "a"
+           },
+           {
+            "t": "int",
+            "v": "1"
+           }
+          ]
+         ]
+        },
+        {
+         "t": "map[string]interface {}",
+         "v": [
+          [
+           {
+            "t": "string",
+            "v": "z"
+           },
+           {
+            "t": "interface {}",
+            "v": null
+           }
+          ],
+          [
+           {
+            "t": "string",
+            "v": "x"
+           },
+           {
+            "t": "interface {}",
+            "v": {
+             "t": "int",
+             "v": "1"
+            }
+           }
+          ],
+          [
+           {
+            "t": "string",
+            "v": "y"
+           },
+           {
+            "t": "interface {}",
+            "v": {
+             "t": "string",
+             "v": "why"
+            }
+           }
+          ],
+          [
+           {
+            "t": "string",
+            "v": "w"
+           },
+           {
+            "t": "interface {}",
+            "v": {
+             "t": "[]string",
+             "v": {
+              "cap": 2,
+              "items": [
+               {
+                "t": "string",
+                "v": "p"
+               },
+               {
+                "t": "string",
+                "v": "q"
+               }
+              ]
+             }
+            }
+           }
+          ]
+         ]
+        },
+        {
+         "t": "[]int",
+         "v": {
+          "cap": 3,
+          "items": [
+           {
+            "t": "int",
+            "v": "3"
+           },
+           {
+            "t": "int",
+            "v": "1"
+           },
+           {
+            "t": "int",
+            "v": "2"
+           }
+          ]
+         }
+        },
+        {
+         "t": "[]string",
+         "v": {
+          "cap": 3,
+          "items": [
+           {
+            "t": "string",
+            "v": "x"
+           },
+           {
+            "t": "string",
+            "v": "y"
+           },
+           {
+            "t": "string",
+            "v": "z"
+           }
+          ]
+         }
+        },
+        {
+         "t": "interface {}",
+         "v": {
+          "t": "string",
+          "v": "in iface"
+         }
+        },
+        {
+         "t": "interface {}",
+         "v": null
+        },
+        {
+         "t": "func(string) string",
+         "v": {
+          "fn": "upper"
+         }
+        },
+        {
+         "t": "func() string",
+         "v": null
+        },
+        {
+         "t": "main.Color",
+         "v": "red"
+        },
+        {
+         "t": "main.PColor",
+         "v": "blue"
+        },
+        {
+         "t": "bool",
+         "v": true
+        },
+        {
+         "t": "uint8",
+         "v": "200"
+        },
+        {
+         "t": "int64",
+         "v": "-9000000000"
+        },
+        {
+         "t": "main.Num",
+         "v": "12"
+        },
+        {
+         "t": "[][]string",
+         "v": {
+          "cap": 3,
+          "items": [
+           {
+            "t": "[]string",
+            "v": {
+             "cap": 2,
+             "items": [
+              {
+               "t": "string",
+               "v": "a"
+              },
+              {
+               "t": "string",
+               "v": "b"
+              }
+             ]
+            }
+           },
+           {
+            "t": "[]string",
+            "v": {
+             "cap": 2,
+             "items": [
+              {
+               "t": "string",
+               "v": "c"
+              },
+              {
+               "t": "string",
+               "v": "d"
+              }
+             ]
+            }
+           },
+           {
+            "t": "[]string",
+            "v": {
+             "cap": 0,
+             "items": []
+            }
+           }
+          ]
+         }
+        },
+        {
+         "t": "[]main.Inner",
+         "v": {
+          "cap": 2,
+          "items": [
+           {
+            "t": "main.Inner",
+            "v": [
+             {
+              "t": "string",
+              "v": "inner"
+             },
+             {
+              "t": "int",
+              "v": "7"
+             },
+             {
+              "t": "float64",
+              "v": "2.25"
+             },
+             {
+              "t": "[]string",
+              "v": {
+               "cap": 2,
+               "items": [
+                {
+                 "t": "string",
+                 "v": "t1"
+                },
+                {
+                 "t": "string",
+                 "v": "t2"
+                }
+               ]
+              }
+             },
+             {
+              "t": "int",
+              "v": "9"
+             }
+            ]
+           },
+           {
+            "t": "main.Inner",
+            "v": [
+             {
+              "t": "string",
+              "v": "second"
+             },
+             {
+              "t": "int",
+              "v": "2"
+             },
+             {
+              "t": "float64",
+              "v": "0"
+             },
+             {
+              "t": "[]string",
+              "v": null
+             },
+             {
+              "t": "int",
+              "v": "0"
+             }
+            ]
+           }
+          ]
+         }
+        },
+        {
+         "t": "[]*main.Inner",
+         "v": {
+          "cap": 2,
+          "items": [
+           {
+            "t": "*main.Inner",
+            "v": {
+             "id": 2
+            }
+           },
+           {
+            "t": "*main.Inner",
+            "v": null
+           }
+          ]
+         }
+        },
+        {
+         "t": "schema.Labels",
+         "v": {
+          "cap": 2,
+          "items": [
+           {
+            "t": "*schema.Label",
+            "v": {
+             "id": 3
+            }
+           },
+           {
+            "t": "*schema.Label",
+            "v": {
+             "id": 4
+            }
+           }
+          ]
+         }
+        },
+        {
+         "t": "schema.Cardinality",
+         "v": "zero_or_more"
+        },
+        {
+         "t": "string",
+         "v": "hidden"
+        }
+       ]
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Col"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "main.Color",
+       "v": "green"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "U"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "uint",
+       "v": "7"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "F"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "float64",
+       "v": "1.5"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "NilS"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "[]string",
+       "v": null
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "In"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "main.Inner",
+       "v": [
+        {
+         "t": "string",
+         "v": "inner"
+        },
+        {
+         "t": "int",
+         "v": "7"
+        },
+        {
+         "t": "float64",
+         "v": "2.25"
+        },
+        {
+         "t": "[]string",
+         "v": {
+          "cap": 2,
+          "items": [
+           {
+            "t": "string",
+            "v": "t1"
+           },
+           {
+            "t": "string",
+            "v": "t2"
+           }
+          ]
+         }
+        },
+        {
+         "t": "int",
+         "v": "9"
+        }
+       ]
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "I8"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "int8",
+       "v": "-3"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Fn"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "func(string) string",
+       "v": {
+        "fn": "upper"
+       }
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "M"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "map[string]int",
+       "v": [
+        [
+         {
+          "t": "string",
+          "v": "b"
+         },
+         {
+          "t": "int",
+          "v": "2"
+         }
+        ],
+        [
+         {
+          "t": "string",
+          "v": "a"
+         },
+         {
+          "t": "int",
+          "v": "1"
+         }
+        ],
+        [
+         {
+          "t": "string",
+          "v": "c"
+         },
+         {
+          "t": "int",
+          "v": "3"
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "U64"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "uint64",
+       "v": "18446744073709551615"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "S"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "[]interface {}",
+       "v": {
+        "cap": 5,
+        "items": [
+         {
+          "t": "interface {}",
+          "v": {
+           "t": "int",
+           "v": "1"
+          }
+         },
+         {
+          "t": "interface {}",
+          "v": {
+           "t": "string",
+           "v": "a"
+          }
+         },
+         {
+          "t": "interface {}",
+          "v": {
+           "t": "float64",
+           "v": "2.5"
+          }
+         },
+         {
+          "t": "interface {}",
+          "v": null
+         },
+         {
+          "t": "interface {}",
+          "v": {
+           "t": "bool",
+           "v": true
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "EmptyM"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "map[string]int",
+       "v": []
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Str"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "string",
+       "v": "héllo \u003cb\u003e\u0026\"' =\\"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Card"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "schema.Cardinality",
+       "v": "one_or_more"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Nil"
+     },
+     {
+      "t": "interface {}",
+      "v": null
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Name"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "string",
+       "v": "tbls"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Third"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "float64",
+       "v": "0.3333333333333333"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "NegZ"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "float64",
+       "v": "-1.25e-300"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Labels"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "schema.Labels",
+       "v": {
+        "cap": 1,
+        "items": [
+         {
+          "t": "*schema.Label",
+          "v": {
+           "elem": {
+            "t": "schema.Label",
+            "v": [
+             {
+              "t": "string",
+              "v": "x"
+             },
+             {
+              "t": "bool",
+              "v": false
+             }
+            ]
+           },
+           "id": 5
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Big"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "float64",
+       "v": "1e+21"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "T"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "bool",
+       "v": true
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "MI"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "map[string]interface {}",
+       "v": [
+        [
+         {
+          "t": "string",
+          "v": "nil"
+         },
+         {
+          "t": "interface {}",
+          "v": null
+         }
+        ],
+        [
+         {
+          "t": "string",
+          "v": "k"
+         },
+         {
+          "t": "interface {}",
+          "v": {
+           "t": "string",
+           "v": "v"
+          }
+         }
+        ],
+        [
+         {
+          "t": "string",
+          "v": "n"
+         },
+         {
+          "t": "interface {}",
+          "v": {
+           "t": "int",
+           "v": "1"
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "MM"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "map[int]string",
+       "v": [
+        [
+         {
+          "t": "int",
+          "v": "3"
+         },
+         {
+          "t": "string",
+          "v": "c"
+         }
+        ],
+        [
+         {
+          "t": "int",
+          "v": "1"
+         },
+         {
+          "t": "string",
+          "v": "a"
+         }
+        ],
+        [
+         {
+          "t": "int",
+          "v": "-2"
+         },
+         {
+          "t": "string",
+          "v": "neg"
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Uni"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "string",
+       "v": "日本語\u2028\u0001"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "N"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "int",
+       "v": "3"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Fl"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "bool",
+       "v": false
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Empty"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "[]string",
+       "v": {
+        "cap": 0,
+        "items": []
+       }
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "ZeroF"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "float64",
+       "v": "0"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Neg"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "int",
+       "v": "-2"
+      }
+     }
+    ],
+    [
+     {
+      "t": "string",
+      "v": "Zero"
+     },
+     {
+      "t": "interface {}",
+      "v": {
+       "t": "int",
+       "v": "0"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "t": "*main.Outer",
+   "v": {
+    "id": 1
+   }
+  },
+  null,
+  {
+   "t": "int",
+   "v": "42"
+  },
+  {
+   "t": "string",
+   "v": "string root"
+  },
+  {
+   "t": "[]int",
+   "v": {
+    "cap": 3,
+    "items": [
+     {
+      "t": "int",
+      "v": "1"
+     },
+     {
+      "t": "int",
+      "v": "2"
+     },
+     {
+      "t": "int",
+      "v": "3"
+     }
+    ]
+   }
+  },
+  {
+   "t": "main.Outer",
+   "v": [
+    {
+     "t": "main.Inner",
+     "v": [
+      {
+       "t": "string",
+       "v": "inner"
+      },
+      {
+       "t": "int",
+       "v": "7"
+      },
+      {
+       "t": "float64",
+       "v": "2.25"
+      },
+      {
+       "t": "[]string",
+       "v": {
+        "cap": 2,
+        "items": [
+         {
+          "t": "string",
+          "v": "t1"
+         },
+         {
+          "t": "string",
+          "v": "t2"
+         }
+        ]
+       }
+      },
+      {
+       "t": "int",
+       "v": "9"
+      }
+     ]
+    },
+    {
+     "t": "*main.Inner",
+     "v": {
+      "id": 2
+     }
+    },
+    {
+     "t": "*main.Inner",
+     "v": null
+    },
+    {
+     "t": "map[string]int",
+     "v": [
+      [
+       {
+        "t": "string",
+        "v": "b"
+       },
+       {
+        "t": "int",
+        "v": "2"
+       }
+      ],
+      [
+       {
+        "t": "string",
+        "v": "a"
+       },
+       {
+        "t": "int",
+        "v": "1"
+       }
+      ],
+      [
+       {
+        "t": "string",
+        "v": "c"
+       },
+       {
+        "t": "int",
+        "v": "3"
+       }
+      ]
+     ]
+    },
+    {
+     "t": "map[string]interface {}",
+     "v": [
+      [
+       {
+        "t": "string",
+        "v": "y"
+       },
+       {
+        "t": "interface {}",
+        "v": {
+         "t": "string",
+         "v": "why"
+        }
+       }
+      ],
+      [
+       {
+        "t": "string",
+        "v": "w"
+       },
+       {
+        "t": "interface {}",
+        "v": {
+         "t": "[]string",
+         "v": {
+          "cap": 2,
+          "items": [
+           {
+            "t": "string",
+            "v": "p"
+           },
+           {
+            "t": "string",
+            "v": "q"
+           }
+          ]
+         }
+        }
+       }
+      ],
+      [
+       {
+        "t": "string",
+        "v": "z"
+       },
+       {
+        "t": "interface {}",
+        "v": null
+       }
+      ],
+      [
+       {
+        "t": "string",
+        "v": "x"
+       },
+       {
+        "t": "interface {}",
+        "v": {
+         "t": "int",
+         "v": "1"
+        }
+       }
+      ]
+     ]
+    },
+    {
+     "t": "[]int",
+     "v": {
+      "cap": 3,
+      "items": [
+       {
+        "t": "int",
+        "v": "3"
+       },
+       {
+        "t": "int",
+        "v": "1"
+       },
+       {
+        "t": "int",
+        "v": "2"
+       }
+      ]
+     }
+    },
+    {
+     "t": "[]string",
+     "v": {
+      "cap": 3,
+      "items": [
+       {
+        "t": "string",
+        "v": "x"
+       },
+       {
+        "t": "string",
+        "v": "y"
+       },
+       {
+        "t": "string",
+        "v": "z"
+       }
+      ]
+     }
+    },
+    {
+     "t": "interface {}",
+     "v": {
+      "t": "string",
+      "v": "in iface"
+     }
+    },
+    {
+     "t": "interface {}",
+     "v": null
+    },
+    {
+     "t": "func(string) string",
+     "v": {
+      "fn": "upper"
+     }
+    },
+    {
+     "t": "func() string",
+     "v": null
+    },
+    {
+     "t": "main.Color",
+     "v": "red"
+    },
+    {
+     "t": "main.PColor",
+     "v": "blue"
+    },
+    {
+     "t": "bool",
+     "v": true
+    },
+    {
+     "t": "uint8",
+     "v": "200"
+    },
+    {
+     "t": "int64",
+     "v": "-9000000000"
+    },
+    {
+     "t": "main.Num",
+     "v": "12"
+    },
+    {
+     "t": "[][]string",
+     "v": {
+      "cap": 3,
+      "items": [
+       {
+        "t": "[]string",
+        "v": {
+         "cap": 2,
+         "items": [
+          {
+           "t": "string",
+           "v": "a"
+          },
+          {
+           "t": "string",
+           "v": "b"
+          }
+         ]
+        }
+       },
+       {
+        "t": "[]string",
+        "v": {
+         "cap": 2,
+         "items": [
+          {
+           "t": "string",
+           "v": "c"
+          },
+          {
+           "t": "string",
+           "v": "d"
+          }
+         ]
+        }
+       },
+       {
+        "t": "[]string",
+        "v": {
+         "cap": 0,
+         "items": []
+        }
+       }
+      ]
+     }
+    },
+    {
+     "t": "[]main.Inner",
+     "v": {
+      "cap": 2,
+      "items": [
+       {
+        "t": "main.Inner",
+        "v": [
+         {
+          "t": "string",
+          "v": "inner"
+         },
+         {
+          "t": "int",
+          "v": "7"
+         },
+         {
+          "t": "float64",
+          "v": "2.25"
+         },
+         {
+          "t": "[]string",
+          "v": {
+           "cap": 2,
+           "items": [
+            {
+             "t": "string",
+             "v": "t1"
+            },
+            {
+             "t": "string",
+             "v": "t2"
+            }
+           ]
+          }
+         },
+         {
+          "t": "int",
+          "v": "9"
+         }
+        ]
+       },
+       {
+        "t": "main.Inner",
+        "v": [
+         {
+          "t": "string",
+          "v": "second"
+         },
+         {
+          "t": "int",
+          "v": "2"
+         },
+         {
+          "t": "float64",
+          "v": "0"
+         },
+         {
+          "t": "[]string",
+          "v": null
+         },
+         {
+          "t": "int",
+          "v": "0"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "t": "[]*main.Inner",
+     "v": {
+      "cap": 2,
+      "items": [
+       {
+        "t": "*main.Inner",
+        "v": {
+         "id": 2
+        }
+       },
+       {
+        "t": "*main.Inner",
+        "v": null
+       }
+      ]
+     }
+    },
+    {
+     "t": "schema.Labels",
+     "v": {
+      "cap": 2,
+      "items": [
+       {
+        "t": "*schema.Label",
+        "v": {
+         "id": 3
+        }
+       },
+       {
+        "t": "*schema.Label",
+        "v": {
+         "id": 4
+        }
+       }
+      ]
+     }
+    },
+    {
+     "t": "schema.Cardinality",
+     "v": "zero_or_more"
+    },
+    {
+     "t": "string",
+     "v": "hidden"
+    }
+   ]
+  },
+  {
+   "t": "main.Inner",
+   "v": [
+    {
+     "t": "string",
+     "v": "inner"
+    },
+    {
+     "t": "int",
+     "v": "7"
+    },
+    {
+     "t": "float64",
+     "v": "2.25"
+    },
+    {
+     "t": "[]string",
+     "v": {
+      "cap": 2,
+      "items": [
+       {
+        "t": "string",
+        "v": "t1"
+       },
+       {
+        "t": "string",
+        "v": "t2"
+       }
+      ]
+     }
+    },
+    {
+     "t": "int",
+     "v": "9"
+    }
+   ]
+  }
+ ],
+ "types": [
+  {
+   "name": "map[string]interface {}",
+   "kind": "map",
+   "named": false,
+   "underlying": "map[string]interface {}",
+   "elem": "interface {}",
+   "key": "string",
+   "comparable": false
+  },
+  {
+   "name": "string",
+   "kind": "string",
+   "named": true,
+   "underlying": "string",
+   "comparable": true
+  },
+  {
+   "name": "interface {}",
+   "kind": "interface",
+   "named": false,
+   "underlying": "interface {}",
+   "comparable": true
+  },
+  {
+   "name": "[][]string",
+   "kind": "slice",
+   "named": false,
+   "underlying": "[][]string",
+   "elem": "[]string",
+   "comparable": false
+  },
+  {
+   "name": "[]string",
+   "kind": "slice",
+   "named": false,
+   "underlying": "[]string",
+   "elem": "string",
+   "comparable": false
+  },
+  {
+   "name": "main.Num",
+   "kind": "int",
+   "named": true,
+   "underlying": "int",
+   "comparable": true
+  },
+  {
+   "name": "float64",
+   "kind": "float64",
+   "named": true,
+   "underlying": "float64",
+   "comparable": true
+  },
+  {
+   "name": "map[bool]string",
+   "kind": "map",
+   "named": false,
+   "underlying": "map[bool]string",
+   "elem": "string",
+   "key": "bool",
+   "comparable": false
+  },
+  {
+   "name": "bool",
+   "kind": "bool",
+   "named": true,
+   "underlying": "bool",
+   "comparable": true
+  },
+  {
+   "name": "*main.Outer",
+   "kind": "ptr",
+   "named": false,
+   "underlying": "*main.Outer",
+   "elem": "main.Outer",
+   "comparable": true
+  },
+  {
+   "name": "main.Outer",
+   "kind": "struct",
+   "named": true,
+   "underlying": "\u003cmain.Outer\u003e",
+   "fields": [
+    {
+     "name": "In",
+     "exported": true,
+     "type": "main.Inner"
+    },
+    {
+     "name": "P",
+     "exported": true,
+     "type": "*main.Inner"
+    },
+    {
+     "name": "NilP",
+     "exported": true,
+     "type": "*main.Inner"
+    },
+    {
+     "name": "M",
+     "exported": true,
+     "type": "map[string]int"
+    },
+    {
+     "name": "MI",
+     "exported": true,
+     "type": "map[string]interface {}"
+    },
+    {
+     "name": "S",
+     "exported": true,
+     "type": "[]int"
+    },
+    {
+     "name": "Strs",
+     "exported": true,
+     "type": "[]string"
+    },
+    {
+     "name": "Iface",
+     "exported": true,
+     "type": "interface {}"
+    },
+    {
+     "name": "NilI",
+     "exported": true,
+     "type": "interface {}"
+    },
+    {
+     "name": "Fn",
+     "exported": true,
+     "type": "func(string) string"
+    },
+    {
+     "name": "NilFn",
+     "exported": true,
+     "type": "func() string"
+    },
+    {
+     "name": "Col",
+     "exported": true,
+     "type": "main.Color"
+    },
+    {
+     "name": "PCol",
+     "exported": true,
+     "type": "main.PColor"
+    },
+    {
+     "name": "B",
+     "exported": true,
+     "type": "bool"
+    },
+    {
+     "name": "U",
+     "exported": true,
+     "type": "uint8"
+    },
+    {
+     "name": "I64",
+     "exported": true,
+     "type": "int64"
+    },
+    {
+     "name": "Num",
+     "exported": true,
+     "type": "main.Num"
+    },
+    {
+     "name": "Rows",
+     "exported": true,
+     "type": "[][]string"
+    },
+    {
+     "name": "Inners",
+     "exported": true,
+     "type": "[]main.Inner"
+    },
+    {
+     "name": "PInners",
+     "exported": true,
+     "type": "[]*main.Inner"
+    },
+    {
+     "name": "Labels",
+     "exported": true,
+     "type": "schema.Labels"
+    },
+    {
+     "name": "Card",
+     "exported": true,
+     "type": "schema.Cardinality"
+    },
+    {
+     "name": "private",
+     "exported": false,
+     "type": "string"
+    }
+   ],
+   "comparable": false
+  },
+  {
+   "name": "main.Inner",
+   "kind": "struct",
+   "named": true,
+   "underlying": "\u003cmain.Inner\u003e",
+   "fields": [
+    {
+     "name": "Name",
+     "exported": true,
+     "type": "string"
+    },
+    {
+     "name": "N",
+     "exported": true,
+     "type": "int"
+    },
+    {
+     "name": "F",
+     "exported": true,
+     "type": "float64"
+    },
+    {
+     "name": "Tags",
+     "exported": true,
+     "type": "[]string"
+    },
+    {
+     "name": "private",
+     "exported": false,
+     "type": "int"
+    }
+   ],
+   "methods": [
+    {
+     "name": "Err",
+     "ptr": false,
+     "sig": {
+      "ins": [
+       "bool"
+      ],
+      "variadic": false,
+      "outs": [
+       "string",
+       "error"
+      ]
+     }
+    },
+    {
+     "name": "Hello",
+     "ptr": false,
+     "sig": {
+      "ins": [
+       "string"
+      ],
+      "variadic": false,
+      "outs": [
+       "string"
+      ]
+     }
+    },
+    {
+     "name": "Many",
+     "ptr": false,
+     "sig": {
+      "ins": [
+       "int",
+       "[]string"
+      ],
+      "variadic": true,
+      "outs": [
+       "string"
+      ]
+     }
+    },
+    {
+     "name": "Nothing",
+     "ptr": false,
+     "sig": {
+      "ins": [],
+      "variadic": false,
+      "outs": []
+     }
+    },
+    {
+     "name": "Ptr",
+     "ptr": false,
+     "sig": {
+      "ins": [],
+      "variadic": false,
+      "outs": [
+       "*main.Inner"
+      ]
+     }
+    },
+    {
+     "name": "Self",
+     "ptr": false,
+     "sig": {
+      "ins": [],
+      "variadic": false,
+      "outs": [
+       "main.Inner"
+      ]
+     }
+    },
+    {
+     "name": "Sum",
+     "ptr": false,
+     "sig": {
+      "ins": [
+       "int",
+       "int"
+      ],
+      "variadic": false,
+      "outs": [
+       "int"
+      ]
+     }
+    },
+    {
+     "name": "Third",
+     "ptr": false,
+     "sig": {
+      "ins": [],
+      "variadic": false,
+      "outs": [
+       "string",
+       "int"
+      ]
+     }
+    },
+    {
+     "name": "Two",
+     "ptr": false,
+     "sig": {
+      "ins": [],
+      "variadic": false,
+      "outs": [
+       "int",
+       "int"
+      ]
+     }
+    },
+    {
+     "name": "PtrM",
+     "ptr": true,
+     "sig": {
+      "ins": [],
+      "variadic": false,
+      "outs": [
+       "string"
+      ]
+     }
+    }
+   ],
+   "comparable": false
+  },
+  {
+   "name": "int",
+   "kind": "int",
+   "named": true,
+   "underlying": "int",
+   "comparable": true
+  },
+  {
+   "name": "*main.Inner",
+   "kind": "ptr",
+   "named": false,
+   "underlying": "*main.Inner",
+   "elem": "main.Inner",
+   "comparable": true
+  },
+  {
+   "name": "map[string]int",
+   "kind": "map",
+   "named": false,
+   "underlying": "map[string]int",
+   "elem": "int",
+   "key": "string",
+   "comparable": false
+  },
+  {
+   "name": "[]int",
+   "kind": "slice",
+   "named": false,
+   "underlying": "[]int",
+   "elem": "int",
+   "comparable": false
+  },
+  {
+   "name": "func(string) string",
+   "kind": "func",
+   "named": false,
+   "underlying": "func(string) string",
+   "sig": {
+    "ins": [
+     "string"
+    ],
+    "variadic": false,
+    "outs": [
+     "string"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func() string",
+   "kind": "func",
+   "named": false,
+   "underlying": "func() string",
+   "sig": {
+    "ins": [],
+    "variadic": false,
+    "outs": [
+     "string"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "main.Color",
+   "kind": "string",
+   "named": true,
+   "underlying": "string",
+   "methods": [
+    {
+     "name": "String",
+     "ptr": false,
+     "sig": {
+      "ins": [],
+      "variadic": false,
+      "outs": [
+       "string"
+      ]
+     }
+    }
+   ],
+   "comparable": true
+  },
+  {
+   "name": "main.PColor",
+   "kind": "string",
+   "named": true,
+   "underlying": "string",
+   "methods": [
+    {
+     "name": "String",
+     "ptr": true,
+     "sig": {
+      "ins": [],
+      "variadic": false,
+      "outs": [
+       "string"
+      ]
+     }
+    }
+   ],
+   "comparable": true
+  },
+  {
+   "name": "uint8",
+   "kind": "uint8",
+   "named": true,
+   "underlying": "uint8",
+   "comparable": true
+  },
+  {
+   "name": "int64",
+   "kind": "int64",
+   "named": true,
+   "underlying": "int64",
+   "comparable": true
+  },
+  {
+   "name": "[]main.Inner",
+   "kind": "slice",
+   "named": false,
+   "underlying": "[]main.Inner",
+   "elem": "main.Inner",
+   "comparable": false
+  },
+  {
+   "name": "[]*main.Inner",
+   "kind": "slice",
+   "named": false,
+   "underlying": "[]*main.Inner",
+   "elem": "*main.Inner",
+   "comparable": false
+  },
+  {
+   "name": "schema.Labels",
+   "kind": "slice",
+   "named": true,
+   "underlying": "[]*schema.Label",
+   "elem": "*schema.Label",
+   "methods": [
+    {
+     "name": "Contains",
+     "ptr": false,
+     "sig": {
+      "ins": [
+       "string"
+      ],
+      "variadic": false,
+      "outs": [
+       "bool"
+      ]
+     }
+    },
+    {
+     "name": "Merge",
+     "ptr": false,
+     "sig": {
+      "ins": [
+       "string"
+      ],
+      "variadic": false,
+      "outs": [
+       "schema.Labels"
+      ]
+     }
+    }
+   ],
+   "comparable": false
+  },
+  {
+   "name": "*schema.Label",
+   "kind": "ptr",
+   "named": false,
+   "underlying": "*schema.Label",
+   "elem": "schema.Label",
+   "comparable": true
+  },
+  {
+   "name": "schema.Label",
+   "kind": "struct",
+   "named": true,
+   "underlying": "\u003cschema.Label\u003e",
+   "fields": [
+    {
+     "name": "Name",
+     "exported": true,
+     "type": "string"
+    },
+    {
+     "name": "Virtual",
+     "exported": true,
+     "type": "bool"
+    }
+   ],
+   "comparable": true
+  },
+  {
+   "name": "schema.Cardinality",
+   "kind": "string",
+   "named": true,
+   "underlying": "string",
+   "methods": [
+    {
+     "name": "String",
+     "ptr": false,
+     "sig": {
+      "ins": [],
+      "variadic": false,
+      "outs": [
+       "string"
+      ]
+     }
+    }
+   ],
+   "comparable": true
+  },
+  {
+   "name": "uint",
+   "kind": "uint",
+   "named": true,
+   "underlying": "uint",
+   "comparable": true
+  },
+  {
+   "name": "int8",
+   "kind": "int8",
+   "named": true,
+   "underlying": "int8",
+   "comparable": true
+  },
+  {
+   "name": "uint64",
+   "kind": "uint64",
+   "named": true,
+   "underlying": "uint64",
+   "comparable": true
+  },
+  {
+   "name": "[]interface {}",
+   "kind": "slice",
+   "named": false,
+   "underlying": "[]interface {}",
+   "elem": "interface {}",
+   "comparable": false
+  },
+  {
+   "name": "map[int]string",
+   "kind": "map",
+   "named": false,
+   "underlying": "map[int]string",
+   "elem": "string",
+   "key": "int",
+   "comparable": false
+  },
+  {
+   "name": "func(float64) float64",
+   "kind": "func",
+   "named": false,
+   "underlying": "func(float64) float64",
+   "sig": {
+    "ins": [
+     "float64"
+    ],
+    "variadic": false,
+    "outs": [
+     "float64"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func() interface {}",
+   "kind": "func",
+   "named": false,
+   "underlying": "func() interface {}",
+   "sig": {
+    "ins": [],
+    "variadic": false,
+    "outs": [
+     "interface {}"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func() map[string]int",
+   "kind": "func",
+   "named": false,
+   "underlying": "func() map[string]int",
+   "sig": {
+    "ins": [],
+    "variadic": false,
+    "outs": [
+     "map[string]int"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func(int8) int8",
+   "kind": "func",
+   "named": false,
+   "underlying": "func(int8) int8",
+   "sig": {
+    "ins": [
+     "int8"
+    ],
+    "variadic": false,
+    "outs": [
+     "int8"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func() (string, error)",
+   "kind": "func",
+   "named": false,
+   "underlying": "func() (string, error)",
+   "sig": {
+    "ins": [],
+    "variadic": false,
+    "outs": [
+     "string",
+     "error"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func(string) error",
+   "kind": "func",
+   "named": false,
+   "underlying": "func(string) error",
+   "sig": {
+    "ins": [
+     "string"
+    ],
+    "variadic": false,
+    "outs": [
+     "error"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func(*main.Inner) bool",
+   "kind": "func",
+   "named": false,
+   "underlying": "func(*main.Inner) bool",
+   "sig": {
+    "ins": [
+     "*main.Inner"
+    ],
+    "variadic": false,
+    "outs": [
+     "bool"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func(uint8) uint8",
+   "kind": "func",
+   "named": false,
+   "underlying": "func(uint8) uint8",
+   "sig": {
+    "ins": [
+     "uint8"
+    ],
+    "variadic": false,
+    "outs": [
+     "uint8"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func() []string",
+   "kind": "func",
+   "named": false,
+   "underlying": "func() []string",
+   "sig": {
+    "ins": [],
+    "variadic": false,
+    "outs": [
+     "[]string"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func() *main.Inner",
+   "kind": "func",
+   "named": false,
+   "underlying": "func() *main.Inner",
+   "sig": {
+    "ins": [],
+    "variadic": false,
+    "outs": [
+     "*main.Inner"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func(int, int) int",
+   "kind": "func",
+   "named": false,
+   "underlying": "func(int, int) int",
+   "sig": {
+    "ins": [
+     "int",
+     "int"
+    ],
+    "variadic": false,
+    "outs": [
+     "int"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func(main.Color) string",
+   "kind": "func",
+   "named": false,
+   "underlying": "func(main.Color) string",
+   "sig": {
+    "ins": [
+     "main.Color"
+    ],
+    "variadic": false,
+    "outs": [
+     "string"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func(string, ...string) string",
+   "kind": "func",
+   "named": false,
+   "underlying": "func(string, ...string) string",
+   "sig": {
+    "ins": [
+     "string",
+     "[]string"
+    ],
+    "variadic": true,
+    "outs": [
+     "string"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "func(interface {}) interface {}",
+   "kind": "func",
+   "named": false,
+   "underlying": "func(interface {}) interface {}",
+   "sig": {
+    "ins": [
+     "interface {}"
+    ],
+    "variadic": false,
+    "outs": [
+     "interface {}"
+    ]
+   },
+   "comparable": false
+  },
+  {
+   "name": "*main.errorString",
+   "kind": "ptr",
+   "named": false,
+   "underlying": "*main.errorString",
+   "elem": "main.errorString",
+   "comparable": true
+  },
+  {
+   "name": "main.errorString",
+   "kind": "struct",
+   "named": true,
+   "underlying": "\u003cmain.errorString\u003e",
+   "fields": [
+    {
+     "name": "s",
+     "exported": false,
+     "type": "string"
+    }
+   ],
+   "methods": [
+    {
+     "name": "Error",
+     "ptr": true,
+     "sig": {
+      "ins": [],
+      "variadic": false,
+      "outs": [
+       "string"
+      ]
+     }
+    }
+   ],
+   "comparable": true
+  },
+  {
+   "name": "error",
+   "kind": "interface",
+   "named": true,
+   "underlying": "interface { Error() string }",
+   "iface": [
+    "Error"
+   ],
+   "comparable": true
+  }
+ ]
+}

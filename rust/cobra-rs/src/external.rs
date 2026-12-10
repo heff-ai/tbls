@@ -2,6 +2,13 @@
 //! `tbls <name> ...` runs `tbls-<name>` found on `PATH` (`safeexec.LookPath`) with tbls' own
 //! environment variables `TBLS_DSN`, `TBLS_CONFIG_PATH` and `TBLS_SCHEMA`, stdin, stdout and
 //! stderr passed through.
+//!
+//! Per OS, as Go 1.27.3 and `cli/safeexec` v1.0.1 do it: linux checks execute permission like
+//! `faccessat(..., X_OK, AT_EACCESS)` from `/proc/self/status`; darwin calls `faccessat`;
+//! windows looks up `tbls-<name>` with `PATHEXT` (`safeexec.LookPath`, which skips the current
+//! directory) and runs `.exe`/`.com` files found under an absolute `PATH` entry (other
+//! matches decline). Error and exit texts come from `gosys` (errno, signal, windows'
+//! hexadecimal exit codes).
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -9,19 +16,22 @@ use std::path::PathBuf;
 use config_rs::{Config, ConfigOption};
 
 use crate::cli::print_error;
+#[cfg(unix)]
 use crate::gopath;
 use crate::gostr::quote;
-use crate::gosys::{errno_text, signal_text};
+use crate::gosys::errno_text;
 use crate::{Done, Env, Outcome, SchemaLoader};
 
 /// The effective user and groups `faccessat(..., X_OK, AT_EACCESS)` checks against, read from
 /// `/proc/self/status`.
+#[cfg(target_os = "linux")]
 struct Creds {
     euid: u32,
     egid: u32,
     groups: Vec<u32>,
 }
 
+#[cfg(target_os = "linux")]
 impl Creds {
     fn read() -> Option<Creds> {
         let status = std::fs::read_to_string("/proc/self/status").ok()?;
@@ -42,8 +52,30 @@ impl Creds {
     }
 }
 
+/// os/exec `findExecutable` on darwin: `os.Stat` (not a directory), then
+/// `unix.Eaccess(file, X_OK)` (`faccessat(AT_FDCWD, file, X_OK, AT_EACCESS)`); `ENOSYS` or
+/// `EPERM` fall back to the permission bits.
+#[cfg(target_os = "macos")]
+fn find_executable(path: &str) -> bool {
+    use nix::errno::Errno;
+    use nix::fcntl::{AT_FDCWD, AtFlags};
+    use nix::unistd::{AccessFlags, faccessat};
+    use std::os::unix::fs::PermissionsExt;
+    let Ok(md) = std::fs::metadata(path) else {
+        return false;
+    };
+    if md.is_dir() {
+        return false;
+    }
+    match faccessat(AT_FDCWD, path, AccessFlags::X_OK, AtFlags::AT_EACCESS) {
+        Ok(()) => true,
+        Err(Errno::ENOSYS | Errno::EPERM) => md.permissions().mode() & 0o111 != 0,
+        Err(_) => false,
+    }
+}
+
 /// os/exec `findExecutable`: `os.Stat` (not a directory) and `unix.Eaccess(file, X_OK)`.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn find_executable(path: &str) -> bool {
     use std::os::unix::fs::MetadataExt;
     let Ok(md) = std::fs::metadata(path) else {
@@ -71,13 +103,65 @@ fn find_executable(path: &str) -> bool {
     }
 }
 
-#[cfg(not(unix))]
-fn find_executable(_path: &str) -> bool {
-    false
+/// `safeexec.LookPath(file)` on windows (`lookpath_windows.go`): `PATHEXT` (lowercased, a
+/// missing dot added; `.com;.exe;.bat;.cmd` when unset), a name with `:`, `\` or `/` tried
+/// directly, else each `PATH` entry (`filepath.SplitList`, quotes removed; the current
+/// directory is never searched implicitly). `None` is any lookup error.
+#[cfg(windows)]
+pub fn look_path(file: &str, env: &Env) -> Option<String> {
+    use gosys::filepath::Windows;
+    let x = std::env::var_os("PATHEXT")
+        .map(|v| v.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let exts: Vec<String> = if x.is_empty() {
+        [".com", ".exe", ".bat", ".cmd"].map(String::from).to_vec()
+    } else {
+        x.to_lowercase()
+            .split(';')
+            .filter(|e| !e.is_empty())
+            .map(|e| {
+                if e.starts_with('.') {
+                    e.to_string()
+                } else {
+                    format!(".{e}")
+                }
+            })
+            .collect()
+    };
+    let chk_stat = |f: &str| std::fs::metadata(f).is_ok_and(|m| !m.is_dir());
+    let find = |f: &str| -> Option<String> {
+        if exts.is_empty() {
+            return chk_stat(f).then(|| f.to_string());
+        }
+        let has_ext = f
+            .rfind('.')
+            .is_some_and(|i| match f.rfind([':', '\\', '/']) {
+                Some(j) => j < i,
+                None => true,
+            });
+        if has_ext && chk_stat(f) {
+            return Some(f.to_string());
+        }
+        exts.iter().map(|e| format!("{f}{e}")).find(|c| chk_stat(c))
+    };
+    if file.contains([':', '\\', '/']) {
+        return find(file);
+    }
+    let path = env.path.as_deref().unwrap_or("");
+    Windows
+        .split_list(path)
+        .iter()
+        .find_map(|dir| find(&Windows.join(&[dir, file])))
+}
+
+#[cfg(not(any(unix, windows)))]
+pub fn look_path(_file: &str, _env: &Env) -> Option<String> {
+    None
 }
 
 /// `safeexec.LookPath(file)`: os/exec `LookPath`, with a match in a relative `PATH` entry
 /// accepted (safeexec drops `exec.ErrDot`). `None` is any lookup error.
+#[cfg(unix)]
 pub fn look_path(file: &str, env: &Env) -> Option<String> {
     if matches!(file, "" | "." | "..") {
         return None;
@@ -118,14 +202,27 @@ fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), String> {
     use std::hash::{BuildHasher, Hasher};
     #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
-    let dir = match env.tmpdir.as_deref() {
-        Some(d) if !d.is_empty() => d.to_string(),
-        _ => "/tmp".to_string(),
+    // os.TempDir: $TMPDIR or /tmp on Unix; GetTempPath2W on windows (its trailing `\\`
+    // removed except after a drive).
+    let dir = if cfg!(windows) {
+        let d = std::env::temp_dir().to_string_lossy().into_owned();
+        let b = d.as_bytes();
+        if (b.len() == 3 && b.get(1) == Some(&b':')) || !d.ends_with('\\') {
+            d
+        } else {
+            d[..d.len() - 1].to_string()
+        }
+    } else {
+        match env.tmpdir.as_deref() {
+            Some(d) if !d.is_empty() => d.to_string(),
+            _ => "/tmp".to_string(),
+        }
     };
-    let prefix = if dir.ends_with('/') {
+    let sep = if cfg!(windows) { '\\' } else { '/' };
+    let prefix = if dir.ends_with(['/', sep]) {
         format!("{dir}TBLS_SCHEMA")
     } else {
-        format!("{dir}/TBLS_SCHEMA")
+        format!("{dir}{sep}TBLS_SCHEMA")
     };
     let state = std::collections::hash_map::RandomState::new();
     for attempt in 0u32..10000 {
@@ -172,10 +269,21 @@ impl External {
         if env.godebug.as_deref().is_some_and(|g| !g.is_empty()) {
             return Err(Outcome::Decline("GODEBUG may change os/exec".into()));
         }
-        if !cfg!(target_os = "linux") {
+        if gosys::platform().is_none() {
             return Err(Outcome::Decline(
-                "errno and signal texts are Linux's".into(),
+                "Go's errno and signal texts on this platform are not reproduced".into(),
             ));
+        }
+        if cfg!(windows) {
+            // A relative match goes through os/exec's own LookPath again (ErrDot, the
+            // current directory, PATHEXT); `.bat`/`.cmd` start through cmd.exe with an
+            // argument quoting that differs from Rust's. Neither is reproduced.
+            let ext = gosys::filepath::Windows.ext(&bin).to_ascii_lowercase();
+            if !gosys::filepath::Windows.is_abs(&bin) || !matches!(ext.as_str(), ".exe" | ".com") {
+                return Err(Outcome::Decline(format!(
+                    "windows: running {bin} (relative or not .exe/.com) is not reproduced"
+                )));
+            }
         }
         let go = |e: schema_rs::Error| match e {
             schema_rs::Error::Go(m) => print_error(env, &m),
@@ -246,21 +354,22 @@ impl External {
             stderr: Vec::new(),
             code: 1,
         };
-        if !self.bin.contains('/') {
+        if cfg!(unix) && !self.bin.contains('/') {
             // exec.Command looks the bare name up again and keeps exec.ErrDot.
             return fail(format!(
                 "exec: {}: cannot run executable found relative to current directory",
                 quote(&self.bin)
             ));
         }
+
         let mut command = std::process::Command::new(&self.bin);
         command.args(&self.args);
         for (k, v) in &self.env {
             command.env(k, v);
         }
         match command.status() {
-            Err(e) => match e.raw_os_error() {
-                Some(n) => fail(format!("fork/exec {}: {}", self.bin, errno_text(n))),
+            Err(e) => match e.raw_os_error().and_then(errno_text) {
+                Some(t) => fail(format!("fork/exec {}: {t}", self.bin)),
                 None => fail(format!("fork/exec {}: {e}", self.bin)),
             },
             Ok(status) => {
@@ -285,24 +394,9 @@ impl Drop for External {
     }
 }
 
-/// `(*os.ProcessState).String()` for a finished child.
-#[cfg(unix)]
+/// `(*os.ProcessState).String()` for a finished child (`gosys`: decimal exit status, windows'
+/// hexadecimal codes from 0x10000, `signal: <name>`, ` (core dumped)`).
 fn process_state_text(status: &std::process::ExitStatus) -> String {
-    use std::os::unix::process::ExitStatusExt;
-    let mut res = if let Some(code) = status.code() {
-        format!("exit status {code}")
-    } else if let Some(sig) = status.signal() {
-        format!("signal: {}", signal_text(sig))
-    } else {
-        String::new()
-    };
-    if status.core_dumped() {
-        res.push_str(" (core dumped)");
-    }
-    res
-}
-
-#[cfg(not(unix))]
-fn process_state_text(status: &std::process::ExitStatus) -> String {
-    format!("exit status {}", status.code().unwrap_or(1))
+    gosys::process::process_state_text(status)
+        .unwrap_or_else(|| format!("exit status {}", status.code().unwrap_or(1)))
 }

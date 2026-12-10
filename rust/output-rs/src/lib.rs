@@ -5,8 +5,9 @@
 //! The default templates are ported as code that writes exactly the bytes Go's
 //! `text/template` writes (whitespace trimming, `range`/`if`/`continue`, the `html`
 //! builtin and every function the templates call). User templates (`templates:` in the
-//! config) return [`Error::Unsupported`], as does anything else not reproduced, so the
-//! caller can fall back to the Go original.
+//! config) run on `crates/gotemplate` (a port of `text/template`) over the Go values
+//! tbls passes them ([`tmpl`]). Anything not reproduced returns [`Error::Unsupported`],
+//! so the caller can fall back to the Go original.
 //!
 //! As in Go, a template that fails while executing (`index` on a relation without
 //! columns in the dot templates) writes its partial output to the writer before the
@@ -18,6 +19,7 @@ pub mod dot;
 pub mod funcs;
 pub mod mermaid;
 pub mod plantuml;
+pub mod tmpl;
 
 pub use dot::Dot;
 pub use mermaid::Mermaid;

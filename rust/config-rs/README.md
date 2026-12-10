@@ -30,24 +30,43 @@ Proved differentially against the Go package, byte for byte.
   print `stdout` as is (nothing goes to stderr) and exit with `exit_code` (1 when anything
   was detected, else 0). `color` is gommon's global state: true iff stdout is a terminal.
 - Helper ports: `pluralize` (gertd/go-pluralize), `version` (aquasecurity/go-version
-  constraints), `yaml` (the goccy/go-yaml subset tbls configs use, and k1LoW/expand
-  `ReplaceYAML`), `gopath` (path/filepath).
+  constraints), `yaml` (k1LoW/expand `ReplaceYAML` over the go-yaml lexer, with
+  buildkite/interpolate and Go's `unicode.IsLetter`/`IsNumber` tables; `yaml.Unmarshal`
+  into the config structs on the full goccy/go-yaml v1.19.2 decoder port in
+  `rust/crates/goyaml`, with tbls' `DSN`, `Format` and `dict.Dict` `UnmarshalYAML`),
+  `gopath` (path/filepath).
+
+## Config loading (`LoadConfig`)
+
+1. The bytes become text as Go's `[]rune` conversion does (every invalid UTF-8 byte is
+   U+FFFD).
+2. `expand.ExpandenvYAMLBytes`: the text is rebuilt from the go-yaml lexer's token origins;
+   each line of a plain/quoted value token goes through `InterpolateRepFn` (`${VAR}`,
+   `${VAR:-x}`, `${VAR-x}`, `${VAR:off:len}`, `${VAR?msg}`, `\$`/`$$` escapes) and is
+   re-quoted with `strconv.Quote` when `token.IsNeedQuoted` says so (JSON arrays/objects are
+   left as inline YAML). A lexer error or an interpolation error (`${VAR?}` unset, a bad
+   brace expansion) makes Go's `ExpandYAML` return an empty document, which decodes to the
+   zero `Config` (unexported fields and `Path` included), as in Go.
+3. `yaml.Unmarshal` (goyaml `decode`): all documents are evaluated (`nodeToValue`), the first
+   one with a value is decoded over the config (CRLF/CR line breaks, tabs, BOM, anchors,
+   aliases, merge keys, tags, block and multi-line scalars, flow collections, multiple
+   documents, directives), with go-yaml's type conversions (`distance: "3"` is 3, `name:
+   1.50` is `1.5`, `yes` is a string, `!!int`, ...) and its exact errors, prefixed `failed
+   to load config file: `.
+4. `MergedDict.Merge(Dict.Dump())`.
 
 Errors are `Error::Go(msg)` with Go's exact message, or `Error::Unsupported(reason)`
 where the port does not reproduce Go (the caller falls back to the Go binary).
 
 ## What returns `Unsupported`
 
-- YAML outside the reproduced goccy subset: anchors/aliases, tags, multi-document,
-  directives, non-mapping roots, `null` document, CRLF, BOM, tabs, duplicate keys,
-  non-string keys, flow collections spanning lines, multi-line plain/quoted scalars,
-  block indicators where a scalar is expected, reserved indicators (`@`, `` ` ``, `!`,
-  `%`, `&`, `*`, `|`, `>`, `?`, a lone `-`), `.inf`/`.nan`, timestamps where goccy
-  would build a time; scalars of the wrong kind for a field (e.g. `dsn: 123`, a
-  non-numeric `distance`, `yes` for a bool) since goccy's messages are not reproduced.
-- Expansion: `${VAR?msg}` with VAR unset, `${VAR:off:len}`, expansions producing
-  a YAML error (unbalanced quotes, flow indicators, `${...}` in flow collections),
-  unknown/invalid double-quoted escapes.
+- Config decoding (see `rust/crates/goyaml/README.md`): where goccy/go-yaml panics or
+  overflows its stack (e.g. `labels: !!str x`, `[- a]`, an alias inside its own anchor in a
+  `dsn`/`format`/`dict` value), two or more duplicate keys from one merge map (Go's map order
+  decides the message), `fmt.Sprint` of a `!!timestamp` with a numeric zone offset, an alias
+  that would alias two fields' storage, nesting deeper than 200 levels.
+- Expansion: `${VAR:off:len}` cutting a multi-byte character or overflowing `int` (Go
+  panics), `strconv.Unquote` producing invalid UTF-8 while re-quoting.
 - `ModifySchema`: an error after a relation was attached to a column (Go leaves a
   relation with a nil `ParentTable`), a missing key among two or more keys of a
   `columnComments`/`columnLabels`/`indexComments`/`constraintComments`/`triggerComments`
@@ -57,8 +76,8 @@ where the port does not reproduce Go (the caller falls back to the Go binary).
 - Lint: `unrelatedTable` when two or more unrelated tables would be listed (Go ranges over
   a map, so their order in the message is random); with `allOrNothing` and no related table
   the rule is silent and stays supported.
-- Non-UTF-8 config files or environment values; Unicode case mappings Go and Rust
-  disagree on (pluralize).
+- Environment values that are not UTF-8; Unicode case mappings Go and Rust disagree on
+  (pluralize).
 
 ## Tests
 
@@ -68,4 +87,21 @@ where the port does not reproduce Go (the caller falls back to the Go binary).
 - `tests/lint.rs`: the recorded `rust/app-cases/lint-*` CLI cases (22) and 3202 Go probe
   cases of lint configs x schemas, plus 463 BigQuery label checks (`tests/fixtures/lint/`).
 - `tests/differential.rs`: replays the recorded Go outputs of `tests/fixtures/` (see its
-  README); 0 mismatches required.
+  README); 0 mismatches required (all 474 load cases, both modes, now match, including the
+  164 formerly declined as exotic YAML).
+- `tests/corpus.rs`: 39,920 configs through `config.New()` + `Load(path)` in Go (probe
+  `probe_main.go.txt`, mode `loadb`) and Rust, compared on the full config dump or the
+  exact error text (FNV-1a of Go's canonical result in `tests/fixtures/corpus.jsonl`,
+  packed by `pack_corpus.py.txt`): 39,090 identical, 820 Go panics declined, 10 declines
+  (`!!timestamp` with a zone offset printed through `fmt.Sprint`), 0 mismatches. Inputs:
+  `features.py.txt` (every value form x every typed position, with anchors of five Go types,
+  and 20 whole-file transforms of each `testdata/*.yml`: CRLF, CR, BOM, tabs, document
+  markers, comments), 6,000 cases of `corpus.py.txt` (random configs from tbls' keys and
+  YAML features, and mutations of the repository configs), 3,000 of `interp.py.txt`
+  (random `${...}` expressions).
+- Scratch runs beyond the committed corpus (same probes): `corpus.py` seeds 1-5 (193,000
+  configs), the full `features.py` (30,920), `interp.py` (20,000): 249,920 configs, 0
+  mismatches; every decline is a Go panic except the 10 time-zone cases.
+- Debug helpers: `examples/load_probe.rs` (the Rust side of the corpus, JSON lines in and
+  out), `expand_main.go.txt` (Go's `ExpandYAMLBytes` and lexer tokens),
+  `unicode_tables.go.txt` (generates `src/yaml/unicode_tables.rs`).

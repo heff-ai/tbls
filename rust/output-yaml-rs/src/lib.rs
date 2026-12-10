@@ -10,7 +10,8 @@
 
 pub mod config_yaml;
 pub mod error;
-pub mod goyaml;
+/// The goccy/go-yaml port, shared with `config-rs` (moved to `rust/crates/goyaml`).
+pub use ::goyaml;
 pub mod schema_yaml;
 
 pub use config_yaml::{NO_COLUMN_COMMENT, NO_TABLE_COMMENT, fill_comments, output_config};

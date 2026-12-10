@@ -165,6 +165,132 @@ case("proxy_refused", env={"HTTP_PROXY": "http://127.0.0.1:1", "HTTPS_PROXY": "h
 case("all_fail", routes=[sts(reply(403, "")), ecs("/c", reply(404, "")), imds_token(reply(503, ""))],
      env=dict(WEB, AWS_CONTAINER_CREDENTIALS_RELATIVE_URI="c", AWS_ACCESS_KEY_ID="AKIDONLY"), files=TOKEN_FILE)
 
+# Adversarial cases (independent verification pass): URL building without escaping, status
+# lines, redirects, odd JSON, RFC 3339 edge cases, proxy settings, refresh paths.
+ECS_OK = timed_body("ASIAECS", "ecssecret", "ecstoken")
+ECS_CREDS = dict(creds=["ASIAECS", "ecssecret", "ecstoken"], t="ecstoken")
+STS_CREDS = dict(creds=["ASIASTS", "stssecret", "ststoken"], t="ststoken")
+def ecs_exp(name, exp, **kw):
+    case(name, routes=[ecs("/c", reply(body=timed_body("ASIAECS", "ecssecret", "ecstoken", exp=exp)),
+                           reply(body=timed_body("ASIAECS2", "ecssecret2", "ecstoken2", exp=FUTURE)))],
+         env={"AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"}, **kw)
+def imds_role_case(name, role, creds_reply=None, **kw):
+    case(name, routes=[imds_token(reply(body="imdstoken")), imds_role(reply(body=role))]
+         + ([creds_reply] if creds_reply else []), **kw)
+
+case("adv_web_session_space", routes=[sts(reply(body=sts_body()))], env=dict(WEB, AWS_ROLE_SESSION_NAME="tbls session"),
+     files=TOKEN_FILE, **STS_CREDS)
+case("adv_web_token_hash", routes=[sts(reply(body=sts_body()))], env=WEB, files={"$TMP/token": "abc#def"}, **STS_CREDS)
+case("adv_web_token_pct_query", routes=[sts(reply(body=sts_body()))], env=WEB, files={"$TMP/token": "abc%zz+/="}, **STS_CREDS)
+case("adv_web_token_frag_bad_escape", routes=[sts(reply(body=sts_body()))], env=WEB, files={"$TMP/token": "a#%zz"})
+case("adv_web_role_unicode", routes=[sts(reply(body=sts_body()))], env=dict(WEB, AWS_ROLE_ARN="arn:aws:iam::1:role/rôle"),
+     files=TOKEN_FILE, **STS_CREDS)
+case("adv_web_token_empty_file", routes=[sts(reply(body=sts_body()))], env=WEB, files={"$TMP/token": ""}, **STS_CREDS)
+case("adv_web_token_crlf_mid", env=WEB, files={"$TMP/token": "ab\r\ncd"})
+case("adv_web_201", routes=[sts(reply(201, sts_body()))], env=WEB, files=TOKEN_FILE)
+case("adv_web_custom_reason", routes=[sts(reply(500, "x", reason="Kaboom  Reason"))], env=WEB, files=TOKEN_FILE)
+case("adv_web_dup_keys", routes=[sts(reply(body='{"AssumeRoleWithWebIdentityResponse":{"AssumeRoleWithWebIdentityResult":{"Credentials":{"AccessKeyId":"ASIAONE","AccessKeyId":"ASIASTS","SecretAccessKey":"stssecret","SessionToken":"ststoken","Expiration":4070908800}}}}'))],
+     env=WEB, files=TOKEN_FILE, **STS_CREDS)
+case("adv_web_fold_dup", routes=[sts(reply(body='{"AssumeRoleWithWebIdentityResponse":{"AssumeRoleWithWebIdentityResult":{"Credentials":{"accesskeyid":"ASIAONE","AccessKeyId":"ASIASTS","SecretAccessKey":"stssecret","SessionToken":"ststoken","Expiration":4070908800}}}}'))],
+     env=WEB, files=TOKEN_FILE, **STS_CREDS)
+case("adv_web_trailing_garbage", routes=[sts(reply(body=sts_body() + "xyz}"))], env=WEB, files=TOKEN_FILE, **STS_CREDS)
+case("adv_web_null_response", routes=[sts(reply(body='{"AssumeRoleWithWebIdentityResponse":null}'))], env=WEB, files=TOKEN_FILE)
+case("adv_web_expiration_zero", routes=[sts(reply(body=sts_body(exp=0)),
+                                         reply(body=sts_body(ak="ASIASTS2", sk="stssecret2", tok="ststoken2")))],
+     env=WEB, files=TOKEN_FILE, creds=["ASIASTS2", "stssecret2", "ststoken2"], t="ststoken")
+case("adv_web_expiration_negative", routes=[sts(reply(body=sts_body(exp=-5.9)),
+                                             reply(body=sts_body(ak="ASIASTS2", sk="stssecret2", tok="ststoken2")))],
+     env=WEB, files=TOKEN_FILE, creds=["ASIASTS2", "stssecret2", "ststoken2"], t="ststoken")
+case("adv_web_expiration_exponent", routes=[sts(reply(body=sts_body().replace("4070908800", "4.0709088E9")))],
+     env=WEB, files=TOKEN_FILE, **STS_CREDS)
+case("adv_web_session_token_bool", routes=[sts(reply(body=j({"AssumeRoleWithWebIdentityResponse": {"AssumeRoleWithWebIdentityResult": {"Credentials": {"AccessKeyId": "A", "SecretAccessKey": "s", "SessionToken": True}}}})))],
+     env=WEB, files=TOKEN_FILE)
+case("adv_web_escaped_strings", routes=[sts(reply(body='{"AssumeRoleWithWebIdentityResponse":{"AssumeRoleWithWebIdentityResult":{"Credentials":{"AccessKeyId":"ASIA\\u0053TS","SecretAccessKey":"sts\\/secret","SessionToken":"st\\u00e9","Expiration":4070908800}}}}'))],
+     env=WEB, files=TOKEN_FILE, creds=["ASIASTS", "sts/secret", "sté"], t="sté")
+case("adv_web_close", routes=[sts(reply(close=True))], env=WEB, files=TOKEN_FILE)
+case("adv_web_expired_then_500", routes=[sts(reply(body=sts_body(exp=978307200)), reply(500, "boom"))],
+     env=WEB, files=TOKEN_FILE)
+case("adv_web_expired_then_ecs", routes=[sts(reply(body=sts_body(exp=978307200)), reply(500, "boom")),
+                                       ecs("/c", reply(body=ECS_OK))],
+     env=dict(WEB, AWS_CONTAINER_CREDENTIALS_RELATIVE_URI="c"), files=TOKEN_FILE,
+     creds=["ASIAECS", "ecssecret", "ecstoken"], t="ststoken")
+case("adv_web_cert_dir", routes=[sts(reply(body=sts_body()))], env=dict(WEB, SSL_CERT_FILE="", SSL_CERT_DIR="$FIXTURES/certs"),
+     files=TOKEN_FILE, **STS_CREDS)
+case("adv_web_cert_file_is_dir", routes=[sts(reply(body=sts_body()))], env=dict(WEB, SSL_CERT_FILE="$FIXTURES/certs", SSL_CERT_DIR="$TMP/nonexistent"),
+     files=TOKEN_FILE)
+case("adv_web_https_proxy_tls", routes=[sts(reply(body=sts_body()))], env=dict(WEB, HTTPS_PROXY="https://127.0.0.1:37180"), files=TOKEN_FILE)
+case("adv_web_proxy_userinfo", routes=[sts(reply(body=sts_body()))], env=dict(WEB, HTTPS_PROXY="http://us%20er:p%40ss@127.0.0.1:37180"),
+     files=TOKEN_FILE, **STS_CREDS)
+
+ECSR = lambda rel: {"AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": rel}
+case("adv_ecs_query", routes=[ecs("/creds", reply(body=ECS_OK))], env=ECSR("creds?x=1&y=a b"), **ECS_CREDS)
+case("adv_ecs_space", routes=[ecs("/v2/a%20b", reply(body=ECS_OK))], env=ECSR("v2/a b"), **ECS_CREDS)
+case("adv_ecs_bad_escape", env=ECSR("v2/%zz"))
+case("adv_ecs_fragment", routes=[ecs("/creds", reply(body=ECS_OK))], env=ECSR("creds#frag"), **ECS_CREDS)
+case("adv_ecs_unicode", routes=[ecs("/cr%C3%A9ds", reply(body=ECS_OK))], env=ECSR("créds"), **ECS_CREDS)
+case("adv_ecs_pct_encoded", routes=[ecs("/a%2Fb", reply(body=ECS_OK))], env=ECSR("a%2Fb"), **ECS_CREDS)
+case("adv_ecs_redirect", routes=[ecs("/c", reply(302, "", headers=[["Location", "/v2/other"]])), ecs("/v2/other", reply(body=ECS_OK))],
+     env=ECSR("c"), **ECS_CREDS)
+case("adv_ecs_redirect_abs", routes=[ecs("/c", reply(307, "", headers=[["Location", "http://169.254.169.254/elsewhere"]])), ecs("/elsewhere", reply(body=ECS_OK))],
+     env=ECSR("c"), **ECS_CREDS)
+case("adv_ecs_301_no_location", routes=[ecs("/c", reply(301, "moved"))], env=ECSR("c"))
+case("adv_ecs_redirect_loop", routes=[ecs("/c", reply(302, "", headers=[["Location", "/c"]]))], env=ECSR("c"))
+case("adv_ecs_empty_body", routes=[ecs("/c", reply(body=""))], env=ECSR("c"))
+case("adv_ecs_ws_body", routes=[ecs("/c", reply(body="  \n\t"))], env=ECSR("c"))
+case("adv_ecs_array_body", routes=[ecs("/c", reply(body="[]"))], env=ECSR("c"))
+case("adv_ecs_token_number", routes=[ecs("/c", reply(body=j({"AccessKeyId": "A", "SecretAccessKey": "s", "Token": 5})))], env=ECSR("c"))
+case("adv_ecs_chunked", routes=[ecs("/c", reply(body="%x\r\n%s\r\n0\r\n\r\n" % (len(ECS_OK), ECS_OK), headers=[["Transfer-Encoding", "chunked"], ["Content-Length", str(len("%x\r\n%s\r\n0\r\n\r\n" % (len(ECS_OK), ECS_OK)))]]))],
+     env=ECSR("c"), **ECS_CREDS)
+case("adv_ecs_close", routes=[ecs("/c", reply(close=True))], env=ECSR("c"))
+case("adv_ecs_short_body", routes=[ecs("/c", reply(body=ECS_OK, headers=[["Content-Length", str(len(ECS_OK) + 10)]]))], env=ECSR("c"), **ECS_CREDS)
+case("adv_ecs_lower_proxy", routes=[ecs("/c", reply(body=ECS_OK))], env={"http_proxy": "127.0.0.1:37180", "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "c"},
+     base=False, **ECS_CREDS)
+case("adv_ecs_proxy_userinfo", routes=[ecs("/c", reply(body=ECS_OK))], env=dict(ECSR("c"), HTTP_PROXY="http://u:p@127.0.0.1:37180"), **ECS_CREDS)
+case("adv_ecs_proxy_bad_url", env=dict(ECSR("c"), HTTP_PROXY="http://[::1"))
+case("adv_ecs_proxy_socks_refused", env=dict(ECSR("c"), HTTP_PROXY="socks5://127.0.0.1:1"))
+ecs_exp("adv_ecs_exp_many_frac", "2099-01-01T00:00:00.1234567891234Z", **ECS_CREDS)
+ecs_exp("adv_ecs_exp_lowercase", "2099-01-01t00:00:00z")
+ecs_exp("adv_ecs_exp_hour24", "2099-01-01T24:00:00Z")
+ecs_exp("adv_ecs_exp_feb30", "2099-02-30T00:00:00Z")
+ecs_exp("adv_ecs_exp_no_tz", "2099-01-01T00:00:00")
+ecs_exp("adv_ecs_exp_leap_second", "2016-12-31T23:59:60Z")
+ecs_exp("adv_ecs_exp_space_sep", "2099-01-01 00:00:00Z")
+ecs_exp("adv_ecs_exp_empty", "")
+ecs_exp("adv_ecs_exp_offset_past", "2001-01-01T00:00:00+14:00", creds=["ASIAECS2", "ecssecret2", "ecstoken2"], t="ecstoken")
+ecs_exp("adv_ecs_exp_offset_bad", "2099-01-01T00:00:00+24:00", **ECS_CREDS)
+ecs_exp("adv_ecs_exp_year0", "0000-01-01T00:00:00Z", creds=["ASIAECS2", "ecssecret2", "ecstoken2"], t="ecstoken")
+ecs_exp("adv_ecs_exp_trailing_dot", "2099-01-01T00:00:00.Z")
+
+imds_role_case("adv_ec2_role_space", "my role", imds_creds("my%20role", reply(404, "nf")))
+imds_role_case("adv_ec2_role_query", "r?x=1", imds_creds("r", reply(body=timed_body("ASIAEC2", "ec2secret", "ec2token"))),
+               creds=["ASIAEC2", "ec2secret", "ec2token"], t="ec2token")
+imds_role_case("adv_ec2_role_hash", "r#x")
+imds_role_case("adv_ec2_role_unicode", "rôle")
+imds_role_case("adv_ec2_role_pct", "r%41")
+imds_role_case("adv_ec2_role_bad_escape", "r%zz")
+imds_role_case("adv_ec2_role_multiline", "role1\nrole2")
+case("adv_ec2_token_newline", routes=[imds_token(reply(body="tok\nx")), imds_role(reply(body="tblsrole"))])
+case("adv_ec2_token_trailing_newline", routes=[imds_token(reply(body="tok\n")), imds_role(reply(body="tblsrole"))])
+case("adv_ec2_token_nonascii", routes=[imds_token(reply(body="tök")), imds_role(reply(404, ""))])
+case("adv_ec2_role_201", routes=[imds_token(reply(body="imdstoken")), imds_role(reply(201, "tblsrole"))])
+case("adv_ec2_token_reason", routes=[imds_token(reply(403, "", reason="Nope Nope"))])
+case("adv_ec2_token_empty_reason", routes=[imds_token(reply(500, "", reason=""))])
+case("adv_ec2_token_599", routes=[imds_token(reply(599, "", reason="Weird"))])
+case("adv_ec2_creds_null_exp", routes=[imds_token(reply(body="imdstoken")), imds_role(reply(body="tblsrole")),
+                                     imds_creds("tblsrole", reply(body=j({"AccessKeyId": "ASIAEC2", "SecretAccessKey": "ec2secret", "Token": "ec2token", "Expiration": None})),
+                                                reply(body=timed_body("ASIAEC2B", "ec2secretb", "ec2tokenb")))],
+     creds=["ASIAEC2B", "ec2secretb", "ec2tokenb"], t="ec2token")
+
+case("adv_uri_token_only_env_keys", dsn=DSN + "&authMechanismProperties=AWS_SESSION_TOKEN:uritok",
+     env={"AWS_ACCESS_KEY_ID": "AKIDENV", "AWS_SECRET_ACCESS_KEY": "envsecret", "AWS_SESSION_TOKEN": "envtok"})
+case("adv_env_token_only_then_ec2", routes=IMDS_OK, env={"AWS_SESSION_TOKEN": "envtok"},
+     creds=["ASIAEC2", "ec2secret", "ec2token"], t="ec2token")
+case("adv_auth_source_admin", dsn=DSN + "&authSource=admin")
+case("adv_auth_source_external", dsn=DSN + "&authSource=$external", env={"AWS_ACCESS_KEY_ID": "AKIDENV", "AWS_SECRET_ACCESS_KEY": "envsecret"},
+     creds=["AKIDENV", "envsecret", ""])
+case("adv_env_unicode_keys", env={"AWS_ACCESS_KEY_ID": "AKIDé", "AWS_SECRET_ACCESS_KEY": "sécret", "AWS_SESSION_TOKEN": "tök"},
+     creds=["AKIDé", "sécret", "tök"], t="tök")
+
 out = os.path.join(crate, "tests/fixtures/aws/cases.json")
 with open(out, "w") as f:
     json.dump(cases, f, indent=1, ensure_ascii=True)

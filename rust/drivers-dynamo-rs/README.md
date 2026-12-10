@@ -108,6 +108,19 @@ scripts in the graph are version / feature probes. Nothing launches an executabl
 - `tests/analyze.rs` (live, `TBLS_LIVE_DB=1`, the compose DynamoDB Local on
   `localhost:18000` with the compose tables loaded): 17 DSNs over 4 cases, 17 identical
   to Go (`output/json` indented and inline, error texts with request ids normalized).
+- Front door (`tests/frontdoor/run.py`, see its README): Go `./tbls` vs
+  `rust/app/target/debug/tbls` for all 157 offline cases (HTTPS endpoints trusted through
+  `AWS_CA_BUNDLE` / `ca_bundle`, CONNECT proxies through `HTTPS_PROXY`, `AWS_ENDPOINT_URL`,
+  STS / SSO / OIDC / IMDS / container credentials, retries, throttling, clock skew) over the
+  command matrix of `rust/scripts/frontdoor_matrix.py` (doc with ER images, out
+  json/yaml/md/dot/plantuml/mermaid/config/xlsx, lint, diff, ls; png, coverage and config
+  variants for 9 cases), fresh servers per command, on the real clock: stdout, stderr (SDK
+  warnings), exit code, files, every request the servers received and the SSO token cache
+  compared after normalizing SigV4 dates / signatures, invocation ids, session names and
+  time stamps. Result (2026-12-10): 2,167 steps: 2,114 identical, 53 declined, 0 different.
+  Declines: `credential_process`, endpoint discovery and the two login-session cases (on
+  the real clock the fixture's session has expired, so both need the unported DPoP refresh),
+  12 each; `lint -c` with `unrelatedTable` over two or more tables (Go's random map order), 5.
 - Unit tests: SigV4 against Go, INI, endpoint rules, retry, JSON / XML deserializers.
 - Production endpoints are proven only against local fakes serving the documented
   responses: requires live-account verification.

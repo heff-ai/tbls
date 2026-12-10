@@ -212,7 +212,9 @@ pub fn certificate_signature_algorithm(c: &Certificate) -> Result<SignatureAlgor
         }
     }
     if o.strip_prefix(RSA_PREFIX) == Some(&[10]) {
-        return Err(unsupported("x509: RSA-PSS signature parameters (not ported)"));
+        return Err(unsupported(
+            "x509: RSA-PSS signature parameters (not ported)",
+        ));
     }
     if o.strip_prefix(RSA_PREFIX) == Some(&[2]) {
         // MD2 is not in Go 1.27's x509 table.
@@ -313,7 +315,9 @@ pub fn check_signature(
             ed25519_dalek::Verifier::verify(&vk, signed, &sig).map_err(|_| fail())
         }
         // *dsa.PublicKey and *ecdh.PublicKey have no case in checkSignature.
-        PublicKeyAlgorithm::Dsa | PublicKeyAlgorithm::X25519 => Err(Error::Go(UNIMPLEMENTED.into())),
+        PublicKeyAlgorithm::Dsa | PublicKeyAlgorithm::X25519 => {
+            Err(Error::Go(UNIMPLEMENTED.into()))
+        }
         PublicKeyAlgorithm::Unknown => Err(unsupported(
             "x509: public key type Go may hold differently (RSA-PSS, ML-DSA, unknown)",
         )),
@@ -338,12 +342,23 @@ fn verify_rsa_pkcs1(spki_key: &[u8], h: Hash, digest: &[u8], sig: &[u8]) -> Resu
             "crypto/rsa: {bits}-bit keys are insecure (see https://go.dev/pkg/crypto/rsa#hdr-Minimum_key_size)"
         )));
     }
-    let ev = e.iter().fold(0u64, |a, &b| a.saturating_mul(256).saturating_add(u64::from(b)));
-    if e.len() > 4 || ev < 2 || ev & 1 == 0 || ev > (1 << 31) - 1 || n.last().is_none_or(|b| b & 1 == 0) {
-        return Err(unsupported("crypto/rsa: unusual RSA key (Go's texts not ported)"));
+    let ev = e.iter().fold(0u64, |a, &b| {
+        a.saturating_mul(256).saturating_add(u64::from(b))
+    });
+    if e.len() > 4
+        || ev < 2
+        || ev & 1 == 0
+        || ev > (1 << 31) - 1
+        || n.last().is_none_or(|b| b & 1 == 0)
+    {
+        return Err(unsupported(
+            "crypto/rsa: unusual RSA key (Go's texts not ported)",
+        ));
     }
     if bits > 16384 {
-        return Err(unsupported("crypto/rsa: modulus larger than this port accepts"));
+        return Err(unsupported(
+            "crypto/rsa: modulus larger than this port accepts",
+        ));
     }
     let key = rsa::PublicKey::new_with_size_limits(
         rsa::BoxedUint::from_be_slice_vartime(n),
@@ -376,7 +391,8 @@ fn verify_ecdsa(c: &Certificate, digest: &[u8], sig: &[u8]) -> Result<()> {
     let bad_key = || unsupported("x509: EC public key Go rejects at parse");
     macro_rules! verify {
         ($c:ident) => {{
-            let vk = $c::ecdsa::VerifyingKey::from_sec1_bytes(&c.public_key).map_err(|_| bad_key())?;
+            let vk =
+                $c::ecdsa::VerifyingKey::from_sec1_bytes(&c.public_key).map_err(|_| bad_key())?;
             if c.public_key.first() != Some(&0x04) {
                 return Err(bad_key());
             }
@@ -390,7 +406,9 @@ fn verify_ecdsa(c: &Certificate, digest: &[u8], sig: &[u8]) -> Result<()> {
         [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07] => verify!(p256),
         [0x2b, 0x81, 0x04, 0x00, 0x22] => verify!(p384),
         [0x2b, 0x81, 0x04, 0x00, 0x23] => verify!(p521),
-        _ => Err(unsupported("x509: ECDSA curve this port has no verifier for (P-224)")),
+        _ => Err(unsupported(
+            "x509: ECDSA curve this port has no verifier for (P-224)",
+        )),
     }
 }
 
@@ -660,11 +678,35 @@ fn digits(s: &[u8]) -> Option<u32> {
 
 fn civil(y: i64, mo: u32, d: u32, h: u32, mi: u32, s: u32) -> Option<i64> {
     let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
-    let mdays = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    if !(1..=12).contains(&mo) || d < 1 || d > *mdays.get(mo as usize - 1)? || h > 23 || mi > 59 || s > 59 {
+    let mdays = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    if !(1..=12).contains(&mo)
+        || d < 1
+        || d > *mdays.get(mo as usize - 1)?
+        || h > 23
+        || mi > 59
+        || s > 59
+    {
         return None;
     }
-    Some(days_from_civil(y, mo, d) * 86_400 + i64::from(h) * 3600 + i64::from(mi) * 60 + i64::from(s))
+    Some(
+        days_from_civil(y, mo, d) * 86_400
+            + i64::from(h) * 3600
+            + i64::from(mi) * 60
+            + i64::from(s),
+    )
 }
 
 /// A UTCTime or GeneralizedTime field (Go accepts either for `time.Time`), `Z` zone only.
@@ -824,7 +866,19 @@ fn valid_any(v: &Tlv<'_>) -> Option<bool> {
             b.is_ascii_alphanumeric()
                 || matches!(
                     b,
-                    b' ' | b'\'' | b'(' | b')' | b'+' | b',' | b'-' | b'.' | b'/' | b':' | b'=' | b'?' | b'*' | b'&'
+                    b' ' | b'\''
+                        | b'('
+                        | b')'
+                        | b'+'
+                        | b','
+                        | b'-'
+                        | b'.'
+                        | b'/'
+                        | b':'
+                        | b'='
+                        | b'?'
+                        | b'*'
+                        | b'&'
                 )
         }),
         0x16 => c.is_ascii(),
@@ -854,7 +908,11 @@ fn der(tag: u8, content: &[u8]) -> Vec<u8> {
     if n < 0x80 {
         out.push(n as u8);
     } else {
-        let bytes: Vec<u8> = n.to_be_bytes().into_iter().skip_while(|&b| b == 0).collect();
+        let bytes: Vec<u8> = n
+            .to_be_bytes()
+            .into_iter()
+            .skip_while(|&b| b == 0)
+            .collect();
         out.push(0x80 | bytes.len() as u8);
         out.extend_from_slice(&bytes);
     }
@@ -866,7 +924,9 @@ impl Request {
     /// `Request.Marshal()`.
     pub fn marshal(&self) -> Result<Vec<u8>> {
         if check_integer(&self.serial_number).is_none() {
-            return Err(unsupported("ocsp: serial number that is not a minimal INTEGER"));
+            return Err(unsupported(
+                "ocsp: serial number that is not a minimal INTEGER",
+            ));
         }
         let mut alg = der(0x06, self.hash_algorithm.oid());
         alg.extend_from_slice(&[0x05, 0x00]);
@@ -882,7 +942,11 @@ impl Request {
 }
 
 /// `ocsp.CreateRequest(cert, issuer, &RequestOptions{Hash: hash})` (`None`: SHA-1).
-pub fn create_request(cert: &Certificate, issuer: &Certificate, hash: Option<Hash>) -> Result<Vec<u8>> {
+pub fn create_request(
+    cert: &Certificate,
+    issuer: &Certificate,
+    hash: Option<Hash>,
+) -> Result<Vec<u8>> {
     let h = hash.unwrap_or(Hash::Sha1);
     Request {
         hash_algorithm: h,

@@ -6,6 +6,7 @@
 //! probe and the Rust probe (`examples/probe.rs`) the same files and DNS servers. Here the
 //! files are given as text and the configured servers are mapped to a local test server, so
 //! the tests run on any machine.
+#![cfg(target_os = "linux")]
 
 use std::net::{SocketAddr, TcpListener, UdpSocket};
 use std::sync::Arc;

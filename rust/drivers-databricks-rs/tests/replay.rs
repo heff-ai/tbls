@@ -167,3 +167,53 @@ fn telemetry_skip_option() {
         .collect();
     assert_eq!(got, want);
 }
+
+/// `TelemetryPolicy::Off` (the front door, ADR-019): a telemetry-enabled server gives Go's
+/// output and Go's requests minus the `/telemetry-ext` uploads and minus the feature-flag GET
+/// that only decides them.
+#[test]
+fn telemetry_off_option() {
+    let dir =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/unsupported_telemetry_enabled");
+    let scenario: J =
+        serde_json::from_slice(&std::fs::read(dir.join("scenario.json")).unwrap()).unwrap();
+    let go: J = serde_json::from_slice(&std::fs::read(dir.join("go.json")).unwrap()).unwrap();
+    let go_requests: J =
+        serde_json::from_slice(&std::fs::read(dir.join("go_requests.json")).unwrap()).unwrap();
+    let case: J = serde_json::from_slice(&std::fs::read(dir.join("case.json")).unwrap()).unwrap();
+    let m = mock::Mock::start(scenario, 0);
+    let env = Arc::new(testenv::TestEnv::new(&m.addr, BTreeMap::new()));
+    let a = datasource_rs::analyze_with_path(
+        &datasource_rs::Dsn::new(case["dsn"].as_str().unwrap()),
+        "",
+    )
+    .unwrap();
+    let t = Target::from_analysis(&a).unwrap();
+    let s = drivers_databricks_rs::analyze_databricks_with(
+        &t,
+        env,
+        Options {
+            telemetry: TelemetryPolicy::Off,
+        },
+    )
+    .expect("analyze");
+    assert_eq!(
+        normalize_output(&String::from_utf8_lossy(&s.to_json_output(false))),
+        normalize_output(go["json"].as_str().unwrap())
+    );
+    let got: Vec<J> = m.log().iter().map(mock::Logged::to_json).collect();
+    let flags = |r: &J| {
+        r["target"]
+            .as_str()
+            .is_some_and(|t| t.starts_with("/api/2.0/connector-service/feature-flags/"))
+    };
+    let want: Vec<J> = go_requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["target"] != "/telemetry-ext" && !flags(r))
+        .cloned()
+        .collect();
+    assert!(go_requests.as_array().unwrap().iter().any(flags));
+    assert_eq!(got, want);
+}

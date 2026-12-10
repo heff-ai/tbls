@@ -6,6 +6,8 @@ publish = false
 description = "Byte-exact reimplementation of how tbls evaluates `--when` with github.com/expr-lang/expr v1.17.8"
 
 [dependencies]
+# Go's syscall.Errno texts of the running platform (zoneinfo file errors).
+gosys = { path = "../gosys" }
 
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "error": "error validating uri: token without username and password is invalid for MONGODB-AWS",
+ "extra": null,
+ "http": [],
+ "json": null,
+ "name": "adv_uri_token_only_env_keys",
+ "requests": ""
+}

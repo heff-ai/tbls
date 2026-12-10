@@ -1,0 +1,7 @@
+dsn: sqlite://@BASE@/db.sqlite3
+docPath: docs6
+templates:
+  md:
+    index: templates
+er:
+  format: mermaid

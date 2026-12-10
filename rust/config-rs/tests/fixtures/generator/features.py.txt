@@ -1,0 +1,122 @@
+"""Systematic config-decoding corpus: every value form x every typed position of tbls'
+config structs, with anchors of different Go types defined before the position.
+
+python3 features.py > cases.jsonl   (JSON lines: id, b64, env, mode)
+"""
+import base64, json, sys
+
+ENV = {"ZZA": "hello", "ZZE": "", "ZZN": "123", "ZZC": "a: b", "ZZL": "x\ny", "ZZJ": '["a"]',
+       "ZZé": "accent", "ZZU": "é"}
+
+VALUES = [
+    "x", "x y", "1", "-1", "0", "007", "0x1F", "-0x1F", "0o17", "0b101", "1_000", "1.5", "-2.5", "1e3",
+    "1.0e+3", ".5", "1.", "99999999999999999999", "-99999999999999999999", "9223372036854775807",
+    "9223372036854775808", "-9223372036854775808", "-9223372036854775809", "18446744073709551615",
+    "18446744073709551616", "1e19", "1e20", "-1e19", "1.5e300", "true", "false", "True", "TRUE", "yes",
+    "No", "on", "null", "~", "Null", "", "''", '""', "'a''b'", '"a\\"b"', '"\\x41\\u00e9\\t"', '"\\q"',
+    '"\\u12"', '"\\ud800"', "'\\n'", '"1"', "'1.5'", '"true"', '"null"', '"1e3"', '" 1"', '"0x10"',
+    '"inf"', '"-inf"', '"nan"', '"0x1p3"', '"1_0"', '"+5"', '"-5"', '"1e400"', ".inf", "-.inf", ".nan",
+    ".NAN", "2020-01-01", "2020-1-1", "2020-01-01T10:00:00Z", "2020-01-01 10:00:00", "12:30", "a: b",
+    "a:b", "a #b", "a#b", "'#'", "-", "- a", "[a, b]", "[]", "{}", "{a: b}", "{a: 1, b: [x]}", "[a, [b]]",
+    "[1, true, null, 1.5]", "[{a: b}]", "{a: [1, 2]}", "{1: a}", "{null: a}", "{[a]: b}", "{a: b, a: c}",
+    "[a, b, ]", "{a, b}", "*x", "*y", "*nope", "&z v", "&z [a]", "&z {a: b}", "!!str 1", "!!str", "!!str [a]",
+    "!!str {a: 1}", "!!int \"7\"", "!!int x", "!!int 1.9", "!!int 99999999999999999999", "!!int -9e99",
+    "!!float 1", "!!float x", "!!float \"2.5\"", "!!float 1e400", "!!float true", "!!bool yes", "!!bool NO",
+    "!!bool 1", "!!bool maybe", "!!bool é", "!!null x", "!!null", "!!binary aGk=", "!!binary aGVsbG8gd29ybGQ=",
+    "!!binary aG", "!!binary aGk", "!!binary a=b", "!!binary 1", "!!binary [a]", "!!binary \"Zm9v\\nYmFy\"",
+    "!!timestamp 2020-01-02", "!!timestamp 2020-1-2", "!!timestamp 2020-01-02T03:04:05Z",
+    "!!timestamp 2020-01-02t03:04:05.123Z", "!!timestamp 2020-01-02 03:04:05.5",
+    "!!timestamp 2020-01-02  03:04:05", "!!timestamp 2020-02-30", "!!timestamp 2020-01-02T03:04:05+09:00",
+    "!!timestamp x", "!!timestamp 5", "!!timestamp 2020-01-02T25:00:00Z", "!!timestamp 2020-01-02T03:04:05,9Z",
+    "!!map {a: b}", "!!seq [a]", "!!seq [1, 2]", "!!set {a}", "!!omap [a: 1]", "!foo bar", "!foo [a]",
+    "!foo {a: b}", "!<tag:x> y", "!!merge x", "!!str !!int 1", "é", "あ", "\U0001F600", "a\tb",
+    "@x", "`x", "%x", "? x", "<<", "=", "a,b", "a]b", "a}b", "${ZZA}", "${ZZN}", "${ZZC}", "${ZZL}",
+    "${ZZJ}", "${ZZE:-def}", "${ZZX:-def}", "${ZZX?gone}", "${ZZA:1:2}", "${ZZé}", "${ZZéx}",
+    "${ZZU}", "'${ZZA}'", '"${ZZA}"', "sqlite://x.db", "1.97", ">= 1.0", "svg", "|\n  lit\n  eral",
+    ">\n  fold\n  ed", "|-\n  a", "|+\n  a\n", ">2\n   x", "\n  - a\n  - b", "\n  a: b\n  c: d", "\n  - {a: b}",
+    "\n  - name: n\n    desc: d", "\n  <<: *x\n  a: b", "\n  <<: [*x, *y]", "\n  <<: {skip: true}\n  skip: false",
+    "\n  <<: {a: b}\n  a: c", "\n  <<: *x\n  <<: *y", "\n  ? a\n  : b", "\n  - - a",
+]
+
+# Anchors defined before the tested key (unknown keys are ignored by the decoder).
+PREFIXES = [
+    "",
+    "zz: &x [p, q]\nzy: &y {skip: true, url: u}\n",
+    "name: &x anchored\nzy: &y 5\n",
+    "distance: &x 3\nlabels: &y [l1, l2]\n",
+    "er: &x {skip: true, format: png}\ndsn: &y {url: d}\n",
+]
+
+POSITIONS = [
+    "name: {v}", "distance: {v}", "disableOutputSchema: {v}", "labels: {v}", "labels:\n  - {v}",
+    "er:\n  distance: {v}", "er: {v}", "er:\n  showColumnTypes: {v}", "dsn: {v}", "dsn:\n  url: {v}",
+    "dsn:\n  headers: {v}", "dsn:\n  tls: {v}", "format: {v}", "format:\n  hideColumnsWithoutValues: {v}",
+    "format:\n  adjust: {v}", "dict: {v}", "dict:\n  k: {v}", "dict:\n  {k}: x",
+    "comments:\n  - table: t\n    columnComments: {v}", "comments:\n  - table: t\n    columnLabels:\n      c: {v}",
+    "viewpoints: {v}", "viewpoints:\n  - {v}", "lint:\n  columnCount:\n    max: {v}", "lint: {v}",
+    "{k}: x", "{v}", "include: {v}\nexclude: {v}", "relations:\n  - {v}", "templates:\n  md: {v}",
+    "{{name: {v}}}", "requiredVersion: {v}",
+]
+
+
+def fill(pos, v):
+    if "\n" in v:
+        # multi-line values: only after "key:" at the end of a line
+        if not pos.endswith(": {v}") or pos.startswith("{{"):
+            return None
+        head = pos[: -len(" {v}")]
+        ind = len(head.split("\n")[-1]) - len(head.split("\n")[-1].lstrip(" "))
+        body = "\n".join((" " * ind + l) if l else l for l in v.split("\n"))
+        if v.startswith(("|", ">")):
+            first, _, rest = v.partition("\n")
+            body = "\n".join((" " * ind + l) if l else l for l in rest.split("\n"))
+            return head + " " + first + "\n" + body
+        return head + body
+    return pos.replace("{v}", v).replace("{k}", v)
+
+
+n = 0
+for prefix in PREFIXES:
+    for pos in POSITIONS:
+        for v in VALUES:
+            if "{k}" in pos and "\n" in v:
+                continue
+            y = fill(pos, v)
+            if y is None:
+                continue
+            text = (prefix + y + "\n").encode()
+            sys.stdout.write(json.dumps({"id": f"f{n}", "b64": base64.b64encode(text).decode(), "env": ENV, "mode": "load"}) + "\n")
+            n += 1
+
+# Whole-file transforms of every repository config (CRLF, CR, BOM, tabs, document markers,
+# trailing comments and spaces, flow re-indentation).
+import glob
+TRANSFORMS = [
+    lambda b: b.replace(b"\n", b"\r\n"),
+    lambda b: b.replace(b"\n", b"\r"),
+    lambda b: b"\xef\xbb\xbf" + b,
+    lambda b: b"\xef\xbb\xbf" + b.replace(b"\n", b"\r\n"),
+    lambda b: b.replace(b": ", b":\t", 1),
+    lambda b: b.replace(b": ", b": \t", 1),
+    lambda b: b.replace(b"\n", b"\t\n", 2),
+    lambda b: b.replace(b"\n", b"  \n"),
+    lambda b: b"---\n" + b,
+    lambda b: b"--- \n" + b + b"...\n",
+    lambda b: b"%YAML 1.2\n---\n" + b,
+    lambda b: b + b"---\nname: second\n",
+    lambda b: b + b"# trailing comment",
+    lambda b: b.replace(b"\n", b" # c\n", 3),
+    lambda b: b.rstrip(b"\n"),
+    lambda b: b + b"\n\n\n",
+    lambda b: b.replace(b"  ", b"    "),
+    lambda b: b.replace(b"  ", b"\t", 1),
+    lambda b: b"\n" + b,
+    lambda b: b.replace(b"\n", b"\n\n"),
+]
+for p in sorted(glob.glob("/home/user/tbls/testdata/*.yml")):
+    with open(p, "rb") as f:
+        src = f.read()
+    for t in TRANSFORMS:
+        text = t(src)
+        sys.stdout.write(json.dumps({"id": f"f{n}", "b64": base64.b64encode(text).decode(), "env": ENV, "mode": "load"}) + "\n")
+        n += 1

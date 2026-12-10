@@ -4,6 +4,8 @@
 //!   entries (group and length) equal Go's (`fixtures/kx_hello.json`, `kxprobe hello 0` and
 //!   `kxprobe hello 303`). Cipher suites and signature algorithms are printed, not compared: Go
 //!   also offers the ECDHE CBC suites and ML-DSA, which rustls has no implementation of.
+//! - `client_hello_godebug_matches_go` (offline): the same under `GODEBUG` values
+//!   (`tlsmlkem=0`, `tlssecpmlkem=0`, Go's parsing rules; `fixtures/kx_hello_godebug.json`).
 //! - `handshakes_match_go` (live, ignored): against Go servers restricted to one key exchange
 //!   each (`kxprobe serve <certs>`, ports in `GOHTTP_KX_PORTS`), the negotiated group and
 //!   version equal what Go's client got (`fixtures/kx_handshake.json`, `kxprobe client`);
@@ -126,10 +128,22 @@ fn client_hello_groups_match_go() {
     for (key, max) in [("max0", 0u16), ("max303", tls::VERSION_TLS12)] {
         let rs = rust_hello(max);
         let g = &go[key];
-        eprintln!("{key}: go groups {} key_shares {}", g["groups"], g["key_shares"]);
-        eprintln!("{key}: rs groups {} key_shares {}", rs["groups"], rs["key_shares"]);
-        eprintln!("{key}: go suites {} sig_algs {}", g["suites"], g["sig_algs"]);
-        eprintln!("{key}: rs suites {} sig_algs {}", rs["suites"], rs["sig_algs"]);
+        eprintln!(
+            "{key}: go groups {} key_shares {}",
+            g["groups"], g["key_shares"]
+        );
+        eprintln!(
+            "{key}: rs groups {} key_shares {}",
+            rs["groups"], rs["key_shares"]
+        );
+        eprintln!(
+            "{key}: go suites {} sig_algs {}",
+            g["suites"], g["sig_algs"]
+        );
+        eprintln!(
+            "{key}: rs suites {} sig_algs {}",
+            rs["suites"], rs["sig_algs"]
+        );
         assert_eq!(rs["groups"], g["groups"], "{key} supported_groups");
         let shares = |v: &Value| v.as_array().cloned().unwrap_or_default();
         assert_eq!(
@@ -141,13 +155,77 @@ fn client_hello_groups_match_go() {
     }
 }
 
+/// `client_hello_godebug_matches_go`'s child: prints the ClientHello summary under the
+/// `GODEBUG` the parent set (`GOHTTP_KX_CHILD_MAX`: the max version).
+#[test]
+#[ignore = "child process of client_hello_godebug_matches_go"]
+fn kx_hello_child() {
+    let max = std::env::var("GOHTTP_KX_CHILD_MAX")
+        .unwrap()
+        .parse()
+        .unwrap();
+    println!("KXHELLO {}", rust_hello(max));
+}
+
+/// `GODEBUG=tlsmlkem=0` / `tlssecpmlkem=0` (Go's `defaultCurveEnabled`) and Go's GODEBUG
+/// parsing (last setting wins, exact names, `#` bisect suffix): Go's ClientHello under each
+/// value is `fixtures/kx_hello_godebug.json` (`GODEBUG=<value> kxprobe hello 0|303`).
+#[test]
+fn client_hello_godebug_matches_go() {
+    let dir = env!("CARGO_MANIFEST_DIR");
+    let go: Value = serde_json::from_str(
+        &std::fs::read_to_string(format!("{dir}/tests/fixtures/kx_hello_godebug.json")).unwrap(),
+    )
+    .unwrap();
+    let exe = std::env::current_exe().unwrap();
+    let mut n = 0;
+    for (godebug, by_max) in go.as_object().unwrap() {
+        for (key, max) in [("max0", 0u16), ("max303", tls::VERSION_TLS12)] {
+            let out = std::process::Command::new(&exe)
+                .args(["kx_hello_child", "--exact", "--ignored", "--nocapture"])
+                .env("GODEBUG", godebug)
+                .env("GOHTTP_KX_CHILD_MAX", max.to_string())
+                .output()
+                .unwrap();
+            let text = String::from_utf8_lossy(&out.stdout);
+            let line = text
+                .lines()
+                .find_map(|l| l.strip_prefix("KXHELLO "))
+                .unwrap_or_else(|| panic!("no hello from the child: {text}"));
+            let rs: Value = serde_json::from_str(line).unwrap();
+            let g = &by_max[key];
+            let shares = |v: &Value| v.as_array().cloned().unwrap_or_default();
+            assert_eq!(
+                rs["groups"], g["groups"],
+                "GODEBUG={godebug:?} {key} groups"
+            );
+            assert_eq!(
+                shares(&rs["key_shares"]),
+                shares(&g["key_shares"]),
+                "GODEBUG={godebug:?} {key} key_share"
+            );
+            assert_eq!(
+                rs["versions"], g["versions"],
+                "GODEBUG={godebug:?} {key} versions"
+            );
+            n += 1;
+        }
+    }
+    eprintln!("GODEBUG ClientHellos: {n} identical");
+}
+
 #[test]
 #[ignore = "needs `kxprobe serve` running (GOHTTP_KX_PORTS)"]
 fn handshakes_match_go() {
     let dir = env!("CARGO_MANIFEST_DIR");
     let ports: Value = serde_json::from_str(&std::env::var("GOHTTP_KX_PORTS").unwrap()).unwrap();
+    // GOHTTP_KX_EXPECTED: another oracle (e.g. `GODEBUG=tlsmlkem=0 kxprobe client ...`).
     let want: Value = serde_json::from_str(
-        &std::fs::read_to_string(format!("{dir}/tests/fixtures/kx_handshake.json")).unwrap(),
+        &std::fs::read_to_string(
+            std::env::var("GOHTTP_KX_EXPECTED")
+                .unwrap_or_else(|_| format!("{dir}/tests/fixtures/kx_handshake.json")),
+        )
+        .unwrap(),
     )
     .unwrap();
     let mut pool = CertPool::new();

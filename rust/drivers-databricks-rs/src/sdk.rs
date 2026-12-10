@@ -385,14 +385,28 @@ impl WorkspaceClient {
         let mut req = HttpRequest::new("GET", &url, ClientKind::Sdk);
         req.set_header("Accept", "application/json");
         let r = match self.refresh_do(req)? {
-            Outcome::Err(_) => return Ok(()),
+            Outcome::Err(e) => {
+                self.env.log(&format!(
+                    "[WARN] Failed to resolve host metadata: fetching host metadata from {}: {e}. Falling back to user config.",
+                    crate::goutil::go_quote(&url)
+                ));
+                return Ok(());
+            }
             Outcome::Ok(r) => r,
         };
+        // A document Go cannot decode is logged with httpclient's request/response dump
+        // (random traceparent, response headers, indented body): not reproduced.
+        let bad_document = || {
+            unsupported(
+                "a host metadata document databricks-sdk-go cannot decode (it logs a request dump)",
+            )
+        };
         if r.body.is_empty() {
-            return self.finish_metadata(None);
+            // No body: nothing unmarshalled, the zero HostMetadata is used.
+            return self.finish_metadata(Some(Default::default()));
         }
         let Some(j) = gojson::parse(&r.body) else {
-            return Ok(()); // unmarshal error: warned and ignored
+            return Err(bad_document());
         };
         let get = |k: &str| -> std::result::Result<String, gojson::TypeMismatch> {
             gojson::string_field(&j, k).map(Option::unwrap_or_default)
@@ -404,10 +418,10 @@ impl WorkspaceClient {
             get("cloud"),
             get("host_type"),
         ) else {
-            return Ok(());
+            return Err(bad_document());
         };
         if !matches!(j, JValue::Obj(_) | JValue::Null) {
-            return Ok(());
+            return Err(bad_document());
         }
         // `cloud` only steers Azure error texts and Azure credential strategies (reached
         // only when M2M fails, which is Unsupported); token federation audiences only feed
@@ -417,7 +431,7 @@ impl WorkspaceClient {
             None | Some(JValue::Null) => {}
             Some(JValue::Arr(a))
                 if a.iter().all(|x| matches!(x, JValue::Str(_) | JValue::Null)) => {}
-            Some(_) => return Ok(()),
+            Some(_) => return Err(bad_document()),
         }
         self.non_workspace_host = !matches!(host_type.to_lowercase().as_str(), "" | "workspace");
         self.finish_metadata(Some((oidc, acct, ws)))
@@ -430,12 +444,17 @@ impl WorkspaceClient {
         if !ws.is_empty() {
             self.workspace_id = ws;
         }
+        // c.DiscoveryURL is always empty here (DATABRICKS_* configuration is Unsupported).
         if oidc.is_empty() {
+            self.env.log(
+                "[WARN] Host metadata missing oidc_endpoint; skipping discovery URL resolution",
+            );
             return Ok(());
         }
         let mut root = oidc;
         if root.contains("{account_id}") {
             if acct.is_empty() {
+                self.env.log("[WARN] Host metadata oidc_endpoint contains {account_id} placeholder but account_id is not set; skipping discovery URL resolution");
                 return Ok(());
             }
             root = root.replace("{account_id}", &acct);

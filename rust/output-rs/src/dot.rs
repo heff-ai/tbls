@@ -3,12 +3,14 @@
 
 use crate::Output;
 use crate::exec::{
-    INDEX_OUT_OF_RANGE, Rendered, custom_template, er_distance, er_switches, exec_error,
+    INDEX_OUT_OF_RANGE, Rendered, er_distance, er_switches, exec_error, run_user, user_template,
 };
 use crate::funcs::{html, nl2br_slash, nl2space};
+use crate::tmpl::GoData;
 use config_rs::Config;
 use schema_rs::{Error, FilterOption, RelationId, Result, Schema, TableId, Viewpoint};
 use std::io::Write;
+use std::path::{Path, PathBuf};
 
 /// Go `defaultColors` of the viewpoint groups.
 const DEFAULT_COLORS: [&str; 4] = ["#1F91BE", "#B2CF3E", "#F0BA32", "#8858AA"];
@@ -16,6 +18,7 @@ const DEFAULT_COLORS: [&str; 4] = ["#1F91BE", "#B2CF3E", "#F0BA32", "#8858AA"];
 /// Go `dot.Dot`.
 pub struct Dot<'a> {
     config: &'a Config,
+    cwd: Option<PathBuf>,
 }
 
 /// One entry of the template's `.Groups`.
@@ -227,21 +230,37 @@ fn render_schema_template(
 impl<'a> Dot<'a> {
     /// Go `dot.New`.
     pub fn new(c: &'a Config) -> Self {
-        Dot { config: c }
+        Dot {
+            config: c,
+            cwd: None,
+        }
     }
 
-    fn schema_template(&self) -> Result<()> {
-        custom_template("dot schema", &self.config.templates.dot.schema)
+    /// Read relative user template paths against `cwd` instead of the process's working
+    /// directory.
+    pub fn with_cwd(mut self, cwd: impl Into<PathBuf>) -> Self {
+        self.cwd = Some(cwd.into());
+        self
     }
 
-    fn table_template(&self) -> Result<()> {
-        custom_template("dot table", &self.config.templates.dot.table)
+    fn cwd(&self) -> Option<&Path> {
+        self.cwd.as_deref()
     }
 
     /// Go `OutputSchema`, rendered into a buffer.
     fn render_schema(&self, s: &Schema) -> Result<Rendered> {
-        self.schema_template()?;
         let (sc, sd) = er_switches(self.config);
+        if let Some(text) = user_template(&self.config.templates.dot.schema, self.cwd())? {
+            let g = GoData::new();
+            let data = g.map(vec![
+                ("Name", g.string(&s.name)),
+                ("Tables", g.tables(s, &s.tables)),
+                ("Relations", g.relations(s, &s.relations)),
+                ("showComment", g.bool(sc)),
+                ("showDef", g.bool(sd)),
+            ]);
+            return run_user(&s.name, &text, self.config, data);
+        }
         Ok(render_schema_template(
             &s.name,
             &s.name,
@@ -258,13 +277,24 @@ impl<'a> Dot<'a> {
     fn render_table(&self, s: &Schema, t: TableId) -> Result<Rendered> {
         let distance = er_distance(self.config)?;
         let (tables, relations) = s.collect_tables_and_relations(t, distance, true)?;
-        self.table_template()?;
+        let user = user_template(&self.config.templates.dot.table, self.cwd())?;
         let (sc, sd) = er_switches(self.config);
         let Some((&main, others)) = tables.split_first() else {
             return Err(Error::Unsupported(
                 "CollectTablesAndRelations returned no table".into(),
             ));
         };
+        if let Some(text) = user {
+            let g = GoData::new();
+            let data = g.map(vec![
+                ("Table", g.table_ptr(s, main)),
+                ("Tables", g.tables(s, others)),
+                ("Relations", g.relations(s, &relations)),
+                ("showComment", g.bool(sc)),
+                ("showDef", g.bool(sd)),
+            ]);
+            return run_user(&s.table(t).name, &text, self.config, data);
+        }
         let tname = s.table(t).name.as_str();
         let mut o = String::new();
         o.push_str("digraph \"");
@@ -289,7 +319,7 @@ impl<'a> Dot<'a> {
 
     /// Go `OutputViewpoint`, rendered into a buffer.
     fn render_viewpoint(&self, v: &Viewpoint) -> Result<Rendered> {
-        self.schema_template()?;
+        let user = user_template(&self.config.templates.dot.schema, self.cwd())?;
         let Some(vs) = v.schema.as_deref() else {
             return Err(Error::Unsupported(
                 "viewpoint without a schema (Go dereferences a nil *Schema and panics)".into(),
@@ -323,6 +353,30 @@ impl<'a> Dot<'a> {
             tables = nogroup;
         }
         let (sc, sd) = er_switches(self.config);
+        if let Some(text) = user {
+            let g = GoData::new();
+            let gs = groups
+                .iter()
+                .zip(&v.groups)
+                .map(|(gr, vg)| {
+                    g.map(vec![
+                        ("Name", g.string(gr.name)),
+                        ("Desc", g.string(&vg.desc)),
+                        ("Tables", g.tables(vs, &gr.tables)),
+                        ("Color", g.string(gr.color)),
+                    ])
+                })
+                .collect();
+            let data = g.map(vec![
+                ("Name", g.string(&v.name)),
+                ("Tables", g.tables(vs, &tables)),
+                ("Relations", g.relations(vs, &vs.relations)),
+                ("Groups", g.maps(gs)),
+                ("showComment", g.bool(sc)),
+                ("showDef", g.bool(sd)),
+            ]);
+            return run_user(&v.name, &text, self.config, data);
+        }
         Ok(render_schema_template(
             &v.name,
             &v.name,

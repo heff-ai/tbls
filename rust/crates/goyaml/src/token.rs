@@ -4,8 +4,8 @@
 //! nodes; here they live in one [`Arena`] for the whole encoding and are addressed by
 //! [`TokId`], so `AddColumn` on a token shared by two nodes shifts it twice, as in Go.
 
-use super::gostr::{NumErr, is_timestamp, parse_float_check, parse_int, parse_uint};
-use crate::error::{Error, Result};
+use crate::gostr::{NumErr, is_timestamp, parse_float_check, parse_int, parse_uint};
+use crate::{Error, Result};
 
 /// Go `token.Type`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -220,6 +220,67 @@ fn to_number(value: &str) -> std::result::Result<Option<NumberType>, Option<NumE
     match r {
         Ok(()) => Ok(Some(typ)),
         Err(e) => Err(Some(e)),
+    }
+}
+
+/// The `Value` of Go `token.ToNumber(value)`: `int64` (negative), `uint64`, or `float64`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum NumValue {
+    I64(i64),
+    U64(u64),
+    F64(f64),
+}
+
+/// Go `token.ToNumber(value).Value` (`None` when ToNumber returns nil).
+pub fn number_value(value: &str) -> Result<Option<NumValue>> {
+    if number_type(value)?.is_none() {
+        return Ok(None);
+    }
+    let dot_count = value.matches('.').count();
+    let is_negative = value.starts_with('-');
+    let t1 = value.strip_prefix('+').unwrap_or(value);
+    let t2 = t1.strip_prefix('-').unwrap_or(t1);
+    let mut normalized = t2.replace('_', "");
+    let (float, base) = if let Some(r) = normalized.strip_prefix("0x") {
+        normalized = r.to_string();
+        (false, 16)
+    } else if let Some(r) = normalized.strip_prefix("0o") {
+        normalized = r.to_string();
+        (false, 8)
+    } else if let Some(r) = normalized.strip_prefix("0b") {
+        normalized = r.to_string();
+        (false, 2)
+    } else if normalized.starts_with('0') && normalized.len() > 1 && dot_count == 0 {
+        (false, 8)
+    } else if dot_count == 1 {
+        (true, 10)
+    } else {
+        (false, 10)
+    };
+    let text = if is_negative {
+        format!("-{normalized}")
+    } else {
+        normalized
+    };
+    let undecided = || {
+        Error::Unsupported(format!(
+            "goccy/go-yaml number value of {value:?} is not reproduced"
+        ))
+    };
+    if float {
+        return match crate::gostr::go_parse_float(&text) {
+            Some(Ok(f)) => Ok(Some(NumValue::F64(f))),
+            _ => Err(undecided()),
+        };
+    }
+    if is_negative {
+        parse_int(&text, base)
+            .map(|v| Some(NumValue::I64(v)))
+            .map_err(|_| undecided())
+    } else {
+        parse_uint(&text, base)
+            .map(|v| Some(NumValue::U64(v)))
+            .map_err(|_| undecided())
     }
 }
 

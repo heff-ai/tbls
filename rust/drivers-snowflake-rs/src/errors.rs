@@ -11,8 +11,7 @@ pub struct SnowflakeError {
     pub query_id: String,
     /// The message, already formatted with its `MessageArgs`.
     pub message: String,
-    /// The `reason` gosnowflake puts in exception telemetry (`Message`, or `fmt.Sprintf(Message,
-    /// MessageArgs...)`): the same as `message` here.
+    /// `IncludeQueryID`: `Error()` puts the query id before the message.
     pub include_query_id: bool,
 }
 

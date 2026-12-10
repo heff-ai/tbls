@@ -1,0 +1,183 @@
+// h2server serves gohttp's HTTP/2 client cases (tests/h2_client.rs) with Go's net/http
+// server over TLS (test PKI): "h2tls" negotiates HTTP/2 (ALPN h2), "h1tls" has HTTP/2
+// disabled (TLSNextProto empty). Prints the ports as JSON; serves until stdin closes.
+//
+//	h2server <certdir>
+package main
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+)
+
+type connKey struct{}
+
+var connCounter atomic.Int64
+
+func handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/echo", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var sb strings.Builder
+		fmt.Fprintf(&sb, "proto=%s method=%s uri=%s host=%s cl=%d\n", r.Proto, r.Method, r.RequestURI, r.Host, r.ContentLength)
+		keys := make([]string, 0, len(r.Header))
+		for k := range r.Header {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			fmt.Fprintf(&sb, "%s: %s\n", k, strings.Join(r.Header[k], " | "))
+		}
+		sb.Write(body)
+		w.Header().Set("Content-Type", "text/plain")
+		w.Header().Set("X-Multi", "a")
+		w.Header().Add("X-Multi", "b")
+		io.WriteString(w, sb.String())
+	})
+	mux.HandleFunc("/json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"name":"testdb","tables":[]}`)
+	})
+	mux.HandleFunc("/gzip", func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			var b bytes.Buffer
+			z := gzip.NewWriter(&b)
+			z.Write([]byte("{\"compressed\":true}\n"))
+			z.Close()
+			w.Header().Set("Content-Encoding", "gzip")
+			w.Header().Set("Content-Length", strconv.Itoa(b.Len()))
+			w.Write(b.Bytes())
+			return
+		}
+		io.WriteString(w, "{\"compressed\":false}\n")
+	})
+	mux.HandleFunc("/gzip-bad", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Encoding", "gzip")
+		io.WriteString(w, "this is not gzip")
+	})
+	mux.HandleFunc("/status/", func(w http.ResponseWriter, r *http.Request) {
+		code, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/status/"))
+		w.WriteHeader(code)
+		if code != 204 && code != 304 {
+			io.WriteString(w, "status body")
+		}
+	})
+	mux.HandleFunc("/head", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "1234")
+		if r.Method != "HEAD" {
+			w.Write(make([]byte, 1234))
+		}
+	})
+	mux.HandleFunc("/conn", func(w http.ResponseWriter, r *http.Request) {
+		// Fixed width: the Content-Length must not depend on how many connections came before.
+		fmt.Fprintf(w, "conn=%06d proto=%s", r.Context().Value(connKey{}).(int64), r.Proto)
+	})
+	mux.HandleFunc("/big", func(w http.ResponseWriter, r *http.Request) {
+		b := make([]byte, 3<<20)
+		for i := range b {
+			b[i] = byte('a' + i%26)
+		}
+		w.Write(b)
+	})
+	mux.HandleFunc("/big-post", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var sum int
+		for _, c := range body {
+			sum += int(c)
+		}
+		fmt.Fprintf(w, "len=%d sum=%d proto=%s", len(body), sum, r.Proto)
+	})
+	mux.HandleFunc("/slow-headers", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(1500 * time.Millisecond)
+		io.WriteString(w, "late")
+	})
+	mux.HandleFunc("/slow-body", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "10")
+		io.WriteString(w, "hello")
+		w.(http.Flusher).Flush()
+		time.Sleep(1500 * time.Millisecond)
+		io.WriteString(w, "world")
+	})
+	mux.HandleFunc("/redirect/", func(w http.ResponseWriter, r *http.Request) {
+		n, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/redirect/"))
+		if n == 0 {
+			http.Redirect(w, r, "/echo", http.StatusFound)
+			return
+		}
+		http.Redirect(w, r, "/redirect/"+strconv.Itoa(n-1), http.StatusFound)
+	})
+	mux.HandleFunc("/trailer", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Trailer", "X-Sum")
+		io.WriteString(w, "body with trailer")
+		w.Header().Set("X-Sum", "42")
+	})
+	mux.HandleFunc("/early", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Link", "</style.css>; rel=preload")
+		w.WriteHeader(http.StatusEarlyHints)
+		io.WriteString(w, "after early hints")
+	})
+	mux.HandleFunc("/empty", func(w http.ResponseWriter, r *http.Request) {})
+	mux.HandleFunc("/cl-only", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "5")
+		io.WriteString(w, "12345")
+	})
+	mux.HandleFunc("/conn-close", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Connection", "close")
+		io.WriteString(w, "closing")
+	})
+	mux.HandleFunc("/cookies", func(w http.ResponseWriter, r *http.Request) {
+		var names []string
+		for _, c := range r.Cookies() {
+			names = append(names, c.Name+"="+c.Value)
+		}
+		fmt.Fprintf(w, "cookies=%v raw=%q", names, r.Header["Cookie"])
+	})
+	mux.HandleFunc("/odd-status", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(599)
+		io.WriteString(w, "odd")
+	})
+	return mux
+}
+
+func main() {
+	dir := os.Args[1]
+	cert, err := tls.LoadX509KeyPair(filepath.Join(dir, "good.pem"), filepath.Join(dir, "good.key"))
+	if err != nil {
+		panic(err)
+	}
+	ports := map[string]int{}
+	for _, name := range []string{"h2tls", "h1tls"} {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			panic(err)
+		}
+		ports[name] = l.Addr().(*net.TCPAddr).Port
+		srv := &http.Server{
+			Handler: handler(),
+			ConnContext: func(ctx context.Context, c net.Conn) context.Context {
+				return context.WithValue(ctx, connKey{}, connCounter.Add(1))
+			},
+			TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}},
+		}
+		if name == "h1tls" {
+			srv.TLSNextProto = map[string]func(*http.Server, *tls.Conn, http.Handler){}
+		}
+		go srv.ServeTLS(l, "", "")
+	}
+	json.NewEncoder(os.Stdout).Encode(ports)
+	io.ReadAll(os.Stdin)
+}

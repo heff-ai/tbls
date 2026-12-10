@@ -1,0 +1,385 @@
+package main
+
+import (
+	"fmt"
+	"math/rand"
+	"strings"
+)
+
+func handWritten() []string {
+	return []string{
+		// text, comments, trimming
+		"", "plain text", "a{{/* comment */}}b", "a {{- /* c */ -}} b", "{{/* unclosed", "{{/* c */ x}}",
+		"a  {{- 1 -}}  b", "a{{-1}}b", "a{{- 1}}b", "{{1 -}}\n\n x", "{{- 1 -}}", "x\n{{- \"y\" }}\n z",
+		"{{ - 1}}", "{{1 - }}", "{{-}}", "{{- -}}", "{{ }}", "{{}}", "{{", "}}", "{{.", "{{.}", "{{ . }}{{$}}",
+		// literals
+		"{{1}} {{-2}} {{+3}} {{0x1F}} {{0o17}} {{017}} {{0b101}} {{1_000}} {{1.5}} {{1e3}} {{1E-3}} {{.5}} {{1.}} {{'a'}} {{'\\n'}} {{'\\x41'}} {{'\\u00e9'}}",
+		"{{9223372036854775807}}", "{{9223372036854775808}}", "{{18446744073709551615}}", "{{18446744073709551616}}", "{{-9223372036854775808}}",
+		"{{1e400}}", "{{0x1p4}}", "{{1i}}", "{{1+2i}}", "{{08}}", "{{1__0}}", "{{0x}}", "{{'ab'}}", "{{''}}", "{{'\\q'}}", "{{1a}}", "{{1.2.3}}",
+		"{{\"a\"}} {{`raw\\n`}} {{\"\\u00e9\\t\"}} {{\"\\x41\"}} {{\"\\'\"}} {{\"\\q\"}}", "{{\"unterminated}}", "{{`unterminated}}",
+		"{{true}} {{false}} {{nil}}", "{{nil | print}}", "{{print nil}}", "{{printf \"%v\" nil}}",
+		"{{3.0}} {{2.50}} {{1e21}} {{1e20}} {{100000}} {{1000000.0}} {{0.000001}} {{0.0000001}} {{-0.0}}",
+		// fields
+		"{{.Name}} {{.N}} {{.F}} {{.T}} {{.Missing}} {{.Nil}} {{.Nil.X}}",
+		"{{.O.P.Name}} {{.O.In.Name}} {{.O.In.Tags}} {{.O.NilP}} {{.O.NilP.Name}} {{.O.private}} {{.O.Nope}}",
+		"{{.O.In.Hello \"you\"}} {{.O.In.Hello}} {{.O.In.Hello 1}} {{.O.In.Hello \"a\" \"b\"}}",
+		"{{.O.P.PtrM}} {{.O.In.PtrM}} {{.OV.In.PtrM}} {{.In.PtrM}} {{.O.Inners}} {{range .O.Inners}}{{.PtrM}}{{end}}",
+		"{{.O.In.Err false}} {{.O.In.Err true}}", "{{.O.In.Two}}", "{{.O.In.Nothing}}", "{{.O.In.Third}}",
+		"{{.O.In.Many 1}} {{.O.In.Many 1 \"a\" \"b\"}} {{.O.In.Many}} {{.O.In.Sum 1 2}} {{.O.In.Sum 1}}",
+		"{{.O.In.Self.Self.Name}} {{.O.In.Ptr.Name}} {{(.O.In.Ptr).PtrM}}",
+		"{{.O.M.a}} {{.O.M.zz}} {{.O.MI.x}} {{.O.MI.z}} {{.O.MI.w}} {{.O.MI.nope}} {{.MM}} {{.MB}}",
+		"{{.M.a 1}}", "{{.Name 1}}", "{{.O.B 1}}", "{{1 | .O.In.Hello}}", "{{\"x\" | .O.In.Hello}}",
+		"{{.O.Fn \"abc\"}}", "{{.O.Fn}}", "{{.O.NilFn}}", "{{call .O.Fn \"abc\"}}", "{{call .O.NilFn}}", "{{call .Fn \"q\"}}", "{{call .Name}}", "{{call nil}}", "{{call .O.Fn}}", "{{call .O.Fn 1}}", "{{call .O.Fn \"a\" \"b\"}}", "{{\"z\" | call .Fn}}", "{{.Fn | call}}",
+		"{{.O.Col}} {{.Col}} {{.O.PCol}} {{.OV.PCol}} {{printf \"%s|%v|%d|%q|%x\" .Col .Col .Col .Col .Col}}",
+		"{{.O.Num}} {{.Num}} {{printf \"%v %d %T\" .Num .Num .Num}}",
+		"{{.O.Labels}} {{.Labels}} {{.O.Card}} {{.Card}} {{.O.Labels.Contains \"l1\"}} {{.Card.String}}",
+		"{{.O.Iface}} {{.O.NilI}} {{.O.NilI.X}} {{.O.Iface.X}}",
+		"{{.S}} {{.Strs}} {{.Empty}} {{.NilS}} {{.M}} {{.EmptyM}} {{.MI}} {{.Rows}}",
+		"{{.O}}", "{{.OV}}", "{{.In}}", "{{.O.In}}", "{{.O.P}}", "{{.O.Rows}}",
+		"{{.Str}} {{.Uni}} {{html .Str}} {{js .Str}} {{urlquery .Str}} {{js .Uni}} {{html .Uni}}",
+		"{{.U}} {{.U64}} {{.I8}} {{.O.U}} {{.O.I64}} {{.Big}} {{.Small}} {{.Third}} {{.NegZ}} {{.ZeroF}}",
+		// variables
+		"{{$x := 1}}{{$x}}", "{{$x := 1}}{{$x = 2}}{{$x}}", "{{$x = 2}}", "{{$y}}", "{{$}}", "{{$.Name}}", "{{$x := .O}}{{$x.P.Name}}",
+		"{{$x, $y := 1}}", "{{range $i, $e := .Strs}}{{$i}}{{$e}}{{end}}", "{{range $i, $e, $f := .Strs}}{{end}}",
+		"{{with $x := .Name}}{{$x}}{{end}}{{$x}}", "{{if $x := .T}}{{$x}}{{end}}", "{{$x := 1}}{{if true}}{{$x = 3}}{{end}}{{$x}}",
+		"{{$x := 1}}{{range .Strs}}{{$x = .}}{{end}}{{$x}}", "{{range $x = .Strs}}{{end}}", "{{$i := 0}}{{range $i = .Strs}}{{$i}}{{end}}",
+		"{{$a := 0}}{{$b := 0}}{{range $a, $b = .Strs}}{{$a}}{{$b}};{{end}}", "{{$x := 1 2}}", "{{$x := (1)}}{{$x}}",
+		// pipelines
+		"{{.Name | printf \"%s!\"}}", "{{.Name | printf \"%s %s\" \"a\"}}", "{{1 | printf \"%d %d\" 2}}", "{{.Strs | len}}", "{{\"abc\" | upper | printf \"%q\"}}",
+		"{{1 | 2}}", "{{1 | .Name}}", "{{.Name | true}}", "{{. | .}}", "{{1 | nil}}", "{{(1) | print}}", "{{| print}}", "{{print |}}",
+		"{{(.Name)}}", "{{(.O).P.Name}}", "{{(.O.P).Name}}", "{{(nil).X}}", "{{(1).X}}", "{{(\"a\").X}}", "{{(print 1).X}}", "{{(.).Name}}",
+		"{{((1))}}", "{{(1 2)}}", "{{(print)}}", "{{()}}", "{{(1}}", "{{1)}}",
+		// builtins
+		"{{len .Strs}} {{len .M}} {{len .Name}} {{len .Nil}} {{len .N}} {{len .O.NilP}} {{len .O}} {{len}} {{len 1 2}}",
+		"{{index .Strs 1}} {{index .Strs 3}} {{index .Strs -1}} {{index .Strs \"a\"}} {{index .Strs nil}} {{index .M \"b\"}} {{index .M \"q\"}} {{index .MM 1}} {{index .MM 2}} {{index .MM \"x\"}}",
+		"{{index .Rows 1 0}} {{index .Rows 2 0}} {{index .Name 0}} {{index .Name 4}} {{index .Name 9}} {{index .Nil 0}} {{index .O.NilP 0}} {{index .N 0}} {{index .Strs}} {{index .MI \"k\"}} {{index .MI \"zz\"}} {{index .S 3}}",
+		"{{slice .Strs 1}} {{slice .Strs 1 2}} {{slice .Strs 0 3 3}} {{slice .Strs 2 1}} {{slice .Strs 4}} {{slice .Name 1 3}} {{slice .Name 0 3 4}} {{slice .Nil}} {{slice .N 1}} {{slice .Strs 1 2 3 4}} {{slice .Strs}} {{slice .NilS}} {{slice .Strs 0 1 2}}",
+		"{{slice .Uni 0 3}} {{slice .Uni 0 1}} {{slice .Str 1 2}}",
+		"{{not true}} {{not 0}} {{not .Nil}} {{not .Strs}} {{not .Empty}} {{not}} {{not 1 2}}",
+		"{{and 1 2}} {{and 0 2}} {{and .Nil 1}} {{or 0 \"\"}} {{or 0 3}} {{or .Nil .Missing}} {{and}} {{or}} {{1 | and 2}} {{0 | or 0}} {{and .T (fail)}} {{or .T (fail)}} {{and .Fl (fail)}}",
+		"{{eq 1 1}} {{eq 1 2 1}} {{eq \"a\" \"a\"}} {{eq 1 \"a\"}} {{eq .Nil .Nil}} {{eq .Nil 1}} {{eq 1}} {{eq .U 7}} {{eq 7 .U}} {{eq .I8 -3}} {{eq .F 1.5}} {{eq .T true}} {{eq .O .O}} {{eq .O.P .O.P}} {{eq .Strs .Strs}} {{eq .M .M}} {{eq .O.In .O.In}} {{eq .In .In}} {{eq .O.Col .O.Col}} {{eq .Col \"green\"}}",
+		"{{ne 1 2}} {{ne 1 1}} {{ne \"a\" 1}} {{lt 1 2}} {{lt 2 1}} {{lt 1.5 2.5}} {{lt \"a\" \"b\"}} {{lt true false}} {{lt 1 \"a\"}} {{lt .Nil 1}} {{lt -1 .U}} {{lt .U -1}} {{le 1 1}} {{le 2 1}} {{gt 2 1}} {{ge 1 1}} {{ge 1 2}} {{gt .Strs 1}} {{lt 1 2 3}}",
+		"{{eq .O.NilP .O.NilP}} {{eq .O.NilP nil}} {{eq nil nil}} {{eq .O.NilI .Nil}} {{eq .O.Iface \"in iface\"}} {{eq .NilS .NilS}} {{eq .O.In.Tags .O.In.Tags}}",
+		"{{print}} {{print 1 2}} {{print \"a\" \"b\"}} {{print 1 \"a\" 2}} {{print .Nil}} {{print .Strs .M}} {{println 1 2}} {{println}} {{print .O.Col .Col}}",
+		"{{printf}} {{printf 1}} {{printf \"%d\"}} {{printf \"%d\" 1 2}} {{printf \"%[2]d %[1]d\" 1 2}} {{printf \"%[3]d\" 1}} {{printf \"%!\"}} {{printf \"%\"}} {{printf \"%z\" 1}} {{printf \"%-5d|\" 3}} {{printf \"%05d\" -3}} {{printf \"%+d % d\" 3 3}} {{printf \"%x %X %o %O %b %c %q %U %#U\" 255 255 8 8 5 65 66 0x1F600 0x41}}",
+		"{{printf \"%5.2f|%-8.3e|%g|%G|%e|%E|%F\" 3.14159 1234.5678 0.0001 1e21 0 100 2.5}}", "{{printf \"%v %.3v %10.4g %#g %#v %+v\" 1.0 3.14159 123456789.0 1.0 2.5 -1.5}}",
+		"{{printf \"%s|%10s|%-10s|%.2s|%q|%#q|%+q|%x|% x|%#x|%X\" \"héllo\" \"ab\" \"ab\" \"héllo\" \"a\\\"b\" \"back`q\" \"日本\" \"hi\" \"hi\" \"hi\" \"hi\"}}",
+		"{{printf \"%t %t %v\" true false true}} {{printf \"%d\" true}} {{printf \"%s\" 1}} {{printf \"%d\" \"x\"}} {{printf \"%d\" .Nil}} {{printf \"%s\" .Nil}} {{printf \"%v\" .Strs}} {{printf \"%q\" .Strs}} {{printf \"%d\" .S}} {{printf \"%x\" .Strs}} {{printf \"%v\" .M}} {{printf \"%#v\" .M}} {{printf \"%+v\" .In}} {{printf \"%#v\" .In}} {{printf \"%v\" .In}} {{printf \"%T %T %T\" .In .M .Nil}}",
+		"{{printf \"%*d|%-*d|%.*f\" 5 1 5 2 2 3.14159}} {{printf \"%*d\" \"x\" 1}} {{printf \"%.*d\" -1 5}} {{printf \"%[1]*d\" 3 4}} {{printf \"%[2]*[1]d\" 1 5}} {{printf \"%d %d %[1]d %d\" 1 2}}",
+		"{{printf \"%v\" .O.P}} {{printf \"%p\" .Nil}} {{printf \"%v\" .O.NilP}} {{printf \"%s\" .O.NilP}} {{printf \"%d\" .O.NilP}} {{printf \"%w\" 1}} {{printf \"%v\" .O.MI}} {{printf \"%v\" .MI}} {{printf \"%v\" .S}} {{printf \"%5v|\" .Strs}} {{printf \"%05.1f\" -2.5}} {{printf \"%x\" -255}} {{printf \"%#o %#x %#b\" 8 255 5}} {{printf \"%08.3f\" 3.14159}} {{printf \"%+.2e\" 12345.678}}",
+		"{{printf \"%c %c %c\" -1 0x110000 0xD800}} {{printf \"%q %+q %#q\" 0x263A 0x263A 0x263A}} {{printf \"%U %#U %#8U\" 0x1F600 0x7 0x41}} {{printf \"%x\" 1.5}} {{printf \"%b\" 1.5}} {{printf \"%.0f %.0f %.0f %.0f\" 0.5 1.5 2.5 3.5}} {{printf \"%.1f %.2f\" 0.25 1.005}}",
+		"{{printf \"%6.2v|%-6v|%06v\" 1.5 true \"x\"}} {{printf \"%v %v %v %v\" 1e6 1e-5 123456.0 1234567.0}} {{printf \"%g %g\" 1e-4 1e-5}} {{printf \"%.3g %.10g %.0g\" 1234.5678 1.0 0.5}} {{printf \"%#.3g %#.0e %#x\" 1.0 5.0 1.5}}",
+		"{{html \"<a&b>\" 1 2}} {{html .Nil}} {{html}} {{js}} {{urlquery \"a b&c=d/é\"}} {{urlquery 1 2}} {{html .O.P}} {{html .O.NilP}} {{js .Col}} {{html .Strs}} {{print .O.NilP}} {{js \"\\u2028\\x00\"}}",
+		"{{upper .Name}} {{upper 1}} {{upper}} {{upper .Nil}} {{upper .O.Iface}} {{upper .O.NilI}} {{.Name | upper}} {{add 1 2}} {{add 1}} {{add 1 \"2\"}} {{add 1.5 2}} {{add .N .N}} {{add .U 1}} {{add .I8 1}}",
+		"{{fail}} {{panicky}} {{ident 1}} {{ident .Nil}} {{ident .O}} {{isnil .O.NilP}} {{isnil .O.P}} {{isnil nil}} {{isnil .Nil}} {{isnil 1}} {{isnil .O.In}} {{colorize .Col}} {{colorize \"red\"}} {{colorize .Name}}",
+		"{{f64 1}} {{f64 1.5}} {{f64 .F}} {{f64 .N}} {{u8 255}} {{u8 -1}} {{u8 256}} {{u8 .O.U}} {{i8 127}} {{i8 128}} {{nothing}} {{strs}} {{mk}} {{inner}} {{inner.Name}} {{(inner).PtrM}} {{errf \"bad\"}} {{errf \"\"}} {{join \",\" \"a\" \"b\"}} {{join \",\"}} {{join}} {{\"z\" | join \",\" \"a\"}} {{join \",\" .Strs}}",
+		"{{nosuch}}", "{{nosuch 1}}", "{{.Name.Foo}}", "{{.N.Foo}}", "{{.Strs.Foo}}", "{{.M.a.b}}", "{{.O.M.a.b}}",
+		// if / with / range
+		"{{if .T}}yes{{end}}", "{{if .Fl}}yes{{else}}no{{end}}", "{{if .Nil}}y{{else if .N}}n{{else}}z{{end}}", "{{if}}{{end}}", "{{if .T}}", "{{if .T}}{{else}}{{else}}{{end}}",
+		"{{if .Missing}}a{{end}}", "{{if .O.NilP}}a{{else}}b{{end}}", "{{if .O.In}}struct{{end}}", "{{if .EmptyM}}m{{else}}no m{{end}}", "{{if .O.Fn}}fn{{end}}", "{{if .ZeroF}}f{{else}}nf{{end}}",
+		"{{with .Name}}{{.}}{{end}}", "{{with .Nil}}x{{else}}none{{end}}", "{{with .O.P}}{{.Name}}{{end}}", "{{with .Nil}}a{{else with .N}}{{.}}{{end}}", "{{with $x := .N}}{{$x}}{{.}}{{end}}",
+		"{{range .Strs}}[{{.}}]{{end}}", "{{range .Empty}}x{{else}}empty{{end}}", "{{range .NilS}}x{{else}}nil{{end}}", "{{range .Nil}}x{{else}}nilv{{end}}", "{{range .M}}{{.}}{{end}}", "{{range $k, $v := .M}}{{$k}}={{$v}};{{end}}",
+		"{{range $k, $v := .MM}}{{$k}}={{$v}};{{end}}", "{{range .MB}}{{.}}{{end}}", "{{range 3}}{{.}}{{end}}", "{{range $i := 3}}{{$i}}{{end}}", "{{range $i, $j := 3}}{{end}}", "{{range 0}}x{{else}}zero{{end}}", "{{range -2}}x{{else}}neg{{end}}", "{{range .U}}{{.}}{{end}}",
+		"{{range .Name}}{{.}}{{end}}", "{{range .T}}{{end}}", "{{range .F}}{{end}}", "{{range .O}}{{end}}", "{{range .O.In}}{{end}}", "{{range .O.NilP}}{{end}}", "{{range .O.Fn}}{{end}}",
+		"{{range .Strs}}{{if eq . \"y\"}}{{break}}{{end}}{{.}}{{end}}", "{{range .Strs}}{{if eq . \"y\"}}{{continue}}{{end}}{{.}}{{end}}", "{{break}}", "{{continue}}", "{{range .Strs}}{{break 1}}{{end}}", "{{if true}}{{break}}{{end}}",
+		"{{range $i, $e := .Rows}}{{range $e}}{{.}}{{$i}}{{end}};{{end}}", "{{range .S}}{{.}}{{else}}{{end}}", "{{range .O.Inners}}{{.Name}}{{.Hello \"x\"}}{{end}}", "{{range .O.PInners}}{{.Name}}{{end}}",
+		"{{range $i, $e := .S}}{{if $i}},{{end}}{{$e}}{{end}}", "{{range .Strs}}{{$}}{{end}}", "{{range .Strs}}{{$.Name}}{{end}}", "{{range .Strs -}} {{.}} {{- end}}",
+		"{{range $x := .Strs}}{{end}}{{$x}}", "{{range .Strs}}{{range .}}{{end}}{{end}}",
+		"{{else}}", "{{end}}", "{{if 1}}{{end}}{{end}}", "{{range}}{{end}}", "{{with}}{{end}}", "{{if 1 2}}{{end}}", "{{if 1}}{{else if}}{{end}}", "{{with 1}}{{else with 2}}{{.}}{{else}}{{end}}",
+		// define / template / block
+		"{{define \"x\"}}X{{.}}{{end}}{{template \"x\" 1}}{{template \"x\"}}", "{{template \"nope\"}}", "{{template \"x\" 1 2}}", "{{template x}}", "{{template \"x\"}}{{define \"x\"}}{{.Name}}{{end}}",
+		"{{define \"x\"}}a{{end}}{{define \"x\"}}b{{end}}", "{{define \"x\"}}a{{end}}{{define \"x\"}} {{end}}{{template \"x\"}}", "{{define \"x\"}} {{end}}{{define \"x\"}}c{{end}}{{template \"x\"}}",
+		"{{define \"tmpl\"}}redef{{end}}main", "{{define \"tmpl\"}}redef{{end}}", "{{define \"tmpl\"}}redef{{end}}  ",
+		"{{block \"b\" .Name}}[{{.}}]{{end}}", "{{block \"b\"}}x{{end}}", "{{block \"b\" .}}{{else}}{{end}}", "{{block b .}}{{end}}", "{{define}}{{end}}", "{{define \"x\" 1}}{{end}}", "{{define \"x\"}}", "{{define \"x\"}}{{else}}{{end}}",
+		"{{define \"x\"}}{{$}}{{end}}{{$v := 1}}{{template \"x\" .N}}", "{{define \"x\"}}{{.Nope}}{{end}}{{template \"x\" .O}}", "{{define \"x\"}}{{fail}}{{end}}\n\n{{template \"x\"}}",
+		"{{define \"x\"}}{{range .}}{{.}}{{break}}{{end}}{{end}}{{template \"x\" .Strs}}", "{{range .Strs}}{{template \"y\" .}}{{end}}{{define \"y\"}}<{{.}}>{{end}}",
+		"{{define \"a\"}}{{template \"b\" .}}{{end}}{{define \"b\"}}{{len .}}{{end}}{{template \"a\" .Strs}}", "{{define \"x%y\"}}p{{end}}{{template \"x%y\"}}", "{{define \"\"}}e{{end}}{{template \"\"}}",
+		"{{template \"x\" | print}}",
+		// errors with lines
+		"line1\nline2 {{.Nope}}", "a\n\n{{if .T}}\n  {{.O.Nope}}\n{{end}}", "x\n{{ .O.In.Err true }}", "{{if\n.T}}x{{end}}", "{{.Name\n}}", "{{\n.Name\n| nosuch}}", "{{print\n\"a\"\n1 2 3 \"unterminated}}",
+		"{{(1\n}}", "{{.Name\n.X}}", "a\n{{range $i := .Nope}}{{end}}", "\n\n{{index .Strs 9}}", "{{1}}\n{{2 3}}",
+		// misc lexer
+		"{{.Name}}}", "{{{.Name}}", "{{.Name-}}", "{{-.Name}}", "{{.Name -}}x", "{{ .Name|print }}", "{{.Name|print|print}}", "{{.Name,}}", "{{.Name:}}", "{{:=}}", "{{=}}", "{{$x:=1}}{{$x}}", "{{$x :=1}}{{$x}}", "{{$x= 1}}",
+		"{{\"a\"\"b\"}}", "{{1\"a\"}}", "{{.Name\"a\"}}", "{{print\t1\r\n2}}", "{{print\u00a01}}", "{{\u00e9}}", "{{.é}}", "{{$é := 1}}{{$é}}", "{{.Name.}}", "{{..Name}}", "{{.1}}", "{{.Name.1}}", "{{#}}", "{{@}}", "{{\x01}}",
+		"{{printf \"%d\" 1}}{{/* c */}}{{- /* d */ -}}  {{1}}", "{{/*c*/ 1}}", "{{ /* c */}}", "{{/* a */}}{{/* b",
+	}
+}
+
+type gen struct {
+	safe  bool
+	r     *rand.Rand
+	depth int
+	vars  []string
+}
+
+var fieldPaths = []string{
+	".Name", ".N", ".Neg", ".F", ".Big", ".Small", ".Third", ".T", ".Fl", ".S", ".Strs", ".Empty", ".NilS", ".M", ".MI", ".MM", ".MB", ".EmptyM", ".Nil",
+	".O", ".OV", ".In", ".Col", ".U", ".U64", ".I8", ".Str", ".Uni", ".Fn", ".Zero", ".ZeroF", ".NegZ", ".Rows", ".Card", ".Labels", ".Num",
+	".O.In", ".O.In.Name", ".O.In.N", ".O.In.F", ".O.In.Tags", ".O.In.private", ".O.P", ".O.P.Name", ".O.P.Tags", ".O.NilP", ".O.NilP.Name", ".O.M", ".O.M.a", ".O.M.q",
+	".O.MI", ".O.MI.x", ".O.MI.y", ".O.MI.z", ".O.MI.w", ".O.S", ".O.Strs", ".O.Iface", ".O.NilI", ".O.Col", ".O.PCol", ".O.B", ".O.U", ".O.I64", ".O.Num", ".O.Rows",
+	".O.Inners", ".O.PInners", ".O.Labels", ".O.Card", ".O.private", ".O.Nope", ".Missing", ".MI.k", ".MI.nil", ".M.a", ".M.zz", ".OV.P.Name", ".OV.In.Name",
+	".O.In.Hello", ".O.In.Self", ".O.In.Ptr", ".O.P.PtrM", ".O.In.PtrM", ".O.Labels.Contains", ".Card.String", ".O.In.Two", ".Name.X", ".",
+}
+
+var safePaths = []string{".Name", ".N", ".Neg", ".F", ".Big", ".Small", ".Third", ".T", ".Fl", ".S", ".Strs", ".Empty", ".NilS", ".M", ".MM", ".MB", ".EmptyM",
+	".In", ".Col", ".U", ".U64", ".I8", ".Str", ".Uni", ".Zero", ".ZeroF", ".NegZ", ".Rows", ".Card", ".Num", ".O.In.Name", ".O.In.N", ".O.In.F", ".O.In.Tags", ".O.P.Name",
+	".O.M", ".O.M.a", ".O.MI", ".O.S", ".O.Strs", ".O.Iface", ".O.Col", ".O.PCol", ".O.B", ".O.U", ".O.I64", ".O.Num", ".O.Rows", ".O.Card", ".MI.k", ".M.a", ".OV.In", ".O.In", ".OV.Col"}
+
+var literals = []string{
+	"0", "1", "2", "-1", "3", "7", "255", "1.5", "2.0", "1e3", "-2.5", "0x10", "'a'", "true", "false", "nil", `""`, `"a"`, `"y"`, `"x y"`, "`raw`", `"%d"`, `"héllo"`, `"<&>"`, "9223372036854775807", "18446744073709551615",
+}
+
+var verbs = []string{"v", "d", "s", "q", "x", "X", "o", "b", "c", "U", "e", "E", "f", "F", "g", "G", "t", "T", "%", "+v", "#v", "z", "p", "w"}
+
+func (g *gen) pick(a []string) string { return a[g.r.Intn(len(a))] }
+
+func (g *gen) format() string {
+	var b strings.Builder
+	n := 1 + g.r.Intn(3)
+	for i := 0; i < n; i++ {
+		if g.r.Intn(3) == 0 {
+			b.WriteString(g.pick([]string{"a", " ", "|", "-", "é"}))
+		}
+		b.WriteByte('%')
+		for _, f := range []string{"#", "0", "+", "-", " "} {
+			if g.r.Intn(6) == 0 {
+				b.WriteString(f)
+			}
+		}
+		if g.r.Intn(4) == 0 {
+			b.WriteString(fmt.Sprint(g.r.Intn(12)))
+		} else if g.r.Intn(12) == 0 {
+			b.WriteString("*")
+		}
+		if g.r.Intn(4) == 0 {
+			b.WriteString("." + fmt.Sprint(g.r.Intn(8)))
+		} else if g.r.Intn(15) == 0 {
+			b.WriteString(".*")
+		}
+		if g.r.Intn(15) == 0 {
+			b.WriteString(fmt.Sprintf("[%d]", g.r.Intn(4)))
+		}
+		b.WriteString(g.pick(verbs))
+	}
+	return fmt.Sprintf("%q", b.String())
+}
+
+func (g *gen) operand() string {
+	g.depth++
+	defer func() { g.depth-- }()
+	if g.safe && g.r.Intn(3) > 0 {
+		return g.pick(safePaths)
+	}
+	switch k := g.r.Intn(10); {
+	case k < 4:
+		return g.pick(fieldPaths)
+	case k < 6:
+		return g.pick(literals)
+	case k < 7 && len(g.vars) > 0:
+		v := g.pick(g.vars)
+		if g.r.Intn(3) == 0 {
+			v += g.pick([]string{".Name", ".N", ".X"})
+		}
+		return v
+	case g.depth < 3:
+		return "(" + g.call() + ")"
+	default:
+		return g.pick(fieldPaths)
+	}
+}
+
+var funcNames = []string{"len", "index", "slice", "not", "and", "or", "eq", "ne", "lt", "le", "gt", "ge", "print", "println", "printf", "html", "js", "urlquery", "call",
+	"upper", "add", "fail", "join", "ident", "isnil", "colorize", "f64", "u8", "nothing", "strs", "inner", "errf", "i8"}
+
+func (g *gen) call() string {
+	name := g.pick(funcNames)
+	nargs := map[string]int{"len": 1, "not": 1, "ne": 2, "lt": 2, "le": 2, "gt": 2, "ge": 2, "upper": 1, "add": 2, "fail": 0, "ident": 1, "isnil": 1, "colorize": 1, "f64": 1, "u8": 1, "nothing": 0, "strs": 0, "inner": 0, "errf": 1, "i8": 1}[name]
+	if n, ok := map[string]int{"index": 2, "slice": 2, "and": 2, "or": 2, "eq": 2, "print": 2, "println": 2, "html": 1, "js": 1, "urlquery": 1, "call": 2, "join": 3}[name]; ok {
+		nargs = g.r.Intn(n + 2)
+	}
+	if g.r.Intn(10) == 0 && !g.safe {
+		nargs += g.r.Intn(3) - 1
+	}
+	parts := []string{name}
+	if name == "printf" {
+		parts = append(parts, g.format())
+		nargs = g.r.Intn(4)
+	}
+	if name == "call" && g.r.Intn(2) == 0 {
+		parts = append(parts, g.pick([]string{".Fn", ".O.Fn", ".O.NilFn", ".Name"}))
+		nargs--
+	}
+	for i := 0; i < nargs; i++ {
+		parts = append(parts, g.operand())
+	}
+	return strings.Join(parts, " ")
+}
+
+func (g *gen) pipeline() string {
+	var p string
+	if g.r.Intn(2) == 0 {
+		p = g.operand()
+	} else {
+		p = g.call()
+	}
+	for g.r.Intn(4) == 0 {
+		p += " | " + g.pick([]string{"print", "printf " + g.format(), "len", "upper", "html", "js", "urlquery", "not", "and 1", "or 0", "eq 1", "index .Strs", "slice", "ident", "call", ".O.In.Hello", "join \"-\""})
+	}
+	return p
+}
+
+func (g *gen) open() string {
+	if g.r.Intn(5) == 0 {
+		return "{{- "
+	}
+	return "{{"
+}
+
+func (g *gen) close() string {
+	if g.r.Intn(5) == 0 {
+		return " -}}"
+	}
+	return "}}"
+}
+
+func (g *gen) text() string {
+	return g.pick([]string{"", " ", "x", "\n", " a ", "\n\t", "|", "%", "é"})
+}
+
+func (g *gen) body(n int) string {
+	var b strings.Builder
+	for i := 0; i < n; i++ {
+		b.WriteString(g.text())
+		b.WriteString(g.item())
+	}
+	b.WriteString(g.text())
+	return b.String()
+}
+
+func (g *gen) item() string {
+	g.depth++
+	defer func() { g.depth-- }()
+	k := g.r.Intn(12)
+	if g.depth > 3 {
+		k = 0
+	}
+	switch k {
+	case 0, 1, 2, 3:
+		return g.open() + g.pipeline() + g.close()
+	case 4:
+		v := fmt.Sprintf("$v%d", len(g.vars))
+		g.vars = append(g.vars, v)
+		return g.open() + v + " := " + g.pipeline() + g.close()
+	case 5:
+		s := g.open() + "if " + g.pipeline() + g.close() + g.body(1+g.r.Intn(2))
+		if g.r.Intn(2) == 0 {
+			s += "{{else if " + g.pipeline() + "}}" + g.body(1)
+		}
+		if g.r.Intn(2) == 0 {
+			s += "{{else}}" + g.body(1)
+		}
+		return s + g.open() + "end" + g.close()
+	case 6:
+		s := g.open() + "with " + g.pipeline() + g.close() + "{{.}}" + g.body(1)
+		if g.r.Intn(2) == 0 {
+			s += "{{else}}" + g.body(1)
+		}
+		return s + "{{end}}"
+	case 7, 8:
+		decl := ""
+		saved := g.vars
+		switch g.r.Intn(3) {
+		case 1:
+			decl = "$e := "
+			g.vars = append(g.vars, "$e")
+		case 2:
+			decl = "$i, $e := "
+			g.vars = append(g.vars, "$i", "$e")
+		}
+		src := g.pick([]string{".Strs", ".S", ".M", ".MM", ".Empty", ".NilS", ".Nil", ".Rows", ".O.Inners", ".O.PInners", "3", "0", ".N", ".Name", ".MI", ".O.MI", "(strs)", ".O.Labels"})
+		inner := g.body(1 + g.r.Intn(2))
+		if g.r.Intn(3) == 0 {
+			inner += "{{if " + g.pipeline() + "}}{{" + g.pick([]string{"break", "continue"}) + "}}{{end}}"
+		}
+		s := g.open() + "range " + decl + src + g.close() + inner
+		if g.r.Intn(3) == 0 {
+			s += "{{else}}" + g.body(1)
+		}
+		g.vars = saved
+		return s + "{{end}}"
+	case 9:
+		return "{{/* " + g.text() + " */}}"
+	case 10:
+		return "{{template \"t\" " + g.pipeline() + "}}"
+	default:
+		return g.open() + g.pipeline() + " | printf " + g.format() + g.close()
+	}
+}
+
+func (g *gen) template() string {
+	g.vars = nil
+	s := g.body(1 + g.r.Intn(4))
+	if strings.Contains(s, "{{template \"t\"") || g.r.Intn(8) == 0 {
+		s += "{{define \"t\"}}" + g.pick([]string{"T[{{.}}]", "{{len .}}", "{{.Name}}", "{{printf \"%v\" .}}", ""}) + "{{end}}"
+	}
+	return s
+}
+
+func (g *gen) mutate(s string) string {
+	b := []byte(s)
+	n := 1 + g.r.Intn(3)
+	for i := 0; i < n && len(b) > 0; i++ {
+		p := g.r.Intn(len(b) + 1)
+		switch g.r.Intn(3) {
+		case 0:
+			if p < len(b) {
+				b = append(b[:p], b[p+1:]...)
+			}
+		default:
+			c := "{}()|\"$.-:= `'\n,"[g.r.Intn(16)]
+			b = append(b[:p], append([]byte{c}, b[p:]...)...)
+		}
+	}
+	return string(b)
+}
+
+func (g *gen) floatLit() string {
+	switch g.r.Intn(6) {
+	case 0:
+		return fmt.Sprintf("%d.%d", g.r.Intn(1000), g.r.Intn(100000))
+	case 1:
+		return fmt.Sprintf("%d.%de%d", g.r.Intn(10), g.r.Intn(1000000), g.r.Intn(80)-40)
+	case 2:
+		return fmt.Sprintf("0.%05d5", g.r.Intn(100000))
+	case 3:
+		return fmt.Sprintf("%d.5", g.r.Intn(100))
+	case 4:
+		return fmt.Sprintf("-%d.%de%d", g.r.Intn(10), g.r.Intn(1000), g.r.Intn(600)-300)
+	default:
+		return fmt.Sprintf("%de%d", 1+g.r.Intn(9), g.r.Intn(44)-22)
+	}
+}
+
+func (g *gen) fmtArg() string {
+	switch g.r.Intn(8) {
+	case 0, 1, 2:
+		return g.floatLit()
+	case 3:
+		return fmt.Sprint(g.r.Int63n(1<<40) - 1<<39)
+	case 4:
+		return g.pick([]string{`"héllo"`, `"a\"b"`, `"日本語"`, `""`, `"\x00\t"`, "`x`", `"\u2028"`, `"long string value here"`})
+	case 5:
+		return g.pick([]string{"true", "false", "nil", "'x'", "'\\n'", "0x10FFFF", "-1"})
+	default:
+		return g.pick(safePaths)
+	}
+}
+
+func (g *gen) fmtTemplate() string {
+	parts := []string{"printf", g.format()}
+	n := g.r.Intn(4)
+	for i := 0; i < n; i++ {
+		parts = append(parts, g.fmtArg())
+	}
+	return "{{" + strings.Join(parts, " ") + "}}"
+}

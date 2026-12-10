@@ -87,7 +87,11 @@ fn oid_string(b: &[u8]) -> String {
         v = (v << 7) | u64::from(x & 0x7f);
         if x & 0x80 == 0 {
             if parts.is_empty() {
-                let (a, b) = if v < 80 { (v / 40, v % 40) } else { (2, v - 80) };
+                let (a, b) = if v < 80 {
+                    (v / 40, v % 40)
+                } else {
+                    (2, v - 80)
+                };
                 parts.push(a);
                 parts.push(b);
             } else {
@@ -215,11 +219,7 @@ fn run_corpus(corpus: &Value) -> (Tally, Tally, Tally) {
         let b = apply_ops(&bases[c["base"].as_u64().unwrap() as usize], &c["ops"]);
         let got = ocsp::parse_response_for_cert(&b, get(&c["cert"]), get(&c["issuer"]))
             .map(|r| summarize(&r));
-        resp.check(
-            c["name"].as_str().unwrap(),
-            c["out"].as_str().unwrap(),
-            got,
-        );
+        resp.check(c["name"].as_str().unwrap(), c["out"].as_str().unwrap(), got);
     }
     let mut req = Tally::default();
     for c in corpus["requests"].as_array().unwrap() {
@@ -237,12 +237,9 @@ fn run_corpus(corpus: &Value) -> (Tally, Tally, Tally) {
                 7 => Some(Hash::Sha512),
                 _ => panic!(),
             };
-            let made = ocsp::create_request(
-                get(&c["cert"]).unwrap(),
-                get(&c["issuer"]).unwrap(),
-                h,
-            )
-            .map(|b| hex(&b));
+            let made =
+                ocsp::create_request(get(&c["cert"]).unwrap(), get(&c["issuer"]).unwrap(), h)
+                    .map(|b| hex(&b));
             req.check(&format!("{name} create"), c["der"].as_str().unwrap(), made);
         }
         let b = apply_ops(&der, &c["ops"]);

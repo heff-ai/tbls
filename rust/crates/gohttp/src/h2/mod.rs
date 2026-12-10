@@ -82,6 +82,10 @@ pub struct Conn<S: Socket> {
     conn_send_window: i64,
     decoder: Decoder,
     goaway: Option<(u32, u32)>,
+    /// Frames of the current stream read while its request body was being sent.
+    pending: std::collections::VecDeque<Frame>,
+    stream_ended: bool,
+    trailers: Vec<(String, String)>,
 }
 
 impl<S: Socket> std::fmt::Debug for Conn<S> {
@@ -111,6 +115,9 @@ impl<S: Socket> Conn<S> {
             conn_send_window: 65_535,
             decoder: Decoder::default(),
             goaway: None,
+            pending: std::collections::VecDeque::new(),
+            stream_ended: false,
+            trailers: Vec::new(),
         };
         let mut out = PREFACE.to_vec();
         let mut settings = Vec::new();
@@ -290,13 +297,22 @@ impl<S: Socket> Conn<S> {
         Ok((out, end_stream))
     }
 
-    /// Sends `req` on a new stream and reads the whole response.
-    pub fn request(&mut self, req: &Request) -> Result<Response> {
+    /// Whether a new stream may be started (no GOAWAY received).
+    pub fn usable(&self) -> bool {
+        self.goaway.is_none()
+    }
+
+    /// Sends `req` on a new stream (HEADERS, CONTINUATION, then DATA as the flow-control
+    /// windows allow) and returns the stream id. Frames for the stream that arrive while
+    /// the body is being sent are kept for [`Conn::read_head`] / [`Conn::read_data`].
+    pub fn send_request(&mut self, req: &Request) -> Result<u32> {
         if let Some((_, code)) = self.goaway {
             return Err(h2_error("connection received GOAWAY", code));
         }
         let sid = self.next_stream;
         self.next_stream += 2;
+        self.pending.clear();
+        self.stream_ended = false;
         let mut fields = vec![
             (":method".to_string(), req.method.clone()),
             (":scheme".to_string(), req.scheme.clone()),
@@ -304,34 +320,15 @@ impl<S: Socket> Conn<S> {
             (":path".to_string(), req.path.clone()),
         ];
         fields.extend(req.headers.iter().cloned());
-        let block = hpack::encode(&fields);
-        let mut chunks = block.chunks(self.peer_max_frame.max(1)).peekable();
-        let mut first = true;
-        while let Some(c) = chunks.next() {
-            let last = chunks.peek().is_none();
-            let mut flags = if last { END_HEADERS } else { 0 };
-            if first && req.body.is_empty() {
-                flags |= END_STREAM;
-            }
-            let typ = if first { HEADERS } else { CONTINUATION };
-            self.write_frame(typ, flags, sid, c)?;
-            first = false;
-        }
+        self.send_headers(sid, &fields, req.body.is_empty())?;
         let mut stream_window = self.peer_initial_window;
         let mut sent = 0usize;
-        let mut resp = Response::default();
-        let mut got_headers = false;
-        let mut done = false;
-        while !done || sent < req.body.len() {
-            // Send what the windows allow.
-            while sent < req.body.len() {
-                let allow = self
-                    .conn_send_window
-                    .min(stream_window)
-                    .min(self.peer_max_frame as i64);
-                if allow <= 0 {
-                    break;
-                }
+        while sent < req.body.len() {
+            let allow = self
+                .conn_send_window
+                .min(stream_window)
+                .min(self.peer_max_frame as i64);
+            if allow > 0 {
                 let n = (req.body.len() - sent).min(allow as usize);
                 let end = sent + n == req.body.len();
                 let chunk = req.body.get(sent..sent + n).unwrap_or_default().to_vec();
@@ -339,47 +336,137 @@ impl<S: Socket> Conn<S> {
                 sent += n;
                 self.conn_send_window -= n as i64;
                 stream_window -= n as i64;
-            }
-            if done {
-                break;
+                continue;
             }
             let f = self.read_frame()?;
             if self.handle_conn_frame(&f, &mut stream_window)? {
-                if let Some((last, code)) = self.goaway
-                    && sid > last
-                {
-                    return Err(h2_error("stream refused by GOAWAY", code));
-                }
+                self.check_goaway(sid)?;
                 continue;
             }
             if f.stream != sid {
-                // Frames for closed streams (late WINDOW_UPDATE, RST) are ignored.
+                self.credit_other_stream(&f)?;
                 continue;
             }
             match f.typ {
-                HEADERS => {
-                    let (fields, end) = self.header_block(&f)?;
-                    if !got_headers {
-                        let status = fields
-                            .iter()
-                            .find(|(k, _)| k == ":status")
-                            .and_then(|(_, v)| v.parse::<u16>().ok())
-                            .ok_or_else(|| unsupported("http2: response without :status"))?;
-                        if (100..200).contains(&status) {
-                            continue;
-                        }
-                        resp.status = status;
-                        // Go's transport moves the `Trailer` header into `res.Trailer`.
-                        resp.headers = fields
-                            .into_iter()
-                            .filter(|(k, _)| !k.starts_with(':') && k != "trailer")
-                            .collect();
-                        got_headers = true;
-                    } else {
-                        resp.trailers = fields;
-                    }
-                    done = end;
+                WINDOW_UPDATE => stream_window += i64::from(window_increment(&f.payload)?),
+                RST_STREAM => return Err(rst_error(&f)),
+                _ => self.pending.push_back(f),
+            }
+        }
+        Ok(sid)
+    }
+
+    /// Sends a header block (HEADERS + CONTINUATION).
+    fn send_headers(
+        &mut self,
+        sid: u32,
+        fields: &[(String, String)],
+        end_stream: bool,
+    ) -> Result<()> {
+        let block = hpack::encode(fields);
+        let mut chunks = block.chunks(self.peer_max_frame.max(1)).peekable();
+        let mut first = true;
+        while let Some(c) = chunks.next() {
+            let last = chunks.peek().is_none();
+            let mut flags = if last { END_HEADERS } else { 0 };
+            if first && end_stream {
+                flags |= END_STREAM;
+            }
+            let typ = if first { HEADERS } else { CONTINUATION };
+            self.write_frame(typ, flags, sid, c)?;
+            first = false;
+        }
+        Ok(())
+    }
+
+    fn check_goaway(&self, sid: u32) -> Result<()> {
+        if let Some((last, code)) = self.goaway
+            && sid > last
+        {
+            return Err(h2_error("stream refused by GOAWAY", code));
+        }
+        Ok(())
+    }
+
+    /// DATA on a stream we no longer read still uses the connection window: credit it.
+    fn credit_other_stream(&mut self, f: &Frame) -> Result<()> {
+        if f.typ == DATA && !f.payload.is_empty() {
+            let inc = (f.payload.len() as u32).to_be_bytes();
+            self.write_frame(WINDOW_UPDATE, 0, 0, &inc)?;
+        }
+        Ok(())
+    }
+
+    /// The next frame for stream `sid` (connection frames handled, other streams skipped).
+    fn next_stream_frame(&mut self, sid: u32) -> Result<Frame> {
+        if let Some(f) = self.pending.pop_front() {
+            return Ok(f);
+        }
+        loop {
+            let f = self.read_frame()?;
+            let mut w = 0i64;
+            if self.handle_conn_frame(&f, &mut w)? {
+                self.check_goaway(sid)?;
+                continue;
+            }
+            if f.stream != sid {
+                self.credit_other_stream(&f)?;
+                continue;
+            }
+            if f.typ == WINDOW_UPDATE {
+                continue;
+            }
+            if f.typ == RST_STREAM {
+                return Err(rst_error(&f));
+            }
+            return Ok(f);
+        }
+    }
+
+    /// Reads the response header block of stream `sid`, skipping 1xx responses.
+    pub fn read_head(&mut self, sid: u32) -> Result<Head> {
+        loop {
+            let f = self.next_stream_frame(sid)?;
+            if f.typ != HEADERS {
+                return Err(unsupported("http2: DATA before response HEADERS"));
+            }
+            let (fields, end) = self.header_block(&f)?;
+            let status_raw = fields
+                .iter()
+                .find(|(k, _)| k == ":status")
+                .map(|(_, v)| v.clone())
+                .ok_or_else(|| unsupported("http2: response without :status"))?;
+            let status = status_raw
+                .parse::<u16>()
+                .map_err(|_| unsupported("http2: malformed :status"))?;
+            if (100..200).contains(&status) {
+                if end {
+                    return Err(unsupported("http2: 1xx response with END_STREAM"));
                 }
+                continue;
+            }
+            self.stream_ended = end;
+            return Ok(Head {
+                status,
+                status_raw,
+                headers: fields
+                    .into_iter()
+                    .filter(|(k, _)| !k.starts_with(':'))
+                    .collect(),
+                end_stream: end,
+            });
+        }
+    }
+
+    /// The next DATA payload of stream `sid` (flow control credited); `None` once the
+    /// stream ended (trailers, if any, are returned by [`Conn::take_trailers`]).
+    pub fn read_data(&mut self, sid: u32) -> Result<Option<Vec<u8>>> {
+        loop {
+            if self.stream_ended {
+                return Ok(None);
+            }
+            let f = self.next_stream_frame(sid)?;
+            match f.typ {
                 DATA => {
                     let mut p: &[u8] = &f.payload;
                     if f.flags & PADDED != 0 {
@@ -390,34 +477,83 @@ impl<S: Socket> Conn<S> {
                             .get(..rest.len().saturating_sub(usize::from(n)))
                             .ok_or_else(|| unsupported("http2: bad padding"))?;
                     }
-                    resp.body.extend_from_slice(p);
+                    let data = p.to_vec();
                     let n = f.payload.len() as u32;
+                    let end = f.flags & END_STREAM != 0;
                     if n > 0 {
                         let inc = n.to_be_bytes();
                         let mut out = Vec::new();
                         frame_into(&mut out, WINDOW_UPDATE, 0, 0, &inc);
-                        if f.flags & END_STREAM == 0 {
+                        if !end {
                             frame_into(&mut out, WINDOW_UPDATE, 0, sid, &inc);
                         }
                         self.write_all(&out)?;
                     }
-                    done = f.flags & END_STREAM != 0;
+                    self.stream_ended = end;
+                    if !data.is_empty() {
+                        return Ok(Some(data));
+                    }
                 }
-                RST_STREAM => {
-                    let code = f
-                        .payload
-                        .get(..4)
-                        .and_then(|b| <[u8; 4]>::try_from(b).ok())
-                        .map(u32::from_be_bytes)
-                        .unwrap_or(0);
-                    return Err(h2_error("stream reset by the server", code));
+                HEADERS => {
+                    let (fields, end) = self.header_block(&f)?;
+                    if !end {
+                        return Err(unsupported("http2: trailers without END_STREAM"));
+                    }
+                    self.trailers = fields;
+                    self.stream_ended = true;
                 }
-                WINDOW_UPDATE => stream_window += i64::from(window_increment(&f.payload)?),
                 _ => {}
             }
         }
+    }
+
+    /// The trailers of the last stream read to its end.
+    pub fn take_trailers(&mut self) -> Vec<(String, String)> {
+        std::mem::take(&mut self.trailers)
+    }
+
+    /// Sends `req` on a new stream and reads the whole response.
+    pub fn request(&mut self, req: &Request) -> Result<Response> {
+        let sid = self.send_request(req)?;
+        let head = self.read_head(sid)?;
+        let mut resp = Response {
+            status: head.status,
+            // Go's transport moves the `Trailer` header into `res.Trailer`.
+            headers: head
+                .headers
+                .into_iter()
+                .filter(|(k, _)| k != "trailer")
+                .collect(),
+            ..Response::default()
+        };
+        while let Some(d) = self.read_data(sid)? {
+            resp.body.extend_from_slice(&d);
+        }
+        resp.trailers = self.take_trailers();
         Ok(resp)
     }
+}
+
+/// A response header block.
+#[derive(Debug, Clone)]
+pub struct Head {
+    pub status: u16,
+    /// The `:status` value as sent.
+    pub status_raw: String,
+    /// Regular fields (lower-case names), in order.
+    pub headers: Vec<(String, String)>,
+    /// END_STREAM was set on the header block (no body).
+    pub end_stream: bool,
+}
+
+fn rst_error(f: &Frame) -> Error {
+    let code = f
+        .payload
+        .get(..4)
+        .and_then(|b| <[u8; 4]>::try_from(b).ok())
+        .map(u32::from_be_bytes)
+        .unwrap_or(0);
+    h2_error("stream reset by the server", code)
 }
 
 fn window_increment(p: &[u8]) -> Result<u32> {

@@ -538,7 +538,11 @@ pub fn parse_date_time(s: &str) -> Option<i64> {
         return None;
     }
     let days = crate::rt::days_from_civil(y, mo as u32, d as u32);
-    Some((days * 86_400 + h * 3600 + mi * 60 + sec - offset) * crate::rt::SECOND + nanos)
+    // Unix nanoseconds in an i64 cover 1677-09-21..2262-04-11: a date outside that range
+    // is None (callers decline it) rather than an overflow.
+    (days * 86_400 + h * 3600 + mi * 60 + sec - offset)
+        .checked_mul(crate::rt::SECOND)?
+        .checked_add(nanos)
 }
 
 #[cfg(test)]
@@ -580,5 +584,7 @@ mod tests {
         );
         assert_eq!(parse_date_time("1970-01-01T01:00:00+01:00"), Some(0));
         assert_eq!(parse_date_time("yesterday"), None);
+        assert_eq!(parse_date_time("0001-01-01T00:00:00Z"), None);
+        assert_eq!(parse_date_time("9999-12-31T23:59:59Z"), None);
     }
 }

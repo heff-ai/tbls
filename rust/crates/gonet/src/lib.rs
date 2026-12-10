@@ -1,4 +1,5 @@
-//! Go's `net` package (Go 1.27.3 on Linux) for connection errors, in pure Rust.
+//! Go's `net` package (Go 1.27.3 on Linux, and darwin's resolver path) for connection
+//! errors, in Rust.
 //!
 //! tbls prints the error a database driver's dial returns, so a port has to produce the same
 //! text Go does: `dial tcp: lookup db on 10.0.0.2:53: no such host`,
@@ -46,11 +47,34 @@
 //! and 164 against a `netgo` build with `System::netgo`, all identical. Go races its A and
 //! AAAA goroutines under `rotate`; there every outcome Go showed in 8 runs counts.
 //! `tests/go_texts.rs` keeps Go's texts with given files and a local scripted server, so it
-//! runs anywhere.
+//! runs anywhere (on linux).
+//!
+//! Platforms (errno texts from the shared `gosys` crate, per GOOS/GOARCH):
+//!
+//! - linux: everything above.
+//! - darwin: Go prefers the system resolver (`goosPrefersCgo`), so names go to libSystem's
+//!   `getaddrinfo` with Go's hints and Go's mapping of its result (`darwin.rs`: `no such host`
+//!   for `EAI_NONAME`/`EAI_NODATA`, `too many open files` for `EAI_SYSTEM` because Go never
+//!   reads errno there, `gai_strerror` otherwise); the dialer is the linux one with darwin's
+//!   socket setup (`setnonblock`, `IPV6_V6ONLY` errors ignored) and darwin's errno texts.
+//!   Declined: Go's own resolver (`GODEBUG=netdns=go`), named ports, SRV/TXT lookups
+//!   (`res_nsearch`), IPv6 results with a scope id. Type-checked only (`cargo clippy --target
+//!   {x86_64,aarch64}-apple-darwin`); a run on a Mac is still needed.
+//! - windows: every dial and lookup declines (`ConnectEx`, `GetAddrInfoW`, WSA texts are not
+//!   reproduced); the crate compiles for `x86_64-pc-windows-gnu` so the front door does.
+
+// Off Linux most of the crate (glibc's resolver, the pure-Go resolver's DNS client) is
+// compiled but unreachable: darwin takes libSystem's resolver, other OSes decline.
+#![cfg_attr(
+    not(target_os = "linux"),
+    allow(dead_code, unused_imports, unused_variables, clippy::needless_return)
+)]
 
 pub mod addrselect;
 pub mod cgo;
 pub mod conf;
+#[cfg(target_os = "macos")]
+mod darwin;
 pub mod dial;
 pub mod dns;
 pub mod dnsmsg;
@@ -85,4 +109,14 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 pub(crate) fn unsupported(s: impl Into<String>) -> Error {
     Error::Unsupported(s.into())
+}
+
+/// Go's dialer and resolver are reproduced for linux and darwin (amd64, arm64); elsewhere
+/// (windows: `ConnectEx`, `GetAddrInfoW` and WSA texts) every dial and lookup declines.
+pub(crate) fn check_platform() -> Result<()> {
+    if cfg!(any(target_os = "linux", target_os = "macos")) && gosys::platform().is_some() {
+        Ok(())
+    } else {
+        Err(unsupported("Go's net package on this OS is not reproduced"))
+    }
 }

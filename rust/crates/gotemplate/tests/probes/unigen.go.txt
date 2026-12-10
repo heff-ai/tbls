@@ -1,0 +1,37 @@
+// Emits Go 1.27.3's unicode.IsLetter and unicode.IsDigit as Rust range tables.
+package main
+
+import (
+	"fmt"
+	"unicode"
+)
+
+func emit(name string, f func(rune) bool) {
+	fmt.Printf("pub(crate) const %s: &[(u32, u32)] = &[\n", name)
+	in := false
+	var lo rune
+	n := 0
+	for r := rune(0); r <= unicode.MaxRune+1; r++ {
+		v := r <= unicode.MaxRune && f(r)
+		if v && !in {
+			lo = r
+			in = true
+		} else if !v && in {
+			fmt.Printf("(0x%x,0x%x),", lo, r-1)
+			n++
+			if n%6 == 0 {
+				fmt.Println()
+			}
+			in = false
+		}
+	}
+	fmt.Println("\n];")
+}
+
+func main() {
+	fmt.Println("//! Go 1.27.3 `unicode.IsLetter` and `unicode.IsDigit` (generated from the toolchain's")
+	fmt.Println("//! tables by `tests/probes/unigen.go.txt`), as inclusive code point ranges.")
+	fmt.Println()
+	emit("LETTER", unicode.IsLetter)
+	emit("DIGIT", unicode.IsDigit)
+}

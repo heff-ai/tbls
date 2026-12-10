@@ -5,6 +5,17 @@ functions) and of `output/dot`, `output/plantuml` and `output/mermaid` with thei
 default templates. Hand-written crate (ADR-008), proved differentially against the Go
 packages byte for byte (ADR-003). Built on `schema-rs` and `config-rs`.
 
+## User templates (`src/tmpl.rs`)
+
+`templates.{dot,puml,mermaid}.{schema,table}` are read with Go's `os.ReadFile` texts
+(relative to the working directory, or `with_cwd`), parsed and executed by
+`crates/gotemplate` with `output.Funcs(&MergedDict)`, over the values Go passes: the
+`map[string]interface{}` of each output with `*schema.Schema`, `*schema.Table`,
+`[]*schema.Table`, `[]*schema.Relation`, `*config.ShowColumnTypes`, ... modeled with Go's
+type names, field order, method sets (`FindTableByName`, `FindColumnByName`,
+`ShowColumn`, `Labels.Contains`, `Cardinality.String`, `sql.NullString.Value`,
+`dict.Dict.Lookup`, ...) and pointer identity. `GoData` builds them for output-md-rs.
+
 ## API (`output_rs`)
 
 ```rust
@@ -40,11 +51,18 @@ reflect: slice index out of range`, like Go writing straight to stdout.
 
 ## What returns `Unsupported` (nothing is written)
 
-- A user template (`templates:` in the config) for the output asked for.
+- A user template (`templates:` in the config) that Go cannot parse (Go panics in
+  `template.Must`), that is not UTF-8, or that reaches something the engine or the value
+  model declines (see `crates/gotemplate/README.md`; in the tbls model: printing the
+  address of a `*schema.X`, the `MarshalJSON`/`MarshalYAML`/`ToJSONObject`/`Clone`/
+  `Sort`/`Repair`/`Filter`/`Separate*`/`FindRelation`/`Scan`/`Viewpoints.Merge`/`dict.Dict`
+  write methods, `NormalizeTableNames` that would rewrite its argument, viewpoint table names
+  Go normalizes in place, `eq nil`/`%#v` of an empty schema slice (nil or empty is not
+  kept)), or a read error whose errno is outside the common set.
 - `er.distance` unset (`None`) in `output_table` (Go dereferences a nil `*int`).
 - `output_viewpoint` of a viewpoint without a schema (Go nil dereference).
-- A template execution error whose template name `%q` would need Go's `unicode.IsPrint`
-  (a non-ASCII rune that is not a letter or number).
+- A template execution error whose template name holds `%` (Go formats the location as a
+  format string).
 - `CollectTablesAndRelations` deeper than schema-rs's bound (negative distance; Go
   overflows its stack).
 - A failing writer.
@@ -52,10 +70,13 @@ reflect: slice index out of range`, like Go writing straight to stdout.
 ## Proof (`cargo test`, no Go needed)
 
 - `tests/differential.rs`: 4,086 Go cases (89 schemas x 24 configs x option variants),
-  75,867 outputs; 75,678 compared (sha256 + length + error message), 0 mismatches; 168 are
-  the custom-template `Unsupported` of `out_templates_test_tbls.yml`; the rest of the
-  cases are Go `ModifySchema` errors reproduced by config-rs (1,346), Go panics in
-  `ModifySchema` (28) and configs config-rs declines (228 cases).
+  75,867 outputs compared (sha256 + length + error message), 0 mismatches, 0 Unsupported;
+  the user templates of `out_templates_test_tbls.yml` (`testdata/templates/*`) included;
+  the rest of the cases are Go `ModifySchema` errors reproduced by config-rs, Go panics in
+  `ModifySchema` (28) and configs config-rs declines.
+- `tests/default_templates.rs`: Go's embedded `templates/*.tmpl` run as user templates
+  (through `crates/gotemplate` and the Go value model of `src/tmpl.rs`) give exactly the
+  hand-written ports' bytes and errors on all 75,699 outputs of the differential cases.
 - `tests/funcs.rs`: 9,340 checks of every `Funcs` function and `html` against Go.
 - `tests/go_tests.rs`: ports of `dot_test.go`, `plantuml_test.go`, `mermaid_test.go` (all
   golden files, viewpoints included) and `output_test.go`.

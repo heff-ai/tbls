@@ -1,0 +1,4 @@
+@startuml
+{{ range .Schema.Tables }}entity {{ .Name }}
+{{ end }}{{ with .Table }}entity {{ .Name }}
+{{ end }}{{ .showColumnTypes }}@enduml

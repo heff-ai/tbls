@@ -1,0 +1,157 @@
+// Differential corpus for crates/gotemplate: random and hand-written templates executed
+// by Go 1.27.3 text/template over typed data (dumped for the Rust test).
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/rand"
+	"os"
+	"reflect"
+	"strings"
+	"text/template"
+	"unicode/utf8"
+)
+
+type errorString struct{ s string }
+
+func (e *errorString) Error() string { return e.s }
+
+func testFuncs() template.FuncMap {
+	return template.FuncMap{
+		"upper": upper,
+		"add":   func(a, b int) int { return a + b },
+		"fail":  func() (string, error) { return "", errors.New("fail!") },
+		"join":  func(sep string, items ...string) string { return strings.Join(items, sep) },
+		"panicky": func() string { panic("oops") },
+		"ident":   func(v interface{}) interface{} { return v },
+		"isnil":   func(p *Inner) bool { return p == nil },
+		"colorize": func(c Color) string { return "C(" + string(c) + ")" },
+		"f64":      func(f float64) float64 { return f * 2 },
+		"u8":       func(u uint8) uint8 { return u + 1 },
+		"nothing":  func() interface{} { return nil },
+		"strs":     func() []string { return []string{"s1", "s2"} },
+		"mk":       func() map[string]int { return map[string]int{"k": 1} },
+		"inner":    func() *Inner { return &Inner{Name: "made"} },
+		"errf": func(s string) error {
+			if s == "" {
+				return nil
+			}
+			return &errorString{s}
+		},
+		"i8": func(i int8) int8 { return i },
+	}
+}
+
+type Case struct {
+	T  string  `json:"t"`
+	D  int     `json:"d"`
+	O  string  `json:"o"`
+	E  *string `json:"e"`
+	P  bool    `json:"p,omitempty"`  // parse error
+	X  string  `json:"x,omitempty"`  // Go panicked
+	U8 bool    `json:"u8"`          // output and error valid UTF-8
+}
+
+func run(tmpl string, data any) (c Case) {
+	c.T = tmpl
+	defer func() {
+		if r := recover(); r != nil {
+			c.X = fmt.Sprint(r)
+		}
+	}()
+	t, err := template.New("tmpl").Funcs(testFuncs()).Parse(tmpl)
+	if err != nil {
+		s := err.Error()
+		c.E = &s
+		c.P = true
+		c.U8 = utf8.ValidString(s)
+		return
+	}
+	var b bytes.Buffer
+	err = t.Execute(&b, data)
+	c.O = b.String()
+	if err != nil {
+		s := err.Error()
+		c.E = &s
+	}
+	c.U8 = utf8.ValidString(c.O) && (c.E == nil || utf8.ValidString(*c.E))
+	return
+}
+
+func main() {
+	outDir := os.Args[1]
+	data := newData()
+	roots := []any{data, data["O"], nil, 42, "string root", []int{1, 2, 3}, data["OV"], data["In"]}
+	funcs := map[uintptr]string{reflect.ValueOf(upper).Pointer(): "upper"}
+	d := newDumper(funcs)
+	var dumped []any
+	for _, r := range roots {
+		dumped = append(dumped, d.val(reflect.ValueOf(r)))
+	}
+	// register func types of the FuncMap
+	fm := map[string]any{}
+	for name, f := range testFuncs() {
+		t := reflect.TypeOf(f)
+		d.typ(t)
+		fm[name] = t.String()
+	}
+	for _, t := range []reflect.Type{reflect.TypeOf(&errorString{}), reflect.TypeOf((*error)(nil)).Elem()} {
+		d.typ(t)
+	}
+	var types []*TypeDump
+	for _, n := range d.order {
+		types = append(types, d.Types[n])
+	}
+	db, _ := json.MarshalIndent(map[string]any{"types": types, "roots": dumped, "funcs": fm}, "", " ")
+	if err := os.WriteFile(outDir+"/data.json", db, 0o644); err != nil {
+		panic(err)
+	}
+
+	tmpls := handWritten()
+	g := &gen{r: rand.New(rand.NewSource(1))}
+	for i := 0; i < 4000; i++ {
+		tmpls = append(tmpls, g.template())
+	}
+	g.safe = true
+	for i := 0; i < 4000; i++ {
+		tmpls = append(tmpls, g.template())
+	}
+	g.safe = false
+	for i := 0; i < 1500; i++ {
+		tmpls = append(tmpls, g.mutate(tmpls[g.r.Intn(len(tmpls))]))
+	}
+	for i := 0; i < 20000; i++ {
+		tmpls = append(tmpls, g.fmtTemplate())
+	}
+	f, err := os.Create(outDir + "/corpus.jsonl")
+	if err != nil {
+		panic(err)
+	}
+	enc := json.NewEncoder(f)
+	enc.SetEscapeHTML(false)
+	n := 0
+	for i, t := range tmpls {
+		if !utf8.ValidString(t) {
+			continue
+		}
+		ds := []int{0}
+		if i < len(handWritten()) {
+			ds = []int{0, 1, 2, 3, 4, 5, 6, 7}
+		} else if i%7 == 0 {
+			ds = []int{0, 1, 2}
+		}
+		for _, di := range ds {
+			c := run(t, roots[di])
+			c.D = di
+			if err := enc.Encode(c); err != nil {
+				panic(err)
+			}
+			n++
+		}
+	}
+	f.Close()
+	fmt.Fprintln(os.Stderr, "cases:", n)
+}

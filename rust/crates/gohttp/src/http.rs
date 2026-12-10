@@ -13,6 +13,7 @@ use std::net::TcpStream;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::h2;
 use crate::proxy::{Config as ProxyConfig, env_proxy_func};
 use crate::tls::{self, Socket, go_error_of, io_err, net_op_error};
 use crate::url::goquote::{go_quote, go_quote_bytes};
@@ -248,9 +249,22 @@ pub enum Proxy {
 
 type Pool = Arc<Mutex<HashMap<String, Vec<(PConn, Instant)>>>>;
 
-/// The idle-connection pool of a [`Transport`], shared by its clones (opaque).
+type H2Pool = Arc<Mutex<HashMap<String, Vec<(H2Conn, Instant)>>>>;
+
+static UNSOLICITED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether, in this process, an HTTP/1.x connection went idle with bytes already waiting
+/// after its response: Go's `persistConn.readLoop` then writes `Unsolicited response
+/// received on idle HTTP channel starting with ...` to the standard logger (stderr), which
+/// is not reproduced. Callers that must match Go's stderr decline when this is set.
+pub fn unsolicited_response_seen() -> bool {
+    UNSOLICITED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The idle-connection pools (HTTP/1.1 and HTTP/2) of a [`Transport`], shared by its
+/// clones (opaque).
 #[derive(Debug, Clone, Default)]
-pub struct ConnPool(Pool);
+pub struct ConnPool(Pool, H2Pool);
 
 /// `http.Transport`, defaults as `http.DefaultTransport`.
 #[derive(Debug, Clone)]
@@ -273,10 +287,15 @@ pub struct Transport {
     pub proxy_connect_header: Header,
     /// Idle keep-alive connections (shared by clones; `ConnPool::default()` for a new one).
     pub pool: ConnPool,
-    /// Offer ALPN `h2`, `http/1.1` as `DefaultTransport` does (HTTP/2 enabled) and decline
-    /// (`Unsupported`) when the server picks `h2`, which this transport does not speak.
-    /// Off: offer `http/1.1` only (servers answer in HTTP/1.1, where Go would use HTTP/2).
-    pub decline_h2: bool,
+    /// `ForceAttemptHTTP2` (DefaultTransport: true). HTTP/2 is enabled (ALPN offers `h2`,
+    /// `http/1.1`; servers that pick `h2` are spoken to in HTTP/2) unless `tls_client_config`
+    /// is set and this is false (Go's `Transport.protocols`; such a transport offers only the
+    /// config's `next_protos`), or `GODEBUG=http2client=0`.
+    pub force_attempt_http2: bool,
+    /// The Go transport sets `DialContext` (or `Dial`): only the HTTP/2 decision reads it
+    /// (with `force_attempt_http2` false, a custom dialer disables HTTP/2 as a TLS config
+    /// does). DefaultTransport: false.
+    pub custom_dial: bool,
 }
 
 impl Default for Transport {
@@ -293,7 +312,8 @@ impl Default for Transport {
             max_idle_conns_per_host: 2,
             proxy_connect_header: Header::new(),
             pool: ConnPool::default(),
-            decline_h2: false,
+            force_attempt_http2: true,
+            custom_dial: false,
         }
     }
 }
@@ -434,6 +454,7 @@ pub struct Body {
     gz: Option<GzState>,
     deadline: Option<Instant>,
     pool: Option<(Pool, usize, Option<Duration>)>,
+    h2pool: Option<H2Pool>,
 }
 
 impl std::fmt::Debug for Body {
@@ -469,6 +490,63 @@ struct BodyInner {
     close: bool,
     err: Option<Error>,
     eof: bool,
+    /// An HTTP/2 response stream (instead of `conn`/`framing`).
+    h2: Option<H2Stream>,
+}
+
+/// The body of an HTTP/2 response: DATA frames of stream `sid` on `conn`.
+struct H2Stream {
+    conn: Option<H2Conn>,
+    sid: u32,
+    key: String,
+    buf: Vec<u8>,
+    pos: usize,
+    /// Content-Length bytes still allowed (`None`: no Content-Length).
+    remain: Option<u64>,
+    /// END_STREAM came with the headers although Content-Length > 0 (`missingBody`).
+    missing: bool,
+}
+
+type H2Conn = h2::Conn<BoxSock>;
+
+impl H2Stream {
+    fn read(&mut self, out: &mut [u8]) -> std::result::Result<usize, Error> {
+        if self.missing {
+            return Err(Error::Go("unexpected EOF".into()));
+        }
+        loop {
+            if self.pos < self.buf.len() {
+                let n = copy_into(out, self.buf.get(self.pos..).unwrap_or_default())?;
+                self.pos += n;
+                return Ok(n);
+            }
+            let Some(conn) = self.conn.as_mut() else {
+                return Ok(0);
+            };
+            match conn.read_data(self.sid) {
+                Ok(Some(d)) => {
+                    if let Some(r) = &mut self.remain {
+                        if (d.len() as u64) > *r {
+                            return Err(unsupported(
+                                "http2: DATA beyond Content-Length (stream error not ported)",
+                            ));
+                        }
+                        *r -= d.len() as u64;
+                    }
+                    self.buf = d;
+                    self.pos = 0;
+                }
+                Ok(None) => return Ok(0),
+                Err(Error::Go(t)) if t.ends_with("i/o timeout") => return Err(Error::Go(t)),
+                Err(Error::Go(t)) => {
+                    return Err(unsupported(format!(
+                        "http2 body read failed ({t}); x/net/http2's text not ported"
+                    )));
+                }
+                Err(u) => return Err(u),
+            }
+        }
+    }
 }
 
 impl BodyInner {
@@ -494,6 +572,9 @@ impl BodyInner {
     }
 
     fn read_inner(&mut self, out: &mut [u8]) -> std::result::Result<usize, Error> {
+        if let Some(h) = self.h2.as_mut() {
+            return h.read(out);
+        }
         let Some(conn) = self.conn.as_mut() else {
             return Ok(0);
         };
@@ -676,6 +757,11 @@ impl Read for Body {
                     .sock
                     .set_read_timeout(Some(d.saturating_duration_since(Instant::now())));
             }
+            if let Some(c) = self.inner.h2.as_ref().and_then(|h| h.conn.as_ref()) {
+                let _ = c
+                    .get_ref()
+                    .set_read_timeout(Some(d.saturating_duration_since(Instant::now())));
+            }
         }
         let r = self.read_decoded(out);
         if let Err(Error::Go(t)) = &r
@@ -705,10 +791,12 @@ impl Body {
                 close: false,
                 err: None,
                 eof: true,
+                h2: None,
             },
             gz: None,
             deadline: None,
             pool: None,
+            h2pool: None,
         }
     }
 
@@ -750,6 +838,32 @@ impl Body {
         if !self.inner.eof || self.inner.err.is_some() || self.inner.close {
             return;
         }
+        // persistConn.readLoop: bytes already waiting on a connection that goes idle are
+        // logged (`Unsolicited response received on idle HTTP channel ...`) and the
+        // connection closed; the log is not reproduced, only noted.
+        if self
+            .inner
+            .conn
+            .as_ref()
+            .is_some_and(|c| !c.buffered().is_empty())
+        {
+            UNSOLICITED.store(true, std::sync::atomic::Ordering::Relaxed);
+            self.inner.conn = None;
+            return;
+        }
+        if let Some(h) = self.inner.h2.as_mut() {
+            if let (Some(conn), Some(pool)) = (h.conn.take(), &self.h2pool) {
+                let _ = conn.get_ref().set_read_timeout(None);
+                if conn.usable()
+                    && let Ok(mut p) = pool.lock()
+                {
+                    p.entry(h.key.clone())
+                        .or_default()
+                        .push((conn, Instant::now()));
+                }
+            }
+            return;
+        }
         if let (Some(conn), Some((pool, max, _))) = (self.inner.conn.take(), &self.pool) {
             let _ = conn.sock.set_read_timeout(None);
             if let Ok(mut p) = pool.lock() {
@@ -758,6 +872,27 @@ impl Body {
                     list.push((conn, Instant::now()));
                 }
             }
+        }
+    }
+
+    /// Whether the connection holds bytes past the end of this HTTP/1.x body (the body
+    /// itself possibly still unread but already buffered). Go's transport logs such bytes
+    /// once the body was read to its end ([`unsolicited_response_seen`]); a caller that
+    /// stopped reading early cannot tell whether Go's reads reached the end, so this
+    /// reports the bytes either way.
+    pub fn has_bytes_after_body(&self) -> bool {
+        if self.inner.close || self.inner.h2.is_some() {
+            return false;
+        }
+        let Some(c) = self.inner.conn.as_ref() else {
+            return false;
+        };
+        let buffered = c.buffered().len() as u64;
+        match &self.inner.framing {
+            Framing::Empty => buffered > 0,
+            Framing::Length(left) => buffered > *left,
+            Framing::Chunked(st) => st.done && buffered > 0,
+            Framing::UntilClose => false,
         }
     }
 
@@ -1545,6 +1680,13 @@ struct ConnectMethod {
 }
 
 impl ConnectMethod {
+    /// An HTTP(S) proxy (not SOCKS).
+    fn is_http_proxy(&self) -> bool {
+        self.proxy
+            .as_ref()
+            .is_some_and(|p| !matches!(p.scheme.as_str(), "socks5" | "socks5h"))
+    }
+
     fn key(&self) -> String {
         format!(
             "{}|{}|{}",
@@ -1587,18 +1729,19 @@ impl Transport {
         conn: BoxSock,
         name: &str,
         deadline: Option<Instant>,
-    ) -> std::result::Result<BoxSock, tls::HandshakeError> {
+    ) -> std::result::Result<(BoxSock, Option<String>), tls::HandshakeError> {
         let mut cfg = self.tls_config();
         if cfg.server_name.is_empty() {
             cfg.server_name = name.to_string();
         }
-        if cfg.next_protos.is_empty() || self.tls_client_config.is_none() {
-            // HTTP/2 is not spoken: offer HTTP/1.1 only.
-            cfg.next_protos = vec!["http/1.1".into()];
-        }
-        cfg.next_protos.retain(|p| p != "h2");
-        if self.decline_h2 && self.tls_client_config.is_none() {
-            cfg.next_protos = vec!["h2".into(), "http/1.1".into()];
+        if self.h2_enabled() {
+            // configureHTTP2 → adjustNextProtos: the config's protocols, then h2, http/1.1.
+            if !cfg.next_protos.iter().any(|p| p == "h2") {
+                cfg.next_protos.push("h2".into());
+            }
+            if !cfg.next_protos.iter().any(|p| p == "http/1.1") {
+                cfg.next_protos.push("http/1.1".into());
+            }
         }
         let hs_deadline = self.tls_handshake_timeout.map(|d| Instant::now() + d);
         let d = match (hs_deadline, deadline) {
@@ -1606,13 +1749,10 @@ impl Transport {
             (a, b) => a.or(b),
         };
         match tls::client_detailed(conn, &cfg, d) {
-            Ok(c) if self.decline_h2 && c.negotiated_protocol().as_deref() == Some("h2") => {
-                Err(tls::HandshakeError {
-                    error: unsupported("the server negotiated HTTP/2, which is not spoken"),
-                    record_header: None,
-                })
+            Ok(c) => {
+                let alpn = c.negotiated_protocol();
+                Ok((Box::new(c), alpn))
             }
-            Ok(c) => Ok(Box::new(c)),
             Err(mut h) => {
                 if h.error == Error::Go("context deadline exceeded".into())
                     && hs_deadline.is_some_and(|hd| Instant::now() >= hd)
@@ -1639,12 +1779,18 @@ impl Transport {
         Ok(s)
     }
 
+    /// Whether HTTP/2 is enabled (`Transport.protocols()`).
+    fn h2_enabled(&self) -> bool {
+        (self.force_attempt_http2 || (self.tls_client_config.is_none() && !self.custom_dial))
+            && !godebug_http2client_off()
+    }
+
     /// `dialConn`.
     fn dial_conn(
         &self,
         cm: &ConnectMethod,
         deadline: Option<Instant>,
-    ) -> std::result::Result<PConn, (Error, Option<[u8; 5]>)> {
+    ) -> std::result::Result<Dialed, (Error, Option<[u8; 5]>)> {
         let wrap = |e: Error| -> Error {
             if cm.proxy.is_some() {
                 e.wrap("proxyconnect tcp: ")
@@ -1666,9 +1812,27 @@ impl Transport {
                 let host = gonet::dial::split_host_port(&addr)
                     .map(|x| x.0)
                     .map_err(|e| (wrap(Error::Go(e)), None))?;
-                sock = self
+                let (tls_sock, alpn) = self
                     .add_tls(sock, &host, deadline)
                     .map_err(|h| (wrap(h.error), None))?;
+                if alpn.as_deref() == Some("h2") {
+                    return Err((unsupported("an HTTPS proxy that negotiated HTTP/2"), None));
+                }
+                sock = tls_sock;
+            }
+            Some("socks5" | "socks5h") => {
+                if let Some(d) = deadline {
+                    let left = d
+                        .saturating_duration_since(Instant::now())
+                        .max(Duration::from_millis(1));
+                    let _ = sock.set_read_timeout(Some(left));
+                    let _ = sock.set_write_timeout(Some(left));
+                }
+                let user = cm.proxy.as_ref().and_then(|p| p.user.clone());
+                let r = socks_connect(&mut sock, &cm.target_addr, user.as_ref());
+                let _ = sock.set_read_timeout(None);
+                let _ = sock.set_write_timeout(None);
+                r.map_err(|e| (e, None))?;
             }
             Some(other) => {
                 return Err((unsupported(format!("proxy scheme {other}")), None));
@@ -1681,16 +1845,26 @@ impl Transport {
             reused: false,
             key: cm.key(),
         };
-        if cm.proxy.is_some() && cm.target_scheme == "https" {
+        if cm.is_http_proxy() && cm.target_scheme == "https" {
             self.connect_tunnel(&mut pc, cm, deadline)
                 .map_err(|e| (e, None))?;
         }
         if cm.target_scheme == "https" {
             let name = remove_port(&cm.target_addr).to_string();
             let PConn { sock, .. } = pc;
-            let tls_sock = self
+            let (tls_sock, alpn) = self
                 .add_tls(sock, &name, deadline)
                 .map_err(|h| (h.error, h.record_header))?;
+            if alpn.as_deref() == Some("h2") {
+                if !self.h2_enabled() {
+                    return Err((
+                        unsupported("h2 negotiated through next_protos with HTTP/2 disabled"),
+                        None,
+                    ));
+                }
+                let c = h2::Conn::handshake(tls_sock).map_err(|e| (h2_decline(e), None))?;
+                return Ok(Dialed::H2(c, false));
+            }
             pc = PConn {
                 sock: tls_sock,
                 buf: Vec::new(),
@@ -1699,7 +1873,7 @@ impl Transport {
                 key: cm.key(),
             };
         }
-        Ok(pc)
+        Ok(Dialed::H1(pc))
     }
 
     /// The CONNECT request through an HTTP(S) proxy.
@@ -1757,7 +1931,20 @@ impl Transport {
         &self,
         cm: &ConnectMethod,
         deadline: Option<Instant>,
-    ) -> std::result::Result<PConn, (Error, Option<[u8; 5]>)> {
+    ) -> std::result::Result<Dialed, (Error, Option<[u8; 5]>)> {
+        if !self.disable_keep_alives
+            && cm.target_scheme == "https"
+            && self.h2_enabled()
+            && let Ok(mut pool) = self.pool.1.lock()
+            && let Some(list) = pool.get_mut(&cm.key())
+        {
+            while let Some((c, at)) = list.pop() {
+                if self.idle_conn_timeout.is_some_and(|t| at.elapsed() > t) || !c.usable() {
+                    continue;
+                }
+                return Ok(Dialed::H2(c, true));
+            }
+        }
         if !self.disable_keep_alives
             && let Ok(mut pool) = self.pool.0.lock()
             && let Some(list) = pool.get_mut(&cm.key())
@@ -1767,7 +1954,7 @@ impl Transport {
                     continue;
                 }
                 c.reused = true;
-                return Ok(c);
+                return Ok(Dialed::H1(c));
             }
         }
         self.dial_conn(cm, deadline)
@@ -1802,6 +1989,14 @@ impl Transport {
                 }
             }
         }
+        // Go's HTTP/2 alternate round tripper runs first for every https request (a pooled
+        // HTTP/2 connection lookup); with GODEBUG http2debug it logs to stderr even when the
+        // server then speaks HTTP/1.1.
+        if scheme == "https" && self.h2_enabled() && http2_verbose_logs() {
+            return Err(unsupported(
+                "GODEBUG=http2debug: x/net/http2's verbose logs are not reproduced",
+            ));
+        }
         if !is_http {
             return Err(bad_string("unsupported protocol scheme", scheme));
         }
@@ -1824,7 +2019,16 @@ impl Transport {
                 target_addr: canonical_addr(&req.url)?,
             };
             let pc = match self.get_conn(&cm, deadline) {
-                Ok(p) => p,
+                Ok(Dialed::H1(p)) => p,
+                Ok(Dialed::H2(c, reused)) => match self.h2_round_trip(c, req, &cm, deadline) {
+                    Ok(r) => return Ok(r),
+                    // A pooled connection the server closed meanwhile: Go's read loop would
+                    // have noticed; dial again.
+                    Err(RtErr {
+                        retryable: true, ..
+                    }) if reused => continue,
+                    Err(RtErr { err, .. }) => return Err(err),
+                },
                 Err((e, hdr)) => {
                     if hdr.is_some_and(|h| &h == b"HTTP/") {
                         // Client.send turns a tls.RecordHeaderError that looks like HTTP
@@ -1865,7 +2069,7 @@ impl Transport {
             err,
             retryable: false,
         };
-        let using_proxy = cm.proxy.is_some() && cm.target_scheme == "http";
+        let using_proxy = cm.is_http_proxy() && cm.target_scheme == "http";
         let mut extra = Header::new();
         let requested_gzip = !self.disable_compression
             && req.header.get("Accept-Encoding").is_empty()
@@ -1905,9 +2109,10 @@ impl Transport {
             .map(|d| Instant::now() + d);
         let rht_first = rht.is_some_and(|r| deadline.is_none_or(|d| r < d));
         if rht_first && let Some(r) = rht {
-            let _ = pc
-                .sock
-                .set_read_timeout(Some(r.saturating_duration_since(Instant::now()).max(Duration::from_millis(1))));
+            let _ = pc.sock.set_read_timeout(Some(
+                r.saturating_duration_since(Instant::now())
+                    .max(Duration::from_millis(1)),
+            ));
         }
         let rht_fired = || rht_first && rht.is_some_and(|r| Instant::now() >= r);
         let rht_err = || RtErr {
@@ -1991,6 +2196,7 @@ impl Transport {
                 close,
                 err: None,
                 eof,
+                h2: None,
             },
             gz: gz.then_some(GzState::Pending),
             deadline,
@@ -1999,6 +2205,7 @@ impl Transport {
                 self.max_idle_conns_per_host,
                 self.idle_conn_timeout,
             )),
+            h2pool: None,
         };
         if eof && !self.disable_keep_alives {
             body.release();
@@ -2006,6 +2213,448 @@ impl Transport {
         if let Some(c) = &body.inner.conn {
             let _ = c.sock.set_read_timeout(None);
             let _ = c.sock.set_write_timeout(None);
+        }
+        resp.body = body;
+        Ok(resp)
+    }
+}
+
+/// net/http's bundled SOCKS5 client (`socksDialer.DialWithConn`, `connect`): CONNECT to
+/// `target` (host:port) over `sock`, user/password auth when the proxy URL has a userinfo.
+/// Errors are `*net.OpError`s: `socks connect tcp PROXY->TARGET: cause`.
+fn socks_connect(sock: &mut BoxSock, target: &str, user: Option<&url::Userinfo>) -> Result<()> {
+    let Some((local, remote)) = sock.addrs() else {
+        return Err(unsupported("socks: proxy connection without addresses"));
+    };
+    let _ = local;
+    let proxy = gonet::ip::sockaddr_string(&remote);
+    // pathAddrs: socksAddr strings (IP.String() for IP literals).
+    let (host, port_s) = gonet::dial::split_host_port(target)
+        .map_err(|e| unsupported(format!("socks: target address: {e}")))?;
+    let port: u32 = match port_s.parse::<i64>() {
+        Ok(p) if (1..=65535).contains(&p) => p as u32,
+        Ok(_) => {
+            // pathAddrs fails as validateTarget did: the OpError has neither Source nor Addr.
+            return Err(Error::Go(format!(
+                "socks connect tcp: port number out of range {port_s}"
+            )));
+        }
+        Err(_) => return Err(unsupported("socks: non-numeric port")),
+    };
+    let ip = gonet::ip::parse_addr(&host).filter(|(_, zone)| zone.is_empty());
+    let dst = match &ip {
+        Some((ip, _)) => gonet::ip::join_host_port(&ip.go_string(), &port.to_string()),
+        None => gonet::ip::join_host_port(&host, &port.to_string()),
+    };
+    let fail = |cause: String| Error::Go(format!("socks connect tcp {proxy}->{dst}: {cause}"));
+    let io_fail = |sock: &BoxSock, op: &str, e: &io::Error| -> Error {
+        match net_op_error(&**sock, op, e) {
+            Error::Go(t) => fail(t),
+            u => u,
+        }
+    };
+    // io.ReadFull: EOF before any byte, unexpected EOF after some.
+    let read_full = |sock: &mut BoxSock, n: usize| -> std::result::Result<Vec<u8>, Error> {
+        let mut buf = vec![0u8; n];
+        let mut got = 0;
+        while got < n {
+            match sock.read(buf.get_mut(got..).unwrap_or_default()) {
+                Ok(0) => {
+                    return Err(fail(if got == 0 { "EOF" } else { "unexpected EOF" }.into()));
+                }
+                Ok(k) => got += k,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(io_fail(sock, "read", &e)),
+            }
+        }
+        Ok(buf)
+    };
+    let write = |sock: &mut BoxSock, b: &[u8]| -> std::result::Result<(), Error> {
+        sock.write_all(b)
+            .and_then(|()| sock.flush())
+            .map_err(|e| io_fail(sock, "write", &e))
+    };
+    let mut greeting = vec![5u8];
+    if user.is_some() {
+        greeting.extend_from_slice(&[2, 0x00, 0x02]);
+    } else {
+        greeting.extend_from_slice(&[1, 0x00]);
+    }
+    write(sock, &greeting)?;
+    let b = read_full(sock, 2)?;
+    let (v, method) = (
+        b.first().copied().unwrap_or(0),
+        b.get(1).copied().unwrap_or(0),
+    );
+    if v != 5 {
+        return Err(fail(format!("unexpected protocol version {v}")));
+    }
+    if method == 0xff {
+        return Err(fail("no acceptable authentication methods".into()));
+    }
+    if let Some(u) = user {
+        match method {
+            0x00 => {}
+            0x02 => {
+                let (name, pass) = (u.username.as_bytes(), u.password.as_bytes());
+                if name.is_empty() || name.len() > 255 || pass.len() > 255 {
+                    return Err(fail("invalid username/password".into()));
+                }
+                let mut m = vec![1u8, name.len() as u8];
+                m.extend_from_slice(name);
+                m.push(pass.len() as u8);
+                m.extend_from_slice(pass);
+                write(sock, &m)?;
+                let r = read_full(sock, 2)?;
+                if r.first() != Some(&1) {
+                    return Err(fail("invalid username/password version".into()));
+                }
+                if r.get(1) != Some(&0) {
+                    return Err(fail("username/password authentication failed".into()));
+                }
+            }
+            m => return Err(fail(format!("unsupported authentication method {m}"))),
+        }
+    }
+    let mut req = vec![5u8, 1, 0];
+    match &ip {
+        Some((ip, _)) if ip.is4() => {
+            req.push(1);
+            req.extend_from_slice(ip.to16().get(12..).unwrap_or_default());
+        }
+        Some((ip, _)) => {
+            req.push(4);
+            req.extend_from_slice(&ip.to16());
+        }
+        None => {
+            if host.len() > 255 {
+                return Err(fail("FQDN too long".into()));
+            }
+            req.push(3);
+            req.push(host.len() as u8);
+            req.extend_from_slice(host.as_bytes());
+        }
+    }
+    req.extend_from_slice(&(port as u16).to_be_bytes());
+    write(sock, &req)?;
+    let r = read_full(sock, 4)?;
+    let at = |i: usize| r.get(i).copied().unwrap_or(0);
+    if at(0) != 5 {
+        return Err(fail(format!("unexpected protocol version {}", at(0))));
+    }
+    if at(1) != 0 {
+        let text = match at(1) {
+            1 => "general SOCKS server failure".to_string(),
+            2 => "connection not allowed by ruleset".into(),
+            3 => "network unreachable".into(),
+            4 => "host unreachable".into(),
+            5 => "connection refused".into(),
+            6 => "TTL expired".into(),
+            7 => "command not supported".into(),
+            8 => "address type not supported".into(),
+            c => format!("unknown code: {c}"),
+        };
+        return Err(fail(format!("unknown error {text}")));
+    }
+    if at(2) != 0 {
+        return Err(fail("non-zero reserved field".into()));
+    }
+    let l = match at(3) {
+        1 => 2 + 4,
+        4 => 2 + 16,
+        3 => {
+            let n = read_full(sock, 1)?;
+            2 + usize::from(n.first().copied().unwrap_or(0))
+        }
+        t => return Err(fail(format!("unknown address type {t}"))),
+    };
+    read_full(sock, l)?;
+    Ok(())
+}
+
+/// A connection from the pool or a dial.
+enum Dialed {
+    H1(PConn),
+    /// An HTTP/2 connection; `true` when taken from the pool.
+    H2(H2Conn, bool),
+}
+
+/// `GODEBUG=http2client=0` (`internal/godebug` parsing: the last setting wins, no trimming).
+fn godebug_http2client_off() -> bool {
+    crate::godebug("http2client").as_deref() == Some("0")
+}
+
+/// `GODEBUG` containing `http2debug=1` or `http2debug=2` turns on x/net/http2's verbose
+/// logs to stderr (`log` timestamps, connection pointers): not reproduced, so https
+/// requests with HTTP/2 enabled decline.
+fn http2_verbose_logs() -> bool {
+    crate::godebug_contains("http2debug=1") || crate::godebug_contains("http2debug=2")
+}
+
+/// HTTP/2 failures whose x/net/http2 texts are not reproduced decline; i/o timeouts keep
+/// their Go text (the client maps them to its deadline texts).
+fn h2_decline(e: Error) -> Error {
+    match e {
+        Error::Go(t) if t.ends_with("i/o timeout") => Error::Go(t),
+        Error::Go(t) => unsupported(format!("http2: {t} (x/net/http2 text not ported)")),
+        u => u,
+    }
+}
+
+/// `httpcommon.EncodeHeaders`' header list for `req` (`Err`: shapes declined).
+fn h2_request(req: &Request, requested_gzip: bool) -> Result<h2::Request> {
+    for k in [
+        "Connection",
+        "Upgrade",
+        "Transfer-Encoding",
+        "Keep-Alive",
+        "Proxy-Connection",
+    ] {
+        if req.header.has(k) {
+            return Err(unsupported(format!("http2: request with a {k} header")));
+        }
+    }
+    if req.close {
+        return Err(unsupported("http2: Request.Close"));
+    }
+    let host = if req.host.is_empty() {
+        req.url.host.clone()
+    } else {
+        req.host.clone()
+    };
+    if !host.is_ascii() || !valid_host_header(&host) {
+        return Err(unsupported("http2: Host header Go rejects or punycodes"));
+    }
+    let path = request_uri(&req.url);
+    if !(path.starts_with('/') || path == "*") {
+        return Err(unsupported("http2: :path Go would reject or rewrite"));
+    }
+    let method = if req.method.is_empty() {
+        "GET".to_string()
+    } else {
+        req.method.clone()
+    };
+    let mut headers: Vec<(String, String)> = Vec::new();
+    let mut did_ua = false;
+    for (k, vs) in req.header.iter() {
+        let lk = k.to_ascii_lowercase();
+        match lk.as_str() {
+            "host" | "content-length" => continue,
+            "user-agent" => {
+                did_ua = true;
+                match vs.first() {
+                    Some(v) if !v.is_empty() => headers.push((lk, v.clone())),
+                    _ => {}
+                }
+                continue;
+            }
+            "cookie" => {
+                for v in vs {
+                    let mut v = v.as_str();
+                    while let Some(p) = v.find(';') {
+                        headers.push((lk.clone(), v.get(..p).unwrap_or_default().to_string()));
+                        v = v.get(p + 1..).unwrap_or_default().trim_start_matches(' ');
+                    }
+                    if !v.is_empty() {
+                        headers.push((lk.clone(), v.to_string()));
+                    }
+                }
+                continue;
+            }
+            _ => {}
+        }
+        for v in vs {
+            headers.push((lk.clone(), v.clone()));
+        }
+    }
+    let len = req.outgoing_length();
+    if len > 0 || (len == 0 && matches!(method.as_str(), "POST" | "PUT" | "PATCH")) {
+        headers.push(("content-length".into(), len.to_string()));
+    }
+    if requested_gzip {
+        headers.push(("accept-encoding".into(), "gzip".into()));
+    }
+    if !did_ua {
+        headers.push(("user-agent".into(), "Go-http-client/2.0".into()));
+    }
+    Ok(h2::Request {
+        method,
+        scheme: req.url.scheme.clone(),
+        authority: host,
+        path,
+        headers,
+        body: req.body.clone().unwrap_or_default(),
+    })
+}
+
+impl Transport {
+    /// x/net/http2 `ClientConn.RoundTrip` (as bundled in net/http) for one request.
+    fn h2_round_trip(
+        &self,
+        mut conn: H2Conn,
+        req: &Request,
+        cm: &ConnectMethod,
+        deadline: Option<Instant>,
+    ) -> std::result::Result<Response, RtErr> {
+        let fatal = |err| RtErr {
+            err,
+            retryable: false,
+        };
+        let method = if req.method.is_empty() {
+            "GET"
+        } else {
+            req.method.as_str()
+        };
+        let is_head = method == "HEAD";
+        let requested_gzip = !self.disable_compression
+            && req.header.values("Accept-Encoding").is_empty()
+            && req.header.values("Range").is_empty()
+            && !is_head;
+        let hreq = h2_request(req, requested_gzip).map_err(fatal)?;
+        let sock_timeout = |c: &H2Conn, until: Option<Instant>| {
+            let t = until.map(|d| {
+                d.saturating_duration_since(Instant::now())
+                    .max(Duration::from_millis(1))
+            });
+            let _ = c.get_ref().set_read_timeout(t);
+            let _ = c.get_ref().set_write_timeout(t);
+        };
+        sock_timeout(&conn, deadline);
+        // Errors before the response may be retried on a fresh connection when the pooled
+        // one was dead; timeouts are not.
+        let rt_err = |e: Error| {
+            let err = h2_decline(e);
+            let retryable = !matches!(&err, Error::Go(t) if t.ends_with("i/o timeout"));
+            RtErr { err, retryable }
+        };
+        let sid = conn.send_request(&hreq).map_err(rt_err)?;
+        // ResponseHeaderTimeout (x/net/http2: "http2: timeout awaiting response headers").
+        let rht = self
+            .response_header_timeout
+            .filter(|d| !d.is_zero())
+            .map(|d| Instant::now() + d);
+        let rht_first = rht.is_some_and(|r| deadline.is_none_or(|d| r < d));
+        if rht_first {
+            sock_timeout(&conn, rht);
+        }
+        let head = match conn.read_head(sid) {
+            Ok(h) => h,
+            Err(e) => {
+                if rht_first && rht.is_some_and(|r| Instant::now() >= r) {
+                    return Err(fatal(Error::Go(
+                        "http2: timeout awaiting response headers".into(),
+                    )));
+                }
+                return Err(rt_err(e));
+            }
+        };
+        let mut header = Header::new();
+        for (k, v) in head.headers {
+            let key = canonical_header_key(&k);
+            if key == "Trailer" {
+                continue;
+            }
+            header.add_raw(key, v);
+        }
+        for k in [
+            "Connection",
+            "Keep-Alive",
+            "Proxy-Connection",
+            "Transfer-Encoding",
+            "Upgrade",
+        ] {
+            header.del(k);
+        }
+        let mut content_length: i64 = -1;
+        let clens = header.values("Content-Length").to_vec();
+        if let Some(first) = clens.first() {
+            let conflicting = clens.iter().skip(1).any(|c| c != first);
+            let parsed = (!first.is_empty() && first.bytes().all(|b| b.is_ascii_digit()))
+                .then(|| first.parse::<i64>().ok())
+                .flatten();
+            match (conflicting, parsed) {
+                (false, Some(cl)) => {
+                    header.set("Content-Length", first);
+                    content_length = cl;
+                }
+                _ => header.del("Content-Length"),
+            }
+        }
+        if content_length < 0 && head.end_stream && !is_head {
+            content_length = 0;
+        }
+        let code = head.status;
+        let mut resp = Response {
+            status: format!("{} {}", head.status_raw, status_text(code)),
+            status_code: code,
+            proto: "HTTP/2.0".into(),
+            proto_major: 2,
+            proto_minor: 0,
+            header,
+            content_length,
+            transfer_encoding: Vec::new(),
+            close: false,
+            uncompressed: false,
+            body: Body::empty(),
+            request_url: String::new(),
+        };
+        let stream = |conn: Option<H2Conn>, remain: Option<u64>, missing: bool| H2Stream {
+            conn,
+            sid,
+            key: cm.key(),
+            buf: Vec::new(),
+            pos: 0,
+            remain,
+            missing,
+        };
+        let h2pool = (!self.disable_keep_alives).then(|| self.pool.1.clone());
+        let mut body = Body {
+            inner: BodyInner {
+                conn: None,
+                framing: Framing::Empty,
+                close: false,
+                err: None,
+                eof: false,
+                h2: None,
+            },
+            gz: None,
+            deadline,
+            pool: None,
+            h2pool,
+        };
+        if is_head || head.end_stream {
+            // NoBody (or missingBody when Content-Length > 0); the stream is done.
+            let missing = !is_head && resp.content_length > 0;
+            body.inner.h2 = Some(stream(Some(conn), None, missing));
+            body.inner.eof = !missing;
+            if !missing {
+                if is_head && !head.end_stream {
+                    // The server may still send DATA for a HEAD stream: do not reuse.
+                    if let Some(h) = body.inner.h2.as_mut() {
+                        h.conn = None;
+                    }
+                }
+                body.release();
+            }
+        } else {
+            let remain = u64::try_from(resp.content_length).ok();
+            body.inner.h2 = Some(stream(Some(conn), remain, false));
+            if requested_gzip
+                && resp
+                    .header
+                    .get("Content-Encoding")
+                    .eq_ignore_ascii_case("gzip")
+            {
+                resp.header.del("Content-Encoding");
+                resp.header.del("Content-Length");
+                resp.content_length = -1;
+                resp.uncompressed = true;
+                body.gz = Some(GzState::Pending);
+            }
+        }
+        if let Some(c) = body.inner.h2.as_ref().and_then(|h| h.conn.as_ref()) {
+            let _ = c.get_ref().set_read_timeout(None);
+            let _ = c.get_ref().set_write_timeout(None);
         }
         resp.body = body;
         Ok(resp)
@@ -2331,10 +2980,7 @@ pub fn analyze_http_resource_get(url: &str, headers: &[(String, String)]) -> Res
         req.header.add(k, v);
     }
     let client = Client {
-        transport: Transport {
-            decline_h2: true,
-            ..Transport::default()
-        },
+        transport: Transport::default(),
         timeout: Some(Duration::from_secs(10)),
     };
     client.do_request(req)
@@ -2346,6 +2992,75 @@ fn timeout_text(t: &str) -> String {
         return t.to_string();
     }
     "context deadline exceeded".to_string()
+}
+
+/// `http.StatusText` (Go 1.27.3).
+pub fn status_text(code: u16) -> &'static str {
+    match code {
+        100 => "Continue",
+        101 => "Switching Protocols",
+        102 => "Processing",
+        103 => "Early Hints",
+        200 => "OK",
+        201 => "Created",
+        202 => "Accepted",
+        203 => "Non-Authoritative Information",
+        204 => "No Content",
+        205 => "Reset Content",
+        206 => "Partial Content",
+        207 => "Multi-Status",
+        208 => "Already Reported",
+        226 => "IM Used",
+        300 => "Multiple Choices",
+        301 => "Moved Permanently",
+        302 => "Found",
+        303 => "See Other",
+        304 => "Not Modified",
+        305 => "Use Proxy",
+        307 => "Temporary Redirect",
+        308 => "Permanent Redirect",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        402 => "Payment Required",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        406 => "Not Acceptable",
+        407 => "Proxy Authentication Required",
+        408 => "Request Timeout",
+        409 => "Conflict",
+        410 => "Gone",
+        411 => "Length Required",
+        412 => "Precondition Failed",
+        413 => "Request Entity Too Large",
+        414 => "Request URI Too Long",
+        415 => "Unsupported Media Type",
+        416 => "Requested Range Not Satisfiable",
+        417 => "Expectation Failed",
+        418 => "I'm a teapot",
+        421 => "Misdirected Request",
+        422 => "Unprocessable Entity",
+        423 => "Locked",
+        424 => "Failed Dependency",
+        425 => "Too Early",
+        426 => "Upgrade Required",
+        428 => "Precondition Required",
+        429 => "Too Many Requests",
+        431 => "Request Header Fields Too Large",
+        451 => "Unavailable For Legal Reasons",
+        500 => "Internal Server Error",
+        501 => "Not Implemented",
+        502 => "Bad Gateway",
+        503 => "Service Unavailable",
+        504 => "Gateway Timeout",
+        505 => "HTTP Version Not Supported",
+        506 => "Variant Also Negotiates",
+        507 => "Insufficient Storage",
+        508 => "Loop Detected",
+        510 => "Not Extended",
+        511 => "Network Authentication Required",
+        _ => "",
+    }
 }
 
 #[cfg(test)]

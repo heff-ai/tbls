@@ -2,7 +2,7 @@
 //! `strconv.IsPrint`, `strconv.ParseUint/ParseInt/ParseFloat` acceptance and `time.Parse`
 //! acceptance for the layouts of `token.isTimestamp`.
 
-use super::isprint_tables::{IS_NOT_PRINT16, IS_NOT_PRINT32, IS_PRINT16, IS_PRINT32};
+use crate::isprint_tables::{IS_NOT_PRINT16, IS_NOT_PRINT32, IS_PRINT16, IS_PRINT32};
 
 /// Go `strconv.IsPrint`.
 pub fn is_print(r: char) -> bool {
@@ -321,6 +321,332 @@ pub fn parse_float_check(s: &str) -> Option<Result<(), NumErr>> {
         Ok(f) if f.is_infinite() => Some(Err(NumErr::Range)),
         Ok(_) => Some(Ok(())),
         Err(_) => None,
+    }
+}
+
+/// Go `fmt.Sprint(f)` for a float64 (`%v`, i.e. `strconv.FormatFloat(f, 'g', -1, 64)`).
+pub fn go_format_float_v(f: f64) -> String {
+    if f.is_nan() {
+        return "NaN".into();
+    }
+    if f.is_infinite() {
+        return if f > 0.0 {
+            "+Inf".into()
+        } else {
+            "-Inf".into()
+        };
+    }
+    if f == 0.0 {
+        return if f.is_sign_negative() {
+            "-0".into()
+        } else {
+            "0".into()
+        };
+    }
+    // Shortest round-trip digits, from Rust's `{:e}` (e.g. "1.5e0", "-1.2345e-7").
+    let e = format!("{:e}", f);
+    let (mant, exp) = match e.split_once('e') {
+        Some(x) => x,
+        None => return e,
+    };
+    let exp: i32 = exp.parse().unwrap_or(0);
+    let neg = mant.starts_with('-');
+    let digits: String = mant.chars().filter(|c| c.is_ascii_digit()).collect();
+    let nd = digits.len() as i32;
+    // %e is used if the exponent from the conversion is less than -4 or greater than or
+    // equal to the precision; shortest uses precision 6 for this decision, except that
+    // eprec grows to nd when nd > 6 and the number is an integer... Go:
+    //   eprec := prec (-1 -> digs.nd); if eprec > digs.nd && digs.nd >= digs.dp {eprec = digs.nd}
+    //   if shortest {eprec = 6}
+    let eprec = 6;
+    let mut s = String::new();
+    if neg {
+        s.push('-');
+    }
+    if exp < -4 || exp >= eprec {
+        // d.ddddde±dd
+        s.push_str(&digits[..1]);
+        if nd > 1 {
+            s.push('.');
+            s.push_str(&digits[1..]);
+        }
+        s.push('e');
+        if exp < 0 {
+            s.push('-');
+        } else {
+            s.push('+');
+        }
+        let a = exp.unsigned_abs();
+        if a < 10 {
+            s.push('0');
+        }
+        s.push_str(&a.to_string());
+    } else {
+        // %f with the shortest digits
+        let dp = exp + 1; // digits before the decimal point
+        if dp <= 0 {
+            s.push_str("0.");
+            for _ in 0..(-dp) {
+                s.push('0');
+            }
+            s.push_str(&digits);
+        } else if dp >= nd {
+            s.push_str(&digits);
+            for _ in 0..(dp - nd) {
+                s.push('0');
+            }
+        } else {
+            s.push_str(&digits[..dp as usize]);
+            s.push('.');
+            s.push_str(&digits[dp as usize..]);
+        }
+    }
+    s
+}
+
+/// Go `strconv.underscoreOK`: underscores only between digits (or after a base prefix).
+fn underscore_ok(s: &str) -> bool {
+    let b = s.as_bytes();
+    let mut saw = b'^';
+    let mut i = 0;
+    let b = if !b.is_empty() && (b[0] == b'-' || b[0] == b'+') {
+        &b[1..]
+    } else {
+        b
+    };
+    let mut hex = false;
+    if b.len() >= 2 && b[0] == b'0' && matches!(b[1] | 0x20, b'b' | b'o' | b'x') {
+        i = 2;
+        saw = b'0';
+        hex = (b[1] | 0x20) == b'x';
+    }
+    while i < b.len() {
+        let c = b[i];
+        if c.is_ascii_digit() || (hex && (b'a'..=b'f').contains(&(c | 0x20))) {
+            saw = b'0';
+        } else if c == b'_' {
+            if saw != b'0' {
+                return false;
+            }
+            saw = b'_';
+        } else {
+            if saw == b'_' {
+                return false;
+            }
+            saw = b'!';
+        }
+        i += 1;
+    }
+    saw != b'_'
+}
+
+/// Go `strconv.ParseFloat(s, 64)` of a hexadecimal literal (`readFloat` + `atofHex`).
+fn parse_hex_float(s: &str) -> Result<f64, NumErr> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    let mut neg = false;
+    if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
+        neg = b[i] == b'-';
+        i += 1;
+    }
+    if !(i + 2 < b.len() && b[i] == b'0' && (b[i + 1] | 0x20) == b'x') {
+        return Err(NumErr::Syntax);
+    }
+    i += 2;
+    let max_mant_digits = 16;
+    let (mut sawdot, mut sawdigits) = (false, false);
+    let (mut nd, mut nd_mant, mut dp): (i64, i64, i64) = (0, 0, 0);
+    let mut mantissa: u64 = 0;
+    let mut trunc = false;
+    while i < b.len() {
+        let c = b[i];
+        let lc = c | 0x20;
+        if c == b'_' {
+            i += 1;
+            continue;
+        } else if c == b'.' {
+            if sawdot {
+                break;
+            }
+            sawdot = true;
+            dp = nd;
+        } else if c.is_ascii_digit() {
+            sawdigits = true;
+            if c == b'0' && nd == 0 {
+                dp -= 1;
+                i += 1;
+                continue;
+            }
+            nd += 1;
+            if nd_mant < max_mant_digits {
+                mantissa = mantissa * 16 + u64::from(c - b'0');
+                nd_mant += 1;
+            } else if c != b'0' {
+                trunc = true;
+            }
+        } else if (b'a'..=b'f').contains(&lc) {
+            sawdigits = true;
+            nd += 1;
+            if nd_mant < max_mant_digits {
+                mantissa = mantissa * 16 + u64::from(lc - b'a' + 10);
+                nd_mant += 1;
+            } else {
+                trunc = true;
+            }
+        } else {
+            break;
+        }
+        i += 1;
+    }
+    if !sawdigits {
+        return Err(NumErr::Syntax);
+    }
+    if !sawdot {
+        dp = nd;
+    }
+    dp *= 4;
+    nd_mant *= 4;
+    if !(i < b.len() && (b[i] | 0x20) == b'p') {
+        return Err(NumErr::Syntax);
+    }
+    i += 1;
+    if i >= b.len() {
+        return Err(NumErr::Syntax);
+    }
+    let mut esign = 1i64;
+    if b[i] == b'+' {
+        i += 1;
+    } else if b[i] == b'-' {
+        i += 1;
+        esign = -1;
+    }
+    if i >= b.len() || !b[i].is_ascii_digit() {
+        return Err(NumErr::Syntax);
+    }
+    let mut e: i64 = 0;
+    while i < b.len() && (b[i].is_ascii_digit() || b[i] == b'_') {
+        if b[i] != b'_' && e < 10000 {
+            e = e * 10 + i64::from(b[i] - b'0');
+        }
+        i += 1;
+    }
+    dp += e * esign;
+    if i != b.len() {
+        return Err(NumErr::Syntax);
+    }
+    let mut exp: i64 = 0;
+    if mantissa != 0 {
+        exp = dp - nd_mant;
+    }
+    // atofHex with float64info (mantbits 52, expbits 11, bias -1023).
+    let (mantbits, bias) = (52u32, -1023i64);
+    let max_exp = (1i64 << 11) + bias - 2;
+    let min_exp = bias + 1;
+    exp += i64::from(mantbits);
+    while mantissa != 0 && mantissa >> (mantbits + 2) == 0 {
+        mantissa <<= 1;
+        exp -= 1;
+    }
+    if trunc {
+        mantissa |= 1;
+    }
+    while mantissa >> (1 + mantbits + 2) != 0 {
+        mantissa = (mantissa >> 1) | (mantissa & 1);
+        exp += 1;
+    }
+    while mantissa > 1 && exp < min_exp - 2 {
+        mantissa = (mantissa >> 1) | (mantissa & 1);
+        exp += 1;
+    }
+    let mut round = mantissa & 3;
+    mantissa >>= 2;
+    round |= mantissa & 1;
+    exp += 2;
+    if round == 3 {
+        mantissa += 1;
+        if mantissa == 1 << (1 + mantbits) {
+            mantissa >>= 1;
+            exp += 1;
+        }
+    }
+    if mantissa >> mantbits == 0 {
+        exp = bias;
+    }
+    let mut range = false;
+    if exp > max_exp {
+        mantissa = 1 << mantbits;
+        exp = max_exp + 1;
+        range = true;
+    }
+    let mut bits = mantissa & ((1u64 << mantbits) - 1);
+    bits |= (((exp - bias) & ((1 << 11) - 1)) as u64) << mantbits;
+    if neg {
+        bits |= 1u64 << 63;
+    }
+    let f = f64::from_bits(bits);
+    if range { Err(NumErr::Range) } else { Ok(f) }
+}
+
+/// Go `strconv.ParseFloat(s, 64)`: `Ok(f)`, `Err(Syntax)` (Go returns 0) or `Err(Range)`
+/// (Go returns ±Inf). `None` where this port does not compute the value.
+pub fn go_parse_float(s: &str) -> Option<Result<f64, NumErr>> {
+    // special(): inf/infinity/nan (no underscores).
+    {
+        let t = s.strip_prefix('+').unwrap_or(s);
+        let (neg, body) = match t.strip_prefix('-') {
+            Some(r) => (true, r),
+            None => (false, t),
+        };
+        let signed = s.starts_with(['+', '-']);
+        let lb = body.to_ascii_lowercase();
+        if lb == "inf" || lb == "infinity" {
+            return Some(Ok(if neg {
+                f64::NEG_INFINITY
+            } else {
+                f64::INFINITY
+            }));
+        }
+        if lb == "nan" && !signed {
+            return Some(Ok(f64::NAN));
+        }
+    }
+    let body = s.strip_prefix(['+', '-']).unwrap_or(s);
+    if body.len() > 2 && body.as_bytes()[0] == b'0' && (body.as_bytes()[1] | 0x20) == b'x' {
+        let r = parse_hex_float(s);
+        if s.contains('_') && r.is_ok() && !underscore_ok(s) {
+            return Some(Err(NumErr::Syntax));
+        }
+        return Some(r);
+    }
+    let owned;
+    let t = if s.contains('_') {
+        if !underscore_ok(s) {
+            return Some(Err(NumErr::Syntax));
+        }
+        owned = s.replace('_', "");
+        owned.as_str()
+    } else {
+        s
+    };
+    match parse_float_check(t)? {
+        Err(e) => Some(Err(e)),
+        Ok(()) => t.parse::<f64>().ok().map(Ok),
+    }
+}
+
+/// Go `strconv.Atoi(s)` as `i, _ := strconv.Atoi(s)` sees it: the value, clamped on
+/// overflow, 0 on a syntax error.
+pub fn go_atoi_lenient(s: &str) -> i64 {
+    match parse_int(s, 10) {
+        Ok(v) => v,
+        Err(NumErr::Syntax) => 0,
+        Err(NumErr::Range) => {
+            if s.starts_with('-') {
+                i64::MIN
+            } else {
+                i64::MAX
+            }
+        }
     }
 }
 

@@ -1,0 +1,213 @@
+package main
+
+import (
+	"reflect"
+	"strconv"
+)
+
+// Typed dump of Go values for the Rust test.
+
+type TypeDump struct {
+	Name       string          `json:"name"`
+	Kind       string          `json:"kind"`
+	Named      bool            `json:"named"`
+	Underlying string          `json:"underlying"`
+	Elem       string          `json:"elem,omitempty"`
+	Key        string          `json:"key,omitempty"`
+	Fields     []FieldDump     `json:"fields,omitempty"`
+	Methods    []MethodDump    `json:"methods,omitempty"`
+	Sig        *SigDump        `json:"sig,omitempty"`
+	Iface      []string        `json:"iface,omitempty"`
+	Comparable bool            `json:"comparable"`
+}
+
+type FieldDump struct {
+	Name     string `json:"name"`
+	Exported bool   `json:"exported"`
+	Type     string `json:"type"`
+}
+
+type MethodDump struct {
+	Name    string  `json:"name"`
+	PtrRecv bool    `json:"ptr"`
+	Sig     SigDump `json:"sig"`
+}
+
+type SigDump struct {
+	Ins      []string `json:"ins"`
+	Variadic bool     `json:"variadic"`
+	Outs     []string `json:"outs"`
+}
+
+type Dumper struct {
+	Types   map[string]*TypeDump
+	order   []string
+	ptrIDs  map[uintptr]int
+	funcs   map[uintptr]string
+}
+
+func newDumper(funcs map[uintptr]string) *Dumper {
+	return &Dumper{Types: map[string]*TypeDump{}, ptrIDs: map[uintptr]int{}, funcs: funcs}
+}
+
+func sigOf(t reflect.Type, skipRecv bool) SigDump {
+	s := SigDump{Variadic: t.IsVariadic(), Ins: []string{}, Outs: []string{}}
+	for i := 0; i < t.NumIn(); i++ {
+		if skipRecv && i == 0 {
+			continue
+		}
+		s.Ins = append(s.Ins, t.In(i).String())
+	}
+	for i := 0; i < t.NumOut(); i++ {
+		s.Outs = append(s.Outs, t.Out(i).String())
+	}
+	return s
+}
+
+func (d *Dumper) typ(t reflect.Type) string {
+	name := t.String()
+	if _, ok := d.Types[name]; ok {
+		return name
+	}
+	td := &TypeDump{Name: name, Kind: t.Kind().String(), Named: t.Name() != "", Comparable: t.Comparable()}
+	d.Types[name] = td
+	d.order = append(d.order, name)
+	switch t.Kind() {
+	case reflect.Slice, reflect.Pointer, reflect.Array:
+		td.Elem = d.typ(t.Elem())
+	case reflect.Map:
+		td.Key = d.typ(t.Key())
+		td.Elem = d.typ(t.Elem())
+	case reflect.Struct:
+		for i := 0; i < t.NumField(); i++ {
+			f := t.Field(i)
+			td.Fields = append(td.Fields, FieldDump{Name: f.Name, Exported: f.IsExported(), Type: d.typ(f.Type)})
+		}
+	case reflect.Func:
+		s := sigOf(t, false)
+		td.Sig = &s
+		for i := 0; i < t.NumIn(); i++ {
+			d.typ(t.In(i))
+		}
+	case reflect.Interface:
+		for i := 0; i < t.NumMethod(); i++ {
+			td.Iface = append(td.Iface, t.Method(i).Name)
+		}
+	}
+	// underlying
+	if td.Named {
+		switch t.Kind() {
+		case reflect.Slice:
+			td.Underlying = "[]" + t.Elem().String()
+		case reflect.Map:
+			td.Underlying = "map[" + t.Key().String() + "]" + t.Elem().String()
+		case reflect.Pointer:
+			td.Underlying = "*" + t.Elem().String()
+		case reflect.Struct, reflect.Interface, reflect.Func:
+			td.Underlying = "<" + name + ">"
+		default:
+			td.Underlying = t.Kind().String()
+		}
+		if name == "error" {
+			td.Underlying = "interface { Error() string }"
+		}
+	} else {
+		td.Underlying = name
+	}
+	if t.Kind() != reflect.Interface && t.Kind() != reflect.Pointer {
+		seen := map[string]bool{}
+		for i := 0; i < t.NumMethod(); i++ {
+			m := t.Method(i)
+			seen[m.Name] = true
+			td.Methods = append(td.Methods, MethodDump{Name: m.Name, Sig: sigOf(m.Type, true)})
+		}
+		pt := reflect.PointerTo(t)
+		for i := 0; i < pt.NumMethod(); i++ {
+			m := pt.Method(i)
+			if seen[m.Name] {
+				continue
+			}
+			td.Methods = append(td.Methods, MethodDump{Name: m.Name, PtrRecv: true, Sig: sigOf(m.Type, true)})
+		}
+		for _, m := range td.Methods {
+			_ = m
+		}
+	}
+	return name
+}
+
+// Value dump: {"t": type, "v": ...}
+func (d *Dumper) val(v reflect.Value) any {
+	if !v.IsValid() {
+		return nil
+	}
+	t := d.typ(v.Type())
+	var out any
+	switch v.Kind() {
+	case reflect.Bool:
+		out = v.Bool()
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		out = strconv.FormatInt(v.Int(), 10)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		out = strconv.FormatUint(v.Uint(), 10)
+	case reflect.Float32, reflect.Float64:
+		out = strconv.FormatFloat(v.Float(), 'g', -1, 64)
+	case reflect.String:
+		out = v.String()
+	case reflect.Slice:
+		if v.IsNil() {
+			out = nil
+		} else {
+			items := []any{}
+			for i := 0; i < v.Len(); i++ {
+				items = append(items, d.val(v.Index(i)))
+			}
+			out = map[string]any{"cap": v.Cap(), "items": items}
+		}
+	case reflect.Map:
+		if v.IsNil() {
+			out = nil
+		} else {
+			es := [][2]any{}
+			iter := v.MapRange()
+			for iter.Next() {
+				es = append(es, [2]any{d.val(iter.Key()), d.val(iter.Value())})
+			}
+			out = es
+		}
+	case reflect.Struct:
+		fs := []any{}
+		for i := 0; i < v.NumField(); i++ {
+			fs = append(fs, d.val(v.Field(i)))
+		}
+		out = fs
+	case reflect.Pointer:
+		if v.IsNil() {
+			out = nil
+		} else {
+			p := v.Pointer()
+			if id, ok := d.ptrIDs[p]; ok {
+				out = map[string]any{"id": id}
+			} else {
+				id := len(d.ptrIDs) + 1
+				d.ptrIDs[p] = id
+				out = map[string]any{"id": id, "elem": d.val(v.Elem())}
+			}
+		}
+	case reflect.Interface:
+		if v.IsNil() {
+			out = nil
+		} else {
+			out = d.val(v.Elem())
+		}
+	case reflect.Func:
+		if v.IsNil() {
+			out = nil
+		} else {
+			out = map[string]any{"fn": d.funcs[v.Pointer()]}
+		}
+	default:
+		panic("kind " + v.Kind().String())
+	}
+	return map[string]any{"t": t, "v": out}
+}

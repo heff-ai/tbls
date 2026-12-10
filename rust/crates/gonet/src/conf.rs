@@ -127,10 +127,9 @@ impl System {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => StatState::NotExist,
             Err(_) => StatState::Other,
         };
-        use std::os::unix::ffi::OsStringExt;
         let env: Vec<(String, Vec<u8>)> = GLIBC_ENV
             .iter()
-            .filter_map(|k| std::env::var_os(k).map(|v| (k.to_string(), v.into_vec())))
+            .filter_map(|k| std::env::var_os(k).map(|v| (k.to_string(), os_bytes(v))))
             .collect();
         let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
         let host_conf_path = get("RESOLV_HOST_CONF")
@@ -674,6 +673,19 @@ fn parse_criteria(x: &[u8]) -> Option<Vec<Criterion>> {
     Some(out)
 }
 
+/// The bytes of an environment value (Unix: raw; elsewhere its UTF-8, lossily).
+fn os_bytes(v: std::ffi::OsString) -> Vec<u8> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        v.into_vec()
+    }
+    #[cfg(not(unix))]
+    {
+        v.to_string_lossy().into_owned().into_bytes()
+    }
+}
+
 /// `hostLookupOrder`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Order {
@@ -767,7 +779,8 @@ pub fn lookup_order(sys: &System, hostname: &str) -> (Order, DnsConfig) {
     if net_go {
         fallback = Order::FilesDns;
         can_use_cgo = false;
-    } else if net_cgo || prefer_cgo {
+    } else if net_cgo || prefer_cgo || cfg!(target_os = "macos") {
+        // darwin always prefers the system resolver (`goosPrefersCgo`).
         return (Order::Cgo, dns);
     } else {
         if hostname.contains('\\') || hostname.contains('%') {
@@ -939,7 +952,8 @@ pub fn resolv(sys: &System, host: &str) -> Resolv {
     }
 }
 
-#[cfg(test)]
+// Linux resolver files and texts: only meaningful where Go reads them (linux).
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
 

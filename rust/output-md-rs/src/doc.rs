@@ -24,36 +24,37 @@ pub trait ErImageWriter {
     -> Result<()>;
 }
 
-/// A page of the document: its file name and its rendering (Go stops at the first error).
+/// A page of the document: its file name and its rendering (Go stops at the first error;
+/// a failing user template leaves its partial output in the file).
 struct Page {
     file: String,
-    body: Result<String>,
+    body: Result<crate::md::Page>,
 }
 
 /// Render README.md, every table and every viewpoint, in Go's order, up to the first
 /// error. An `Unsupported` anywhere is returned at once.
 fn render_pages(s: &Schema, md: &Md<'_>) -> Result<Vec<Page>> {
     let mut pages = Vec::new();
-    let mut push = |file: String, body: Result<String>| -> Result<bool> {
+    let mut push = |file: String, body: Result<crate::md::Page>| -> Result<bool> {
         if let Err(Error::Unsupported(r)) = &body {
             return Err(Error::Unsupported(r.clone()));
         }
-        let ok = body.is_ok();
+        let ok = body.as_ref().is_ok_and(|p| p.err.is_none());
         pages.push(Page { file, body });
         Ok(ok)
     };
-    if !push("README.md".to_string(), md.render_schema(s))? {
+    if !push("README.md".to_string(), md.render_schema_page(s))? {
         return Ok(pages);
     }
     for &t in &s.tables {
         let name = format!("{}.md", s.table(t).name);
-        if !push(name, md.render_table(s, t))? {
+        if !push(name, md.render_table_page(s, t))? {
             return Ok(pages);
         }
     }
     for (i, v) in s.viewpoints.iter().enumerate() {
         let name = format!("{}.md", viewpoint_name(&v.id, i as i64));
-        if !push(name, md.render_viewpoint(i, v))? {
+        if !push(name, md.render_viewpoint_page(i, v))? {
             return Ok(pages);
         }
     }
@@ -101,7 +102,10 @@ fn write_pages(
             Err(e) => return Err(e),
         };
         let body = page.body?;
-        write_all(&mut f, &target, &body)?;
+        write_all(&mut f, &target, &body.out)?;
+        if let Some(e) = body.err {
+            return Err(e);
+        }
         let _ = writeln!(stdout, "{}", gopath::join(doc_path, &page.file));
     }
     Ok(())
@@ -116,7 +120,7 @@ pub fn output(
     env: &GoEnv,
     stdout: &mut dyn Write,
 ) -> Result<()> {
-    let md = Md::with_east_asian(c, env.east_asian);
+    let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     // Go: filepath.Abs comes first.
     env.abs(&c.doc_path)?;
     let pages = render_pages(s, &md)?;
@@ -157,7 +161,7 @@ pub fn doc(
             c.er.format
         )));
     }
-    let md = Md::with_east_asian(c, env.east_asian);
+    let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     env.abs(&c.doc_path)?;
     let pages = render_pages(s, &md)?;
 
@@ -200,8 +204,8 @@ pub fn diff_schemas(
     c2: &Config,
     env: &GoEnv,
 ) -> Result<Vec<u8>> {
-    let md = Md::with_east_asian(c, env.east_asian);
-    let md2 = Md::with_east_asian(c2, env.east_asian);
+    let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
+    let md2 = Md::with_east_asian(c2, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     let mut diff = Vec::new();
 
     let a = md.render_schema(s)?;
@@ -268,7 +272,7 @@ pub fn diff_schema_and_docs(
     c: &Config,
     env: &GoEnv,
 ) -> Result<Vec<u8>> {
-    let md = Md::with_east_asian(c, env.east_asian);
+    let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     let mut diff = Vec::new();
     let full_path = env.abs(doc_path)?;
     let mut diffed: Vec<String> = Vec::new();

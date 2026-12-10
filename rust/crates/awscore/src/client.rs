@@ -382,9 +382,16 @@ impl Client {
             Ok(u) => u,
             Err(_) => return none(unsupported("an endpoint URL Go parses differently")),
         };
-        let mut url = base.clone();
+        // resolveEndpointV2Middleware copies only Scheme, Host, Path and RawPath from the
+        // endpoint into the operation's (empty) request URL: an opaque endpoint such as
+        // `localhost:8000` becomes `localhost:///`, an escaped endpoint path is kept.
+        let mut url = gohttp::url::Url {
+            scheme: base.scheme.clone(),
+            host: base.host.clone(),
+            ..Default::default()
+        };
         url.path = endpoints::join_path(&base.path, &req.path);
-        url.raw_path = String::new();
+        url.raw_path = endpoints::join_path(&base.raw_path, "");
         url.raw_query = req
             .query
             .iter()
