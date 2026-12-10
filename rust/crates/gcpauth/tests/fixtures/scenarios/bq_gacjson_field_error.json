@@ -1,0 +1,10 @@
+{
+  "name": "bq_gacjson_field_error",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS_JSON": "{\"type\":\"service_account\",\"delegates\":\"x\"}"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

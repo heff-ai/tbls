@@ -1,0 +1,42 @@
+{
+  "name": "bq_md_imp",
+  "service": "bigquery",
+  "env": {
+    "GCE_METADATA_HOST": "{{HTTP}}",
+    "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT": "target@p1.iam.gserviceaccount.com"
+  },
+  "files": {},
+  "routes": [
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "path": "/computeMetadata/v1/project/project-id",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/text"
+      },
+      "body": "proj-md"
+    },
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "path": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\": \"md-tok\", \"expires_in\": 3599, \"token_type\": \"Bearer\"}"
+    },
+    {
+      "method": "POST",
+      "host": "iamcredentials.googleapis.com",
+      "path": "/v1/projects/-/serviceAccounts/target@p1.iam.gserviceaccount.com:generateAccessToken",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"accessToken\": \"imp-tok\", \"expireTime\": \"2099-01-01T00:00:00Z\"}"
+    }
+  ],
+  "calls": 1
+}

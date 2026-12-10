@@ -1,7 +1,9 @@
 //! The Go response types gosnowflake decodes server answers into (field names, Go types),
 //! for [`crate::gojson::check_type`] and field lookups.
 
-use crate::gojson::GoType::{self, Any, Bool, Custom, Float, Int, Map, Ptr, Raw, Slice, Str, Struct};
+use crate::gojson::GoType::{
+    self, Any, Bool, Custom, Float, Int, Map, Ptr, Raw, Slice, Str, Struct,
+};
 use crate::gojson::StructDef;
 
 pub static NAME_VALUE_PARAMETER: StructDef = StructDef {
@@ -44,7 +46,10 @@ pub static AUTH_RESPONSE_MAIN: StructDef = StructDef {
         ("healthCheckInterval", Int("time.Duration")),
         ("newClientForUpgrade", Str),
         ("sessionId", Int("int64")),
-        ("parameters", Slice(&PARAMS, "[]gosnowflake.nameValueParameter")),
+        (
+            "parameters",
+            Slice(&PARAMS, "[]gosnowflake.nameValueParameter"),
+        ),
         ("sessionInfo", Struct(&AUTH_RESPONSE_SESSION_INFO)),
         ("tokenUrl", Str),
         ("ssoUrl", Str),
@@ -74,7 +79,10 @@ pub static FIELD_METADATA: StructDef = StructDef {
         ("length", Int("int")),
         ("scale", Int("int")),
         ("precision", Int("int")),
-        ("fields", Slice(&FIELD_METADATA_TYPE, "[]query.FieldMetadata")),
+        (
+            "fields",
+            Slice(&FIELD_METADATA_TYPE, "[]query.FieldMetadata"),
+        ),
     ],
 };
 static FIELD_METADATA_TYPE: GoType = Struct(&FIELD_METADATA);
@@ -84,7 +92,10 @@ pub static ROW_TYPE: StructDef = StructDef {
     type_string: "query.ExecResponseRowType",
     fields: &[
         ("name", Str),
-        ("fields", Slice(&FIELD_METADATA_TYPE, "[]query.FieldMetadata")),
+        (
+            "fields",
+            Slice(&FIELD_METADATA_TYPE, "[]query.FieldMetadata"),
+        ),
         ("byteLength", Int("int64")),
         ("length", Int("int64")),
         ("type", Str),
@@ -161,8 +172,14 @@ pub static EXEC_RESPONSE_DATA: StructDef = StructDef {
     name: "execResponseData",
     type_string: "gosnowflake.execResponseData",
     fields: &[
-        ("parameters", Slice(&PARAMS, "[]gosnowflake.nameValueParameter")),
-        ("rowtype", Slice(&ROW_TYPE_TYPE, "[]query.ExecResponseRowType")),
+        (
+            "parameters",
+            Slice(&PARAMS, "[]gosnowflake.nameValueParameter"),
+        ),
+        (
+            "rowtype",
+            Slice(&ROW_TYPE_TYPE, "[]query.ExecResponseRowType"),
+        ),
         ("rowset", Slice(&ROW, "[][]*string")),
         ("rowsetbase64", Str),
         ("total", Int("int64")),
@@ -197,7 +214,10 @@ pub static EXEC_RESPONSE_DATA: StructDef = StructDef {
         ("overwrite", Bool),
         ("sourceCompression", Str),
         ("clientShowEncryptionParameter", Bool),
-        ("encryptionMaterial", Custom("gosnowflake.encryptionWrapper")),
+        (
+            "encryptionMaterial",
+            Custom("gosnowflake.encryptionWrapper"),
+        ),
         ("presignedUrls", Slice(&Str, "[]string")),
         ("stageInfo", Struct(&STAGE_INFO)),
         ("command", Str),

@@ -1,0 +1,33 @@
+{
+  "name": "bq_ea_url_json",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"external_account\", \"audience\": \"//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/x\", \"subject_token_type\": \"urn:ietf:params:oauth:token-type:jwt\", \"token_url\": \"http://{{HTTP}}/sts\", \"credential_source\": {\"url\": \"http://{{HTTP}}/subject\", \"headers\": {\"metadata\": \"True\", \"X-Extra\": \"1\"}, \"format\": {\"type\": \"json\", \"subject_token_field_name\": \"id_token\"}}, \"quota_project_id\": \"qp-ea\"}"
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "path": "/subject",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"id_token\": \"url-subject\"}"
+    },
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/sts",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\": \"sts-tok\", \"issued_token_type\": \"urn:ietf:params:oauth:token-type:access_token\", \"token_type\": \"Bearer\", \"expires_in\": 3600}"
+    }
+  ],
+  "calls": 1
+}

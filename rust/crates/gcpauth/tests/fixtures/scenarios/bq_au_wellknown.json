@@ -1,0 +1,21 @@
+{
+  "name": "bq_au_wellknown",
+  "service": "bigquery",
+  "env": {},
+  "files": {
+    ".config/gcloud/application_default_credentials.json": "{\"type\": \"authorized_user\", \"client_id\": \"cid.apps.googleusercontent.com\", \"client_secret\": \"csecret\", \"refresh_token\": \"1//rt\", \"quota_project_id\": \"qp1\"}"
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "path": "/token",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\": \"au-tok\", \"token_type\": \"Bearer\", \"expires_in\": 3599}"
+    }
+  ],
+  "calls": 2
+}

@@ -1,0 +1,14 @@
+{
+  "name": "sp_sa_missing_email",
+  "construct_error": null,
+  "requests": [],
+  "api_calls": [
+    {
+      "metadata": {
+        "authorization": [
+          "Bearer JWT{{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":\"kid1\"}}{{\"iss\":\"\",\"scope\":\"https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/spanner.data\",\"exp\":\"<iat+3600>\",\"iat\":\"<now>\",\"aud\":\"\"}}{sig-ok}"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Runs the Go oracle over every scenario and batch input; writes tests/fixtures/expected/.
+set -e
+FIX=/home/user/tbls/rust/crates/gcpauth/tests/fixtures
+P=/tmp/claude-0/s/471792556918/scratchpad/probes/gcpauth/probe
+mkdir -p $FIX/expected
+ls $FIX/scenarios/*.json $FIX/batch/*.json | xargs -P 8 -I{} sh -c 'n=$(basename {}); d=$(basename $(dirname {})); [ $d = batch ] && n=batch_$n; timeout 120 '$P' {} > '$FIX'/expected/$n.tmp 2>'$FIX'/expected/$n.err && mv '$FIX'/expected/$n.tmp '$FIX'/expected/$n && rm -f '$FIX'/expected/$n.err || echo FAIL {}'

@@ -1,0 +1,18 @@
+// tz prints time.Unix(s, 0).Format(time.RFC3339) in time.Local for the given instants
+// (built with -tags timetzdata, as tbls): the oracle for gohttp's time-zone handling in
+// x509 expiry errors.
+package main
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"time"
+)
+
+func main() {
+	for _, a := range os.Args[1:] {
+		s, _ := strconv.ParseInt(a, 10, 64)
+		fmt.Println(time.Unix(s, 0).Format(time.RFC3339))
+	}
+}

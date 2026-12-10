@@ -1,0 +1,212 @@
+{
+  "name": "bq_au_500_text",
+  "construct_error": null,
+  "requests": [
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "111"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:client_id=cid.apps.googleusercontent.com&client_secret=csecret&grant_type=refresh_token&refresh_token=1%2F%2Frt"
+    },
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "111"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:client_id=cid.apps.googleusercontent.com&client_secret=csecret&grant_type=refresh_token&refresh_token=1%2F%2Frt"
+    },
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "111"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:client_id=cid.apps.googleusercontent.com&client_secret=csecret&grant_type=refresh_token&refresh_token=1%2F%2Frt"
+    },
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "111"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:client_id=cid.apps.googleusercontent.com&client_secret=csecret&grant_type=refresh_token&refresh_token=1%2F%2Frt"
+    },
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "111"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:client_id=cid.apps.googleusercontent.com&client_secret=csecret&grant_type=refresh_token&refresh_token=1%2F%2Frt"
+    },
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "111"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:client_id=cid.apps.googleusercontent.com&client_secret=csecret&grant_type=refresh_token&refresh_token=1%2F%2Frt"
+    },
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "111"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:client_id=cid.apps.googleusercontent.com&client_secret=csecret&grant_type=refresh_token&refresh_token=1%2F%2Frt"
+    },
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "111"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:client_id=cid.apps.googleusercontent.com&client_secret=csecret&grant_type=refresh_token&refresh_token=1%2F%2Frt"
+    },
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "111"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:client_id=cid.apps.googleusercontent.com&client_secret=csecret&grant_type=refresh_token&refresh_token=1%2F%2Frt"
+    },
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "111"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:client_id=cid.apps.googleusercontent.com&client_secret=csecret&grant_type=refresh_token&refresh_token=1%2F%2Frt"
+    }
+  ],
+  "api_calls": [
+    {
+      "metadata": null,
+      "error": "retry failed with context deadline exceeded; last error: Get \"https://{{API}}/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false\": auth: cannot fetch token: 500\nResponse: boom"
+    }
+  ]
+}

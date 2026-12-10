@@ -1,0 +1,8 @@
+{
+ "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=my%20account&protocol=http",
+ "error": "260023: invalid account: \"my account\" is not usable as a hostname component. It must be a dot-separated list of non-empty labels containing only letters, digits, '_' and '-', for example \"myorg-myaccount\" or \"myaccount.us-east-1\"",
+ "json": null,
+ "json_inline": null,
+ "stderr": "",
+ "requests": []
+}

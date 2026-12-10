@@ -1,0 +1,23 @@
+// roots prints what x509.SystemCertPool() loads under the current SSL_CERT_FILE /
+// SSL_CERT_DIR: the oracle for gohttp's root loading.
+package main
+
+import (
+	"crypto/sha256"
+	"crypto/x509"
+	"fmt"
+)
+
+func main() {
+	p, err := x509.SystemCertPool()
+	if err != nil {
+		fmt.Println("ERR " + err.Error())
+		return
+	}
+	h := sha256.New()
+	subs := p.Subjects() //nolint:staticcheck
+	for _, s := range subs {
+		h.Write(s)
+	}
+	fmt.Printf("COUNT %d %x\n", len(subs), h.Sum(nil))
+}

@@ -1,0 +1,6 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/p?catalog=c%26authType%3DOauthU2M&token=t",
+ "env": {},
+ "unordered": false,
+ "expect_unsupported": false
+}

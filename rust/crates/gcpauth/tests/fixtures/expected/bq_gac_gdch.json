@@ -1,0 +1,6 @@
+{
+  "name": "bq_gac_gdch",
+  "construct_error": "bigquery: constructing client: credentials: unsupported gdch_service_account format \"\"",
+  "requests": [],
+  "api_calls": []
+}

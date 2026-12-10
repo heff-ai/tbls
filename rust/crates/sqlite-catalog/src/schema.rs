@@ -786,9 +786,11 @@ fn corrupt(name: &str, why: impl std::fmt::Display) -> Error {
     Error::Unsupported(format!("malformed database schema ({name}) - {why}"))
 }
 
+/// A text value as `sqlite3InitCallback` sees it: `sqlite3_column_text`, a C string (cut at
+/// the first NUL).
 fn text(v: &Value) -> Option<&str> {
     match v {
-        Value::Text(s) => Some(s.as_str()),
+        Value::Text(s) => s.split('\0').next(),
         _ => None,
     }
 }
@@ -819,7 +821,7 @@ pub fn load(rows: &[MasterRow], mx_page: u32) -> Result<Schema, Error> {
             return Err(corrupt(name, "invalid rootpage"));
         };
         let sql = match &row.sql {
-            Value::Text(s) => Some(s.as_str()),
+            Value::Text(s) => s.split('\0').next(),
             Value::Null => None,
             _ => return Err(corrupt(name, "sql is not text")),
         };
@@ -830,9 +832,6 @@ pub fn load(rows: &[MasterRow], mx_page: u32) -> Result<Schema, Error> {
                         .get(..2)
                         .is_some_and(|p| p.eq_ignore_ascii_case(b"cr")) =>
             {
-                if s.contains('\0') {
-                    return Err(corrupt(name, "NUL in schema SQL"));
-                }
                 if root > mx_page && mx_page > 0 {
                     return Err(corrupt(name, "invalid rootpage"));
                 }

@@ -1,0 +1,24 @@
+{
+  "name": "bq_ea_sts_400",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"external_account\", \"audience\": \"//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/x\", \"subject_token_type\": \"urn:ietf:params:oauth:token-type:jwt\", \"token_url\": \"http://{{HTTP}}/sts\", \"credential_source\": {\"file\": \"{{DIR}}/subject.txt\"}, \"quota_project_id\": \"qp-ea\"}",
+    "subject.txt": "s"
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/sts",
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"error\":\"invalid_grant\"}"
+    }
+  ],
+  "calls": 1
+}

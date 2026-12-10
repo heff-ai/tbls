@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:99999/p?catalog=c&token=t",
+ "error": "databricks: request error: error connecting: host=dbc-mock.cloud.databricks.com port=99999, httpPath=/p: stop here"
+}

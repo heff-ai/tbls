@@ -1,231 +1,7 @@
-//! AST (port of `expr/ast`) plus the checker's `Nature`.
+//! AST (port of `expr/ast`), node printing (`ast/print.go`) and `ast.Walk`.
 
-use crate::value::Value;
-
-/// The reflect types that can appear statically in a tbls `--when` program.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ty {
-    Bool,
-    Int,
-    Float,
-    Str,
-    /// `interface {}`
-    Any,
-    /// `[]interface {}`
-    ArrAny,
-    /// `[]string`
-    ArrStr,
-    /// `map[string]interface {}`
-    MapAny,
-    /// `map[string]string`
-    MapStr,
-    /// `map[int]struct {}` (optimizer constant)
-    MapIntSet,
-    /// `map[string]struct {}` (optimizer constant)
-    MapStrSet,
-    /// A builtin function used as a value (its Go function type).
-    Func(&'static str),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RKind {
-    Invalid,
-    Bool,
-    Int,
-    Float64,
-    String,
-    Interface,
-    Slice,
-    Map,
-    Func,
-}
-
-impl Ty {
-    pub fn kind(self) -> RKind {
-        match self {
-            Ty::Bool => RKind::Bool,
-            Ty::Int => RKind::Int,
-            Ty::Float => RKind::Float64,
-            Ty::Str => RKind::String,
-            Ty::Any => RKind::Interface,
-            Ty::ArrAny | Ty::ArrStr => RKind::Slice,
-            Ty::MapAny | Ty::MapStr | Ty::MapIntSet | Ty::MapStrSet => RKind::Map,
-            Ty::Func(_) => RKind::Func,
-        }
-    }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Ty::Bool => "bool",
-            Ty::Int => "int",
-            Ty::Float => "float64",
-            Ty::Str => "string",
-            Ty::Any => "interface {}",
-            Ty::ArrAny => "[]interface {}",
-            Ty::ArrStr => "[]string",
-            Ty::MapAny => "map[string]interface {}",
-            Ty::MapStr => "map[string]string",
-            Ty::MapIntSet => "map[int]struct {}",
-            Ty::MapStrSet => "map[string]struct {}",
-            Ty::Func(name) => name,
-        }
-    }
-
-    /// `reflect.Type.AssignableTo` restricted to the types above.
-    pub fn assignable_to(self, other: Ty) -> bool {
-        self == other || other == Ty::Any
-    }
-}
-
-/// `nature.Nature` (only the parts that matter here).
-#[derive(Clone, Debug, PartialEq, Default)]
-pub struct Nature {
-    pub ty: Option<Ty>,
-    pub nil: bool,
-    /// `Ref`: element nature of array natures.
-    pub elem: Option<Box<Nature>>,
-}
-
-impl Nature {
-    pub fn unknown() -> Nature {
-        Nature::default()
-    }
-    pub fn nil() -> Nature {
-        Nature {
-            ty: None,
-            nil: true,
-            elem: None,
-        }
-    }
-    pub fn of(t: Ty) -> Nature {
-        Nature {
-            ty: Some(t),
-            nil: false,
-            elem: None,
-        }
-    }
-    pub fn kind(&self) -> RKind {
-        self.ty.map_or(RKind::Invalid, Ty::kind)
-    }
-    pub fn is_unknown(&self) -> bool {
-        (self.ty.is_none() && !self.nil) || self.ty == Some(Ty::Any)
-    }
-    pub fn name(&self) -> &'static str {
-        self.ty.map_or("unknown", Ty::name)
-    }
-    pub fn is_integer(&self) -> bool {
-        self.ty == Some(Ty::Int)
-    }
-    pub fn is_float(&self) -> bool {
-        self.ty == Some(Ty::Float)
-    }
-    pub fn is_number(&self) -> bool {
-        self.is_integer() || self.is_float()
-    }
-    pub fn is_bool(&self) -> bool {
-        self.kind() == RKind::Bool
-    }
-    pub fn is_string(&self) -> bool {
-        self.kind() == RKind::String
-    }
-    pub fn is_array(&self) -> bool {
-        self.kind() == RKind::Slice
-    }
-    pub fn is_map(&self) -> bool {
-        self.kind() == RKind::Map
-    }
-    pub fn assignable_to(&self, nt: &Nature) -> bool {
-        if self.nil && matches!(nt.kind(), RKind::Interface | RKind::Map | RKind::Slice) {
-            return true;
-        }
-        let (Some(a), Some(b)) = (self.ty, nt.ty) else {
-            return false;
-        };
-        if a.kind() != b.kind() && b.kind() != RKind::Interface {
-            return false;
-        }
-        a.assignable_to(b)
-    }
-    pub fn comparable_to(&self, rhs: &Nature) -> bool {
-        self.is_unknown()
-            || rhs.is_unknown()
-            || self.nil
-            || rhs.nil
-            || (self.is_number() && rhs.is_number())
-            || (self.is_array() && rhs.is_array())
-            || self.assignable_to(rhs)
-    }
-    pub fn is_any_of(&self, cs: &[Check]) -> bool {
-        cs.iter().any(|c| match c {
-            Check::Bool => self.is_bool(),
-            Check::String => self.is_string(),
-            Check::Integer => self.is_integer(),
-            Check::Number => self.is_number(),
-            Check::Map => self.is_map(),
-            Check::Array => self.is_array(),
-            // time.Time / time.Duration never occur here
-            Check::Time | Check::Duration => false,
-        })
-    }
-    pub fn maybe_compatible(&self, rhs: &Nature, cs: &[Check]) -> bool {
-        let l = self.is_unknown();
-        let r = rhs.is_unknown();
-        (l && r) || (l && rhs.is_any_of(cs)) || (r && self.is_any_of(cs))
-    }
-    pub fn promote_numeric(&self, rhs: &Nature) -> Nature {
-        if self.is_unknown() || rhs.is_unknown() {
-            return Nature::unknown();
-        }
-        if self.is_float() || rhs.is_float() {
-            return Nature::of(Ty::Float);
-        }
-        Nature::of(Ty::Int)
-    }
-    /// `Elem()`
-    pub fn elem_nature(&self) -> Nature {
-        match self.ty {
-            Some(Ty::ArrAny) => match &self.elem {
-                Some(e) => (**e).clone(),
-                None => Nature::of(Ty::Any),
-            },
-            Some(Ty::ArrStr) => match &self.elem {
-                Some(e) => (**e).clone(),
-                None => Nature::of(Ty::Str),
-            },
-            Some(Ty::MapAny) => Nature::of(Ty::Any),
-            Some(Ty::MapStr) => Nature::of(Ty::Str),
-            _ => Nature::unknown(),
-        }
-    }
-    /// `MakeArrayOf()`
-    pub fn make_array_of(&self) -> Nature {
-        Nature {
-            ty: Some(Ty::ArrAny),
-            nil: false,
-            elem: Some(Box::new(self.clone())),
-        }
-    }
-    /// `node.Type()` kind: nil types read as `interface {}`.
-    pub fn type_kind(&self) -> RKind {
-        self.ty.map_or(RKind::Interface, Ty::kind)
-    }
-    /// `SetType(node.Type())` round trip.
-    pub fn retyped(&self) -> Nature {
-        Nature::of(self.ty.unwrap_or(Ty::Any))
-    }
-}
-
-#[derive(Clone, Copy)]
-pub enum Check {
-    Bool,
-    String,
-    Integer,
-    Number,
-    Map,
-    Array,
-    Time,
-    Duration,
-}
+use crate::nature::Nature;
+use crate::value::V;
 
 #[derive(Clone, Debug)]
 pub struct Node {
@@ -242,8 +18,9 @@ pub enum NodeKind {
     Int(i64),
     Float(f64),
     Bool(bool),
-    Str(String),
-    Const(Value),
+    Str(Vec<u8>),
+    Bytes(Vec<u8>),
+    Const(V),
     Unary {
         op: String,
         node: Box<Node>,
@@ -272,7 +49,12 @@ pub enum NodeKind {
     Builtin {
         name: String,
         args: Vec<Node>,
+        throws: bool,
+        map: Option<Box<Node>>,
+        threshold: Option<i64>,
     },
+    Predicate(Box<Node>),
+    Pointer(String),
     VarDecl {
         name: String,
         value: Box<Node>,
@@ -280,6 +62,7 @@ pub enum NodeKind {
     },
     Seq(Vec<Node>),
     Cond {
+        ternary: bool,
         cond: Box<Node>,
         e1: Box<Node>,
         e2: Box<Node>,
@@ -300,9 +83,19 @@ impl Node {
             nat: Nature::unknown(),
         }
     }
+
+    pub fn builtin(name: &str, args: Vec<Node>) -> NodeKind {
+        NodeKind::Builtin {
+            name: name.to_string(),
+            args,
+            throws: false,
+            map: None,
+            threshold: None,
+        }
+    }
 }
 
-/// Post-order walk (`ast.Walk`).
+/// Post-order walk (`ast.Walk`); `BuiltinNode.Map` is not visited.
 pub fn walk(node: &mut Node, f: &mut dyn FnMut(&mut Node)) {
     match &mut node.kind {
         NodeKind::Nil
@@ -311,13 +104,15 @@ pub fn walk(node: &mut Node, f: &mut dyn FnMut(&mut Node)) {
         | NodeKind::Float(_)
         | NodeKind::Bool(_)
         | NodeKind::Str(_)
-        | NodeKind::Const(_) => {}
+        | NodeKind::Bytes(_)
+        | NodeKind::Const(_)
+        | NodeKind::Pointer(_) => {}
         NodeKind::Unary { node, .. } => walk(node, f),
         NodeKind::Binary { left, right, .. } => {
             walk(left, f);
             walk(right, f);
         }
-        NodeKind::Chain(n) => walk(n, f),
+        NodeKind::Chain(n) | NodeKind::Predicate(n) => walk(n, f),
         NodeKind::Member { node, prop, .. } => {
             walk(node, f);
             walk(prop, f);
@@ -351,7 +146,7 @@ pub fn walk(node: &mut Node, f: &mut dyn FnMut(&mut Node)) {
                 walk(a, f);
             }
         }
-        NodeKind::Cond { cond, e1, e2 } => {
+        NodeKind::Cond { cond, e1, e2, .. } => {
             walk(cond, f);
             walk(e1, f);
             walk(e2, f);
@@ -362,4 +157,326 @@ pub fn walk(node: &mut Node, f: &mut dyn FnMut(&mut Node)) {
         }
     }
     f(node);
+}
+
+/// `ast.Find`: first node (pre-order? Go's Find walks post-order) matching.
+pub fn find(node: &Node, pred: &dyn Fn(&Node) -> bool) -> bool {
+    let mut found = false;
+    let mut n = node.clone();
+    walk(&mut n, &mut |x: &mut Node| {
+        if !found && pred(x) {
+            found = true;
+        }
+    });
+    found
+}
+
+fn unary_prec(op: &str) -> i32 {
+    match op {
+        "not" | "!" => 50,
+        _ => 90,
+    }
+}
+
+fn binary_prec(op: &str) -> (i32, bool) {
+    match op {
+        "|" => (0, false),
+        "or" | "||" => (10, false),
+        "and" | "&&" => (15, false),
+        "==" | "!=" | "<" | ">" | ">=" | "<=" | "in" | "matches" | "contains" | "startsWith"
+        | "endsWith" => (20, false),
+        ".." => (25, false),
+        "+" | "-" => (30, false),
+        "*" | "/" | "%" => (60, false),
+        "**" | "^" => (100, true),
+        "??" => (500, false),
+        // Go's map lookup of an unknown operator yields the zero Operator.
+        _ => (0, false),
+    }
+}
+
+fn is_boolean(op: &str) -> bool {
+    matches!(op, "and" | "or" | "&&" | "||")
+}
+
+/// Node printing failed (Go would panic in `json.Marshal` of a constant).
+#[derive(Debug)]
+pub struct PrintPanic(pub String);
+
+/// `Node.String()`.
+pub fn print(n: &Node) -> Result<Vec<u8>, PrintPanic> {
+    let mut out = Vec::new();
+    print_into(&mut out, n)?;
+    Ok(out)
+}
+
+fn s(out: &mut Vec<u8>, x: &str) {
+    out.extend_from_slice(x.as_bytes());
+}
+
+fn wrapped(out: &mut Vec<u8>, n: &Node, wrap: bool) -> Result<(), PrintPanic> {
+    if wrap {
+        out.push(b'(');
+        print_into(out, n)?;
+        out.push(b')');
+        Ok(())
+    } else {
+        print_into(out, n)
+    }
+}
+
+fn print_into(out: &mut Vec<u8>, n: &Node) -> Result<(), PrintPanic> {
+    match &n.kind {
+        NodeKind::Nil => s(out, "nil"),
+        NodeKind::Ident(v) => s(out, v),
+        NodeKind::Int(i) => s(out, &i.to_string()),
+        NodeKind::Float(f) => s(out, &crate::gofmt::format_float(*f)),
+        NodeKind::Bool(b) => s(out, if *b { "true" } else { "false" }),
+        NodeKind::Str(v) => s(out, &crate::gofmt::quote_bytes(v)),
+        NodeKind::Bytes(v) => {
+            out.push(b'b');
+            s(out, &crate::gofmt::quote_bytes(v));
+        }
+        NodeKind::Const(v) => {
+            if matches!(v, V::Nil) {
+                s(out, "nil");
+            } else {
+                match crate::gojson::marshal(v, false) {
+                    Ok(b) => out.extend_from_slice(&b),
+                    Err(e) => return Err(PrintPanic(e)),
+                }
+            }
+        }
+        NodeKind::Unary { op, node } => {
+            let opv = if op == "not" { "not " } else { op.as_str() };
+            let wrap = match &node.kind {
+                NodeKind::Binary { op: bop, .. } => binary_prec(bop).0 < unary_prec(op),
+                NodeKind::Cond { .. } => true,
+                _ => false,
+            };
+            s(out, opv);
+            wrapped(out, node, wrap)?;
+        }
+        NodeKind::Binary { op, left, right } => {
+            if op == ".." {
+                print_into(out, left)?;
+                s(out, "..");
+                print_into(out, right)?;
+                return Ok(());
+            }
+            let (prec, right_assoc) = binary_prec(op);
+            let mut lwrap = false;
+            let mut rwrap = false;
+            if let NodeKind::Unary { op: uop, .. } = &left.kind
+                && unary_prec(uop) < prec
+            {
+                lwrap = true;
+            }
+            if let NodeKind::Binary { op: lop, .. } = &left.kind {
+                let lp = binary_prec(lop).0;
+                if lp < prec {
+                    lwrap = true;
+                }
+                if lp == prec && right_assoc {
+                    lwrap = true;
+                }
+                if lop == "??" {
+                    lwrap = true;
+                }
+                if is_boolean(lop) && op != lop {
+                    lwrap = true;
+                }
+            }
+            if let NodeKind::Binary { op: rop, .. } = &right.kind {
+                let rp = binary_prec(rop).0;
+                if rp < prec {
+                    rwrap = true;
+                }
+                if rp == prec && !right_assoc {
+                    rwrap = true;
+                }
+                if is_boolean(rop) && op != rop {
+                    rwrap = true;
+                }
+            }
+            if matches!(left.kind, NodeKind::Cond { .. }) {
+                lwrap = true;
+            }
+            if matches!(right.kind, NodeKind::Cond { .. }) {
+                rwrap = true;
+            }
+            wrapped(out, left, lwrap)?;
+            out.push(b' ');
+            s(out, op);
+            out.push(b' ');
+            wrapped(out, right, rwrap)?;
+        }
+        NodeKind::Chain(inner) | NodeKind::Predicate(inner) => print_into(out, inner)?,
+        NodeKind::Member {
+            node,
+            prop,
+            optional,
+            ..
+        } => {
+            let mut base = Vec::new();
+            print_into(&mut base, node)?;
+            if matches!(node.kind, NodeKind::Binary { .. }) {
+                let mut w = vec![b'('];
+                w.extend_from_slice(&base);
+                w.push(b')');
+                base = w;
+            }
+            let ident = match &prop.kind {
+                NodeKind::Str(v) => std::str::from_utf8(v)
+                    .ok()
+                    .filter(|x| crate::parser::is_valid_identifier(x)),
+                _ => None,
+            };
+            if *optional {
+                out.extend_from_slice(&base);
+                if let Some(id) = ident {
+                    s(out, "?.");
+                    s(out, id);
+                } else {
+                    s(out, "?.[");
+                    print_into(out, prop)?;
+                    out.push(b']');
+                }
+                return Ok(());
+            }
+            if let Some(id) = ident {
+                if matches!(node.kind, NodeKind::Pointer(_)) {
+                    out.push(b'.');
+                    s(out, id);
+                    return Ok(());
+                }
+                out.extend_from_slice(&base);
+                out.push(b'.');
+                s(out, id);
+                return Ok(());
+            }
+            out.extend_from_slice(&base);
+            out.push(b'[');
+            print_into(out, prop)?;
+            out.push(b']');
+        }
+        NodeKind::Slice { node, from, to } => {
+            print_into(out, node)?;
+            out.push(b'[');
+            if let Some(f) = from {
+                print_into(out, f)?;
+            }
+            out.push(b':');
+            if let Some(t) = to {
+                print_into(out, t)?;
+            }
+            out.push(b']');
+        }
+        NodeKind::Call { callee, args } => {
+            print_into(out, callee)?;
+            print_args(out, args)?;
+        }
+        NodeKind::Builtin { name, args, .. } => {
+            s(out, name);
+            print_args(out, args)?;
+        }
+        NodeKind::Pointer(name) => {
+            out.push(b'#');
+            s(out, name);
+        }
+        NodeKind::VarDecl { name, value, expr } => {
+            s(out, "let ");
+            s(out, name);
+            s(out, " = ");
+            print_into(out, value)?;
+            s(out, "; ");
+            print_into(out, expr)?;
+        }
+        NodeKind::Seq(nodes) => {
+            for (i, x) in nodes.iter().enumerate() {
+                if i > 0 {
+                    s(out, "; ");
+                }
+                print_into(out, x)?;
+            }
+        }
+        NodeKind::Cond {
+            ternary,
+            cond,
+            e1,
+            e2,
+        } => {
+            if !*ternary {
+                s(out, "if ");
+                print_into(out, cond)?;
+                s(out, " { ");
+                print_into(out, e1)?;
+                if let NodeKind::Cond { ternary: false, .. } = &e2.kind {
+                    s(out, " } else ");
+                    print_into(out, e2)?;
+                } else {
+                    s(out, " } else { ");
+                    print_into(out, e2)?;
+                    s(out, " }");
+                }
+                return Ok(());
+            }
+            let is_cond = |n: &Node| matches!(n.kind, NodeKind::Cond { .. });
+            wrapped(out, cond, is_cond(cond))?;
+            s(out, " ? ");
+            wrapped(out, e1, is_cond(e1))?;
+            s(out, " : ");
+            wrapped(out, e2, is_cond(e2))?;
+        }
+        NodeKind::Array(nodes) => {
+            out.push(b'[');
+            for (i, x) in nodes.iter().enumerate() {
+                if i > 0 {
+                    s(out, ", ");
+                }
+                print_into(out, x)?;
+            }
+            out.push(b']');
+        }
+        NodeKind::Map(pairs) => {
+            out.push(b'{');
+            for (i, x) in pairs.iter().enumerate() {
+                if i > 0 {
+                    s(out, ", ");
+                }
+                print_into(out, x)?;
+            }
+            out.push(b'}');
+        }
+        NodeKind::Pair { key, value } => {
+            if let NodeKind::Str(k) = &key.kind {
+                match std::str::from_utf8(k)
+                    .ok()
+                    .filter(|x| crate::parser::is_valid_identifier(x))
+                {
+                    Some(id) => s(out, id),
+                    None => print_into(out, key)?,
+                }
+            } else {
+                out.push(b'(');
+                print_into(out, key)?;
+                out.push(b')');
+            }
+            s(out, ": ");
+            print_into(out, value)?;
+        }
+    }
+    Ok(())
+}
+
+fn print_args(out: &mut Vec<u8>, args: &[Node]) -> Result<(), PrintPanic> {
+    out.push(b'(');
+    for (i, a) in args.iter().enumerate() {
+        if i > 0 {
+            s(out, ", ");
+        }
+        print_into(out, a)?;
+    }
+    out.push(b')');
+    Ok(())
 }

@@ -726,6 +726,11 @@ impl CertPool {
         ok
     }
 
+    /// `CertPool.Subjects()`: raw subjects in pool order.
+    pub fn subjects(&self) -> Vec<Vec<u8>> {
+        self.certs.iter().map(|c| c.raw_subject.clone()).collect()
+    }
+
     /// `findPotentialParents`.
     pub(crate) fn find_potential_parents(&self, cert: &Certificate) -> Vec<Arc<Certificate>> {
         let (mut matching, mut one, mut mismatch) = (Vec::new(), Vec::new(), Vec::new());
@@ -865,7 +870,11 @@ pub fn load_on_disk_roots(cert_file: &str, cert_dir: &str) -> std::result::Resul
 /// `readUniqueDirectoryEntries`: entries sorted by name (`os.ReadDir`), without symlinks
 /// that point into the same directory.
 fn read_unique_directory_entries(dir: &str) -> std::io::Result<Vec<String>> {
-    let path = if dir.is_empty() { "." } else { dir };
+    if dir.is_empty() {
+        // os.ReadDir("") fails with ENOENT.
+        return Err(std::io::Error::from_raw_os_error(2));
+    }
+    let path = dir;
     let mut names = Vec::new();
     for entry in std::fs::read_dir(path)? {
         let entry = entry?;

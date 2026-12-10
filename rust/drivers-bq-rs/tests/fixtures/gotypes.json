@@ -1,0 +1,3357 @@
+{
+ "roots": {
+  "Dataset": "*bigquery.Dataset",
+  "Table": "*bigquery.Table",
+  "TableList": "*bigquery.TableList",
+  "errorReply": "*main.errorReply"
+ },
+ "types": {
+  "*bigquery.AggregationThresholdPolicy": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.AggregationThresholdPolicy",
+   "elem": "bigquery.AggregationThresholdPolicy"
+  },
+  "*bigquery.AvroOptions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.AvroOptions",
+   "elem": "bigquery.AvroOptions"
+  },
+  "*bigquery.BigLakeConfiguration": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.BigLakeConfiguration",
+   "elem": "bigquery.BigLakeConfiguration"
+  },
+  "*bigquery.BigtableColumn": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.BigtableColumn",
+   "elem": "bigquery.BigtableColumn"
+  },
+  "*bigquery.BigtableColumnFamily": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.BigtableColumnFamily",
+   "elem": "bigquery.BigtableColumnFamily"
+  },
+  "*bigquery.BigtableOptions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.BigtableOptions",
+   "elem": "bigquery.BigtableOptions"
+  },
+  "*bigquery.BigtableProtoConfig": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.BigtableProtoConfig",
+   "elem": "bigquery.BigtableProtoConfig"
+  },
+  "*bigquery.BqmlIterationResult": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.BqmlIterationResult",
+   "elem": "bigquery.BqmlIterationResult",
+   "unmarshaler": true
+  },
+  "*bigquery.BqmlTrainingRun": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.BqmlTrainingRun",
+   "elem": "bigquery.BqmlTrainingRun"
+  },
+  "*bigquery.BqmlTrainingRunTrainingOptions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.BqmlTrainingRunTrainingOptions",
+   "elem": "bigquery.BqmlTrainingRunTrainingOptions",
+   "unmarshaler": true
+  },
+  "*bigquery.CloneDefinition": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.CloneDefinition",
+   "elem": "bigquery.CloneDefinition"
+  },
+  "*bigquery.Clustering": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.Clustering",
+   "elem": "bigquery.Clustering"
+  },
+  "*bigquery.CsvOptions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.CsvOptions",
+   "elem": "bigquery.CsvOptions"
+  },
+  "*bigquery.DataPolicyList": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.DataPolicyList",
+   "elem": "bigquery.DataPolicyList"
+  },
+  "*bigquery.DataPolicyOption": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.DataPolicyOption",
+   "elem": "bigquery.DataPolicyOption"
+  },
+  "*bigquery.Dataset": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.Dataset",
+   "elem": "bigquery.Dataset"
+  },
+  "*bigquery.DatasetAccess": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.DatasetAccess",
+   "elem": "bigquery.DatasetAccess"
+  },
+  "*bigquery.DatasetAccessEntry": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.DatasetAccessEntry",
+   "elem": "bigquery.DatasetAccessEntry"
+  },
+  "*bigquery.DatasetReference": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.DatasetReference",
+   "elem": "bigquery.DatasetReference"
+  },
+  "*bigquery.DatasetTags": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.DatasetTags",
+   "elem": "bigquery.DatasetTags"
+  },
+  "*bigquery.DifferentialPrivacyPolicy": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.DifferentialPrivacyPolicy",
+   "elem": "bigquery.DifferentialPrivacyPolicy",
+   "unmarshaler": true
+  },
+  "*bigquery.EncryptionConfiguration": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.EncryptionConfiguration",
+   "elem": "bigquery.EncryptionConfiguration"
+  },
+  "*bigquery.ErrorProto": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.ErrorProto",
+   "elem": "bigquery.ErrorProto"
+  },
+  "*bigquery.Expr": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.Expr",
+   "elem": "bigquery.Expr"
+  },
+  "*bigquery.ExternalCatalogDatasetOptions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.ExternalCatalogDatasetOptions",
+   "elem": "bigquery.ExternalCatalogDatasetOptions"
+  },
+  "*bigquery.ExternalCatalogTableOptions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.ExternalCatalogTableOptions",
+   "elem": "bigquery.ExternalCatalogTableOptions"
+  },
+  "*bigquery.ExternalDataConfiguration": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.ExternalDataConfiguration",
+   "elem": "bigquery.ExternalDataConfiguration"
+  },
+  "*bigquery.ExternalDatasetReference": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.ExternalDatasetReference",
+   "elem": "bigquery.ExternalDatasetReference"
+  },
+  "*bigquery.ForeignTypeInfo": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.ForeignTypeInfo",
+   "elem": "bigquery.ForeignTypeInfo"
+  },
+  "*bigquery.ForeignViewDefinition": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.ForeignViewDefinition",
+   "elem": "bigquery.ForeignViewDefinition"
+  },
+  "*bigquery.GeneratedColumn": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.GeneratedColumn",
+   "elem": "bigquery.GeneratedColumn"
+  },
+  "*bigquery.GeneratedExpressionInfo": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.GeneratedExpressionInfo",
+   "elem": "bigquery.GeneratedExpressionInfo"
+  },
+  "*bigquery.GoogleSheetsOptions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.GoogleSheetsOptions",
+   "elem": "bigquery.GoogleSheetsOptions"
+  },
+  "*bigquery.HivePartitioningOptions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.HivePartitioningOptions",
+   "elem": "bigquery.HivePartitioningOptions"
+  },
+  "*bigquery.JoinRestrictionPolicy": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.JoinRestrictionPolicy",
+   "elem": "bigquery.JoinRestrictionPolicy"
+  },
+  "*bigquery.JsonOptions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.JsonOptions",
+   "elem": "bigquery.JsonOptions"
+  },
+  "*bigquery.LinkedDatasetMetadata": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.LinkedDatasetMetadata",
+   "elem": "bigquery.LinkedDatasetMetadata"
+  },
+  "*bigquery.LinkedDatasetSource": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.LinkedDatasetSource",
+   "elem": "bigquery.LinkedDatasetSource"
+  },
+  "*bigquery.MaterializedViewDefinition": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.MaterializedViewDefinition",
+   "elem": "bigquery.MaterializedViewDefinition"
+  },
+  "*bigquery.MaterializedViewStatus": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.MaterializedViewStatus",
+   "elem": "bigquery.MaterializedViewStatus"
+  },
+  "*bigquery.ModelDefinition": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.ModelDefinition",
+   "elem": "bigquery.ModelDefinition"
+  },
+  "*bigquery.ModelDefinitionModelOptions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.ModelDefinitionModelOptions",
+   "elem": "bigquery.ModelDefinitionModelOptions"
+  },
+  "*bigquery.ParquetOptions": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.ParquetOptions",
+   "elem": "bigquery.ParquetOptions"
+  },
+  "*bigquery.PartitionedColumn": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.PartitionedColumn",
+   "elem": "bigquery.PartitionedColumn"
+  },
+  "*bigquery.PartitioningDefinition": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.PartitioningDefinition",
+   "elem": "bigquery.PartitioningDefinition"
+  },
+  "*bigquery.PrivacyPolicy": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.PrivacyPolicy",
+   "elem": "bigquery.PrivacyPolicy"
+  },
+  "*bigquery.RangePartitioning": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.RangePartitioning",
+   "elem": "bigquery.RangePartitioning"
+  },
+  "*bigquery.RangePartitioningRange": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.RangePartitioningRange",
+   "elem": "bigquery.RangePartitioningRange"
+  },
+  "*bigquery.RestrictionConfig": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.RestrictionConfig",
+   "elem": "bigquery.RestrictionConfig"
+  },
+  "*bigquery.RoutineReference": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.RoutineReference",
+   "elem": "bigquery.RoutineReference"
+  },
+  "*bigquery.SerDeInfo": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.SerDeInfo",
+   "elem": "bigquery.SerDeInfo"
+  },
+  "*bigquery.SnapshotDefinition": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.SnapshotDefinition",
+   "elem": "bigquery.SnapshotDefinition"
+  },
+  "*bigquery.StorageDescriptor": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.StorageDescriptor",
+   "elem": "bigquery.StorageDescriptor"
+  },
+  "*bigquery.Streamingbuffer": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.Streamingbuffer",
+   "elem": "bigquery.Streamingbuffer"
+  },
+  "*bigquery.Table": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.Table",
+   "elem": "bigquery.Table"
+  },
+  "*bigquery.TableConstraints": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableConstraints",
+   "elem": "bigquery.TableConstraints"
+  },
+  "*bigquery.TableConstraintsForeignKeys": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableConstraintsForeignKeys",
+   "elem": "bigquery.TableConstraintsForeignKeys"
+  },
+  "*bigquery.TableConstraintsForeignKeysColumnReferences": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableConstraintsForeignKeysColumnReferences",
+   "elem": "bigquery.TableConstraintsForeignKeysColumnReferences"
+  },
+  "*bigquery.TableConstraintsForeignKeysReferencedTable": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableConstraintsForeignKeysReferencedTable",
+   "elem": "bigquery.TableConstraintsForeignKeysReferencedTable"
+  },
+  "*bigquery.TableConstraintsPrimaryKey": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableConstraintsPrimaryKey",
+   "elem": "bigquery.TableConstraintsPrimaryKey"
+  },
+  "*bigquery.TableFieldSchema": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableFieldSchema",
+   "elem": "bigquery.TableFieldSchema"
+  },
+  "*bigquery.TableFieldSchemaCategories": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableFieldSchemaCategories",
+   "elem": "bigquery.TableFieldSchemaCategories"
+  },
+  "*bigquery.TableFieldSchemaDataGovernanceTagsInfo": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableFieldSchemaDataGovernanceTagsInfo",
+   "elem": "bigquery.TableFieldSchemaDataGovernanceTagsInfo"
+  },
+  "*bigquery.TableFieldSchemaPolicyTags": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableFieldSchemaPolicyTags",
+   "elem": "bigquery.TableFieldSchemaPolicyTags"
+  },
+  "*bigquery.TableFieldSchemaRangeElementType": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableFieldSchemaRangeElementType",
+   "elem": "bigquery.TableFieldSchemaRangeElementType"
+  },
+  "*bigquery.TableList": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableList",
+   "elem": "bigquery.TableList"
+  },
+  "*bigquery.TableListTables": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableListTables",
+   "elem": "bigquery.TableListTables"
+  },
+  "*bigquery.TableListTablesView": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableListTablesView",
+   "elem": "bigquery.TableListTablesView"
+  },
+  "*bigquery.TableReference": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableReference",
+   "elem": "bigquery.TableReference"
+  },
+  "*bigquery.TableReplicationInfo": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableReplicationInfo",
+   "elem": "bigquery.TableReplicationInfo"
+  },
+  "*bigquery.TableSchema": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TableSchema",
+   "elem": "bigquery.TableSchema"
+  },
+  "*bigquery.TimePartitioning": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.TimePartitioning",
+   "elem": "bigquery.TimePartitioning"
+  },
+  "*bigquery.UserDefinedFunctionResource": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.UserDefinedFunctionResource",
+   "elem": "bigquery.UserDefinedFunctionResource"
+  },
+  "*bigquery.ViewDefinition": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*bigquery.ViewDefinition",
+   "elem": "bigquery.ViewDefinition"
+  },
+  "*googleapi.Error": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*googleapi.Error",
+   "elem": "googleapi.Error"
+  },
+  "*int64": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*int64",
+   "elem": "int64"
+  },
+  "*main.errorReply": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*main.errorReply",
+   "elem": "main.errorReply"
+  },
+  "*string": {
+   "kind": "ptr",
+   "name": "",
+   "string": "*string",
+   "elem": "string"
+  },
+  "[]*bigquery.BigtableColumn": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.BigtableColumn",
+   "elem": "*bigquery.BigtableColumn"
+  },
+  "[]*bigquery.BigtableColumnFamily": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.BigtableColumnFamily",
+   "elem": "*bigquery.BigtableColumnFamily"
+  },
+  "[]*bigquery.BqmlIterationResult": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.BqmlIterationResult",
+   "elem": "*bigquery.BqmlIterationResult"
+  },
+  "[]*bigquery.BqmlTrainingRun": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.BqmlTrainingRun",
+   "elem": "*bigquery.BqmlTrainingRun"
+  },
+  "[]*bigquery.DataPolicyOption": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.DataPolicyOption",
+   "elem": "*bigquery.DataPolicyOption"
+  },
+  "[]*bigquery.DatasetAccess": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.DatasetAccess",
+   "elem": "*bigquery.DatasetAccess"
+  },
+  "[]*bigquery.DatasetTags": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.DatasetTags",
+   "elem": "*bigquery.DatasetTags"
+  },
+  "[]*bigquery.ForeignViewDefinition": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.ForeignViewDefinition",
+   "elem": "*bigquery.ForeignViewDefinition"
+  },
+  "[]*bigquery.PartitionedColumn": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.PartitionedColumn",
+   "elem": "*bigquery.PartitionedColumn"
+  },
+  "[]*bigquery.TableConstraintsForeignKeys": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.TableConstraintsForeignKeys",
+   "elem": "*bigquery.TableConstraintsForeignKeys"
+  },
+  "[]*bigquery.TableConstraintsForeignKeysColumnReferences": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.TableConstraintsForeignKeysColumnReferences",
+   "elem": "*bigquery.TableConstraintsForeignKeysColumnReferences"
+  },
+  "[]*bigquery.TableFieldSchema": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.TableFieldSchema",
+   "elem": "*bigquery.TableFieldSchema"
+  },
+  "[]*bigquery.TableListTables": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.TableListTables",
+   "elem": "*bigquery.TableListTables"
+  },
+  "[]*bigquery.TableReference": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.TableReference",
+   "elem": "*bigquery.TableReference"
+  },
+  "[]*bigquery.UserDefinedFunctionResource": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]*bigquery.UserDefinedFunctionResource",
+   "elem": "*bigquery.UserDefinedFunctionResource"
+  },
+  "[]googleapi.ErrorItem": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]googleapi.ErrorItem",
+   "elem": "googleapi.ErrorItem"
+  },
+  "[]int64": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]int64",
+   "elem": "int64"
+  },
+  "[]interface {}": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]interface {}",
+   "elem": "interface {}"
+  },
+  "[]string": {
+   "kind": "slice",
+   "name": "",
+   "string": "[]string",
+   "elem": "string"
+  },
+  "bigquery.AggregationThresholdPolicy": {
+   "kind": "struct",
+   "name": "AggregationThresholdPolicy",
+   "string": "bigquery.AggregationThresholdPolicy",
+   "fields": [
+    {
+     "json": "privacyUnitColumns",
+     "go": "PrivacyUnitColumns",
+     "type": "[]string",
+     "omitempty": true
+    },
+    {
+     "json": "threshold",
+     "go": "Threshold",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.AvroOptions": {
+   "kind": "struct",
+   "name": "AvroOptions",
+   "string": "bigquery.AvroOptions",
+   "fields": [
+    {
+     "json": "useAvroLogicalTypes",
+     "go": "UseAvroLogicalTypes",
+     "type": "bool",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.BigLakeConfiguration": {
+   "kind": "struct",
+   "name": "BigLakeConfiguration",
+   "string": "bigquery.BigLakeConfiguration",
+   "fields": [
+    {
+     "json": "connectionId",
+     "go": "ConnectionId",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "fileFormat",
+     "go": "FileFormat",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "storageUri",
+     "go": "StorageUri",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "tableFormat",
+     "go": "TableFormat",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.BigtableColumn": {
+   "kind": "struct",
+   "name": "BigtableColumn",
+   "string": "bigquery.BigtableColumn",
+   "fields": [
+    {
+     "json": "encoding",
+     "go": "Encoding",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "fieldName",
+     "go": "FieldName",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "onlyReadLatest",
+     "go": "OnlyReadLatest",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "protoConfig",
+     "go": "ProtoConfig",
+     "type": "*bigquery.BigtableProtoConfig",
+     "omitempty": true
+    },
+    {
+     "json": "qualifierEncoded",
+     "go": "QualifierEncoded",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "qualifierString",
+     "go": "QualifierString",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.BigtableColumnFamily": {
+   "kind": "struct",
+   "name": "BigtableColumnFamily",
+   "string": "bigquery.BigtableColumnFamily",
+   "fields": [
+    {
+     "json": "columns",
+     "go": "Columns",
+     "type": "[]*bigquery.BigtableColumn",
+     "omitempty": true
+    },
+    {
+     "json": "encoding",
+     "go": "Encoding",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "familyId",
+     "go": "FamilyId",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "onlyReadLatest",
+     "go": "OnlyReadLatest",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "protoConfig",
+     "go": "ProtoConfig",
+     "type": "*bigquery.BigtableProtoConfig",
+     "omitempty": true
+    },
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.BigtableOptions": {
+   "kind": "struct",
+   "name": "BigtableOptions",
+   "string": "bigquery.BigtableOptions",
+   "fields": [
+    {
+     "json": "columnFamilies",
+     "go": "ColumnFamilies",
+     "type": "[]*bigquery.BigtableColumnFamily",
+     "omitempty": true
+    },
+    {
+     "json": "ignoreUnspecifiedColumnFamilies",
+     "go": "IgnoreUnspecifiedColumnFamilies",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "outputColumnFamiliesAsJson",
+     "go": "OutputColumnFamiliesAsJson",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "readRowkeyAsString",
+     "go": "ReadRowkeyAsString",
+     "type": "bool",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.BigtableProtoConfig": {
+   "kind": "struct",
+   "name": "BigtableProtoConfig",
+   "string": "bigquery.BigtableProtoConfig",
+   "fields": [
+    {
+     "json": "protoMessageName",
+     "go": "ProtoMessageName",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "schemaBundleId",
+     "go": "SchemaBundleId",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.BqmlIterationResult": {
+   "kind": "struct",
+   "name": "BqmlIterationResult",
+   "string": "bigquery.BqmlIterationResult",
+   "fields": [
+    {
+     "json": "durationMs",
+     "go": "DurationMs",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "evalLoss",
+     "go": "EvalLoss",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "index",
+     "go": "Index",
+     "type": "int64",
+     "omitempty": true
+    },
+    {
+     "json": "learnRate",
+     "go": "LearnRate",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "trainingLoss",
+     "go": "TrainingLoss",
+     "type": "float64",
+     "omitempty": true
+    }
+   ],
+   "unmarshaler": true
+  },
+  "bigquery.BqmlTrainingRun": {
+   "kind": "struct",
+   "name": "BqmlTrainingRun",
+   "string": "bigquery.BqmlTrainingRun",
+   "fields": [
+    {
+     "json": "iterationResults",
+     "go": "IterationResults",
+     "type": "[]*bigquery.BqmlIterationResult",
+     "omitempty": true
+    },
+    {
+     "json": "startTime",
+     "go": "StartTime",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "state",
+     "go": "State",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "trainingOptions",
+     "go": "TrainingOptions",
+     "type": "*bigquery.BqmlTrainingRunTrainingOptions",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.BqmlTrainingRunTrainingOptions": {
+   "kind": "struct",
+   "name": "BqmlTrainingRunTrainingOptions",
+   "string": "bigquery.BqmlTrainingRunTrainingOptions",
+   "fields": [
+    {
+     "json": "earlyStop",
+     "go": "EarlyStop",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "l1Reg",
+     "go": "L1Reg",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "l2Reg",
+     "go": "L2Reg",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "learnRate",
+     "go": "LearnRate",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "learnRateStrategy",
+     "go": "LearnRateStrategy",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "lineSearchInitLearnRate",
+     "go": "LineSearchInitLearnRate",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "maxIteration",
+     "go": "MaxIteration",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "minRelProgress",
+     "go": "MinRelProgress",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "warmStart",
+     "go": "WarmStart",
+     "type": "bool",
+     "omitempty": true
+    }
+   ],
+   "unmarshaler": true
+  },
+  "bigquery.CloneDefinition": {
+   "kind": "struct",
+   "name": "CloneDefinition",
+   "string": "bigquery.CloneDefinition",
+   "fields": [
+    {
+     "json": "baseTableReference",
+     "go": "BaseTableReference",
+     "type": "*bigquery.TableReference",
+     "omitempty": true
+    },
+    {
+     "json": "cloneTime",
+     "go": "CloneTime",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.Clustering": {
+   "kind": "struct",
+   "name": "Clustering",
+   "string": "bigquery.Clustering",
+   "fields": [
+    {
+     "json": "fields",
+     "go": "Fields",
+     "type": "[]string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.CsvOptions": {
+   "kind": "struct",
+   "name": "CsvOptions",
+   "string": "bigquery.CsvOptions",
+   "fields": [
+    {
+     "json": "allowJaggedRows",
+     "go": "AllowJaggedRows",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "allowQuotedNewlines",
+     "go": "AllowQuotedNewlines",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "encoding",
+     "go": "Encoding",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "fieldDelimiter",
+     "go": "FieldDelimiter",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "nullMarker",
+     "go": "NullMarker",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "nullMarkers",
+     "go": "NullMarkers",
+     "type": "[]string",
+     "omitempty": true
+    },
+    {
+     "json": "preserveAsciiControlCharacters",
+     "go": "PreserveAsciiControlCharacters",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "quote",
+     "go": "Quote",
+     "type": "*string",
+     "omitempty": true
+    },
+    {
+     "json": "skipLeadingRows",
+     "go": "SkipLeadingRows",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "sourceColumnMatch",
+     "go": "SourceColumnMatch",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.DataPolicyList": {
+   "kind": "struct",
+   "name": "DataPolicyList",
+   "string": "bigquery.DataPolicyList",
+   "fields": [
+    {
+     "json": "dataPolicies",
+     "go": "DataPolicies",
+     "type": "[]*bigquery.DataPolicyOption",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.DataPolicyOption": {
+   "kind": "struct",
+   "name": "DataPolicyOption",
+   "string": "bigquery.DataPolicyOption",
+   "fields": [
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.Dataset": {
+   "kind": "struct",
+   "name": "Dataset",
+   "string": "bigquery.Dataset",
+   "fields": [
+    {
+     "json": "access",
+     "go": "Access",
+     "type": "[]*bigquery.DatasetAccess",
+     "omitempty": true
+    },
+    {
+     "json": "catalogSource",
+     "go": "CatalogSource",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "creationTime",
+     "go": "CreationTime",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "datasetReference",
+     "go": "DatasetReference",
+     "type": "*bigquery.DatasetReference",
+     "omitempty": true
+    },
+    {
+     "json": "defaultCollation",
+     "go": "DefaultCollation",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "defaultEncryptionConfiguration",
+     "go": "DefaultEncryptionConfiguration",
+     "type": "*bigquery.EncryptionConfiguration",
+     "omitempty": true
+    },
+    {
+     "json": "defaultPartitionExpirationMs",
+     "go": "DefaultPartitionExpirationMs",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "defaultRoundingMode",
+     "go": "DefaultRoundingMode",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "defaultTableExpirationMs",
+     "go": "DefaultTableExpirationMs",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "description",
+     "go": "Description",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "etag",
+     "go": "Etag",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "externalCatalogDatasetOptions",
+     "go": "ExternalCatalogDatasetOptions",
+     "type": "*bigquery.ExternalCatalogDatasetOptions",
+     "omitempty": true
+    },
+    {
+     "json": "externalDatasetReference",
+     "go": "ExternalDatasetReference",
+     "type": "*bigquery.ExternalDatasetReference",
+     "omitempty": true
+    },
+    {
+     "json": "friendlyName",
+     "go": "FriendlyName",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "id",
+     "go": "Id",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "isCaseInsensitive",
+     "go": "IsCaseInsensitive",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "kind",
+     "go": "Kind",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "labels",
+     "go": "Labels",
+     "type": "map[string]string",
+     "omitempty": true
+    },
+    {
+     "json": "lastModifiedTime",
+     "go": "LastModifiedTime",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "linkedDatasetMetadata",
+     "go": "LinkedDatasetMetadata",
+     "type": "*bigquery.LinkedDatasetMetadata",
+     "omitempty": true
+    },
+    {
+     "json": "linkedDatasetSource",
+     "go": "LinkedDatasetSource",
+     "type": "*bigquery.LinkedDatasetSource",
+     "omitempty": true
+    },
+    {
+     "json": "location",
+     "go": "Location",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "maxTimeTravelHours",
+     "go": "MaxTimeTravelHours",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "resourceTags",
+     "go": "ResourceTags",
+     "type": "map[string]string",
+     "omitempty": true
+    },
+    {
+     "json": "restrictions",
+     "go": "Restrictions",
+     "type": "*bigquery.RestrictionConfig",
+     "omitempty": true
+    },
+    {
+     "json": "satisfiesPzi",
+     "go": "SatisfiesPzi",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "satisfiesPzs",
+     "go": "SatisfiesPzs",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "selfLink",
+     "go": "SelfLink",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "storageBillingModel",
+     "go": "StorageBillingModel",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "tags",
+     "go": "Tags",
+     "type": "[]*bigquery.DatasetTags",
+     "omitempty": true
+    },
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.DatasetAccess": {
+   "kind": "struct",
+   "name": "DatasetAccess",
+   "string": "bigquery.DatasetAccess",
+   "fields": [
+    {
+     "json": "condition",
+     "go": "Condition",
+     "type": "*bigquery.Expr",
+     "omitempty": true
+    },
+    {
+     "json": "dataset",
+     "go": "Dataset",
+     "type": "*bigquery.DatasetAccessEntry",
+     "omitempty": true
+    },
+    {
+     "json": "domain",
+     "go": "Domain",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "groupByEmail",
+     "go": "GroupByEmail",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "iamMember",
+     "go": "IamMember",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "role",
+     "go": "Role",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "routine",
+     "go": "Routine",
+     "type": "*bigquery.RoutineReference",
+     "omitempty": true
+    },
+    {
+     "json": "specialGroup",
+     "go": "SpecialGroup",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "userByEmail",
+     "go": "UserByEmail",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "view",
+     "go": "View",
+     "type": "*bigquery.TableReference",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.DatasetAccessEntry": {
+   "kind": "struct",
+   "name": "DatasetAccessEntry",
+   "string": "bigquery.DatasetAccessEntry",
+   "fields": [
+    {
+     "json": "dataset",
+     "go": "Dataset",
+     "type": "*bigquery.DatasetReference",
+     "omitempty": true
+    },
+    {
+     "json": "targetTypes",
+     "go": "TargetTypes",
+     "type": "[]string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.DatasetReference": {
+   "kind": "struct",
+   "name": "DatasetReference",
+   "string": "bigquery.DatasetReference",
+   "fields": [
+    {
+     "json": "datasetId",
+     "go": "DatasetId",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "projectId",
+     "go": "ProjectId",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.DatasetTags": {
+   "kind": "struct",
+   "name": "DatasetTags",
+   "string": "bigquery.DatasetTags",
+   "fields": [
+    {
+     "json": "tagKey",
+     "go": "TagKey",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "tagValue",
+     "go": "TagValue",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.DifferentialPrivacyPolicy": {
+   "kind": "struct",
+   "name": "DifferentialPrivacyPolicy",
+   "string": "bigquery.DifferentialPrivacyPolicy",
+   "fields": [
+    {
+     "json": "deltaBudget",
+     "go": "DeltaBudget",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "deltaBudgetRemaining",
+     "go": "DeltaBudgetRemaining",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "deltaPerQuery",
+     "go": "DeltaPerQuery",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "epsilonBudget",
+     "go": "EpsilonBudget",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "epsilonBudgetRemaining",
+     "go": "EpsilonBudgetRemaining",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "maxEpsilonPerQuery",
+     "go": "MaxEpsilonPerQuery",
+     "type": "float64",
+     "omitempty": true
+    },
+    {
+     "json": "maxGroupsContributed",
+     "go": "MaxGroupsContributed",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "privacyUnitColumn",
+     "go": "PrivacyUnitColumn",
+     "type": "string",
+     "omitempty": true
+    }
+   ],
+   "unmarshaler": true
+  },
+  "bigquery.EncryptionConfiguration": {
+   "kind": "struct",
+   "name": "EncryptionConfiguration",
+   "string": "bigquery.EncryptionConfiguration",
+   "fields": [
+    {
+     "json": "kmsKeyName",
+     "go": "KmsKeyName",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.ErrorProto": {
+   "kind": "struct",
+   "name": "ErrorProto",
+   "string": "bigquery.ErrorProto",
+   "fields": [
+    {
+     "json": "debugInfo",
+     "go": "DebugInfo",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "location",
+     "go": "Location",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "message",
+     "go": "Message",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "reason",
+     "go": "Reason",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.Expr": {
+   "kind": "struct",
+   "name": "Expr",
+   "string": "bigquery.Expr",
+   "fields": [
+    {
+     "json": "description",
+     "go": "Description",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "expression",
+     "go": "Expression",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "location",
+     "go": "Location",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "title",
+     "go": "Title",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.ExternalCatalogDatasetOptions": {
+   "kind": "struct",
+   "name": "ExternalCatalogDatasetOptions",
+   "string": "bigquery.ExternalCatalogDatasetOptions",
+   "fields": [
+    {
+     "json": "defaultStorageLocationUri",
+     "go": "DefaultStorageLocationUri",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "parameters",
+     "go": "Parameters",
+     "type": "map[string]string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.ExternalCatalogTableOptions": {
+   "kind": "struct",
+   "name": "ExternalCatalogTableOptions",
+   "string": "bigquery.ExternalCatalogTableOptions",
+   "fields": [
+    {
+     "json": "connectionId",
+     "go": "ConnectionId",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "parameters",
+     "go": "Parameters",
+     "type": "map[string]string",
+     "omitempty": true
+    },
+    {
+     "json": "storageDescriptor",
+     "go": "StorageDescriptor",
+     "type": "*bigquery.StorageDescriptor",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.ExternalDataConfiguration": {
+   "kind": "struct",
+   "name": "ExternalDataConfiguration",
+   "string": "bigquery.ExternalDataConfiguration",
+   "fields": [
+    {
+     "json": "autodetect",
+     "go": "Autodetect",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "avroOptions",
+     "go": "AvroOptions",
+     "type": "*bigquery.AvroOptions",
+     "omitempty": true
+    },
+    {
+     "json": "bigtableOptions",
+     "go": "BigtableOptions",
+     "type": "*bigquery.BigtableOptions",
+     "omitempty": true
+    },
+    {
+     "json": "compression",
+     "go": "Compression",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "connectionId",
+     "go": "ConnectionId",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "csvOptions",
+     "go": "CsvOptions",
+     "type": "*bigquery.CsvOptions",
+     "omitempty": true
+    },
+    {
+     "json": "dateFormat",
+     "go": "DateFormat",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "datetimeFormat",
+     "go": "DatetimeFormat",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "decimalTargetTypes",
+     "go": "DecimalTargetTypes",
+     "type": "[]string",
+     "omitempty": true
+    },
+    {
+     "json": "fileSetSpecType",
+     "go": "FileSetSpecType",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "googleSheetsOptions",
+     "go": "GoogleSheetsOptions",
+     "type": "*bigquery.GoogleSheetsOptions",
+     "omitempty": true
+    },
+    {
+     "json": "hivePartitioningOptions",
+     "go": "HivePartitioningOptions",
+     "type": "*bigquery.HivePartitioningOptions",
+     "omitempty": true
+    },
+    {
+     "json": "ignoreUnknownValues",
+     "go": "IgnoreUnknownValues",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "jsonExtension",
+     "go": "JsonExtension",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "jsonOptions",
+     "go": "JsonOptions",
+     "type": "*bigquery.JsonOptions",
+     "omitempty": true
+    },
+    {
+     "json": "maxBadRecords",
+     "go": "MaxBadRecords",
+     "type": "int64",
+     "omitempty": true
+    },
+    {
+     "json": "metadataCacheMode",
+     "go": "MetadataCacheMode",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "objectMetadata",
+     "go": "ObjectMetadata",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "parquetOptions",
+     "go": "ParquetOptions",
+     "type": "*bigquery.ParquetOptions",
+     "omitempty": true
+    },
+    {
+     "json": "referenceFileSchemaUri",
+     "go": "ReferenceFileSchemaUri",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "schema",
+     "go": "Schema",
+     "type": "*bigquery.TableSchema",
+     "omitempty": true
+    },
+    {
+     "json": "sourceFormat",
+     "go": "SourceFormat",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "sourceUris",
+     "go": "SourceUris",
+     "type": "[]string",
+     "omitempty": true
+    },
+    {
+     "json": "timeFormat",
+     "go": "TimeFormat",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "timeZone",
+     "go": "TimeZone",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "timestampFormat",
+     "go": "TimestampFormat",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "timestampTargetPrecision",
+     "go": "TimestampTargetPrecision",
+     "type": "[]int64",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.ExternalDatasetReference": {
+   "kind": "struct",
+   "name": "ExternalDatasetReference",
+   "string": "bigquery.ExternalDatasetReference",
+   "fields": [
+    {
+     "json": "connection",
+     "go": "Connection",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "externalSource",
+     "go": "ExternalSource",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.ForeignTypeInfo": {
+   "kind": "struct",
+   "name": "ForeignTypeInfo",
+   "string": "bigquery.ForeignTypeInfo",
+   "fields": [
+    {
+     "json": "typeSystem",
+     "go": "TypeSystem",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.ForeignViewDefinition": {
+   "kind": "struct",
+   "name": "ForeignViewDefinition",
+   "string": "bigquery.ForeignViewDefinition",
+   "fields": [
+    {
+     "json": "dialect",
+     "go": "Dialect",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "query",
+     "go": "Query",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.GeneratedColumn": {
+   "kind": "struct",
+   "name": "GeneratedColumn",
+   "string": "bigquery.GeneratedColumn",
+   "fields": [
+    {
+     "json": "generatedExpressionInfo",
+     "go": "GeneratedExpressionInfo",
+     "type": "*bigquery.GeneratedExpressionInfo",
+     "omitempty": true
+    },
+    {
+     "json": "generatedMode",
+     "go": "GeneratedMode",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.GeneratedExpressionInfo": {
+   "kind": "struct",
+   "name": "GeneratedExpressionInfo",
+   "string": "bigquery.GeneratedExpressionInfo",
+   "fields": [
+    {
+     "json": "asynchronous",
+     "go": "Asynchronous",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "generationExpression",
+     "go": "GenerationExpression",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "stored",
+     "go": "Stored",
+     "type": "bool",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.GoogleSheetsOptions": {
+   "kind": "struct",
+   "name": "GoogleSheetsOptions",
+   "string": "bigquery.GoogleSheetsOptions",
+   "fields": [
+    {
+     "json": "range",
+     "go": "Range",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "skipLeadingRows",
+     "go": "SkipLeadingRows",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.HivePartitioningOptions": {
+   "kind": "struct",
+   "name": "HivePartitioningOptions",
+   "string": "bigquery.HivePartitioningOptions",
+   "fields": [
+    {
+     "json": "fields",
+     "go": "Fields",
+     "type": "[]string",
+     "omitempty": true
+    },
+    {
+     "json": "mode",
+     "go": "Mode",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "requirePartitionFilter",
+     "go": "RequirePartitionFilter",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "sourceUriPrefix",
+     "go": "SourceUriPrefix",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.JoinRestrictionPolicy": {
+   "kind": "struct",
+   "name": "JoinRestrictionPolicy",
+   "string": "bigquery.JoinRestrictionPolicy",
+   "fields": [
+    {
+     "json": "joinAllowedColumns",
+     "go": "JoinAllowedColumns",
+     "type": "[]string",
+     "omitempty": true
+    },
+    {
+     "json": "joinCondition",
+     "go": "JoinCondition",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.JsonOptions": {
+   "kind": "struct",
+   "name": "JsonOptions",
+   "string": "bigquery.JsonOptions",
+   "fields": [
+    {
+     "json": "encoding",
+     "go": "Encoding",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.LinkedDatasetMetadata": {
+   "kind": "struct",
+   "name": "LinkedDatasetMetadata",
+   "string": "bigquery.LinkedDatasetMetadata",
+   "fields": [
+    {
+     "json": "linkState",
+     "go": "LinkState",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.LinkedDatasetSource": {
+   "kind": "struct",
+   "name": "LinkedDatasetSource",
+   "string": "bigquery.LinkedDatasetSource",
+   "fields": [
+    {
+     "json": "sourceDataset",
+     "go": "SourceDataset",
+     "type": "*bigquery.DatasetReference",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.MaterializedViewDefinition": {
+   "kind": "struct",
+   "name": "MaterializedViewDefinition",
+   "string": "bigquery.MaterializedViewDefinition",
+   "fields": [
+    {
+     "json": "allowNonIncrementalDefinition",
+     "go": "AllowNonIncrementalDefinition",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "enableRefresh",
+     "go": "EnableRefresh",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "lastRefreshTime",
+     "go": "LastRefreshTime",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "maxStaleness",
+     "go": "MaxStaleness",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "query",
+     "go": "Query",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "refreshIntervalMs",
+     "go": "RefreshIntervalMs",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.MaterializedViewStatus": {
+   "kind": "struct",
+   "name": "MaterializedViewStatus",
+   "string": "bigquery.MaterializedViewStatus",
+   "fields": [
+    {
+     "json": "lastRefreshStatus",
+     "go": "LastRefreshStatus",
+     "type": "*bigquery.ErrorProto",
+     "omitempty": true
+    },
+    {
+     "json": "refreshWatermark",
+     "go": "RefreshWatermark",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.ModelDefinition": {
+   "kind": "struct",
+   "name": "ModelDefinition",
+   "string": "bigquery.ModelDefinition",
+   "fields": [
+    {
+     "json": "modelOptions",
+     "go": "ModelOptions",
+     "type": "*bigquery.ModelDefinitionModelOptions",
+     "omitempty": true
+    },
+    {
+     "json": "trainingRuns",
+     "go": "TrainingRuns",
+     "type": "[]*bigquery.BqmlTrainingRun",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.ModelDefinitionModelOptions": {
+   "kind": "struct",
+   "name": "ModelDefinitionModelOptions",
+   "string": "bigquery.ModelDefinitionModelOptions",
+   "fields": [
+    {
+     "json": "labels",
+     "go": "Labels",
+     "type": "[]string",
+     "omitempty": true
+    },
+    {
+     "json": "lossType",
+     "go": "LossType",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "modelType",
+     "go": "ModelType",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.ParquetOptions": {
+   "kind": "struct",
+   "name": "ParquetOptions",
+   "string": "bigquery.ParquetOptions",
+   "fields": [
+    {
+     "json": "enableListInference",
+     "go": "EnableListInference",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "enumAsString",
+     "go": "EnumAsString",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "mapTargetType",
+     "go": "MapTargetType",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.PartitionedColumn": {
+   "kind": "struct",
+   "name": "PartitionedColumn",
+   "string": "bigquery.PartitionedColumn",
+   "fields": [
+    {
+     "json": "field",
+     "go": "Field",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.PartitioningDefinition": {
+   "kind": "struct",
+   "name": "PartitioningDefinition",
+   "string": "bigquery.PartitioningDefinition",
+   "fields": [
+    {
+     "json": "partitionedColumn",
+     "go": "PartitionedColumn",
+     "type": "[]*bigquery.PartitionedColumn",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.PrivacyPolicy": {
+   "kind": "struct",
+   "name": "PrivacyPolicy",
+   "string": "bigquery.PrivacyPolicy",
+   "fields": [
+    {
+     "json": "aggregationThresholdPolicy",
+     "go": "AggregationThresholdPolicy",
+     "type": "*bigquery.AggregationThresholdPolicy",
+     "omitempty": true
+    },
+    {
+     "json": "differentialPrivacyPolicy",
+     "go": "DifferentialPrivacyPolicy",
+     "type": "*bigquery.DifferentialPrivacyPolicy",
+     "omitempty": true
+    },
+    {
+     "json": "joinRestrictionPolicy",
+     "go": "JoinRestrictionPolicy",
+     "type": "*bigquery.JoinRestrictionPolicy",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.RangePartitioning": {
+   "kind": "struct",
+   "name": "RangePartitioning",
+   "string": "bigquery.RangePartitioning",
+   "fields": [
+    {
+     "json": "field",
+     "go": "Field",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "range",
+     "go": "Range",
+     "type": "*bigquery.RangePartitioningRange",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.RangePartitioningRange": {
+   "kind": "struct",
+   "name": "RangePartitioningRange",
+   "string": "bigquery.RangePartitioningRange",
+   "fields": [
+    {
+     "json": "end",
+     "go": "End",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "interval",
+     "go": "Interval",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "start",
+     "go": "Start",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.RestrictionConfig": {
+   "kind": "struct",
+   "name": "RestrictionConfig",
+   "string": "bigquery.RestrictionConfig",
+   "fields": [
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.RoutineReference": {
+   "kind": "struct",
+   "name": "RoutineReference",
+   "string": "bigquery.RoutineReference",
+   "fields": [
+    {
+     "json": "datasetId",
+     "go": "DatasetId",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "projectId",
+     "go": "ProjectId",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "routineId",
+     "go": "RoutineId",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.SerDeInfo": {
+   "kind": "struct",
+   "name": "SerDeInfo",
+   "string": "bigquery.SerDeInfo",
+   "fields": [
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "parameters",
+     "go": "Parameters",
+     "type": "map[string]string",
+     "omitempty": true
+    },
+    {
+     "json": "serializationLibrary",
+     "go": "SerializationLibrary",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.SnapshotDefinition": {
+   "kind": "struct",
+   "name": "SnapshotDefinition",
+   "string": "bigquery.SnapshotDefinition",
+   "fields": [
+    {
+     "json": "baseTableReference",
+     "go": "BaseTableReference",
+     "type": "*bigquery.TableReference",
+     "omitempty": true
+    },
+    {
+     "json": "snapshotTime",
+     "go": "SnapshotTime",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.StorageDescriptor": {
+   "kind": "struct",
+   "name": "StorageDescriptor",
+   "string": "bigquery.StorageDescriptor",
+   "fields": [
+    {
+     "json": "inputFormat",
+     "go": "InputFormat",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "locationUri",
+     "go": "LocationUri",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "outputFormat",
+     "go": "OutputFormat",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "serdeInfo",
+     "go": "SerdeInfo",
+     "type": "*bigquery.SerDeInfo",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.Streamingbuffer": {
+   "kind": "struct",
+   "name": "Streamingbuffer",
+   "string": "bigquery.Streamingbuffer",
+   "fields": [
+    {
+     "json": "estimatedBytes",
+     "go": "EstimatedBytes",
+     "type": "uint64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "estimatedRows",
+     "go": "EstimatedRows",
+     "type": "uint64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "oldestEntryTime",
+     "go": "OldestEntryTime",
+     "type": "uint64",
+     "quoted": true,
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.Table": {
+   "kind": "struct",
+   "name": "Table",
+   "string": "bigquery.Table",
+   "fields": [
+    {
+     "json": "biglakeConfiguration",
+     "go": "BiglakeConfiguration",
+     "type": "*bigquery.BigLakeConfiguration",
+     "omitempty": true
+    },
+    {
+     "json": "cloneDefinition",
+     "go": "CloneDefinition",
+     "type": "*bigquery.CloneDefinition",
+     "omitempty": true
+    },
+    {
+     "json": "clustering",
+     "go": "Clustering",
+     "type": "*bigquery.Clustering",
+     "omitempty": true
+    },
+    {
+     "json": "creationTime",
+     "go": "CreationTime",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "defaultCollation",
+     "go": "DefaultCollation",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "defaultRoundingMode",
+     "go": "DefaultRoundingMode",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "description",
+     "go": "Description",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "encryptionConfiguration",
+     "go": "EncryptionConfiguration",
+     "type": "*bigquery.EncryptionConfiguration",
+     "omitempty": true
+    },
+    {
+     "json": "etag",
+     "go": "Etag",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "expirationTime",
+     "go": "ExpirationTime",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "externalCatalogTableOptions",
+     "go": "ExternalCatalogTableOptions",
+     "type": "*bigquery.ExternalCatalogTableOptions",
+     "omitempty": true
+    },
+    {
+     "json": "externalDataConfiguration",
+     "go": "ExternalDataConfiguration",
+     "type": "*bigquery.ExternalDataConfiguration",
+     "omitempty": true
+    },
+    {
+     "json": "friendlyName",
+     "go": "FriendlyName",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "id",
+     "go": "Id",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "kind",
+     "go": "Kind",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "labels",
+     "go": "Labels",
+     "type": "map[string]string",
+     "omitempty": true
+    },
+    {
+     "json": "lastModifiedTime",
+     "go": "LastModifiedTime",
+     "type": "uint64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "location",
+     "go": "Location",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "managedTableType",
+     "go": "ManagedTableType",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "materializedView",
+     "go": "MaterializedView",
+     "type": "*bigquery.MaterializedViewDefinition",
+     "omitempty": true
+    },
+    {
+     "json": "materializedViewStatus",
+     "go": "MaterializedViewStatus",
+     "type": "*bigquery.MaterializedViewStatus",
+     "omitempty": true
+    },
+    {
+     "json": "maxStaleness",
+     "go": "MaxStaleness",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "model",
+     "go": "Model",
+     "type": "*bigquery.ModelDefinition",
+     "omitempty": true
+    },
+    {
+     "json": "numActiveLogicalBytes",
+     "go": "NumActiveLogicalBytes",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "numActivePhysicalBytes",
+     "go": "NumActivePhysicalBytes",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "numBytes",
+     "go": "NumBytes",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "numCurrentPhysicalBytes",
+     "go": "NumCurrentPhysicalBytes",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "numLongTermBytes",
+     "go": "NumLongTermBytes",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "numLongTermLogicalBytes",
+     "go": "NumLongTermLogicalBytes",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "numLongTermPhysicalBytes",
+     "go": "NumLongTermPhysicalBytes",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "numPartitions",
+     "go": "NumPartitions",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "numPhysicalBytes",
+     "go": "NumPhysicalBytes",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "numRows",
+     "go": "NumRows",
+     "type": "uint64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "numTimeTravelPhysicalBytes",
+     "go": "NumTimeTravelPhysicalBytes",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "numTotalLogicalBytes",
+     "go": "NumTotalLogicalBytes",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "numTotalPhysicalBytes",
+     "go": "NumTotalPhysicalBytes",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "partitionDefinition",
+     "go": "PartitionDefinition",
+     "type": "*bigquery.PartitioningDefinition",
+     "omitempty": true
+    },
+    {
+     "json": "rangePartitioning",
+     "go": "RangePartitioning",
+     "type": "*bigquery.RangePartitioning",
+     "omitempty": true
+    },
+    {
+     "json": "replicas",
+     "go": "Replicas",
+     "type": "[]*bigquery.TableReference",
+     "omitempty": true
+    },
+    {
+     "json": "requirePartitionFilter",
+     "go": "RequirePartitionFilter",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "resourceTags",
+     "go": "ResourceTags",
+     "type": "map[string]string",
+     "omitempty": true
+    },
+    {
+     "json": "restrictions",
+     "go": "Restrictions",
+     "type": "*bigquery.RestrictionConfig",
+     "omitempty": true
+    },
+    {
+     "json": "schema",
+     "go": "Schema",
+     "type": "*bigquery.TableSchema",
+     "omitempty": true
+    },
+    {
+     "json": "selfLink",
+     "go": "SelfLink",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "snapshotDefinition",
+     "go": "SnapshotDefinition",
+     "type": "*bigquery.SnapshotDefinition",
+     "omitempty": true
+    },
+    {
+     "json": "streamingBuffer",
+     "go": "StreamingBuffer",
+     "type": "*bigquery.Streamingbuffer",
+     "omitempty": true
+    },
+    {
+     "json": "tableConstraints",
+     "go": "TableConstraints",
+     "type": "*bigquery.TableConstraints",
+     "omitempty": true
+    },
+    {
+     "json": "tableReference",
+     "go": "TableReference",
+     "type": "*bigquery.TableReference",
+     "omitempty": true
+    },
+    {
+     "json": "tableReplicationInfo",
+     "go": "TableReplicationInfo",
+     "type": "*bigquery.TableReplicationInfo",
+     "omitempty": true
+    },
+    {
+     "json": "timePartitioning",
+     "go": "TimePartitioning",
+     "type": "*bigquery.TimePartitioning",
+     "omitempty": true
+    },
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "view",
+     "go": "View",
+     "type": "*bigquery.ViewDefinition",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableConstraints": {
+   "kind": "struct",
+   "name": "TableConstraints",
+   "string": "bigquery.TableConstraints",
+   "fields": [
+    {
+     "json": "foreignKeys",
+     "go": "ForeignKeys",
+     "type": "[]*bigquery.TableConstraintsForeignKeys",
+     "omitempty": true
+    },
+    {
+     "json": "primaryKey",
+     "go": "PrimaryKey",
+     "type": "*bigquery.TableConstraintsPrimaryKey",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableConstraintsForeignKeys": {
+   "kind": "struct",
+   "name": "TableConstraintsForeignKeys",
+   "string": "bigquery.TableConstraintsForeignKeys",
+   "fields": [
+    {
+     "json": "columnReferences",
+     "go": "ColumnReferences",
+     "type": "[]*bigquery.TableConstraintsForeignKeysColumnReferences",
+     "omitempty": true
+    },
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "referencedTable",
+     "go": "ReferencedTable",
+     "type": "*bigquery.TableConstraintsForeignKeysReferencedTable",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableConstraintsForeignKeysColumnReferences": {
+   "kind": "struct",
+   "name": "TableConstraintsForeignKeysColumnReferences",
+   "string": "bigquery.TableConstraintsForeignKeysColumnReferences",
+   "fields": [
+    {
+     "json": "referencedColumn",
+     "go": "ReferencedColumn",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "referencingColumn",
+     "go": "ReferencingColumn",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableConstraintsForeignKeysReferencedTable": {
+   "kind": "struct",
+   "name": "TableConstraintsForeignKeysReferencedTable",
+   "string": "bigquery.TableConstraintsForeignKeysReferencedTable",
+   "fields": [
+    {
+     "json": "datasetId",
+     "go": "DatasetId",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "projectId",
+     "go": "ProjectId",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "tableId",
+     "go": "TableId",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableConstraintsPrimaryKey": {
+   "kind": "struct",
+   "name": "TableConstraintsPrimaryKey",
+   "string": "bigquery.TableConstraintsPrimaryKey",
+   "fields": [
+    {
+     "json": "columns",
+     "go": "Columns",
+     "type": "[]string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableFieldSchema": {
+   "kind": "struct",
+   "name": "TableFieldSchema",
+   "string": "bigquery.TableFieldSchema",
+   "fields": [
+    {
+     "json": "categories",
+     "go": "Categories",
+     "type": "*bigquery.TableFieldSchemaCategories",
+     "omitempty": true
+    },
+    {
+     "json": "collation",
+     "go": "Collation",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "dataGovernanceTagsInfo",
+     "go": "DataGovernanceTagsInfo",
+     "type": "*bigquery.TableFieldSchemaDataGovernanceTagsInfo",
+     "omitempty": true
+    },
+    {
+     "json": "dataPolicies",
+     "go": "DataPolicies",
+     "type": "[]*bigquery.DataPolicyOption",
+     "omitempty": true
+    },
+    {
+     "json": "dataPolicyList",
+     "go": "DataPolicyList",
+     "type": "*bigquery.DataPolicyList",
+     "omitempty": true
+    },
+    {
+     "json": "defaultValueExpression",
+     "go": "DefaultValueExpression",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "description",
+     "go": "Description",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "fields",
+     "go": "Fields",
+     "type": "[]*bigquery.TableFieldSchema",
+     "omitempty": true
+    },
+    {
+     "json": "foreignTypeDefinition",
+     "go": "ForeignTypeDefinition",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "generatedColumn",
+     "go": "GeneratedColumn",
+     "type": "*bigquery.GeneratedColumn",
+     "omitempty": true
+    },
+    {
+     "json": "maxLength",
+     "go": "MaxLength",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "mode",
+     "go": "Mode",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "name",
+     "go": "Name",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "policyTags",
+     "go": "PolicyTags",
+     "type": "*bigquery.TableFieldSchemaPolicyTags",
+     "omitempty": true
+    },
+    {
+     "json": "precision",
+     "go": "Precision",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "rangeElementType",
+     "go": "RangeElementType",
+     "type": "*bigquery.TableFieldSchemaRangeElementType",
+     "omitempty": true
+    },
+    {
+     "json": "roundingMode",
+     "go": "RoundingMode",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "scale",
+     "go": "Scale",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "timestampPrecision",
+     "go": "TimestampPrecision",
+     "type": "*int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableFieldSchemaCategories": {
+   "kind": "struct",
+   "name": "TableFieldSchemaCategories",
+   "string": "bigquery.TableFieldSchemaCategories",
+   "fields": [
+    {
+     "json": "names",
+     "go": "Names",
+     "type": "[]string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableFieldSchemaDataGovernanceTagsInfo": {
+   "kind": "struct",
+   "name": "TableFieldSchemaDataGovernanceTagsInfo",
+   "string": "bigquery.TableFieldSchemaDataGovernanceTagsInfo",
+   "fields": [
+    {
+     "json": "dataGovernanceTags",
+     "go": "DataGovernanceTags",
+     "type": "map[string]string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableFieldSchemaPolicyTags": {
+   "kind": "struct",
+   "name": "TableFieldSchemaPolicyTags",
+   "string": "bigquery.TableFieldSchemaPolicyTags",
+   "fields": [
+    {
+     "json": "names",
+     "go": "Names",
+     "type": "[]string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableFieldSchemaRangeElementType": {
+   "kind": "struct",
+   "name": "TableFieldSchemaRangeElementType",
+   "string": "bigquery.TableFieldSchemaRangeElementType",
+   "fields": [
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableList": {
+   "kind": "struct",
+   "name": "TableList",
+   "string": "bigquery.TableList",
+   "fields": [
+    {
+     "json": "etag",
+     "go": "Etag",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "kind",
+     "go": "Kind",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "nextPageToken",
+     "go": "NextPageToken",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "tables",
+     "go": "Tables",
+     "type": "[]*bigquery.TableListTables",
+     "omitempty": true
+    },
+    {
+     "json": "totalItems",
+     "go": "TotalItems",
+     "type": "int64",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableListTables": {
+   "kind": "struct",
+   "name": "TableListTables",
+   "string": "bigquery.TableListTables",
+   "fields": [
+    {
+     "json": "clustering",
+     "go": "Clustering",
+     "type": "*bigquery.Clustering",
+     "omitempty": true
+    },
+    {
+     "json": "creationTime",
+     "go": "CreationTime",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "expirationTime",
+     "go": "ExpirationTime",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "friendlyName",
+     "go": "FriendlyName",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "id",
+     "go": "Id",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "kind",
+     "go": "Kind",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "labels",
+     "go": "Labels",
+     "type": "map[string]string",
+     "omitempty": true
+    },
+    {
+     "json": "rangePartitioning",
+     "go": "RangePartitioning",
+     "type": "*bigquery.RangePartitioning",
+     "omitempty": true
+    },
+    {
+     "json": "requirePartitionFilter",
+     "go": "RequirePartitionFilter",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "tableReference",
+     "go": "TableReference",
+     "type": "*bigquery.TableReference",
+     "omitempty": true
+    },
+    {
+     "json": "timePartitioning",
+     "go": "TimePartitioning",
+     "type": "*bigquery.TimePartitioning",
+     "omitempty": true
+    },
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "view",
+     "go": "View",
+     "type": "*bigquery.TableListTablesView",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableListTablesView": {
+   "kind": "struct",
+   "name": "TableListTablesView",
+   "string": "bigquery.TableListTablesView",
+   "fields": [
+    {
+     "json": "privacyPolicy",
+     "go": "PrivacyPolicy",
+     "type": "*bigquery.PrivacyPolicy",
+     "omitempty": true
+    },
+    {
+     "json": "useLegacySql",
+     "go": "UseLegacySql",
+     "type": "bool",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableReference": {
+   "kind": "struct",
+   "name": "TableReference",
+   "string": "bigquery.TableReference",
+   "fields": [
+    {
+     "json": "datasetId",
+     "go": "DatasetId",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "projectId",
+     "go": "ProjectId",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "tableId",
+     "go": "TableId",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableReplicationInfo": {
+   "kind": "struct",
+   "name": "TableReplicationInfo",
+   "string": "bigquery.TableReplicationInfo",
+   "fields": [
+    {
+     "json": "replicatedSourceLastRefreshTime",
+     "go": "ReplicatedSourceLastRefreshTime",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "replicationError",
+     "go": "ReplicationError",
+     "type": "*bigquery.ErrorProto",
+     "omitempty": true
+    },
+    {
+     "json": "replicationIntervalMs",
+     "go": "ReplicationIntervalMs",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "replicationStatus",
+     "go": "ReplicationStatus",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "sourceTable",
+     "go": "SourceTable",
+     "type": "*bigquery.TableReference",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TableSchema": {
+   "kind": "struct",
+   "name": "TableSchema",
+   "string": "bigquery.TableSchema",
+   "fields": [
+    {
+     "json": "fields",
+     "go": "Fields",
+     "type": "[]*bigquery.TableFieldSchema",
+     "omitempty": true
+    },
+    {
+     "json": "foreignTypeInfo",
+     "go": "ForeignTypeInfo",
+     "type": "*bigquery.ForeignTypeInfo",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.TimePartitioning": {
+   "kind": "struct",
+   "name": "TimePartitioning",
+   "string": "bigquery.TimePartitioning",
+   "fields": [
+    {
+     "json": "expirationMs",
+     "go": "ExpirationMs",
+     "type": "int64",
+     "quoted": true,
+     "omitempty": true
+    },
+    {
+     "json": "field",
+     "go": "Field",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "requirePartitionFilter",
+     "go": "RequirePartitionFilter",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "type",
+     "go": "Type",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.UserDefinedFunctionResource": {
+   "kind": "struct",
+   "name": "UserDefinedFunctionResource",
+   "string": "bigquery.UserDefinedFunctionResource",
+   "fields": [
+    {
+     "json": "inlineCode",
+     "go": "InlineCode",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "resourceUri",
+     "go": "ResourceUri",
+     "type": "string",
+     "omitempty": true
+    }
+   ]
+  },
+  "bigquery.ViewDefinition": {
+   "kind": "struct",
+   "name": "ViewDefinition",
+   "string": "bigquery.ViewDefinition",
+   "fields": [
+    {
+     "json": "foreignDefinitions",
+     "go": "ForeignDefinitions",
+     "type": "[]*bigquery.ForeignViewDefinition",
+     "omitempty": true
+    },
+    {
+     "json": "privacyPolicy",
+     "go": "PrivacyPolicy",
+     "type": "*bigquery.PrivacyPolicy",
+     "omitempty": true
+    },
+    {
+     "json": "query",
+     "go": "Query",
+     "type": "string",
+     "omitempty": true
+    },
+    {
+     "json": "useExplicitColumnNames",
+     "go": "UseExplicitColumnNames",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "useLegacySql",
+     "go": "UseLegacySql",
+     "type": "bool",
+     "omitempty": true
+    },
+    {
+     "json": "userDefinedFunctionResources",
+     "go": "UserDefinedFunctionResources",
+     "type": "[]*bigquery.UserDefinedFunctionResource",
+     "omitempty": true
+    }
+   ]
+  },
+  "bool": {
+   "kind": "bool",
+   "name": "bool",
+   "string": "bool"
+  },
+  "float64": {
+   "kind": "float64",
+   "name": "float64",
+   "string": "float64"
+  },
+  "googleapi.Error": {
+   "kind": "struct",
+   "name": "Error",
+   "string": "googleapi.Error",
+   "fields": [
+    {
+     "json": "code",
+     "go": "Code",
+     "type": "int"
+    },
+    {
+     "json": "message",
+     "go": "Message",
+     "type": "string"
+    },
+    {
+     "json": "details",
+     "go": "Details",
+     "type": "[]interface {}"
+    },
+    {
+     "json": "Body",
+     "go": "Body",
+     "type": "string"
+    },
+    {
+     "json": "Header",
+     "go": "Header",
+     "type": "http.Header"
+    },
+    {
+     "json": "Errors",
+     "go": "Errors",
+     "type": "[]googleapi.ErrorItem"
+    }
+   ]
+  },
+  "googleapi.ErrorItem": {
+   "kind": "struct",
+   "name": "ErrorItem",
+   "string": "googleapi.ErrorItem",
+   "fields": [
+    {
+     "json": "reason",
+     "go": "Reason",
+     "type": "string"
+    },
+    {
+     "json": "message",
+     "go": "Message",
+     "type": "string"
+    }
+   ]
+  },
+  "http.Header": {
+   "kind": "map",
+   "name": "Header",
+   "string": "http.Header",
+   "elem": "[]string",
+   "key": "string"
+  },
+  "int": {
+   "kind": "int",
+   "name": "int",
+   "string": "int"
+  },
+  "int64": {
+   "kind": "int64",
+   "name": "int64",
+   "string": "int64"
+  },
+  "interface {}": {
+   "kind": "interface",
+   "name": "",
+   "string": "interface {}"
+  },
+  "main.errorReply": {
+   "kind": "struct",
+   "name": "errorReply",
+   "string": "main.errorReply",
+   "fields": [
+    {
+     "json": "error",
+     "go": "Error",
+     "type": "*googleapi.Error"
+    }
+   ]
+  },
+  "map[string]string": {
+   "kind": "map",
+   "name": "",
+   "string": "map[string]string",
+   "elem": "string",
+   "key": "string"
+  },
+  "string": {
+   "kind": "string",
+   "name": "string",
+   "string": "string"
+  },
+  "uint64": {
+   "kind": "uint64",
+   "name": "uint64",
+   "string": "uint64"
+  }
+ }
+}

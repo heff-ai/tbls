@@ -1,0 +1,6 @@
+{
+  "name": "sp_gac_invalid_json",
+  "construct_error": "invalid character 'o' in literal null (expecting 'u')",
+  "requests": [],
+  "api_calls": []
+}

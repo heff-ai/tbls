@@ -1,0 +1,21 @@
+{
+  "name": "sp_md_incomplete",
+  "service": "spanner",
+  "env": {
+    "GCE_METADATA_HOST": "{{HTTP}}"
+  },
+  "files": {},
+  "routes": [
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "path": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform%2Chttps%3A%2F%2Fwww.googleapis.com%2Fauth%2Fspanner.data",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\":\"x\"}"
+    }
+  ],
+  "calls": 1
+}

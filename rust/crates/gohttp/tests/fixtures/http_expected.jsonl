@@ -1,0 +1,206 @@
+{"name":"get-echo","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"get-echo-query","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 111\nUNC false\nH Content-Length: 111\nH Content-Type: text/plain\nBODY GET /echo?a=1\u0026b=%20x HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"get-json","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 29\nUNC false\nH Content-Length: 29\nH Content-Type: application/json\nBODY {\"name\":\"testdb\",\"tables\":[]}\n"}
+{"name":"head","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 1234\nUNC false\nH Content-Length: 1234\nBODY \n"}
+{"name":"post-body","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 161\nUNC false\nH Content-Length: 161\nH Content-Type: text/plain\nBODY POST /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aContent-Length: 9\\x0d\\x0aContent-Type: application/json\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a{\"k\":\"v\"}\n"}
+{"name":"post-empty","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 120\nUNC false\nH Content-Length: 120\nH Content-Type: text/plain\nBODY POST /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aContent-Length: 0\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"put-empty","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 119\nUNC false\nH Content-Length: 119\nH Content-Type: text/plain\nBODY PUT /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aContent-Length: 0\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"delete","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY DELETE /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"custom-headers","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 130\nUNC false\nH Content-Length: 130\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: tbls-test/1\\x0d\\x0aAccept: */*\\x0d\\x0aX-A: 1\\x0d\\x0aX-A: 3\\x0d\\x0aX-B: 2\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"empty-ua","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 68\nUNC false\nH Content-Length: 68\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"accept-encoding-set","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 43\nUNC false\nH Content-Encoding: gzip\nH Content-Length: 43\nH Vary: Accept-Encoding\nBODY \\x1f\\x8b\\x08\\x00\\x00\\x00\\x00\\x00\\x00\\xff\\x01\\x14\\x00\\xeb\\xff{\"compressed\":true}\\x0a\\xf3\\xfd\\xf8\\xf8\\x14\\x00\\x00\\x00\n"}
+{"name":"range-no-gzip","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 20\nUNC false\nH Content-Length: 20\nH Content-Type: application/json\nBODY {\"compressed\":true}\\x0a\n"}
+{"name":"host-override","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 101\nUNC false\nH Content-Length: 101\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: example.org:8080\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"userinfo-basic","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 135\nUNC false\nH Content-Length: 135\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAuthorization: Basic dXNlcjpwQHNz\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"userinfo-noauth-override","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 125\nUNC false\nH Content-Length: 125\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAuthorization: Bearer t\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"status-404","out":"STATUS 404 Not Found\nPROTO HTTP/1.1\nCL 5\nUNC false\nH Content-Length: 5\nBODY error\n"}
+{"name":"status-500","out":"STATUS 500 Internal Server Error\nPROTO HTTP/1.1\nCL 5\nUNC false\nH Content-Length: 5\nBODY error\n"}
+{"name":"notfound","out":"STATUS 404 Not Found\nPROTO HTTP/1.1\nCL 9\nUNC false\nH Content-Length: 9\nBODY not found\n"}
+{"name":"keepalive-reuse","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 19\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 19\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 19\n"}
+{"name":"no-keepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 20\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 21\n"}
+{"name":"conn-close-hdr","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 22\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 23\n"}
+{"name":"encoded-path","out":"STATUS 404 Not Found\nPROTO HTTP/1.1\nCL 9\nUNC false\nH Content-Length: 9\nBODY not found\n"}
+{"name":"trailing-colon-port","out":"NEWREQ parse \"http://127.0.0.1:{eph}:/echo\": invalid port \":8080:\" after host"}
+{"name":"gzip","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC true\nH Vary: Accept-Encoding\nBODY {\"compressed\":true}\\x0a\n"}
+{"name":"gzip-multi","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC true\nH Vary: Accept-Encoding\nBODY {\"compressed\":true}\\x0asecond member\\x0a\n"}
+{"name":"gzip-badcrc","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC true\nH Vary: Accept-Encoding\nBODYERR gzip: invalid checksum after 20\n"}
+{"name":"gzip-trunc","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC true\nH Vary: Accept-Encoding\nBODYERR unexpected EOF after 20\n"}
+{"name":"gzip-chunked","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC true\nBODY chunked gzip body\\x0a\n"}
+{"name":"gzip-disabled","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 20\nUNC false\nH Content-Length: 20\nH Content-Type: application/json\nBODY {\"compressed\":true}\\x0a\n"}
+{"name":"raw-gzip-badheader","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC true\nBODYERR unexpected EOF after 0\n"}
+{"name":"raw-gzip-empty","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Content-Encoding: gzip\nH Content-Length: 0\nBODY \n"}
+{"name":"raw-gzip-uppercase","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC true\nBODYERR unexpected EOF after 0\n"}
+{"name":"raw-bad-status-line","out":"ERR Get \"http://127.0.0.1:{plain}/raw/bad-status-line\": net/http: HTTP/1.x transport connection broken: malformed HTTP response \"HTTP/1.1\""}
+{"name":"raw-bad-code","out":"ERR Get \"http://127.0.0.1:{plain}/raw/bad-code\": net/http: HTTP/1.x transport connection broken: malformed HTTP status code \"2x0\""}
+{"name":"raw-short-code","out":"ERR Get \"http://127.0.0.1:{plain}/raw/short-code\": net/http: HTTP/1.x transport connection broken: malformed HTTP status code \"20\""}
+{"name":"raw-bad-version","out":"ERR Get \"http://127.0.0.1:{plain}/raw/bad-version\": net/http: HTTP/1.x transport connection broken: malformed HTTP version \"HTTZ/1.1\""}
+{"name":"raw-no-colon","out":"ERR Get \"http://127.0.0.1:{plain}/raw/no-colon\": net/http: HTTP/1.x transport connection broken: malformed MIME header: missing colon: \"BadHeader\""}
+{"name":"raw-space-key","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Bad Key: v\nH Content-Length: 0\nBODY \n"}
+{"name":"raw-bad-key","out":"ERR Get \"http://127.0.0.1:{plain}/raw/bad-key\": net/http: HTTP/1.x transport connection broken: malformed MIME header line: \"Bad@Key: v\""}
+{"name":"raw-bad-value","out":"ERR Get \"http://127.0.0.1:{plain}/raw/bad-value\": net/http: HTTP/1.x transport connection broken: malformed MIME header line: \"X: a\\x01b\""}
+{"name":"raw-bad-cl","out":"ERR Get \"http://127.0.0.1:{plain}/raw/bad-cl\": net/http: HTTP/1.x transport connection broken: bad Content-Length \"abc\""}
+{"name":"raw-neg-cl","out":"ERR Get \"http://127.0.0.1:{plain}/raw/neg-cl\": net/http: HTTP/1.x transport connection broken: bad Content-Length \"-1\""}
+{"name":"raw-empty-cl","out":"ERR Get \"http://127.0.0.1:{plain}/raw/empty-cl\": net/http: HTTP/1.x transport connection broken: invalid empty Content-Length \"\""}
+{"name":"raw-multi-cl","out":"ERR Get \"http://127.0.0.1:{plain}/raw/multi-cl\": net/http: HTTP/1.x transport connection broken: http: message cannot contain multiple Content-Length headers; got [\"2\" \"3\"]"}
+{"name":"raw-multi-cl-same","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nBODY ab\n"}
+{"name":"raw-te-gzip","out":"ERR Get \"http://127.0.0.1:{plain}/raw/te-gzip\": net/http: HTTP/1.x transport connection broken: unsupported transfer encoding: \"gzip\""}
+{"name":"raw-te-multi","out":"ERR Get \"http://127.0.0.1:{plain}/raw/te-multi\": net/http: HTTP/1.x transport connection broken: too many transfer encodings: [\"chunked\" \"chunked\"]"}
+{"name":"raw-te-http10","out":"STATUS 200 OK\nPROTO HTTP/1.0\nCL -1\nUNC false\nBODY 5\\x0d\\x0ahello\\x0d\\x0a0\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"raw-short-body","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 10\nUNC false\nH Content-Length: 10\nBODYERR unexpected EOF after 5\n"}
+{"name":"raw-until-close","out":"STATUS 200 OK\nPROTO HTTP/1.0\nCL -1\nUNC false\nH X-A: 1\nBODY body until close\n"}
+{"name":"raw-until-close11","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC false\nBODY body until close\n"}
+{"name":"raw-chunk-ok","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC false\nBODY hello world\n"}
+{"name":"raw-chunk-bad-hex","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC false\nBODYERR invalid byte in chunk length after 0\n"}
+{"name":"raw-chunk-empty-hex","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC false\nBODYERR empty hex number for chunk length after 0\n"}
+{"name":"raw-chunk-big-hex","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC false\nBODYERR http chunk length too large after 0\n"}
+{"name":"raw-chunk-bare-lf","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC false\nBODYERR chunked line ends with bare LF after 0\n"}
+{"name":"raw-chunk-cr","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC false\nBODYERR invalid CR in chunked line after 0\n"}
+{"name":"raw-chunk-trunc","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC false\nBODYERR unexpected EOF after 3\n"}
+{"name":"raw-chunk-bad-end","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC false\nBODYERR malformed chunked encoding after 5\n"}
+{"name":"raw-chunk-no-trailer-end","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC false\nBODYERR http: unexpected EOF reading trailer after 5\n"}
+{"name":"raw-eof","out":"ERR Get \"http://127.0.0.1:{plain}/raw/eof\": EOF"}
+{"name":"raw-partial-status","out":"ERR Get \"http://127.0.0.1:{plain}/raw/partial-status\": net/http: HTTP/1.x transport connection broken: unexpected EOF"}
+{"name":"raw-partial-headers","out":"ERR Get \"http://127.0.0.1:{plain}/raw/partial-headers\": net/http: HTTP/1.x transport connection broken: unexpected EOF"}
+{"name":"raw-initial-space","out":"ERR Get \"http://127.0.0.1:{plain}/raw/initial-space\": net/http: HTTP/1.x transport connection broken: malformed MIME header initial line: \" X: y\""}
+{"name":"raw-continuation","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Content-Length: 0\nH X: a b c\nBODY \n"}
+{"name":"raw-continue-100","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nBODY ok\n"}
+{"name":"raw-status-204-cl","out":"STATUS 204 No Content\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Content-Length: 5\nBODY \n"}
+{"name":"raw-status-304","out":"STATUS 304 Not Modified\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Etag: x\nBODY \n"}
+{"name":"raw-http10-ka","out":"STATUS 200 OK\nPROTO HTTP/1.0\nCL 2\nUNC false\nH Connection: keep-alive\nH Content-Length: 2\nBODY ok\n"}
+{"name":"raw-code-only","out":"STATUS 200\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Content-Length: 0\nBODY \n"}
+{"name":"raw-spaces-status","out":"STATUS 404   Not  Found \nPROTO HTTP/1.1\nCL 0\nUNC false\nH Content-Length: 0\nBODY \n"}
+{"name":"raw-pragma","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Cache-Control: no-cache\nH Content-Length: 0\nH Pragma: no-cache\nBODY \n"}
+{"name":"raw-conn-close","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nBODY ok\n"}
+{"name":"raw-lf-only","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH X-Lf: 1\nBODY ok\n"}
+{"name":"raw-dup-headers","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Content-Length: 0\nH Set-Cookie: a=1\nH Set-Cookie: b=2\nH X-Mixed-Case: v\nBODY \n"}
+{"name":"raw-status-999","out":"STATUS 999 Weird\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Content-Length: 0\nBODY \n"}
+{"name":"raw-http2-version","out":"STATUS 200 OK\nPROTO HTTP/2.0\nCL 0\nUNC false\nH Content-Length: 0\nBODY \n"}
+{"name":"raw-http-1-2","out":"STATUS 200 OK\nPROTO HTTP/1.2\nCL 0\nUNC false\nH Content-Length: 0\nBODY \n"}
+{"name":"raw-non-ascii-header","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Content-Length: 0\nH X-U: caf\\xc3\\xa9\nBODY \n"}
+{"name":"raw-head-short-body","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 10\nUNC false\nH Content-Length: 10\nBODY \n"}
+{"name":"redirect-3","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 144\nUNC false\nH Content-Length: 144\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aReferer: http://127.0.0.1:{plain}/redirect/0\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"redirect-10","out":"ERR Get \"/echo\": stopped after 10 redirects"}
+{"name":"redirect-11","out":"ERR Get \"/redirect/0\": stopped after 10 redirects"}
+{"name":"redirect-loop","out":"ERR Get \"/loop\": stopped after 10 redirects"}
+{"name":"redirect-noloc","out":"STATUS 302 Found\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Content-Length: 0\nBODY \n"}
+{"name":"redirect-badloc","out":"ERR Get \"http://127.0.0.1:{plain}/badloc\": failed to parse Location header \"http://[::1\": parse \"http://[::1\": missing ']' in host"}
+{"name":"redirect-303-post","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 137\nUNC false\nH Content-Length: 137\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aReferer: http://127.0.0.1:{plain}/303\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"redirect-307-post","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 187\nUNC false\nH Content-Length: 187\nH Content-Type: text/plain\nBODY POST /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aContent-Length: 4\\x0d\\x0aContent-Type: text/plain\\x0d\\x0aReferer: http://127.0.0.1:{plain}/307\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0adata\n"}
+{"name":"redirect-308-get","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 146\nUNC false\nH Content-Length: 146\nH Content-Type: text/plain\nBODY GET /echo?from=308 HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aReferer: http://127.0.0.1:{plain}/308\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"redirect-relative","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 154\nUNC false\nH Content-Length: 154\nH Content-Type: text/plain\nBODY GET /echo?x=1 HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aReferer: http://127.0.0.1:{plain}/relative/a/b?y=2\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"redirect-cross-host-auth","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 200\nUNC false\nH Content-Length: 200\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain2}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAuthorization: secret\\x0d\\x0aCookie: c=1\\x0d\\x0aReferer: http://127.0.0.1:{plain}/abs-redirect?plain2\\x0d\\x0aX-Keep: 1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"redirect-userinfo","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 171\nUNC false\nH Content-Length: 171\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAuthorization: Basic dTpw\\x0d\\x0aReferer: http://127.0.0.1:{plain}/redirect/0\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"redirect-to-https","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 155\nUNC false\nH Content-Length: 155\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_good}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aReferer: http://127.0.0.1:{plain}/abs-redirect?tls_good\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"redirect-host-override","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 140\nUNC false\nH Content-Length: 140\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: example.org\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aReferer: http://127.0.0.1:{plain}/redirect/0\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"redirect-referer-explicit","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 130\nUNC false\nH Content-Length: 130\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aReferer: http://ref.example/\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"bad-scheme","out":"ERR Get \"ftp://127.0.0.1:{plain}/x\": unsupported protocol scheme \"ftp\""}
+{"name":"no-scheme","out":"NEWREQ parse \"127.0.0.1:{plain}/x\": first path segment in URL cannot contain colon"}
+{"name":"no-host","out":"ERR Get \"http:///path\": http: no Host in request URL"}
+{"name":"bad-url","out":"NEWREQ parse \"http://[::1/x\": missing ']' in host"}
+{"name":"bad-url-escape","out":"NEWREQ parse \"http://127.0.0.1:{plain}/%zz\": invalid URL escape \"%zz\""}
+{"name":"bad-method","out":"NEWREQ net/http: invalid method \"GE T\""}
+{"name":"bad-header-name","out":"ERR Get \"http://127.0.0.1:{plain}/echo\": net/http: invalid header field name \"Bad Name\""}
+{"name":"bad-header-value","out":"ERR Get \"http://127.0.0.1:{plain}/echo\": net/http: invalid header field value for \"X-Bad\""}
+{"name":"refused","out":"ERR Get \"http://127.0.0.1:{refused}/\": dial tcp 127.0.0.1:{refused}: connect: connection refused"}
+{"name":"refused-v6","out":"ERR Get \"http://[::1]:{refused}/\": dial tcp [::1]:{refused}: socket: address family not supported by protocol"}
+{"name":"close-on-connect","out":"ERR Get \"http://127.0.0.1:{close}/\": EOF"}
+{"name":"reset-on-request","out":"ERR Get \"http://127.0.0.1:{reset}/\": read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
+{"name":"https-reset","out":"ERR Get \"https://127.0.0.1:{reset}/\": read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
+{"name":"garbage-server","out":"ERR Get \"http://127.0.0.1:{garbage}/\": net/http: HTTP/1.x transport connection broken: malformed HTTP response \"SSH-2.0-OpenSSH_9.0\""}
+{"name":"bad-port","out":"ERR Get \"http://127.0.0.1:{eph}/\": dial tcp: address 99999: invalid port"}
+{"name":"method-lower","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY get /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"timeout-headers","out":"ERR Get \"http://127.0.0.1:{plain}/slow-headers\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)"}
+{"name":"timeout-body","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 10\nUNC false\nH Content-Length: 10\nBODYERR context deadline exceeded (Client.Timeout or context cancellation while reading body) after 5\n"}
+{"name":"timeout-ok","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 29\nUNC false\nH Content-Length: 29\nH Content-Type: application/json\nBODY {\"name\":\"testdb\",\"tables\":[]}\n"}
+{"name":"https-tls_good","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_good}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"https-tls_chain","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_chain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"https-tls_nochain","out":"ERR Get \"https://127.0.0.1:{tls_nochain}/echo\": tls: failed to verify certificate: x509: certificate signed by unknown authority"}
+{"name":"https-tls_wronghost","out":"ERR Get \"https://127.0.0.1:{tls_wronghost}/echo\": tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because it doesn't contain any IP SANs"}
+{"name":"https-tls_expired","out":"ERR Get \"https://127.0.0.1:{tls_expired}/echo\": tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time {now} is after 2001-01-01T00:00:00Z"}
+{"name":"https-tls_notyet","out":"ERR Get \"https://127.0.0.1:{tls_notyet}/echo\": tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time {now} is before 2090-01-01T00:00:00Z"}
+{"name":"https-tls_selfsigned","out":"ERR Get \"https://127.0.0.1:{tls_selfsigned}/echo\": tls: failed to verify certificate: x509: certificate signed by unknown authority"}
+{"name":"https-tls_ecdsa","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_ecdsa}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"https-tls_ed25519","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_ed25519}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"https-tls_cnonly","out":"ERR Get \"https://127.0.0.1:{tls_cnonly}/echo\": tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because it doesn't contain any IP SANs"}
+{"name":"https-tls12","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls12}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"https-localhost-name","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: localhost:{tls_good}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"https-v6","out":"ERR Get \"https://[::1]:{tls_good}/echo\": dial tcp [::1]:{tls_good}: socket: address family not supported by protocol"}
+{"name":"https-servername-override","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_wronghost}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"https-servername-bad","out":"ERR Get \"https://127.0.0.1:{tls_good}/echo\": tls: failed to verify certificate: x509: certificate is valid for localhost, proxied.test, not nothere.example"}
+{"name":"https-insecure-selfsigned","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_selfsigned}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"https-insecure-expired","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 29\nUNC false\nH Content-Length: 29\nH Content-Type: application/json\nBODY {\"name\":\"testdb\",\"tables\":[]}\n"}
+{"name":"https-decoy-root","out":"ERR Get \"https://127.0.0.1:{tls_good}/echo\": tls: failed to verify certificate: x509: certificate signed by unknown authority (possibly because of \"crypto/rsa: verification error\" while trying to verify candidate authority certificate \"gohttp Test Root\")"}
+{"name":"https-other-root","out":"ERR Get \"https://127.0.0.1:{tls_good}/echo\": tls: failed to verify certificate: x509: certificate signed by unknown authority"}
+{"name":"https-both-roots","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_good}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"https-inter-as-root","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_nochain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"https-system-roots","out":"ERR Get \"https://127.0.0.1:{tls_good}/echo\": tls: failed to verify certificate: x509: certificate signed by unknown authority"}
+{"name":"https-empty-roots","out":"ERR Get \"https://127.0.0.1:{tls_good}/echo\": tls: failed to verify certificate: x509: certificate signed by unknown authority"}
+{"name":"https-clientauth-none","out":"ERR Get \"https://127.0.0.1:{tls_clientauth}/echo\": remote error: tls: certificate required"}
+{"name":"https-clientauth-ok","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_clientauth}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"https-clientauth-ec","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_clientauth}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"https-clientauth-other","out":"ERR Get \"https://127.0.0.1:{tls_clientauth}/echo\": remote error: tls: certificate required"}
+{"name":"https-garbage","out":"ERR Get \"https://127.0.0.1:{garbage}/\": tls: first record does not look like a TLS handshake"}
+{"name":"https-alert","out":"ERR Get \"https://127.0.0.1:{alert}/\": remote error: tls: internal error"}
+{"name":"https-close","out":"ERR Get \"https://127.0.0.1:{close}/\": EOF"}
+{"name":"https-refused","out":"ERR Get \"https://127.0.0.1:{refused}/\": dial tcp 127.0.0.1:{refused}: connect: connection refused"}
+{"name":"https-gzip","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC true\nH Vary: Accept-Encoding\nBODY {\"compressed\":true}\\x0a\n"}
+{"name":"https-keepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 11\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 11\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 11\n"}
+{"name":"https-raw-short-body","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 10\nUNC false\nH Content-Length: 10\nBODYERR unexpected EOF after 5\n"}
+{"name":"https-raw-until-close","out":"STATUS 200 OK\nPROTO HTTP/1.0\nCL -1\nUNC false\nH X-A: 1\nBODY body until close\n"}
+{"name":"https-raw-eof","out":"ERR Get \"https://127.0.0.1:{tls_good}/raw/eof\": EOF"}
+{"name":"proxy-http","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 136\nUNC false\nH Content-Length: 136\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test:{plain}/echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"proxy-http-noscheme","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 136\nUNC false\nH Content-Length: 136\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test:{plain}/echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"proxy-http-auth","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 181\nUNC false\nH Content-Length: 181\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test:{plain}/echo?q=1 HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0aProxy-Authorization: Basic dXNlcjpwYXNz\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"proxy-http-auth-escaped","out":"STATUS 407 Proxy Authentication Required\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Content-Length: 0\nBODY \n"}
+{"name":"proxy-http-noauth","out":"STATUS 407 Proxy Authentication Required\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Content-Length: 0\nBODY \n"}
+{"name":"proxy-http-userinfo-target","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 163\nUNC false\nH Content-Length: 163\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test:{plain}/echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAuthorization: Basic YTpi\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"proxy-http-default-port","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 124\nUNC false\nH Content-Length: 124\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test/echo HTTP/1.1\\x0d\\x0aHost: proxied.test\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"proxy-connect","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{tls_good}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"proxy-connect-auth","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 103\nUNC false\nH Content-Length: 103\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{tls_good}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"proxy-connect-noauth","out":"ERR Get \"https://proxied.test:{tls_good}/echo\": Proxy Authentication Required"}
+{"name":"proxy-connect-deny","out":"ERR Get \"https://proxied.test:{tls_good}/echo\": Forbidden"}
+{"name":"proxy-connect-badcert","out":"ERR Get \"https://proxied.test:{tls_wronghost}/echo\": tls: failed to verify certificate: x509: certificate is valid for other.example, *.other.example, not proxied.test"}
+{"name":"proxy-connect-keepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 17\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 17\n"}
+{"name":"proxy-refused","out":"ERR Get \"http://proxied.test:{plain}/echo\": proxyconnect tcp: dial tcp 127.0.0.1:{refused}: connect: connection refused"}
+{"name":"proxy-connect-refused","out":"ERR Get \"https://proxied.test:{tls_good}/echo\": proxyconnect tcp: dial tcp 127.0.0.1:{refused}: connect: connection refused"}
+{"name":"proxy-https-proxy","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 136\nUNC false\nH Content-Length: 136\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test:{plain}/echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"proxy-https-proxy-badcert","out":"ERR Get \"http://proxied.test:{plain}/echo\": proxyconnect tcp: tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because it doesn't contain any IP SANs"}
+{"name":"proxy-https-proxy-connect","out":"ERR Get \"https://proxied.test:{tls_good}/echo\": Not Implemented"}
+{"name":"proxy-cgi","out":"ERR Get \"http://proxied.test:{plain}/echo\": refusing to use HTTP_PROXY value in CGI environment; see golang.org/s/cgihttpproxy"}
+{"name":"proxy-cgi-https","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 29\nUNC false\nH Content-Length: 29\nH Content-Type: application/json\nBODY {\"name\":\"testdb\",\"tables\":[]}\n"}
+{"name":"proxy-loopback-bypass","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"proxy-localhost-bypass","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: localhost:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"proxy-noproxy-other","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 136\nUNC false\nH Content-Length: 136\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test:{plain}/echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"proxy-noproxy-port-mismatch","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 136\nUNC false\nH Content-Length: 136\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test:{plain}/echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"proxy-socks","out":"ERR Get \"http://proxied.test:{plain}/echo\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)"}
+{"name":"proxy-https-target-only-http","out":"ERR Get \"https://proxied.test:{tls_good}/json\": dial tcp: lookup proxied.test on 203.0.113.53:53: no such host"}
+{"name":"proxy-garbage","out":"ERR Get \"http://proxied.test:{plain}/echo\": net/http: HTTP/1.x transport connection broken: malformed HTTP response \"SSH-2.0-OpenSSH_9.0\""}
+{"name":"proxy-close","out":"ERR Get \"http://proxied.test:{plain}/echo\": EOF"}
+{"name":"proxy-reset","out":"ERR Get \"http://proxied.test:{plain}/echo\": read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
+{"name":"proxy-connect-garbage","out":"ERR Get \"https://proxied.test:{tls_good}/echo\": malformed HTTP response \"SSH-2.0-OpenSSH_9.0\""}
+{"name":"proxy-connect-close","out":"ERR Get \"https://proxied.test:{tls_good}/echo\": unexpected EOF"}
+{"name":"proxy-connect-400","out":"ERR Get \"https://proxied.test:{tls_good}/echo\": Bad Request"}
+{"name":"proxy-bad-url","out":"ERR Get \"http://proxied.test:{plain}/echo\": proxyconnect tcp: dial tcp: lookup http on 203.0.113.53:53: no such host"}
+{"name":"https-to-http400","out":"ERR Get \"https://127.0.0.1:{http400}/\": http: server gave HTTP response to HTTPS client"}
+{"name":"tls-echo","out":"ALPN \nVERSION 304\nREAD echo: ping\\x0a"}
+{"name":"tls-echo-localhost","out":"ALPN \nVERSION 304\nREAD echo: ping\\x0a"}
+{"name":"tls-echo-v6","out":"ERR dial tcp [::1]:{echo_tls}: socket: address family not supported by protocol"}
+{"name":"tls-echo-wrongname","out":"ERR tls: failed to verify certificate: x509: certificate is valid for localhost, proxied.test, not db.example"}
+{"name":"tls-echo-insecure-noname","out":"ALPN \nVERSION 304\nREAD echo: ping\\x0a"}
+{"name":"tls-echo-system","out":"ERR tls: failed to verify certificate: x509: certificate signed by unknown authority"}
+{"name":"tls-echo-alpn","out":"ALPN proto-a\nVERSION 304\nREAD echo: ping\\x0a"}
+{"name":"tls-echo-alpn-none","out":"ERR remote error: tls: no application protocol"}
+{"name":"tls-echo-alpn-client-only","out":"ALPN \nVERSION 304\nREAD echo: ping\\x0a"}
+{"name":"tls-echo-clientauth-none","out":"ALPN \nVERSION 304\nREADERR remote error: tls: certificate required"}
+{"name":"tls-echo-clientauth-ok","out":"ALPN \nVERSION 304\nREAD echo: ping\\x0a"}
+{"name":"tls-echo-clientauth-other","out":"ALPN \nVERSION 304\nREADERR remote error: tls: certificate required"}
+{"name":"tls-echo12","out":"ALPN \nVERSION 303\nREAD echo: ping\\x0a"}
+{"name":"tls-echo12-max12","out":"ALPN \nVERSION 303\nREAD echo: ping\\x0a"}
+{"name":"tls-echo-min13-on12","out":"ERR remote error: tls: protocol version not supported"}
+{"name":"tls-plain","out":"ERR tls: first record does not look like a TLS handshake"}
+{"name":"tls-garbage","out":"ERR tls: first record does not look like a TLS handshake"}
+{"name":"tls-alert","out":"ERR remote error: tls: internal error"}
+{"name":"tls-close","out":"ERR EOF"}
+{"name":"tls-reset","out":"ERR read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
+{"name":"tls-refused","out":"ERR dial tcp 127.0.0.1:{refused}: connect: connection refused"}
+{"name":"tls-missing-port","out":"ERR dial tcp: address 127.0.0.1: missing port in address"}

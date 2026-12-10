@@ -1,0 +1,6 @@
+{
+  "name": "bq_gac_invalid_json",
+  "construct_error": "bigquery: constructing client: invalid character 'o' in literal null (expecting 'u')",
+  "requests": [],
+  "api_calls": []
+}

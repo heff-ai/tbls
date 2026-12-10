@@ -1,0 +1,10 @@
+{
+  "name": "sp_md_5xx_retries",
+  "service": "spanner",
+  "env": {
+    "GCE_METADATA_HOST": "{{HTTP}}"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

@@ -1,0 +1,59 @@
+// proxytable records httpproxy.Config.ProxyFunc() (what http.ProxyFromEnvironment uses)
+// for many configurations and request URLs: the oracle for gohttp's proxy tests.
+package main
+
+import (
+	"encoding/json"
+	"math/rand/v2"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+
+	"golang.org/x/net/http/httpproxy"
+)
+
+func main() {
+	n, _ := strconv.Atoi(os.Args[1])
+	r := rand.New(rand.NewPCG(42, 1))
+	proxies := []string{"", "", "http://proxy:8080", "proxy:3128", "https://sec.example:443", "socks5://s:1080",
+		"http://u:p@px.example", "http://[::1]:8080", "%zz", "localhost:1", "http://proxy", "HTTP://UP:80",
+		"//nohost", "http://", "proxy.example:8080/path?q=1", "http://a b"}
+	nos := []string{"", "*", "example.com", ".example.com", "*.example.com", "example.com:80", "10.0.0.0/8",
+		"192.168.1.1", "[::1]", "::1", "2001:db8::/32", "foo.bar", " Example.COM ", "1.2.3.4:443",
+		"[2001:db8::1]:443", "*.", ".", ":80", "127.0.0.0/8", "sub.example.com", "notexample.com", "10.1.2.3",
+		"example.com:", "*example.com", "192.168.0.0/16", "2001:db8::5", "foo.bar:8080"}
+	hosts := []string{"example.com", "sub.example.com", "notexample.com", "a.b.example.com", "10.1.2.3",
+		"192.168.1.1", "[::1]", "[2001:db8::5]", "localhost", "127.0.0.1", "127.1.2.3", "LOCALHOST",
+		"Example.COM", "foo.bar", "1.2.3.4", "[2001:db8::1]", "[fe80::1%25eth0]", "other.org", "localhost.",
+		"[::ffff:10.1.2.3]", "0.0.0.0"}
+	ports := []string{"", ":80", ":443", ":8080", ":1"}
+	schemes := []string{"http", "https", "http", "https", "ftp", "HTTP"}
+	enc := json.NewEncoder(os.Stdout)
+	for i := 0; i < n; i++ {
+		cfg := httpproxy.Config{
+			HTTPProxy:  proxies[r.IntN(len(proxies))],
+			HTTPSProxy: proxies[r.IntN(len(proxies))],
+			CGI:        r.IntN(5) == 0,
+		}
+		var np []string
+		for k := r.IntN(4); k > 0; k-- {
+			np = append(np, nos[r.IntN(len(nos))])
+		}
+		cfg.NoProxy = strings.Join(np, ",")
+		raw := schemes[r.IntN(len(schemes))] + "://" + hosts[r.IntN(len(hosts))] + ports[r.IntN(len(ports))] + "/p"
+		u, err := url.Parse(raw)
+		if err != nil {
+			continue
+		}
+		res := "DIRECT"
+		p, err := cfg.ProxyFunc()(u)
+		if err != nil {
+			res = "ERR " + err.Error()
+		} else if p != nil {
+			res = "PROXY " + p.String()
+		}
+		enc.Encode(map[string]any{"http": cfg.HTTPProxy, "https": cfg.HTTPSProxy, "no": cfg.NoProxy,
+			"cgi": cfg.CGI, "url": raw, "want": res})
+	}
+}

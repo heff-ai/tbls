@@ -32,3 +32,6 @@ panic = "deny"
 indexing_slicing = "deny"
 todo = "deny"
 unimplemented = "deny"
+
+[dev-dependencies]
+serde_json = "1"

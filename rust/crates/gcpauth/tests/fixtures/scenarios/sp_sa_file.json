@@ -2,10 +2,10 @@
   "name": "sp_sa_file",
   "service": "spanner",
   "env": {
-    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/sa.json"
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
   },
   "files": {
-    "sa.json": "{\"type\":\"service_account\",\"project_id\":\"p1\",\"private_key_id\":\"kid1\",\"private_key\":\"{{KEY}}\",\"client_email\":\"sa@p1.iam.gserviceaccount.com\",\"client_id\":\"123\",\"token_uri\":\"http://{{HTTP}}/token\"}"
+    "creds.json": "{\"type\": \"service_account\", \"project_id\": \"p1\", \"private_key_id\": \"kid1\", \"private_key\": \"{{KEY}}\", \"client_email\": \"sa@p1.iam.gserviceaccount.com\", \"client_id\": \"123\", \"token_uri\": \"http://{{HTTP}}/token\"}"
   },
   "routes": [
     {
@@ -16,7 +16,7 @@
       "headers": {
         "Content-Type": "application/json"
       },
-      "body": "{\"access_token\":\"tok-1\",\"token_type\":\"Bearer\",\"expires_in\":3599}"
+      "body": "{\"access_token\": \"tok-1\", \"token_type\": \"Bearer\", \"expires_in\": 3599}"
     }
   ],
   "calls": 2

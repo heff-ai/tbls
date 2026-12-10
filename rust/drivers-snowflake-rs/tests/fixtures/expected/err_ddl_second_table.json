@@ -1,0 +1,597 @@
+{
+ "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount&protocol=http",
+ "error": "003001 (42501): SQL access control error:\nInsufficient privileges to operate on table 'LINEITEM'",
+ "json": null,
+ "json_inline": null,
+ "stderr": "time=2026-12-10T17:31:29.03450636Z level=ERROR source=connection.go:448 msg=\"error: 003001 (42501): SQL access control error:\\nInsufficient privileges to operate on table 'LINEITEM'\" LOG_SESSION_ID=1002\n",
+ "requests": [
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/session/v1/login-request?databaseName=SNOWFLAKE_SAMPLE_DATA&requestId=7fc5bb3a-4767-4e1b-5acb-460aab900110&request_guid=688268f4-9ae9-48f5-4211-a257da571cde&schemaName=TPCH_SF1",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "850"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"data\":{\"CLIENT_APP_ID\":\"Go\",\"CLIENT_APP_VERSION\":\"2.4.0\",\"SVN_REVISION\":\"\",\"ACCOUNT_NAME\":\"myaccount\",\"LOGIN_NAME\":\"tbls_user\",\"PASSWORD\":\"secret\",\"SESSION_PARAMETERS\":{\"CLIENT_VALIDATE_DEFAULT_PARAMETERS\":true},\"CLIENT_ENVIRONMENT\":{\"APPLICATION\":\"Go\",\"APPLICATION_PATH\":\"/tmp/claude-0/s/471792556918/scratchpad/probes/drivers-snowflake-rs/probe\",\"OS\":\"linux\",\"OS_VERSION\":\"Linux-6.18.44-fc-v1478\",\"OS_DETAILS\":{\"ID\":\"ubuntu\",\"NAME\":\"Ubuntu\",\"PRETTY_NAME\":\"Ubuntu 24.04.5 LTS\",\"VERSION\":\"24.04.5 LTS (Noble Numbat)\",\"VERSION_ID\":\"24.04\"},\"ISA\":\"amd64\",\"OCSP_MODE\":\"INSECURE\",\"GO_VERSION\":\"go1.27.3\",\"CERT_REVOCATION_CHECK_MODE\":\"DISABLED\",\"PLATFORM\":[\"disabled\"],\"CORE_LOAD_ERROR\":\"Minicore is disabled at compile time (built with -tags minicore_disabled)\",\"CGO_ENABLED\":true,\"LINKING_MODE\":\"dynamic\",\"LIBC_FAMILY\":\"glibc\",\"LIBC_VERSION\":\"2.39\"}}}"
+  },
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/telemetry/send",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "1952"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-1\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"logs\":[{\"timestamp\":1796923889019,\"message\":{\"DriverType\":\"Go\",\"DriverVersion\":\"2.4.0\",\"GolangVersion\":\"go1.27.3\",\"account_org_provided\":\"false\",\"account_provided\":\"true\",\"account_with_region\":\"false\",\"host_provided\":\"true\",\"region_provided\":\"false\",\"source\":\"golang_driver\",\"type\":\"client_connection_identifier_shape\"}},{\"timestamp\":1796923889019,\"message\":{\"DriverType\":\"Go\",\"DriverVersion\":\"2.4.0\",\"GolangVersion\":\"go1.27.3\",\"autocommit\":\"true\",\"binary_output_format\":\"HEX\",\"client_disable_incidents\":\"true\",\"client_enable_log_info_statement_parameters\":\"false\",\"client_honor_client_tz_for_timestamp_ntz\":\"true\",\"client_memory_limit\":\"1536\",\"client_metadata_request_use_connection_ctx\":\"false\",\"client_metadata_use_session_database\":\"false\",\"client_out_of_band_telemetry_enabled\":\"false\",\"client_prefetch_threads\":\"4\",\"client_result_chunk_size\":\"16\",\"client_result_column_case_insensitive\":\"false\",\"client_result_prefetch_slots\":\"2\",\"client_result_prefetch_threads\":\"1\",\"client_session_clone\":\"false\",\"client_session_keep_alive\":\"false\",\"client_session_keep_alive_heartbeat_frequency\":\"3600\",\"client_stage_array_binding_threshold\":\"65280\",\"client_telemetry_enabled\":\"true\",\"client_telemetry_sessionless_enabled\":\"true\",\"client_timestamp_type_mapping\":\"TIMESTAMP_LTZ\",\"client_use_v1_query_api\":\"true\",\"csv_timestamp_format\":\"\",\"date_output_format\":\"YYYY-MM-DD\",\"enable_stage_s3_privatelink_for_us_east_1\":\"true\",\"query_context_cache_size\":\"5\",\"service_name\":\"\",\"source\":\"golang_driver\",\"time_output_format\":\"HH24:MI:SS\",\"timestamp_ltz_output_format\":\"\",\"timestamp_ntz_output_format\":\"YYYY-MM-DD HH24:MI:SS.FF3\",\"timestamp_output_format\":\"YYYY-MM-DD HH24:MI:SS.FF3 TZHTZM\",\"timestamp_tz_output_format\":\"\",\"timezone\":\"America/Los_Angeles\",\"type\":\"client_connection_parameters\"}},{\"timestamp\":1796923889019,\"message\":{\"minicoreLogs\":\"[2562047h47m16.854775807s] minicore enabled at compile time: false; [2562047h47m16.854775807s] cgo enabled: true\"}}]}"
+  },
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=0b101e32-4793-4830-67a0-21674d0f556a&request_guid=1bfafcb3-aab1-4c41-75bf-86a1fc699d37",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "95"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-1\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT 1\",\"asyncExec\":false,\"sequenceId\":1,\"isInternal\":false,\"queryContextDTO\":{}}"
+  },
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=d5a7552d-127e-467e-5c85-c3945366e2b3&request_guid=93549ee9-d009-4c4f-4b51-c4f30c51dfa7",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "187"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-1\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT CURRENT_VERSION();\",\"asyncExec\":false,\"sequenceId\":2,\"isInternal\":false,\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574564}]}}"
+  },
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=ba3e13e9-57d4-4699-421f-9d6f179d8ec3&request_guid=25c6f1ef-e6ae-45d5-7ec4-ec7d0c59d47d",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "326"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-1\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT table_name, table_type, comment FROM information_schema.tables WHERE table_schema = ? order by table_name\",\"asyncExec\":false,\"sequenceId\":3,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"TPCH_SF1\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574924}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/session/v1/login-request?databaseName=SNOWFLAKE_SAMPLE_DATA&requestId=72557ee4-0b59-40ef-536f-ecb1cc846e63&request_guid=862e6f7a-cd07-4dda-6bba-4b326b21680f&schemaName=TPCH_SF1",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "850"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"data\":{\"CLIENT_APP_ID\":\"Go\",\"CLIENT_APP_VERSION\":\"2.4.0\",\"SVN_REVISION\":\"\",\"ACCOUNT_NAME\":\"myaccount\",\"LOGIN_NAME\":\"tbls_user\",\"PASSWORD\":\"secret\",\"SESSION_PARAMETERS\":{\"CLIENT_VALIDATE_DEFAULT_PARAMETERS\":true},\"CLIENT_ENVIRONMENT\":{\"APPLICATION\":\"Go\",\"APPLICATION_PATH\":\"/tmp/claude-0/s/471792556918/scratchpad/probes/drivers-snowflake-rs/probe\",\"OS\":\"linux\",\"OS_VERSION\":\"Linux-6.18.44-fc-v1478\",\"OS_DETAILS\":{\"ID\":\"ubuntu\",\"NAME\":\"Ubuntu\",\"PRETTY_NAME\":\"Ubuntu 24.04.5 LTS\",\"VERSION\":\"24.04.5 LTS (Noble Numbat)\",\"VERSION_ID\":\"24.04\"},\"ISA\":\"amd64\",\"OCSP_MODE\":\"INSECURE\",\"GO_VERSION\":\"go1.27.3\",\"CERT_REVOCATION_CHECK_MODE\":\"DISABLED\",\"PLATFORM\":[\"disabled\"],\"CORE_LOAD_ERROR\":\"Minicore is disabled at compile time (built with -tags minicore_disabled)\",\"CGO_ENABLED\":true,\"LINKING_MODE\":\"dynamic\",\"LIBC_FAMILY\":\"glibc\",\"LIBC_VERSION\":\"2.39\"}}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/telemetry/send",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "1782"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"logs\":[{\"timestamp\":1796923889028,\"message\":{\"DriverType\":\"Go\",\"DriverVersion\":\"2.4.0\",\"GolangVersion\":\"go1.27.3\",\"account_org_provided\":\"false\",\"account_provided\":\"true\",\"account_with_region\":\"false\",\"host_provided\":\"true\",\"region_provided\":\"false\",\"source\":\"golang_driver\",\"type\":\"client_connection_identifier_shape\"}},{\"timestamp\":1796923889028,\"message\":{\"DriverType\":\"Go\",\"DriverVersion\":\"2.4.0\",\"GolangVersion\":\"go1.27.3\",\"autocommit\":\"true\",\"binary_output_format\":\"HEX\",\"client_disable_incidents\":\"true\",\"client_enable_log_info_statement_parameters\":\"false\",\"client_honor_client_tz_for_timestamp_ntz\":\"true\",\"client_memory_limit\":\"1536\",\"client_metadata_request_use_connection_ctx\":\"false\",\"client_metadata_use_session_database\":\"false\",\"client_out_of_band_telemetry_enabled\":\"false\",\"client_prefetch_threads\":\"4\",\"client_result_chunk_size\":\"16\",\"client_result_column_case_insensitive\":\"false\",\"client_result_prefetch_slots\":\"2\",\"client_result_prefetch_threads\":\"1\",\"client_session_clone\":\"false\",\"client_session_keep_alive\":\"false\",\"client_session_keep_alive_heartbeat_frequency\":\"3600\",\"client_stage_array_binding_threshold\":\"65280\",\"client_telemetry_enabled\":\"true\",\"client_telemetry_sessionless_enabled\":\"true\",\"client_timestamp_type_mapping\":\"TIMESTAMP_LTZ\",\"client_use_v1_query_api\":\"true\",\"csv_timestamp_format\":\"\",\"date_output_format\":\"YYYY-MM-DD\",\"enable_stage_s3_privatelink_for_us_east_1\":\"true\",\"query_context_cache_size\":\"5\",\"service_name\":\"\",\"source\":\"golang_driver\",\"time_output_format\":\"HH24:MI:SS\",\"timestamp_ltz_output_format\":\"\",\"timestamp_ntz_output_format\":\"YYYY-MM-DD HH24:MI:SS.FF3\",\"timestamp_output_format\":\"YYYY-MM-DD HH24:MI:SS.FF3 TZHTZM\",\"timestamp_tz_output_format\":\"\",\"timezone\":\"America/Los_Angeles\",\"type\":\"client_connection_parameters\"}}]}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=5ecda4f8-56c4-4114-7157-bd38f960b15e&request_guid=3bd56d19-8c0b-4d39-602c-1f50197835fc",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "199"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT GET_DDL(?, ?)\",\"asyncExec\":false,\"sequenceId\":1,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"table\"},\"2\":{\"type\":\"TEXT\",\"value\":\"\\\"CUSTOMER\\\"\"}},\"queryContextDTO\":{}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=c3053123-4367-4dfe-5d7d-7f6811b22ba9&request_guid=3767f3f0-0a4d-4eee-4823-5ce864e15bd0",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "422"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"select column_name, column_default, is_nullable, data_type, comment\\nfrom information_schema.columns\\nwhere table_schema = ? and table_name = ? order by ordinal_position\",\"asyncExec\":false,\"sequenceId\":2,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"TPCH_SF1\"},\"2\":{\"type\":\"TEXT\",\"value\":\"CUSTOMER\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574926}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=3204c117-bac0-4d7c-6506-a6480bb697f1&request_guid=a62ce2cc-8787-4bc5-52b3-c606ef506b7f",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "274"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT GET_DDL(?, ?)\",\"asyncExec\":false,\"sequenceId\":3,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"table\"},\"2\":{\"type\":\"TEXT\",\"value\":\"\\\"LINEITEM\\\"\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574927}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/telemetry/send",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "3893"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"logs\":[{\"timestamp\":1796923889034,\"message\":{\"DriverType\":\"Go\",\"DriverVersion\":\"2.4.0\",\"ErrorNumber\":\"3001\",\"QueryID\":\"01bf0000-0000-0001-0000-000000000378\",\"SQLState\":\"42501\",\"Stacktrace\":\"goroutine 1 [running]:\\nruntime/debug.Stack()\\n\\t/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runtime/debug/stack.go:26 +0x5e\\ngithub.com/snowflakedb/gosnowflake/v2.generateTelemetryExceptionData(0x216e52ce81e0)\\n\\t/root/go/pkg/mod/github.com/snowflakedb/gosnowflake/v2@v2.4.0/errors.go:22 +0x137\\ngithub.com/snowflakedb/gosnowflake/v2.exceptionTelemetry(0x216e52ce81e0, 0x216e5323e0a0)\\n\\t/root/go/pkg/mod/github.com/snowflakedb/gosnowflake/v2@v2.4.0/errors.go:49 +0x45\\ngithub.com/snowflakedb/gosnowflake/v2.(*snowflakeConn).exec(0x216e5323e0a0, {0x57eda70, 0x216e5327cc30}, {0x2899159, 0x14}, 0x0, 0x0, 0x0, {0x216e533148c0, 0x2, ...})\\n\\t/root/go/pkg/mod/github.com/snowflakedb/gosnowflake/v2@v2.4.0/connection.go:186 +0x169f\\ngithub.com/snowflakedb/gosnowflake/v2.(*snowflakeConn).queryContextInternal(0x216e5323e0a0, {0x57ed8b0, 0x59beac0}, {0x2899159, 0x14}, {0x216e533148c0, 0x2, 0x2})\\n\\t/root/go/pkg/mod/github.com/snowflakedb/gosnowflake/v2@v2.4.0/connection.go:446 +0x245\\ngithub.com/snowflakedb/gosnowflake/v2.(*snowflakeConn).QueryContext(0x216e5323e0a0, {0x57ed8b0, 0x59beac0}, {0x2899159, 0x14}, {0x216e533148c0, 0x2, 0x2})\\n\\t/root/go/pkg/mod/github.com/snowflakedb/gosnowflake/v2@v2.4.0/connection.go:418 +0x125\\ndatabase/sql.ctxDriverQuery({0x57ed8b0?, 0x59beac0?}, {0x7f81b0db1a80?, 0x216e5323e0a0?}, {0x0?, 0x0?}, {0x2899159?, 0x216e5327cbd0?}, {0x216e533148c0, 0x2, ...})\\n\\t/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/database/sql/ctxutil.go:48 +0xbf\\ndatabase/sql.(*DB).queryDC.func1()\\n\\t/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/database/sql/sql.go:1791 +0x15c\\ndatabase/sql.withLock({0x57ddb80, 0x216e52cee380}, 0x216e5351f5f8)\\n\\t/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/database/sql/sql.go:3621 +0x71\\ndatabase/sql.(*DB).queryDC(0x1?, {0x57ed8b0, 0x59beac0}, {0x0, 0x0}, 0x216e52cee380, 0x216e52d1d9f0, {0x2899159, 0x14}, {0x216e5351f968, ...})\\n\\t/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/database/sql/sql.go:1786 +0x1b7\\ndatabase/sql.(*DB).query(0x216e533531e0, {0x57ed8b0, 0x59beac0}, {0x2899159, 0x14}, {0x216e5351f968, 0x2, 0x2}, 0x3e?)\\n\\t/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/database/sql/sql.go:1769 +0x108\\ndatabase/sql.(*DB).QueryContext.func1(0x51?)\\n\\t/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/database/sql/sql.go:1747 +0x4f\\ndatabase/sql.(*DB).retry(0x216e53364e20?, 0x216e5351f7d8)\\n\\t/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/database/sql/sql.go:1581 +0x42\\ndatabase/sql.(*DB).QueryContext(0x216e53364e20?, {0x57ed8b0?, 0x59beac0?}, {0x2899159?, 0x286e07c?}, {0x216e5351f968?, 0xffffffffffffffff?, 0x216e52d32d08?})\\n\\t/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/database/sql/sql.go:1746 +0x98\\ndatabase/sql.(*DB).Query(...)\\n\\t/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/database/sql/sql.go:1760\\ngithub.com/k1LoW/tbls/drivers/snowflake.(*Snowflake).Analyze(0x216e52d88bf8, 0x216e52d6ca80)\\n\\t/home/user/tbls/drivers/snowflake/snowflake.go:62 +0x525\\ngithub.com/k1LoW/tbls/datasource.Analyze({{0x7ffc8748b34b?, 0x216e5312afc0?}, 0x0?, 0x0?})\\n\\t/home/user/tbls/datasource/datasource.go:179 +0x1422\\nmain.analyze({0x7ffc8748b34b, 0x64})\\n\\t/tmp/claude-0/s/471792556918/scratchpad/probes/drivers-snowflake-rs/main.go:30 +0xa5\\nmain.main()\\n\\t/tmp/claude-0/s/471792556918/scratchpad/probes/drivers-snowflake-rs/main.go:56 +0x23f\\n\",\"reason\":\"SQL access control error:\\nInsufficient privileges to operate on table 'LINEITEM'\",\"source\":\"golang_driver\",\"type\":\"client_sql_exception\"}}]}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/session?delete=true&requestId=1e4c5a9e-512a-46d8-532f-7397d81baeb7&request_guid=afa17362-398c-47b6-7e19-82d199a5ba6f",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "0"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": ""
+  },
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/session?delete=true&requestId=11c49854-a062-46de-6517-94daeaa91c95&request_guid=28d6f759-1f15-4766-589d-a698e8b46f89",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "0"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-1\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": ""
+  }
+ ]
+}

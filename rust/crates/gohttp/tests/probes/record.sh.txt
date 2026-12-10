@@ -1,0 +1,16 @@
+#!/bin/bash
+# Records the Go oracle for gohttp's network cases.
+set -e
+W=/tmp/claude-0/s/471792556918/scratchpad/gohttp-work
+C=/home/user/tbls/rust/crates/gohttp
+F=$C/tests/fixtures
+(cd $C && cargo build -q --example testserver)
+rm -f $W/srvin; mkfifo $W/srvin
+(sleep 900 > $W/srvin &)
+$C/target/debug/examples/testserver < $W/srvin > $W/ports.json &
+SP=$!
+sleep 1.5
+$W/httpclient $F/http_cases.json "$(cat $W/ports.json)" $F/certs > $W/go_out.jsonl 2>$W/go_err.txt
+kill $SP
+cp $W/go_out.jsonl $F/http_expected.jsonl
+wc -l $F/http_expected.jsonl

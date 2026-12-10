@@ -1,0 +1,23 @@
+{
+  "name": "bq_sa_universe_other",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"service_account\", \"project_id\": \"p1\", \"private_key_id\": \"kid1\", \"private_key\": \"{{KEY}}\", \"client_email\": \"sa@p1.iam.gserviceaccount.com\", \"client_id\": \"123\", \"token_uri\": \"http://{{HTTP}}/token\", \"universe_domain\": \"example.com\"}"
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/token",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\": \"tok-1\", \"token_type\": \"Bearer\", \"expires_in\": 3599}"
+    }
+  ],
+  "calls": 1
+}

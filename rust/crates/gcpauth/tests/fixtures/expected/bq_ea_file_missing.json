@@ -1,0 +1,11 @@
+{
+  "name": "bq_ea_file_missing",
+  "construct_error": null,
+  "requests": [],
+  "api_calls": [
+    {
+      "metadata": null,
+      "error": "Get \"https://{{API}}/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false\": credentials: failed to open credential file \"{{DIR}}/subject.txt\": open {{DIR}}/subject.txt: no such file or directory"
+    }
+  ]
+}

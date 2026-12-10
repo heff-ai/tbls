@@ -1,0 +1,32 @@
+{
+  "name": "bq_ea_url_json_missing_field",
+  "construct_error": null,
+  "requests": [
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "uri": "/subject",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Metadata": [
+          "True"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ],
+        "X-Extra": [
+          "1"
+        ]
+      },
+      "body": ""
+    }
+  ],
+  "api_calls": [
+    {
+      "metadata": null,
+      "error": "Get \"https://{{API}}/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false\": credentials: provided subject_token_field_name not found in credentials"
+    }
+  ]
+}

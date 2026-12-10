@@ -1,0 +1,8 @@
+{
+ "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&token=a&tokenFilePath=/tmp/x",
+ "error": "token and tokenFilePath cannot be specified at the same time",
+ "json": null,
+ "json_inline": null,
+ "stderr": "",
+ "requests": []
+}

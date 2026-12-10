@@ -1,0 +1,6 @@
+{
+  "name": "bq_sa_field_type_error",
+  "construct_error": "bigquery: constructing client: json: cannot unmarshal number into Go struct field .private_key of type string",
+  "requests": [],
+  "api_calls": []
+}

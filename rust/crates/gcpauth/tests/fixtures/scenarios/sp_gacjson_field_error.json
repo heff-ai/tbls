@@ -1,0 +1,10 @@
+{
+  "name": "sp_gacjson_field_error",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS_JSON": "{\"type\":\"service_account\",\"delegates\":\"x\"}"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

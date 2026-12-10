@@ -1,0 +1,12 @@
+{
+  "name": "bq_isa_missing_src",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"impersonated_service_account\", \"service_account_impersonation_url\": \"http://x\"}"
+  },
+  "routes": [],
+  "calls": 1
+}

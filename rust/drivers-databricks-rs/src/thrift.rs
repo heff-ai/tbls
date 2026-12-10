@@ -88,6 +88,9 @@ impl TValue {
     }
 }
 
+/// A map field: key type, value type, entries.
+pub type MapField<'a> = (u8, u8, &'a [(TValue, TValue)]);
+
 /// A Thrift struct: its fields in wire order.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TStruct {
@@ -187,7 +190,7 @@ impl TStruct {
         }
     }
 
-    pub fn get_map(&self, id: i16) -> Option<(u8, u8, &[(TValue, TValue)])> {
+    pub fn get_map(&self, id: i16) -> Option<MapField<'_>> {
         match self.get(id, ttype::MAP) {
             Some(TValue::Map(kt, vt, e)) => Some((*kt, *vt, e)),
             _ => None,
@@ -434,7 +437,9 @@ pub fn decode_message(buf: &[u8]) -> std::result::Result<Message, DecodeError> {
 
 /// `TApplicationException` text (`Error()` is the message, or the default text of its type).
 pub fn application_exception_text(s: &TStruct) -> String {
-    let msg = s.get_binary(1).map(|b| String::from_utf8_lossy(b).into_owned());
+    let msg = s
+        .get_binary(1)
+        .map(|b| String::from_utf8_lossy(b).into_owned());
     let t = s.get_i32(2).unwrap_or(0);
     match msg {
         Some(m) if !m.is_empty() => m,

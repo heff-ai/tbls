@@ -1,0 +1,10 @@
+{
+  "name": "sp_gac_dir",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

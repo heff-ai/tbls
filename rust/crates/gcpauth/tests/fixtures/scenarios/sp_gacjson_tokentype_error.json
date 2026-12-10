@@ -1,0 +1,21 @@
+{
+  "name": "sp_gacjson_tokentype_error",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS_JSON": "{\"type\": \"service_account\", \"project_id\": \"p1\", \"private_key_id\": \"kid1\", \"private_key\": \"{{KEY}}\", \"client_email\": \"sa@p1.iam.gserviceaccount.com\", \"client_id\": \"123\", \"token_uri\": \"http://{{HTTP}}/token\"}"
+  },
+  "files": {},
+  "routes": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/token",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\":\"t\",\"expires_in\":\"x\"}"
+    }
+  ],
+  "calls": 1
+}

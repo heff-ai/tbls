@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=tpch&token=dapi123",
+ "error": "databricks: request error: error connecting: host=dbc-mock.cloud.databricks.com port=443, httpPath=/sql/1.0/warehouses/abc: databricks: request error: open session request error: Post \"https://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc\": request error after 1 attempt(s): unexpected HTTP status 401 Unauthorized"
+}

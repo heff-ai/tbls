@@ -1,0 +1,6 @@
+{
+  "name": "sp_gac_array",
+  "construct_error": "json: cannot unmarshal array into Go value of type credsfile.fileTypeChecker",
+  "requests": [],
+  "api_calls": []
+}

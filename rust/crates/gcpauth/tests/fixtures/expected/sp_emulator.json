@@ -1,0 +1,10 @@
+{
+  "name": "sp_emulator",
+  "construct_error": null,
+  "requests": [],
+  "api_calls": [
+    {
+      "metadata": {}
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "bq_isa_null_src",
+  "construct_error": "bigquery: constructing client: credentials: unsupported unidentified file type",
+  "requests": [],
+  "api_calls": []
+}

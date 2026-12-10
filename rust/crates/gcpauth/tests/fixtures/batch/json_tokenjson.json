@@ -1,0 +1,13 @@
+{
+  "kind": "json",
+  "target": "tokenJSON",
+  "inputs": [
+    "eyJhY2Nlc3NfdG9rZW4iOiJhIiwiZXhwaXJlc19pbiI6MzYwMH0=",
+    "eyJleHBpcmVzX2luIjoxLjV9",
+    "eyJleHBpcmVzX2luIjoiMSJ9",
+    "eyJleHBpcmVzX2luIjo5MjIzMzcyMDM2ODU0Nzc1ODA4fQ==",
+    "eyJleHBpcmVzX2luIjotMX0=",
+    "eyJlcnJvciI6NX0="
+  ],
+  "service": "batch"
+}

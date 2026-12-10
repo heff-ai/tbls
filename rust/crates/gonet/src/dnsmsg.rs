@@ -5,8 +5,12 @@
 pub const TYPE_A: u16 = 1;
 /// `TypeCNAME`.
 pub const TYPE_CNAME: u16 = 5;
+/// `TypeTXT`.
+pub const TYPE_TXT: u16 = 16;
 /// `TypeAAAA`.
 pub const TYPE_AAAA: u16 = 28;
+/// `TypeSRV`.
+pub const TYPE_SRV: u16 = 33;
 /// `TypeOPT`.
 pub const TYPE_OPT: u16 = 41;
 /// `ClassINET`.
@@ -492,9 +496,112 @@ impl<'a> Parser<'a> {
     }
 }
 
+/// `dnsmessage.SRVResource` (the target as `Name.String()`, with the trailing dot).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Srv {
+    /// `Priority`.
+    pub priority: u16,
+    /// `Weight`.
+    pub weight: u16,
+    /// `Port`.
+    pub port: u16,
+    /// `Target`.
+    pub target: Vec<u8>,
+}
+
+/// `unpackText`: one character-string and the offset after it.
+fn unpack_text(msg: &[u8], off: usize) -> Result<(&[u8], usize), PErr> {
+    let l = usize::from(*msg.get(off).ok_or(PErr::Bad)?);
+    let start = off + 1;
+    let end = start + l;
+    let t = msg.get(start..end).ok_or(PErr::Bad)?;
+    Ok((t, end))
+}
+
+impl Parser<'_> {
+    /// `Parser.SRVResource`.
+    pub fn srv_resource(&mut self) -> Result<Srv, PErr> {
+        if !self.res_header_valid || self.res_header_type != TYPE_SRV {
+            return Err(PErr::NotStarted);
+        }
+        let (priority, off) = u16_at(self.msg, self.off)?;
+        let (weight, off) = u16_at(self.msg, off)?;
+        let (port, off) = u16_at(self.msg, off)?;
+        let (target, _) = unpack_name(self.msg, off)?;
+        self.off += usize::from(self.res_header_length);
+        self.res_header_valid = false;
+        self.index += 1;
+        Ok(Srv {
+            priority,
+            weight,
+            port,
+            target,
+        })
+    }
+
+    /// `Parser.TXTResource`: the record's character-strings.
+    pub fn txt_resource(&mut self) -> Result<Vec<Vec<u8>>, PErr> {
+        if !self.res_header_valid || self.res_header_type != TYPE_TXT {
+            return Err(PErr::NotStarted);
+        }
+        let length = usize::from(self.res_header_length);
+        let mut txts = Vec::with_capacity(1);
+        let mut off = self.off;
+        let mut n = 0usize;
+        while n < length {
+            let (t, next) = unpack_text(self.msg, off)?;
+            // errCalcLen: the strings overrun the record's length.
+            if length - n < t.len() + 1 {
+                return Err(PErr::Bad);
+            }
+            n += t.len() + 1;
+            txts.push(t.to_vec());
+            off = next;
+        }
+        self.off += length;
+        self.res_header_valid = false;
+        self.index += 1;
+        Ok(txts)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn srv_and_txt() {
+        // Header (1 question, 2 answers), question, SRV answer, TXT answer (two strings).
+        let mut m = vec![0x12, 0x34, 0x81, 0x80, 0, 1, 0, 2, 0, 0, 0, 0];
+        m.extend_from_slice(b"\x01a\x02db\x00");
+        m.extend_from_slice(&[0, 33, 0, 1]);
+        m.extend_from_slice(&[0xc0, 0x0c, 0, 33, 0, 1, 0, 0, 0, 60, 0, 12]);
+        m.extend_from_slice(&[0, 1, 0, 2, 0x69, 0x89]);
+        m.extend_from_slice(b"\x01h\xc0\x0e");
+        m.extend_from_slice(&[0, 0]); // padding counted in the record length
+        m.extend_from_slice(&[0xc0, 0x0c, 0, 16, 0, 1, 0, 0, 0, 60, 0, 6]);
+        m.extend_from_slice(b"\x02ab\x02cd");
+        let parsed = Parser::start(&m);
+        assert!(parsed.is_ok());
+        let Ok((mut p, _)) = parsed else {
+            return;
+        };
+        assert!(p.question().is_ok());
+        assert_eq!(p.skip_question(), Err(PErr::SectionDone));
+        assert_eq!(p.answer_header().map(|h| h.rtype), Ok(TYPE_SRV));
+        assert_eq!(
+            p.srv_resource(),
+            Ok(Srv {
+                priority: 1,
+                weight: 2,
+                port: 27017,
+                target: b"h.db.".to_vec()
+            })
+        );
+        assert_eq!(p.answer_header().map(|h| h.rtype), Ok(TYPE_TXT));
+        assert_eq!(p.txt_resource(), Ok(vec![b"ab".to_vec(), b"cd".to_vec()]));
+        assert_eq!(p.answer_header(), Err(PErr::SectionDone));
+    }
 
     #[test]
     fn query_bytes() {

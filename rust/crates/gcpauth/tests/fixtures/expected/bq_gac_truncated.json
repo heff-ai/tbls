@@ -1,0 +1,6 @@
+{
+  "name": "bq_gac_truncated",
+  "construct_error": "bigquery: constructing client: unexpected end of JSON input",
+  "requests": [],
+  "api_calls": []
+}

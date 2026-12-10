@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=tpch&token=dapi123",
+ "error": "databricks: execution error: failed to execute query: unexpected operation state TIMEDOUT_STATE: "
+}

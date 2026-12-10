@@ -1,0 +1,6 @@
+{
+  "name": "bq_eau_invalid",
+  "construct_error": "bigquery: constructing client: credentials: invalid external_account_authorized_user configuration",
+  "requests": [],
+  "api_calls": []
+}

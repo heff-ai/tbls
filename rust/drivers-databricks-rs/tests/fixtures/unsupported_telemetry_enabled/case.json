@@ -1,0 +1,6 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=tpch&token=dapi123",
+ "env": {},
+ "unordered": false,
+ "expect_unsupported": true
+}

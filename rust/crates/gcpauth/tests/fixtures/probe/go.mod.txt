@@ -1,0 +1,8 @@
+module gcpauthprobe
+
+go 1.27.3
+
+require github.com/k1LoW/tbls v0.0.0
+
+replace github.com/k1LoW/tbls => /home/user/tbls
+require (

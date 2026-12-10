@@ -6,23 +6,43 @@
 //! expr.Run(program, whenEnv)
 //! ```
 //!
-//! Results are either a boolean, the exact Go error string, or
-//! [`Outcome::Unsupported`] for constructs this port does not reproduce.
+//! The whole language is reproduced: the parser, the two checker passes of
+//! `PatchAndCheck`, every optimizer pass, the bytecode compiler and VM,
+//! closures (`all`, `map`, `reduce`, ... with `#`, `#index`, `#acc`), every
+//! builtin, the `time` values `now()`/`date()`/`duration()`/`timezone()`
+//! return and their methods, `encoding/json`, and Go's RE2 for `matches`.
+//!
+//! Results are a boolean, the exact Go error string, or
+//! [`Outcome::Unsupported`] where Go's own answer is not reproducible (it
+//! prints memory addresses, depends on Go type-descriptor addresses or on
+//! the CPU architecture, or crashes the process).
 
 mod ast;
+mod builtins;
 mod checker;
-mod eval;
+mod compiler;
+mod funcs;
 mod gofmt;
+mod gojson;
 mod gomath;
+mod gosort;
+pub mod gotime;
 mod lexer;
+mod methods;
+mod nature;
 mod optimizer;
 mod parser;
 mod regex_go;
+mod types;
 mod unicode;
 mod unicode_tables;
 mod value;
+mod vm;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
+
+pub use gotime::{Clock, ClockReading};
 
 /// Result of evaluating a `--when` expression.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,29 +51,60 @@ pub enum Outcome {
     Bool(bool),
     /// Go returned an error; this is exactly `err.Error()`.
     Error(String),
-    /// The expression uses something this port does not reproduce exactly.
+    /// Go's own result is not reproducible (see the crate documentation).
     Unsupported(String),
+}
+
+/// Evaluation settings; the defaults are what the `tbls` process uses.
+#[derive(Clone, Default)]
+pub struct Options {
+    /// Replaces the real clock behind `now()` (tests).
+    pub clock: Option<Clock>,
+    /// `time.Local`, as Go would load it for this `TZ` value (`Some(None)`:
+    /// TZ unset). `None`: the process environment, like Go at start-up.
+    pub tz: Option<Option<String>>,
 }
 
 /// Port of `cmdutil.IsAllowedToExecute(when)` where `env` is the process
 /// environment (`WhenEnv.Env`).
 pub fn is_allowed_to_execute(when: &str, env: &BTreeMap<String, String>) -> Outcome {
+    is_allowed_to_execute_with(when, env, &Options::default())
+}
+
+/// [`is_allowed_to_execute`] with explicit [`Options`].
+pub fn is_allowed_to_execute_with(
+    when: &str,
+    env: &BTreeMap<String, String>,
+    opts: &Options,
+) -> Outcome {
     if when.is_empty() {
         return Outcome::Bool(true);
     }
+    let local = match &opts.tz {
+        None => gotime::process_local(),
+        Some(tz) => Arc::new(gotime::local_for_tz(tz.as_deref())),
+    };
+    let clock = opts.clock;
     // The pipeline recurses over the syntax tree (up to 10000 nodes deep, as
     // in Go), so it runs on a thread with a generous stack.
     std::thread::scope(|scope| {
+        let local2 = local.clone();
         let worker = std::thread::Builder::new()
             .name("tbls-expr".into())
             .stack_size(STACK_SIZE)
-            .spawn_scoped(scope, || evaluate(when, env));
+            .spawn_scoped(scope, move || {
+                gotime::set_context(local2, clock);
+                evaluate(when, env)
+            });
         match worker {
             Ok(handle) => handle
                 .join()
                 .unwrap_or_else(|_| Outcome::Unsupported("internal error".into())),
             // Short inputs cannot nest deeply; evaluate them in place.
-            Err(_) if when.len() <= INLINE_MAX_LEN => evaluate(when, env),
+            Err(_) if when.len() <= INLINE_MAX_LEN => {
+                gotime::set_context(local, clock);
+                evaluate(when, env)
+            }
             Err(e) => Outcome::Unsupported(format!("cannot start evaluation thread: {e}")),
         }
     })
@@ -67,16 +118,18 @@ const INLINE_MAX_LEN: usize = 256;
 const STACK_SIZE: usize = 256 * 1024 * 1024;
 
 fn evaluate(when: &str, env: &BTreeMap<String, String>) -> Outcome {
-    if when.is_empty() {
-        return Outcome::Bool(true);
-    }
     let mut tree = match parser::parse(when) {
         Err(parser::Unsup(u)) => return Outcome::Unsupported(u),
         Ok(Err(e)) => return Outcome::Error(bind(when, e.from, &e.message)),
         Ok(Ok(t)) => t,
     };
+    // PatchAndCheck: a check pass before the patcher runs (its natures stay
+    // on the tree), the EnvPatcher, then the real check.
+    if let Err(parser::Unsup(u)) = checker::check(&mut tree, false) {
+        return Outcome::Unsupported(u);
+    }
     ast::walk(&mut tree, &mut env_patch);
-    match checker::check(&mut tree) {
+    match checker::check(&mut tree, true) {
         Err(parser::Unsup(u)) => return Outcome::Unsupported(u),
         Ok(checker::Checked::Err(e)) => return Outcome::Error(bind(when, e.from, &e.message)),
         Ok(checker::Checked::Plain(m)) => return Outcome::Error(m),
@@ -87,13 +140,14 @@ fn evaluate(when: &str, env: &BTreeMap<String, String>) -> Outcome {
         Ok(Err(e)) => return Outcome::Error(bind(when, e.from, &e.message)),
         Ok(Ok(())) => {}
     }
-    match eval::run(&tree, env) {
+    let program = match compiler::compile(&tree) {
+        Ok(p) => p,
+        Err(parser::Unsup(u)) => return Outcome::Unsupported(u),
+    };
+    match vm::run(&program, env) {
         Ok(b) => Outcome::Bool(b),
-        Err(eval::Fault::Panic { loc, msg }) => Outcome::Error(bind(when, loc, &msg)),
-        Err(eval::Fault::Unsup(u)) => Outcome::Unsupported(u),
-        Err(eval::Fault::ChainNil(_)) => {
-            Outcome::Unsupported("optional chain outside chain".into())
-        }
+        Err(vm::Fault::Panic { loc, msg }) => Outcome::Error(bind(when, loc, &msg)),
+        Err(vm::Fault::Unsup(u)) => Outcome::Unsupported(u),
     }
 }
 
@@ -105,13 +159,14 @@ fn env_patch(node: &mut ast::Node) {
     if !name.starts_with('$') || name == "$env" {
         return;
     }
-    let prop = name[1..].to_string();
+    let prop = name.as_bytes()[1..].to_vec();
     node.kind = ast::NodeKind::Member {
         node: Box::new(ast::Node::new(ast::NodeKind::Ident("Env".into()), 0)),
         prop: Box::new(ast::Node::new(ast::NodeKind::Str(prop), 0)),
         optional: false,
         method: false,
     };
+    node.nat = nature::Nature::unknown();
 }
 
 /// `file.Error.Bind` followed by `Error()`.

@@ -1,0 +1,4246 @@
+[
+ {
+  "name": "get-echo",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "get-echo-query",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/echo?a=1&b=%20x#frag",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "get-json",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/json",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "head",
+  "kind": "http",
+  "method": "HEAD",
+  "url": "http://127.0.0.1:{plain}/head",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "post-body",
+  "kind": "http",
+  "method": "POST",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [
+   [
+    "Content-Type",
+    "application/json"
+   ]
+  ],
+  "body": "{\"k\":\"v\"}",
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "post-empty",
+  "kind": "http",
+  "method": "POST",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "put-empty",
+  "kind": "http",
+  "method": "PUT",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "delete",
+  "kind": "http",
+  "method": "DELETE",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "custom-headers",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [
+   [
+    "x-b",
+    "2"
+   ],
+   [
+    "X-A",
+    " 1 "
+   ],
+   [
+    "x-a",
+    "3"
+   ],
+   [
+    "User-Agent",
+    "tbls-test/1"
+   ],
+   [
+    "Accept",
+    "*/*"
+   ]
+  ],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "empty-ua",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [
+   [
+    "User-Agent",
+    ""
+   ]
+  ],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "accept-encoding-set",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/gzip",
+  "headers": [
+   [
+    "Accept-Encoding",
+    "gzip"
+   ]
+  ],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "range-no-gzip",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/gzip",
+  "headers": [
+   [
+    "Range",
+    "bytes=0-"
+   ]
+  ],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "host-override",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "example.org:8080"
+ },
+ {
+  "name": "userinfo-basic",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://user:p%40ss@127.0.0.1:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "userinfo-noauth-override",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://user:pass@127.0.0.1:{plain}/echo",
+  "headers": [
+   [
+    "Authorization",
+    "Bearer t"
+   ]
+  ],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "status-404",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/status/404",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "status-500",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/status/500",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "notfound",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/nope",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "keepalive-reuse",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/conn-id",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 3,
+  "host": ""
+ },
+ {
+  "name": "no-keepalive",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/conn-id",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": true,
+  "repeat": 2,
+  "host": ""
+ },
+ {
+  "name": "conn-close-hdr",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/conn-id",
+  "headers": [
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 2,
+  "host": ""
+ },
+ {
+  "name": "encoded-path",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/echo/%2Fa%20b?q=%zz",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "trailing-colon-port",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:8080:/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "gzip",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/gzip",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "gzip-multi",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/gzip-multi",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "gzip-badcrc",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/gzip-badcrc",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "gzip-trunc",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/gzip-trunc",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "gzip-chunked",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/gzip-chunked",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "gzip-disabled",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/gzip",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": true,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-gzip-badheader",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/gzip-badheader",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-gzip-empty",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/gzip-empty",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-gzip-uppercase",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/gzip-uppercase",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-bad-status-line",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/bad-status-line",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-bad-code",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/bad-code",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-short-code",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/short-code",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-bad-version",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/bad-version",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-no-colon",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/no-colon",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-space-key",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/space-key",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-bad-key",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/bad-key",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-bad-value",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/bad-value",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-bad-cl",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/bad-cl",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-neg-cl",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/neg-cl",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-empty-cl",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/empty-cl",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-multi-cl",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/multi-cl",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-multi-cl-same",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/multi-cl-same",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-te-gzip",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/te-gzip",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-te-multi",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/te-multi",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-te-http10",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/te-http10",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-short-body",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/short-body",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-until-close",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/until-close",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-until-close11",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/until-close11",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-chunk-ok",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/chunk-ok",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-chunk-bad-hex",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/chunk-bad-hex",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-chunk-empty-hex",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/chunk-empty-hex",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-chunk-big-hex",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/chunk-big-hex",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-chunk-bare-lf",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/chunk-bare-lf",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-chunk-cr",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/chunk-cr",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-chunk-trunc",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/chunk-trunc",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-chunk-bad-end",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/chunk-bad-end",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-chunk-no-trailer-end",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/chunk-no-trailer-end",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-eof",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/eof",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-partial-status",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/partial-status",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-partial-headers",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/partial-headers",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-initial-space",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/initial-space",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-continuation",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/continuation",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-continue-100",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/continue-100",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-status-204-cl",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/status-204-cl",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-status-304",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/status-304",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-http10-ka",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/http10-ka",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-code-only",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/code-only",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-spaces-status",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/spaces-status",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-pragma",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/pragma",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-conn-close",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/conn-close",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-lf-only",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/lf-only",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-dup-headers",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/dup-headers",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-status-999",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/status-999",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-http2-version",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/http2-version",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-http-1-2",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/http-1-2",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-non-ascii-header",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/non-ascii-header",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "raw-head-short-body",
+  "kind": "http",
+  "method": "HEAD",
+  "url": "http://127.0.0.1:{plain}/raw/short-body",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-3",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/redirect/3",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-10",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/redirect/9",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-11",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/redirect/10",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-loop",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/loop",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-noloc",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/noloc",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-badloc",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/badloc",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-303-post",
+  "kind": "http",
+  "method": "POST",
+  "url": "http://127.0.0.1:{plain}/303",
+  "headers": [
+   [
+    "Content-Type",
+    "text/plain"
+   ]
+  ],
+  "body": "data",
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-307-post",
+  "kind": "http",
+  "method": "POST",
+  "url": "http://127.0.0.1:{plain}/307",
+  "headers": [
+   [
+    "Content-Type",
+    "text/plain"
+   ]
+  ],
+  "body": "data",
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-308-get",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/308",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-relative",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/relative/a/b?y=2",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-cross-host-auth",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/abs-redirect?plain2",
+  "headers": [
+   [
+    "Authorization",
+    "secret"
+   ],
+   [
+    "X-Keep",
+    "1"
+   ],
+   [
+    "Cookie",
+    "c=1"
+   ]
+  ],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-userinfo",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://u:p@127.0.0.1:{plain}/redirect/1",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-to-https",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/abs-redirect?tls_good",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "redirect-host-override",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/redirect/1",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "example.org"
+ },
+ {
+  "name": "redirect-referer-explicit",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/redirect/1",
+  "headers": [
+   [
+    "Referer",
+    "http://ref.example/"
+   ]
+  ],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "bad-scheme",
+  "kind": "http",
+  "method": "GET",
+  "url": "ftp://127.0.0.1:{plain}/x",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "no-scheme",
+  "kind": "http",
+  "method": "GET",
+  "url": "127.0.0.1:{plain}/x",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "no-host",
+  "kind": "http",
+  "method": "GET",
+  "url": "http:///path",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "bad-url",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://[::1/x",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "bad-url-escape",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/%zz",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "bad-method",
+  "kind": "http",
+  "method": "GE T",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "bad-header-name",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [
+   [
+    "Bad Name",
+    "v"
+   ]
+  ],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "bad-header-value",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [
+   [
+    "X-Bad",
+    "a\nb"
+   ]
+  ],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "refused",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{refused}/",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "refused-v6",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://[::1]:{refused}/",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "close-on-connect",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{close}/",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "reset-on-request",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{reset}/",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-reset",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{reset}/",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "garbage-server",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{garbage}/",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "bad-port",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:99999/",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "method-lower",
+  "kind": "http",
+  "method": "get",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "timeout-headers",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/slow-headers",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 500,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "timeout-body",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/slow-body",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 700,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "timeout-ok",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/json",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 5000,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-tls_good",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-tls_chain",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_chain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-tls_nochain",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_nochain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-tls_wronghost",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_wronghost}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-tls_expired",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_expired}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-tls_notyet",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_notyet}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-tls_selfsigned",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_selfsigned}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-tls_ecdsa",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_ecdsa}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-tls_ed25519",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_ed25519}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-tls_cnonly",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_cnonly}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-tls12",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls12}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-localhost-name",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://localhost:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-v6",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://[::1]:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-servername-override",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_wronghost}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "www.other.example",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-servername-bad",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "nothere.example",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-insecure-selfsigned",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_selfsigned}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": true,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-insecure-expired",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_expired}/json",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": true,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-decoy-root",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "decoy_ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-other-root",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "other_ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-both-roots",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "decoy_ca.pem",
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-inter-as-root",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_nochain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "inter.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-system-roots",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": null,
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-empty-roots",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-clientauth-none",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_clientauth}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-clientauth-ok",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_clientauth}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": "client",
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-clientauth-ec",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_clientauth}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": "client_ec",
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-clientauth-other",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_clientauth}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": "client_other",
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-garbage",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{garbage}/",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-alert",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{alert}/",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-close",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{close}/",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-refused",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{refused}/",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-gzip",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_good}/gzip",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-keepalive",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_good}/conn-id",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 3,
+  "host": ""
+ },
+ {
+  "name": "https-raw-short-body",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_good}/raw/short-body",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-raw-until-close",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_good}/raw/until-close",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-raw-eof",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{tls_good}/raw/eof",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-http",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{proxy}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-http-noscheme",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "127.0.0.1:{proxy}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-http-auth",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo?q=1",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://user:pass@127.0.0.1:{proxy_auth}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-http-auth-escaped",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://us%20er:p%3Ass@127.0.0.1:{proxy_auth}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-http-noauth",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{proxy_auth}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-http-userinfo-target",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://a:b@proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{proxy}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-http-default-port",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{proxy}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-connect",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "",
+   "https": "http://127.0.0.1:{proxy}",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-connect-auth",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "",
+   "https": "http://user:pass@127.0.0.1:{proxy_auth}",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-connect-noauth",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "",
+   "https": "http://127.0.0.1:{proxy_auth}",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-connect-deny",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "",
+   "https": "http://127.0.0.1:{proxy_deny}",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-connect-badcert",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_wronghost}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "",
+   "https": "http://127.0.0.1:{proxy}",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-connect-keepalive",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_good}/conn-id",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "",
+   "https": "http://127.0.0.1:{proxy}",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 2,
+  "host": ""
+ },
+ {
+  "name": "proxy-refused",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{refused}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-connect-refused",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "",
+   "https": "http://127.0.0.1:{refused}",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-https-proxy",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "https://localhost:{tls_proxy}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-https-proxy-badcert",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "https://127.0.0.1:{tls_wronghost}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-https-proxy-connect",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "",
+   "https": "https://localhost:{tls_proxy}",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-cgi",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{proxy}",
+   "https": "",
+   "no": "",
+   "cgi": true
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-cgi-https",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_good}/json",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{proxy}",
+   "https": "http://127.0.0.1:{proxy}",
+   "no": "",
+   "cgi": true
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-loopback-bypass",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{proxy}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-localhost-bypass",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://localhost:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{proxy}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-noproxy-other",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{proxy}",
+   "https": "",
+   "no": "example.com,.other.test,10.0.0.0/8",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-noproxy-port-mismatch",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{proxy}",
+   "https": "",
+   "no": "proxied.test:1",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-socks",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 1500,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "socks5://127.0.0.1:{proxy}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-https-target-only-http",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_good}/json",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{proxy}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-garbage",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{garbage}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-close",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{close}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-reset",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{reset}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-connect-garbage",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "",
+   "https": "http://127.0.0.1:{garbage}",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-connect-close",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "",
+   "https": "http://127.0.0.1:{close}",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-connect-400",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://proxied.test:{tls_good}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "",
+   "https": "http://127.0.0.1:{http400}",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "proxy-bad-url",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://[::1",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "https-to-http400",
+  "kind": "http",
+  "method": "GET",
+  "url": "https://127.0.0.1:{http400}/",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": ""
+ },
+ {
+  "name": "tls-echo",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo-localhost",
+  "kind": "tls",
+  "addr": "localhost:{echo_tls}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo-v6",
+  "kind": "tls",
+  "addr": "[::1]:{echo_tls}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo-wrongname",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "db.example",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo-insecure-noname",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": true,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo-system",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls}",
+  "roots": null,
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo-alpn",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls_alpn}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [
+   "mongodb",
+   "proto-a"
+  ],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo-alpn-none",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls_alpn}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [
+   "x"
+  ],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo-alpn-client-only",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [
+   "mongodb"
+  ],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo-clientauth-none",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls_clientauth}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo-clientauth-ok",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls_clientauth}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": "client",
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo-clientauth-other",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls_clientauth}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": "client_other",
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo12",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls12}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-echo12-max12",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 771
+ },
+ {
+  "name": "tls-echo-min13-on12",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls12}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 772,
+  "max": 0
+ },
+ {
+  "name": "tls-plain",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_plain}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-garbage",
+  "kind": "tls",
+  "addr": "127.0.0.1:{garbage}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-alert",
+  "kind": "tls",
+  "addr": "127.0.0.1:{alert}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-close",
+  "kind": "tls",
+  "addr": "127.0.0.1:{close}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-reset",
+  "kind": "tls",
+  "addr": "127.0.0.1:{reset}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-refused",
+  "kind": "tls",
+  "addr": "127.0.0.1:{refused}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ },
+ {
+  "name": "tls-missing-port",
+  "kind": "tls",
+  "addr": "127.0.0.1",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0
+ }
+]

@@ -7,10 +7,9 @@ use std::time::Duration;
 use crate::errors::{
     ERR_CODE_FAILED_TO_PARSE_AUTHENTICATOR, ERR_CODE_FAILED_TO_PARSE_HOST,
     ERR_CODE_FAILED_TO_PARSE_PORT, ERR_CODE_INVALID_ACCOUNT_IDENTIFIER,
-    ERR_CODE_MISSING_TLS_CONFIG, ERR_CODE_PRIVATE_KEY_PARSE_ERROR, Error, Result,
-    SnowflakeError, err_empty_account, err_empty_oauth_parameters, err_empty_password,
-    err_empty_token, err_empty_username, err_host_with_scheme, err_wif_non_snowflake_host,
-    unsupported,
+    ERR_CODE_MISSING_TLS_CONFIG, ERR_CODE_PRIVATE_KEY_PARSE_ERROR, Error, Result, SnowflakeError,
+    err_empty_account, err_empty_oauth_parameters, err_empty_password, err_empty_token,
+    err_empty_username, err_host_with_scheme, err_wif_non_snowflake_host, unsupported,
 };
 use crate::gostrconv::{atoi, parse_bool, parse_int};
 
@@ -379,7 +378,12 @@ fn parse_user_password(pos_at: usize, dsn: &str) -> Result<(String, String)> {
     Ok((sub(dsn, 0, k)?.to_string(), password))
 }
 
-fn parse_account_host_port(cfg: &mut Config, pos_at: isize, pos_slash: usize, dsn: &str) -> Result<()> {
+fn parse_account_host_port(
+    cfg: &mut Config,
+    pos_at: isize,
+    pos_slash: usize,
+    dsn: &str,
+) -> Result<()> {
     let b = dsn.as_bytes();
     let start = (pos_at + 1) as usize;
     let mut k = start;
@@ -557,9 +561,7 @@ fn parse_dsn_params(cfg: &mut Config, params: &str) -> Result<()> {
             "includeRetryReason" => cfg.include_retry_reason = Bool::from(parse_bool(&value)?),
             "clientConfigFile" => cfg.client_config_file = value,
             "disableConsoleLogin" => cfg.disable_console_login = Bool::from(parse_bool(&value)?),
-            "disableSamlURLCheck" => {
-                cfg.disable_saml_url_check = Bool::from(parse_bool(&value)?)
-            }
+            "disableSamlURLCheck" => cfg.disable_saml_url_check = Bool::from(parse_bool(&value)?),
             "certRevocationCheckMode" => {
                 cfg.cert_revocation_check_mode = match value.to_lowercase().as_str() {
                     "disabled" => CertRevocationCheckMode::Disabled,
@@ -967,9 +969,13 @@ pub fn is_ldh_host(normalized: &str) -> bool {
 
 /// `IsSnowflakeHost`.
 pub fn is_snowflake_host(normalized: &str) -> bool {
-    ["snowflakecomputing.com", "snowflakecomputing.cn", "snowflakecomputing.mil"]
-        .iter()
-        .any(|s| normalized == *s || normalized.ends_with(&format!(".{s}")))
+    [
+        "snowflakecomputing.com",
+        "snowflakecomputing.cn",
+        "snowflakecomputing.mil",
+    ]
+    .iter()
+    .any(|s| normalized == *s || normalized.ends_with(&format!(".{s}")))
 }
 
 /// `ExtractAccountName`.
@@ -1022,7 +1028,9 @@ pub fn validate(c: &Config) -> Result<()> {
     if !c.tmp_dir_path.is_empty() {
         // os.Stat(TmpDirPath) error text needs Go's *PathError: only the success path is kept.
         if std::fs::metadata(&c.tmp_dir_path).is_err() {
-            return Err(unsupported("tmpDirPath that does not exist (Go's os.Stat error text)"));
+            return Err(unsupported(
+                "tmpDirPath that does not exist (Go's os.Stat error text)",
+            ));
         }
     }
     if c.workload_identity_provider.eq_ignore_ascii_case("azure")
@@ -1036,7 +1044,9 @@ pub fn validate(c: &Config) -> Result<()> {
         && !c.workload_identity_provider.is_empty()
         && !c.workload_identity_provider.eq_ignore_ascii_case("aws")
     {
-        return Err(Error::Go("WorkloadIdentityHost is supported only for AWS".to_string()));
+        return Err(Error::Go(
+            "WorkloadIdentityHost is supported only for AWS".to_string(),
+        ));
     }
     if !c.workload_identity_azure_client_id.is_empty()
         && !c.workload_identity_provider.is_empty()

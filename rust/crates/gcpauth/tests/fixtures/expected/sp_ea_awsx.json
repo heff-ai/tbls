@@ -1,0 +1,6 @@
+{
+  "name": "sp_ea_awsx",
+  "construct_error": "credentials: unable to parse credential source",
+  "requests": [],
+  "api_calls": []
+}

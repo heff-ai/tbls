@@ -1,0 +1,49 @@
+{
+ "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount&protocol=http",
+ "error": "260008 (08004): failed to connect to db. verify account name is correct. HTTP: 403, URL: http://127.0.0.1:$PORT$/session/v1/login-request?databaseName=SNOWFLAKE_SAMPLE_DATA&requestId=1aca942a-3dee-4ad8-653f-abcca0ae2434&request_guid=73c24ca5-533b-4dc7-44df-02eff426edb9&schemaName=TPCH_SF1",
+ "json": null,
+ "json_inline": null,
+ "stderr": "time=2026-12-10T17:31:26.02605889Z level=ERROR source=driver.go:96 msg=\"Failed to authenticate. Connection failed after 2.328565ms milliseconds\"\n",
+ "requests": [
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/session/v1/login-request?databaseName=SNOWFLAKE_SAMPLE_DATA&requestId=1aca942a-3dee-4ad8-653f-abcca0ae2434&request_guid=73c24ca5-533b-4dc7-44df-02eff426edb9&schemaName=TPCH_SF1",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "850"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"data\":{\"CLIENT_APP_ID\":\"Go\",\"CLIENT_APP_VERSION\":\"2.4.0\",\"SVN_REVISION\":\"\",\"ACCOUNT_NAME\":\"myaccount\",\"LOGIN_NAME\":\"tbls_user\",\"PASSWORD\":\"secret\",\"SESSION_PARAMETERS\":{\"CLIENT_VALIDATE_DEFAULT_PARAMETERS\":true},\"CLIENT_ENVIRONMENT\":{\"APPLICATION\":\"Go\",\"APPLICATION_PATH\":\"/tmp/claude-0/s/471792556918/scratchpad/probes/drivers-snowflake-rs/probe\",\"OS\":\"linux\",\"OS_VERSION\":\"Linux-6.18.44-fc-v1478\",\"OS_DETAILS\":{\"ID\":\"ubuntu\",\"NAME\":\"Ubuntu\",\"PRETTY_NAME\":\"Ubuntu 24.04.5 LTS\",\"VERSION\":\"24.04.5 LTS (Noble Numbat)\",\"VERSION_ID\":\"24.04\"},\"ISA\":\"amd64\",\"OCSP_MODE\":\"INSECURE\",\"GO_VERSION\":\"go1.27.3\",\"CERT_REVOCATION_CHECK_MODE\":\"DISABLED\",\"PLATFORM\":[\"disabled\"],\"CORE_LOAD_ERROR\":\"Minicore is disabled at compile time (built with -tags minicore_disabled)\",\"CGO_ENABLED\":true,\"LINKING_MODE\":\"dynamic\",\"LIBC_FAMILY\":\"glibc\",\"LIBC_VERSION\":\"2.39\"}}}"
+  }
+ ]
+}

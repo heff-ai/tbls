@@ -1,0 +1,16 @@
+{
+  "kind": "json",
+  "target": "ExternalAccountFile",
+  "inputs": [
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJoZWFkZXJzIjp7ImEiOjF9fX0=",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJoZWFkZXJzIjpbXX19",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJleGVjdXRhYmxlIjp7InRpbWVvdXRfbWlsbGlzIjoxLjV9fX0=",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJleGVjdXRhYmxlIjp7InRpbWVvdXRfbWlsbGlzIjoiNSJ9fX0=",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJmb3JtYXQiOnsidHlwZSI6MX19fQ==",
+    "eyJzZXJ2aWNlX2FjY291bnRfaW1wZXJzb25hdGlvbiI6eyJ0b2tlbl9saWZldGltZV9zZWNvbmRzIjp0cnVlfX0=",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJjZXJ0aWZpY2F0ZSI6eyJ1c2VfZGVmYXVsdF9jZXJ0aWZpY2F0ZV9jb25maWciOiJ5ZXMifX19",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6NX0=",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJleGVjdXRhYmxlIjp7InRpbWVvdXRfbWlsbGlzIjo5OTk5OTk5OTk5OTk5OTk5OTk5OX19fQ=="
+  ],
+  "service": "batch"
+}

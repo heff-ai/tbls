@@ -1,0 +1,6 @@
+{
+  "name": "sp_imp_unknown_type",
+  "construct_error": "google: error getting credentials using GOOGLE_APPLICATION_CREDENTIALS environment variable: unknown credential type: \"foo\"",
+  "requests": [],
+  "api_calls": []
+}

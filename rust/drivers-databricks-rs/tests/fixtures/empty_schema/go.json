@@ -1,0 +1,5 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=tpch&token=dapi123",
+ "error": null,
+ "json": "{\n  \"name\": \"workspace.tpch\",\n  \"tables\": null,\n  \"driver\": {\n    \"name\": \"databricks\",\n    \"database_version\": \"4.0.0 0000000000000000000000000000000000000000\",\n    \"meta\": {\n      \"current_schema\": \"tpch\"\n    }\n  }\n}\n"
+}

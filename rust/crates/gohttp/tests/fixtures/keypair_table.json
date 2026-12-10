@@ -1,0 +1,542 @@
+[
+ {
+  "cert": "good.pem",
+  "key": "good.key",
+  "want": "OK"
+ },
+ {
+  "cert": "good.pem",
+  "key": "good.pkcs1.key",
+  "want": "OK"
+ },
+ {
+  "cert": "good.pem",
+  "key": "ecdsa.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "good.pem",
+  "key": "ecdsa.sec1.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "good.pem",
+  "key": "ed25519.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "good.pem",
+  "key": "chain.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "good.pem",
+  "key": "garbage.key",
+  "want": "ERR tls: failed to parse private key: asn1: syntax error: sequence truncated"
+ },
+ {
+  "cert": "good.pem",
+  "key": "weird.key",
+  "want": "ERR tls: failed to parse private key: asn1: syntax error: truncated tag or length"
+ },
+ {
+  "cert": "good.pem",
+  "key": "empty.pem",
+  "want": "ERR tls: failed to find any PEM data in key input"
+ },
+ {
+  "cert": "good.pem",
+  "key": "good.pem",
+  "want": "ERR tls: found a certificate rather than a key in the PEM for the private key"
+ },
+ {
+  "cert": "good.pem",
+  "key": "missing.key",
+  "want": "ERR open {dir}/missing.key: no such file or directory"
+ },
+ {
+  "cert": "good.pem",
+  "key": "certkey.pem",
+  "want": "OK"
+ },
+ {
+  "cert": "ecdsa.pem",
+  "key": "good.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "ecdsa.pem",
+  "key": "good.pkcs1.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "ecdsa.pem",
+  "key": "ecdsa.key",
+  "want": "OK"
+ },
+ {
+  "cert": "ecdsa.pem",
+  "key": "ecdsa.sec1.key",
+  "want": "OK"
+ },
+ {
+  "cert": "ecdsa.pem",
+  "key": "ed25519.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "ecdsa.pem",
+  "key": "chain.key",
+  "want": "ERR tls: private key does not match public key"
+ },
+ {
+  "cert": "ecdsa.pem",
+  "key": "garbage.key",
+  "want": "ERR tls: failed to parse private key: asn1: syntax error: sequence truncated"
+ },
+ {
+  "cert": "ecdsa.pem",
+  "key": "weird.key",
+  "want": "ERR tls: failed to parse private key: asn1: syntax error: truncated tag or length"
+ },
+ {
+  "cert": "ecdsa.pem",
+  "key": "empty.pem",
+  "want": "ERR tls: failed to find any PEM data in key input"
+ },
+ {
+  "cert": "ecdsa.pem",
+  "key": "good.pem",
+  "want": "ERR tls: found a certificate rather than a key in the PEM for the private key"
+ },
+ {
+  "cert": "ecdsa.pem",
+  "key": "missing.key",
+  "want": "ERR open {dir}/missing.key: no such file or directory"
+ },
+ {
+  "cert": "ecdsa.pem",
+  "key": "certkey.pem",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "ed25519.pem",
+  "key": "good.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "ed25519.pem",
+  "key": "good.pkcs1.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "ed25519.pem",
+  "key": "ecdsa.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "ed25519.pem",
+  "key": "ecdsa.sec1.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "ed25519.pem",
+  "key": "ed25519.key",
+  "want": "OK"
+ },
+ {
+  "cert": "ed25519.pem",
+  "key": "chain.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "ed25519.pem",
+  "key": "garbage.key",
+  "want": "ERR tls: failed to parse private key: asn1: syntax error: sequence truncated"
+ },
+ {
+  "cert": "ed25519.pem",
+  "key": "weird.key",
+  "want": "ERR tls: failed to parse private key: asn1: syntax error: truncated tag or length"
+ },
+ {
+  "cert": "ed25519.pem",
+  "key": "empty.pem",
+  "want": "ERR tls: failed to find any PEM data in key input"
+ },
+ {
+  "cert": "ed25519.pem",
+  "key": "good.pem",
+  "want": "ERR tls: found a certificate rather than a key in the PEM for the private key"
+ },
+ {
+  "cert": "ed25519.pem",
+  "key": "missing.key",
+  "want": "ERR open {dir}/missing.key: no such file or directory"
+ },
+ {
+  "cert": "ed25519.pem",
+  "key": "certkey.pem",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "chain.pem",
+  "key": "good.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "chain.pem",
+  "key": "good.pkcs1.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "chain.pem",
+  "key": "ecdsa.key",
+  "want": "ERR tls: private key does not match public key"
+ },
+ {
+  "cert": "chain.pem",
+  "key": "ecdsa.sec1.key",
+  "want": "ERR tls: private key does not match public key"
+ },
+ {
+  "cert": "chain.pem",
+  "key": "ed25519.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "chain.pem",
+  "key": "chain.key",
+  "want": "OK chain"
+ },
+ {
+  "cert": "chain.pem",
+  "key": "garbage.key",
+  "want": "ERR tls: failed to parse private key: asn1: syntax error: sequence truncated"
+ },
+ {
+  "cert": "chain.pem",
+  "key": "weird.key",
+  "want": "ERR tls: failed to parse private key: asn1: syntax error: truncated tag or length"
+ },
+ {
+  "cert": "chain.pem",
+  "key": "empty.pem",
+  "want": "ERR tls: failed to find any PEM data in key input"
+ },
+ {
+  "cert": "chain.pem",
+  "key": "good.pem",
+  "want": "ERR tls: found a certificate rather than a key in the PEM for the private key"
+ },
+ {
+  "cert": "chain.pem",
+  "key": "missing.key",
+  "want": "ERR open {dir}/missing.key: no such file or directory"
+ },
+ {
+  "cert": "chain.pem",
+  "key": "certkey.pem",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "good.key",
+  "key": "good.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "good.key",
+  "key": "good.pkcs1.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "good.key",
+  "key": "ecdsa.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "good.key",
+  "key": "ecdsa.sec1.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "good.key",
+  "key": "ed25519.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "good.key",
+  "key": "chain.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "good.key",
+  "key": "garbage.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "good.key",
+  "key": "weird.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "good.key",
+  "key": "empty.pem",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "good.key",
+  "key": "good.pem",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "good.key",
+  "key": "missing.key",
+  "want": "ERR open {dir}/missing.key: no such file or directory"
+ },
+ {
+  "cert": "good.key",
+  "key": "certkey.pem",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "empty.pem",
+  "key": "good.key",
+  "want": "ERR tls: failed to find any PEM data in certificate input"
+ },
+ {
+  "cert": "empty.pem",
+  "key": "good.pkcs1.key",
+  "want": "ERR tls: failed to find any PEM data in certificate input"
+ },
+ {
+  "cert": "empty.pem",
+  "key": "ecdsa.key",
+  "want": "ERR tls: failed to find any PEM data in certificate input"
+ },
+ {
+  "cert": "empty.pem",
+  "key": "ecdsa.sec1.key",
+  "want": "ERR tls: failed to find any PEM data in certificate input"
+ },
+ {
+  "cert": "empty.pem",
+  "key": "ed25519.key",
+  "want": "ERR tls: failed to find any PEM data in certificate input"
+ },
+ {
+  "cert": "empty.pem",
+  "key": "chain.key",
+  "want": "ERR tls: failed to find any PEM data in certificate input"
+ },
+ {
+  "cert": "empty.pem",
+  "key": "garbage.key",
+  "want": "ERR tls: failed to find any PEM data in certificate input"
+ },
+ {
+  "cert": "empty.pem",
+  "key": "weird.key",
+  "want": "ERR tls: failed to find any PEM data in certificate input"
+ },
+ {
+  "cert": "empty.pem",
+  "key": "empty.pem",
+  "want": "ERR tls: failed to find any PEM data in certificate input"
+ },
+ {
+  "cert": "empty.pem",
+  "key": "good.pem",
+  "want": "ERR tls: failed to find any PEM data in certificate input"
+ },
+ {
+  "cert": "empty.pem",
+  "key": "missing.key",
+  "want": "ERR open {dir}/missing.key: no such file or directory"
+ },
+ {
+  "cert": "empty.pem",
+  "key": "certkey.pem",
+  "want": "ERR tls: failed to find any PEM data in certificate input"
+ },
+ {
+  "cert": "missing.pem",
+  "key": "good.key",
+  "want": "ERR open {dir}/missing.pem: no such file or directory"
+ },
+ {
+  "cert": "missing.pem",
+  "key": "good.pkcs1.key",
+  "want": "ERR open {dir}/missing.pem: no such file or directory"
+ },
+ {
+  "cert": "missing.pem",
+  "key": "ecdsa.key",
+  "want": "ERR open {dir}/missing.pem: no such file or directory"
+ },
+ {
+  "cert": "missing.pem",
+  "key": "ecdsa.sec1.key",
+  "want": "ERR open {dir}/missing.pem: no such file or directory"
+ },
+ {
+  "cert": "missing.pem",
+  "key": "ed25519.key",
+  "want": "ERR open {dir}/missing.pem: no such file or directory"
+ },
+ {
+  "cert": "missing.pem",
+  "key": "chain.key",
+  "want": "ERR open {dir}/missing.pem: no such file or directory"
+ },
+ {
+  "cert": "missing.pem",
+  "key": "garbage.key",
+  "want": "ERR open {dir}/missing.pem: no such file or directory"
+ },
+ {
+  "cert": "missing.pem",
+  "key": "weird.key",
+  "want": "ERR open {dir}/missing.pem: no such file or directory"
+ },
+ {
+  "cert": "missing.pem",
+  "key": "empty.pem",
+  "want": "ERR open {dir}/missing.pem: no such file or directory"
+ },
+ {
+  "cert": "missing.pem",
+  "key": "good.pem",
+  "want": "ERR open {dir}/missing.pem: no such file or directory"
+ },
+ {
+  "cert": "missing.pem",
+  "key": "missing.key",
+  "want": "ERR open {dir}/missing.pem: no such file or directory"
+ },
+ {
+  "cert": "missing.pem",
+  "key": "certkey.pem",
+  "want": "ERR open {dir}/missing.pem: no such file or directory"
+ },
+ {
+  "cert": "certkey.pem",
+  "key": "good.key",
+  "want": "OK"
+ },
+ {
+  "cert": "certkey.pem",
+  "key": "good.pkcs1.key",
+  "want": "OK"
+ },
+ {
+  "cert": "certkey.pem",
+  "key": "ecdsa.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "certkey.pem",
+  "key": "ecdsa.sec1.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "certkey.pem",
+  "key": "ed25519.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "certkey.pem",
+  "key": "chain.key",
+  "want": "ERR tls: private key type does not match public key type"
+ },
+ {
+  "cert": "certkey.pem",
+  "key": "garbage.key",
+  "want": "ERR tls: failed to parse private key: asn1: syntax error: sequence truncated"
+ },
+ {
+  "cert": "certkey.pem",
+  "key": "weird.key",
+  "want": "ERR tls: failed to parse private key: asn1: syntax error: truncated tag or length"
+ },
+ {
+  "cert": "certkey.pem",
+  "key": "empty.pem",
+  "want": "ERR tls: failed to find any PEM data in key input"
+ },
+ {
+  "cert": "certkey.pem",
+  "key": "good.pem",
+  "want": "ERR tls: found a certificate rather than a key in the PEM for the private key"
+ },
+ {
+  "cert": "certkey.pem",
+  "key": "missing.key",
+  "want": "ERR open {dir}/missing.key: no such file or directory"
+ },
+ {
+  "cert": "certkey.pem",
+  "key": "certkey.pem",
+  "want": "OK"
+ },
+ {
+  "cert": "weird.key",
+  "key": "good.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "weird.key",
+  "key": "good.pkcs1.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "weird.key",
+  "key": "ecdsa.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "weird.key",
+  "key": "ecdsa.sec1.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "weird.key",
+  "key": "ed25519.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "weird.key",
+  "key": "chain.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "weird.key",
+  "key": "garbage.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "weird.key",
+  "key": "weird.key",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "weird.key",
+  "key": "empty.pem",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "weird.key",
+  "key": "good.pem",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ },
+ {
+  "cert": "weird.key",
+  "key": "missing.key",
+  "want": "ERR open {dir}/missing.key: no such file or directory"
+ },
+ {
+  "cert": "weird.key",
+  "key": "certkey.pem",
+  "want": "ERR tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+ }
+]

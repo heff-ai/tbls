@@ -1,0 +1,82 @@
+[
+ {
+  "file": "{roots}/bundle.pem",
+  "dir": "{roots}/dir2",
+  "want": "COUNT 3 fadcce0c61c90a38d8424d9dc1980ff656863c71a5c208551ffc197a643d7f43"
+ },
+ {
+  "file": "{roots}/missing.pem",
+  "dir": "{roots}/dir2",
+  "want": "COUNT 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "file": "{roots}/dir1",
+  "dir": "{roots}/dir2",
+  "want": "ERR read {roots}/dir1: is a directory"
+ },
+ {
+  "file": "{roots}/garbage.pem",
+  "dir": "{roots}/dir2",
+  "want": "COUNT 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "file": "{roots}/missing.pem",
+  "dir": "{roots}/dir1",
+  "want": "COUNT 3 ea30e9547f904ef02727296096093ab0243bcb4ac501787c54b233bc948d11ec"
+ },
+ {
+  "file": "{roots}/missing.pem",
+  "dir": "{roots}/dir1:{roots}/dir2:{roots}/nodir",
+  "want": "COUNT 3 ea30e9547f904ef02727296096093ab0243bcb4ac501787c54b233bc948d11ec"
+ },
+ {
+  "file": "{roots}/missing.pem",
+  "dir": "{roots}/nodir",
+  "want": "COUNT 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "file": "{roots}/missing.pem",
+  "dir": "{roots}/bundle.pem",
+  "want": "ERR open {roots}/bundle.pem: not a directory"
+ },
+ {
+  "file": "{roots}/bundle.pem",
+  "dir": "{roots}/dir1",
+  "want": "COUNT 5 a82ad9b48b97e6868e4721d566cff8aba262ef9770e2d19c9d7933fe5ebb5eb4"
+ },
+ {
+  "file": "{roots}/garbage.pem",
+  "dir": "{roots}/bundle.pem",
+  "want": "ERR open {roots}/bundle.pem: not a directory"
+ },
+ {
+  "file": "{roots}/dir1",
+  "dir": "{roots}/nodir",
+  "want": "ERR read {roots}/dir1: is a directory"
+ },
+ {
+  "file": "{roots}/dir1",
+  "dir": "{roots}/bundle.pem",
+  "want": "ERR read {roots}/dir1: is a directory"
+ },
+ {
+  "file": "{roots}/bundle.pem",
+  "dir": "{roots}/dir1:{roots}/dir1",
+  "want": "COUNT 5 a82ad9b48b97e6868e4721d566cff8aba262ef9770e2d19c9d7933fe5ebb5eb4"
+ },
+ {
+  "file": "{roots}/missing.pem",
+  "dir": ":{roots}/dir1",
+  "want": "COUNT 3 ea30e9547f904ef02727296096093ab0243bcb4ac501787c54b233bc948d11ec"
+ },
+ {
+  "file": "{roots}/dir1/link-a.pem",
+  "dir": "{roots}/dir2",
+  "want": "COUNT 2 da63b13ce21a98793c1f0738f6215f9c405ce5bb0b379a75e5d48e0a358b28e7"
+ },
+ {
+  "file": "{roots}/dir1/sub",
+  "dir": "{roots}/dir2",
+  "want": "ERR read {roots}/dir1/sub: is a directory"
+ }
+]

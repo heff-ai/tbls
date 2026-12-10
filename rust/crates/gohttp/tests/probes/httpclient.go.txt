@@ -1,0 +1,219 @@
+// httpclient runs gohttp's network cases with Go's net/http and crypto/tls against the
+// scripted servers (rust/crates/gohttp/examples/testserver.rs) and prints normalized results:
+// the oracle for tests/http_diff.rs.
+package main
+
+import (
+	"bufio"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/net/http/httpproxy"
+)
+
+type Proxy struct {
+	HTTP  string `json:"http"`
+	HTTPS string `json:"https"`
+	No    string `json:"no"`
+	CGI   bool   `json:"cgi"`
+}
+
+type Case struct {
+	Name               string      `json:"name"`
+	Kind               string      `json:"kind"`
+	Method             string      `json:"method"`
+	URL                string      `json:"url"`
+	Headers            [][2]string `json:"headers"`
+	Body               *string     `json:"body"`
+	TimeoutMs          int         `json:"timeout_ms"`
+	Roots              *[]string   `json:"roots"`
+	Insecure           bool        `json:"insecure"`
+	ServerName         string      `json:"server_name"`
+	ClientCert         *string     `json:"client_cert"`
+	Proxy              *Proxy      `json:"proxy"`
+	DisableCompression bool        `json:"disable_compression"`
+	DisableKeepAlives  bool        `json:"disable_keep_alives"`
+	Repeat             int         `json:"repeat"`
+	Host               string      `json:"host"`
+	Addr               string      `json:"addr"`
+	ALPN               []string    `json:"alpn"`
+	Min                uint16      `json:"min"`
+	Max                uint16      `json:"max"`
+}
+
+var ports map[string]int
+var certs string
+
+func subst(s string) string {
+	for k, v := range ports {
+		s = strings.ReplaceAll(s, "{"+k+"}", strconv.Itoa(v))
+	}
+	return s
+}
+
+var addrRe = regexp.MustCompile(`(127\.0\.0\.1|\[::1\]|localhost|::1|proxied\.test):(\d+)`)
+var nowRe = regexp.MustCompile(`current time \S+ is`)
+
+func norm(s string) string {
+	s = addrRe.ReplaceAllStringFunc(s, func(m string) string {
+		i := strings.LastIndex(m, ":")
+		p, _ := strconv.Atoi(m[i+1:])
+		for k, v := range ports {
+			if v == p {
+				return m[:i+1] + "{" + k + "}"
+			}
+		}
+		return m[:i+1] + "{eph}"
+	})
+	return nowRe.ReplaceAllString(s, "current time {now} is")
+}
+
+func enc(b []byte) string {
+	var sb strings.Builder
+	for _, c := range b {
+		if c >= 0x20 && c < 0x7f && c != '\\' {
+			sb.WriteByte(c)
+		} else {
+			fmt.Fprintf(&sb, "\\x%02x", c)
+		}
+	}
+	return sb.String()
+}
+
+func tlsConfig(c *Case) *tls.Config {
+	cfg := &tls.Config{InsecureSkipVerify: c.Insecure, ServerName: c.ServerName}
+	if c.Roots != nil {
+		p := x509.NewCertPool()
+		for _, f := range *c.Roots {
+			b, _ := os.ReadFile(filepath.Join(certs, f))
+			p.AppendCertsFromPEM(b)
+		}
+		cfg.RootCAs = p
+	}
+	if c.ClientCert != nil {
+		kp, err := tls.LoadX509KeyPair(filepath.Join(certs, *c.ClientCert+".pem"), filepath.Join(certs, *c.ClientCert+".key"))
+		if err != nil {
+			panic(err)
+		}
+		cfg.Certificates = []tls.Certificate{kp}
+	}
+	return cfg
+}
+
+func runHTTP(c *Case) string {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.Proxy = nil
+	if c.Proxy != nil {
+		pc := &httpproxy.Config{HTTPProxy: subst(c.Proxy.HTTP), HTTPSProxy: subst(c.Proxy.HTTPS), NoProxy: c.Proxy.No, CGI: c.Proxy.CGI}
+		f := pc.ProxyFunc()
+		tr.Proxy = func(r *http.Request) (*url.URL, error) { return f(r.URL) }
+	}
+	tr.TLSClientConfig = tlsConfig(c)
+	tr.DisableCompression = c.DisableCompression
+	tr.DisableKeepAlives = c.DisableKeepAlives
+	client := &http.Client{Transport: tr, Timeout: time.Duration(c.TimeoutMs) * time.Millisecond}
+	var outs []string
+	n := c.Repeat
+	if n == 0 {
+		n = 1
+	}
+	for i := 0; i < n; i++ {
+		var body io.Reader
+		if c.Body != nil {
+			body = strings.NewReader(*c.Body)
+		}
+		req, err := http.NewRequest(c.Method, subst(c.URL), body)
+		if err != nil {
+			outs = append(outs, "NEWREQ "+err.Error())
+			continue
+		}
+		for _, h := range c.Headers {
+			req.Header.Add(h[0], h[1])
+		}
+		if c.Host != "" {
+			req.Host = c.Host
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			outs = append(outs, "ERR "+err.Error())
+			continue
+		}
+		var sb strings.Builder
+		fmt.Fprintf(&sb, "STATUS %s\nPROTO %s\nCL %d\nUNC %v\n", resp.Status, resp.Proto, resp.ContentLength, resp.Uncompressed)
+		keys := make([]string, 0, len(resp.Header))
+		for k := range resp.Header {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			for _, v := range resp.Header[k] {
+				fmt.Fprintf(&sb, "H %s: %s\n", enc([]byte(k)), enc([]byte(v)))
+			}
+		}
+		b, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil {
+			fmt.Fprintf(&sb, "BODYERR %s after %d\n", err.Error(), len(b))
+		} else {
+			fmt.Fprintf(&sb, "BODY %s\n", enc(b))
+		}
+		outs = append(outs, sb.String())
+	}
+	return strings.Join(outs, "--\n")
+}
+
+func runTLS(c *Case) string {
+	cfg := tlsConfig(c)
+	cfg.NextProtos = c.ALPN
+	cfg.MinVersion = c.Min
+	cfg.MaxVersion = c.Max
+	conn, err := tls.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}, "tcp", subst(c.Addr), cfg)
+	if err != nil {
+		return "ERR " + err.Error()
+	}
+	defer conn.Close()
+	st := conn.ConnectionState()
+	out := fmt.Sprintf("ALPN %s\nVERSION %x\n", st.NegotiatedProtocol, st.Version)
+	if _, err := conn.Write([]byte("ping\n")); err != nil {
+		return out + "WRITEERR " + err.Error()
+	}
+	line, err := bufio.NewReader(conn).ReadString('\n')
+	if err != nil {
+		return out + "READERR " + err.Error()
+	}
+	return out + "READ " + enc([]byte(line))
+}
+
+func main() {
+	data, _ := os.ReadFile(os.Args[1])
+	json.Unmarshal([]byte(os.Args[2]), &ports)
+	certs = os.Args[3]
+	var cases []Case
+	if err := json.Unmarshal(data, &cases); err != nil {
+		panic(err)
+	}
+	enc := json.NewEncoder(os.Stdout)
+	for i := range cases {
+		c := &cases[i]
+		var out string
+		if c.Kind == "tls" {
+			out = runTLS(c)
+		} else {
+			out = runHTTP(c)
+		}
+		enc.Encode(map[string]string{"name": c.Name, "out": norm(out)})
+	}
+}

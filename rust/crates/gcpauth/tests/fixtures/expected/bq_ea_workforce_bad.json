@@ -1,0 +1,6 @@
+{
+  "name": "bq_ea_workforce_bad",
+  "construct_error": "bigquery: constructing client: externalaccount: workforce_pool_user_project should not be set for non-workforce pool credentials",
+  "requests": [],
+  "api_calls": []
+}

@@ -1,0 +1,303 @@
+{
+ "self_url": "https://dbc-mock.cloud.databricks.com",
+ "host_metadata": {
+  "status": 404,
+  "body": ""
+ },
+ "feature_flags": {
+  "status": 200,
+  "body": {
+   "flags": [
+    {
+     "name": "databricks.partnerplatform.clientConfigsFeatureFlags.enableTelemetryForGoDriver",
+     "value": "false"
+    }
+   ],
+   "ttl_seconds": 900
+  }
+ },
+ "queries": [
+  {
+   "match": "SELECT VERSION()",
+   "columns": [
+    [
+     "version()",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "4.0.0 0000000000000000000000000000000000000000"
+    ]
+   ]
+  },
+  {
+   "match": "SELECT current_catalog()",
+   "columns": [
+    [
+     "current_catalog()",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "workspace"
+    ]
+   ]
+  },
+  {
+   "match": "SELECT current_schema()",
+   "columns": [
+    [
+     "current_schema()",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "tpch"
+    ]
+   ]
+  },
+  {
+   "match": "FROM system.information_schema.tables",
+   "columns": [
+    [
+     "table_schema",
+     "STRING"
+    ],
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "table_type",
+     "STRING"
+    ],
+    [
+     "table_comment",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "tpch",
+     "nation",
+     "MANAGED",
+     "Nations"
+    ],
+    [
+     "tpch",
+     "region",
+     "MANAGED",
+     ""
+    ],
+    [
+     "tpch",
+     "v1",
+     "VIEW",
+     ""
+    ]
+   ]
+  },
+  {
+   "match": "SHOW CREATE TABLE",
+   "columns": [
+    [
+     "createtab_stmt",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "CREATE VIEW v1 AS SELECT 1"
+    ]
+   ]
+  },
+  {
+   "match": "FROM system.information_schema.columns",
+   "columns": [
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "column_name",
+     "STRING"
+    ],
+    [
+     "data_type",
+     "STRING"
+    ],
+    [
+     "is_nullable",
+     "STRING"
+    ],
+    [
+     "column_default",
+     "STRING"
+    ],
+    [
+     "column_comment",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "nation",
+     "N_NATIONKEY",
+     "LONG",
+     "NO",
+     null,
+     "key"
+    ],
+    [
+     "nation",
+     "N_REGIONKEY",
+     "LONG",
+     "NO",
+     null,
+     ""
+    ],
+    [
+     "region",
+     "R_REGIONKEY",
+     "LONG",
+     "NO",
+     "0",
+     "r"
+    ],
+    [
+     "v1",
+     "1",
+     "INT",
+     "YES",
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "match": "FROM system.information_schema.table_constraints",
+   "columns": [
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "constraint_name",
+     "STRING"
+    ],
+    [
+     "constraint_type",
+     "STRING"
+    ],
+    [
+     "constraint_columns",
+     "ARRAY<STRING>"
+    ],
+    [
+     "referenced_table_name",
+     "STRING"
+    ],
+    [
+     "referenced_columns",
+     "ARRAY<STRING>"
+    ]
+   ],
+   "rows": [
+    [
+     "nation",
+     "nation_pk",
+     "PRIMARY KEY",
+     [
+      "N_NATIONKEY"
+     ],
+     "",
+     []
+    ],
+    [
+     "nation",
+     "nation_fk",
+     "FOREIGN KEY",
+     [
+      "N_REGIONKEY"
+     ],
+     "region",
+     [
+      "R_REGIONKEY"
+     ]
+    ],
+    [
+     "region",
+     "region_pk",
+     "PRIMARY KEY",
+     [
+      "R_REGIONKEY"
+     ],
+     "",
+     []
+    ]
+   ]
+  },
+  {
+   "match": "FROM system.information_schema.referential_constraints",
+   "columns": [
+    [
+     "constraint_name",
+     "STRING"
+    ],
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "column_name",
+     "STRING"
+    ],
+    [
+     "unique_constraint_catalog",
+     "STRING"
+    ],
+    [
+     "unique_constraint_schema",
+     "STRING"
+    ],
+    [
+     "unique_constraint_name",
+     "STRING"
+    ],
+    [
+     "referenced_table_name",
+     "STRING"
+    ],
+    [
+     "referenced_column_name",
+     "STRING"
+    ],
+    [
+     "ordinal_position",
+     "INT"
+    ]
+   ],
+   "rows": [
+    [
+     "nation_fk",
+     "nation",
+     "N_REGIONKEY",
+     "workspace",
+     "tpch",
+     "region_pk",
+     "region",
+     "R_REGIONKEY",
+     1
+    ]
+   ]
+  }
+ ],
+ "http_failures": {
+  "OpenSession": [
+   401
+  ]
+ }
+}

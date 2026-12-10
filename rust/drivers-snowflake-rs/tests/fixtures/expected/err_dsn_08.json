@@ -1,0 +1,8 @@
+{
+ "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&authenticator=PROGRAMMATIC_ACCESS_TOKEN",
+ "error": "260020: token is empty: set Token or TokenFilePath",
+ "json": null,
+ "json_inline": null,
+ "stderr": "",
+ "requests": []
+}

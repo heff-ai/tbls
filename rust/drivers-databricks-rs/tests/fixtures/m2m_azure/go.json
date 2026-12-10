@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://adb-12.azuredatabricks.net:443/sql/1.0/warehouses/abc?catalog=workspace&schema=tpch&client_id=cid&client_secret=csec",
+ "error": "databricks: request error: error connecting: host=adb-12.azuredatabricks.net port=443, httpPath=/sql/1.0/warehouses/abc: databricks: request error: open session request error: Post \"https://adb-12.azuredatabricks.net:443/sql/1.0/warehouses/abc\": request error after 5 attempt(s): Post \"https://adb-12.azuredatabricks.net:443/sql/1.0/warehouses/abc\": oauth2: cannot fetch token: 400 Bad Request\nResponse: "
+}

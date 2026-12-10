@@ -1,0 +1,6 @@
+{
+  "name": "bq_ea_cert_bad",
+  "construct_error": "bigquery: constructing client: credentials: \"certificate\" object must either specify a certificate_config_location or use_default_certificate_config should be true",
+  "requests": [],
+  "api_calls": []
+}

@@ -1,0 +1,44 @@
+{
+  "name": "bq_sa_wellknown",
+  "construct_error": null,
+  "requests": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "688"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:assertion=JWT%7B%7B%22alg%22%3A%22RS256%22%2C%22typ%22%3A%22JWT%22%2C%22kid%22%3A%22kid1%22%7D%7D%7B%7B%22iss%22%3A%22sa%40p1.iam.gserviceaccount.com%22%2C%22scope%22%3A%22https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fbigquery%22%2C%22exp%22%3A%22%3Ciat%2B3600%3E%22%2C%22iat%22%3A%22%3Cnow-10%3E%22%2C%22aud%22%3A%22http%3A%2F%2F%7B%7BHTTP%7D%7D%2Ftoken%22%7D%7D%7Bsig-ok%7D&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer"
+    }
+  ],
+  "api_calls": [
+    {
+      "metadata": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Authorization": [
+          "Bearer tok-1"
+        ],
+        "User-Agent": [
+          "gcloud-golang-bigquery/1.86.2"
+        ],
+        "X-Goog-Api-Client": [
+          "gl-go/1.27.3 gccl/1.86.2"
+        ]
+      }
+    }
+  ]
+}

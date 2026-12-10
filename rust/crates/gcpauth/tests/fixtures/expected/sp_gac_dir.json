@@ -1,0 +1,6 @@
+{
+  "name": "sp_gac_dir",
+  "construct_error": "read {{DIR}}: is a directory",
+  "requests": [],
+  "api_calls": []
+}

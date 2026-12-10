@@ -1,0 +1,204 @@
+// Probe for drivers-databricks-rs: runs tbls' datasource.Analyze for a databricks:// DSN
+// against a local mock server. Every HTTPS request of the Go program goes through an HTTP
+// CONNECT proxy (HTTPS_PROXY) to a TLS terminator (self-signed CA trusted via
+// SSL_CERT_FILE) that forwards the plain HTTP/1.1 bytes to the mock.
+//
+//	probe <mock-addr> <dsn>  -> JSON {"error", "json"}
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"database/sql"
+	"encoding/json"
+	"encoding/pem"
+	"io"
+	"math/big"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	jsonout "github.com/k1LoW/tbls/output/json"
+)
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func pipe(a, b net.Conn) {
+	go func() { _, _ = io.Copy(a, b); a.Close() }()
+	_, _ = io.Copy(b, a)
+	b.Close()
+}
+
+func main() {
+	mock, dsn := os.Args[1], os.Args[2]
+	dir, err := os.MkdirTemp("", "dbxprobe")
+	must(err)
+	defer os.RemoveAll(dir)
+
+	caKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	caTpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "probe CA"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTpl, caTpl, &caKey.PublicKey, caKey)
+	must(err)
+	caCert, _ := x509.ParseCertificate(caDER)
+	leafKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	leafTpl := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "mock"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
+		DNSNames:    []string{"*.cloud.databricks.com", "*.azuredatabricks.net", "*.gcp.databricks.com", "localhost", "*.example.com"},
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, KeyUsage: x509.KeyUsageDigitalSignature}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leafTpl, caCert, &leafKey.PublicKey, caKey)
+	must(err)
+	caFile := filepath.Join(dir, "ca.pem")
+	must(os.WriteFile(caFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}), 0600))
+	os.Setenv("SSL_CERT_FILE", caFile)
+	os.Setenv("SSL_CERT_DIR", dir)
+
+	tlsCfg := &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{leafDER}, PrivateKey: leafKey}},
+		NextProtos: []string{"http/1.1"}}
+	term, err := tls.Listen("tcp", "127.0.0.1:0", tlsCfg)
+	must(err)
+	go func() {
+		for {
+			c, err := term.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				m, err := net.Dial("tcp", mock)
+				if err != nil {
+					c.Close()
+					return
+				}
+				pipe(c, m)
+			}()
+		}
+	}()
+	proxy, err := net.Listen("tcp", "127.0.0.1:0")
+	must(err)
+	go func() {
+		for {
+			c, err := proxy.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				br := bufio.NewReader(c)
+				line, err := br.ReadString('\n')
+				if err != nil || !strings.HasPrefix(line, "CONNECT ") {
+					c.Close()
+					return
+				}
+				for {
+					l, err := br.ReadString('\n')
+					if err != nil {
+						c.Close()
+						return
+					}
+					if l == "\r\n" {
+						break
+					}
+				}
+				t, err := net.Dial("tcp", term.Addr().String())
+				if err != nil {
+					c.Close()
+					return
+				}
+				_, _ = c.Write([]byte("HTTP/1.1 200 Connection established\r\n\r\n"))
+				if br.Buffered() > 0 {
+					b, _ := br.Peek(br.Buffered())
+					_, _ = t.Write(b)
+				}
+				pipe(c, t)
+			}()
+		}
+	}()
+	os.Setenv("HTTPS_PROXY", "http://"+proxy.Addr().String())
+	os.Setenv("HTTP_PROXY", "http://"+proxy.Addr().String())
+	os.Unsetenv("https_proxy")
+	os.Unsetenv("http_proxy")
+	os.Unsetenv("NO_PROXY")
+	os.Unsetenv("no_proxy")
+
+	if len(os.Args) > 3 && os.Args[3] == "rows" {
+		emitRows(dsn, os.Args[4])
+		return
+	}
+	res := map[string]any{"dsn": dsn}
+	s, err := datasource.Analyze(config.DSN{URL: dsn})
+	if err != nil {
+		res["error"] = err.Error()
+	} else {
+		res["error"] = nil
+		buf := &bytes.Buffer{}
+		if err := jsonout.New(false).OutputSchema(buf, s); err != nil {
+			res["error"] = "OUTPUT: " + err.Error()
+		} else {
+			res["json"] = buf.String()
+		}
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	must(enc.Encode(res))
+}
+
+func emitRows(dsn, query string) {
+	out := map[string]any{}
+	db, err := sql.Open("databricks", dsn)
+	if err != nil {
+		out["error"] = err.Error()
+	} else {
+		rows, err := db.Query(query)
+		if err != nil {
+			out["error"] = err.Error()
+		} else {
+			cols, _ := rows.Columns()
+			res := [][]any{}
+			for rows.Next() {
+				vals := make([]sql.NullString, len(cols))
+				ptrs := make([]any, len(cols))
+				for i := range vals {
+					ptrs[i] = &vals[i]
+				}
+				row := []any{}
+				if err := rows.Scan(ptrs...); err != nil {
+					row = append(row, "<SCANERR "+err.Error()+">")
+				} else {
+					for _, v := range vals {
+						if v.Valid {
+							row = append(row, v.String)
+						} else {
+							row = append(row, nil)
+						}
+					}
+				}
+				res = append(res, row)
+			}
+			out["rows"] = res
+			if rows.Err() != nil {
+				out["error"] = rows.Err().Error()
+			} else {
+				out["error"] = nil
+			}
+			rows.Close()
+		}
+		db.Close()
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	must(enc.Encode(out))
+}

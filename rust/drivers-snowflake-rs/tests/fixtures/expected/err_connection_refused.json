@@ -1,0 +1,8 @@
+{
+ "dsn": "sf://tbls_user:secret@127.0.0.1:1/DB/SCHEMA?account=myaccount&protocol=http&loginTimeout=1",
+ "error": "Post \"http://127.0.0.1:1/session/v1/login-request?databaseName=DB&requestId=9a491db5-84ec-4d56-45a5-3899bb5e20d9&request_guid=20a088d8-207c-4880-4c8d-a68b4b875c52&schemaName=SCHEMA\": dial tcp 127.0.0.1:1: connect: connection refused",
+ "json": null,
+ "json_inline": null,
+ "stderr": "time=2026-12-10T17:31:47.365059421Z level=ERROR source=driver.go:96 msg=\"Failed to authenticate. Connection failed after 1.556002ms milliseconds\"\n",
+ "requests": []
+}

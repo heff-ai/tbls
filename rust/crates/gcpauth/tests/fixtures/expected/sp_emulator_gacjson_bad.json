@@ -1,0 +1,6 @@
+{
+  "name": "sp_emulator_gacjson_bad",
+  "construct_error": "invalid character 'x' looking for beginning of object key string",
+  "requests": [],
+  "api_calls": []
+}

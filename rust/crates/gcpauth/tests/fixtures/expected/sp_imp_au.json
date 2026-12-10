@@ -1,0 +1,61 @@
+{
+  "name": "sp_imp_au",
+  "construct_error": null,
+  "requests": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "111"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:client_id=cid.apps.googleusercontent.com&client_secret=csecret&grant_type=refresh_token&refresh_token=1%2F%2Frt"
+    },
+    {
+      "method": "POST",
+      "host": "iamcredentials.googleapis.com",
+      "uri": "/v1/projects/-/serviceAccounts/target@p1.iam.gserviceaccount.com:generateAccessToken",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Authorization": [
+          "Bearer au-tok"
+        ],
+        "Content-Length": [
+          "78"
+        ],
+        "Content-Type": [
+          "application/json"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ],
+        "X-Goog-User-Project": [
+          "qp2"
+        ]
+      },
+      "body": "{\"lifetime\":\"300s\",\"scope\":[\"https://www.googleapis.com/auth/cloud-platform\"]}"
+    }
+  ],
+  "api_calls": [
+    {
+      "metadata": {
+        "authorization": [
+          "Bearer imp-tok"
+        ]
+      }
+    }
+  ]
+}

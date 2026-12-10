@@ -1,0 +1,6 @@
+{
+  "name": "sp_eau_invalid",
+  "construct_error": "credentials: invalid external_account_authorized_user configuration",
+  "requests": [],
+  "api_calls": []
+}

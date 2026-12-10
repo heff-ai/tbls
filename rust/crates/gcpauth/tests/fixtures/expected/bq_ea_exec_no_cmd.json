@@ -1,0 +1,6 @@
+{
+  "name": "bq_ea_exec_no_cmd",
+  "construct_error": "bigquery: constructing client: credentials: missing `command` field — executable command must be provided",
+  "requests": [],
+  "api_calls": []
+}

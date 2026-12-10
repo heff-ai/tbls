@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "target": "metadataTokenResp",
+  "inputs": [
+    "",
+    "ICAg",
+    "ew==",
+    "eyJhY2Nlc3NfdG9rZW4iOiJhIiwiZXhwaXJlc19pbiI6NX0gdHJhaWxpbmc=",
+    "NSA2",
+    "eyJleHBpcmVzX2luIjoieCJ9",
+    "WzFd",
+    "eyJhIjoxfX0=",
+    "eA==",
+    "dHJ1",
+    "LQ=="
+  ],
+  "service": "batch"
+}

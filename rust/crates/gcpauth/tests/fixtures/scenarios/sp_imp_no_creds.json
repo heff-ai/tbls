@@ -1,0 +1,10 @@
+{
+  "name": "sp_imp_no_creds",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT": "target@p1.iam.gserviceaccount.com"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

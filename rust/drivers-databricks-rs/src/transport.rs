@@ -6,17 +6,91 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::time::Duration;
 
-use crate::env::{HttpRequest, HttpResponse, TransportError, canonical_header_key};
+use crate::env::{ClientKind, HttpRequest, HttpResponse, TransportError, canonical_header_key};
 
 /// Largest response body accepted.
 const MAX_BODY: usize = 512 * 1024 * 1024;
 
-/// The real round trip. Uses `crates/gohttp` once it is linked; until then every request
-/// is Unsupported before anything is sent.
-pub fn gohttp_round_trip(_req: &HttpRequest) -> Result<HttpResponse, TransportError> {
-    Err(TransportError::Unsupported(
-        "HTTPS transport (crates/gohttp) is not linked into drivers-databricks-rs yet".into(),
-    ))
+/// The Go `http.Client`s, one per kind (each keeps its own idle-connection pool, as the
+/// Go program's separate clients do).
+fn client_for(kind: ClientKind) -> &'static gohttp::http::Client {
+    use std::sync::OnceLock;
+    static SQL: OnceLock<gohttp::http::Client> = OnceLock::new();
+    static DISCOVERY: OnceLock<gohttp::http::Client> = OnceLock::new();
+    static DEFAULT: OnceLock<gohttp::http::Client> = OnceLock::new();
+    static SDK: OnceLock<gohttp::http::Client> = OnceLock::new();
+    match kind {
+        // client.PooledClient: Timeout 900s; dialer 30s; TLS handshake 10s.
+        ClientKind::SqlDriver => SQL.get_or_init(|| gohttp::http::Client {
+            transport: gohttp::http::Transport::default(),
+            timeout: Some(Duration::from_secs(900)),
+        }),
+        // oauth.GetEndpoint: &http.Client{Timeout: 10s} on DefaultTransport.
+        ClientKind::SqlOAuthDiscovery => DISCOVERY.get_or_init(|| gohttp::http::Client {
+            transport: gohttp::http::Transport::default(),
+            timeout: Some(Duration::from_secs(10)),
+        }),
+        // http.DefaultClient.
+        ClientKind::Default => DEFAULT.get_or_init(gohttp::http::Client::default),
+        // databricks-sdk-go defaultTransport: TLS handshake 30s.
+        ClientKind::Sdk => SDK.get_or_init(|| gohttp::http::Client {
+            transport: gohttp::http::Transport {
+                tls_handshake_timeout: Some(Duration::from_secs(30)),
+                ..Default::default()
+            },
+            timeout: None,
+        }),
+    }
+}
+
+fn from_gohttp(e: gohttp::Error, req: &HttpRequest) -> TransportError {
+    match e {
+        gohttp::Error::Go(text) => {
+            // Client.Do returns a *url.Error: keep the cause after `Op "url": `.
+            let prefix = crate::goutil::url_error(&req.method, &req.url, "");
+            match text.strip_prefix(&prefix) {
+                Some(cause) => TransportError::Go(cause.to_string()),
+                None => TransportError::Unsupported(format!(
+                    "an HTTP client error that is not a *url.Error for this request: {text}"
+                )),
+            }
+        }
+        gohttp::Error::Unsupported(m) => TransportError::Unsupported(m),
+    }
+}
+
+/// The real round trip, through `crates/gohttp` (Go's `net/http` client and `crypto/tls`
+/// in pure Rust; proxies from the environment, gzip, redirects as Go's default policy).
+///
+/// Not reproduced: a request body of unknown length (Go: `Transfer-Encoding: chunked`) is
+/// sent with `Content-Length` (framing only; the SDK's OAuth token request), and HTTP/2
+/// (Go negotiates h2 with ALPN; gohttp speaks HTTP/1.1).
+pub fn gohttp_round_trip(req: &HttpRequest) -> Result<HttpResponse, TransportError> {
+    let mut r = gohttp::http::Request::new(&req.method, &req.url, req.body.clone())
+        .map_err(|e| from_gohttp(e, req))?;
+    for (k, v) in &req.headers {
+        r.header.add(k, v);
+    }
+    let mut resp = client_for(req.client)
+        .do_request(r)
+        .map_err(|e| from_gohttp(e, req))?;
+    let body = resp.body.read_all().map_err(|e| {
+        TransportError::Unsupported(format!(
+            "an error reading a response body (Go's caller-specific text is not reproduced): {e}"
+        ))
+    })?;
+    let mut headers = Vec::new();
+    for (k, vs) in resp.header.iter() {
+        for v in vs {
+            headers.push((k.to_string(), v.clone()));
+        }
+    }
+    Ok(HttpResponse {
+        status_code: resp.status_code,
+        status: resp.status.clone(),
+        headers,
+        body,
+    })
 }
 
 /// Split `scheme://authority/path?query` into (authority, request-target).
@@ -54,7 +128,11 @@ pub fn serialize_request(req: &HttpRequest, add_gzip: bool) -> Option<Vec<u8>> {
         out.extend_from_slice(format!("User-Agent: {ua}\r\n").as_bytes());
     }
     if let Some(b) = &req.body {
-        out.extend_from_slice(format!("Content-Length: {}\r\n", b.len()).as_bytes());
+        if req.chunked {
+            out.extend_from_slice(b"Transfer-Encoding: chunked\r\n");
+        } else {
+            out.extend_from_slice(format!("Content-Length: {}\r\n", b.len()).as_bytes());
+        }
     }
     let mut keys: Vec<&(String, String)> = req
         .headers
@@ -70,7 +148,16 @@ pub fn serialize_request(req: &HttpRequest, add_gzip: bool) -> Option<Vec<u8>> {
     }
     out.extend_from_slice(b"\r\n");
     if let Some(b) = &req.body {
-        out.extend_from_slice(b);
+        if req.chunked {
+            if !b.is_empty() {
+                out.extend_from_slice(format!("{:x}\r\n", b.len()).as_bytes());
+                out.extend_from_slice(b);
+                out.extend_from_slice(b"\r\n");
+            }
+            out.extend_from_slice(b"0\r\n\r\n");
+        } else {
+            out.extend_from_slice(b);
+        }
     }
     Some(out)
 }
@@ -97,7 +184,9 @@ pub fn read_response<R: Read>(r: R, gunzip: bool) -> Result<HttpResponse, Transp
         let mut h = String::new();
         let n = r.read_line(&mut h).map_err(io_err)?;
         if n == 0 {
-            return Err(TransportError::Unsupported("truncated HTTP response".into()));
+            return Err(TransportError::Unsupported(
+                "truncated HTTP response".into(),
+            ));
         }
         let h = h.trim_end_matches(['\r', '\n']);
         if h.is_empty() {
@@ -128,7 +217,9 @@ pub fn read_response<R: Read>(r: R, gunzip: bool) -> Result<HttpResponse, Transp
                 break;
             }
             if body.len() + n > MAX_BODY {
-                return Err(TransportError::Unsupported("response body too large".into()));
+                return Err(TransportError::Unsupported(
+                    "response body too large".into(),
+                ));
             }
             let mut chunk = vec![0u8; n];
             r.read_exact(&mut chunk).map_err(io_err)?;
@@ -141,7 +232,9 @@ pub fn read_response<R: Read>(r: R, gunzip: bool) -> Result<HttpResponse, Transp
             .parse()
             .map_err(|_| TransportError::Unsupported("malformed Content-Length".into()))?;
         if n > MAX_BODY {
-            return Err(TransportError::Unsupported("response body too large".into()));
+            return Err(TransportError::Unsupported(
+                "response body too large".into(),
+            ));
         }
         body = vec![0u8; n];
         r.read_exact(&mut body).map_err(io_err)?;

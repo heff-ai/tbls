@@ -1,0 +1,34 @@
+{
+  "name": "bq_imp_au",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json",
+    "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT": "target@p1.iam.gserviceaccount.com"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"authorized_user\", \"client_id\": \"cid.apps.googleusercontent.com\", \"client_secret\": \"csecret\", \"refresh_token\": \"1//rt\", \"token_uri\": \"http://{{HTTP}}/token\", \"quota_project_id\": \"qp2\"}"
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/token",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\": \"au-tok\", \"token_type\": \"Bearer\", \"expires_in\": 3599}"
+    },
+    {
+      "method": "POST",
+      "host": "iamcredentials.googleapis.com",
+      "path": "/v1/projects/-/serviceAccounts/target@p1.iam.gserviceaccount.com:generateAccessToken",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"accessToken\": \"imp-tok\", \"expireTime\": \"2099-01-01T00:00:00Z\"}"
+    }
+  ],
+  "calls": 1
+}

@@ -221,28 +221,38 @@ fn type_string(t: &GoType) -> &'static str {
     }
 }
 
-struct Ctx<'a> {
-    struct_name: Option<&'static str>,
-    path: Vec<&'a str>,
+/// Decoding state: Go 1.27's `encoding/json` (backed by json/v2) reports the root type's
+/// name and the JSON Pointer of the failing value (as `a.b.0.c`).
+struct Ctx {
+    root: &'static str,
+    path: Vec<String>,
     first: Option<Error>,
 }
 
-impl Ctx<'_> {
+fn pointer_token(k: &str) -> String {
+    k.replace('~', "~0").replace('/', "~1")
+}
+
+impl Ctx {
     fn type_error(&mut self, value: String, t: &GoType) {
         if self.first.is_some() {
             return;
         }
         let ts = type_string(t);
-        let msg = match self.struct_name {
-            Some(s) => format!(
-                "json: cannot unmarshal {value} into Go struct field {s}.{} of type {ts}",
-                self.path.join(".")
-            ),
-            None if !self.path.is_empty() => format!(
-                "json: cannot unmarshal {value} into Go struct field .{} of type {ts}",
-                self.path.join(".")
-            ),
-            None => format!("json: cannot unmarshal {value} into Go value of type {ts}"),
+        let msg = if self.path.is_empty() {
+            format!("json: cannot unmarshal {value} into Go value of type {ts}")
+        } else {
+            let field = self.path.join(".");
+            let last = self.path.last().map(String::as_str).unwrap_or("");
+            let into = if !last.is_empty() && last.bytes().all(|c| c.is_ascii_digit()) {
+                ""
+            } else {
+                "Go struct field "
+            };
+            format!(
+                "json: cannot unmarshal {value} into {into}{}.{field} of type {ts}",
+                self.root
+            )
         };
         self.first = Some(go(msg));
     }
@@ -267,7 +277,7 @@ pub fn find_field<'d>(def: &'d StructDef, key: &str) -> Option<&'d (&'static str
         .or_else(|| def.fields.iter().find(|(n, _)| fold_eq(n, key)))
 }
 
-fn check<'v>(v: &'v Value, t: &GoType, ctx: &mut Ctx<'v>) {
+fn check(v: &Value, t: &GoType, ctx: &mut Ctx) {
     if v.is_null() {
         return;
     }
@@ -307,8 +317,10 @@ fn check<'v>(v: &'v Value, t: &GoType, ctx: &mut Ctx<'v>) {
         },
         GoType::Slice(e, _) => match v {
             Value::Array(a) => {
-                for x in a {
+                for (i, x) in a.iter().enumerate() {
+                    ctx.path.push(i.to_string());
                     check(x, e, ctx);
+                    ctx.path.pop();
                 }
             }
             _ => ctx.type_error(kind(v).to_string(), t),
@@ -316,7 +328,7 @@ fn check<'v>(v: &'v Value, t: &GoType, ctx: &mut Ctx<'v>) {
         GoType::Map(e, _) => match v {
             Value::Object(m) => {
                 for (k, x) in m {
-                    ctx.path.push(k);
+                    ctx.path.push(pointer_token(k));
                     check(x, e, ctx);
                     ctx.path.pop();
                 }
@@ -325,16 +337,13 @@ fn check<'v>(v: &'v Value, t: &GoType, ctx: &mut Ctx<'v>) {
         },
         GoType::Struct(def) => match v {
             Value::Object(m) => {
-                let saved = ctx.struct_name;
-                ctx.struct_name = Some(def.name);
                 for (k, x) in m {
-                    if let Some((name, ft)) = find_field(def, k) {
-                        ctx.path.push(name);
+                    if let Some((_, ft)) = find_field(def, k) {
+                        ctx.path.push(pointer_token(k));
                         check(x, ft, ctx);
                         ctx.path.pop();
                     }
                 }
-                ctx.struct_name = saved;
             }
             _ => ctx.type_error(kind(v).to_string(), t),
         },
@@ -343,8 +352,12 @@ fn check<'v>(v: &'v Value, t: &GoType, ctx: &mut Ctx<'v>) {
 
 /// The error `json.Decoder.Decode` returns for `v` decoded into `t` (`Ok` when none).
 pub fn check_type(v: &Value, t: &'static GoType) -> Result<()> {
+    let root = match t {
+        GoType::Struct(d) => d.name,
+        _ => "",
+    };
     let mut ctx = Ctx {
-        struct_name: None,
+        root,
         path: Vec::new(),
         first: None,
     };
@@ -408,7 +421,7 @@ pub fn format_float_g(f: f64) -> String {
     if neg {
         out.push('-');
     }
-    if exp < -4 || exp >= 6 {
+    if !(-4..6).contains(&exp) {
         // %e form with the shortest digits.
         let (first, rest) = digits.split_at(1);
         out.push_str(first);
@@ -451,7 +464,10 @@ mod tests {
 
     #[test]
     fn strings() {
-        assert_eq!(go_string("a<b>&\"\\\n\u{1}\u{2028}é"), "\"a\\u003cb\\u003e\\u0026\\\"\\\\\\n\\u0001\\u2028é\"");
+        assert_eq!(
+            go_string("a<b>&\"\\\n\u{1}\u{2028}é"),
+            "\"a\\u003cb\\u003e\\u0026\\\"\\\\\\n\\u0001\\u2028é\""
+        );
     }
 
     #[test]

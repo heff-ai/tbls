@@ -135,77 +135,337 @@ fn be64(b: &[u8], at: usize) -> Option<i64> {
     Some(i64::from_be_bytes(s))
 }
 
-/// The offset in force at `secs` from TZif `data` (`Ok(None)`: not a TZif file Go would
-/// accept; Unsupported: past the last transition with a footer rule).
+/// The offset in force at `secs` from TZif `data` (Go's `LoadLocationFromTZData` then
+/// `Location.lookup`); `Ok(None)`: not a TZif file Go would accept.
 fn tzif_offset(data: &[u8], secs: i64) -> Result<Option<i32>> {
-    let parse = || -> Option<std::result::Result<i32, ()>> {
-        if data.get(..4)? != b"TZif" {
-            return None;
+    let Some(z) = parse_tzif(data) else {
+        return Ok(None);
+    };
+    Ok(Some(z.lookup(secs)))
+}
+
+struct Zone {
+    /// (offset, isDST) per type.
+    types: Vec<(i32, bool)>,
+    /// (when, type index) per transition.
+    tx: Vec<(i64, usize)>,
+    extend: String,
+}
+
+const ALPHA: i64 = i64::MIN;
+
+fn parse_tzif(data: &[u8]) -> Option<Zone> {
+    if data.get(..4)? != b"TZif" {
+        return None;
+    }
+    let version = *data.get(4)?;
+    let counts = |base: usize| -> Option<[usize; 6]> {
+        let mut c = [0usize; 6];
+        for (i, v) in c.iter_mut().enumerate() {
+            *v = usize::try_from(be32(data, base + 20 + i * 4)?).ok()?;
         }
-        let version = *data.get(4)?;
-        let counts = |base: usize| -> Option<[usize; 6]> {
-            let mut c = [0usize; 6];
-            for (i, v) in c.iter_mut().enumerate() {
-                *v = usize::try_from(be32(data, base + 20 + i * 4)?).ok()?;
+        Some(c)
+    };
+    let [isutc, isstd, leap, time, typ, chr] = counts(0)?;
+    let v1_len = time * 4 + time + typ * 6 + chr + leap * 8 + isstd + isutc;
+    let (base, tsize) = if version >= b'2' {
+        (44 + v1_len, 8usize)
+    } else {
+        (0, 4usize)
+    };
+    let [isutc, isstd, leap, time, typ, chr] = counts(base)?;
+    let mut p = base + 44;
+    let mut times = Vec::with_capacity(time);
+    for i in 0..time {
+        times.push(if tsize == 8 {
+            be64(data, p + i * 8)?
+        } else {
+            be32(data, p + i * 4)?
+        });
+    }
+    p += time * tsize;
+    let idx: Vec<u8> = data.get(p..p + time)?.to_vec();
+    p += time;
+    let mut types = Vec::with_capacity(typ);
+    for i in 0..typ {
+        let off = i32::try_from(be32(data, p + i * 6)?).ok()?;
+        let dst = *data.get(p + i * 6 + 4)? != 0;
+        types.push((off, dst));
+    }
+    p += typ * 6 + chr + leap * (tsize + 4) + isstd + isutc;
+    let extend = if version >= b'2' {
+        let rest = data.get(p..).unwrap_or_default();
+        match rest.strip_prefix(b"\n") {
+            Some(r) => {
+                let end = r.iter().position(|&c| c == b'\n').unwrap_or(r.len());
+                String::from_utf8(r.get(..end)?.to_vec()).ok()?
             }
-            Some(c)
-        };
-        let [isutc, isstd, leap, time, typ, chr] = counts(0)?;
-        let v1_len = time * 4 + time + typ * 6 + chr + leap * 8 + isstd + isutc;
-        let (base, tsize) = if version >= b'2' {
-            (44 + v1_len, 8usize)
-        } else {
-            (0, 4usize)
-        };
-        let [isutc, isstd, leap, time, typ, chr] = counts(base)?;
-        let mut p = base + 44;
-        let mut times = Vec::with_capacity(time);
-        for i in 0..time {
-            times.push(if tsize == 8 {
-                be64(data, p + i * 8)?
-            } else {
-                be32(data, p + i * 4)?
-            });
+            None => String::new(),
         }
-        p += time * tsize;
-        let idx: Vec<u8> = data.get(p..p + time)?.to_vec();
-        p += time;
-        let mut types = Vec::with_capacity(typ);
-        for i in 0..typ {
-            let off = i32::try_from(be32(data, p + i * 6)?).ok()?;
-            types.push(off);
-        }
-        p += typ * 6 + chr + leap * (tsize + 4) + isstd + isutc;
-        let footer = if version >= b'2' {
-            let rest = data.get(p..)?;
-            let rest = rest.strip_prefix(b"\n")?;
-            let end = rest.iter().position(|&c| c == b'\n')?;
-            rest.get(..end)?.to_vec()
-        } else {
-            Vec::new()
-        };
-        if types.is_empty() {
+    } else {
+        String::new()
+    };
+    if types.is_empty() {
+        return None;
+    }
+    let mut tx = Vec::with_capacity(time);
+    for (w, i) in times.into_iter().zip(idx) {
+        let i = usize::from(i);
+        if i >= types.len() {
             return None;
         }
-        // Go's lookupFirstZone: before the first transition, the first non-DST type (approx.:
-        // the first type); only reached for times before the zone's first transition.
-        match times.iter().rposition(|&t| t <= secs) {
-            None => Some(Ok(*types.first()?)),
-            Some(i) => {
-                if i + 1 == times.len() && !footer.is_empty() && footer.contains(&b',') {
-                    // A DST rule in the footer governs times after the last transition.
-                    return Some(Err(()));
+        tx.push((w, i));
+    }
+    if tx.is_empty() {
+        // Go builds a fake transition covering all time.
+        tx.push((ALPHA, 0));
+    }
+    Some(Zone { types, tx, extend })
+}
+
+impl Zone {
+    fn lookup_first_zone(&self) -> usize {
+        let first_used = self.tx.iter().any(|&(_, i)| i == 0);
+        if !first_used {
+            return 0;
+        }
+        if let Some(&(_, i0)) = self.tx.first()
+            && self.types.get(i0).is_some_and(|t| t.1)
+        {
+            for zi in (0..i0).rev() {
+                if self.types.get(zi).is_some_and(|t| !t.1) {
+                    return zi;
                 }
-                let t = usize::from(*idx.get(i)?);
-                Some(Ok(*types.get(t)?))
             }
+        }
+        self.types.iter().position(|t| !t.1).unwrap_or(0)
+    }
+
+    fn lookup(&self, sec: i64) -> i32 {
+        let off = |i: usize| self.types.get(i).map_or(0, |t| t.0);
+        match self.tx.first() {
+            Some(&(w, _)) if sec >= w => {}
+            _ => return off(self.lookup_first_zone()),
+        }
+        let lo = self.tx.iter().rposition(|&(w, _)| w <= sec).unwrap_or(0);
+        let (start, i) = self.tx.get(lo).copied().unwrap_or((ALPHA, 0));
+        if lo + 1 == self.tx.len()
+            && !self.extend.is_empty()
+            && let Some(o) = tzset(&self.extend, start, sec)
+        {
+            return o;
+        }
+        off(i)
+    }
+}
+
+fn tzset_name(s: &str) -> Option<(&str, &str)> {
+    if s.is_empty() {
+        return None;
+    }
+    if !s.starts_with('<') {
+        for (i, c) in s.char_indices() {
+            if c.is_ascii_digit() || matches!(c, ',' | '-' | '+') {
+                if i < 3 {
+                    return None;
+                }
+                return Some((s.get(..i)?, s.get(i..)?));
+            }
+        }
+        if s.len() < 3 {
+            return None;
+        }
+        return Some((s, ""));
+    }
+    let i = s.find('>')?;
+    Some((s.get(1..i)?, s.get(i + 1..)?))
+}
+
+fn tzset_num(s: &str, min: i64, max: i64) -> Option<(i64, &str)> {
+    if s.is_empty() {
+        return None;
+    }
+    let mut num = 0i64;
+    for (i, c) in s.char_indices() {
+        if !c.is_ascii_digit() {
+            if i == 0 || num < min {
+                return None;
+            }
+            return Some((num, s.get(i..)?));
+        }
+        num = num * 10 + i64::from(c as u8 - b'0');
+        if num > max {
+            return None;
+        }
+    }
+    if num < min {
+        return None;
+    }
+    Some((num, ""))
+}
+
+fn tzset_offset(s: &str) -> Option<(i64, &str)> {
+    let (neg, s) = match s.as_bytes().first()? {
+        b'+' => (false, s.get(1..)?),
+        b'-' => (true, s.get(1..)?),
+        _ => (false, s),
+    };
+    let sign = |o: i64| if neg { -o } else { o };
+    let (hours, s) = tzset_num(s, 0, 24 * 7)?;
+    let mut off = hours * 3600;
+    let Some(s) = s.strip_prefix(':') else {
+        return Some((sign(off), s));
+    };
+    let (mins, s) = tzset_num(s, 0, 59)?;
+    off += mins * 60;
+    let Some(s) = s.strip_prefix(':') else {
+        return Some((sign(off), s));
+    };
+    let (secs, s) = tzset_num(s, 0, 59)?;
+    off += secs;
+    Some((sign(off), s))
+}
+
+#[derive(Clone, Copy)]
+enum Rule {
+    Julian(i64),
+    Doy(i64),
+    MonthWeekDay { mon: i64, week: i64, day: i64 },
+}
+
+fn tzset_rule(s: &str) -> Option<((Rule, i64), &str)> {
+    let (r, s) = if let Some(rest) = s.strip_prefix('J') {
+        let (d, s) = tzset_num(rest, 1, 365)?;
+        (Rule::Julian(d), s)
+    } else if let Some(rest) = s.strip_prefix('M') {
+        let (mon, s) = tzset_num(rest, 1, 12)?;
+        let (week, s) = tzset_num(s.strip_prefix('.')?, 1, 5)?;
+        let (day, s) = tzset_num(s.strip_prefix('.')?, 0, 6)?;
+        (Rule::MonthWeekDay { mon, week, day }, s)
+    } else {
+        let (d, s) = tzset_num(s, 0, 365)?;
+        (Rule::Doy(d), s)
+    };
+    match s.strip_prefix('/') {
+        None => Some(((r, 2 * 3600), s)),
+        Some(rest) => {
+            let (t, s) = tzset_offset(rest)?;
+            Some(((r, t), s))
+        }
+    }
+}
+
+fn is_leap(y: i64) -> bool {
+    y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)
+}
+
+fn days_in(mon: i64, year: i64) -> i64 {
+    match mon {
+        2 => {
+            if is_leap(year) {
+                29
+            } else {
+                28
+            }
+        }
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
+
+const DAYS_BEFORE: [i64; 13] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365];
+
+fn tzrule_time(year: i64, (r, time): (Rule, i64), off: i64) -> i64 {
+    let s = match r {
+        Rule::Julian(day) => {
+            let mut s = (day - 1) * 86_400;
+            if is_leap(year) && day >= 60 {
+                s += 86_400;
+            }
+            s
+        }
+        Rule::Doy(day) => day * 86_400,
+        Rule::MonthWeekDay { mon, week, day } => {
+            let m1 = (mon + 9) % 12 + 1;
+            let mut yy0 = year;
+            if mon <= 2 {
+                yy0 -= 1;
+            }
+            let yy1 = yy0 / 100;
+            let yy2 = yy0 % 100;
+            let mut dow = ((26 * m1 - 2) / 10 + 1 + yy2 + yy2 / 4 + yy1 / 4 - 2 * yy1) % 7;
+            if dow < 0 {
+                dow += 7;
+            }
+            let mut d = day - dow;
+            if d < 0 {
+                d += 7;
+            }
+            for _ in 1..week {
+                if d + 7 >= days_in(mon, year) {
+                    break;
+                }
+                d += 7;
+            }
+            d += DAYS_BEFORE
+                .get(usize::try_from(mon - 1).unwrap_or(0))
+                .copied()
+                .unwrap_or(0);
+            if is_leap(year) && mon > 2 {
+                d += 1;
+            }
+            d * 86_400
         }
     };
-    match parse() {
-        None => Ok(None),
-        Some(Ok(o)) => Ok(Some(o)),
-        Some(Err(())) => Err(unsupported("time zone footer rule (POSIX TZ string)")),
+    s + time - off
+}
+
+/// Go's `tzset`: the offset the POSIX TZ string `s` gives at `sec` (`None`: invalid).
+fn tzset(s: &str, _last_tx: i64, sec: i64) -> Option<i32> {
+    let (_, s) = tzset_name(s)?;
+    let (std_off, s) = tzset_offset(s)?;
+    let std_off = -std_off;
+    if s.is_empty() || s.starts_with(',') {
+        return i32::try_from(std_off).ok();
     }
+    let (_, s) = tzset_name(s)?;
+    let (dst_off, s) = if s.is_empty() || s.starts_with(',') {
+        (std_off + 3600, s)
+    } else {
+        let (o, s) = tzset_offset(s)?;
+        (-o, s)
+    };
+    let s = if s.is_empty() { ",M3.2.0,M11.1.0" } else { s };
+    let s = s.strip_prefix(',').or_else(|| s.strip_prefix(';'))?;
+    let (start_rule, s) = tzset_rule(s)?;
+    let s = s.strip_prefix(',')?;
+    let (end_rule, s) = tzset_rule(s)?;
+    if !s.is_empty() {
+        return None;
+    }
+    let days = sec.div_euclid(86_400);
+    let (year, _, _) = civil_from_days(days);
+    let yday = days - days_from_civil(year, 1, 1) + 1;
+    let ysec = (yday - 1) * 86_400 + sec.rem_euclid(86_400);
+    let mut start = tzrule_time(year, start_rule, std_off);
+    let mut end = tzrule_time(year, end_rule, dst_off);
+    let (mut so, mut doff) = (std_off, dst_off);
+    if end < start {
+        std::mem::swap(&mut start, &mut end);
+        std::mem::swap(&mut so, &mut doff);
+    }
+    let o = if ysec < start || ysec >= end {
+        so
+    } else {
+        doff
+    };
+    i32::try_from(o).ok()
+}
+
+/// `t.Format(time.RFC3339)` for unix seconds `secs` in Go's `time.Local` (`TZ`,
+/// `/etc/localtime`, the system zoneinfo directories).
+pub fn format_local_rfc3339(secs: i64) -> Result<String> {
+    Ok(rfc3339(secs, local_offset(secs)?))
 }
 
 #[cfg(test)]

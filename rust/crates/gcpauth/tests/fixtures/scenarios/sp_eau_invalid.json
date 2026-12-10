@@ -1,0 +1,12 @@
+{
+  "name": "sp_eau_invalid",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"external_account_authorized_user\", \"audience\": \"//iam.googleapis.com/locations/global/workforcePools/p/providers/x\", \"client_id\": \"cid\", \"client_secret\": \"\", \"refresh_token\": \"rt\", \"token_url\": \"http://{{HTTP}}/sts\"}"
+  },
+  "routes": [],
+  "calls": 1
+}

@@ -1,0 +1,13 @@
+{
+  "kind": "json",
+  "target": "ClientCredentialsFile",
+  "inputs": [
+    "eyJ3ZWIiOnsicmVkaXJlY3RfdXJpcyI6WyJ4Il19fQ==",
+    "eyJ3ZWIiOiJ4In0=",
+    "eyJ3ZWIiOnsicmVkaXJlY3RfdXJpcyI6WzFdfX0=",
+    "eyJpbnN0YWxsZWQiOnsicmVkaXJlY3RfdXJpcyI6IngifX0=",
+    "eyJ3ZWIiOm51bGwsImluc3RhbGxlZCI6e319",
+    "eyJ3ZWIiOjV9"
+  ],
+  "service": "batch"
+}

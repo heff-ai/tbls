@@ -56,10 +56,20 @@ impl SnowflakeError {
                     self.message
                 );
             }
-            return format!("{} ({}): {}", fmt06(self.number), self.sql_state, self.message);
+            return format!(
+                "{} ({}): {}",
+                fmt06(self.number),
+                self.sql_state,
+                self.message
+            );
         }
         if self.include_query_id {
-            return format!("{}: {}: {}", fmt06(self.number), self.query_id, self.message);
+            return format!(
+                "{}: {}: {}",
+                fmt06(self.number),
+                self.query_id,
+                self.message
+            );
         }
         format!("{}: {}", fmt06(self.number), self.message)
     }
@@ -130,7 +140,10 @@ pub fn err_empty_password() -> SnowflakeError {
 }
 
 pub fn err_empty_token() -> SnowflakeError {
-    SnowflakeError::new(ERR_CODE_EMPTY_TOKEN, "token is empty: set Token or TokenFilePath")
+    SnowflakeError::new(
+        ERR_CODE_EMPTY_TOKEN,
+        "token is empty: set Token or TokenFilePath",
+    )
 }
 
 pub fn err_empty_oauth_parameters() -> SnowflakeError {

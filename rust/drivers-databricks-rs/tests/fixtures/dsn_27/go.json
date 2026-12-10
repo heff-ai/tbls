@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/p?catalog=c&client_id=i",
+ "error": "authentication required: provide either 'token' for PAT authentication or both 'client_id' and 'client_secret' for OAuth authentication"
+}

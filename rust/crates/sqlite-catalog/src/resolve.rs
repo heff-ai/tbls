@@ -14,7 +14,8 @@ use std::collections::HashMap;
 
 use crate::Error;
 use crate::ast::{
-    ColRef, ENAME_NAME, ENAME_SPAN, Expr, Item, Select, SortItem, SrcItem, Window, ep, jt, sf,
+    ColRef, ENAME_NAME, ENAME_ROWID, ENAME_TAB, Expr, Item, Select, SortItem, SrcItem,
+    Window, ep, jt, sf,
 };
 use crate::functions::{self, DIRECT_ONLY};
 use crate::schema::{
@@ -29,6 +30,11 @@ const AFF_DEFER: u8 = 0x58;
 
 type VtabCols = HashMap<String, crate::Result<Vec<Column>>>;
 
+/// Bound on the resolver's recursion (views, selects and expressions together). SQLite's own
+/// limits (expression height 1000, parser stack 2500, VIEW/subquery nesting 1000) keep every
+/// schema it accepts far below it; it only guards the reader's stack (see `DEEP_STACK`).
+const MAX_RECURSION: u32 = 60_000;
+
 /// Walker return codes.
 const CONTINUE: u8 = 0;
 const PRUNE: u8 = 1;
@@ -42,6 +48,57 @@ const NC_ALLOW_WIN: u32 = 0x4000;
 const NC_HAS_WIN: u32 = 0x8000;
 const NC_WHERE: u32 = 0x0010_0000;
 const NC_NO_SELECT: u32 = 0x0008_0000;
+
+/// `sqlite3RowidAlias`: the first of `_ROWID_`, `ROWID`, `OID` that no column is named.
+fn rowid_alias(t: &Table) -> Option<&'static str> {
+    ["_ROWID_", "ROWID", "OID"]
+        .into_iter()
+        .find(|a| !t.cols.iter().any(|c| stricmp(&c.name, a)))
+}
+
+/// `sqlite3MatchEName`: whether a result-set item of a nested FROM ("DATABASE.TABLE.COLUMN"
+/// or "DATABASE.TABLE.<rowid alias>") matches `db`, `tab` and `col` (`None` matches
+/// anything). `rowid` is set for a rowid entry that matches; without it such entries never
+/// match.
+fn match_ename(
+    item: &Item,
+    col: Option<&str>,
+    tab: Option<&str>,
+    db: Option<&str>,
+    rowid: Option<&mut bool>,
+) -> bool {
+    let kind = item.ename_kind;
+    if kind != ENAME_TAB && (kind != ENAME_ROWID || rowid.is_none()) {
+        return false;
+    }
+    let span = item.ename.as_deref().unwrap_or("");
+    let (span_db, rest) = span.split_once('.').unwrap_or((span, ""));
+    if let Some(d) = db
+        && !stricmp(span_db, d)
+    {
+        return false;
+    }
+    let (span_tab, span_col) = rest.split_once('.').unwrap_or((rest, ""));
+    if let Some(t) = tab
+        && !stricmp(span_tab, t)
+    {
+        return false;
+    }
+    if let Some(c) = col {
+        if kind == ENAME_TAB && !stricmp(span_col, c) {
+            return false;
+        }
+        if kind == ENAME_ROWID && !is_rowid(c) {
+            return false;
+        }
+    }
+    if kind == ENAME_ROWID
+        && let Some(r) = rowid
+    {
+        *r = true;
+    }
+    true
+}
 
 fn unsup<T>(why: impl Into<String>) -> Result<T, Error> {
     Err(Error::Unsupported(why.into()))
@@ -118,6 +175,8 @@ struct NcSrc {
     /// `pTab->tnum == 1`: the schema table (`isValidSchemaTableName`).
     schema_table: bool,
     is_subquery: bool,
+    /// The expanded result set of a parenthesized join kept as a nested FROM term.
+    nested: Option<Vec<Item>>,
 }
 
 /// SQLite's `NameContext` (one entry of the chain; the chain is a stack, innermost last).
@@ -153,6 +212,29 @@ pub struct ViewCache {
     /// Computed views: (table id, resolved SELECT).
     views: HashMap<String, (usize, Select)>,
     next_cursor: i32,
+    /// Random column-name suffixes drawn so far (see [`RANDOM_SUFFIX_BASE`]).
+    random_draws: u64,
+    /// Replace SQLite's random suffix by a deterministic one (see
+    /// [`crate::Database::set_deterministic_suffixes`]).
+    pub deterministic_suffixes: bool,
+}
+
+/// `sqlite3ColumnsFromExprList` gives the sixth and later result columns of one name a suffix
+/// from `sqlite3_randomness` (a ChaCha20 stream seeded once per process from `/dev/urandom`):
+/// it differs between runs of the same program. Each draw is represented here by a number
+/// SQLite can never print (`%u` of a u32 has at most 10 digits), starting at this base, so
+/// that the names still collide, strip (`:digits`) and propagate exactly as SQLite's do; a
+/// view whose own columns still carry one answers `Unsupported` (unless deterministic suffixes
+/// were asked for).
+const RANDOM_SUFFIX_BASE: u64 = 90_000_000_000;
+
+/// Whether `name` ends with a suffix drawn in place of SQLite's random one.
+fn has_random_suffix(name: &str) -> bool {
+    name.split(':').skip(1).any(|d| {
+        d.len() == 11
+            && d.bytes().all(|c| c.is_ascii_digit())
+            && d.parse::<u64>().is_ok_and(|v| v >= RANDOM_SUFFIX_BASE)
+    })
 }
 
 pub struct Ctx<'a> {
@@ -168,6 +250,8 @@ pub struct Ctx<'a> {
     suppress: u32,
     with: Vec<WithFrame>,
     depth: u32,
+    random_draws: u64,
+    deterministic_suffixes: bool,
 }
 
 /// The column names and declared types of a view (or the error SQLite reports), using and
@@ -191,6 +275,8 @@ pub fn view_columns(
         suppress: 0,
         with: Vec::new(),
         depth: 0,
+        random_draws: cache.random_draws,
+        deterministic_suffixes: cache.deterministic_suffixes,
     };
     let id = cx.view_table(view);
     // Keep what this statement computed; tables it allocated but did not cache are dropped
@@ -199,17 +285,26 @@ pub fn view_columns(
     cache.schema_ids = std::mem::take(&mut cx.schema_ids);
     cache.views = std::mem::take(&mut cx.views);
     cache.next_cursor = cx.next_cursor;
+    cache.random_draws = cx.random_draws;
     match id? {
-        Some(id) => Ok(cache
-            .arena
-            .get(id)
-            .map(|t| {
-                t.cols
-                    .iter()
-                    .map(|c| (c.name.clone(), c.decltype()))
-                    .collect()
-            })
-            .unwrap_or_default()),
+        Some(id) => {
+            let cols: Vec<(String, Option<String>)> = cache
+                .arena
+                .get(id)
+                .map(|t| {
+                    t.cols
+                        .iter()
+                        .map(|c| (c.name.clone(), c.decltype()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            if cols.iter().any(|(n, _)| has_random_suffix(n)) {
+                return unsup(
+                    "a column name with SQLite's random suffix (more than five result columns of one name)",
+                );
+            }
+            Ok(cols)
+        }
         None => Err(Error::Sqlite(cx.msg.unwrap_or_default())),
     }
 }
@@ -316,7 +411,7 @@ impl Ctx<'_> {
             return Ok(None);
         }
         self.depth += 1;
-        if self.depth > 60 {
+        if self.depth > MAX_RECURSION {
             return unsup("views nested too deeply for this port");
         }
         self.busy.push(key.clone());
@@ -333,12 +428,18 @@ impl Ctx<'_> {
         // statement still fails with that error).
         if let Some(names) = cols {
             // CREATE VIEW v(a, b) AS ...: names from the list; types only if the counts agree.
+            // After an error (e.g. the collation check of the result) sqlite3ColumnsFromExprList
+            // makes no column, so the view is computed again by the next statement.
+            if self.n_err > 0 {
+                return Ok(None);
+            }
             let items: Vec<Item> = names
                 .iter()
                 .map(|n| Item {
                     expr: Expr::new(tk::ID, n.clone()),
                     ename: Some(n.clone()),
                     ename_kind: ENAME_NAME,
+                    ..Default::default()
                 })
                 .collect();
             let cols = self.columns_from_expr_list(&items)?;
@@ -383,7 +484,7 @@ impl Ctx<'_> {
             return Ok(());
         }
         self.depth += 1;
-        if self.depth > 60 {
+        if self.depth > MAX_RECURSION {
             return unsup("subqueries nested too deeply for this port");
         }
         let r = self.select_prep_inner(sel, outer);
@@ -479,7 +580,7 @@ impl Ctx<'_> {
     /// `walkExpr` with `sqlite3ExprWalkNoop` during expansion: expand every subquery.
     fn expand_expr(&mut self, e: &mut Expr) -> Result<u8, Error> {
         self.depth += 1;
-        if self.depth > 400 {
+        if self.depth > MAX_RECURSION {
             return unsup("expression nested too deeply for this port");
         }
         let r = self.expand_expr_inner(e);
@@ -567,9 +668,6 @@ impl Ctx<'_> {
             if it.tab.is_some() {
                 continue;
             }
-            if it.nested_from {
-                return unsup("parenthesized join kept as a nested FROM term");
-            }
             if let Some(sub) = it.subquery.as_deref_mut() {
                 if self.expand(sub)? == ABORT {
                     return Ok(ABORT);
@@ -622,10 +720,12 @@ impl Ctx<'_> {
         };
         let cols = self.columns_from_expr_list(&leftmost(sub).elist)?;
         it.cursor = self.cursor();
-        let name = it
-            .alias
-            .clone()
-            .unwrap_or_else(|| format!("\u{0}subquery-{}", it.cursor));
+        let name = match &it.alias {
+            Some(a) => a.clone(),
+            // "%!S" of a parenthesized join.
+            None if it.nested_from => format!("(join-{})", sub.sel_id),
+            None => format!("\u{0}subquery-{}", it.cursor),
+        };
         let mut t = Table::new(name, TabKind::Ephemeral);
         t.cols = cols;
         t.no_visible_rowid = true;
@@ -651,15 +751,22 @@ impl Ctx<'_> {
             return Ok(CONTINUE);
         }
         let Some(t) = self.schema.find_table(&name) else {
-            if matches!(lower.as_str(), "json_each" | "json_tree") {
-                let id = self.schema_tab_id(&lower, || json_table(&lower));
-                it.tab = Some(id);
-                return Ok(CONTINUE);
-            }
-            if lower.starts_with("pragma_")
-                || matches!(lower.as_str(), "jsonb_each" | "jsonb_tree" | "fts3tokenize")
-            {
-                return unsup(format!("eponymous virtual table {name}"));
+            match crate::vtab::eponymous(&name) {
+                Some(Ok(cols)) => {
+                    let id = self.schema_tab_id(&format!("\u{0}eponymous {lower}"), || {
+                        let mut t = Table::new(name.clone(), TabKind::Ordinary);
+                        t.cols = cols;
+                        t
+                    });
+                    it.tab = Some(id);
+                    return Ok(CONTINUE);
+                }
+                Some(Err(Error::Sqlite(m))) => {
+                    self.error(m);
+                    return Ok(ABORT);
+                }
+                Some(Err(e)) => return Err(e),
+                None => {}
             }
             self.error(format!("no such table: main.{name}"));
             return Ok(ABORT);
@@ -675,9 +782,6 @@ impl Ctx<'_> {
                 it.tab = Some(id);
             }
             TabKind::Virtual { .. } => {
-                if it.func_args.is_some() {
-                    return unsup("arguments to a declared virtual table");
-                }
                 let cols = match self.vtabs.get(&t.name.to_ascii_lowercase()) {
                     Some(Ok(c)) => c.clone(),
                     Some(Err(Error::Sqlite(m))) => {
@@ -864,6 +968,7 @@ impl Ctx<'_> {
                         expr: Expr::new(tk::ID, n.clone()),
                         ename: Some(n.clone()),
                         ename_kind: ENAME_NAME,
+                        ..Default::default()
                     })
                     .collect()
             }
@@ -1039,6 +1144,9 @@ impl Ctx<'_> {
         if !has_star {
             return Ok(());
         }
+        // The `*` of a parenthesized join (SF_NestedFrom) keeps every column, qualified, with
+        // "DATABASE.TABLE.COLUMN" names, plus the USING columns and rowids of its terms.
+        let sel_nested = p.flags & sf::NESTED_FROM != 0;
         let n_src = p.src.len();
         let mut out: Vec<Item> = Vec::new();
         for it in std::mem::take(&mut p.elist) {
@@ -1061,58 +1169,130 @@ impl Ctx<'_> {
                     continue;
                 };
                 let tab_name = from.alias.clone().unwrap_or_else(|| tab.name.clone());
-                if let Some(tn) = &tname
-                    && !stricmp(tn, &tab_name)
-                {
-                    continue;
-                }
-                let schema_name = if (from.subquery.is_some() && !from.is_view)
-                    || from.is_cte
-                    || from.is_recursive
-                {
-                    "*"
+                let nested: Option<&Vec<Item>> = if from.nested_from {
+                    from.subquery.as_deref().map(|s| &s.elist)
                 } else {
-                    "main"
+                    None
                 };
-                for c in &tab.cols {
-                    if c.hidden {
-                        continue;
-                    }
-                    if c.noexpand && tname.is_none() {
-                        continue;
-                    }
-                    table_seen = true;
-                    if i > 0
-                        && tname.is_none()
-                        && from
-                            .using
-                            .as_ref()
-                            .is_some_and(|u| u.iter().any(|x| stricmp(x, &c.name)))
+                let schema_name: Option<&str> = if nested.is_some() {
+                    None
+                } else {
+                    if let Some(tn) = &tname
+                        && !stricmp(tn, &tab_name)
                     {
                         continue;
                     }
-                    let right = Expr::new(tk::ID, c.name.clone());
+                    Some(
+                        if (from.subquery.is_some() && !from.is_view)
+                            || from.is_cte
+                            || from.is_recursive
+                        {
+                            "*"
+                        } else {
+                            "main"
+                        },
+                    )
+                };
+                let next_using: Option<&Vec<String>> = if sel_nested {
+                    p.src.get(i + 1).and_then(|n| n.using.as_ref())
+                } else {
+                    None
+                };
+                if let Some(u) = next_using {
+                    for name in u {
+                        out.push(Item {
+                            expr: Expr::new(tk::ID, name.clone()),
+                            ename: Some(format!("..{name}")),
+                            ename_kind: ENAME_TAB,
+                            using_term: true,
+                            ..Default::default()
+                        });
+                    }
+                }
+                let in_using = |u: Option<&Vec<String>>, n: &str| {
+                    u.is_some_and(|u| u.iter().any(|x| stricmp(x, n)))
+                };
+                let ncol = tab.cols.len();
+                let n_add = ncol + usize::from(tab.visible_rowid() && sel_nested);
+                for j in 0..n_add {
+                    let zname: String;
+                    if j == ncol {
+                        match rowid_alias(&tab) {
+                            Some(a) => zname = a.to_string(),
+                            None => continue,
+                        }
+                    } else {
+                        let Some(c) = tab.cols.get(j) else { continue };
+                        zname = c.name.clone();
+                        if let Some(ne) = nested {
+                            if ne.get(j).is_some_and(|x| x.ename_kind == ENAME_ROWID) {
+                                continue;
+                            }
+                            if let Some(tn) = &tname
+                                && !ne
+                                    .get(j)
+                                    .is_some_and(|x| match_ename(x, None, Some(tn), None, None))
+                            {
+                                continue;
+                            }
+                        }
+                        if c.hidden {
+                            continue;
+                        }
+                        if c.noexpand && tname.is_none() && !sel_nested {
+                            continue;
+                        }
+                    }
+                    table_seen = true;
+                    if i > 0 && tname.is_none() && !sel_nested && in_using(from.using.as_ref(), &zname)
+                    {
+                        // In a join with a USING clause, omit columns in the using clause
+                        // from the table on the right.
+                        continue;
+                    }
+                    let right = Expr::new(tk::ID, zname.clone());
                     // Left of a RIGHT JOIN, a column named in a later USING stays unqualified
                     // (it resolves to the right-most table or a coalesce()).
-                    let in_later_using = p.src.iter().skip(i + 1).any(|x| {
-                        x.using
-                            .as_ref()
-                            .is_some_and(|u| u.iter().any(|n| stricmp(n, &c.name)))
-                    });
-                    let qualify =
-                        from.jointype & jt::LTORJ == 0 || tname.is_some() || !in_later_using;
+                    let in_later_using = p
+                        .src
+                        .iter()
+                        .skip(i + 1)
+                        .any(|x| in_using(x.using.as_ref(), &zname));
+                    let qualify = from.jointype & jt::LTORJ == 0
+                        || tname.is_some()
+                        || sel_nested
+                        || !in_later_using;
                     let expr = if n_src > 1 && qualify {
                         let left = Expr::new(tk::ID, tab_name.clone());
                         let dot = Expr::binary(tk::DOT, left, right);
-                        Expr::binary(tk::DOT, Expr::new(tk::ID, schema_name), dot)
+                        match schema_name {
+                            Some(sn) => Expr::binary(tk::DOT, Expr::new(tk::ID, sn), dot),
+                            None => dot,
+                        }
                     } else {
                         right
                     };
-                    out.push(Item {
+                    let mut item = Item {
                         expr,
-                        ename: Some(c.name.clone()),
-                        ename_kind: ENAME_NAME,
-                    });
+                        ..Default::default()
+                    };
+                    if sel_nested {
+                        item.ename = match nested {
+                            Some(ne) => ne.get(j).and_then(|x| x.ename.clone()),
+                            None => Some(format!(
+                                "{}.{tab_name}.{zname}",
+                                schema_name.unwrap_or("*")
+                            )),
+                        };
+                        item.ename_kind = if j == ncol { ENAME_ROWID } else { ENAME_TAB };
+                        item.no_expand = in_using(from.using.as_ref(), &zname)
+                            || in_using(next_using, &zname)
+                            || tab.cols.get(j).is_some_and(|c| c.noexpand);
+                    } else {
+                        item.ename = Some(zname);
+                        item.ename_kind = ENAME_NAME;
+                    }
+                    out.push(item);
                 }
             }
             if !table_seen {
@@ -1230,6 +1410,11 @@ impl Ctx<'_> {
                     is_subquery: (it.subquery.is_some() && !it.is_view)
                         || it.is_cte
                         || it.is_recursive,
+                    nested: if it.nested_from {
+                        it.subquery.as_deref().map(|s| s.elist.clone())
+                    } else {
+                        None
+                    },
                 })
             })
             .collect()
@@ -1447,8 +1632,10 @@ impl Ctx<'_> {
                     usize::try_from(v).unwrap_or(0)
                 } else if let Some(k) = resolve_as_name(elist, &e) {
                     usize::from(k)
-                } else if matches!(e.op, tk::ID | tk::DOT) {
-                    // resolveOrderByTermToExprList for a column reference.
+                } else {
+                    // resolveOrderByTermToExprList: resolve a copy of the term against this
+                    // SELECT (errors suppressed, sub-selects not descended), then look for an
+                    // equal result expression.
                     let mut dup = e.clone();
                     let mut ncs = vec![Nc {
                         srcs: srcs.clone(),
@@ -1460,20 +1647,15 @@ impl Ctx<'_> {
                     self.suppress += 1;
                     let failed = self.resolve_expr_names(&mut ncs, &mut dup);
                     self.suppress -= 1;
-                    if failed? || dup.op != tk::COLUMN {
-                        if dup.op != tk::COLUMN && dup.op != tk::NULL {
-                            return unsup("compound ORDER BY term that is not a column");
-                        }
+                    if failed? {
                         0
                     } else {
                         elist
                             .iter()
-                            .position(|it| expr_compare(skip_collate(&it.expr), &dup) == 0)
+                            .position(|it| expr_compare_full(Some(&it.expr), Some(&dup), -1) < 2)
                             .map(|k| k + 1)
                             .unwrap_or(0)
                     }
-                } else {
-                    return unsup("compound ORDER BY term that is an expression");
                 };
                 if col > 0 {
                     item.order_by_col = u16::try_from(col).unwrap_or(0);
@@ -1566,7 +1748,7 @@ impl Ctx<'_> {
     /// `walkExpr` with `resolveExprStep`.
     fn walk_expr(&mut self, ncs: &mut Vec<Nc>, e: &mut Expr) -> Result<u8, Error> {
         self.depth += 1;
-        if self.depth > 400 {
+        if self.depth > MAX_RECURSION {
             return unsup("expression nested too deeply for this port");
         }
         let r = self.walk_expr_inner(ncs, e);
@@ -1606,6 +1788,10 @@ impl Ctx<'_> {
 
     /// `sqlite3WalkSelect` with `resolveSelectStep`.
     fn walk_select(&mut self, ncs: &mut Vec<Nc>, s: &mut Select) -> Result<u8, Error> {
+        // NC_NoSelect: the walker has no select callback (sub-selects are not descended).
+        if ncs.last().is_some_and(|n| n.flags & NC_NO_SELECT != 0) {
+            return Ok(CONTINUE);
+        }
         let rc = self.resolve_select(s, ncs)?;
         Ok(if rc == ABORT { ABORT } else { CONTINUE })
     }
@@ -1669,6 +1855,7 @@ impl Ctx<'_> {
                             return Ok(ABORT);
                         }
                         if target.op == tk::TRUEFALSE {
+                            e.op2 = e.op;
                             e.op = tk::TRUTH;
                             return Ok(CONTINUE);
                         }
@@ -1723,10 +1910,54 @@ impl Ctx<'_> {
         for level in (0..top).rev() {
             let Some(nc) = ncs.get(level) else { break };
             let mut cnt_tab = 0usize;
-            let mut rowid_match: Option<&NcSrc> = None;
+            let mut rowid_match: Option<(&NcSrc, i32)> = None;
             let mut pmatch: Option<&NcSrc> = None;
             for s in &nc.srcs {
                 let Some(t) = self.tab(s.tab) else { continue };
+                if let Some(ne) = &s.nested {
+                    // A parenthesized join: match its "DATABASE.TABLE.COLUMN" result names.
+                    let mut hit = false;
+                    for (j, x) in ne.iter().enumerate() {
+                        let mut b_rowid = false;
+                        if !match_ename(x, Some(col), tab, db, Some(&mut b_rowid)) {
+                            continue;
+                        }
+                        let jj = i32::try_from(j).unwrap_or(-1);
+                        if !b_rowid {
+                            if cnt > 0 {
+                                let in_using = s
+                                    .using
+                                    .as_ref()
+                                    .is_some_and(|u| u.iter().any(|x| stricmp(x, col)));
+                                if !in_using || pmatch.is_some_and(|m| std::ptr::eq(m, s)) {
+                                    fj = None;
+                                } else if s.jointype & jt::RIGHT == 0 {
+                                    continue;
+                                } else if s.jointype & jt::LEFT == 0 {
+                                    cnt = 0;
+                                    fj = None;
+                                } else if let Some(m) = matched {
+                                    fj.get_or_insert_with(Vec::new).push(fj_column(m));
+                                }
+                            }
+                            cnt += 1;
+                            hit = true;
+                            matched = Some((s.cursor, jj, s.tab));
+                        } else if cnt > 0 {
+                            continue;
+                        } else {
+                            rowid_match = Some((s, jj));
+                        }
+                        cnt_tab += 1;
+                        pmatch = Some(s);
+                        if x.using_term {
+                            break;
+                        }
+                    }
+                    if hit || tab.is_none() {
+                        continue;
+                    }
+                }
                 if let Some(tn) = tab {
                     if db.is_some() {
                         // `pTab->pSchema != pSchema`: subqueries match only "*", tables only main.
@@ -1776,13 +2007,14 @@ impl Ctx<'_> {
                 }
                 if cnt == 0 && t.visible_rowid() {
                     cnt_tab += 1;
-                    rowid_match = Some(s);
+                    rowid_match = Some((s, -1));
+                    pmatch = Some(s);
                 }
             }
             if cnt == 0 && cnt_tab >= 1 && is_rowid(col) {
                 cnt = cnt_tab;
-                if let Some(s) = rowid_match {
-                    matched = Some((s.cursor, -1, s.tab));
+                if let Some((s, icol)) = rowid_match {
+                    matched = Some((s.cursor, icol, s.tab));
                 }
             }
             let _ = pmatch;
@@ -2163,7 +2395,7 @@ impl Ctx<'_> {
     }
 
     /// `sqlite3ColumnsFromExprList`.
-    fn columns_from_expr_list(&self, list: &[Item]) -> Result<Vec<Column>, Error> {
+    fn columns_from_expr_list(&mut self, list: &[Item]) -> Result<Vec<Column>, Error> {
         let mut cols: Vec<Column> = Vec::with_capacity(list.len());
         for (i, it) in list.iter().enumerate() {
             let name: Option<String> = if it.ename_kind == ENAME_NAME && it.ename.is_some() {
@@ -2192,18 +2424,21 @@ impl Ctx<'_> {
                     )
                 } else if x.op == tk::ID {
                     Some(x.token.clone())
-                } else if it.ename_kind == ENAME_SPAN {
-                    it.ename.clone()
                 } else {
-                    None
+                    // The original text of the expression (or the nested FROM span).
+                    it.ename.clone()
                 }
             };
             let mut name = match name {
                 Some(n) if !is_true_or_false(&n) => n,
                 _ => format!("column{}", i + 1),
             };
-            let mut cnt = 0u32;
-            while cols.iter().any(|c| stricmp(&c.name, &name)) {
+            let mut cnt = 0u64;
+            let mut noexpand = false;
+            while let Some(k) = cols.iter().position(|c| stricmp(&c.name, &name)) {
+                if list.get(k).is_some_and(|x| x.using_term) {
+                    noexpand = true;
+                }
                 let b = name.as_bytes();
                 let mut n = b.len();
                 if n > 0 {
@@ -2215,16 +2450,22 @@ impl Ctx<'_> {
                         n = j;
                     }
                 }
-                cnt += 1;
-                if cnt > 4 {
-                    return unsup(
-                        "more than five result columns with one name (SQLite picks a random suffix)",
-                    );
-                }
+                // zName = "%.*z:%u" with ++cnt; then, once cnt > 3, cnt is redrawn from
+                // sqlite3_randomness.
+                cnt = if cnt >= RANDOM_SUFFIX_BASE {
+                    cnt + 1
+                } else {
+                    u64::from((cnt as u32).wrapping_add(1))
+                };
                 name = format!("{}:{}", name.get(..n).unwrap_or_default(), cnt);
+                if cnt > 3 && !self.deterministic_suffixes {
+                    self.random_draws += 1;
+                    cnt = RANDOM_SUFFIX_BASE + self.random_draws * 2;
+                }
             }
             cols.push(Column {
                 name,
+                noexpand: noexpand || it.no_expand,
                 ..Default::default()
             });
         }
@@ -2789,6 +3030,141 @@ fn expr_compare(a: &Expr, b: &Expr) -> u8 {
     0
 }
 
+/// `sqlite3ExprCompare(0, a, b, iTab)`: 0 identical, 1 identical except for COLLATE, 2
+/// different.
+fn expr_compare_full(a: Option<&Expr>, b: Option<&Expr>, itab: i32) -> u8 {
+    let (a, b) = match (a, b) {
+        (None, None) => return 0,
+        (Some(a), Some(b)) => (a, b),
+        _ => return 2,
+    };
+    if (a.flags | b.flags) & ep::INT_VALUE != 0 {
+        return if a.flags & b.flags & ep::INT_VALUE != 0 && a.ival == b.ival {
+            0
+        } else {
+            2
+        };
+    }
+    if a.op != b.op || a.op == tk::RAISE_E {
+        if a.op == tk::COLLATE_E && expr_compare_full(a.left.as_deref(), Some(b), itab) < 2 {
+            return 1;
+        }
+        if b.op == tk::COLLATE_E && expr_compare_full(Some(a), b.left.as_deref(), itab) < 2 {
+            return 1;
+        }
+        return 2;
+    }
+    match a.op {
+        tk::FUNCTION | tk::AGG_FUNCTION => {
+            if !stricmp(&a.token, &b.token) {
+                return 2;
+            }
+            if a.has(ep::WIN_FUNC) != b.has(ep::WIN_FUNC) {
+                return 2;
+            }
+            if a.has(ep::WIN_FUNC) && window_compare(a.win.as_deref(), b.win.as_deref()) != 0 {
+                return 2;
+            }
+        }
+        tk::NULL => return 0,
+        tk::COLLATE_E => {
+            if !stricmp(&a.token, &b.token) {
+                return 2;
+            }
+        }
+        tk::COLUMN => {}
+        _ => {
+            if a.token != b.token {
+                return 2;
+            }
+        }
+    }
+    if a.flags & ep::DISTINCT != b.flags & ep::DISTINCT {
+        return 2;
+    }
+    if a.select.is_some() || b.select.is_some() {
+        return 2;
+    }
+    if expr_compare_full(a.left.as_deref(), b.left.as_deref(), itab) != 0
+        || expr_compare_full(a.right.as_deref(), b.right.as_deref(), itab) != 0
+    {
+        return 2;
+    }
+    // The ORDER BY of an aggregate (pLeft = TK_ORDER in SQLite).
+    match (&a.agg_order, &b.agg_order) {
+        (None, None) => {}
+        (Some(x), Some(y)) => {
+            if sort_list_compare(x, y, itab) != 0 {
+                return 2;
+            }
+        }
+        _ => return 2,
+    }
+    if expr_list_compare(a.list.as_deref(), b.list.as_deref(), itab) != 0 {
+        return 2;
+    }
+    if a.op != tk::STRING && a.op != tk::TRUEFALSE {
+        let (ca, cb) = (a.col.map(|c| (c.cursor, c.icol)), b.col.map(|c| (c.cursor, c.icol)));
+        if ca.map(|c| c.1).unwrap_or(0) != cb.map(|c| c.1).unwrap_or(0) {
+            return 2;
+        }
+        if a.op2 != b.op2 && a.op == tk::TRUTH {
+            return 2;
+        }
+        let (ta, tb) = (ca.map(|c| c.0).unwrap_or(0), cb.map(|c| c.0).unwrap_or(0));
+        if a.op != tk::IN_E && ta != tb && ta != itab {
+            return 2;
+        }
+    }
+    0
+}
+
+/// `sqlite3ExprListCompare`.
+fn expr_list_compare(a: Option<&[Expr]>, b: Option<&[Expr]>, itab: i32) -> u8 {
+    match (a, b) {
+        (None, None) => 0,
+        (Some(a), Some(b)) if a.len() == b.len() => {
+            for (x, y) in a.iter().zip(b) {
+                let r = expr_compare_full(Some(x), Some(y), itab);
+                if r != 0 {
+                    return r;
+                }
+            }
+            0
+        }
+        _ => 1,
+    }
+}
+
+/// `sqlite3ExprListCompare` of ORDER BY lists (the sort flags must agree too).
+fn sort_list_compare(a: &[SortItem], b: &[SortItem], itab: i32) -> u8 {
+    if a.len() != b.len() {
+        return 1;
+    }
+    for (x, y) in a.iter().zip(b) {
+        if x.desc != y.desc || x.bignull != y.bignull {
+            return 1;
+        }
+        let r = expr_compare_full(Some(&x.expr), Some(&y.expr), itab);
+        if r != 0 {
+            return r;
+        }
+    }
+    0
+}
+
+/// `sqlite3WindowCompare(bFilter = 1)`. Only FILTER clauses reach it here (a window function
+/// in a compound ORDER BY term is a misuse error first); other windows compare different.
+fn window_compare(a: Option<&Window>, b: Option<&Window>) -> u8 {
+    let (Some(a), Some(b)) = (a, b) else {
+        return 1;
+    };
+    if a.frame_type != tk::FILTER || b.frame_type != tk::FILTER {
+        return 1;
+    }
+    expr_compare_full(a.filter.as_deref(), b.filter.as_deref(), -1)
+}
+
 /// `sqlite3ExprAnd` (the constant-false shortcut never applies to join terms).
 fn expr_and(left: Option<Expr>, right: Expr) -> Expr {
     match left {
@@ -2868,21 +3244,6 @@ fn chain_left_to_right(s: &Select) -> Vec<&Select> {
 }
 
 /// The declared columns of the eponymous `json_each` / `json_tree` virtual tables.
-fn json_table(name: &str) -> Table {
-    let mut t = Table::new(name.to_string(), TabKind::Ordinary);
-    for c in [
-        "key", "value", "type", "atom", "id", "parent", "fullkey", "path", "json", "root",
-    ] {
-        t.cols.push(Column {
-            name: c.into(),
-            affinity: AFF_BLOB,
-            hidden: c == "json" || c == "root",
-            ..Default::default()
-        });
-    }
-    t
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

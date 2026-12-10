@@ -1,0 +1,114 @@
+{
+  "name": "sp_md_5xx_retries",
+  "construct_error": null,
+  "requests": [
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "uri": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform%2Chttps%3A%2F%2Fwww.googleapis.com%2Fauth%2Fspanner.data",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Metadata-Flavor": [
+          "Google"
+        ],
+        "User-Agent": [
+          "gcloud-golang/0.1"
+        ]
+      },
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "uri": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform%2Chttps%3A%2F%2Fwww.googleapis.com%2Fauth%2Fspanner.data",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Metadata-Flavor": [
+          "Google"
+        ],
+        "User-Agent": [
+          "gcloud-golang/0.1"
+        ]
+      },
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "uri": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform%2Chttps%3A%2F%2Fwww.googleapis.com%2Fauth%2Fspanner.data",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Metadata-Flavor": [
+          "Google"
+        ],
+        "User-Agent": [
+          "gcloud-golang/0.1"
+        ]
+      },
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "uri": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform%2Chttps%3A%2F%2Fwww.googleapis.com%2Fauth%2Fspanner.data",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Metadata-Flavor": [
+          "Google"
+        ],
+        "User-Agent": [
+          "gcloud-golang/0.1"
+        ]
+      },
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "uri": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform%2Chttps%3A%2F%2Fwww.googleapis.com%2Fauth%2Fspanner.data",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Metadata-Flavor": [
+          "Google"
+        ],
+        "User-Agent": [
+          "gcloud-golang/0.1"
+        ]
+      },
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "uri": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform%2Chttps%3A%2F%2Fwww.googleapis.com%2Fauth%2Fspanner.data",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Metadata-Flavor": [
+          "Google"
+        ],
+        "User-Agent": [
+          "gcloud-golang/0.1"
+        ]
+      },
+      "body": ""
+    }
+  ],
+  "api_calls": [
+    {
+      "metadata": null,
+      "error": "rpc error: code = Unauthenticated desc = transport: per-RPC creds failed due to error: credentials: cannot fetch token: compute: Received 599 `no route\n`"
+    }
+  ]
+}

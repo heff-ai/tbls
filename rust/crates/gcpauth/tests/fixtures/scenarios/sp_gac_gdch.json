@@ -1,0 +1,12 @@
+{
+  "name": "sp_gac_gdch",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\":\"gdch_service_account\"}"
+  },
+  "routes": [],
+  "calls": 1
+}

@@ -1,0 +1,6 @@
+{
+  "name": "sp_ea_no_source",
+  "construct_error": "externalaccount: one of CredentialSource, SubjectTokenProvider, or AwsSecurityCredentialsProvider must be set",
+  "requests": [],
+  "api_calls": []
+}

@@ -1,0 +1,26 @@
+{
+  "inputs": [
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJoZWFkZXJzIjp7ImEiOjF9fX0=",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJoZWFkZXJzIjpbXX19",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJleGVjdXRhYmxlIjp7InRpbWVvdXRfbWlsbGlzIjoxLjV9fX0=",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJleGVjdXRhYmxlIjp7InRpbWVvdXRfbWlsbGlzIjoiNSJ9fX0=",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJmb3JtYXQiOnsidHlwZSI6MX19fQ==",
+    "eyJzZXJ2aWNlX2FjY291bnRfaW1wZXJzb25hdGlvbiI6eyJ0b2tlbl9saWZldGltZV9zZWNvbmRzIjp0cnVlfX0=",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJjZXJ0aWZpY2F0ZSI6eyJ1c2VfZGVmYXVsdF9jZXJ0aWZpY2F0ZV9jb25maWciOiJ5ZXMifX19",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6NX0=",
+    "eyJjcmVkZW50aWFsX3NvdXJjZSI6eyJleGVjdXRhYmxlIjp7InRpbWVvdXRfbWlsbGlzIjo5OTk5OTk5OTk5OTk5OTk5OTk5OX19fQ=="
+  ],
+  "kind": "json",
+  "results": [
+    "err json: cannot unmarshal number into Go struct field .credential_source.headers.a of type string",
+    "err json: cannot unmarshal array into Go struct field .credential_source.headers of type map[string]string",
+    "err json: cannot unmarshal number 1.5 into Go struct field .credential_source.executable.timeout_millis of type int",
+    "err json: cannot unmarshal string into Go struct field .credential_source.executable.timeout_millis of type int",
+    "err json: cannot unmarshal number into Go struct field .credential_source.format.type of type string",
+    "err json: cannot unmarshal bool into Go struct field .service_account_impersonation.token_lifetime_seconds of type int",
+    "err json: cannot unmarshal string into Go struct field .credential_source.certificate.use_default_certificate_config of type bool",
+    "err json: cannot unmarshal number into Go struct field .credential_source of type main.CredentialSource",
+    "err json: cannot unmarshal number 99999999999999999999 into Go struct field .credential_source.executable.timeout_millis of type int"
+  ],
+  "target": "ExternalAccountFile"
+}

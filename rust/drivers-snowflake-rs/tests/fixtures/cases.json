@@ -1,0 +1,497 @@
+[
+ {
+  "name": "tpch_json",
+  "scenario": "tpch_json.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "sample/snowflake schema, JSON results"
+ },
+ {
+  "name": "tpch_arrow",
+  "scenario": "tpch_arrow.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "sample/snowflake schema, Arrow results"
+ },
+ {
+  "name": "edge_json",
+  "scenario": "edge_json.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/MYDB/PUBLIC?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "quotes, unicode, views, external tables, defaults, comments"
+ },
+ {
+  "name": "edge_arrow",
+  "scenario": "edge_arrow.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/MYDB/PUBLIC?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "same over Arrow"
+ },
+ {
+  "name": "chunks_json",
+  "scenario": "chunks_json.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "tables result in an inline part and two gzip/plain JSON chunks"
+ },
+ {
+  "name": "chunks_arrow",
+  "scenario": "chunks_arrow.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "tables result in an inline Arrow part and two Arrow chunks (one gzip)"
+ },
+ {
+  "name": "empty_schema",
+  "scenario": "empty_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/MYDB/EMPTY?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "no tables"
+ },
+ {
+  "name": "dsn_params",
+  "scenario": "dsn_params.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http\u0026warehouse=COMPUTE_WH\u0026role=ANALYST\u0026application=tbls\u0026QUERY_TAG=docs\u0026timezone=UTC\u0026validateDefaultParameters=false\u0026clientTimeout=60\u0026loginTimeout=60",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "warehouse/role/application, session parameters, timeouts"
+ },
+ {
+  "name": "dsn_password_escaped",
+  "scenario": "dsn_password_escaped.json",
+  "dsn": "sf://tbls%40user:p%40ss%2Fw%3Ard@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "user and password with escapes"
+ },
+ {
+  "name": "auth_oauth",
+  "scenario": "auth_oauth.json",
+  "dsn": "sf://tbls_user@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http\u0026authenticator=oauth\u0026token=oauth-access-token-123",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "OAuth token"
+ },
+ {
+  "name": "auth_pat",
+  "scenario": "auth_pat.json",
+  "dsn": "sf://tbls_user@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http\u0026authenticator=PROGRAMMATIC_ACCESS_TOKEN\u0026token=pat-secret-123",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "programmatic access token"
+ },
+ {
+  "name": "auth_passcode",
+  "scenario": "auth_passcode.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http\u0026authenticator=username_password_mfa\u0026passcode=123456",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "MFA passcode"
+ },
+ {
+  "name": "auth_passcode_in_password",
+  "scenario": "auth_passcode_in_password.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http\u0026passcodeInPassword=true",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "passcode in password"
+ },
+ {
+  "name": "auth_jwt",
+  "scenario": "auth_jwt.json",
+  "dsn": "sf://tbls_user@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http\u0026authenticator=SNOWFLAKE_JWT\u0026privateKey=$PRIVKEY$",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "key-pair JWT"
+ },
+ {
+  "name": "err_login_failed",
+  "scenario": "err_login_failed.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "login answered success=false"
+ },
+ {
+  "name": "err_login_403",
+  "scenario": "err_login_403.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "login HTTP 403"
+ },
+ {
+  "name": "err_login_500_retry",
+  "scenario": "err_login_500_retry.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http\u0026maxRetryCount=1",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "login HTTP 500, retried once, then the retry error"
+ },
+ {
+  "name": "err_login_bad_json_type",
+  "scenario": "err_login_bad_json_type.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "login answer of the wrong JSON type"
+ },
+ {
+  "name": "err_ping",
+  "scenario": "err_ping.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "the ping's SELECT 1 fails (session still closed)"
+ },
+ {
+  "name": "err_tables_query",
+  "scenario": "err_tables_query.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "information_schema.tables fails"
+ },
+ {
+  "name": "err_ddl_second_table",
+  "scenario": "err_ddl_second_table.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "GET_DDL of the second table fails (two sessions open)"
+ },
+ {
+  "name": "err_ddl_null",
+  "scenario": "err_ddl_null.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "GET_DDL answers NULL (scan into string)"
+ },
+ {
+  "name": "err_null_table_name",
+  "scenario": "err_null_table_name.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "NULL table name"
+ },
+ {
+  "name": "err_version_no_rows",
+  "scenario": "err_version_no_rows.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "CURRENT_VERSION() without rows"
+ },
+ {
+  "name": "err_query_bad_json_type",
+  "scenario": "err_query_bad_json_type.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "query answer of the wrong JSON type (Go's UnmarshalTypeError text)"
+ },
+ {
+  "name": "err_query_404",
+  "scenario": "err_query_404.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "query HTTP 404"
+ },
+ {
+  "name": "session_renew",
+  "scenario": "session_renew.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "390112 on a query: token renewal, then the query again"
+ },
+ {
+  "name": "query_in_progress",
+  "scenario": "query_in_progress.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "333334/333333 answers: the result is polled"
+ },
+ {
+  "name": "query_503_retry",
+  "scenario": "query_503_retry.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "a query answered 503 once: retried with retryCount/retryReason/clientStartTime"
+ },
+ {
+  "name": "telemetry_and_close_errors",
+  "scenario": "telemetry_and_close_errors.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http\u0026maxRetryCount=1",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "telemetry upload fails, session close answers an error (both only logged)"
+ },
+ {
+  "name": "telemetry_disabled",
+  "scenario": "telemetry_disabled.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "CLIENT_TELEMETRY_ENABLED=false"
+ },
+ {
+  "name": "query_context_null",
+  "scenario": "query_context_null.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "queryContext null clears the cache"
+ },
+ {
+  "name": "gzip_answers",
+  "scenario": "gzip_answers.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "gzip-encoded login answer"
+ },
+ {
+  "name": "err_dsn_00",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=my%20account\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_01",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_02",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?protocol=http",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_03",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026authenticator=bogus",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_04",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026clientTimeout=abc",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_05",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026tlsConfigName=custom",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_06",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026privateKey=bm90LWEta2V5",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_07",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026privateKey=!!",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_08",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026authenticator=PROGRAMMATIC_ACCESS_TOKEN",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_09",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026token=a\u0026tokenFilePath=/tmp/x",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_10",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026certRevocationCheckMode=sometimes",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_11",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026ocspFailOpen=true\u0026certRevocationCheckMode=enabled",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_12",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026maxRetryCount=x",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_13",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026crlAllowCertificatesWithoutCrlURL=maybe",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_14",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026crlAllowCertificatesWithoutCrlURL=maybe\u0026database=X",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_15",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026authenticator=https%3A%2F%2F",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_16",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026region=bad%20region",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_17",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026workloadIdentityProvider=azure\u0026workloadIdentityImpersonationPath=a,b",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_18",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026role=%zz",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_19",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026authenticator=OAUTH_AUTHORIZATION_CODE",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_dsn_20",
+  "scenario": "dsn_schema.json",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026authenticator=WORKLOAD_IDENTITY",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "DSN handling"
+ },
+ {
+  "name": "err_connection_refused",
+  "scenario": "",
+  "dsn": "sf://tbls_user:secret@127.0.0.1:1/DB/SCHEMA?account=myaccount\u0026protocol=http\u0026loginTimeout=1",
+  "go_env": {
+   "SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"
+  },
+  "note": "nothing listens: the retry loop ends with the dial error"
+ }
+]

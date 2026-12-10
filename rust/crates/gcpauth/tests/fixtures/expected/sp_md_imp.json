@@ -1,0 +1,72 @@
+{
+  "name": "sp_md_imp",
+  "construct_error": null,
+  "requests": [
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "uri": "/computeMetadata/v1/project/project-id",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Metadata-Flavor": [
+          "Google"
+        ],
+        "User-Agent": [
+          "gcloud-golang/0.1"
+        ]
+      },
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "uri": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Metadata-Flavor": [
+          "Google"
+        ],
+        "User-Agent": [
+          "gcloud-golang/0.1"
+        ]
+      },
+      "body": ""
+    },
+    {
+      "method": "POST",
+      "host": "iamcredentials.googleapis.com",
+      "uri": "/v1/projects/-/serviceAccounts/target@p1.iam.gserviceaccount.com:generateAccessToken",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Authorization": [
+          "Bearer md-tok"
+        ],
+        "Content-Length": [
+          "78"
+        ],
+        "Content-Type": [
+          "application/json"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "{\"lifetime\":\"300s\",\"scope\":[\"https://www.googleapis.com/auth/cloud-platform\"]}"
+    }
+  ],
+  "api_calls": [
+    {
+      "metadata": {
+        "authorization": [
+          "Bearer imp-tok"
+        ]
+      }
+    }
+  ]
+}

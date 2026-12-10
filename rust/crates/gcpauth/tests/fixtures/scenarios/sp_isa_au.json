@@ -1,0 +1,33 @@
+{
+  "name": "sp_isa_au",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"impersonated_service_account\", \"service_account_impersonation_url\": \"http://{{HTTP}}/v1/projects/-/serviceAccounts/t@p.iam.gserviceaccount.com:generateAccessToken\", \"delegates\": [\"d1@p.iam.gserviceaccount.com\"], \"source_credentials\": {\"type\": \"authorized_user\", \"client_id\": \"cid.apps.googleusercontent.com\", \"client_secret\": \"csecret\", \"refresh_token\": \"1//rt\"}}"
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "path": "/token",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\": \"au-tok\", \"token_type\": \"Bearer\", \"expires_in\": 3599}"
+    },
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/v1/projects/-/serviceAccounts/t@p.iam.gserviceaccount.com:generateAccessToken",
+      "status": 500,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "internal"
+    }
+  ],
+  "calls": 1
+}

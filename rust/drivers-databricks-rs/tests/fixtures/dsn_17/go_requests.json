@@ -1,0 +1,86 @@
+[
+ {
+  "method": "GET",
+  "target": "/.well-known/databricks-config",
+  "headers": {
+   "Accept": "application/json",
+   "Accept-Encoding": "gzip",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "Traceparent": "<random>",
+   "User-Agent": "unknown/0.0.0 databricks-sdk-go/0.199.0 go/1.27.3 os/linux"
+  },
+  "body": ""
+ },
+ {
+  "method": "GET",
+  "target": "/oidc/.well-known/oauth-authorization-server",
+  "headers": {
+   "Accept": "application/json",
+   "Accept-Encoding": "gzip",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "Traceparent": "<random>",
+   "User-Agent": "unknown/0.0.0 databricks-sdk-go/0.199.0 go/1.27.3 os/linux"
+  },
+  "body": ""
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Basic aTpzJTI2eA==",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "Traceparent": "<random>",
+   "Transfer-Encoding": "chunked",
+   "User-Agent": "unknown/0.0.0 databricks-sdk-go/0.199.0 go/1.27.3 os/linux"
+  },
+  "body": "grant_type=client_credentials&scope=all-apis"
+ },
+ {
+  "method": "GET",
+  "target": "/.well-known/databricks-config",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": ""
+ },
+ {
+  "method": "GET",
+  "target": "/oidc/.well-known/openid-configuration",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": ""
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Basic aTpz",
+   "Content-Length": "44",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": "grant_type=client_credentials&scope=all-apis"
+ },
+ {
+  "method": "POST",
+  "target": "/p",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer m2m-token",
+   "Content-Length": "80",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift OpenSession type=1 seq=1 {1:{1:I32(0) 4:map(\"x\"=\"\") 1282:I64(42248) 1284:{1:\"c\"} 1285:Bool(true)}}"
+ }
+]

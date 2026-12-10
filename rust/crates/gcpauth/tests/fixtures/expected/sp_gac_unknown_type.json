@@ -1,0 +1,6 @@
+{
+  "name": "sp_gac_unknown_type",
+  "construct_error": "credentials: unsupported filetype \"foo\"",
+  "requests": [],
+  "api_calls": []
+}

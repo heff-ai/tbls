@@ -6,6 +6,7 @@ use rsa::RsaPrivateKey;
 use rsa::pkcs1v15::SigningKey;
 use rsa::pkcs8::{DecodePrivateKey, EncodePublicKey, PrivateKeyInfo};
 use rsa::signature::{SignatureEncoding, Signer};
+use rsa::traits::PublicKeyParts;
 use sha2::{Digest, Sha256};
 
 use crate::config::extract_account_name;

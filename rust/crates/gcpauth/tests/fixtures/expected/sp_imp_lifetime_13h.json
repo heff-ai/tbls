@@ -1,0 +1,6 @@
+{
+  "name": "sp_imp_lifetime_13h",
+  "construct_error": "impersonate: max lifetime is 12 hours",
+  "requests": [],
+  "api_calls": []
+}

@@ -1,0 +1,12 @@
+{
+  "name": "bq_ea_no_audience",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"external_account\", \"audience\": \"\", \"subject_token_type\": \"urn:ietf:params:oauth:token-type:jwt\", \"token_url\": \"http://{{HTTP}}/sts\", \"credential_source\": {\"file\": \"{{DIR}}/subject.txt\"}, \"quota_project_id\": \"qp-ea\"}"
+  },
+  "routes": [],
+  "calls": 1
+}

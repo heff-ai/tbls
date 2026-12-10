@@ -1,0 +1,6 @@
+{
+  "name": "sp_ea_no_audience",
+  "construct_error": "externalaccount: Audience must be set",
+  "requests": [],
+  "api_calls": []
+}

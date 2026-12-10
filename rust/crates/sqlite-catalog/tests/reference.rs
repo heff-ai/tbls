@@ -22,7 +22,7 @@ fn fixtures() -> PathBuf {
 /// The directory holding `<corpus>.jsonl` and `<corpus>/`: the committed fixtures, or for
 /// the held-out `views4` corpus (kept outside the repository) `SQLITE_CATALOG_EXTRA_FIXTURES`.
 fn base(corpus: &str) -> Option<PathBuf> {
-    if corpus == "views4" {
+    if matches!(corpus, "views4" | "views6" | "mutated2" | "journals2") {
         return std::env::var_os("SQLITE_CATALOG_EXTRA_FIXTURES").map(PathBuf::from);
     }
     Some(fixtures())
@@ -176,8 +176,8 @@ fn run_corpus(corpus: &str) -> Stats {
                 }
                 Ok(rows) => {
                     let want_rows = q.get("r").cloned().unwrap_or(J::Null);
-                    if want_err.is_none()
-                        && rows_match(&rows, cols.and_then(|c| c.get(kind)), &want_rows)
+                    let want_cols = q.get("c").or_else(|| cols.and_then(|c| c.get(kind)));
+                    if want_err.is_none() && rows_match(&rows, want_cols, &want_rows)
                     {
                         st.identical += 1;
                     } else {
@@ -299,6 +299,44 @@ fn mutated_corpus() {
 fn views3_corpus() {
     let st = run_corpus("views3");
     check("views3", &st, false);
+}
+
+#[test]
+fn names_corpus() {
+    // Names with a backtick or NUL spliced into the driver's PRAGMAs.
+    let st = run_corpus("names");
+    report("names", &st);
+    assert!(
+        st.mismatches.is_empty(),
+        "names: {} mismatches:\n{}",
+        st.mismatches.len(),
+        st.mismatches.join("\n")
+    );
+    // Only the statements this crate does not run (EXPLAIN, other pragmas, the temp schema)
+    // may be Unsupported.
+    for e in &st.unsupported_examples {
+        assert!(
+            e.contains("EXPLAIN") || e.contains("journal_mode") || e.contains("temp."),
+            "names: unexpected unsupported answer {e}"
+        );
+    }
+}
+
+#[test]
+fn views5_corpus() {
+    let st = run_corpus("views5");
+    check("views5", &st, false);
+}
+
+#[test]
+#[ignore = "held-out corpus kept outside the repository (see tests/fixtures/README.md)"]
+fn views6_corpus() {
+    if base("views6").is_none() {
+        eprintln!("views6: SQLITE_CATALOG_EXTRA_FIXTURES is not set; skipped");
+        return;
+    }
+    let st = run_corpus("views6");
+    check("views6", &st, false);
 }
 
 #[test]

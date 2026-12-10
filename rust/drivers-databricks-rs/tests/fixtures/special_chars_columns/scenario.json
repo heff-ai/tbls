@@ -1,0 +1,324 @@
+{
+ "self_url": "https://dbc-mock.cloud.databricks.com",
+ "host_metadata": {
+  "status": 404,
+  "body": ""
+ },
+ "feature_flags": {
+  "status": 200,
+  "body": {
+   "flags": [
+    {
+     "name": "databricks.partnerplatform.clientConfigsFeatureFlags.enableTelemetryForGoDriver",
+     "value": "false"
+    }
+   ],
+   "ttl_seconds": 900
+  }
+ },
+ "queries": [
+  {
+   "match": "SELECT VERSION()",
+   "columns": [
+    [
+     "version()",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "4.0.0 0000000000000000000000000000000000000000"
+    ]
+   ],
+   "format": "columns"
+  },
+  {
+   "match": "SELECT current_catalog()",
+   "columns": [
+    [
+     "current_catalog()",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "workspace"
+    ]
+   ],
+   "format": "columns"
+  },
+  {
+   "match": "SELECT current_schema()",
+   "columns": [
+    [
+     "current_schema()",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "tpch"
+    ]
+   ],
+   "format": "columns"
+  },
+  {
+   "match": "FROM system.information_schema.tables",
+   "columns": [
+    [
+     "table_schema",
+     "STRING"
+    ],
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "table_type",
+     "STRING"
+    ],
+    [
+     "table_comment",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "tpch",
+     "t-ü",
+     "MANAGED",
+     "comment <b>&amp; \"q\" ünï"
+    ],
+    [
+     "tpch",
+     "t2",
+     "EXTERNAL",
+     ""
+    ]
+   ],
+   "format": "columns"
+  },
+  {
+   "match": "SHOW CREATE TABLE",
+   "columns": [
+    [
+     "createtab_stmt",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "CREATE VIEW v1 AS SELECT 1"
+    ]
+   ],
+   "format": "columns"
+  },
+  {
+   "match": "FROM system.information_schema.columns",
+   "columns": [
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "column_name",
+     "STRING"
+    ],
+    [
+     "data_type",
+     "STRING"
+    ],
+    [
+     "is_nullable",
+     "STRING"
+    ],
+    [
+     "column_default",
+     "STRING"
+    ],
+    [
+     "column_comment",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "t-ü",
+     "a&b",
+     "STRING",
+     "YES",
+     "'x'",
+     "c<1>"
+    ],
+    [
+     "t-ü",
+     "c,d",
+     "INT",
+     "no",
+     null,
+     null
+    ],
+    [
+     "t-ü",
+     "q\"q",
+     "STRING",
+     "YES",
+     null,
+     "ü"
+    ],
+    [
+     "t2",
+     "id",
+     "BIGINT",
+     "NO",
+     null,
+     ""
+    ]
+   ],
+   "format": "columns"
+  },
+  {
+   "match": "FROM system.information_schema.table_constraints",
+   "columns": [
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "constraint_name",
+     "STRING"
+    ],
+    [
+     "constraint_type",
+     "STRING"
+    ],
+    [
+     "constraint_columns",
+     "ARRAY<STRING>"
+    ],
+    [
+     "referenced_table_name",
+     "STRING"
+    ],
+    [
+     "referenced_columns",
+     "ARRAY<STRING>"
+    ]
+   ],
+   "rows": [
+    [
+     "t-ü",
+     "pk",
+     "PRIMARY KEY",
+     [
+      "a&b",
+      "c,d",
+      "q\"q"
+     ],
+     "",
+     []
+    ],
+    [
+     "t-ü",
+     "fk",
+     "FOREIGN KEY",
+     [
+      "a&b"
+     ],
+     "t2",
+     [
+      "id"
+     ]
+    ],
+    [
+     "t2",
+     "fk2",
+     "FOREIGN KEY",
+     [
+      "id"
+     ],
+     "",
+     []
+    ],
+    [
+     "t2",
+     "u1",
+     "UNIQUE",
+     [
+      null,
+      "id"
+     ],
+     "",
+     []
+    ]
+   ],
+   "format": "columns"
+  },
+  {
+   "match": "FROM system.information_schema.referential_constraints",
+   "columns": [
+    [
+     "constraint_name",
+     "STRING"
+    ],
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "column_name",
+     "STRING"
+    ],
+    [
+     "unique_constraint_catalog",
+     "STRING"
+    ],
+    [
+     "unique_constraint_schema",
+     "STRING"
+    ],
+    [
+     "unique_constraint_name",
+     "STRING"
+    ],
+    [
+     "referenced_table_name",
+     "STRING"
+    ],
+    [
+     "referenced_column_name",
+     "STRING"
+    ],
+    [
+     "ordinal_position",
+     "INT"
+    ]
+   ],
+   "rows": [
+    [
+     "fk",
+     "t-ü",
+     "a&b",
+     "workspace",
+     "tpch",
+     "t2_pk",
+     "t2",
+     "id",
+     1
+    ],
+    [
+     "fk",
+     "t-ü",
+     "missing",
+     "workspace",
+     "tpch",
+     "t2_pk",
+     "t2",
+     "nope",
+     2
+    ]
+   ],
+   "format": "columns"
+  }
+ ]
+}

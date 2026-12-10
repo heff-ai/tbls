@@ -1,0 +1,10 @@
+{
+  "name": "bq_gacjson_wrong_type",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS_JSON": "{\"type\": \"authorized_user\", \"client_id\": \"cid.apps.googleusercontent.com\", \"client_secret\": \"csecret\", \"refresh_token\": \"1//rt\"}"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

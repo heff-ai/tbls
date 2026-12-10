@@ -1,0 +1,6 @@
+{
+  "name": "bq_ea_awsx",
+  "construct_error": "bigquery: constructing client: credentials: unable to parse credential source",
+  "requests": [],
+  "api_calls": []
+}

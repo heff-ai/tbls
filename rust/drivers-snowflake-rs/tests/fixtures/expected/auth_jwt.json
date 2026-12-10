@@ -1,0 +1,1177 @@
+{
+ "dsn": "sf://tbls_user@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount&protocol=http&authenticator=SNOWFLAKE_JWT&privateKey=$PRIVKEY$",
+ "error": null,
+ "json": "{\n  \"name\": \"TPCH_SF1\",\n  \"tables\": [\n    {\n      \"name\": \"CUSTOMER\",\n      \"type\": \"BASE TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"C_CUSTKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"C_NAME\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"C_ADDRESS\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"C_NATIONKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"C_PHONE\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"C_ACCTBAL\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"C_MKTSEGMENT\",\n          \"type\": \"TEXT\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"C_COMMENT\",\n          \"type\": \"TEXT\",\n          \"nullable\": true\n        }\n      ],\n      \"def\": \"create or replace TABLE CUSTOMER (\\n\\tC_CUSTKEY NUMBER(38,0) NOT NULL,\\n\\tC_NAME VARCHAR(25) NOT NULL,\\n\\tC_ADDRESS VARCHAR(40) NOT NULL,\\n\\tC_NATIONKEY NUMBER(38,0) NOT NULL,\\n\\tC_PHONE VARCHAR(15) NOT NULL,\\n\\tC_ACCTBAL NUMBER(12,2) NOT NULL,\\n\\tC_MKTSEGMENT VARCHAR(10),\\n\\tC_COMMENT VARCHAR(117)\\n);\"\n    },\n    {\n      \"name\": \"LINEITEM\",\n      \"type\": \"BASE TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"L_ORDERKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_PARTKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_SUPPKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_LINENUMBER\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_QUANTITY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_EXTENDEDPRICE\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_DISCOUNT\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_TAX\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_RETURNFLAG\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_LINESTATUS\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_SHIPDATE\",\n          \"type\": \"DATE\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_COMMITDATE\",\n          \"type\": \"DATE\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_RECEIPTDATE\",\n          \"type\": \"DATE\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_SHIPINSTRUCT\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_SHIPMODE\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"L_COMMENT\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        }\n      ],\n      \"def\": \"create or replace TABLE LINEITEM (\\n\\tL_ORDERKEY NUMBER(38,0) NOT NULL,\\n\\tL_PARTKEY NUMBER(38,0) NOT NULL,\\n\\tL_SUPPKEY NUMBER(38,0) NOT NULL,\\n\\tL_LINENUMBER NUMBER(38,0) NOT NULL,\\n\\tL_QUANTITY NUMBER(12,2) NOT NULL,\\n\\tL_EXTENDEDPRICE NUMBER(12,2) NOT NULL,\\n\\tL_DISCOUNT NUMBER(12,2) NOT NULL,\\n\\tL_TAX NUMBER(12,2) NOT NULL,\\n\\tL_RETURNFLAG VARCHAR(1) NOT NULL,\\n\\tL_LINESTATUS VARCHAR(1) NOT NULL,\\n\\tL_SHIPDATE DATE NOT NULL,\\n\\tL_COMMITDATE DATE NOT NULL,\\n\\tL_RECEIPTDATE DATE NOT NULL,\\n\\tL_SHIPINSTRUCT VARCHAR(25) NOT NULL,\\n\\tL_SHIPMODE VARCHAR(10) NOT NULL,\\n\\tL_COMMENT VARCHAR(44) NOT NULL\\n);\"\n    },\n    {\n      \"name\": \"NATION\",\n      \"type\": \"BASE TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"N_NATIONKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"N_NAME\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"N_REGIONKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"N_COMMENT\",\n          \"type\": \"TEXT\",\n          \"nullable\": true\n        }\n      ],\n      \"def\": \"create or replace TABLE NATION (\\n\\tN_NATIONKEY NUMBER(38,0) NOT NULL,\\n\\tN_NAME VARCHAR(25) NOT NULL,\\n\\tN_REGIONKEY NUMBER(38,0) NOT NULL,\\n\\tN_COMMENT VARCHAR(152)\\n);\"\n    },\n    {\n      \"name\": \"ORDERS\",\n      \"type\": \"BASE TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"O_ORDERKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"O_CUSTKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"O_ORDERSTATUS\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"O_TOTALPRICE\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"O_ORDERDATE\",\n          \"type\": \"DATE\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"O_ORDERPRIORITY\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"O_CLERK\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"O_SHIPPRIORITY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"O_COMMENT\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        }\n      ],\n      \"def\": \"create or replace TABLE ORDERS (\\n\\tO_ORDERKEY NUMBER(38,0) NOT NULL,\\n\\tO_CUSTKEY NUMBER(38,0) NOT NULL,\\n\\tO_ORDERSTATUS VARCHAR(1) NOT NULL,\\n\\tO_TOTALPRICE NUMBER(12,2) NOT NULL,\\n\\tO_ORDERDATE DATE NOT NULL,\\n\\tO_ORDERPRIORITY VARCHAR(15) NOT NULL,\\n\\tO_CLERK VARCHAR(15) NOT NULL,\\n\\tO_SHIPPRIORITY NUMBER(38,0) NOT NULL,\\n\\tO_COMMENT VARCHAR(79) NOT NULL\\n);\"\n    },\n    {\n      \"name\": \"PART\",\n      \"type\": \"BASE TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"P_PARTKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"P_NAME\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"P_MFGR\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"P_BRAND\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"P_TYPE\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"P_SIZE\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"P_CONTAINER\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"P_RETAILPRICE\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"P_COMMENT\",\n          \"type\": \"TEXT\",\n          \"nullable\": true\n        }\n      ],\n      \"def\": \"create or replace TABLE PART (\\n\\tP_PARTKEY NUMBER(38,0) NOT NULL,\\n\\tP_NAME VARCHAR(55) NOT NULL,\\n\\tP_MFGR VARCHAR(25) NOT NULL,\\n\\tP_BRAND VARCHAR(10) NOT NULL,\\n\\tP_TYPE VARCHAR(25) NOT NULL,\\n\\tP_SIZE NUMBER(38,0) NOT NULL,\\n\\tP_CONTAINER VARCHAR(10) NOT NULL,\\n\\tP_RETAILPRICE NUMBER(12,2) NOT NULL,\\n\\tP_COMMENT VARCHAR(23)\\n);\"\n    },\n    {\n      \"name\": \"PARTSUPP\",\n      \"type\": \"BASE TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"PS_PARTKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"PS_SUPPKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"PS_AVAILQTY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"PS_SUPPLYCOST\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"PS_COMMENT\",\n          \"type\": \"TEXT\",\n          \"nullable\": true\n        }\n      ],\n      \"def\": \"create or replace TABLE PARTSUPP (\\n\\tPS_PARTKEY NUMBER(38,0) NOT NULL,\\n\\tPS_SUPPKEY NUMBER(38,0) NOT NULL,\\n\\tPS_AVAILQTY NUMBER(38,0) NOT NULL,\\n\\tPS_SUPPLYCOST NUMBER(12,2) NOT NULL,\\n\\tPS_COMMENT VARCHAR(199)\\n);\"\n    },\n    {\n      \"name\": \"REGION\",\n      \"type\": \"BASE TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"R_REGIONKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"R_NAME\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"R_COMMENT\",\n          \"type\": \"TEXT\",\n          \"nullable\": true\n        }\n      ],\n      \"def\": \"create or replace TABLE REGION (\\n\\tR_REGIONKEY NUMBER(38,0) NOT NULL,\\n\\tR_NAME VARCHAR(25) NOT NULL,\\n\\tR_COMMENT VARCHAR(152)\\n);\"\n    },\n    {\n      \"name\": \"SUPPLIER\",\n      \"type\": \"BASE TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"S_SUPPKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"S_NAME\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"S_ADDRESS\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"S_NATIONKEY\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"S_PHONE\",\n          \"type\": \"TEXT\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"S_ACCTBAL\",\n          \"type\": \"NUMBER\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"S_COMMENT\",\n          \"type\": \"TEXT\",\n          \"nullable\": true\n        }\n      ],\n      \"def\": \"create or replace TABLE SUPPLIER (\\n\\tS_SUPPKEY NUMBER(38,0) NOT NULL,\\n\\tS_NAME VARCHAR(25) NOT NULL,\\n\\tS_ADDRESS VARCHAR(40) NOT NULL,\\n\\tS_NATIONKEY NUMBER(38,0) NOT NULL,\\n\\tS_PHONE VARCHAR(15) NOT NULL,\\n\\tS_ACCTBAL NUMBER(12,2) NOT NULL,\\n\\tS_COMMENT VARCHAR(101)\\n);\"\n    }\n  ],\n  \"driver\": {\n    \"name\": \"snowflake\",\n    \"database_version\": \"9.38.2\"\n  }\n}\n",
+ "json_inline": "{\"name\":\"TPCH_SF1\",\"tables\":[{\"name\":\"CUSTOMER\",\"type\":\"BASE TABLE\",\"columns\":[{\"name\":\"C_CUSTKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"C_NAME\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"C_ADDRESS\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"C_NATIONKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"C_PHONE\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"C_ACCTBAL\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"C_MKTSEGMENT\",\"type\":\"TEXT\",\"nullable\":true},{\"name\":\"C_COMMENT\",\"type\":\"TEXT\",\"nullable\":true}],\"def\":\"create or replace TABLE CUSTOMER (\\n\\tC_CUSTKEY NUMBER(38,0) NOT NULL,\\n\\tC_NAME VARCHAR(25) NOT NULL,\\n\\tC_ADDRESS VARCHAR(40) NOT NULL,\\n\\tC_NATIONKEY NUMBER(38,0) NOT NULL,\\n\\tC_PHONE VARCHAR(15) NOT NULL,\\n\\tC_ACCTBAL NUMBER(12,2) NOT NULL,\\n\\tC_MKTSEGMENT VARCHAR(10),\\n\\tC_COMMENT VARCHAR(117)\\n);\"},{\"name\":\"LINEITEM\",\"type\":\"BASE TABLE\",\"columns\":[{\"name\":\"L_ORDERKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"L_PARTKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"L_SUPPKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"L_LINENUMBER\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"L_QUANTITY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"L_EXTENDEDPRICE\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"L_DISCOUNT\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"L_TAX\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"L_RETURNFLAG\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"L_LINESTATUS\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"L_SHIPDATE\",\"type\":\"DATE\",\"nullable\":false},{\"name\":\"L_COMMITDATE\",\"type\":\"DATE\",\"nullable\":false},{\"name\":\"L_RECEIPTDATE\",\"type\":\"DATE\",\"nullable\":false},{\"name\":\"L_SHIPINSTRUCT\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"L_SHIPMODE\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"L_COMMENT\",\"type\":\"TEXT\",\"nullable\":false}],\"def\":\"create or replace TABLE LINEITEM (\\n\\tL_ORDERKEY NUMBER(38,0) NOT NULL,\\n\\tL_PARTKEY NUMBER(38,0) NOT NULL,\\n\\tL_SUPPKEY NUMBER(38,0) NOT NULL,\\n\\tL_LINENUMBER NUMBER(38,0) NOT NULL,\\n\\tL_QUANTITY NUMBER(12,2) NOT NULL,\\n\\tL_EXTENDEDPRICE NUMBER(12,2) NOT NULL,\\n\\tL_DISCOUNT NUMBER(12,2) NOT NULL,\\n\\tL_TAX NUMBER(12,2) NOT NULL,\\n\\tL_RETURNFLAG VARCHAR(1) NOT NULL,\\n\\tL_LINESTATUS VARCHAR(1) NOT NULL,\\n\\tL_SHIPDATE DATE NOT NULL,\\n\\tL_COMMITDATE DATE NOT NULL,\\n\\tL_RECEIPTDATE DATE NOT NULL,\\n\\tL_SHIPINSTRUCT VARCHAR(25) NOT NULL,\\n\\tL_SHIPMODE VARCHAR(10) NOT NULL,\\n\\tL_COMMENT VARCHAR(44) NOT NULL\\n);\"},{\"name\":\"NATION\",\"type\":\"BASE TABLE\",\"columns\":[{\"name\":\"N_NATIONKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"N_NAME\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"N_REGIONKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"N_COMMENT\",\"type\":\"TEXT\",\"nullable\":true}],\"def\":\"create or replace TABLE NATION (\\n\\tN_NATIONKEY NUMBER(38,0) NOT NULL,\\n\\tN_NAME VARCHAR(25) NOT NULL,\\n\\tN_REGIONKEY NUMBER(38,0) NOT NULL,\\n\\tN_COMMENT VARCHAR(152)\\n);\"},{\"name\":\"ORDERS\",\"type\":\"BASE TABLE\",\"columns\":[{\"name\":\"O_ORDERKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"O_CUSTKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"O_ORDERSTATUS\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"O_TOTALPRICE\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"O_ORDERDATE\",\"type\":\"DATE\",\"nullable\":false},{\"name\":\"O_ORDERPRIORITY\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"O_CLERK\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"O_SHIPPRIORITY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"O_COMMENT\",\"type\":\"TEXT\",\"nullable\":false}],\"def\":\"create or replace TABLE ORDERS (\\n\\tO_ORDERKEY NUMBER(38,0) NOT NULL,\\n\\tO_CUSTKEY NUMBER(38,0) NOT NULL,\\n\\tO_ORDERSTATUS VARCHAR(1) NOT NULL,\\n\\tO_TOTALPRICE NUMBER(12,2) NOT NULL,\\n\\tO_ORDERDATE DATE NOT NULL,\\n\\tO_ORDERPRIORITY VARCHAR(15) NOT NULL,\\n\\tO_CLERK VARCHAR(15) NOT NULL,\\n\\tO_SHIPPRIORITY NUMBER(38,0) NOT NULL,\\n\\tO_COMMENT VARCHAR(79) NOT NULL\\n);\"},{\"name\":\"PART\",\"type\":\"BASE TABLE\",\"columns\":[{\"name\":\"P_PARTKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"P_NAME\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"P_MFGR\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"P_BRAND\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"P_TYPE\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"P_SIZE\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"P_CONTAINER\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"P_RETAILPRICE\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"P_COMMENT\",\"type\":\"TEXT\",\"nullable\":true}],\"def\":\"create or replace TABLE PART (\\n\\tP_PARTKEY NUMBER(38,0) NOT NULL,\\n\\tP_NAME VARCHAR(55) NOT NULL,\\n\\tP_MFGR VARCHAR(25) NOT NULL,\\n\\tP_BRAND VARCHAR(10) NOT NULL,\\n\\tP_TYPE VARCHAR(25) NOT NULL,\\n\\tP_SIZE NUMBER(38,0) NOT NULL,\\n\\tP_CONTAINER VARCHAR(10) NOT NULL,\\n\\tP_RETAILPRICE NUMBER(12,2) NOT NULL,\\n\\tP_COMMENT VARCHAR(23)\\n);\"},{\"name\":\"PARTSUPP\",\"type\":\"BASE TABLE\",\"columns\":[{\"name\":\"PS_PARTKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"PS_SUPPKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"PS_AVAILQTY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"PS_SUPPLYCOST\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"PS_COMMENT\",\"type\":\"TEXT\",\"nullable\":true}],\"def\":\"create or replace TABLE PARTSUPP (\\n\\tPS_PARTKEY NUMBER(38,0) NOT NULL,\\n\\tPS_SUPPKEY NUMBER(38,0) NOT NULL,\\n\\tPS_AVAILQTY NUMBER(38,0) NOT NULL,\\n\\tPS_SUPPLYCOST NUMBER(12,2) NOT NULL,\\n\\tPS_COMMENT VARCHAR(199)\\n);\"},{\"name\":\"REGION\",\"type\":\"BASE TABLE\",\"columns\":[{\"name\":\"R_REGIONKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"R_NAME\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"R_COMMENT\",\"type\":\"TEXT\",\"nullable\":true}],\"def\":\"create or replace TABLE REGION (\\n\\tR_REGIONKEY NUMBER(38,0) NOT NULL,\\n\\tR_NAME VARCHAR(25) NOT NULL,\\n\\tR_COMMENT VARCHAR(152)\\n);\"},{\"name\":\"SUPPLIER\",\"type\":\"BASE TABLE\",\"columns\":[{\"name\":\"S_SUPPKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"S_NAME\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"S_ADDRESS\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"S_NATIONKEY\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"S_PHONE\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"S_ACCTBAL\",\"type\":\"NUMBER\",\"nullable\":false},{\"name\":\"S_COMMENT\",\"type\":\"TEXT\",\"nullable\":true}],\"def\":\"create or replace TABLE SUPPLIER (\\n\\tS_SUPPKEY NUMBER(38,0) NOT NULL,\\n\\tS_NAME VARCHAR(25) NOT NULL,\\n\\tS_ADDRESS VARCHAR(40) NOT NULL,\\n\\tS_NATIONKEY NUMBER(38,0) NOT NULL,\\n\\tS_PHONE VARCHAR(15) NOT NULL,\\n\\tS_ACCTBAL NUMBER(12,2) NOT NULL,\\n\\tS_COMMENT VARCHAR(101)\\n);\"}],\"driver\":{\"name\":\"snowflake\",\"database_version\":\"9.38.2\"}}\n",
+ "stderr": "",
+ "requests": [
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/session/v1/login-request?databaseName=SNOWFLAKE_SAMPLE_DATA&requestId=d88c4bd3-250f-4231-542d-9ffea3adcf0b&request_guid=6a88435d-416b-41c1-4878-a047fbeb9370&schemaName=TPCH_SF1",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "1442"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"data\":{\"CLIENT_APP_ID\":\"Go\",\"CLIENT_APP_VERSION\":\"2.4.0\",\"SVN_REVISION\":\"\",\"ACCOUNT_NAME\":\"myaccount\",\"AUTHENTICATOR\":\"SNOWFLAKE_JWT\",\"SESSION_PARAMETERS\":{\"CLIENT_VALIDATE_DEFAULT_PARAMETERS\":true},\"CLIENT_ENVIRONMENT\":{\"APPLICATION\":\"Go\",\"APPLICATION_PATH\":\"/tmp/claude-0/s/471792556918/scratchpad/probes/drivers-snowflake-rs/probe\",\"OS\":\"linux\",\"OS_VERSION\":\"Linux-6.18.44-fc-v1478\",\"OS_DETAILS\":{\"ID\":\"ubuntu\",\"NAME\":\"Ubuntu\",\"PRETTY_NAME\":\"Ubuntu 24.04.5 LTS\",\"VERSION\":\"24.04.5 LTS (Noble Numbat)\",\"VERSION_ID\":\"24.04\"},\"ISA\":\"amd64\",\"OCSP_MODE\":\"INSECURE\",\"GO_VERSION\":\"go1.27.3\",\"CERT_REVOCATION_CHECK_MODE\":\"DISABLED\",\"PLATFORM\":[\"disabled\"],\"CORE_LOAD_ERROR\":\"Minicore is disabled at compile time (built with -tags minicore_disabled)\",\"CGO_ENABLED\":true,\"LINKING_MODE\":\"dynamic\",\"LIBC_FAMILY\":\"glibc\",\"LIBC_VERSION\":\"2.39\"},\"TOKEN\":\"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3OTY5MjM5NDUsImlhdCI6MTc5NjkyMzg4NSwiaXNzIjoiTVlBQ0NPVU5ULlRCTFNfVVNFUi5TSEEyNTY6SGk1VmFmVnNQOVNkbjJ3bkREMElGbWh3aU8vWm13bEVnUTZiTHE2Tm5PQT0iLCJuYmYiOjE0NDQ0Nzg0MDAsInN1YiI6Ik1ZQUNDT1VOVC5UQkxTX1VTRVIifQ.yMvuGOCJA0D9rLaR_Fw1Z87TXoGM1othZZEllRxqQe6AsPzd1Eykb9uKj62jqBbtGqVn8bzAMEbLkbfyAP2SJtQvtcQwpDtdcs-nSFSETHwebngVnuTzaEyabA9AFobO0LJszAfhxclReyK0K5fcANUpkbjdiJKHQJ7Zers5aRdf-cjbwPfxaIlaV5JdW4jA0q5gKfLHpLER7ipjbrkPMMPI1K-sDzNtqn0a563YU78iu_ljRV346Gp4LNr_qdM3hezUn7pAkmLJU6QGOv9J6tEs7H9V5SWAtCp0tK6v3K1q82ehOL3rlqVUqGaDNKNSWttSi1w5nNQUrMgLEq1xAA\"}}"
+  },
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/telemetry/send",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "1952"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-1\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"logs\":[{\"timestamp\":1796923885216,\"message\":{\"DriverType\":\"Go\",\"DriverVersion\":\"2.4.0\",\"GolangVersion\":\"go1.27.3\",\"account_org_provided\":\"false\",\"account_provided\":\"true\",\"account_with_region\":\"false\",\"host_provided\":\"true\",\"region_provided\":\"false\",\"source\":\"golang_driver\",\"type\":\"client_connection_identifier_shape\"}},{\"timestamp\":1796923885216,\"message\":{\"DriverType\":\"Go\",\"DriverVersion\":\"2.4.0\",\"GolangVersion\":\"go1.27.3\",\"autocommit\":\"true\",\"binary_output_format\":\"HEX\",\"client_disable_incidents\":\"true\",\"client_enable_log_info_statement_parameters\":\"false\",\"client_honor_client_tz_for_timestamp_ntz\":\"true\",\"client_memory_limit\":\"1536\",\"client_metadata_request_use_connection_ctx\":\"false\",\"client_metadata_use_session_database\":\"false\",\"client_out_of_band_telemetry_enabled\":\"false\",\"client_prefetch_threads\":\"4\",\"client_result_chunk_size\":\"16\",\"client_result_column_case_insensitive\":\"false\",\"client_result_prefetch_slots\":\"2\",\"client_result_prefetch_threads\":\"1\",\"client_session_clone\":\"false\",\"client_session_keep_alive\":\"false\",\"client_session_keep_alive_heartbeat_frequency\":\"3600\",\"client_stage_array_binding_threshold\":\"65280\",\"client_telemetry_enabled\":\"true\",\"client_telemetry_sessionless_enabled\":\"true\",\"client_timestamp_type_mapping\":\"TIMESTAMP_LTZ\",\"client_use_v1_query_api\":\"true\",\"csv_timestamp_format\":\"\",\"date_output_format\":\"YYYY-MM-DD\",\"enable_stage_s3_privatelink_for_us_east_1\":\"true\",\"query_context_cache_size\":\"5\",\"service_name\":\"\",\"source\":\"golang_driver\",\"time_output_format\":\"HH24:MI:SS\",\"timestamp_ltz_output_format\":\"\",\"timestamp_ntz_output_format\":\"YYYY-MM-DD HH24:MI:SS.FF3\",\"timestamp_output_format\":\"YYYY-MM-DD HH24:MI:SS.FF3 TZHTZM\",\"timestamp_tz_output_format\":\"\",\"timezone\":\"America/Los_Angeles\",\"type\":\"client_connection_parameters\"}},{\"timestamp\":1796923885216,\"message\":{\"minicoreLogs\":\"[2562047h47m16.854775807s] minicore enabled at compile time: false; [2562047h47m16.854775807s] cgo enabled: true\"}}]}"
+  },
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=d4bff60c-6714-47d4-7f17-d2d77738aa77&request_guid=87004bb1-0ad1-4fef-4b51-139e3426a4a5",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "95"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-1\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT 1\",\"asyncExec\":false,\"sequenceId\":1,\"isInternal\":false,\"queryContextDTO\":{}}"
+  },
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=42c6f4d1-14ae-43d0-5a80-ac09c68183e9&request_guid=f8cd221e-7d49-46cb-65c6-e28b17f83701",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "187"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-1\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT CURRENT_VERSION();\",\"asyncExec\":false,\"sequenceId\":2,\"isInternal\":false,\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574564}]}}"
+  },
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=831e11bc-4b79-4312-7ab2-5abc848b4769&request_guid=64e3f345-52d4-4365-718b-d005db679849",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "326"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-1\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT table_name, table_type, comment FROM information_schema.tables WHERE table_schema = ? order by table_name\",\"asyncExec\":false,\"sequenceId\":3,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"TPCH_SF1\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574789}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/session/v1/login-request?databaseName=SNOWFLAKE_SAMPLE_DATA&requestId=72c4e7c9-bb08-4168-74b1-059caa84646f&request_guid=88588009-c8e1-4554-53a3-c3421d60143a&schemaName=TPCH_SF1",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "1442"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"data\":{\"CLIENT_APP_ID\":\"Go\",\"CLIENT_APP_VERSION\":\"2.4.0\",\"SVN_REVISION\":\"\",\"ACCOUNT_NAME\":\"myaccount\",\"AUTHENTICATOR\":\"SNOWFLAKE_JWT\",\"SESSION_PARAMETERS\":{\"CLIENT_VALIDATE_DEFAULT_PARAMETERS\":true},\"CLIENT_ENVIRONMENT\":{\"APPLICATION\":\"Go\",\"APPLICATION_PATH\":\"/tmp/claude-0/s/471792556918/scratchpad/probes/drivers-snowflake-rs/probe\",\"OS\":\"linux\",\"OS_VERSION\":\"Linux-6.18.44-fc-v1478\",\"OS_DETAILS\":{\"ID\":\"ubuntu\",\"NAME\":\"Ubuntu\",\"PRETTY_NAME\":\"Ubuntu 24.04.5 LTS\",\"VERSION\":\"24.04.5 LTS (Noble Numbat)\",\"VERSION_ID\":\"24.04\"},\"ISA\":\"amd64\",\"OCSP_MODE\":\"INSECURE\",\"GO_VERSION\":\"go1.27.3\",\"CERT_REVOCATION_CHECK_MODE\":\"DISABLED\",\"PLATFORM\":[\"disabled\"],\"CORE_LOAD_ERROR\":\"Minicore is disabled at compile time (built with -tags minicore_disabled)\",\"CGO_ENABLED\":true,\"LINKING_MODE\":\"dynamic\",\"LIBC_FAMILY\":\"glibc\",\"LIBC_VERSION\":\"2.39\"},\"TOKEN\":\"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3OTY5MjM5NDUsImlhdCI6MTc5NjkyMzg4NSwiaXNzIjoiTVlBQ0NPVU5ULlRCTFNfVVNFUi5TSEEyNTY6SGk1VmFmVnNQOVNkbjJ3bkREMElGbWh3aU8vWm13bEVnUTZiTHE2Tm5PQT0iLCJuYmYiOjE0NDQ0Nzg0MDAsInN1YiI6Ik1ZQUNDT1VOVC5UQkxTX1VTRVIifQ.yMvuGOCJA0D9rLaR_Fw1Z87TXoGM1othZZEllRxqQe6AsPzd1Eykb9uKj62jqBbtGqVn8bzAMEbLkbfyAP2SJtQvtcQwpDtdcs-nSFSETHwebngVnuTzaEyabA9AFobO0LJszAfhxclReyK0K5fcANUpkbjdiJKHQJ7Zers5aRdf-cjbwPfxaIlaV5JdW4jA0q5gKfLHpLER7ipjbrkPMMPI1K-sDzNtqn0a563YU78iu_ljRV346Gp4LNr_qdM3hezUn7pAkmLJU6QGOv9J6tEs7H9V5SWAtCp0tK6v3K1q82ehOL3rlqVUqGaDNKNSWttSi1w5nNQUrMgLEq1xAA\"}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/telemetry/send",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "1782"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"logs\":[{\"timestamp\":1796923885225,\"message\":{\"DriverType\":\"Go\",\"DriverVersion\":\"2.4.0\",\"GolangVersion\":\"go1.27.3\",\"account_org_provided\":\"false\",\"account_provided\":\"true\",\"account_with_region\":\"false\",\"host_provided\":\"true\",\"region_provided\":\"false\",\"source\":\"golang_driver\",\"type\":\"client_connection_identifier_shape\"}},{\"timestamp\":1796923885225,\"message\":{\"DriverType\":\"Go\",\"DriverVersion\":\"2.4.0\",\"GolangVersion\":\"go1.27.3\",\"autocommit\":\"true\",\"binary_output_format\":\"HEX\",\"client_disable_incidents\":\"true\",\"client_enable_log_info_statement_parameters\":\"false\",\"client_honor_client_tz_for_timestamp_ntz\":\"true\",\"client_memory_limit\":\"1536\",\"client_metadata_request_use_connection_ctx\":\"false\",\"client_metadata_use_session_database\":\"false\",\"client_out_of_band_telemetry_enabled\":\"false\",\"client_prefetch_threads\":\"4\",\"client_result_chunk_size\":\"16\",\"client_result_column_case_insensitive\":\"false\",\"client_result_prefetch_slots\":\"2\",\"client_result_prefetch_threads\":\"1\",\"client_session_clone\":\"false\",\"client_session_keep_alive\":\"false\",\"client_session_keep_alive_heartbeat_frequency\":\"3600\",\"client_stage_array_binding_threshold\":\"65280\",\"client_telemetry_enabled\":\"true\",\"client_telemetry_sessionless_enabled\":\"true\",\"client_timestamp_type_mapping\":\"TIMESTAMP_LTZ\",\"client_use_v1_query_api\":\"true\",\"csv_timestamp_format\":\"\",\"date_output_format\":\"YYYY-MM-DD\",\"enable_stage_s3_privatelink_for_us_east_1\":\"true\",\"query_context_cache_size\":\"5\",\"service_name\":\"\",\"source\":\"golang_driver\",\"time_output_format\":\"HH24:MI:SS\",\"timestamp_ltz_output_format\":\"\",\"timestamp_ntz_output_format\":\"YYYY-MM-DD HH24:MI:SS.FF3\",\"timestamp_output_format\":\"YYYY-MM-DD HH24:MI:SS.FF3 TZHTZM\",\"timestamp_tz_output_format\":\"\",\"timezone\":\"America/Los_Angeles\",\"type\":\"client_connection_parameters\"}}]}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=1732cbdf-a1c7-44f1-565a-9e52f263abfe&request_guid=9bec990a-b74a-4a5f-7efc-21f95602f053",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "199"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT GET_DDL(?, ?)\",\"asyncExec\":false,\"sequenceId\":1,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"table\"},\"2\":{\"type\":\"TEXT\",\"value\":\"\\\"CUSTOMER\\\"\"}},\"queryContextDTO\":{}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=86f7d87d-e03f-4e05-4bda-b69219283e88&request_guid=bcb24dfe-c55c-4ae9-4aea-a3788c76a9c8",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "422"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"select column_name, column_default, is_nullable, data_type, comment\\nfrom information_schema.columns\\nwhere table_schema = ? and table_name = ? order by ordinal_position\",\"asyncExec\":false,\"sequenceId\":2,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"TPCH_SF1\"},\"2\":{\"type\":\"TEXT\",\"value\":\"CUSTOMER\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574791}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=5460d374-6ffc-44f9-6d92-0e3e2772edb6&request_guid=97a87028-ac89-41e6-55e2-cd64f6488a5c",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "274"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT GET_DDL(?, ?)\",\"asyncExec\":false,\"sequenceId\":3,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"table\"},\"2\":{\"type\":\"TEXT\",\"value\":\"\\\"LINEITEM\\\"\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574792}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=e23dd5d1-b9c6-4b1d-71c9-2798a9dff59b&request_guid=517836d9-291a-48fa-7d04-6ba8c23a881a",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "422"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"select column_name, column_default, is_nullable, data_type, comment\\nfrom information_schema.columns\\nwhere table_schema = ? and table_name = ? order by ordinal_position\",\"asyncExec\":false,\"sequenceId\":4,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"TPCH_SF1\"},\"2\":{\"type\":\"TEXT\",\"value\":\"LINEITEM\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574793}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=92c01ad0-0d50-4856-5322-75141fc06561&request_guid=007fd36a-0d9d-4a59-799c-9e09f2f8a6cc",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "272"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT GET_DDL(?, ?)\",\"asyncExec\":false,\"sequenceId\":5,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"table\"},\"2\":{\"type\":\"TEXT\",\"value\":\"\\\"NATION\\\"\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574794}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=e10e6928-9c5c-448b-5e07-7144768f612b&request_guid=673be339-91be-4973-79bc-4951bda32fb8",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "420"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"select column_name, column_default, is_nullable, data_type, comment\\nfrom information_schema.columns\\nwhere table_schema = ? and table_name = ? order by ordinal_position\",\"asyncExec\":false,\"sequenceId\":6,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"TPCH_SF1\"},\"2\":{\"type\":\"TEXT\",\"value\":\"NATION\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574795}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=153b6e15-d827-432a-710e-f040047b1d4f&request_guid=1f033ad5-3789-4d6f-7e1b-092900f15724",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "272"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT GET_DDL(?, ?)\",\"asyncExec\":false,\"sequenceId\":7,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"table\"},\"2\":{\"type\":\"TEXT\",\"value\":\"\\\"ORDERS\\\"\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574796}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=13bcbd8b-dd21-4880-4f6d-2907a4cf8d26&request_guid=8db97986-971a-45bc-4a3c-5cfb2f15cc0f",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "420"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"select column_name, column_default, is_nullable, data_type, comment\\nfrom information_schema.columns\\nwhere table_schema = ? and table_name = ? order by ordinal_position\",\"asyncExec\":false,\"sequenceId\":8,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"TPCH_SF1\"},\"2\":{\"type\":\"TEXT\",\"value\":\"ORDERS\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574797}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=92e6ad68-8b86-434c-5311-dc7737ad2b88&request_guid=cc5ec2bc-0a46-45dd-4903-fde2bf3f4b08",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "270"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT GET_DDL(?, ?)\",\"asyncExec\":false,\"sequenceId\":9,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"table\"},\"2\":{\"type\":\"TEXT\",\"value\":\"\\\"PART\\\"\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574798}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=99bfce1d-6029-4491-550e-aa477691b9dd&request_guid=4cf66385-e9cc-4a72-7a31-6078a54c8874",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "419"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"select column_name, column_default, is_nullable, data_type, comment\\nfrom information_schema.columns\\nwhere table_schema = ? and table_name = ? order by ordinal_position\",\"asyncExec\":false,\"sequenceId\":10,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"TPCH_SF1\"},\"2\":{\"type\":\"TEXT\",\"value\":\"PART\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574799}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=5c7f8831-72db-401a-4699-e5a0f124d642&request_guid=ae5441bf-8e70-4961-4316-e91a2a35f3b7",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "275"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT GET_DDL(?, ?)\",\"asyncExec\":false,\"sequenceId\":11,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"table\"},\"2\":{\"type\":\"TEXT\",\"value\":\"\\\"PARTSUPP\\\"\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574800}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=cec18679-71da-4e60-7b8d-2a634669ae93&request_guid=0ad35d6e-5f75-4c4d-5b14-79accb9f8183",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "423"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"select column_name, column_default, is_nullable, data_type, comment\\nfrom information_schema.columns\\nwhere table_schema = ? and table_name = ? order by ordinal_position\",\"asyncExec\":false,\"sequenceId\":12,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"TPCH_SF1\"},\"2\":{\"type\":\"TEXT\",\"value\":\"PARTSUPP\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574801}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=79c430aa-d5ab-4ea1-7638-af7621e7850b&request_guid=dca12a39-968f-4126-73ab-cc2a60ea0d54",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "273"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT GET_DDL(?, ?)\",\"asyncExec\":false,\"sequenceId\":13,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"table\"},\"2\":{\"type\":\"TEXT\",\"value\":\"\\\"REGION\\\"\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574802}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=b97612b8-7079-45fb-7874-c90d88cc8b59&request_guid=35025a53-0dc5-472d-44a5-e1bef939a482",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "421"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"select column_name, column_default, is_nullable, data_type, comment\\nfrom information_schema.columns\\nwhere table_schema = ? and table_name = ? order by ordinal_position\",\"asyncExec\":false,\"sequenceId\":14,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"TPCH_SF1\"},\"2\":{\"type\":\"TEXT\",\"value\":\"REGION\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574803}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=16e50008-01f3-49cd-4d37-4f8839e75c6a&request_guid=3e6723bb-503a-4c77-5a26-2de88b162f9f",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "275"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"SELECT GET_DDL(?, ?)\",\"asyncExec\":false,\"sequenceId\":15,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"table\"},\"2\":{\"type\":\"TEXT\",\"value\":\"\\\"SUPPLIER\\\"\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574804}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/queries/v1/query-request?requestId=d0da1d07-c84e-4d3e-592c-09a889d3f6ad&request_guid=a66db9fb-76ef-4175-5e9c-a91099f8430e",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "423"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "X-Snowflake-Service",
+     ""
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": "{\"sqlText\":\"select column_name, column_default, is_nullable, data_type, comment\\nfrom information_schema.columns\\nwhere table_schema = ? and table_name = ? order by ordinal_position\",\"asyncExec\":false,\"sequenceId\":16,\"isInternal\":false,\"bindings\":{\"1\":{\"type\":\"TEXT\",\"value\":\"TPCH_SF1\"},\"2\":{\"type\":\"TEXT\",\"value\":\"SUPPLIER\"}},\"queryContextDTO\":{\"entries\":[{\"context\":{},\"id\":0,\"priority\":0,\"timestamp\":1738317395574805}]}}"
+  },
+  {
+   "conn": 1,
+   "method": "POST",
+   "target": "/session?delete=true&requestId=2b92becf-7b72-4b30-76c6-fc4e12dc4deb&request_guid=48596d8a-7d8b-4cce-537c-6cf25d6d5af3",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "0"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-2\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": ""
+  },
+  {
+   "conn": 0,
+   "method": "POST",
+   "target": "/session?delete=true&requestId=f3c962c3-b98f-4aa4-51df-61e48ccb61c3&request_guid=aa921b7c-6d23-4931-5c01-1225c786db5e",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:$PORT$"
+    ],
+    [
+     "User-Agent",
+     "Go/2.4.0 (linux-amd64) gc/go1.27.3"
+    ],
+    [
+     "Content-Length",
+     "0"
+    ],
+    [
+     "Accept",
+     "application/snowflake"
+    ],
+    [
+     "Authorization",
+     "Snowflake Token=\"token-1\""
+    ],
+    [
+     "Client_app_id",
+     "Go"
+    ],
+    [
+     "Client_app_version",
+     "2.4.0"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Accept-Encoding",
+     "gzip"
+    ]
+   ],
+   "body": ""
+  }
+ ]
+}

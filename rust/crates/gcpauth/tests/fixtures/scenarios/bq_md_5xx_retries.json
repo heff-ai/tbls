@@ -1,0 +1,10 @@
+{
+  "name": "bq_md_5xx_retries",
+  "service": "bigquery",
+  "env": {
+    "GCE_METADATA_HOST": "{{HTTP}}"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

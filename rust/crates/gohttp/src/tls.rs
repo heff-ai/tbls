@@ -83,6 +83,62 @@ pub trait Socket: Read + Write {
     }
 }
 
+/// A TCP connection with the addresses Go's `net.Conn` keeps from the dial (used in error
+/// texts even after the peer reset the connection).
+#[derive(Debug)]
+pub struct TcpConn {
+    stream: TcpStream,
+    addrs: Option<(SocketAddr, SocketAddr)>,
+}
+
+impl TcpConn {
+    /// Wraps a connected stream, recording its local and remote addresses.
+    pub fn new(stream: TcpStream) -> TcpConn {
+        let addrs = match (stream.local_addr(), stream.peer_addr()) {
+            (Ok(l), Ok(r)) => Some((l, r)),
+            _ => None,
+        };
+        TcpConn { stream, addrs }
+    }
+
+    /// The stream.
+    pub fn get_ref(&self) -> &TcpStream {
+        &self.stream
+    }
+
+    /// The stream.
+    pub fn into_inner(self) -> TcpStream {
+        self.stream
+    }
+}
+
+impl Read for TcpConn {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.stream.read(buf)
+    }
+}
+
+impl Write for TcpConn {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.stream.write(buf)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.stream.flush()
+    }
+}
+
+impl Socket for TcpConn {
+    fn addrs(&self) -> Option<(SocketAddr, SocketAddr)> {
+        self.addrs
+    }
+    fn set_read_timeout(&self, t: Option<Duration>) -> io::Result<()> {
+        self.stream.set_read_timeout(t)
+    }
+    fn set_write_timeout(&self, t: Option<Duration>) -> io::Result<()> {
+        self.stream.set_write_timeout(t)
+    }
+}
+
 impl Socket for TcpStream {
     fn addrs(&self) -> Option<(SocketAddr, SocketAddr)> {
         Some((self.local_addr().ok()?, self.peer_addr().ok()?))
@@ -481,6 +537,7 @@ impl ServerCertVerifier for GoVerifier {
                 roots: self.cfg.root_cas.clone(),
                 current_time: None,
                 key_usages: Vec::new(),
+                local_offset: None,
             };
             if let Err(e) = x509::verify(&leaf, &opts) {
                 return Err(self.fail(e.wrap("tls: failed to verify certificate: ")));
@@ -862,7 +919,11 @@ impl<S: Socket> Conn<S> {
         match e {
             rustls::Error::AlertReceived(a) => {
                 let code = u8::from(a);
-                if CAPABILITY_ALERTS.contains(&code) {
+                // Go offers TLS 1.0/1.1 only when MinVersion asks for them; otherwise both
+                // stacks offer the same versions and protocol_version means the same.
+                let min = self.verifier.cfg.min_version;
+                let same_versions = min == 0 || min >= VERSION_TLS12;
+                if CAPABILITY_ALERTS.contains(&code) && !(code == 70 && same_versions) {
                     return unsupported(format!(
                         "server alert {} (may come from rustls' different offer)",
                         alert_text(code)
@@ -1089,7 +1150,7 @@ pub fn dial(
     addr: &str,
     cfg: &Config,
     timeout: Option<Duration>,
-) -> Result<Conn<TcpStream>> {
+) -> Result<Conn<TcpConn>> {
     let deadline = timeout.map(|t| Instant::now() + t);
     let raw = gonet::Dialer {
         timeout,
@@ -1101,5 +1162,5 @@ pub fn dial(
     if cfg.server_name.is_empty() {
         cfg.server_name = addr.get(..colon).unwrap_or_default().to_string();
     }
-    client_detailed(raw, &cfg, deadline).map_err(|h| h.error)
+    client_detailed(TcpConn::new(raw), &cfg, deadline).map_err(|h| h.error)
 }

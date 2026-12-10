@@ -1,0 +1,169 @@
+//! Differential replay: every fixture under `tests/fixtures/<case>/` holds a mock scenario,
+//! the `databricks://` DSN and environment it was run with, and what the Go original (tbls
+//! `datasource.Analyze` with databricks-sql-go v1.19.0 / databricks-sdk-go v0.199.0)
+//! printed (`go.json`) and sent (`go_requests.json`, recorded by the same mock behind a TLS
+//! terminator). The Rust port runs against the same mock and must produce the same output
+//! and the same requests, or `Unsupported` for the cases marked `expect_unsupported`.
+
+mod mock;
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::Arc;
+
+use drivers_databricks_rs::{Error, Options, Target, TelemetryPolicy};
+use serde_json::Value as J;
+
+#[path = "mock/testenv.rs"]
+mod testenv;
+
+/// Go orders relations of the same child table at random (map range + sort.Slice by table
+/// name): compare the relation list as a set within equal table names.
+fn normalize_output(json_text: &str) -> J {
+    let mut j: J = serde_json::from_str(json_text).expect("output json");
+    if let Some(J::Array(rels)) = j.get_mut("relations") {
+        rels.sort_by_key(|r| (r["table"].as_str().unwrap_or("").to_string(), r.to_string()));
+    }
+    j
+}
+
+fn run_case(dir: &Path) -> Result<(), String> {
+    let name = dir.file_name().unwrap().to_string_lossy().to_string();
+    let read = |f: &str| -> J {
+        serde_json::from_slice(&std::fs::read(dir.join(f)).expect(f)).expect("json")
+    };
+    let scenario = read("scenario.json");
+    let case = read("case.json");
+    let go = read("go.json");
+    let go_requests = read("go_requests.json");
+    let dsn = case["dsn"].as_str().unwrap();
+    let vars: BTreeMap<String, String> = serde_json::from_value(case["env"].clone()).unwrap();
+
+    let m = mock::Mock::start(scenario.clone(), 0);
+    m.state.lock().unwrap().self_url = scenario
+        .get("self_url")
+        .and_then(J::as_str)
+        .unwrap_or("https://dbc-mock.cloud.databricks.com")
+        .to_string();
+    let env = Arc::new(testenv::TestEnv::new(&m.addr, vars));
+    let res = match datasource_rs::analyze_with_path(&datasource_rs::Dsn::new(dsn), "") {
+        // Errors of the DSN layer (datasource-rs) before any request.
+        Err(datasource_rs::Error::Go(e)) => Err(Error::Go(e)),
+        Err(datasource_rs::Error::Unsupported(e)) => Err(Error::Unsupported(e)),
+        Ok(a) => {
+            let t = Target::from_analysis(&a).ok_or("not databricks")?;
+            drivers_databricks_rs::analyze_databricks_with(&t, env, Options::default())
+        }
+    };
+    if case["expect_unsupported"].as_bool().unwrap_or(false) {
+        return match res {
+            Err(Error::Unsupported(_)) => Ok(()),
+            other => Err(format!("{name}: expected Unsupported, got {other:?}")),
+        };
+    }
+    match (&res, go.get("error")) {
+        (Ok(s), Some(J::Null)) => {
+            let got = normalize_output(&String::from_utf8_lossy(&s.to_json_output(false)));
+            let want = normalize_output(go["json"].as_str().unwrap());
+            if got != want {
+                return Err(format!("{name}: output differs\n got {got}\nwant {want}"));
+            }
+        }
+        (Err(Error::Go(e)), Some(J::String(want))) => {
+            if e != want {
+                return Err(format!("{name}: error differs\n got {e}\nwant {want}"));
+            }
+        }
+        (r, w) => return Err(format!("{name}: result {r:?} vs Go {w:?}")),
+    }
+    // Requests.
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    let mut got: Vec<J> = m.log().iter().map(mock::Logged::to_json).collect();
+    let mut want = go_requests.as_array().cloned().unwrap_or_default();
+    if case["unordered"].as_bool().unwrap_or(false) {
+        got.sort_by_key(J::to_string);
+        want.sort_by_key(J::to_string);
+    }
+    if got.len() != want.len() {
+        return Err(format!(
+            "{name}: {} requests, Go sent {}",
+            got.len(),
+            want.len()
+        ));
+    }
+    for (i, (g, w)) in got.iter().zip(&want).enumerate() {
+        if g != w {
+            return Err(format!("{name}: request {i} differs\n got {g}\nwant {w}"));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn replay_all_fixtures() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let mut dirs: Vec<_> = std::fs::read_dir(&root)
+        .expect("fixtures")
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    dirs.sort();
+    assert!(dirs.len() >= 50, "fixtures missing");
+    let mut failures = Vec::new();
+    for d in &dirs {
+        if let Err(e) = run_case(d) {
+            failures.push(e);
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} of {} fixtures differ:\n{}",
+        failures.len(),
+        dirs.len(),
+        failures.join("\n\n")
+    );
+}
+
+/// With telemetry explicitly skipped, a telemetry-enabled server gives Go's output and
+/// Go's requests minus the `/telemetry-ext` uploads.
+#[test]
+fn telemetry_skip_option() {
+    let dir =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/unsupported_telemetry_enabled");
+    let scenario: J =
+        serde_json::from_slice(&std::fs::read(dir.join("scenario.json")).unwrap()).unwrap();
+    let go: J = serde_json::from_slice(&std::fs::read(dir.join("go.json")).unwrap()).unwrap();
+    let go_requests: J =
+        serde_json::from_slice(&std::fs::read(dir.join("go_requests.json")).unwrap()).unwrap();
+    let case: J = serde_json::from_slice(&std::fs::read(dir.join("case.json")).unwrap()).unwrap();
+    let m = mock::Mock::start(scenario, 0);
+    let env = Arc::new(testenv::TestEnv::new(&m.addr, BTreeMap::new()));
+    let a = datasource_rs::analyze_with_path(
+        &datasource_rs::Dsn::new(case["dsn"].as_str().unwrap()),
+        "",
+    )
+    .unwrap();
+    let t = Target::from_analysis(&a).unwrap();
+    let s = drivers_databricks_rs::analyze_databricks_with(
+        &t,
+        env,
+        Options {
+            telemetry: TelemetryPolicy::Skip,
+        },
+    )
+    .expect("analyze");
+    assert_eq!(
+        normalize_output(&String::from_utf8_lossy(&s.to_json_output(false))),
+        normalize_output(go["json"].as_str().unwrap())
+    );
+    let got: Vec<J> = m.log().iter().map(mock::Logged::to_json).collect();
+    let want: Vec<J> = go_requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["target"] != "/telemetry-ext")
+        .cloned()
+        .collect();
+    assert_eq!(got, want);
+}

@@ -1,0 +1,21 @@
+{
+  "name": "bq_gacjson_empty_key",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS_JSON": "{\"type\": \"service_account\", \"project_id\": \"p1\", \"private_key_id\": \"kid1\", \"private_key\": \"\", \"client_email\": \"sa@p1.iam.gserviceaccount.com\", \"client_id\": \"123\", \"token_uri\": \"http://{{HTTP}}/token\"}"
+  },
+  "files": {},
+  "routes": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/token",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\": \"tok-1\", \"token_type\": \"Bearer\", \"expires_in\": 3599}"
+    }
+  ],
+  "calls": 1
+}

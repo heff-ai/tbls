@@ -1,0 +1,27 @@
+[
+ {
+  "method": "GET",
+  "target": "/.well-known/databricks-config",
+  "headers": {
+   "Accept": "application/json",
+   "Accept-Encoding": "gzip",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "Traceparent": "<random>",
+   "User-Agent": "unknown/0.0.0 databricks-sdk-go/0.199.0 go/1.27.3 os/linux"
+  },
+  "body": ""
+ },
+ {
+  "method": "POST",
+  "target": "/p",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer t",
+   "Content-Length": "83",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift OpenSession type=1 seq=1 {1:{1:I32(0) 4:map(\"o\"=\"1?catalog=c\") 1282:I64(42248) 1284:{} 1285:Bool(true)}}"
+ }
+]

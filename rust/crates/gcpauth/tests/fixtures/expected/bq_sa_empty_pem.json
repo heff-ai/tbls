@@ -1,0 +1,11 @@
+{
+  "name": "bq_sa_empty_pem",
+  "construct_error": null,
+  "requests": [],
+  "api_calls": [
+    {
+      "metadata": null,
+      "error": "Get \"https://{{API}}/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false\": failed to parse private key. Tried PKCS8, PKCS1, and EC formats. Errors: [PKCS8: asn1: syntax error: sequence truncated], [PKCS1: asn1: syntax error: sequence truncated], [EC: x509: failed to parse EC private key: asn1: syntax error: sequence truncated]"
+    }
+  ]
+}

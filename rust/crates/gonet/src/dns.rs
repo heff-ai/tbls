@@ -7,10 +7,10 @@ use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use crate::conf::{DnsConfig, HostAddr, Order, Resolv};
+use crate::conf::{DnsConfig, HostAddr, Order, Resolv, System, dns_read_config, parse_godebug};
 use crate::dnsmsg::{
-    PErr, Parser, RCODE_NAME_ERROR, RCODE_SERVER_FAILURE, RCODE_SUCCESS, TYPE_A, TYPE_AAAA,
-    TYPE_CNAME, TYPE_OPT, build_query,
+    PErr, Parser, RCODE_NAME_ERROR, RCODE_SERVER_FAILURE, RCODE_SUCCESS, Srv, TYPE_A, TYPE_AAAA,
+    TYPE_CNAME, TYPE_OPT, TYPE_SRV, TYPE_TXT, build_query,
 };
 use crate::ip::{Ip, parse_addr, sockaddr_string};
 use crate::{Error, Result, addrselect, unsupported};
@@ -719,9 +719,262 @@ pub fn lookup_ip_addr(
     }
 }
 
+/// `Resolver.lookup(ctx, name, qtype, nil)` on the system's `dnsConfig` (`getSystemDNSConfig`,
+/// the search list, every name tried, `StrictErrors` off): the accepted response and the
+/// server that gave it. The error names `name`, as Go's does.
+pub fn lookup(
+    sys: &System,
+    t: &Transport,
+    name: &str,
+    qtype: u16,
+) -> std::result::Result<(Vec<u8>, String), LookupError> {
+    if !is_domain_name(name) {
+        return Err(LookupError::Dns(DnsError::new(NO_SUCH_HOST, name, "")));
+    }
+    let dbg = parse_godebug(&sys.godebug);
+    if dbg.debug_level > 0 {
+        return Err(LookupError::Unsupported(
+            "GODEBUG netdns debug output".into(),
+        ));
+    }
+    let cfg = dns_read_config(&sys.resolv_conf, sys.hostname.as_deref());
+    if cfg.rotate && cfg.servers.len() > 1 {
+        return Err(LookupError::Unsupported(
+            "resolv.conf rotate (Go's server offset is a process-wide counter)".into(),
+        ));
+    }
+    let edns0 = dbg.netedns0 != "0";
+    let mut last: Option<DnsError> = None;
+    for fqdn in cfg.name_list(name) {
+        match try_one_name(t, &cfg, edns0, &fqdn, qtype, None) {
+            Ok(Ok(found)) => return Ok(found),
+            Ok(Err(e)) => last = Some(e),
+            Err(Error::Go(s) | Error::Unsupported(s)) => return Err(LookupError::Unsupported(s)),
+        }
+    }
+    match last {
+        Some(mut e) => {
+            e.name = name.to_string();
+            Err(LookupError::Dns(e))
+        }
+        // An empty name list: Go's `lookup` returns a nil error with an empty parser, whose
+        // first AnswerHeader call fails (ErrNotStarted).
+        None => Err(LookupError::Dns(DnsError::new(CANNOT_UNMARSHAL, name, ""))),
+    }
+}
+
+/// `Resolver.LookupSRV(ctx, service, proto, name)` (Go 1.27 always uses its own resolver
+/// for SRV): the owner name of the first SRV answer and the records, sorted by priority and
+/// shuffled by weight (`byPriorityWeight.sort`).
+pub fn lookup_srv(
+    sys: &System,
+    t: &Transport,
+    service: &str,
+    proto: &str,
+    name: &str,
+) -> std::result::Result<(String, Vec<Srv>), LookupError> {
+    let target = if service.is_empty() && proto.is_empty() {
+        name.to_string()
+    } else {
+        format!("_{service}._{proto}.{name}")
+    };
+    let (msg, server) = lookup(sys, t, &target, TYPE_SRV)?;
+    let bad = || LookupError::Dns(DnsError::new(CANNOT_UNMARSHAL, name, &server));
+    let Some((mut p, h)) = after_question(&msg) else {
+        return Err(bad());
+    };
+    if check_and_skip(&mut p, &h, TYPE_SRV).is_some() {
+        return Err(bad());
+    }
+    let mut cname: Vec<u8> = Vec::new();
+    let mut srvs = Vec::new();
+    loop {
+        let hdr = match p.answer_header() {
+            Ok(h) => h,
+            Err(PErr::SectionDone) => break,
+            Err(_) => return Err(bad()),
+        };
+        if hdr.rtype != TYPE_SRV {
+            if p.skip_answer().is_err() {
+                return Err(bad());
+            }
+            continue;
+        }
+        if cname.is_empty() && !hdr.name.is_empty() {
+            cname = hdr.name.clone();
+        }
+        srvs.push(p.srv_resource().map_err(|_| bad())?);
+    }
+    sort_by_priority_weight(&mut srvs)?;
+    let cname = String::from_utf8_lossy(&cname).into_owned();
+    // LookupSRV's validation of the names.
+    if !cname.is_empty() && !is_domain_name(&cname) {
+        return Err(LookupError::Dns(DnsError::new(
+            "SRV header name is invalid",
+            name,
+            "",
+        )));
+    }
+    if srvs
+        .iter()
+        .any(|s| !is_domain_name(&String::from_utf8_lossy(&s.target)))
+    {
+        return Err(LookupError::Dns(DnsError::new(
+            "DNS response contained records which contain invalid names",
+            name,
+            "",
+        )));
+    }
+    Ok((cname, srvs))
+}
+
+/// `byPriorityWeight.sort`: `sort.Sort` by (priority, weight), then each priority group
+/// shuffled by weight. `sort.Sort` is an insertion sort up to 12 elements (stable); beyond
+/// that Go's pdqsort may reorder equal keys, which is not reproduced.
+fn sort_by_priority_weight(srvs: &mut [Srv]) -> std::result::Result<(), LookupError> {
+    let key = |s: &Srv| (s.priority, s.weight);
+    if srvs.len() > 12 {
+        let mut keys: Vec<_> = srvs.iter().map(key).collect();
+        keys.sort_unstable();
+        if keys.windows(2).any(|w| w.first() == w.get(1)) {
+            return Err(LookupError::Unsupported(
+                "more than 12 SRV records with equal priority and weight (pdqsort order)".into(),
+            ));
+        }
+    }
+    // Insertion sort (stable), as sort.Sort does for small inputs; with distinct keys any
+    // correct sort gives the same order.
+    for i in 1..srvs.len() {
+        let mut j = i;
+        while j > 0 && srvs.get(j).map(key) < srvs.get(j - 1).map(key) {
+            srvs.swap(j, j - 1);
+            j -= 1;
+        }
+    }
+    let mut i = 0;
+    for j in 1..srvs.len() {
+        if srvs.get(i).map(|s| s.priority) != srvs.get(j).map(|s| s.priority) {
+            if let Some(g) = srvs.get_mut(i..j) {
+                shuffle_by_weight(g);
+            }
+            i = j;
+        }
+    }
+    if let Some(rest) = srvs.get_mut(i..) {
+        shuffle_by_weight(rest);
+    }
+    Ok(())
+}
+
+/// `byPriorityWeight.shuffleByWeight` (Go draws from its runtime random source).
+fn shuffle_by_weight(addrs: &mut [Srv]) {
+    let mut sum: u64 = addrs.iter().map(|a| u64::from(a.weight)).sum();
+    let mut start = 0;
+    while sum > 0 && addrs.len() - start > 1 {
+        let n = random_u64() % sum;
+        let mut s = 0u64;
+        for i in start..addrs.len() {
+            s += addrs.get(i).map_or(0, |a| u64::from(a.weight));
+            if s > n {
+                if i > start {
+                    addrs.swap(start, i);
+                }
+                break;
+            }
+        }
+        sum -= addrs.get(start).map_or(0, |a| u64::from(a.weight));
+        start += 1;
+    }
+}
+
+fn random_u64() -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u128(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0),
+    );
+    h.finish()
+}
+
+/// `Resolver.LookupTXT(ctx, name)`: one string per TXT record, its character-strings
+/// concatenated.
+pub fn lookup_txt(
+    sys: &System,
+    t: &Transport,
+    name: &str,
+) -> std::result::Result<Vec<String>, LookupError> {
+    let (msg, server) = lookup(sys, t, name, TYPE_TXT)?;
+    let bad = || LookupError::Dns(DnsError::new(CANNOT_UNMARSHAL, name, &server));
+    let Some((mut p, h)) = after_question(&msg) else {
+        return Err(bad());
+    };
+    if check_and_skip(&mut p, &h, TYPE_TXT).is_some() {
+        return Err(bad());
+    }
+    let mut txts = Vec::new();
+    loop {
+        let hdr = match p.answer_header() {
+            Ok(h) => h,
+            Err(PErr::SectionDone) => break,
+            Err(_) => return Err(bad()),
+        };
+        if hdr.rtype != TYPE_TXT {
+            if p.skip_answer().is_err() {
+                return Err(bad());
+            }
+            continue;
+        }
+        let parts = p.txt_resource().map_err(|_| bad())?;
+        let joined: Vec<u8> = parts.concat();
+        // Go's string(bytes) keeps invalid UTF-8; such text is not reproduced.
+        match String::from_utf8(joined) {
+            Ok(s) => txts.push(s),
+            Err(_) => {
+                return Err(LookupError::Unsupported(
+                    "a TXT record that is not UTF-8".into(),
+                ));
+            }
+        }
+    }
+    Ok(txts)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn srv(priority: u16, weight: u16, t: &str) -> Srv {
+        Srv {
+            priority,
+            weight,
+            port: 27017,
+            target: t.as_bytes().to_vec(),
+        }
+    }
+
+    #[test]
+    fn srv_sort_zero_weights_is_stable() {
+        let mut v = vec![
+            srv(1, 0, "c."),
+            srv(0, 0, "b."),
+            srv(0, 0, "a."),
+            srv(1, 0, "d."),
+        ];
+        assert!(sort_by_priority_weight(&mut v).is_ok());
+        let names: Vec<_> = v.iter().map(|s| s.target.clone()).collect();
+        assert_eq!(
+            names,
+            vec![
+                b"b.".to_vec(),
+                b"a.".to_vec(),
+                b"c.".to_vec(),
+                b"d.".to_vec()
+            ]
+        );
+    }
 
     #[test]
     fn domain_names() {

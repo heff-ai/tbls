@@ -1,0 +1,6 @@
+{
+  "name": "sp_imp_gac_missing",
+  "construct_error": "google: error getting credentials using GOOGLE_APPLICATION_CREDENTIALS environment variable: open {{DIR}}/nope.json: no such file or directory",
+  "requests": [],
+  "api_calls": []
+}

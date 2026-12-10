@@ -1,0 +1,6 @@
+{
+  "name": "sp_sa_empty_pem",
+  "construct_error": "credentials: could not parse key: failed to parse private key. Tried PKCS8, PKCS1, and EC formats. Errors: [PKCS8: asn1: syntax error: sequence truncated], [PKCS1: asn1: syntax error: sequence truncated], [EC: x509: failed to parse EC private key: asn1: syntax error: sequence truncated]",
+  "requests": [],
+  "api_calls": []
+}

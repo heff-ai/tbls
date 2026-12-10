@@ -1,0 +1,12 @@
+{
+  "name": "bq_gac_invalid_json",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "not json"
+  },
+  "routes": [],
+  "calls": 1
+}

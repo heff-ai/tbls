@@ -1,0 +1,6 @@
+{
+  "name": "bq_gac_no_type",
+  "construct_error": "bigquery: constructing client: credentials: unsupported unidentified file type",
+  "requests": [],
+  "api_calls": []
+}

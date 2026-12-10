@@ -1,0 +1,10 @@
+{
+  "name": "sp_emulator",
+  "service": "spanner",
+  "env": {
+    "SPANNER_EMULATOR_HOST": "x"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

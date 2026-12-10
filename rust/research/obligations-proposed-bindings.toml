@@ -1,0 +1,252 @@
+# DRAFT -- NOT APPLIED. Proposed bindings for rust/obligations-bindings.toml.
+# Written by an agent for the user's review (2026-12-10); see rust/research/obligations-review.md.
+# Nothing here is in effect: rust/obligations-bindings.toml was not created or changed.
+# Group A only (49 obligations whose behavior a recorded case already reaches).
+# To apply after review: copy the entries you approve into rust/obligations-bindings.toml,
+# then run `rust-anything obligations . --check`.
+# Validated against a scratch copy of the repository: every id is blocking today and every case exists.
+
+[[bind]]
+obligation = "export:cmd/root.go#Execute"
+cases = ["cli:version", "cli:doc-sqlite", "cli:example-022", "cli:root-unknown-command", "cli:completion-bash"]
+reason = "Every recorded CLI case enters through Execute; these cover a command, usage error, unknown command and completion; replay 545/545 with 0% fallback. Rust: rust/app/src/main.rs:8 (main) -> rust/app/src/units/mod.rs:14 (dispatch) -> rust/cobra-rs/src/cli.rs:116 (execute)."
+
+[[bind]]
+obligation = "export:config/config.go#Adjust"
+cases = ["cli:doc-sqlite-dsn-flag", "cli:doc-adjust", "cli:diff-adjust"]
+reason = "--adjust-table and -j recorded on doc and diff; adjusted Markdown tables are in the recorded outputs. Rust: rust/config-rs/src/config.rs:214 (ConfigOption::Adjust), applied at :238."
+
+[[bind]]
+obligation = "export:config/config.go#BaseURL"
+cases = ["cli:doc-sqlite-base-url", "cli:doc-sqlite-dsn-flag"]
+reason = "-b and --base-url recorded; the base URL appears in the recorded Markdown links. Rust: rust/config-rs/src/config.rs:224 (ConfigOption::BaseUrl)."
+
+[[bind]]
+obligation = "export:config/config.go#DSNURL"
+cases = ["cli:doc-sqlite", "cli:doc-sqlite-dsn-flag", "cli:lint-when-env-false", "cli:coverage-sqlite-json"]
+reason = "DSN from the positional argument and from --dsn on doc, lint and coverage. Rust: rust/config-rs/src/config.rs:210 (ConfigOption::DsnUrl)."
+
+[[bind]]
+obligation = "export:config/config.go#Distance"
+cases = ["cli:ls-mysql-table-distance", "cli:out-sqlite-dot-table-distance"]
+reason = "--distance recorded on ls and out with --table. Rust: rust/config-rs/src/config.rs:222 (ConfigOption::Distance)."
+
+[[bind]]
+obligation = "export:config/config.go#DocPath"
+cases = ["cli:doc-sqlite", "cli:doc-mysql", "cli:doc-postgres"]
+reason = "doc DSN DOC_PATH: the files are written under the recorded doc path. Rust: rust/config-rs/src/config.rs:212 (ConfigOption::DocPath)."
+
+[[bind]]
+obligation = "export:config/config.go#ERFormat"
+cases = ["cli:diff-sqlite-er-format", "cli:doc-sqlite-rm-dist", "cli:doc-png", "cli:doc-mermaid"]
+reason = "--er-format and -t recorded (svg, png, mermaid). Rust: rust/config-rs/src/config.rs:220 (ConfigOption::ErFormat)."
+
+[[bind]]
+obligation = "export:config/config.go#ERSkip"
+cases = ["cli:doc-sqlite-without-er"]
+reason = "--without-er recorded: no ER images written. Rust: rust/config-rs/src/config.rs:218 (ConfigOption::ErSkip)."
+
+[[bind]]
+obligation = "export:config/config.go#Exclude"
+cases = ["cli:ls-mysql-include-exclude-label", "cli:out-mysql-json-include-exclude"]
+reason = "--exclude recorded on ls and out. Rust: rust/config-rs/src/config.rs:228 (ConfigOption::Exclude)."
+
+[[bind]]
+obligation = "export:config/config.go#Include"
+cases = ["cli:ls-mysql-include-exclude-label", "cli:out-mysql-json-include-exclude", "cli:doc-sqlite-table-filter"]
+reason = "--include and --table recorded on ls, out and doc. Rust: rust/config-rs/src/config.rs:226 (ConfigOption::Include)."
+
+[[bind]]
+obligation = "export:config/config.go#IncludeLabels"
+cases = ["cli:ls-mysql-include-exclude-label", "cli:out-mysql-label"]
+reason = "--label recorded on ls and out. Rust: rust/config-rs/src/config.rs:230 (ConfigOption::IncludeLabels)."
+
+[[bind]]
+obligation = "export:config/config.go#New"
+cases = ["cli:doc-sqlite", "cli:out-sqlite-json", "cli:lint-sqlite", "cli:diff-sqlite", "cli:ls-sqlite-long", "cli:coverage-sqlite"]
+reason = "Called by doc, out, lint, diff, ls and coverage; one recorded case per command. Rust: rust/config-rs/src/config.rs:297 (Config::new)."
+
+[[bind]]
+obligation = "export:config/config.go#Sort"
+cases = ["cli:out-mysql-sort-json", "cli:diff-mysql-sort"]
+reason = "--sort recorded on out and diff. Rust: rust/config-rs/src/config.rs:216 (ConfigOption::Sort)."
+
+[[bind]]
+obligation = "export:config/naming.go#SelectNamingStrategy"
+cases = ["cli:doc-detect-relations", "cli:doc-detect-relations-singular", "cli:out-detect-relations-json"]
+reason = "Default and singularTableName strategies recorded through detectVirtualRelations configs. Rust: rust/config-rs/src/naming.rs:22."
+
+[[bind]]
+obligation = "export:coverage/coverage.go#Measure"
+cases = ["cli:coverage-sqlite", "cli:coverage-sqlite-json", "cli:coverage-mysql", "cli:coverage-postgres"]
+reason = "coverage recorded on three databases in both output styles. Rust: rust/coverage-rs/src/lib.rs:41 (measure)."
+
+[[bind]]
+obligation = "export:datasource/aws.go#AnalyzeDynamodb"
+cases = ["cli:doc-dynamodb", "cli:out-dynamodb-json", "cli:lint-dynamodb", "cli:diff-dynamodb"]
+reason = "DynamoDB Local (compose) recorded for doc/out/lint/diff. Rust: rust/datasource-rs/src/datasource.rs:516 (prepare_dynamodb) + rust/drivers-dynamo-rs/src/dynamo.rs:26 (analyze_dynamodb)."
+
+[[bind]]
+obligation = "export:datasource/datasource.go#Analyze"
+cases = ["cli:doc-sqlite", "cli:doc-postgres", "cli:doc-mysql", "cli:doc-mssql", "cli:doc-clickhouse", "cli:doc-no-dsn"]
+reason = "Every SQL data source in compose plus the no-DSN failure are recorded. Rust: rust/datasource-rs/src/datasource.rs:170 (analyze_with_path) + rust/cmd-rs/src/source.rs:24 (analyze)."
+
+[[bind]]
+obligation = "export:datasource/datasource.go#AnalyzeJSON"
+cases = ["cli:diff-json-sqlite"]
+reason = "diff json://testdata/testdb.json sample/sqlite decodes the JSON schema (exit 1 is the diff result). Rust: rust/datasource-rs/src/datasource.rs:354 (analyze_json)."
+
+[[bind]]
+obligation = "export:datasource/mongo.go#AnalyzeMongodb"
+cases = ["cli:doc-mongo", "cli:out-mongo-json", "cli:lint-mongo", "cli:diff-mongo"]
+reason = "MongoDB (compose) recorded for doc/out/lint/diff. Rust: rust/datasource-rs/src/datasource.rs:563 (prepare_mongodb) + rust/drivers-mongodb-rs/src/mongodb.rs:28 (analyze_mongodb)."
+
+[[bind]]
+obligation = "export:dict/dict.go#New"
+cases = ["cli:doc-dict", "cli:out-sqlite-json"]
+reason = "dict_test_tbls.yml translations recorded in doc-dict; every config load builds the merged dict. Rust: rust/schema-rs/src/dict.rs:17 (Dict::new)."
+
+[[bind]]
+obligation = "export:drivers/clickhouse/clickhouse.go#New"
+cases = ["cli:doc-clickhouse", "cli:out-clickhouse-json", "cli:lint-clickhouse"]
+reason = "ClickHouse (compose) recorded. Rust: rust/drivers-clickhouse-rs/src/clickhouse.rs:113 (open), :147 (analyze)."
+
+[[bind]]
+obligation = "export:drivers/dynamo/dynamo.go#New"
+cases = ["cli:doc-dynamodb", "cli:out-dynamodb-json"]
+reason = "DynamoDB Local recorded. Rust: rust/drivers-dynamo-rs/src/dynamo.rs:26, :122."
+
+[[bind]]
+obligation = "export:drivers/mariadb/mariadb.go#New"
+cases = ["cli:doc-mariadb", "cli:out-mariadb-json", "cli:lint-mariadb"]
+reason = "MariaDB 10.5 (compose) recorded. Rust: rust/drivers-mysql-rs/src/mysql.rs:114 (open_mariadb)."
+
+[[bind]]
+obligation = "export:drivers/mongodb/mongodb.go#New"
+cases = ["cli:doc-mongo", "cli:out-mongo-json"]
+reason = "MongoDB recorded. Rust: rust/drivers-mongodb-rs/src/mongodb.rs:28, :79."
+
+[[bind]]
+obligation = "export:drivers/mssql/mssql.go#New"
+cases = ["cli:doc-mssql", "cli:doc-azuresql", "cli:out-mssql-json"]
+reason = "SQL Server testdb and azuresqldb (ms://) recorded. Rust: rust/drivers-mssql-rs/src/mssql.rs:59/:66 (open, open_sql), :97 (analyze)."
+
+[[bind]]
+obligation = "export:drivers/mysql/mysql.go#New"
+cases = ["cli:doc-mysql", "cli:doc-mysql56", "cli:out-mysql-json"]
+reason = "MySQL 5.6 and 8 recorded. Rust: rust/drivers-mysql-rs/src/mysql.rs:109 (open), :132 (analyze)."
+
+[[bind]]
+obligation = "export:drivers/postgres/postgres.go#New"
+cases = ["cli:doc-postgres", "cli:doc-postgres95", "cli:doc-postgres18"]
+reason = "PostgreSQL 9.5, 15 and 18 recorded. Rust: rust/drivers-postgres-rs/src/postgres.rs:214/:220 (open, open_target), :256 (analyze)."
+
+[[bind]]
+obligation = "export:drivers/sqlite/sqlite.go#New"
+cases = ["cli:doc-sqlite", "cli:out-sqlite-json", "cli:lint-sqlite"]
+reason = "testdata/testdb.sqlite3 recorded across commands. Rust: rust/drivers-sqlite-rs/src/sqlite.rs:81 (open), :132 (analyze) on crates/sqlite-catalog (ADR-016)."
+
+[[bind]]
+obligation = "export:output/config/config.go#New"
+cases = ["cli:out-sqlite-config", "cli:out-mysql-config"]
+reason = "-t config recorded. Rust: rust/output-yaml-rs/src/config_yaml.rs:577 (output_config)."
+
+[[bind]]
+obligation = "export:output/dot/dot.go#New"
+cases = ["cli:out-sqlite-dot", "cli:out-mysql-dot"]
+reason = "-t dot recorded. Rust: rust/output-rs/src/dot.rs:229."
+
+[[bind]]
+obligation = "export:output/gviz/gviz.go#New"
+cases = ["cli:doc-sqlite", "cli:doc-png", "cli:doc-font"]
+reason = "SVG and PNG ER images recorded from the Rust build (ADR-013). Rust: rust/output-gviz-rs/src/lib.rs:48 (Gviz::new)."
+
+[[bind]]
+obligation = "export:output/gviz/gviz.go#Output"
+cases = ["cli:doc-sqlite", "cli:doc-png", "cli:doc-exists-no-force"]
+reason = "Image files and the exists error recorded. Rust: rust/output-gviz-rs/src/lib.rs:171 (output)."
+
+[[bind]]
+obligation = "export:output/json/json.go#New"
+cases = ["cli:out-sqlite-json", "cli:out-postgres-json"]
+reason = "-t json recorded. Rust: rust/schema-rs/src/json/mod.rs:71 (to_json_output)."
+
+[[bind]]
+obligation = "export:output/md/md.go#DiffSchemaAndDocs"
+cases = ["cli:diff-sqlite", "cli:diff-mysql", "cli:diff-missing-docpath"]
+reason = "diff against sample docs recorded. Rust: rust/output-md-rs/src/doc.rs:265."
+
+[[bind]]
+obligation = "export:output/md/md.go#DiffSchemas"
+cases = ["cli:diff-postgres18-vs-postgres"]
+reason = "DSN vs DSN diff recorded (exit 1 = differences). Rust: rust/output-md-rs/src/doc.rs:196."
+
+[[bind]]
+obligation = "export:output/md/md.go#New"
+cases = ["cli:out-sqlite-md", "cli:doc-sqlite"]
+reason = "-t md and doc recorded. Rust: rust/output-md-rs/src/md.rs:102."
+
+[[bind]]
+obligation = "export:output/md/md.go#Output"
+cases = ["cli:doc-sqlite", "cli:doc-sqlite-without-er", "cli:doc-sqlite-rm-dist"]
+reason = "doc file trees recorded. Rust: rust/output-md-rs/src/doc.rs:112."
+
+[[bind]]
+obligation = "export:output/mermaid/mermaid.go#New"
+cases = ["cli:out-sqlite-mermaid", "cli:doc-mermaid"]
+reason = "-t mermaid recorded. Rust: rust/output-rs/src/mermaid.rs:71."
+
+[[bind]]
+obligation = "export:output/output.go#Funcs"
+cases = ["cli:out-sqlite-md", "cli:out-sqlite-dot", "cli:out-sqlite-plantuml", "cli:out-sqlite-mermaid"]
+reason = "The embedded md/dot/plantuml/mermaid templates call these functions. Caveat: user templates (config templates:) are not ported and fall back, see the cross-cutting findings. Rust: rust/output-rs/src/funcs.rs."
+
+[[bind]]
+obligation = "export:output/output.go#LabelJoin"
+cases = ["cli:out-sqlite-md", "cli:doc-sqlite"]
+reason = "test_tbls.yml labels (`sample` `tbls`) are joined in the recorded README. Rust: rust/output-rs/src/funcs.rs:73."
+
+[[bind]]
+obligation = "export:output/plantuml/plantuml.go#New"
+cases = ["cli:out-sqlite-plantuml", "cli:out-mysql-plantuml"]
+reason = "-t plantuml recorded. Rust: rust/output-rs/src/plantuml.rs:85."
+
+[[bind]]
+obligation = "export:schema/cardinality.go#ToCardinality"
+cases = ["cli:out-sqlite-json", "cli:diff-json-sqlite"]
+reason = "test_tbls.yml relation 'cardinality: exactly one' becomes exactly_one in the recorded JSON; testdb.json cardinalities decode in diff-json-sqlite. Rust: rust/schema-rs/src/cardinality.rs:55."
+
+[[bind]]
+obligation = "export:schema/schema.go#ViewpointName"
+cases = ["cli:doc-viewpoints", "cli:out-viewpoints-md-0"]
+reason = "viewpoint-N.md/.svg written by doc-viewpoints. Rust: rust/schema-rs/src/model.rs:199 (viewpoint_name)."
+
+[[bind]]
+obligation = "flag:main.go#--base-url"
+cases = ["cli:doc-sqlite-dsn-flag"]
+reason = "The evidence pass only looked at cli:trap-224-doc (exit 1); cli:doc-sqlite-dsn-flag records --base-url https://example.com with exit 0 and the links appear in dbdoc/*.md. Rust: rust/cobra-rs/src/model.rs (flag table) -> rust/config-rs/src/config.rs:224."
+
+[[bind]]
+obligation = "error:cmdutil/when.go#IsAllowedToExecute:return false, errors.WithStack(err)"
+cases = ["cli:out-when-bad-expr", "cli:trap-235-out", "cli:trap-236-when", "unit:rust/cmdutil-rs:205", "unit:rust/cmdutil-rs:207"]
+reason = "Recorded stdout holds the exact compile error ('unexpected token EOF (1:2)' with the caret lines); the cmdutil unit cases hold more compile errors. Rust: rust/crates/tbls-expr/src/lib.rs:40 (is_allowed_to_execute), rust/cmd-rs/src/commands.rs:15 (when)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#Analyze:return nil, errors.WithStack(err)~2"
+cases = ["cli:out-unreachable-pg", "cli:out-mysql-bad-password", "cli:example-020-doc", "cli:example-001-doc"]
+reason = "Recorded stdout holds Ping's errors: 'dial tcp 127.0.0.1:1: connect: connection refused', 'Error 1045 (28000): Access denied ...', DNS failure. Rust: the drivers' open functions (e.g. rust/drivers-postgres-rs/src/postgres.rs:220, rust/drivers-mysql-rs/src/mysql.rs:109) with crates/gonet error texts."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeWithExtDriver:return nil, fmt.Errorf(\"unsupported driver '%s'\", scheme)"
+cases = ["cli:doc-no-dsn", "cli:trap-224-doc", "cli:trap-233-lint"]
+reason = "Recorded stdout 'unsupported driver ''' (230 recorded cases end with it). Rust: rust/datasource-rs/src/datasource.rs:436-451."
+
+[[bind]]
+obligation = "error:output/gviz/gviz.go#Output:return errors.New(\"output ER diagram files already exists\")"
+cases = ["cli:doc-exists-no-force"]
+reason = "Recorded stdout holds the exact error. Rust: rust/output-gviz-rs/src/lib.rs:201-202."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemaAndDocs:return \"\", errors.WithStack(err)~6"
+cases = ["cli:diff-missing-docpath"]
+reason = "Recorded stdout 'open [CWD]/sample/no_such_dir: no such file or directory'. Rust: rust/output-md-rs/src/doc.rs:310 (read_dir_names)."

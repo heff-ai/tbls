@@ -1,0 +1,802 @@
+// Probe for rust/crates/gcpauth: runs tbls' Google credential setup (datasource/gcp.go,
+// copied verbatim below except for the extra test endpoint option) against fake token,
+// metadata and API servers, and prints every request the Go libraries send plus the
+// resulting errors as JSON.
+//
+// Usage: probe <scenario.json>   (one scenario per process: the libraries cache
+// process-wide state such as metadata.OnGCE and the proxy environment)
+package main
+
+import (
+	"bufio"
+	"context"
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"cloud.google.com/go/bigquery"
+	cloudspanner "cloud.google.com/go/spanner"
+	spannerapi "cloud.google.com/go/spanner/apiv1"
+	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/k1LoW/duration"
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/google"
+	"google.golang.org/api/impersonate"
+	"google.golang.org/api/option"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/api/option/internaloption"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+)
+
+type route struct {
+	Method     string            `json:"method"`
+	Host       string            `json:"host"`
+	Path       string            `json:"path"` // RequestURI (path?query)
+	Status     int               `json:"status"`
+	StatusText string            `json:"status_text,omitempty"` // reason phrase override
+	Headers    map[string]string `json:"headers"`
+	Body       string            `json:"body"`
+}
+
+type scenario struct {
+	Name     string            `json:"name"`
+	Service  string            `json:"service"` // bigquery | spanner | duration
+	Env      map[string]string `json:"env"`
+	Files    map[string]string `json:"files"`
+	Routes   []route           `json:"routes"`
+	Calls    int               `json:"calls"`
+	Duration string            `json:"duration,omitempty"`
+}
+
+type recReq struct {
+	Method  string              `json:"method"`
+	Host    string              `json:"host"`
+	URI     string              `json:"uri"`
+	Headers map[string][]string `json:"headers"`
+	Body    string              `json:"body"`
+}
+
+type apiCall struct {
+	Metadata map[string][]string `json:"metadata"`
+	Error    string              `json:"error,omitempty"`
+}
+
+type output struct {
+	Name           string    `json:"name"`
+	ConstructError *string   `json:"construct_error"`
+	Requests       []recReq  `json:"requests"`
+	APICalls       []apiCall `json:"api_calls"`
+	Duration       *string   `json:"duration,omitempty"`
+}
+
+var (
+	mu        sync.Mutex
+	recorded  []recReq
+	routes    []route
+	routeUsed = map[int]bool{}
+	subst     *strings.Replacer
+	unsubst   *strings.Replacer
+	pubKey    *rsa.PublicKey
+)
+
+func main() {
+	b, err := os.ReadFile(os.Args[1])
+	must(err)
+	var sc scenario
+	must(json.Unmarshal(b, &sc))
+
+	if sc.Service == "batch" {
+		runBatch(b)
+		return
+	}
+	if sc.Service == "duration" {
+		d, err := duration.Parse(sc.Duration)
+		s := fmt.Sprintf("%d", int64(d))
+		if err != nil {
+			s = "error: " + err.Error()
+		}
+		out := output{Name: sc.Name, Duration: &s}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		must(enc.Encode(out))
+		return
+	}
+
+	keyPEM, err := os.ReadFile(filepath.Join(filepath.Dir(os.Args[1]), "..", "testkey.pem"))
+	must(err)
+	blk, _ := pem.Decode(keyPEM)
+	k, err := x509.ParsePKCS8PrivateKey(blk.Bytes)
+	if err != nil {
+		k, err = x509.ParsePKCS1PrivateKey(blk.Bytes)
+	}
+	must(err)
+	pubKey = &k.(*rsa.PrivateKey).PublicKey
+
+	dir, err := os.MkdirTemp("", "gcpauth-probe")
+	must(err)
+	defer os.RemoveAll(dir)
+
+	ca, caKey := newCA()
+	caPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw})
+	must(os.WriteFile(filepath.Join(dir, "ca.pem"), caPEM, 0o600))
+
+	plain, err := net.Listen("tcp", "127.0.0.1:0")
+	must(err)
+	proxyL, err := net.Listen("tcp", "127.0.0.1:0")
+	must(err)
+	apiL, err := net.Listen("tcp", "127.0.0.1:0")
+	must(err)
+	apiAddr := "localhost:" + strings.Split(apiL.Addr().String(), ":")[1]
+
+	jsonKey, _ := json.Marshal(string(keyPEM))
+	jsonKeyInner := strings.TrimSuffix(strings.TrimPrefix(string(jsonKey), `"`), `"`)
+	key1PEM, err := os.ReadFile(filepath.Join(filepath.Dir(os.Args[1]), "..", "testkey-pkcs1.pem"))
+	must(err)
+	jsonKey1, _ := json.Marshal(string(key1PEM))
+	jsonKey1Inner := strings.TrimSuffix(strings.TrimPrefix(string(jsonKey1), `"`), `"`)
+	subst = strings.NewReplacer("{{HTTP}}", plain.Addr().String(), "{{DIR}}", dir, "{{KEY1}}", jsonKey1Inner, "{{KEY}}", jsonKeyInner)
+	unsubst = strings.NewReplacer(plain.Addr().String(), "{{HTTP}}", dir, "{{DIR}}", apiAddr, "{{API}}")
+
+	for i := range sc.Routes {
+		sc.Routes[i].Host = subst.Replace(sc.Routes[i].Host)
+		sc.Routes[i].Body = subst.Replace(sc.Routes[i].Body)
+	}
+	routes = sc.Routes
+	for name, content := range sc.Files {
+		p := filepath.Join(dir, name)
+		must(os.MkdirAll(filepath.Dir(p), 0o700))
+		must(os.WriteFile(p, []byte(subst.Replace(content)), 0o600))
+	}
+
+	// Process environment: only what the scenario sets (plus the proxy and CA for the
+	// MITM of the fixed https:// Google endpoints).
+	os.Clearenv()
+	os.Setenv("HOME", dir)
+	os.Setenv("PATH", "/usr/bin:/bin")
+	os.Setenv("HTTPS_PROXY", "http://"+proxyL.Addr().String())
+	os.Setenv("SSL_CERT_FILE", filepath.Join(dir, "ca.pem"))
+	os.Setenv("SPANNER_DISABLE_BUILTIN_METRICS", "true")
+	for k, v := range sc.Env {
+		os.Setenv(k, subst.Replace(v))
+	}
+
+	handler := http.HandlerFunc(serve)
+	go http.Serve(plain, handler)
+	go serveProxy(proxyL, ca, caKey, handler)
+
+	out := output{Name: sc.Name, Requests: []recReq{}, APICalls: []apiCall{}}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	switch sc.Service {
+	case "bigquery":
+		tlsL := tls.NewListener(apiL, &tls.Config{Certificates: []tls.Certificate{leaf(ca, caKey, "localhost")}})
+		go http.Serve(tlsL, handler)
+		client, _, _, err := newBigqueryClient(ctx, "bq://proj/ds", option.WithEndpoint("https://"+apiAddr+"/bigquery/v2/"))
+		if err != nil {
+			s := unsubst.Replace(err.Error())
+			out.ConstructError = &s
+			break
+		}
+		for i := 0; i < sc.Calls; i++ {
+			mu.Lock()
+			n := len(recorded)
+			mu.Unlock()
+			_, err := client.Dataset("ds").Metadata(ctx)
+			call := apiCall{}
+			if err != nil {
+				call.Error = unsubst.Replace(err.Error())
+			}
+			mu.Lock()
+			// the API request is the last one to the API host, if any
+			for j := len(recorded) - 1; j >= n; j-- {
+				if recorded[j].Host == "{{API}}" {
+					call.Metadata = recorded[j].Headers
+					recorded = append(recorded[:j], recorded[j+1:]...)
+					break
+				}
+			}
+			mu.Unlock()
+			out.APICalls = append(out.APICalls, call)
+		}
+	case "spanner":
+		mdc := make(chan metadata.MD, 16)
+		gs := grpc.NewServer(grpc.Creds(credentials.NewServerTLSFromCert(ptr(leaf(ca, caKey, "localhost")))),
+			grpc.UnknownServiceHandler(func(srv any, stream grpc.ServerStream) error {
+				md, _ := metadata.FromIncomingContext(stream.Context())
+				mdc <- md
+				return status.Error(codes.PermissionDenied, "fake")
+			}))
+		go gs.Serve(apiL)
+		extra := []option.ClientOption{option.WithEndpoint(apiAddr)}
+		if os.Getenv("SPANNER_EMULATOR_HOST") != "" {
+			// cloudspanner.NewClient prepends these when SPANNER_EMULATOR_HOST is set.
+			pl, err := net.Listen("tcp", "127.0.0.1:0")
+			must(err)
+			gs2 := grpc.NewServer(grpc.UnknownServiceHandler(func(srv any, stream grpc.ServerStream) error {
+				md, _ := metadata.FromIncomingContext(stream.Context())
+				mdc <- md
+				return status.Error(codes.PermissionDenied, "fake")
+			}))
+			go gs2.Serve(pl)
+			os.Setenv("SPANNER_EMULATOR_HOST", pl.Addr().String())
+			extra = []option.ClientOption{
+				option.WithEndpoint("passthrough:///" + pl.Addr().String()),
+				option.WithGRPCDialOption(grpc.WithTransportCredentials(insecure.NewCredentials())),
+				option.WithoutAuthentication(),
+				internaloption.SkipDialSettingsValidation(),
+			}
+		}
+		client, _, err := newSpannerClient(ctx, "spanner://proj/inst/db", extra...)
+		if err != nil {
+			s := unsubst.Replace(err.Error())
+			out.ConstructError = &s
+			break
+		}
+		for i := 0; i < sc.Calls; i++ {
+			_, err := client.GetSession(ctx, &spannerpb.GetSessionRequest{Name: "projects/proj/instances/inst/databases/db/sessions/s"})
+			call := apiCall{}
+			select {
+			case md := <-mdc:
+				call.Metadata = map[string][]string{}
+				for _, k := range []string{"authorization", "x-goog-user-project"} {
+					if v, ok := md[k]; ok {
+						call.Metadata[k] = []string{unsubst.Replace(normAuth(v[0]))}
+					}
+				}
+			default:
+			}
+			if err != nil && !strings.Contains(err.Error(), "desc = fake") {
+				call.Error = unsubst.Replace(err.Error())
+			}
+			out.APICalls = append(out.APICalls, call)
+		}
+	}
+	mu.Lock()
+	out.Requests = append(out.Requests, recorded...)
+	mu.Unlock()
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
+	must(enc.Encode(out))
+}
+
+// ---- tbls datasource/gcp.go (verbatim but for the extra options and the client type) ----
+
+const defaultImpersonateServiceAccountLifetimeStr = "300sec"
+
+func newBigqueryClient(ctx context.Context, urlstr string, extra ...option.ClientOption) (*bigquery.Client, string, string, error) {
+	u, err := url.Parse(urlstr)
+	if err != nil {
+		return nil, "", "", err
+	}
+	splitted := strings.Split(u.Path, "/")
+	projectID := u.Host
+	datasetID := splitted[1]
+	var options []option.ClientOption
+	values := u.Query()
+	if err := setEnvGoogleApplicationCredentials(values); err != nil {
+		return nil, "", "", err
+	}
+	if os.Getenv("GOOGLE_APPLICATION_CREDENTIALS") == "" && os.Getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON") != "" {
+		creds, err := google.CredentialsFromJSONWithTypeAndParams(ctx, []byte(os.Getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")), google.ServiceAccount, google.CredentialsParams{
+			Scopes: []string{bigquery.Scope},
+		})
+		if err != nil {
+			return nil, "", "", err
+		}
+		options = append(options, option.WithCredentials(creds))
+	}
+	impersonateServiceAccount := getImpersonateServiceAccount()
+	if impersonateServiceAccount != "" {
+		lifetime, err := getImpersonateServiceAccountLifetime()
+		if err != nil {
+			return nil, "", "", err
+		}
+		ts, err := createImpersonationTokenSource(ctx, impersonateServiceAccount, lifetime)
+		if err != nil {
+			return nil, "", "", err
+		}
+		options = append(options, option.WithTokenSource(ts))
+	}
+	options = append(options, extra...)
+	client, err := bigquery.NewClient(ctx, projectID, options...)
+	if err != nil {
+		return nil, "", "", err
+	}
+	return client, projectID, datasetID, err
+}
+
+// newSpannerClient: as NewSpannerClient, but the gapic client (apiv1.NewClient, which
+// cloudspanner.NewClient dials through with the same DefaultClientOptions) so that one RPC
+// can be sent to the fake server.
+func newSpannerClient(ctx context.Context, urlstr string, extra ...option.ClientOption) (*spannerapi.Client, string, error) {
+	u, err := url.Parse(urlstr)
+	if err != nil {
+		return nil, "", err
+	}
+	splitted := strings.Split(u.Path, "/")
+	projectID := u.Host
+	instanceID := splitted[1]
+	databaseID := splitted[2]
+	db := fmt.Sprintf("projects/%s/instances/%s/databases/%s", projectID, instanceID, databaseID)
+	var options []option.ClientOption
+	values := u.Query()
+	if err := setEnvGoogleApplicationCredentials(values); err != nil {
+		return nil, "", err
+	}
+	if os.Getenv("GOOGLE_APPLICATION_CREDENTIALS") == "" && os.Getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON") != "" {
+		creds, err := google.CredentialsFromJSONWithTypeAndParams(ctx, []byte(os.Getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")), google.ServiceAccount, google.CredentialsParams{
+			Scopes: []string{cloudspanner.Scope},
+		})
+		if err != nil {
+			return nil, "", err
+		}
+		options = append(options, option.WithCredentials(creds))
+	}
+	impersonateServiceAccount := getImpersonateServiceAccount()
+	if impersonateServiceAccount != "" {
+		lifetime, err := getImpersonateServiceAccountLifetime()
+		if err != nil {
+			return nil, "", err
+		}
+		ts, err := createImpersonationTokenSource(ctx, impersonateServiceAccount, lifetime)
+		if err != nil {
+			return nil, "", err
+		}
+		options = append(options, option.WithTokenSource(ts))
+	}
+	if os.Getenv("SPANNER_EMULATOR_HOST") != "" {
+		options = append(extra, options...)
+	} else {
+		options = append(options, extra...)
+	}
+	client, err := spannerapi.NewClient(ctx, options...)
+	if err != nil {
+		return nil, "", err
+	}
+	return client, db, nil
+}
+
+func setEnvGoogleApplicationCredentials(values url.Values) error {
+	keys := []string{"google_application_credentials", "credentials", "creds"}
+	for _, k := range keys {
+		if values.Get(k) != "" {
+			return os.Setenv("GOOGLE_APPLICATION_CREDENTIALS", values.Get(k))
+		}
+	}
+	return nil
+}
+
+func createImpersonationTokenSource(ctx context.Context, impersonateServiceAccount string, impersonateServiceAccountLifetime time.Duration) (oauth2.TokenSource, error) {
+	return impersonate.CredentialsTokenSource(ctx, impersonate.CredentialsConfig{
+		TargetPrincipal: impersonateServiceAccount,
+		Scopes:          []string{"https://www.googleapis.com/auth/cloud-platform"},
+		Lifetime:        impersonateServiceAccountLifetime,
+	})
+}
+
+func getImpersonateServiceAccount() string {
+	return os.Getenv("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT")
+}
+
+func getImpersonateServiceAccountLifetime() (time.Duration, error) {
+	durationStr := os.Getenv("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT_LIFETIME")
+	if durationStr == "" {
+		durationStr = defaultImpersonateServiceAccountLifetimeStr
+	}
+	d, err := duration.Parse(durationStr)
+	if err != nil {
+		return 0, err
+	}
+	return d, nil
+}
+
+// ---- fake servers ----
+
+func serve(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	host := r.Host
+	if r.TLS != nil && r.TLS.ServerName != "" && !strings.HasPrefix(r.TLS.ServerName, "localhost") {
+		host = r.TLS.ServerName
+	}
+	hdr := map[string][]string{}
+	for k, v := range r.Header {
+		vv := make([]string, len(v))
+		for i := range v {
+			vv[i] = v[i]
+			if k == "Authorization" {
+				vv[i] = normAuth(vv[i])
+			}
+			vv[i] = unsubst.Replace(vv[i])
+		}
+		hdr[k] = vv
+	}
+	if r.ContentLength >= 0 && (len(body) > 0 || r.Method == "POST") {
+		hdr["Content-Length"] = []string{fmt.Sprint(r.ContentLength)}
+	}
+	rq := recReq{Method: r.Method, Host: unsubst.Replace(host), URI: unsubst.Replace(r.RequestURI), Headers: hdr, Body: unsubst.Replace(normBody(r, string(body)))}
+	mu.Lock()
+	recorded = append(recorded, rq)
+	// first unused matching route, else the last matching one
+	idx := -1
+	for i, rt := range routes {
+		if rt.Method == r.Method && rt.Host == host && rt.Path == r.RequestURI {
+			if !routeUsed[i] {
+				idx = i
+				break
+			}
+			idx = i
+		}
+	}
+	if idx >= 0 {
+		routeUsed[idx] = true
+	}
+	mu.Unlock()
+	if idx < 0 {
+		if strings.HasPrefix(rq.Host, "{{API}}") {
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(`{"datasetReference":{"projectId":"proj","datasetId":"ds"}}`))
+			return
+		}
+		http.Error(w, "no route", 599)
+		return
+	}
+	rt := routes[idx]
+	for k, v := range rt.Headers {
+		w.Header().Set(k, v)
+	}
+	w.WriteHeader(rt.Status)
+	w.Write([]byte(rt.Body))
+}
+
+func normBody(r *http.Request, body string) string {
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
+		v, err := url.ParseQuery(body)
+		if err == nil {
+			if v.Get("assertion") != "" {
+				v.Set("assertion", normJWT(v.Get("assertion")))
+			}
+			for k := range v {
+				for i := range v[k] {
+					v[k][i] = unsubst.Replace(v[k][i])
+				}
+			}
+			return "FORM:" + v.Encode()
+		}
+	}
+	return body
+}
+
+func normAuth(s string) string {
+	if strings.HasPrefix(s, "Bearer ") && strings.Count(s, ".") == 2 {
+		return "Bearer " + normJWT(strings.TrimPrefix(s, "Bearer "))
+	}
+	return s
+}
+
+// normJWT replaces iat/exp by their relation to the current time and checks the RS256
+// signature: header and claims are kept byte for byte otherwise.
+func normJWT(tok string) string {
+	parts := strings.Split(tok, ".")
+	if len(parts) != 3 {
+		return tok
+	}
+	h, _ := base64.RawURLEncoding.DecodeString(parts[0])
+	c, _ := base64.RawURLEncoding.DecodeString(parts[1])
+	sig, _ := base64.RawURLEncoding.DecodeString(parts[2])
+	sum := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
+	sigState := "sig-ok"
+	if err := rsa.VerifyPKCS1v15(pubKey, crypto.SHA256, sum[:], sig); err != nil {
+		sigState = "sig-bad"
+	}
+	var claims map[string]any
+	json.Unmarshal(c, &claims)
+	cs := string(c)
+	now := time.Now().Unix()
+	if iat, ok := claims["iat"].(float64); ok {
+		rel := int64(iat) - now
+		label := "now"
+		if rel <= -8 && rel >= -12 {
+			label = "now-10"
+		} else if rel < -2 || rel > 2 {
+			label = fmt.Sprintf("now%+d", rel)
+		}
+		cs = strings.Replace(cs, fmt.Sprintf(`"iat":%d`, int64(iat)), `"iat":"<`+label+`>"`, 1)
+		if exp, ok := claims["exp"].(float64); ok {
+			cs = strings.Replace(cs, fmt.Sprintf(`"exp":%d`, int64(exp)), fmt.Sprintf(`"exp":"<iat%+d>"`, int64(exp)-int64(iat)), 1)
+		}
+	}
+	return "JWT{" + string(h) + "}{" + cs + "}{" + sigState + "}"
+}
+
+func serveProxy(l net.Listener, ca *x509.Certificate, caKey *ecdsa.PrivateKey, h http.Handler) {
+	for {
+		c, err := l.Accept()
+		if err != nil {
+			return
+		}
+		go func(c net.Conn) {
+			br := bufio.NewReader(c)
+			req, err := http.ReadRequest(br)
+			if err != nil || req.Method != "CONNECT" {
+				c.Close()
+				return
+			}
+			host := strings.Split(req.Host, ":")[0]
+			c.Write([]byte("HTTP/1.1 200 Connection established\r\n\r\n"))
+			tc := tls.Server(c, &tls.Config{Certificates: []tls.Certificate{leaf(ca, caKey, host)}})
+			srv := &http.Server{Handler: h}
+			srv.Serve(&oneConnListener{c: tc})
+		}(c)
+	}
+}
+
+type oneConnListener struct {
+	c    net.Conn
+	done bool
+	mu   sync.Mutex
+	ch   chan struct{}
+}
+
+func (l *oneConnListener) Accept() (net.Conn, error) {
+	l.mu.Lock()
+	if !l.done {
+		l.done = true
+		l.mu.Unlock()
+		return l.c, nil
+	}
+	if l.ch == nil {
+		l.ch = make(chan struct{})
+	}
+	ch := l.ch
+	l.mu.Unlock()
+	<-ch
+	return nil, errors.New("closed")
+}
+func (l *oneConnListener) Close() error   { return nil }
+func (l *oneConnListener) Addr() net.Addr { return l.c.LocalAddr() }
+
+func newCA() (*x509.Certificate, *ecdsa.PrivateKey) {
+	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	t := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "probe CA"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		KeyUsage:              x509.KeyUsageCertSign,
+		BasicConstraintsValid: true,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, t, t, &k.PublicKey, k)
+	must(err)
+	c, _ := x509.ParseCertificate(der)
+	return c, k
+}
+
+var leafCache sync.Map
+
+func leaf(ca *x509.Certificate, caKey *ecdsa.PrivateKey, host string) tls.Certificate {
+	if c, ok := leafCache.Load(host); ok {
+		return c.(tls.Certificate)
+	}
+	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	t := &x509.Certificate{
+		SerialNumber: big.NewInt(time.Now().UnixNano()),
+		Subject:      pkix.Name{CommonName: host},
+		DNSNames:     []string{host},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, t, ca, &k.PublicKey, caKey)
+	must(err)
+	c := tls.Certificate{Certificate: [][]byte{der}, PrivateKey: k}
+	leafCache.Store(host, c)
+	return c
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func must(err error) {
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "probe:", err)
+		os.Exit(2)
+	}
+}
+
+var _ = sort.Strings
+
+
+// ---- batch oracles (encoding/json, time.Parse, duration.Parse) ----
+
+type batchIn struct {
+	Kind   string   `json:"kind"`
+	Target string   `json:"target"`
+	Inputs []string `json:"inputs"` // base64 for json kinds
+}
+
+// Structs copied verbatim from cloud.google.com/go/auth/internal/credsfile (internal package).
+type ServiceAccountFile struct {
+	Type           string `json:"type"`
+	ProjectID      string `json:"project_id"`
+	PrivateKeyID   string `json:"private_key_id"`
+	PrivateKey     string `json:"private_key"`
+	ClientEmail    string `json:"client_email"`
+	ClientID       string `json:"client_id"`
+	AuthURL        string `json:"auth_uri"`
+	TokenURL       string `json:"token_uri"`
+	UniverseDomain string `json:"universe_domain"`
+}
+type Config3LO struct {
+	ClientID     string   `json:"client_id"`
+	ClientSecret string   `json:"client_secret"`
+	RedirectURIs []string `json:"redirect_uris"`
+	AuthURI      string   `json:"auth_uri"`
+	TokenURI     string   `json:"token_uri"`
+}
+type ClientCredentialsFile struct {
+	Web            *Config3LO `json:"web"`
+	Installed      *Config3LO `json:"installed"`
+	UniverseDomain string     `json:"universe_domain"`
+}
+type Format struct {
+	Type                  string `json:"type"`
+	SubjectTokenFieldName string `json:"subject_token_field_name"`
+}
+type ExecutableConfig struct {
+	Command       string `json:"command"`
+	TimeoutMillis int    `json:"timeout_millis"`
+	OutputFile    string `json:"output_file"`
+}
+type CertificateConfig struct {
+	UseDefaultCertificateConfig bool   `json:"use_default_certificate_config"`
+	CertificateConfigLocation   string `json:"certificate_config_location"`
+	TrustChainPath              string `json:"trust_chain_path"`
+}
+type CredentialSource struct {
+	File                        string             `json:"file"`
+	URL                         string             `json:"url"`
+	Headers                     map[string]string  `json:"headers"`
+	Executable                  *ExecutableConfig  `json:"executable,omitempty"`
+	Certificate                 *CertificateConfig `json:"certificate"`
+	EnvironmentID               string             `json:"environment_id"`
+	RegionURL                   string             `json:"region_url"`
+	RegionalCredVerificationURL string             `json:"regional_cred_verification_url"`
+	CredVerificationURL         string             `json:"cred_verification_url"`
+	IMDSv2SessionTokenURL       string             `json:"imdsv2_session_token_url"`
+	Format                      *Format            `json:"format,omitempty"`
+}
+type ServiceAccountImpersonationInfo struct {
+	TokenLifetimeSeconds int `json:"token_lifetime_seconds"`
+}
+type ExternalAccountFile struct {
+	Type                           string                           `json:"type"`
+	ClientID                       string                           `json:"client_id"`
+	ClientSecret                   string                           `json:"client_secret"`
+	Audience                       string                           `json:"audience"`
+	SubjectTokenType               string                           `json:"subject_token_type"`
+	ServiceAccountImpersonationURL string                           `json:"service_account_impersonation_url"`
+	TokenURL                       string                           `json:"token_url"`
+	CredentialSource               *CredentialSource                `json:"credential_source,omitempty"`
+	TokenInfoURL                   string                           `json:"token_info_url"`
+	ServiceAccountImpersonation    *ServiceAccountImpersonationInfo `json:"service_account_impersonation,omitempty"`
+	QuotaProjectID                 string                           `json:"quota_project_id"`
+	WorkforcePoolUserProject       string                           `json:"workforce_pool_user_project"`
+	UniverseDomain                 string                           `json:"universe_domain"`
+}
+type ImpersonatedServiceAccountFile struct {
+	Type                           string          `json:"type"`
+	ServiceAccountImpersonationURL string          `json:"service_account_impersonation_url"`
+	Delegates                      []string        `json:"delegates"`
+	Scopes                         []string        `json:"scopes"`
+	CredSource                     json.RawMessage `json:"source_credentials"`
+	UniverseDomain                 string          `json:"universe_domain"`
+}
+type tokenJSON struct {
+	AccessToken  string `json:"access_token"`
+	TokenType    string `json:"token_type"`
+	RefreshToken string `json:"refresh_token"`
+	ExpiresIn    int    `json:"expires_in"`
+	ErrorCode        string `json:"error"`
+	ErrorDescription string `json:"error_description"`
+	ErrorURI         string `json:"error_uri"`
+}
+type metadataTokenResp struct {
+	AccessToken  string `json:"access_token"`
+	ExpiresInSec int    `json:"expires_in"`
+	TokenType    string `json:"token_type"`
+}
+
+func runBatch(b []byte) {
+	var in batchIn
+	must(json.Unmarshal(b, &in))
+	out := []string{}
+	for _, x := range in.Inputs {
+		var res string
+		switch in.Kind {
+		case "duration":
+			d, err := duration.Parse(x)
+			res = fmt.Sprintf("ok %d", int64(d))
+			if err != nil {
+				res = "err " + err.Error()
+			}
+		case "rfc3339":
+			t, err := time.Parse(time.RFC3339, x)
+			res = fmt.Sprintf("ok %d", t.UnixNano())
+			if err != nil {
+				res = "err " + err.Error()
+			}
+		case "json", "decoder":
+			data, err := base64.StdEncoding.DecodeString(x)
+			must(err)
+			var v any
+			switch in.Target {
+			case "ServiceAccountFile":
+				var f *ServiceAccountFile
+				v = &f
+			case "ClientCredentialsFile":
+				var f *ClientCredentialsFile
+				v = &f
+			case "ExternalAccountFile":
+				var f *ExternalAccountFile
+				v = &f
+			case "ImpersonatedServiceAccountFile":
+				var f *ImpersonatedServiceAccountFile
+				v = &f
+			case "tokenJSON":
+				v = &tokenJSON{}
+			case "metadataTokenResp":
+				v = &metadataTokenResp{}
+			case "typeOnly":
+				v = &struct {
+					Type string `json:"type"`
+				}{}
+			}
+			if in.Kind == "json" {
+				err = json.Unmarshal(data, v)
+			} else {
+				err = json.NewDecoder(strings.NewReader(string(data))).Decode(v)
+			}
+			if err != nil {
+				res = "err " + err.Error()
+			} else {
+				j, _ := json.Marshal(v)
+				res = "ok " + string(j)
+			}
+		}
+		out = append(out, res)
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
+	must(enc.Encode(map[string]any{"kind": in.Kind, "target": in.Target, "inputs": in.Inputs, "results": out}))
+}

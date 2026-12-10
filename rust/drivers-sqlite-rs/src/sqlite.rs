@@ -530,15 +530,9 @@ fn primary_key_columns(db: &Database, table_name: &str) -> Result<Vec<String>> {
     Ok(columns)
 }
 
-/// A name spliced into ``PRAGMA ...(`name`)``. Go builds the SQL with `fmt.Sprintf` and lets
-/// go-sqlite3 run every statement in it; a backtick (or NUL, which cgo's `C.CString` cuts
-/// at) changes the statement, so those names are `Unsupported`.
+/// A name spliced into ``PRAGMA ...(`name`)`` with Go's `fmt.Sprintf`. A backtick or NUL in
+/// it changes the SQL text; `sqlite-catalog` runs the result the way go-sqlite3 does.
 fn ident(name: &str) -> Result<&str> {
-    if name.contains('`') || name.contains('\0') {
-        return Err(Error::Unsupported(format!(
-            "SQLite name with a backtick or NUL spliced into a PRAGMA: {name:?}"
-        )));
-    }
     Ok(name)
 }
 

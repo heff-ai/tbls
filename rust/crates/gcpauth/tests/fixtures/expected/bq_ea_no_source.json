@@ -1,0 +1,6 @@
+{
+  "name": "bq_ea_no_source",
+  "construct_error": "bigquery: constructing client: externalaccount: one of CredentialSource, SubjectTokenProvider, or AwsSecurityCredentialsProvider must be set",
+  "requests": [],
+  "api_calls": []
+}

@@ -758,6 +758,45 @@ fn peek_class(z: &[u8]) -> (u8, usize) {
     }
 }
 
+/// The next token at `rest` as `sqlite3RunParser` feeds it to the parser (`last` is the
+/// previous token fed): WINDOW/OVER/FILTER reclassified (`analyzeWindowKeyword` and friends).
+/// Spaces, comments and illegal tokens are returned as such. `n == 0` only at the end.
+pub(crate) fn next_token(rest: &[u8], last: u8) -> (u8, usize) {
+    let (mut t, n) = get_token(rest);
+    match t {
+        tk::WINDOW => {
+            // analyzeWindowKeyword: WINDOW is a keyword only before "<name> AS".
+            let after = rest.get(n..).unwrap_or_default();
+            let (t1, n1) = peek_class(after);
+            let (t2, _) = peek_class(after.get(n1..).unwrap_or_default());
+            t = if t1 == tk::ID && t2 == tk::AS {
+                tk::WINDOW
+            } else {
+                tk::ID
+            };
+        }
+        tk::OVER => {
+            let after = rest.get(n..).unwrap_or_default();
+            let (next, _) = peek_class(after);
+            t = if last == tk::RP && (next == tk::LP || next == tk::ID) {
+                tk::OVER
+            } else {
+                tk::ID
+            };
+        }
+        tk::FILTER => {
+            let after = rest.get(n..).unwrap_or_default();
+            t = if last == tk::RP && peek_class(after).0 == tk::LP {
+                tk::FILTER
+            } else {
+                tk::ID
+            };
+        }
+        _ => {}
+    }
+    (t, n)
+}
+
 /// Tokenize one statement the way `sqlite3RunParser` feeds the parser: spaces and comments
 /// dropped, WINDOW/OVER/FILTER reclassified, and an error for an illegal token or a NUL.
 /// Stops after the first `;` (which is returned).
@@ -768,7 +807,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Tok>, String> {
     let mut last = 0u8;
     while i < z.len() {
         let rest = z.get(i..).unwrap_or_default();
-        let (mut t, n) = get_token(rest);
+        let (t, n) = next_token(rest, last);
         if n == 0 {
             return Err("unrecognized token".into());
         }
@@ -778,34 +817,6 @@ pub fn tokenize(src: &str) -> Result<Vec<Tok>, String> {
                 continue;
             }
             tk::ILLEGAL => return Err("unrecognized token".into()),
-            tk::WINDOW => {
-                // analyzeWindowKeyword: WINDOW is a keyword only before "<name> AS".
-                let after = rest.get(n..).unwrap_or_default();
-                let (t1, n1) = peek_class(after);
-                let (t2, _) = peek_class(after.get(n1..).unwrap_or_default());
-                t = if t1 == tk::ID && t2 == tk::AS {
-                    tk::WINDOW
-                } else {
-                    tk::ID
-                };
-            }
-            tk::OVER => {
-                let after = rest.get(n..).unwrap_or_default();
-                let (next, _) = peek_class(after);
-                t = if last == tk::RP && (next == tk::LP || next == tk::ID) {
-                    tk::OVER
-                } else {
-                    tk::ID
-                };
-            }
-            tk::FILTER => {
-                let after = rest.get(n..).unwrap_or_default();
-                t = if last == tk::RP && peek_class(after).0 == tk::LP {
-                    tk::FILTER
-                } else {
-                    tk::ID
-                };
-            }
             _ => {}
         }
         out.push(Tok { t, s: i, e: i + n });

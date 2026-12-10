@@ -3,6 +3,7 @@
 //! See the crate README for the API other crates code against, the proof and what is
 //! declined with [`Error::Unsupported`].
 
+pub mod h2;
 pub mod http;
 pub mod pem;
 pub mod proxy;
@@ -10,7 +11,7 @@ pub mod tls;
 pub mod url;
 pub mod x509;
 
-mod gotime;
+pub mod gotime;
 mod verify;
 
 /// The outcome of an operation that failed.

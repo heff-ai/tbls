@@ -1,0 +1,6 @@
+{
+  "name": "bq_imp_no_creds",
+  "construct_error": "google: could not find default credentials. See https://cloud.google.com/docs/authentication/external/set-up-adc for more information",
+  "requests": [],
+  "api_calls": []
+}

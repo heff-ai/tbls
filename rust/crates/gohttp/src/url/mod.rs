@@ -660,7 +660,7 @@ fn valid_encoded(s: &str, mode: Mode) -> bool {
 }
 
 impl Url {
-    fn set_path(&mut self, p: &str) -> Result<()> {
+    pub(crate) fn set_path(&mut self, p: &str) -> Result<()> {
         let path = unescape(p, Mode::Path)?;
         self.raw_path = if escape(&path, Mode::Path) == p {
             String::new()

@@ -1,0 +1,12 @@
+{
+  "name": "sp_sa_field_type_error",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\":\"service_account\",\"private_key\":5}"
+  },
+  "routes": [],
+  "calls": 1
+}

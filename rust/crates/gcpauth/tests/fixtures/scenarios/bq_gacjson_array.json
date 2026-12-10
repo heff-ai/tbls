@@ -1,0 +1,10 @@
+{
+  "name": "bq_gacjson_array",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS_JSON": "[]"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

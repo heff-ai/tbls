@@ -1,0 +1,6 @@
+{
+  "name": "bq_isa_missing_src",
+  "construct_error": "bigquery: constructing client: missing 'source_credentials' field or 'service_account_impersonation_url' in credentials",
+  "requests": [],
+  "api_calls": []
+}

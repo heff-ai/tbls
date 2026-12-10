@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=tpch&token=dapi123",
+ "error": "databricks: request error: databricks: Rows instance failed to retrieve results: databricks: request error: fetch results request error: Post \"https://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc\": request error after 1 attempt(s): unexpected HTTP status 404 Not Found"
+}

@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.example.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=tpch&client_id=cid&client_secret=csec",
+ "error": "databricks: request error: error connecting: host=dbc-mock.example.com port=443, httpPath=/sql/1.0/warehouses/abc: databricks: request error: open session request error: Post \"https://dbc-mock.example.com:443/sql/1.0/warehouses/abc\": request error after 5 attempt(s): Post \"https://dbc-mock.example.com:443/sql/1.0/warehouses/abc\": unable to generate clientCredentials.Config: could not lookup provider details: unsupported cloud type"
+}

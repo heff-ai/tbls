@@ -68,55 +68,298 @@ pub fn varint(b: &[u8], at: usize) -> Option<(u64, usize)> {
     Some(((v << 8) | u64::from(c), 9))
 }
 
-/// Where bytes come from: a file read on demand, or an in-memory image.
-enum Source {
-    File(File, u64),
+/// Where the bytes of the database file come from: a file read on demand, or an in-memory
+/// image.
+enum Base {
+    File(File),
     Mem(Vec<u8>),
 }
 
+/// The database file as the pager sees it: the base bytes, plus the pages a hot-journal
+/// rollback would have written (kept in memory: this reader never writes) and the size the
+/// rollback would have truncated or extended the file to.
+struct Source {
+    base: Base,
+    /// Logical file size.
+    len: u64,
+    /// Base bytes at or past this offset were truncated away (they read as zero).
+    cut: u64,
+    /// Page size of `patches` (the journal's page size).
+    patch_size: u64,
+    /// Written pages by offset / `patch_size`.
+    patches: HashMap<u64, Vec<u8>>,
+}
+
 impl Source {
-    fn len(&self) -> u64 {
-        match self {
-            Source::File(_, n) => *n,
-            Source::Mem(v) => v.len() as u64,
+    fn new(base: Base) -> Source {
+        let len = match &base {
+            Base::File(f) => f.metadata().map(|m| m.len()).unwrap_or(0),
+            Base::Mem(v) => v.len() as u64,
+        };
+        Source {
+            base,
+            len,
+            cut: len,
+            patch_size: 0,
+            patches: HashMap::new(),
         }
+    }
+
+    fn len(&self) -> u64 {
+        self.len
     }
 
     /// Read `buf.len()` bytes at `off`; bytes past the end read as zero (SQLite's short read).
     fn read_at(&mut self, off: u64, buf: &mut [u8]) -> Result<(), Error> {
         buf.fill(0);
-        match self {
-            Source::Mem(v) => {
-                let Ok(start) = usize::try_from(off) else {
-                    return Ok(());
-                };
-                if let Some(src) = v.get(start..) {
-                    let n = src.len().min(buf.len());
-                    if let (Some(d), Some(s)) = (buf.get_mut(..n), src.get(..n)) {
-                        d.copy_from_slice(s);
-                    }
-                }
-                Ok(())
+        let end = off.saturating_add(buf.len() as u64);
+        let base_end = end.min(self.cut).min(self.len);
+        if base_end > off {
+            let n = usize::try_from(base_end - off).unwrap_or(0);
+            if let Some(dst) = buf.get_mut(..n) {
+                read_base(&mut self.base, off, dst)?;
             }
-            Source::File(f, len) => {
-                if off >= *len {
-                    return Ok(());
-                }
-                f.seek(SeekFrom::Start(off))
-                    .map_err(|e| Error::Unsupported(format!("disk I/O error: {e}")))?;
-                let mut got = 0;
-                while got < buf.len() {
-                    let Some(rest) = buf.get_mut(got..) else {
-                        break;
-                    };
-                    match f.read(rest) {
-                        Ok(0) => break,
-                        Ok(n) => got += n,
-                        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                        Err(e) => return Err(Error::Unsupported(format!("disk I/O error: {e}"))),
+        }
+        if self.patch_size > 0 && !self.patches.is_empty() {
+            let ps = self.patch_size;
+            let mut k = off / ps;
+            while k.saturating_mul(ps) < end.min(self.len) {
+                if let Some(page) = self.patches.get(&k) {
+                    let p_start = k * ps;
+                    let from = off.max(p_start);
+                    let to = end.min(p_start + ps).min(self.len);
+                    if to > from {
+                        let (a, b) = ((from - off) as usize, (to - off) as usize);
+                        let (c, d) = ((from - p_start) as usize, (to - p_start) as usize);
+                        if let (Some(dst), Some(src)) = (buf.get_mut(a..b), page.get(c..d)) {
+                            dst.copy_from_slice(src);
+                        }
                     }
                 }
-                Ok(())
+                k += 1;
+            }
+        }
+        Ok(())
+    }
+
+    /// `sqlite3OsWrite` of one journal page (kept in memory).
+    fn write_page(&mut self, k: u64, data: Vec<u8>) {
+        self.len = self.len.max((k + 1) * self.patch_size);
+        self.patches.insert(k, data);
+    }
+
+    /// `sqlite3OsTruncate`.
+    fn truncate(&mut self, size: u64) {
+        if size < self.len {
+            self.len = size;
+            self.cut = self.cut.min(size);
+        }
+    }
+}
+
+fn read_base(base: &mut Base, off: u64, buf: &mut [u8]) -> Result<(), Error> {
+    match base {
+        Base::Mem(v) => {
+            let Ok(start) = usize::try_from(off) else {
+                return Ok(());
+            };
+            if let Some(src) = v.get(start..) {
+                let n = src.len().min(buf.len());
+                if let (Some(d), Some(s)) = (buf.get_mut(..n), src.get(..n)) {
+                    d.copy_from_slice(s);
+                }
+            }
+            Ok(())
+        }
+        Base::File(f) => {
+            f.seek(SeekFrom::Start(off))
+                .map_err(|e| Error::Unsupported(format!("disk I/O error: {e}")))?;
+            let mut got = 0;
+            while got < buf.len() {
+                let Some(rest) = buf.get_mut(got..) else {
+                    break;
+                };
+                match f.read(rest) {
+                    Ok(0) => break,
+                    Ok(n) => got += n,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(e) => return Err(Error::Unsupported(format!("disk I/O error: {e}"))),
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+/// `aJournalMagic`.
+const JOURNAL_MAGIC: [u8; 8] = [0xd9, 0xd5, 0x05, 0xf9, 0x20, 0xa1, 0x63, 0xd7];
+/// `PENDING_BYTE`.
+const PENDING_BYTE: u32 = 0x4000_0000;
+
+/// `readSuperJournal`: the super-journal name recorded at the end of a journal, if valid.
+fn super_journal_name(j: &[u8]) -> Option<Vec<u8>> {
+    let sz = j.len();
+    if sz < 16 {
+        return None;
+    }
+    let len = be32(j, sz - 16)? as usize;
+    // nSuper is 1 + mxPathname (512 for the unix VFS).
+    if len >= 513 || len > sz - 16 || len == 0 {
+        return None;
+    }
+    let mut cksum = be32(j, sz - 12)?;
+    let magic = j.get(sz - 8..)?;
+    let name = j.get(sz - 16 - len..sz - 16)?;
+    for &c in name {
+        // `cksum -= zOut[u]` with zOut a (signed) char array.
+        cksum = cksum.wrapping_sub(i32::from(c as i8) as u32);
+    }
+    // sqlite3Strlen30 stops at a NUL; pagerIsSuperJrnlName checks "-mjXXXXXX9XX".
+    let n = name.iter().position(|&c| c == 0).unwrap_or(name.len());
+    let z = name.get(..n)?;
+    let ok_name = n >= 12
+        && z.get(n - 12..n - 9) == Some(b"-mj".as_slice())
+        && z.get(n - 3) == Some(&b'9')
+        && z.get(n - 9..).is_some_and(|t| t.iter().all(u8::is_ascii_hexdigit));
+    if !ok_name || cksum != 0 || magic != JOURNAL_MAGIC {
+        return None;
+    }
+    Some(z.to_vec())
+}
+
+/// `unixAccess(SQLITE_ACCESS_EXISTS)`: the file exists and is not an empty regular file.
+fn access_exists(path: &Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|m| !m.is_file() || m.len() > 0)
+}
+
+/// `hasHotJournal` + `pager_playback(isHot = 1)`: what SQLite does to the database file
+/// before a reader may read it when a hot rollback journal is present, applied to `src` in
+/// memory. `page_size` is the pager's page size when the journal is played back (the header's
+/// page size read when the database was opened, else 4096).
+fn playback_journal(src: &mut Source, j: &[u8], page_size: u32) {
+    // hasHotJournal: an empty database file means the journal is stale (SQLite deletes it);
+    // otherwise the journal is hot when its first byte is not zero.
+    if src.len() == 0 || j.first().is_none_or(|&b| b == 0) {
+        return;
+    }
+    // A super-journal that does not exist means the transaction committed.
+    if let Some(name) = super_journal_name(j) {
+        #[cfg(unix)]
+        let path = {
+            use std::os::unix::ffi::OsStrExt;
+            std::path::PathBuf::from(std::ffi::OsStr::from_bytes(&name))
+        };
+        #[cfg(not(unix))]
+        let path = std::path::PathBuf::from(String::from_utf8_lossy(&name).into_owned());
+        if !access_exists(&path) {
+            return;
+        }
+    }
+    let sz_j = j.len() as u64;
+    // setSectorSize: the unix VFS reports SQLITE_IOCAP_POWERSAFE_OVERWRITE, so 512.
+    let mut sector: u64 = 512;
+    let mut page_size = page_size;
+    let mut journal_off: u64 = 0;
+    let mut db_size: u32 = 0;
+    let rd32 = |off: u64| -> Option<u32> {
+        let o = usize::try_from(off).ok()?;
+        be32(j, o)
+    };
+    loop {
+        // readJournalHdr
+        let hdr_off = if journal_off == 0 {
+            0
+        } else {
+            (journal_off - 1) / sector * sector + sector
+        };
+        if hdr_off + sector > sz_j {
+            return;
+        }
+        let Ok(h) = usize::try_from(hdr_off) else {
+            return;
+        };
+        if j.get(h..h + 8) != Some(JOURNAL_MAGIC.as_slice()) {
+            return;
+        }
+        let (Some(mut n_rec), Some(cksum_init), Some(mx_pg)) =
+            (rd32(hdr_off + 8), rd32(hdr_off + 12), rd32(hdr_off + 16))
+        else {
+            return;
+        };
+        if hdr_off == 0 {
+            let (Some(sec), Some(mut ps)) = (rd32(hdr_off + 20), rd32(hdr_off + 24)) else {
+                return;
+            };
+            if ps == 0 {
+                ps = page_size;
+            }
+            if !(512..=65536).contains(&ps)
+                || !(32..=0x10000).contains(&sec)
+                || !ps.is_power_of_two()
+                || !sec.is_power_of_two()
+            {
+                return;
+            }
+            page_size = ps;
+            sector = u64::from(sec);
+        }
+        journal_off = hdr_off + sector;
+        let ps = u64::from(page_size);
+        if n_rec == 0xffff_ffff {
+            n_rec = u32::try_from((sz_j - sector) / (ps + 8)).unwrap_or(u32::MAX);
+        }
+        if journal_off == sector {
+            // pager_truncate(mxPg)
+            if src.patch_size == 0 {
+                src.patch_size = ps;
+            }
+            let new_size = ps * u64::from(mx_pg);
+            let cur = src.len();
+            if cur > new_size {
+                src.truncate(new_size);
+            } else if cur + ps <= new_size && src.patch_size == ps {
+                src.write_page(u64::from(mx_pg) - 1, vec![0u8; page_size as usize]);
+            }
+            db_size = mx_pg;
+        }
+        let lck_pgno = PENDING_BYTE / page_size + 1;
+        for _ in 0..n_rec {
+            // pager_playback_one_page; a short read ends the playback.
+            let Some(pgno) = rd32(journal_off) else {
+                return;
+            };
+            let data_at = journal_off + 4;
+            let Some(data) = usize::try_from(data_at)
+                .ok()
+                .and_then(|d| j.get(d..d + page_size as usize))
+            else {
+                return;
+            };
+            journal_off += ps + 8;
+            if pgno == 0 || pgno == lck_pgno {
+                // SQLITE_DONE: nothing more to play back.
+                journal_off = sz_j;
+                break;
+            }
+            if pgno > db_size {
+                continue;
+            }
+            let Some(cksum) = rd32(journal_off - 4) else {
+                return;
+            };
+            // pager_cksum
+            let mut sum = cksum_init;
+            let mut i = page_size as usize - 200;
+            while i > 0 {
+                sum = sum.wrapping_add(u32::from(data.get(i).copied().unwrap_or(0)));
+                i = i.saturating_sub(200);
+            }
+            if sum != cksum {
+                journal_off = sz_j;
+                break;
+            }
+            if src.patch_size == ps {
+                src.write_page(u64::from(pgno) - 1, data.to_vec());
             }
         }
     }
@@ -216,6 +459,10 @@ fn wal_recover(data: Vec<u8>) -> Result<Option<Wal>, Error> {
     }))
 }
 
+/// What identifies a snapshot: the file header's change counter, the WAL size and the journal
+/// size (for detecting a concurrent writer).
+pub type Fingerprint = (Vec<u8>, u64, Option<u64>);
+
 /// A database image opened for reading the schema.
 pub struct Pager {
     src: Source,
@@ -228,48 +475,70 @@ pub struct Pager {
     pub n_pages: u32,
     cache: HashMap<u32, Rc<Vec<u8>>>,
     /// The header bytes 24..28 and the WAL length when the snapshot was taken.
-    pub fingerprint: (Vec<u8>, u64),
+    pub fingerprint: Fingerprint,
 }
 
 impl Pager {
     /// Open `path` read-only, with its committed `-wal` frames. A hot rollback journal is
-    /// `Unsupported` (SQLite would roll it back first).
+    /// played back in memory first, as SQLite would roll it back before reading (the files
+    /// are never written).
     pub fn open(path: &Path) -> Result<Pager, Error> {
         let f = File::open(path)
             .map_err(|e| Error::Unsupported(format!("unable to open database file: {e}")))?;
-        let len = f
-            .metadata()
-            .map_err(|e| Error::Unsupported(format!("unable to open database file: {e}")))?
-            .len();
         let side = |suffix: &str| {
             let mut p = path.as_os_str().to_os_string();
             p.push(suffix);
             std::path::PathBuf::from(p)
         };
-        if let Ok(mut j) = File::open(side("-journal")) {
-            let mut first = [0u8; 1];
-            if len > 0 && j.read(&mut first).unwrap_or(0) == 1 && first[0] != 0 {
-                return Err(Error::Unsupported(
-                    "a rollback journal is present (hot journal or a writer is active)".into(),
-                ));
-            }
-        }
+        let journal = std::fs::read(side("-journal")).ok();
         let mut wal_data = Vec::new();
         if let Ok(mut w) = File::open(side("-wal")) {
             w.read_to_end(&mut wal_data)
                 .map_err(|e| Error::Unsupported(format!("disk I/O error: {e}")))?;
         }
-        Pager::new(Source::File(f, len), wal_data)
+        Pager::new(Source::new(Base::File(f)), wal_data, journal)
+    }
+
+    /// In-memory images of the database file, its `-wal` and its `-journal`.
+    pub fn from_images(
+        db: Vec<u8>,
+        wal: Option<Vec<u8>>,
+        journal: Option<Vec<u8>>,
+    ) -> Result<Pager, Error> {
+        Pager::new(Source::new(Base::Mem(db)), wal.unwrap_or_default(), journal)
     }
 
     /// An in-memory database image (and WAL image).
+    #[cfg(test)]
     pub fn from_bytes(db: Vec<u8>, wal: Option<Vec<u8>>) -> Result<Pager, Error> {
-        Pager::new(Source::Mem(db), wal.unwrap_or_default())
+        Pager::from_images(db, wal, None)
     }
 
-    fn new(src: Source, wal_data: Vec<u8>) -> Result<Pager, Error> {
-        let file_len = src.len();
+    fn new(
+        mut src: Source,
+        wal_data: Vec<u8>,
+        journal: Option<Vec<u8>>,
+    ) -> Result<Pager, Error> {
         let wal_len = wal_data.len() as u64;
+        let mut raw = vec![0u8; 28];
+        src.read_at(0, &mut raw)?;
+        let fingerprint = (
+            raw.get(24..28).map(<[u8]>::to_vec).unwrap_or_default(),
+            wal_len,
+            journal.as_ref().map(|j| j.len() as u64),
+        );
+        if let Some(j) = &journal {
+            // sqlite3BtreeOpen read the header's page size (4096 when it is not valid).
+            let b = |k: usize| u32::from(raw.get(k).copied().unwrap_or(0));
+            let ps = (b(16) << 8) | (b(17) << 16);
+            let ps = if (512..=65536).contains(&ps) && ps.is_power_of_two() {
+                ps
+            } else {
+                4096
+            };
+            playback_journal(&mut src, j, ps);
+        }
+        let file_len = src.len();
         let mut p = Pager {
             src,
             wal: None,
@@ -278,7 +547,7 @@ impl Pager {
             encoding: 1,
             n_pages: 0,
             cache: HashMap::new(),
-            fingerprint: (Vec::new(), wal_len),
+            fingerprint,
         };
         if file_len == 0 {
             // An empty database (SQLite deletes a WAL that belongs to an empty file).
@@ -349,26 +618,26 @@ impl Pager {
         }
         let enc = be32(&h, 56).unwrap_or(0) & 3;
         p.encoding = if enc == 0 { 1 } else { enc };
-        let mut fh = vec![0u8; 28];
-        p.src.read_at(0, &mut fh)?;
-        p.fingerprint.0 = fh.get(24..28).map(<[u8]>::to_vec).unwrap_or_default();
         Ok(p)
     }
 
     /// Re-read what identifies the snapshot (for detecting a concurrent writer).
-    pub fn current_fingerprint(path: &Path) -> (Vec<u8>, u64) {
+    pub fn current_fingerprint(path: &Path) -> Fingerprint {
         let mut head = vec![0u8; 28];
         if let Ok(mut f) = File::open(path) {
             let _ = f.read(&mut head);
         }
-        let mut p = path.as_os_str().to_os_string();
-        p.push("-wal");
-        let wal_len = std::fs::metadata(std::path::PathBuf::from(p))
-            .map(|m| m.len())
-            .unwrap_or(0);
+        let side_len = |suffix: &str| {
+            let mut p = path.as_os_str().to_os_string();
+            p.push(suffix);
+            std::fs::metadata(std::path::PathBuf::from(p))
+                .ok()
+                .map(|m| m.len())
+        };
         (
             head.get(24..28).map(<[u8]>::to_vec).unwrap_or_default(),
-            wal_len,
+            side_len("-wal").unwrap_or(0),
+            side_len("-journal"),
         )
     }
 

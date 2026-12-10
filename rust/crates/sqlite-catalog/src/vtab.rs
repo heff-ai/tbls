@@ -65,8 +65,204 @@ pub fn connect(
     declare(module, &decl)
 }
 
+/// The pragmas of the Go build that are eponymous table-valued functions (`pragma_<name>`):
+/// those with `PragFlg_Result0` or `PragFlg_Result1` in `aPragmaName`, with their result
+/// columns (`pragCName`), whether they take an argument (`PragFlg_Result1`: hidden column
+/// `arg`) and a schema (`PragFlg_SchemaOpt` / `PragFlg_SchemaReq`: hidden column `schema`).
+/// Generated from the amalgamation of go-sqlite3 v1.14.53 and checked against
+/// `PRAGMA table_xinfo(pragma_<name>)` of that build for every name of `pragma_pragma_list`.
+const PRAGMA_TVFS: &[(&str, &[&str], bool, bool)] = &[
+    ("analysis_limit", &["analysis_limit"], false, false),
+    ("application_id", &["application_id"], false, false),
+    ("auto_vacuum", &["auto_vacuum"], false, true),
+    ("automatic_index", &["automatic_index"], false, false),
+    ("busy_timeout", &["timeout"], false, false),
+    ("cache_size", &["cache_size"], false, true),
+    ("cache_spill", &["cache_spill"], false, true),
+    ("cell_size_check", &["cell_size_check"], false, false),
+    ("checkpoint_fullfsync", &["checkpoint_fullfsync"], false, false),
+    ("collation_list", &["seq", "name"], false, false),
+    ("compile_options", &["compile_options"], false, false),
+    ("count_changes", &["count_changes"], false, false),
+    ("data_version", &["data_version"], false, false),
+    ("database_list", &["seq", "name", "file"], false, false),
+    ("defer_foreign_keys", &["defer_foreign_keys"], false, false),
+    ("empty_result_callbacks", &["empty_result_callbacks"], false, false),
+    ("encoding", &["encoding"], false, false),
+    ("foreign_key_check", &["table", "rowid", "parent", "fkid"], true, true),
+    ("foreign_key_list", &["id", "seq", "table", "from", "to", "on_update", "on_delete", "match"], true, true),
+    ("foreign_keys", &["foreign_keys"], false, false),
+    ("freelist_count", &["freelist_count"], false, false),
+    ("full_column_names", &["full_column_names"], false, false),
+    ("fullfsync", &["fullfsync"], false, false),
+    ("function_list", &["name", "builtin", "type", "enc", "narg", "flags"], false, false),
+    ("hard_heap_limit", &["hard_heap_limit"], false, false),
+    ("ignore_check_constraints", &["ignore_check_constraints"], false, false),
+    ("index_info", &["seqno", "cid", "name"], true, true),
+    ("index_list", &["seq", "name", "unique", "origin", "partial"], true, true),
+    ("index_xinfo", &["seqno", "cid", "name", "desc", "coll", "key"], true, true),
+    ("integrity_check", &["integrity_check"], true, true),
+    ("journal_mode", &["journal_mode"], false, true),
+    ("journal_size_limit", &["journal_size_limit"], false, true),
+    ("legacy_alter_table", &["legacy_alter_table"], false, false),
+    ("locking_mode", &["locking_mode"], false, true),
+    ("max_page_count", &["max_page_count"], false, true),
+    ("module_list", &["name"], false, false),
+    ("optimize", &["optimize"], true, false),
+    ("page_count", &["page_count"], false, true),
+    ("page_size", &["page_size"], false, true),
+    ("pragma_list", &["name"], false, false),
+    ("query_only", &["query_only"], false, false),
+    ("quick_check", &["quick_check"], true, true),
+    ("read_uncommitted", &["read_uncommitted"], false, false),
+    ("recursive_triggers", &["recursive_triggers"], false, false),
+    ("reverse_unordered_selects", &["reverse_unordered_selects"], false, false),
+    ("schema_version", &["schema_version"], false, false),
+    ("secure_delete", &["secure_delete"], false, false),
+    ("short_column_names", &["short_column_names"], false, false),
+    ("soft_heap_limit", &["soft_heap_limit"], false, false),
+    ("synchronous", &["synchronous"], false, true),
+    ("table_info", &["cid", "name", "type", "notnull", "dflt_value", "pk"], true, true),
+    ("table_list", &["schema", "name", "type", "ncol", "wr", "strict"], true, false),
+    ("table_xinfo", &["cid", "name", "type", "notnull", "dflt_value", "pk", "hidden"], true, true),
+    ("temp_store", &["temp_store"], false, false),
+    ("threads", &["threads"], false, false),
+    ("trusted_schema", &["trusted_schema"], false, false),
+    ("user_version", &["user_version"], false, false),
+    ("writable_schema", &["writable_schema"], false, false),
+];
+
+/// Whether `name` (lower case) is a pragma of the Go build (`pragmaLocate`).
+pub fn is_pragma(name: &str) -> bool {
+    ALL_PRAGMAS.contains(&name)
+}
+
+/// `pragma_pragma_list` of the Go build: every pragma name `pragmaLocate` knows.
+const ALL_PRAGMAS: &[&str] = &[
+    "analysis_limit",
+    "application_id",
+    "auto_vacuum",
+    "automatic_index",
+    "busy_timeout",
+    "cache_size",
+    "cache_spill",
+    "case_sensitive_like",
+    "cell_size_check",
+    "checkpoint_fullfsync",
+    "collation_list",
+    "compile_options",
+    "count_changes",
+    "data_version",
+    "database_list",
+    "defer_foreign_keys",
+    "empty_result_callbacks",
+    "encoding",
+    "foreign_key_check",
+    "foreign_key_list",
+    "foreign_keys",
+    "freelist_count",
+    "full_column_names",
+    "fullfsync",
+    "function_list",
+    "hard_heap_limit",
+    "ignore_check_constraints",
+    "incremental_vacuum",
+    "index_info",
+    "index_list",
+    "index_xinfo",
+    "integrity_check",
+    "journal_mode",
+    "journal_size_limit",
+    "legacy_alter_table",
+    "locking_mode",
+    "max_page_count",
+    "mmap_size",
+    "module_list",
+    "optimize",
+    "page_count",
+    "page_size",
+    "pragma_list",
+    "query_only",
+    "quick_check",
+    "read_uncommitted",
+    "recursive_triggers",
+    "reverse_unordered_selects",
+    "schema_version",
+    "secure_delete",
+    "short_column_names",
+    "shrink_memory",
+    "soft_heap_limit",
+    "synchronous",
+    "table_info",
+    "table_list",
+    "table_xinfo",
+    "temp_store",
+    "temp_store_directory",
+    "threads",
+    "trusted_schema",
+    "user_version",
+    "wal_autocheckpoint",
+    "wal_checkpoint",
+    "writable_schema",
+];
+
+/// `pragmaVtabConnect`: the declaration of `pragma_<name>`.
+fn pragma_declaration(pragma: &str) -> Option<String> {
+    let (name, cols, arg, schema) = PRAGMA_TVFS
+        .iter()
+        .find(|(n, ..)| n.eq_ignore_ascii_case(pragma))?;
+    let mut s = String::from("CREATE TABLE x");
+    let mut sep = '(';
+    for c in cols.iter() {
+        s.push(sep);
+        s.push_str(&format!("\"{c}\""));
+        sep = ',';
+    }
+    if cols.is_empty() {
+        s.push_str(&format!("(\"{name}\""));
+    }
+    if *arg {
+        s.push_str(",arg HIDDEN");
+    }
+    if *schema {
+        s.push_str(",schema HIDDEN");
+    }
+    s.push(')');
+    Some(s)
+}
+
+/// `sqlite3LocateTable` for a name that is not in the schema: the eponymous virtual table of
+/// that name (`sqlite3VtabEponymousTableInit`), as its columns, or the error its xConnect
+/// reports. `None`: no such eponymous table (`no such table`).
+///
+/// Eponymous are the modules whose `xCreate` is `xConnect` (or 0): `pragma_<name>` for the
+/// pragmas above (`sqlite3PragmaVtabRegister`), `json_each` / `json_tree` / `jsonb_each` /
+/// `jsonb_tree` (`sqlite3JsonVtabRegister`), `fts3tokenize` and `fts4aux` (connected with no
+/// module arguments).
+pub fn eponymous(name: &str) -> Option<Result<Vec<Column>, Error>> {
+    let lower = name.to_ascii_lowercase();
+    let decl = if let Some(p) = lower.strip_prefix("pragma_") {
+        pragma_declaration(p)?
+    } else {
+        match lower.as_str() {
+            "json_each" | "json_tree" | "jsonb_each" | "jsonb_tree" => {
+                "CREATE TABLE x(key,value,type,atom,id,parent,fullkey,path,json HIDDEN,root HIDDEN)"
+                    .to_string()
+            }
+            "fts3tokenize" => "CREATE TABLE x(input, token, start, end, position)".to_string(),
+            "fts4aux" => {
+                return Some(Err(Error::Sqlite(
+                    "invalid arguments to fts4aux constructor".into(),
+                )));
+            }
+            _ => return None,
+        }
+    };
+    Some(declare(name, &decl))
+}
+
 /// `sqlite3_declare_vtab` + the HIDDEN processing of `vtabCallConstructor`.
-fn declare(module: &str, decl: &str) -> Result<Vec<Column>, Error> {
+pub(crate) fn declare(module: &str, decl: &str) -> Result<Vec<Column>, Error> {
     let def = match Parser::new(decl).and_then(|mut p| p.parse_schema_stmt()) {
         Ok(Stmt::Table(d)) => d,
         _ => {

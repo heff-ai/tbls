@@ -4,8 +4,6 @@
 //! matching), `json.NewDecoder(r).Decode`, `map[string]interface{}` lookups and string
 //! encoding (`json.Marshal` with HTML escaping).
 
-use crate::goquote::quote_char;
-
 /// A parsed JSON value with the byte span of its literal text (for `json.RawMessage`).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Kind {
@@ -42,427 +40,404 @@ impl Node {
 
 const MAX_NESTING_DEPTH: usize = 10000;
 
-#[derive(Clone, Copy, PartialEq)]
-enum Step {
-    BeginValue,
-    BeginValueOrEmpty,
-    BeginStringOrEmpty,
-    BeginString,
-    EndValue,
-    EndTop,
-    InString,
-    InStringEsc,
-    InStringEscU(u8),
-    Neg,
-    One,
-    Zero,
-    Dot,
-    Dot0,
-    E,
-    ESign,
-    E0,
-    Lit(&'static [u8], &'static str, usize),
-    Error,
+// Go 1.27's encoding/json is implemented on encoding/json/v2 (GOEXPERIMENT=jsonv2 is on by
+// default): syntax errors come from jsontext's decoder, transformed by
+// `transformSyntacticError` (" (expecting ...)" dropped unless "in literal", and v2's
+// wording replaced by v1's).
+
+/// A syntax error from the jsontext-style validator.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Syntax {
+    /// `io.ErrUnexpectedEOF` (Unmarshal: "unexpected end of JSON input"; Decoder:
+    /// "unexpected EOF").
+    Eof,
+    /// The legacy message text.
+    Msg(String),
+    /// A message whose rune quoting needs Unicode tables beyond Latin-1.
+    Unsupported,
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Parse {
-    ObjectKey,
-    ObjectValue,
-    ArrayValue,
-}
-
-/// Port of Go's `encoding/json` scanner (validation only).
-struct Scanner {
-    step: Step,
-    end_top: bool,
-    parse_state: Vec<Parse>,
-    err: Option<String>,
-}
-
-#[derive(PartialEq)]
-enum Op {
-    Continue,
-    End,
-    Error,
-}
-
-fn is_space(c: u8) -> bool {
+fn is_ws(c: u8) -> bool {
     c == b' ' || c == b'\t' || c == b'\r' || c == b'\n'
 }
 
-fn is_hex(c: u8) -> bool {
-    c.is_ascii_hexdigit()
+/// `jsonwire.QuoteRune` of the first rune of `b`.
+fn quote_rune(b: &[u8]) -> Option<String> {
+    let (r, n) = decode_rune(b);
+    if r == '\u{FFFD}' && n == 1 {
+        return Some(format!("'\\x{:x}'", b.first().copied().unwrap_or(0)));
+    }
+    crate::goquote::quote_rune(r)
 }
 
-impl Scanner {
-    fn new() -> Self {
-        Scanner {
-            step: Step::BeginValue,
-            end_top: false,
-            parse_state: Vec::new(),
-            err: None,
+/// `NewInvalidCharacterError(b, where)` after the v1 transform.
+fn invalid_char(b: &[u8], where_: &str) -> Syntax {
+    let Some(q) = quote_rune(b) else {
+        return Syntax::Unsupported;
+    };
+    let mut msg = format!("invalid character {q} {where_}");
+    if let Some(i) = msg.find(" (expecting")
+        && !msg.contains(" in literal")
+    {
+        msg.truncate(i);
+    }
+    for (from, to) in [
+        ("object name", "object key"),
+        ("at start of value", "looking for beginning of value"),
+        (
+            "at start of string",
+            "looking for beginning of object key string",
+        ),
+        ("after object value", "after object key:value pair"),
+        ("in number", "in numeric literal"),
+    ] {
+        if msg.contains(from) {
+            msg = msg.replacen(from, to, 1);
+            break;
         }
     }
+    Syntax::Msg(msg)
+}
 
-    fn error(&mut self, c: u8, context: &str) -> Op {
-        self.step = Step::Error;
-        self.err = Some(format!("invalid character {} {}", quote_char(c), context));
-        Op::Error
+/// `NewInvalidEscapeSequenceError(what)` (validateUTF8 is off in v1 mode).
+fn invalid_escape(what: &[u8]) -> Syntax {
+    let Ok(w) = std::str::from_utf8(what) else {
+        return Syntax::Unsupported;
+    };
+    let need_escape = w.chars().any(|c| {
+        c == '`'
+            || c == '\u{FFFD}'
+            || c.is_whitespace()
+            || crate::goquote::is_print(c) != Some(true)
+    });
+    if w.chars()
+        .any(|c| crate::goquote::is_print(c).is_none() && c != '\u{FFFD}')
+    {
+        return Syntax::Unsupported;
+    }
+    let what_s = if w.chars().count() == 1 {
+        match quote_rune(what) {
+            Some(q) => q,
+            None => return Syntax::Unsupported,
+        }
+    } else if need_escape {
+        match crate::goquote::quote(w) {
+            Some(q) => q,
+            None => return Syntax::Unsupported,
+        }
+    } else {
+        format!("`{w}`")
+    };
+    Syntax::Msg(format!("invalid escape sequence {what_s} in string"))
+}
+
+struct V<'a> {
+    b: &'a [u8],
+}
+
+impl V<'_> {
+    fn at(&self, i: usize) -> Option<u8> {
+        self.b.get(i).copied()
+    }
+    fn rest(&self, i: usize) -> &[u8] {
+        self.b.get(i..).unwrap_or_default()
+    }
+    fn ws(&self, mut i: usize) -> usize {
+        while self.at(i).is_some_and(is_ws) {
+            i += 1;
+        }
+        i
     }
 
-    fn push(&mut self, c: u8, p: Parse) -> Op {
-        self.parse_state.push(p);
-        if self.parse_state.len() <= MAX_NESTING_DEPTH {
-            return Op::Continue;
-        }
-        self.error(c, "exceeded max depth")
-    }
-
-    fn pop(&mut self) {
-        self.parse_state.pop();
-        if self.parse_state.is_empty() {
-            self.step = Step::EndTop;
-            self.end_top = true;
-        } else {
-            self.step = Step::EndValue;
-        }
-    }
-
-    fn eof(&mut self) -> Op {
-        if self.err.is_some() {
-            return Op::Error;
-        }
-        if self.end_top {
-            return Op::End;
-        }
-        self.step(b' ');
-        if self.end_top {
-            return Op::End;
-        }
-        if self.err.is_none() {
-            self.err = Some("unexpected end of JSON input".to_string());
-        }
-        Op::Error
-    }
-
-    fn begin_value(&mut self, c: u8) -> Op {
-        if is_space(c) {
-            return Op::Continue;
-        }
+    fn value(&self, pos: usize, depth: usize) -> Result<usize, Syntax> {
+        let Some(c) = self.at(pos) else {
+            return Err(Syntax::Eof);
+        };
         match c {
-            b'{' => {
-                self.step = Step::BeginStringOrEmpty;
-                self.push(c, Parse::ObjectKey)
-            }
-            b'[' => {
-                self.step = Step::BeginValueOrEmpty;
-                self.push(c, Parse::ArrayValue)
-            }
-            b'"' => {
-                self.step = Step::InString;
-                Op::Continue
-            }
-            b'-' => {
-                self.step = Step::Neg;
-                Op::Continue
-            }
-            b'0' => {
-                self.step = Step::Zero;
-                Op::Continue
-            }
-            b't' => {
-                self.step = Step::Lit(b"rue", "true", 0);
-                Op::Continue
-            }
-            b'f' => {
-                self.step = Step::Lit(b"alse", "false", 0);
-                Op::Continue
-            }
-            b'n' => {
-                self.step = Step::Lit(b"ull", "null", 0);
-                Op::Continue
-            }
-            b'1'..=b'9' => {
-                self.step = Step::One;
-                Op::Continue
-            }
-            _ => self.error(c, "looking for beginning of value"),
+            b'n' => self.literal(pos, b"null"),
+            b'f' => self.literal(pos, b"false"),
+            b't' => self.literal(pos, b"true"),
+            b'"' => self.string(pos),
+            b'-' | b'0'..=b'9' => self.number(pos),
+            b'{' => self.object(pos, depth),
+            b'[' => self.array(pos, depth),
+            _ => Err(invalid_char(self.rest(pos), "at start of value")),
         }
     }
 
-    fn end_value(&mut self, c: u8) -> Op {
-        let n = self.parse_state.len();
-        if n == 0 {
-            self.step = Step::EndTop;
-            self.end_top = true;
-            return self.end_top_step(c);
-        }
-        if is_space(c) {
-            self.step = Step::EndValue;
-            return Op::Continue;
-        }
-        let ps = self.parse_state[n - 1];
-        match ps {
-            Parse::ObjectKey => {
-                if c == b':' {
-                    self.parse_state[n - 1] = Parse::ObjectValue;
-                    self.step = Step::BeginValue;
-                    return Op::Continue;
+    fn literal(&self, pos: usize, lit: &[u8]) -> Result<usize, Syntax> {
+        let word = std::str::from_utf8(lit).unwrap_or("");
+        for (i, &want) in lit.iter().enumerate() {
+            match self.at(pos + i) {
+                None => return Err(Syntax::Eof),
+                Some(c) if c != want => {
+                    return Err(invalid_char(
+                        self.rest(pos + i),
+                        &format!("in literal {word} (expecting '{}')", want as char),
+                    ));
                 }
-                self.error(c, "after object key")
-            }
-            Parse::ObjectValue => {
-                if c == b',' {
-                    self.parse_state[n - 1] = Parse::ObjectKey;
-                    self.step = Step::BeginString;
-                    return Op::Continue;
-                }
-                if c == b'}' {
-                    self.pop();
-                    return Op::Continue;
-                }
-                self.error(c, "after object key:value pair")
-            }
-            Parse::ArrayValue => {
-                if c == b',' {
-                    self.step = Step::BeginValue;
-                    return Op::Continue;
-                }
-                if c == b']' {
-                    self.pop();
-                    return Op::Continue;
-                }
-                self.error(c, "after array element")
+                _ => {}
             }
         }
+        Ok(pos + lit.len())
     }
 
-    fn end_top_step(&mut self, c: u8) -> Op {
-        if !is_space(c) {
-            self.error(c, "after top-level value");
+    fn number(&self, pos: usize) -> Result<usize, Syntax> {
+        let mut n = pos;
+        if self.at(n) == Some(b'-') {
+            n += 1;
         }
-        Op::End
+        match self.at(n) {
+            None => return Err(Syntax::Eof),
+            Some(b'0') => n += 1,
+            Some(b'1'..=b'9') => {
+                n += 1;
+                while self.at(n).is_some_and(|c| c.is_ascii_digit()) {
+                    n += 1;
+                }
+            }
+            Some(_) => return Err(invalid_char(self.rest(n), "in number (expecting digit)")),
+        }
+        if self.at(n) == Some(b'.') {
+            n += 1;
+            match self.at(n) {
+                None => return Err(Syntax::Eof),
+                Some(c) if c.is_ascii_digit() => n += 1,
+                Some(_) => return Err(invalid_char(self.rest(n), "in number (expecting digit)")),
+            }
+            while self.at(n).is_some_and(|c| c.is_ascii_digit()) {
+                n += 1;
+            }
+        }
+        if matches!(self.at(n), Some(b'e') | Some(b'E')) {
+            n += 1;
+            if matches!(self.at(n), Some(b'-') | Some(b'+')) {
+                n += 1;
+            }
+            match self.at(n) {
+                None => return Err(Syntax::Eof),
+                Some(c) if c.is_ascii_digit() => n += 1,
+                Some(_) => return Err(invalid_char(self.rest(n), "in number (expecting digit)")),
+            }
+            while self.at(n).is_some_and(|c| c.is_ascii_digit()) {
+                n += 1;
+            }
+        }
+        Ok(n)
     }
 
-    fn step(&mut self, c: u8) -> Op {
-        match self.step {
-            Step::BeginValue => self.begin_value(c),
-            Step::BeginValueOrEmpty => {
-                if is_space(c) {
-                    return Op::Continue;
-                }
-                if c == b']' {
-                    return self.end_value(c);
-                }
-                self.begin_value(c)
+    fn string(&self, pos: usize) -> Result<usize, Syntax> {
+        match self.at(pos) {
+            None => return Err(Syntax::Eof),
+            Some(b'"') => {}
+            Some(_) => {
+                return Err(invalid_char(
+                    self.rest(pos),
+                    "at start of string (expecting '\"')",
+                ));
             }
-            Step::BeginStringOrEmpty => {
-                if is_space(c) {
-                    return Op::Continue;
-                }
-                if c == b'}' {
-                    let n = self.parse_state.len();
-                    if let Some(p) = n.checked_sub(1).and_then(|i| self.parse_state.get_mut(i)) {
-                        *p = Parse::ObjectValue;
+        }
+        let mut n = pos + 1;
+        loop {
+            let Some(c) = self.at(n) else {
+                return Err(Syntax::Eof);
+            };
+            if (b' '..0x80).contains(&c) && c != b'\\' && c != b'"' {
+                n += 1;
+                continue;
+            }
+            if c == b'"' {
+                return Ok(n + 1);
+            }
+            let (r, rn) = decode_rune(self.rest(n));
+            if rn > 1 {
+                n += rn;
+            } else if r == '\\' {
+                let Some(e) = self.at(n + 1) else {
+                    return Err(Syntax::Eof);
+                };
+                match e {
+                    b'/' | b'"' | b'\\' | b'b' | b'f' | b'n' | b'r' | b't' => n += 2,
+                    b'u' => {
+                        let rest = self.rest(n);
+                        if rest.len() < 6 {
+                            if has_escaped_utf16_prefix(rest) {
+                                return Err(Syntax::Eof);
+                            }
+                            return Err(invalid_escape(rest));
+                        }
+                        let hex = rest.get(2..6).unwrap_or_default();
+                        if !hex.iter().all(|c| c.is_ascii_hexdigit()) {
+                            return Err(invalid_escape(rest.get(..6).unwrap_or_default()));
+                        }
+                        n += 6;
                     }
-                    return self.end_value(c);
+                    _ => return Err(invalid_escape(self.b.get(n..n + 2).unwrap_or_default())),
                 }
-                self.begin_string(c)
+            } else if r == '\u{FFFD}' {
+                if !full_rune(self.rest(n)) {
+                    return Err(Syntax::Eof);
+                }
+                n += 1;
+            } else {
+                // r < ' '
+                return Err(invalid_char(
+                    self.rest(n),
+                    "in string (expecting non-control character)",
+                ));
             }
-            Step::BeginString => self.begin_string(c),
-            Step::EndValue => self.end_value(c),
-            Step::EndTop => self.end_top_step(c),
-            Step::InString => {
-                if c == b'"' {
-                    self.step = Step::EndValue;
-                    return Op::Continue;
-                }
-                if c == b'\\' {
-                    self.step = Step::InStringEsc;
-                    return Op::Continue;
-                }
-                if c < 0x20 {
-                    return self.error(c, "in string literal");
-                }
-                Op::Continue
-            }
-            Step::InStringEsc => match c {
-                b'b' | b'f' | b'n' | b'r' | b't' | b'\\' | b'/' | b'"' => {
-                    self.step = Step::InString;
-                    Op::Continue
-                }
-                b'u' => {
-                    self.step = Step::InStringEscU(0);
-                    Op::Continue
-                }
-                _ => self.error(c, "in string escape code"),
-            },
-            Step::InStringEscU(i) => {
-                if is_hex(c) {
-                    self.step = if i == 3 {
-                        Step::InString
-                    } else {
-                        Step::InStringEscU(i + 1)
-                    };
-                    return Op::Continue;
-                }
-                self.error(c, "in \\u hexadecimal character escape")
-            }
-            Step::Neg => {
-                if c == b'0' {
-                    self.step = Step::Zero;
-                    return Op::Continue;
-                }
-                if c.is_ascii_digit() {
-                    self.step = Step::One;
-                    return Op::Continue;
-                }
-                self.error(c, "in numeric literal")
-            }
-            Step::One => {
-                if c.is_ascii_digit() {
-                    return Op::Continue;
-                }
-                self.zero(c)
-            }
-            Step::Zero => self.zero(c),
-            Step::Dot => {
-                if c.is_ascii_digit() {
-                    self.step = Step::Dot0;
-                    return Op::Continue;
-                }
-                self.error(c, "after decimal point in numeric literal")
-            }
-            Step::Dot0 => {
-                if c.is_ascii_digit() {
-                    return Op::Continue;
-                }
-                if c == b'e' || c == b'E' {
-                    self.step = Step::E;
-                    return Op::Continue;
-                }
-                self.end_value(c)
-            }
-            Step::E => {
-                if c == b'+' || c == b'-' {
-                    self.step = Step::ESign;
-                    return Op::Continue;
-                }
-                self.e_sign(c)
-            }
-            Step::ESign => self.e_sign(c),
-            Step::E0 => {
-                if c.is_ascii_digit() {
-                    return Op::Continue;
-                }
-                self.end_value(c)
-            }
-            Step::Lit(rest, word, i) => {
-                let want = rest.get(i).copied().unwrap_or(b' ');
-                if c == want {
-                    self.step = if i + 1 == rest.len() {
-                        Step::EndValue
-                    } else {
-                        Step::Lit(rest, word, i + 1)
-                    };
-                    return Op::Continue;
-                }
-                let msg = format!("in literal {word} (expecting {})", quote_char(want));
-                self.error(c, &msg)
-            }
-            Step::Error => Op::Error,
         }
     }
 
-    fn begin_string(&mut self, c: u8) -> Op {
-        if is_space(c) {
-            return Op::Continue;
+    fn object(&self, pos: usize, depth: usize) -> Result<usize, Syntax> {
+        if depth == MAX_NESTING_DEPTH + 1 {
+            return Err(Syntax::Msg("exceeded max depth".into()));
         }
-        if c == b'"' {
-            self.step = Step::InString;
-            return Op::Continue;
+        let mut pos = self.ws(pos + 1);
+        match self.at(pos) {
+            None => return Err(Syntax::Eof),
+            Some(b'}') => return Ok(pos + 1),
+            _ => {}
         }
-        self.error(c, "looking for beginning of object key string")
+        loop {
+            pos = self.ws(pos);
+            pos = self.string(pos)?;
+            pos = self.ws(pos);
+            match self.at(pos) {
+                None => return Err(Syntax::Eof),
+                Some(b':') => pos += 1,
+                Some(_) => {
+                    return Err(invalid_char(
+                        self.rest(pos),
+                        "after object name (expecting ':')",
+                    ));
+                }
+            }
+            pos = self.ws(pos);
+            pos = self.value(pos, depth + 1)?;
+            pos = self.ws(pos);
+            match self.at(pos) {
+                None => return Err(Syntax::Eof),
+                Some(b',') => pos += 1,
+                Some(b'}') => return Ok(pos + 1),
+                Some(_) => {
+                    return Err(invalid_char(
+                        self.rest(pos),
+                        "after object value (expecting ',' or '}')",
+                    ));
+                }
+            }
+        }
     }
 
-    fn zero(&mut self, c: u8) -> Op {
-        if c == b'.' {
-            self.step = Step::Dot;
-            return Op::Continue;
+    fn array(&self, pos: usize, depth: usize) -> Result<usize, Syntax> {
+        if depth == MAX_NESTING_DEPTH + 1 {
+            return Err(Syntax::Msg("exceeded max depth".into()));
         }
-        if c == b'e' || c == b'E' {
-            self.step = Step::E;
-            return Op::Continue;
+        let mut pos = self.ws(pos + 1);
+        match self.at(pos) {
+            None => return Err(Syntax::Eof),
+            Some(b']') => return Ok(pos + 1),
+            _ => {}
         }
-        self.end_value(c)
-    }
-
-    fn e_sign(&mut self, c: u8) -> Op {
-        if c.is_ascii_digit() {
-            self.step = Step::E0;
-            return Op::Continue;
+        loop {
+            pos = self.ws(pos);
+            pos = self.value(pos, depth + 1)?;
+            pos = self.ws(pos);
+            match self.at(pos) {
+                None => return Err(Syntax::Eof),
+                Some(b',') => pos += 1,
+                Some(b']') => return Ok(pos + 1),
+                Some(_) => {
+                    return Err(invalid_char(
+                        self.rest(pos),
+                        "after array element (expecting ',' or ']')",
+                    ));
+                }
+            }
         }
-        self.error(c, "in exponent of numeric literal")
     }
 }
 
-/// Go's `checkValid`: the `*json.SyntaxError` text, if any.
-pub fn check_valid(data: &[u8]) -> Result<(), String> {
-    let mut s = Scanner::new();
-    for &c in data {
-        if s.step(c) == Op::Error {
-            return Err(s.err.unwrap_or_default());
+/// `jsonwire.hasEscapedUTF16Prefix(b, false)`.
+fn has_escaped_utf16_prefix(b: &[u8]) -> bool {
+    for (i, &c) in b.iter().enumerate() {
+        match i {
+            0 if c != b'\\' => return false,
+            1 if c != b'u' => return false,
+            2..=5 if !c.is_ascii_hexdigit() => return false,
+            _ => {}
         }
     }
-    if s.eof() == Op::Error {
-        return Err(s.err.unwrap_or_default());
+    true
+}
+
+/// `utf8.FullRune(b)`.
+fn full_rune(b: &[u8]) -> bool {
+    let Some(&b0) = b.first() else {
+        return false;
+    };
+    let (need, lo, hi) = match b0 {
+        0x00..=0x7F => return true,
+        0xC2..=0xDF => (2, 0x80, 0xBF),
+        0xE0 => (3, 0xA0, 0xBF),
+        0xE1..=0xEC | 0xEE..=0xEF => (3, 0x80, 0xBF),
+        0xED => (3, 0x80, 0x9F),
+        0xF0 => (4, 0x90, 0xBF),
+        0xF1..=0xF3 => (4, 0x80, 0xBF),
+        0xF4 => (4, 0x80, 0x8F),
+        _ => return true,
+    };
+    if b.len() >= need {
+        return true;
+    }
+    if b.get(1).is_some_and(|&c| c < lo || c > hi) {
+        return true;
+    }
+    if b.get(2).is_some_and(|&c| !(0x80..=0xBF).contains(&c)) {
+        return true;
+    }
+    false
+}
+
+/// `json.Unmarshal`'s syntax check: Err(message) as Go prints it.
+pub fn check_valid(data: &[u8]) -> Result<(), String> {
+    match check_valid_syntax(data) {
+        Ok(()) => Ok(()),
+        Err(Syntax::Eof) => Err("unexpected end of JSON input".into()),
+        Err(Syntax::Msg(m)) => Err(m),
+        Err(Syntax::Unsupported) => Err(UNSUPPORTED_SYNTAX.into()),
+    }
+}
+
+/// Marker text for syntax errors whose rune quoting is not reproduced.
+pub const UNSUPPORTED_SYNTAX: &str = "\u{0}gcpauth: unsupported JSON syntax error text";
+
+fn check_valid_syntax(data: &[u8]) -> Result<(), Syntax> {
+    let v = V { b: data };
+    let pos = v.ws(0);
+    let end = v.value(pos, 0)?;
+    let end = v.ws(end);
+    if end < data.len() {
+        return Err(invalid_char(v.rest(end), "after top-level value"));
     }
     Ok(())
 }
 
-/// Result of `json.NewDecoder(bytes).Decode(&v)`'s read of the first value: the byte range
-/// of the value, or Go's error text (`EOF`, `unexpected EOF`, a syntax error).
+/// `json.NewDecoder(bytes).Decode(&v)`'s read of the first value: its byte range, or Go's
+/// error text (`EOF`, `unexpected EOF`, a syntax error).
 pub fn decoder_first_value(data: &[u8]) -> Result<(usize, usize), String> {
-    // Skip leading whitespace (Decoder.peek / readValue).
-    let mut i = 0;
-    while i < data.len() && data.get(i).is_some_and(|&c| is_space(c)) {
-        i += 1;
-    }
-    if i == data.len() {
+    let v = V { b: data };
+    let pos = v.ws(0);
+    if pos >= data.len() {
         return Err("EOF".to_string());
     }
-    let start = i;
-    let mut s = Scanner::new();
-    // Go's Decoder.readValue: step through bytes; a value that ends at a delimiter is
-    // complete when the scanner reports End (scanEnd is reported for the byte after it).
-    let mut j = start;
-    while j < data.len() {
-        let c = data.get(j).copied().unwrap_or(b' ');
-        // Go: "if v := scan.step(scan, c); v >= scanEndObject { switch v { case
-        // scanEndObject, scanEndArray: if stateEndValue(scan, ' ') == scanEnd {
-        // scanp = i+1; break Input } case scanEnd: break Input; case scanError: ... } }"
-        let before_depth = s.parse_state.len();
-        let op = s.step(c);
-        match op {
-            Op::Error => return Err(s.err.unwrap_or_default()),
-            Op::End => return Ok((start, j)),
-            Op::Continue => {
-                if (c == b'}' || c == b']') && before_depth == 1 && s.parse_state.is_empty() {
-                    return Ok((start, j + 1));
-                }
-            }
-        }
-        j += 1;
+    match v.value(pos, 0) {
+        Ok(end) => Ok((pos, end)),
+        Err(Syntax::Eof) => Err("unexpected EOF".to_string()),
+        Err(Syntax::Msg(m)) => Err(m),
+        Err(Syntax::Unsupported) => Err(UNSUPPORTED_SYNTAX.into()),
     }
-    // At EOF: a complete top-level scalar is accepted (scan.eof() == scanEnd), else
-    // io.ErrUnexpectedEOF.
-    if s.eof() == Op::End {
-        return Ok((start, data.len()));
-    }
-    // Go reports a syntax error found at EOF? scanner.eof only reports "unexpected end";
-    // the Decoder maps a non-space-only remainder to io.ErrUnexpectedEOF.
-    Err("unexpected EOF".to_string())
 }
 
 /// Go `utf8.DecodeRune`: (rune, size); invalid encodings give (U+FFFD, 1).
@@ -542,7 +517,7 @@ impl Parser<'_> {
     }
 
     fn ws(&mut self) {
-        while self.pos < self.data.len() && is_space(self.peek()) {
+        while self.pos < self.data.len() && is_ws(self.peek()) {
             self.pos += 1;
         }
     }
@@ -705,6 +680,14 @@ pub fn parse(data: &[u8]) -> Result<Node, String> {
     Ok(parse_valid(data))
 }
 
+fn syntax_err(t: String) -> DecodeError {
+    if t == UNSUPPORTED_SYNTAX {
+        DecodeError::Unsupported("a JSON syntax error at a rune beyond Latin-1".into())
+    } else {
+        DecodeError::Go(t)
+    }
+}
+
 // ---------------------------------------------------------------------------------------
 // Typed decoding into Go structs.
 
@@ -712,6 +695,7 @@ pub fn parse(data: &[u8]) -> Result<Node, String> {
 #[derive(Clone, Copy)]
 pub enum Ty {
     Str,
+    Bool,
     /// `int` / `int64` (both 64-bit on linux/amd64); the name is the Go type name.
     Int(&'static str),
     /// `*int`.
@@ -749,6 +733,7 @@ pub struct StructDef {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Val {
     Str(String),
+    Bool(bool),
     Int(i64),
     PtrInt(Option<i64>),
     StrSlice(Option<Vec<String>>),
@@ -791,6 +776,10 @@ impl Rec {
             Some(Val::Str(s)) => s.clone(),
             _ => String::new(),
         }
+    }
+
+    pub fn bool(&self, name: &str) -> bool {
+        matches!(self.get(name), Some(Val::Bool(true)))
     }
 
     pub fn int(&self, name: &str) -> i64 {
@@ -841,6 +830,7 @@ impl Rec {
 fn zero_val(ty: Ty) -> Val {
     match ty {
         Ty::Str | Ty::Time => Val::Str(String::new()),
+        Ty::Bool => Val::Bool(false),
         Ty::Int(_) | Ty::ExpirationTime => Val::Int(0),
         Ty::PtrInt => Val::PtrInt(None),
         Ty::StrSlice => Val::StrSlice(None),
@@ -877,10 +867,13 @@ struct Ctx<'a> {
     saved: Option<DecodeError>,
 }
 
+/// The error context of Go 1.27's encoding/json (implemented on json/v2, GOEXPERIMENT
+/// jsonv2 is on by default): the root type's name and the JSON path of the value.
 struct ErrCtx {
-    /// `reflect.Type.Name()` of the innermost struct, if any.
-    struct_name: Option<&'static str>,
-    stack: Vec<&'static str>,
+    /// `reflect.Type.Name()` of the value passed to Unmarshal (after one pointer):
+    /// "" for anonymous structs and for `var f *T; json.Unmarshal(b, &f)`.
+    root_name: &'static str,
+    path: Vec<String>,
 }
 
 impl Ctx<'_> {
@@ -888,11 +881,25 @@ impl Ctx<'_> {
         if self.saved.is_some() {
             return;
         }
-        let msg = if ec.struct_name.is_some() || !ec.stack.is_empty() {
+        if ec.path.iter().any(|p| p.contains(['~', '/'])) {
+            self.saved = Some(DecodeError::Unsupported(
+                "a JSON path with '~' or '/' in a type error (JSON pointer escaping)".into(),
+            ));
+            return;
+        }
+        // In json/v2's UnmarshalTypeError conversion, Struct is only set for errors below
+        // the root value.
+        let msg = if !ec.path.is_empty() {
+            let field = ec.path.join(".");
+            let last = ec.path.last().map(String::as_str).unwrap_or("");
+            let into_what = if !last.is_empty() && last.bytes().all(|b| b.is_ascii_digit()) {
+                ""
+            } else {
+                "Go struct field "
+            };
             format!(
-                "json: cannot unmarshal {value} into Go struct field {}.{} of type {type_string}",
-                ec.struct_name.unwrap_or(""),
-                ec.stack.join(".")
+                "json: cannot unmarshal {value} into {into_what}{}.{field} of type {type_string}",
+                ec.root_name
             )
         } else {
             format!("json: cannot unmarshal {value} into Go value of type {type_string}")
@@ -934,6 +941,11 @@ fn decode_into(ctx: &mut Ctx, node: &Node, ty: Ty, cur: &mut Val, ec: &mut ErrCt
             Kind::String(s) => *cur = Val::Str(s.clone()),
             _ => ctx.save_type_error(ec, node.value_name(), "string"),
         },
+        Ty::Bool => match &node.kind {
+            Kind::Null => {}
+            Kind::Bool(b) => *cur = Val::Bool(*b),
+            _ => ctx.save_type_error(ec, node.value_name(), "bool"),
+        },
         Ty::Int(tn) => match &node.kind {
             Kind::Null => {}
             Kind::Number(n) => match parse_go_int(n) {
@@ -973,7 +985,9 @@ fn decode_into(ctx: &mut Ctx, node: &Node, ty: Ty, cur: &mut Val, ec: &mut ErrCt
                     // Elements reuse the existing backing array (Go keeps old values for
                     // elements that are null).
                     let mut v = Val::Str(prev.get_mut(i).map(std::mem::take).unwrap_or_default());
+                    ec.path.push(i.to_string());
                     decode_into(ctx, it, Ty::Str, &mut v, ec);
+                    ec.path.pop();
                     if let Val::Str(s) = v {
                         out.push(s);
                     }
@@ -991,7 +1005,9 @@ fn decode_into(ctx: &mut Ctx, node: &Node, ty: Ty, cur: &mut Val, ec: &mut ErrCt
                 };
                 for (k, v) in members {
                     let mut ev = Val::Str(String::new());
+                    ec.path.push(k.clone());
                     decode_into(ctx, v, Ty::Str, &mut ev, ec);
+                    ec.path.pop();
                     let s = match ev {
                         Val::Str(s) => s,
                         _ => String::new(),
@@ -1042,7 +1058,7 @@ fn decode_into(ctx: &mut Ctx, node: &Node, ty: Ty, cur: &mut Val, ec: &mut ErrCt
         Ty::ExpirationTime => match &node.kind {
             Kind::Null => {}
             Kind::Number(n) => match parse_go_int(n) {
-                Some(i) => *cur = Val::Int(i.min(i64::from(i32::MAX))),
+                Some(i) => *cur = Val::Int(i64::from(i.min(i64::from(i32::MAX)) as i32)),
                 None => ctx.unsupported("a non-integer expires_in (json.Number.Int64 error)"),
             },
             _ => ctx.unsupported("a non-number expires_in (json.Number unmarshal)"),
@@ -1050,7 +1066,13 @@ fn decode_into(ctx: &mut Ctx, node: &Node, ty: Ty, cur: &mut Val, ec: &mut ErrCt
     }
 }
 
-fn decode_struct(ctx: &mut Ctx, node: &Node, def: &'static StructDef, rec: &mut Rec, ec: &mut ErrCtx) {
+fn decode_struct(
+    ctx: &mut Ctx,
+    node: &Node,
+    def: &'static StructDef,
+    rec: &mut Rec,
+    ec: &mut ErrCtx,
+) {
     let members = match &node.kind {
         Kind::Object(m) => m,
         Kind::Null => return,
@@ -1060,24 +1082,14 @@ fn decode_struct(ctx: &mut Ctx, node: &Node, def: &'static StructDef, rec: &mut 
         }
     };
     for (key, v) in members {
-        let f = def
-            .fields
-            .iter()
-            .find(|f| f.name == key)
-            .or_else(|| {
-                let fk = fold_name(key);
-                def.fields.iter().find(|f| fold_name(f.name) == fk)
-            });
+        let f = def.fields.iter().find(|f| f.name == key).or_else(|| {
+            let fk = fold_name(key);
+            def.fields.iter().find(|f| fold_name(f.name) == fk)
+        });
         let Some(f) = f else {
             continue;
         };
-        let orig_struct = ec.struct_name;
-        let orig_len = ec.stack.len();
-        if let Some(emb) = f.embedded_in {
-            ec.stack.push(emb);
-        }
-        ec.struct_name = Some(def.name);
-        ec.stack.push(f.name);
+        ec.path.push(key.clone());
         if let Some(slot) = rec.get_mut(f.name) {
             let mut cur = std::mem::replace(slot, Val::Int(0));
             decode_into(ctx, v, f.ty, &mut cur, ec);
@@ -1085,23 +1097,33 @@ fn decode_struct(ctx: &mut Ctx, node: &Node, def: &'static StructDef, rec: &mut 
                 *slot = cur;
             }
         }
-        ec.stack.truncate(orig_len);
-        ec.struct_name = orig_struct;
+        ec.path.pop();
     }
 }
 
-/// `json.Unmarshal(data, &v)` where `v` is a `T` (or `*T`, allocated) with `T = def`.
+/// `json.Unmarshal(data, &v)` where `v` is a `T` with `T = def`.
 pub fn unmarshal_struct(data: &[u8], def: &'static StructDef) -> Result<Rec, DecodeError> {
-    let node = parse(data).map_err(DecodeError::Go)?;
-    decode_node_struct(data, &node, def)
+    let node = parse(data).map_err(syntax_err)?;
+    decode_node_struct(data, &node, def, def.name)
+}
+
+/// `var f *T; json.Unmarshal(data, &f)` (the root type is `*T`, whose name is "").
+pub fn unmarshal_struct_ptr(data: &[u8], def: &'static StructDef) -> Result<Rec, DecodeError> {
+    let node = parse(data).map_err(syntax_err)?;
+    decode_node_struct(data, &node, def, "")
 }
 
 /// Decode an already parsed value into `def` (top level).
-pub fn decode_node_struct(data: &[u8], node: &Node, def: &'static StructDef) -> Result<Rec, DecodeError> {
+pub fn decode_node_struct(
+    data: &[u8],
+    node: &Node,
+    def: &'static StructDef,
+    root_name: &'static str,
+) -> Result<Rec, DecodeError> {
     let mut ctx = Ctx { data, saved: None };
     let mut ec = ErrCtx {
-        struct_name: None,
-        stack: Vec::new(),
+        root_name,
+        path: Vec::new(),
     };
     let mut rec = Rec::zero(def);
     decode_struct(&mut ctx, node, def, &mut rec, &mut ec);
@@ -1113,10 +1135,10 @@ pub fn decode_node_struct(data: &[u8], node: &Node, def: &'static StructDef) -> 
 
 /// `json.NewDecoder(strings.NewReader(s)).Decode(&v)` into a struct.
 pub fn decoder_decode_struct(data: &[u8], def: &'static StructDef) -> Result<Rec, DecodeError> {
-    let (s, e) = decoder_first_value(data).map_err(DecodeError::Go)?;
+    let (s, e) = decoder_first_value(data).map_err(syntax_err)?;
     let sub = data.get(s..e).unwrap_or_default();
     let node = parse_valid(sub);
-    decode_node_struct(sub, &node, def)
+    decode_node_struct(sub, &node, def, def.name)
 }
 
 /// `json.Unmarshal(data, &m)` with `m map[string]interface{}` and then `m[key].(string)`.
@@ -1148,7 +1170,7 @@ pub enum AnyVal {
 /// `json.Unmarshal(data, &m)` into `map[string]interface{}`: Ok(lookup of key), or the
 /// error. Errors of numbers that overflow float64 are not reproduced.
 pub fn map_lookup(data: &[u8], key: &str) -> Result<AnyVal, DecodeError> {
-    let node = parse(data).map_err(DecodeError::Go)?;
+    let node = parse(data).map_err(syntax_err)?;
     let Kind::Object(members) = &node.kind else {
         return Err(DecodeError::Go(format!(
             "json: cannot unmarshal {} into Go value of type map[string]interface {{}}",
@@ -1210,8 +1232,12 @@ pub fn append_string(out: &mut String, s: &str) {
 
 fn push_u00(out: &mut String, b: u8) {
     out.push_str("\\u00");
-    out.push(HEX[usize::from(b >> 4)] as char);
-    out.push(HEX[usize::from(b & 0xF)] as char);
+    out.push(char::from(
+        HEX.get(usize::from(b >> 4)).copied().unwrap_or(b'0'),
+    ));
+    out.push(char::from(
+        HEX.get(usize::from(b & 0xF)).copied().unwrap_or(b'0'),
+    ));
 }
 
 /// `json.Marshal` of a `[]string` (non-nil).
@@ -1227,12 +1253,21 @@ pub fn append_str_slice(out: &mut String, v: &[String]) {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 mod tests {
     use super::*;
 
     #[test]
     fn syntax_errors() {
-        assert_eq!(check_valid(b"").unwrap_err(), "unexpected end of JSON input");
+        assert_eq!(
+            check_valid(b"").unwrap_err(),
+            "unexpected end of JSON input"
+        );
         assert_eq!(
             check_valid(b"x").unwrap_err(),
             "invalid character 'x' looking for beginning of value"
@@ -1259,7 +1294,10 @@ mod tests {
     #[test]
     fn decoder_first() {
         assert_eq!(decoder_first_value(b"  ").unwrap_err(), "EOF");
-        assert_eq!(decoder_first_value(b"{\"a\":").unwrap_err(), "unexpected EOF");
+        assert_eq!(
+            decoder_first_value(b"{\"a\":").unwrap_err(),
+            "unexpected EOF"
+        );
         assert_eq!(decoder_first_value(b"{} junk").unwrap(), (0, 2));
         assert_eq!(decoder_first_value(b" 12 ").unwrap(), (1, 3));
         assert_eq!(decoder_first_value(b"12").unwrap(), (0, 2));

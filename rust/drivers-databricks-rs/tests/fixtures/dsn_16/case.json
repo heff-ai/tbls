@@ -1,0 +1,6 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/p?catalog=c&token=a%23b",
+ "env": {},
+ "unordered": false,
+ "expect_unsupported": false
+}

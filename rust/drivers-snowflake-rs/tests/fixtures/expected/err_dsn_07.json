@@ -1,0 +1,8 @@
+{
+ "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&privateKey=!!",
+ "error": "260010: Base64 decode failed",
+ "json": null,
+ "json_inline": null,
+ "stderr": "",
+ "requests": []
+}

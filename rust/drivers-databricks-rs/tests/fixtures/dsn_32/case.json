@@ -1,0 +1,6 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/p?catalog=c&schema=s%26timezone%3DUTC%26x%3D1&token=t",
+ "env": {},
+ "unordered": false,
+ "expect_unsupported": true
+}

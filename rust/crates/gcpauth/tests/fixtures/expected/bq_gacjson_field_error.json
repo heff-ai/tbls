@@ -1,0 +1,6 @@
+{
+  "name": "bq_gacjson_field_error",
+  "construct_error": "json: cannot unmarshal string into Go struct field credentialsFile.delegates of type []string",
+  "requests": [],
+  "api_calls": []
+}

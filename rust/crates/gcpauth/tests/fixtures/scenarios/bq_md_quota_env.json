@@ -1,0 +1,22 @@
+{
+  "name": "bq_md_quota_env",
+  "service": "bigquery",
+  "env": {
+    "GCE_METADATA_HOST": "{{HTTP}}",
+    "GOOGLE_CLOUD_QUOTA_PROJECT": "qp-env"
+  },
+  "files": {},
+  "routes": [
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "path": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fbigquery",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\": \"md-tok\", \"expires_in\": 3599, \"token_type\": \"Bearer\"}"
+    }
+  ],
+  "calls": 1
+}

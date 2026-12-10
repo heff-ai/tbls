@@ -1,0 +1,276 @@
+{
+ "self_url": "https://dbc-mock.cloud.databricks.com",
+ "host_metadata": {
+  "status": 404,
+  "body": ""
+ },
+ "feature_flags": {
+  "status": 200,
+  "body": {
+   "flags": [
+    {
+     "name": "databricks.partnerplatform.clientConfigsFeatureFlags.enableTelemetryForGoDriver",
+     "value": "false"
+    }
+   ],
+   "ttl_seconds": 900
+  }
+ },
+ "queries": [
+  {
+   "match": "SELECT VERSION()",
+   "columns": [
+    [
+     "version()",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "4.0.0 0000000000000000000000000000000000000000"
+    ]
+   ]
+  },
+  {
+   "match": "SELECT current_catalog()",
+   "columns": [
+    [
+     "current_catalog()",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "workspace"
+    ]
+   ]
+  },
+  {
+   "match": "SELECT current_schema()",
+   "columns": [
+    [
+     "current_schema()",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "nesting_examples"
+    ]
+   ]
+  },
+  {
+   "match": "FROM system.information_schema.tables",
+   "columns": [
+    [
+     "table_schema",
+     "STRING"
+    ],
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "table_type",
+     "STRING"
+    ],
+    [
+     "table_comment",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "nesting_examples",
+     "orders",
+     "MANAGED",
+     "E-commerce orders with complex nested data structures"
+    ]
+   ]
+  },
+  {
+   "match": "FROM system.information_schema.columns",
+   "columns": [
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "column_name",
+     "STRING"
+    ],
+    [
+     "data_type",
+     "STRING"
+    ],
+    [
+     "is_nullable",
+     "STRING"
+    ],
+    [
+     "column_default",
+     "STRING"
+    ],
+    [
+     "column_comment",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "orders",
+     "order_id",
+     "STRING",
+     "YES",
+     null,
+     "Unique identifier for each order"
+    ],
+    [
+     "orders",
+     "order_date",
+     "TIMESTAMP",
+     "YES",
+     null,
+     "Date and time when the order was placed"
+    ],
+    [
+     "orders",
+     "total_amount",
+     "DECIMAL",
+     "YES",
+     null,
+     "Total order amount in the base currency"
+    ],
+    [
+     "orders",
+     "customer",
+     "STRUCT",
+     "YES",
+     null,
+     "Customer information as a simple struct"
+    ],
+    [
+     "orders",
+     "shipping_address",
+     "STRUCT",
+     "YES",
+     null,
+     "Shipping address with nested coordinate struct"
+    ],
+    [
+     "orders",
+     "applied_coupon_codes",
+     "ARRAY",
+     "YES",
+     null,
+     "List of coupon codes applied to this order"
+    ],
+    [
+     "orders",
+     "line_items",
+     "ARRAY",
+     "YES",
+     null,
+     "Order line items with product details and pricing"
+    ],
+    [
+     "orders",
+     "payment_info",
+     "STRUCT",
+     "YES",
+     null,
+     "Payment information including method, billing, and transaction history"
+    ],
+    [
+     "orders",
+     "product_metadata",
+     "MAP",
+     "YES",
+     null,
+     "Key-value pairs for custom product attributes and metadata"
+    ],
+    [
+     "orders",
+     "fulfillment_events",
+     "ARRAY",
+     "YES",
+     null,
+     "Order fulfillment history with packaging and shipping details"
+    ]
+   ]
+  },
+  {
+   "match": "FROM system.information_schema.table_constraints",
+   "columns": [
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "constraint_name",
+     "STRING"
+    ],
+    [
+     "constraint_type",
+     "STRING"
+    ],
+    [
+     "constraint_columns",
+     "ARRAY<STRING>"
+    ],
+    [
+     "referenced_table_name",
+     "STRING"
+    ],
+    [
+     "referenced_columns",
+     "ARRAY<STRING>"
+    ]
+   ],
+   "rows": []
+  },
+  {
+   "match": "FROM system.information_schema.referential_constraints",
+   "columns": [
+    [
+     "constraint_name",
+     "STRING"
+    ],
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "column_name",
+     "STRING"
+    ],
+    [
+     "unique_constraint_catalog",
+     "STRING"
+    ],
+    [
+     "unique_constraint_schema",
+     "STRING"
+    ],
+    [
+     "unique_constraint_name",
+     "STRING"
+    ],
+    [
+     "referenced_table_name",
+     "STRING"
+    ],
+    [
+     "referenced_column_name",
+     "STRING"
+    ],
+    [
+     "ordinal_position",
+     "INT"
+    ]
+   ],
+   "rows": []
+  }
+ ],
+ "tables": {}
+}

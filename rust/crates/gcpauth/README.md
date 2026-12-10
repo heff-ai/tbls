@@ -1,0 +1,156 @@
+# gcpauth
+
+Pure-Rust port of how tbls (Go 1.27.3) obtains Google credentials for `bq://` (BigQuery) and
+`spanner://` (Spanner): `datasource/gcp.go` on top of
+
+- `cloud.google.com/go/auth` v0.24.1-0.20261001053825-dbc26066f70a (`credentials.DetectDefault`,
+  credential files, `httptransport`/`grpctransport` per-request auth) — both clients use this
+  "new auth" path by default (`EnableNewAuthLibrary`),
+- `golang.org/x/oauth2` v0.38.0 / `golang.org/x/oauth2/google` (`GOOGLE_APPLICATION_CREDENTIALS_JSON`,
+  and the base credentials of the impersonation client),
+- `google.golang.org/api` v0.304.0 `impersonate.CredentialsTokenSource` (old-auth `transport/http`),
+- `cloud.google.com/go/compute/metadata` v0.10.0 (`OnGCE`, metadata server, retries),
+- `github.com/k1LoW/duration` v1.2.0 (`GOOGLE_IMPERSONATE_SERVICE_ACCOUNT_LIFETIME`).
+
+Errors are `schema_rs::Error::Go(exact Go text)`; anything not reproduced is
+`Error::Unsupported(why)` (decline), never a silent difference. No unsafe, no C, no WASM.
+
+## API
+
+```rust
+use std::sync::Arc;
+use gcpauth::{Ctx, ProcessEnv, ProcessState, Service, SystemClock};
+use gcpauth::gohttp_transport::GoHttpTransport; // feature "gohttp"
+
+// One Ctx per process (ProcessState::global() holds metadata.OnGCE's sync.Once and the
+// cached project id; GoHttpTransport pools connections).
+let ctx = Ctx {
+    http: Arc::new(GoHttpTransport::new()),
+    // `env` of datasource_rs::Analysis::{Bigquery,Spanner}: what tbls os.Setenv's from the
+    // DSN (GOOGLE_APPLICATION_CREDENTIALS from creds=/credentials=/google_application_credentials=).
+    // Go's Setenv persists for the rest of the process: keep the overlay process-wide.
+    env: Arc::new(ProcessEnv { overlay: env }),
+    clock: Arc::new(SystemClock),
+    process: ProcessState::global(),
+};
+
+// What NewBigqueryClient / NewSpannerClient do with credentials (construction time:
+// GOOGLE_APPLICATION_CREDENTIALS_JSON parsing, impersonation token fetch, ADC detection,
+// quota project). Errors are the texts tbls prints.
+let auth: gcpauth::ClientAuth = gcpauth::client_auth(Service::Bigquery, &ctx)?;
+
+// Per API request (authTransport.RoundTrip / grpcCredentialsProvider.GetRequestMetadata):
+auth.authorization()?            // -> Option<String>: the Authorization value (None: no auth)
+auth.authorization_ex()          // same, error carries Go's chain flags (TokErr)
+auth.request_headers()?          // BigQuery: [("Authorization", ..), ("X-Goog-User-Project", ..)]
+                                 // Spanner gRPC metadata: [("authorization", ..), ("x-goog-user-project", ..)]
+auth.quota_project()             // Option<&str>
+auth.is_no_auth()                // Spanner with SPANNER_EMULATOR_HOST
+```
+
+`Transport` (src/http.rs) is the seam: `round_trip(&Request) -> Result<Response, HttpError>`
+and `lookup_host`. `GoHttpTransport` (feature `gohttp`) maps each `ClientProfile` to the Go
+client the library uses (auth `DefaultClient` 30s timeout + proxy env; oauth2
+`http.DefaultClient`; metadata client without proxy, 2s dial, 5s timeout; 1s context for
+`universe/universe-domain`). Tests use an in-memory transport.
+
+### Glue: what the drivers must add around it
+
+- **BigQuery** (`drivers/bq` port): `client_auth` errors already include
+  `bigquery: constructing client: ` where `bigquery.NewClient` adds it (tbls' own
+  GAC_JSON/impersonation errors are bare, as in Go). A per-request error `e` is returned by
+  Go's `http.Client` as `Get "<url>": <e>` and `bigquery.runWithRetry` retries it (backoff 1s,
+  x2, max 32s, until the context ends: `retry failed with context deadline exceeded; last
+  error: ...`) when `e.retryable_for_bigquery()` or the whole `url.Error` text contains
+  `connection refused` / `connection reset`. Project `*detect-project-id*` (credential-based
+  project detection) is not handled here: decline it.
+- **Spanner** (`drivers/spanner` port): Go detects credentials once per
+  `gtransport.DialPool` (call `client_auth(Service::Spanner, ..)` once per pool; note
+  `cloudspanner.NewClient` builds its built-in metrics exporter first unless
+  `SPANNER_DISABLE_BUILTIN_METRICS=true`, which may surface the same credential errors
+  earlier). The per-RPC error is
+  `rpc error: code = Unauthenticated desc = transport: per-RPC creds failed due to error: <e>`
+  at the gRPC layer; tbls printed, live:
+  `spanner: code = "Unauthenticated", desc = "transport: per-RPC creds failed due to error: <e>", requestID = "..."`.
+- The transport must add what Go's adds: `User-Agent: Go-http-client/1.1` when unset (Go
+  uses HTTP/2 and `Go-http-client/2.0` towards Google; cosmetic), `Accept-Encoding: gzip` with
+  transparent decompression, `Content-Length` from the body.
+
+## What is covered (Go behavior reproduced)
+
+- `GOOGLE_APPLICATION_CREDENTIALS[_JSON]` precedence exactly as gcp.go (JSON only when the
+  file variable is empty; JSON must be `service_account`; JSON + impersonation =
+  `multiple credential options provided`, after the impersonation token was fetched).
+- ADC search (env file, `$HOME/.config/gcloud/application_default_credentials.json`, GCE
+  metadata via `OnGCE`: `GCE_METADATA_HOST`, the 169.254.169.254 HTTP probe and the
+  `metadata.google.internal.` DNS probe racing, DMI product name), with both libraries' texts.
+- Credential files: `service_account` (BigQuery: OAuth 2LO JWT-bearer, RS256 with the auth-lib
+  claim order; Spanner: self-signed JWT with scopes; non-default universe: self-signed),
+  `authorized_user` (refresh token; the file's `token_uri` is ignored by the auth library but
+  honored by x/oauth2), `impersonated_service_account`, `external_account` (file and URL
+  subject tokens, text/json formats, STS exchange, SA impersonation, workforce
+  `userProject`), `external_account_authorized_user`, OAuth client files (auth handler error).
+- `GOOGLE_APPLICATION_CREDENTIALS_JSON` via x/oauth2 (jws claim order, `audience` override,
+  RetrieveError → `auth.Error` adaptation, token type normalisation).
+- Impersonation (`GOOGLE_IMPERSONATE_SERVICE_ACCOUNT`, lifetime parsed with k1LoW/duration,
+  `%.fs` formatting, 12h limit, eager static token when lifetime ≠ 0, lazy cached otherwise),
+  base credentials through `google.FindDefaultCredentials` (service account / authorized
+  user / metadata), quota project header, `url.Error` texts.
+- Token caches: `auth.CachedTokenProvider` (225s early expiry, async refresh while stale,
+  blocking when invalid), `oauth2.ReuseTokenSource` (10s), `StaticTokenSource` (never
+  refreshed, as in Go).
+- Metadata server: token with `scopes=`, retries (5xx/429/reset/refused/temporary, 5
+  attempts, jittered backoff), `NotDefinedError`, `compute: Received ...`, universe domain.
+- Universe-domain check per request, quota project (`GOOGLE_CLOUD_QUOTA_PROJECT` / file).
+- Go 1.27's `encoding/json` is implemented on json/v2 (GOEXPERIMENT jsonv2 is on by default
+  in 1.27.3): syntax errors, `UnmarshalTypeError` texts (root type name, JSON-path fields,
+  array-index form), case-insensitive field matching, invalid UTF-8 handling are those of v2.
+
+## Unsupported (declines)
+
+gdch_service_account; external_account with AWS, executable or X.509 sources (their
+validation errors are reproduced); executable credential sources (would run a program);
+EC (non-RSA) private keys and keys Go's x509 would reject or accept differently (multi-prime,
+< 1024 bits, bad CRT values, unusual exponents) — the only reproduced parse error is the
+empty-DER one; id_token in an x/oauth2 JWT response; non-null `expiry` / non-number
+`expires_in` in x/oauth2 token JSON; mTLS/S2A/DirectPath (`GOOGLE_API_USE_CLIENT_CERTIFICATE`,
+a `certificate_config.json` or `.secureConnect` file, `EXPERIMENTAL_GOOGLE_API_USE_S2A`,
+`GOOGLE_API_USE_MTLS_ENDPOINT=always`, `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS`);
+`GOOGLE_API_GO_EXPERIMENTAL_{ENABLE,DISABLE}_NEW_AUTH_LIB`; Regional Access Boundary
+(`GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED`); external_account/impersonated/gdch types through
+x/oauth2 (impersonation base credentials); `GOOGLE_CLOUD_UNIVERSE_DOMAIN` with impersonation;
+`%q`/rune quoting of characters beyond Latin-1 in error texts; non-UTF-8 env values, bodies or
+form values inside error texts; `HOME` unset (Go uses `user.Current`); metadata suffixes /
+impersonation principals with `%`, `?`, `#`; token lifetimes overflowing `time.Duration`.
+
+## Proof (ADR-008)
+
+The Go oracle (`tests/fixtures/probe/main.go.txt`, built outside the repository as a module
+with `replace github.com/k1LoW/tbls => /home/user/tbls` and tbls' go.sum) runs gcp.go's code
+(copied verbatim, plus a test endpoint option) with the real libraries against fake token,
+STS, IAM, metadata and API servers (plain HTTP, and a MITM HTTPS proxy with a test CA for
+the fixed `https://oauth2.googleapis.com` / `iamcredentials.googleapis.com` endpoints, and a
+TLS gRPC server for Spanner), one process per scenario. It records every request (method,
+host, URI, headers, form/JSON bodies; JWTs decoded with `iat`/`exp` made relative and the
+RS256 signature verified) and the construction and per-request errors.
+
+- `tests/go_oracle.rs`: 182 scenarios (`tests/fixtures/scenarios`, generator
+  `tests/fixtures/gen_scenarios.py`): 180 identical to Go, 2 declared Unsupported (gdch), 0
+  mismatches.
+- `tests/go_batch.rs`: 141 `encoding/json` cases (Unmarshal/Decoder into the credential
+  structs), 28 `time.Parse(RFC3339)`, 36 `duration.Parse`: 0 mismatches.
+- `tests/gohttp_loopback.rs` (feature `gohttp`): service-account exchange and metadata token
+  over real HTTP connections with crates/gohttp.
+
+Regenerate: copy `tests/fixtures/probe/*.txt` to a scratch module (drop `.txt`), `go build -o
+probe .`, then `run_all.sh`. Tests need neither Go nor network. Live (real Google, needs
+credentials): `GCPAUTH_LIVE=bigquery|spanner cargo test --features gohttp live -- --nocapture`;
+`cargo run --features gohttp --example authz -- bigquery|spanner` prints what gcpauth resolves.
+
+## Notes for reviewers
+
+- `GoHttpTransport` derives the `Timeout()`/`Temporary()`/retry flags Go's callers test from
+  gohttp's error texts (gohttp reports texts only): they only steer retries (metadata retries,
+  BigQuery `runWithRetry`), never texts. Exact classification needs gohttp to expose error kinds.
+- RS256 signing uses RustCrypto `rsa` 0.9 with blinding (`sign_with_rng`); PKCS#1 v1.5
+  signatures are deterministic, so they equal Go's for the same key and claims.

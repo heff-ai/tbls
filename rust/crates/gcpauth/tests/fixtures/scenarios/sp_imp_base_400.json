@@ -1,0 +1,24 @@
+{
+  "name": "sp_imp_base_400",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json",
+    "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT": "target@p1.iam.gserviceaccount.com"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"service_account\", \"project_id\": \"p1\", \"private_key_id\": \"kid1\", \"private_key\": \"{{KEY}}\", \"client_email\": \"sa@p1.iam.gserviceaccount.com\", \"client_id\": \"123\", \"token_uri\": \"http://{{HTTP}}/token\"}"
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/token",
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"error\":\"invalid_grant\"}"
+    }
+  ],
+  "calls": 1
+}

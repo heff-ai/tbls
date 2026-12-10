@@ -1,0 +1,42 @@
+// mkkeys writes private keys in the PEM forms Go reads (PKCS#1, SEC 1, PKCS#8) and some
+// broken inputs, for gohttp's X509KeyPair tests.
+package main
+
+import (
+	"crypto/ecdsa"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
+	"os"
+)
+
+func readKey(path string) any {
+	b, _ := os.ReadFile(path)
+	blk, _ := pem.Decode(b)
+	k, err := x509.ParsePKCS8PrivateKey(blk.Bytes)
+	if err != nil {
+		panic(err)
+	}
+	return k
+}
+
+func write(path, typ string, der []byte) {
+	f, _ := os.Create(path)
+	pem.Encode(f, &pem.Block{Type: typ, Bytes: der})
+	f.Close()
+}
+
+func main() {
+	d := os.Args[1]
+	rk := readKey(d + "/good.key").(*rsa.PrivateKey)
+	write(d+"/good.pkcs1.key", "RSA PRIVATE KEY", x509.MarshalPKCS1PrivateKey(rk))
+	ek := readKey(d + "/ecdsa.key").(*ecdsa.PrivateKey)
+	sec1, _ := x509.MarshalECPrivateKey(ek)
+	write(d+"/ecdsa.sec1.key", "EC PRIVATE KEY", sec1)
+	write(d+"/garbage.key", "PRIVATE KEY", []byte{0x30, 0x03, 0x02, 0x01, 0x00})
+	write(d+"/weird.key", "OPENSSH PRIVATE KEY", []byte("x"))
+	os.WriteFile(d+"/empty.pem", []byte("no pem here\n"), 0o644)
+	cert, _ := os.ReadFile(d + "/good.pem")
+	key, _ := os.ReadFile(d + "/good.key")
+	os.WriteFile(d+"/certkey.pem", append(append([]byte{}, key...), cert...), 0o644)
+}

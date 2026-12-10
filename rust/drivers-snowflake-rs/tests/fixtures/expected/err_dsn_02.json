@@ -1,0 +1,8 @@
+{
+ "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?protocol=http",
+ "error": "260000: account is empty",
+ "json": null,
+ "json_inline": null,
+ "stderr": "",
+ "requests": []
+}

@@ -1,0 +1,6 @@
+{
+ "dsn": "databricks://adb-12.azuredatabricks.net:443/sql/1.0/warehouses/abc?catalog=workspace&schema=tpch&client_id=cid&client_secret=csec",
+ "env": {},
+ "unordered": false,
+ "expect_unsupported": false
+}

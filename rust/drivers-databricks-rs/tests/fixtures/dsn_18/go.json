@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/p?catalog=c&schema=s&client_id=i%3D&client_secret=s",
+ "error": "databricks: request error: error connecting: host=dbc-mock.cloud.databricks.com port=443, httpPath=/p: stop here"
+}

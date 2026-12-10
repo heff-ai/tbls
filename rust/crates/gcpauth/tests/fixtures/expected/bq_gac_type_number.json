@@ -1,0 +1,6 @@
+{
+  "name": "bq_gac_type_number",
+  "construct_error": "bigquery: constructing client: json: cannot unmarshal number into Go struct field fileTypeChecker.type of type string",
+  "requests": [],
+  "api_calls": []
+}

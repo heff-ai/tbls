@@ -1,0 +1,6 @@
+{
+  "name": "bq_ea_aws2",
+  "construct_error": "bigquery: constructing client: credentials: aws version '2' is not supported in the current build",
+  "requests": [],
+  "api_calls": []
+}

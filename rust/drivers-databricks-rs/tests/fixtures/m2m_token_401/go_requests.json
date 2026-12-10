@@ -1,0 +1,185 @@
+[
+ {
+  "method": "GET",
+  "target": "/.well-known/databricks-config",
+  "headers": {
+   "Accept": "application/json",
+   "Accept-Encoding": "gzip",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "Traceparent": "<random>",
+   "User-Agent": "unknown/0.0.0 databricks-sdk-go/0.199.0 go/1.27.3 os/linux"
+  },
+  "body": ""
+ },
+ {
+  "method": "GET",
+  "target": "/oidc/.well-known/oauth-authorization-server",
+  "headers": {
+   "Accept": "application/json",
+   "Accept-Encoding": "gzip",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "Traceparent": "<random>",
+   "User-Agent": "unknown/0.0.0 databricks-sdk-go/0.199.0 go/1.27.3 os/linux"
+  },
+  "body": ""
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Basic Y2lkOmNzZWM=",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "Traceparent": "<random>",
+   "Transfer-Encoding": "chunked",
+   "User-Agent": "unknown/0.0.0 databricks-sdk-go/0.199.0 go/1.27.3 os/linux"
+  },
+  "body": "grant_type=client_credentials&scope=all-apis"
+ },
+ {
+  "method": "GET",
+  "target": "/.well-known/databricks-config",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": ""
+ },
+ {
+  "method": "GET",
+  "target": "/oidc/.well-known/openid-configuration",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": ""
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Basic Y2lkOmNzZWM=",
+   "Content-Length": "44",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": "grant_type=client_credentials&scope=all-apis"
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Content-Length": "77",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": "client_id=cid&client_secret=csec&grant_type=client_credentials&scope=all-apis"
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Basic Y2lkOmNzZWM=",
+   "Content-Length": "44",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": "grant_type=client_credentials&scope=all-apis"
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Content-Length": "77",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": "client_id=cid&client_secret=csec&grant_type=client_credentials&scope=all-apis"
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Basic Y2lkOmNzZWM=",
+   "Content-Length": "44",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": "grant_type=client_credentials&scope=all-apis"
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Content-Length": "77",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": "client_id=cid&client_secret=csec&grant_type=client_credentials&scope=all-apis"
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Basic Y2lkOmNzZWM=",
+   "Content-Length": "44",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": "grant_type=client_credentials&scope=all-apis"
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Content-Length": "77",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": "client_id=cid&client_secret=csec&grant_type=client_credentials&scope=all-apis"
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Basic Y2lkOmNzZWM=",
+   "Content-Length": "44",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": "grant_type=client_credentials&scope=all-apis"
+ },
+ {
+  "method": "POST",
+  "target": "/oidc/v1/token",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Content-Length": "77",
+   "Content-Type": "application/x-www-form-urlencoded",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "Go-http-client/1.1"
+  },
+  "body": "client_id=cid&client_secret=csec&grant_type=client_credentials&scope=all-apis"
+ }
+]

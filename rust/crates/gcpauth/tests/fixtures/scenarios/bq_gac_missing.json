@@ -1,0 +1,10 @@
+{
+  "name": "bq_gac_missing",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/nope.json"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

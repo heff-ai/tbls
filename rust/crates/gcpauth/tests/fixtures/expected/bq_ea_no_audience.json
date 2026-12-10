@@ -1,0 +1,6 @@
+{
+  "name": "bq_ea_no_audience",
+  "construct_error": "bigquery: constructing client: externalaccount: Audience must be set",
+  "requests": [],
+  "api_calls": []
+}

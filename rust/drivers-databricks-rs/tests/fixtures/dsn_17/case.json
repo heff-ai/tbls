@@ -1,0 +1,6 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/p?catalog=c&client_id=i&client_secret=s%26x",
+ "env": {},
+ "unordered": false,
+ "expect_unsupported": false
+}

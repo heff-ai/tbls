@@ -1,0 +1,55 @@
+{
+  "name": "sp_isa_au",
+  "construct_error": null,
+  "requests": [
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "uri": "/token",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Content-Length": [
+          "111"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:client_id=cid.apps.googleusercontent.com&client_secret=csecret&grant_type=refresh_token&refresh_token=1%2F%2Frt"
+    },
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "uri": "/v1/projects/-/serviceAccounts/t@p.iam.gserviceaccount.com:generateAccessToken",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Authorization": [
+          "Bearer au-tok"
+        ],
+        "Content-Length": [
+          "171"
+        ],
+        "Content-Type": [
+          "application/json"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "{\"delegates\":[\"d1@p.iam.gserviceaccount.com\"],\"lifetime\":\"3600s\",\"scope\":[\"https://www.googleapis.com/auth/cloud-platform\",\"https://www.googleapis.com/auth/spanner.data\"]}"
+    }
+  ],
+  "api_calls": [
+    {
+      "metadata": null,
+      "error": "rpc error: code = Unauthenticated desc = transport: per-RPC creds failed due to error: credentials: status code 500: internal"
+    }
+  ]
+}

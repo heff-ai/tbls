@@ -1,0 +1,29 @@
+{
+  "name": "bq_md_bad_json",
+  "construct_error": null,
+  "requests": [
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "uri": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fbigquery",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Metadata-Flavor": [
+          "Google"
+        ],
+        "User-Agent": [
+          "gcloud-golang/0.1"
+        ]
+      },
+      "body": ""
+    }
+  ],
+  "api_calls": [
+    {
+      "metadata": null,
+      "error": "Get \"https://{{API}}/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false\": credentials: invalid token JSON from metadata: invalid character 'n' looking for beginning of object key string"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "bq_gac_missing",
+  "construct_error": "bigquery: constructing client: open {{DIR}}/nope.json: no such file or directory",
+  "requests": [],
+  "api_calls": []
+}

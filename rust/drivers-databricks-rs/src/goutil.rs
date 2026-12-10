@@ -11,7 +11,10 @@ pub fn atoi(s: &str) -> Result<i64, String> {
         _ => (false, s),
     };
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(format!("strconv.Atoi: parsing {}: invalid syntax", go_quote(s)));
+        return Err(format!(
+            "strconv.Atoi: parsing {}: invalid syntax",
+            go_quote(s)
+        ));
     }
     let mut v: i128 = 0;
     for b in digits.bytes() {
@@ -23,7 +26,8 @@ pub fn atoi(s: &str) -> Result<i64, String> {
     if neg {
         v = -v;
     }
-    i64::try_from(v).map_err(|_| format!("strconv.Atoi: parsing {}: value out of range", go_quote(s)))
+    i64::try_from(v)
+        .map_err(|_| format!("strconv.Atoi: parsing {}: value out of range", go_quote(s)))
 }
 
 /// Go `strconv.Quote` for printable strings (`%q`). Non-printable characters use Go's

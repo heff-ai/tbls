@@ -1,0 +1,62 @@
+{
+ "error": null,
+ "requests": [
+  {
+   "method": "POST",
+   "target": "/sql/1.0/warehouses/abc",
+   "headers": {
+    "Accept-Encoding": "gzip",
+    "Authorization": "Bearer dapi123",
+    "Content-Length": "63",
+    "Content-Type": "application/x-thrift",
+    "Host": "dbc-mock.cloud.databricks.com:443",
+    "User-Agent": "godatabrickssqlconnector/1.19.0"
+   },
+   "body": "thrift OpenSession type=1 seq=1 {1:{1:I32(0) 4:map() 1282:I64(42248) 1284:{} 1285:Bool(true)}}"
+  },
+  {
+   "method": "GET",
+   "target": "/api/2.0/connector-service/feature-flags/GOLANG/1.19.0",
+   "headers": {
+    "Accept-Encoding": "gzip",
+    "Authorization": "Bearer dapi123",
+    "Host": "dbc-mock.cloud.databricks.com",
+    "User-Agent": "godatabrickssqlconnector/1.19.0"
+   },
+   "body": ""
+  },
+  {
+   "method": "POST",
+   "target": "/sql/1.0/warehouses/abc",
+   "headers": {
+    "Accept-Encoding": "gzip",
+    "Authorization": "Bearer dapi123",
+    "Content-Length": "156",
+    "Content-Type": "application/x-thrift",
+    "Host": "dbc-mock.cloud.databricks.com:443",
+    "User-Agent": "godatabrickssqlconnector/1.19.0"
+   },
+   "body": "thrift ExecuteStatement type=1 seq=2 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}} 2:\"SELECT * FROM t\" 4:Bool(true) 1281:{1:I64(100000)} 1282:Bool(true) 1283:Bool(true) 1286:{1:Bool(true) 2:Bool(false) 3:Bool(true) 4:Bool(false)}}}"
+  },
+  {
+   "method": "POST",
+   "target": "/sql/1.0/warehouses/abc",
+   "headers": {
+    "Accept-Encoding": "gzip",
+    "Authorization": "Bearer dapi123",
+    "Content-Length": "83",
+    "Content-Type": "application/x-thrift",
+    "Host": "dbc-mock.cloud.databricks.com:443",
+    "User-Agent": "godatabrickssqlconnector/1.19.0"
+   },
+   "body": "thrift CloseSession type=1 seq=3 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}}}}"
+  }
+ ],
+ "go_rows": 1,
+ "unsupported_cells": 1,
+ "rows": [
+  [
+   "<UNSUPPORTED>"
+  ]
+ ]
+}

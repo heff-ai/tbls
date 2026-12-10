@@ -1,0 +1,1006 @@
+{
+ "self_url": "https://dbc-mock.cloud.databricks.com",
+ "host_metadata": {
+  "status": 404,
+  "body": ""
+ },
+ "feature_flags": {
+  "status": 200,
+  "body": {
+   "flags": [
+    {
+     "name": "databricks.partnerplatform.clientConfigsFeatureFlags.enableTelemetryForGoDriver",
+     "value": "false"
+    }
+   ],
+   "ttl_seconds": 900
+  }
+ },
+ "queries": [
+  {
+   "match": "SELECT VERSION()",
+   "columns": [
+    [
+     "version()",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "4.0.0 0000000000000000000000000000000000000000"
+    ]
+   ]
+  },
+  {
+   "match": "SELECT current_catalog()",
+   "columns": [
+    [
+     "current_catalog()",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "workspace"
+    ]
+   ]
+  },
+  {
+   "match": "SELECT current_schema()",
+   "columns": [
+    [
+     "current_schema()",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "tpch_sf1"
+    ]
+   ]
+  },
+  {
+   "match": "FROM system.information_schema.tables",
+   "columns": [
+    [
+     "table_schema",
+     "STRING"
+    ],
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "table_type",
+     "STRING"
+    ],
+    [
+     "table_comment",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "tpch_sf1",
+     "customer",
+     "MANAGED",
+     "Customer information including demographics and account details"
+    ],
+    [
+     "tpch_sf1",
+     "lineitem",
+     "MANAGED",
+     "Individual line items within orders, including pricing, shipping, and part details"
+    ],
+    [
+     "tpch_sf1",
+     "nation",
+     "MANAGED",
+     "Countries/nations with their associated regions"
+    ],
+    [
+     "tpch_sf1",
+     "orders",
+     "MANAGED",
+     "Customer orders with status, pricing, and processing information"
+    ],
+    [
+     "tpch_sf1",
+     "part",
+     "MANAGED",
+     "Parts catalog with manufacturing and pricing information"
+    ],
+    [
+     "tpch_sf1",
+     "partsupp",
+     "MANAGED",
+     "Association of parts with suppliers including available quantity and cost"
+    ],
+    [
+     "tpch_sf1",
+     "region",
+     "MANAGED",
+     "Geographic regions containing nations"
+    ],
+    [
+     "tpch_sf1",
+     "supplier",
+     "MANAGED",
+     "Suppliers with contact and account information"
+    ]
+   ]
+  },
+  {
+   "match": "FROM system.information_schema.columns",
+   "columns": [
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "column_name",
+     "STRING"
+    ],
+    [
+     "data_type",
+     "STRING"
+    ],
+    [
+     "is_nullable",
+     "STRING"
+    ],
+    [
+     "column_default",
+     "STRING"
+    ],
+    [
+     "column_comment",
+     "STRING"
+    ]
+   ],
+   "rows": [
+    [
+     "customer",
+     "C_CUSTKEY",
+     "LONG",
+     "NO",
+     null,
+     "Unique identifier for each customer"
+    ],
+    [
+     "customer",
+     "C_NAME",
+     "STRING",
+     "NO",
+     null,
+     "Name of the customer"
+    ],
+    [
+     "customer",
+     "C_ADDRESS",
+     "STRING",
+     "NO",
+     null,
+     "Complete address of the customer"
+    ],
+    [
+     "customer",
+     "C_NATIONKEY",
+     "LONG",
+     "NO",
+     null,
+     "Foreign key to the nation where customer is located"
+    ],
+    [
+     "customer",
+     "C_PHONE",
+     "STRING",
+     "NO",
+     null,
+     "Phone number of the customer"
+    ],
+    [
+     "customer",
+     "C_ACCTBAL",
+     "DECIMAL",
+     "NO",
+     null,
+     "Account balance of the customer"
+    ],
+    [
+     "customer",
+     "C_MKTSEGMENT",
+     "STRING",
+     "YES",
+     null,
+     "Market segment classification (e.g. BUILDING, AUTOMOBILE)"
+    ],
+    [
+     "customer",
+     "C_COMMENT",
+     "STRING",
+     "YES",
+     null,
+     "General comments about the customer"
+    ],
+    [
+     "lineitem",
+     "L_ORDERKEY",
+     "LONG",
+     "NO",
+     null,
+     "Foreign key to the parent order"
+    ],
+    [
+     "lineitem",
+     "L_PARTKEY",
+     "LONG",
+     "NO",
+     null,
+     "Foreign key to the part being ordered"
+    ],
+    [
+     "lineitem",
+     "L_SUPPKEY",
+     "LONG",
+     "NO",
+     null,
+     "Foreign key to the supplier of the part"
+    ],
+    [
+     "lineitem",
+     "L_LINENUMBER",
+     "LONG",
+     "NO",
+     null,
+     "Line number within the order (1, 2, 3, ...)"
+    ],
+    [
+     "lineitem",
+     "L_QUANTITY",
+     "DECIMAL",
+     "NO",
+     null,
+     "Quantity of the part ordered"
+    ],
+    [
+     "lineitem",
+     "L_EXTENDEDPRICE",
+     "DECIMAL",
+     "NO",
+     null,
+     "Extended price (quantity * unit price)"
+    ],
+    [
+     "lineitem",
+     "L_DISCOUNT",
+     "DECIMAL",
+     "NO",
+     null,
+     "Discount percentage applied to this line item"
+    ],
+    [
+     "lineitem",
+     "L_TAX",
+     "DECIMAL",
+     "NO",
+     null,
+     "Tax percentage applied to this line item"
+    ],
+    [
+     "lineitem",
+     "L_RETURNFLAG",
+     "STRING",
+     "NO",
+     null,
+     "Return flag (A=Available, N=Not available, R=Returned)"
+    ],
+    [
+     "lineitem",
+     "L_LINESTATUS",
+     "STRING",
+     "NO",
+     null,
+     "Line status (F=Fulfilled, O=Open)"
+    ],
+    [
+     "lineitem",
+     "L_SHIPDATE",
+     "DATE",
+     "NO",
+     null,
+     "Date when the line item was shipped"
+    ],
+    [
+     "lineitem",
+     "L_COMMITDATE",
+     "DATE",
+     "NO",
+     null,
+     "Date when delivery was committed"
+    ],
+    [
+     "lineitem",
+     "L_RECEIPTDATE",
+     "DATE",
+     "NO",
+     null,
+     "Date when the line item was received"
+    ],
+    [
+     "lineitem",
+     "L_SHIPINSTRUCT",
+     "STRING",
+     "NO",
+     null,
+     "Shipping instructions for this line item"
+    ],
+    [
+     "lineitem",
+     "L_SHIPMODE",
+     "STRING",
+     "NO",
+     null,
+     "Mode of shipping (TRUCK, MAIL, SHIP, AIR, etc.)"
+    ],
+    [
+     "lineitem",
+     "L_COMMENT",
+     "STRING",
+     "NO",
+     null,
+     "General comments about this line item"
+    ],
+    [
+     "nation",
+     "N_NATIONKEY",
+     "LONG",
+     "NO",
+     null,
+     "Unique identifier for each nation/country"
+    ],
+    [
+     "nation",
+     "N_NAME",
+     "STRING",
+     "NO",
+     null,
+     "Name of the nation/country"
+    ],
+    [
+     "nation",
+     "N_REGIONKEY",
+     "LONG",
+     "NO",
+     null,
+     "Foreign key to the region this nation belongs to"
+    ],
+    [
+     "nation",
+     "N_COMMENT",
+     "STRING",
+     "YES",
+     null,
+     "General comments about the nation"
+    ],
+    [
+     "orders",
+     "O_ORDERKEY",
+     "LONG",
+     "NO",
+     null,
+     "Unique identifier for each order"
+    ],
+    [
+     "orders",
+     "O_CUSTKEY",
+     "LONG",
+     "NO",
+     null,
+     "Foreign key to the customer who placed the order"
+    ],
+    [
+     "orders",
+     "O_ORDERSTATUS",
+     "STRING",
+     "NO",
+     null,
+     "Status of the order (F=Fulfilled, O=Open, P=Partial)"
+    ],
+    [
+     "orders",
+     "O_TOTALPRICE",
+     "DECIMAL",
+     "NO",
+     null,
+     "Total price of the order including all line items"
+    ],
+    [
+     "orders",
+     "O_ORDERDATE",
+     "DATE",
+     "NO",
+     null,
+     "Date when the order was placed"
+    ],
+    [
+     "orders",
+     "O_ORDERPRIORITY",
+     "STRING",
+     "NO",
+     null,
+     "Priority level assigned to the order"
+    ],
+    [
+     "orders",
+     "O_CLERK",
+     "STRING",
+     "NO",
+     null,
+     "Clerk who processed the order"
+    ],
+    [
+     "orders",
+     "O_SHIPPRIORITY",
+     "LONG",
+     "NO",
+     null,
+     "Shipping priority assigned to the order"
+    ],
+    [
+     "orders",
+     "O_COMMENT",
+     "STRING",
+     "NO",
+     null,
+     "General comments about the order"
+    ],
+    [
+     "part",
+     "P_PARTKEY",
+     "LONG",
+     "NO",
+     null,
+     "Unique identifier for each part in the catalog"
+    ],
+    [
+     "part",
+     "P_NAME",
+     "STRING",
+     "NO",
+     null,
+     "Name of the part"
+    ],
+    [
+     "part",
+     "P_MFGR",
+     "STRING",
+     "NO",
+     null,
+     "Manufacturer of the part"
+    ],
+    [
+     "part",
+     "P_BRAND",
+     "STRING",
+     "NO",
+     null,
+     "Brand name of the part"
+    ],
+    [
+     "part",
+     "P_TYPE",
+     "STRING",
+     "NO",
+     null,
+     "Type/category of the part"
+    ],
+    [
+     "part",
+     "P_SIZE",
+     "LONG",
+     "NO",
+     null,
+     "Size of the part in standardized units"
+    ],
+    [
+     "part",
+     "P_CONTAINER",
+     "STRING",
+     "NO",
+     null,
+     "Container type for shipping the part"
+    ],
+    [
+     "part",
+     "P_RETAILPRICE",
+     "DECIMAL",
+     "NO",
+     null,
+     "Retail price of the part"
+    ],
+    [
+     "part",
+     "P_COMMENT",
+     "STRING",
+     "YES",
+     null,
+     "General comments about the part"
+    ],
+    [
+     "partsupp",
+     "PS_PARTKEY",
+     "LONG",
+     "NO",
+     null,
+     "Foreign key to the part being supplied"
+    ],
+    [
+     "partsupp",
+     "PS_SUPPKEY",
+     "LONG",
+     "NO",
+     null,
+     "Foreign key to the supplier providing the part"
+    ],
+    [
+     "partsupp",
+     "PS_AVAILQTY",
+     "LONG",
+     "NO",
+     null,
+     "Available quantity of this part from this supplier"
+    ],
+    [
+     "partsupp",
+     "PS_SUPPLYCOST",
+     "DECIMAL",
+     "NO",
+     null,
+     "Cost to supply this part from this supplier"
+    ],
+    [
+     "partsupp",
+     "PS_COMMENT",
+     "STRING",
+     "YES",
+     null,
+     "General comments about this part-supplier relationship"
+    ],
+    [
+     "region",
+     "R_REGIONKEY",
+     "LONG",
+     "NO",
+     null,
+     "Unique identifier for each geographic region"
+    ],
+    [
+     "region",
+     "R_NAME",
+     "STRING",
+     "NO",
+     null,
+     "Name of the geographic region (e.g. AMERICA, ASIA)"
+    ],
+    [
+     "region",
+     "R_COMMENT",
+     "STRING",
+     "YES",
+     null,
+     "General comments about the region"
+    ],
+    [
+     "supplier",
+     "S_SUPPKEY",
+     "LONG",
+     "NO",
+     null,
+     "Unique identifier for each supplier"
+    ],
+    [
+     "supplier",
+     "S_NAME",
+     "STRING",
+     "NO",
+     null,
+     "Name of the supplier company"
+    ],
+    [
+     "supplier",
+     "S_ADDRESS",
+     "STRING",
+     "NO",
+     null,
+     "Complete address of the supplier"
+    ],
+    [
+     "supplier",
+     "S_NATIONKEY",
+     "LONG",
+     "NO",
+     null,
+     "Foreign key to the nation where supplier is located"
+    ],
+    [
+     "supplier",
+     "S_PHONE",
+     "STRING",
+     "NO",
+     null,
+     "Phone number of the supplier"
+    ],
+    [
+     "supplier",
+     "S_ACCTBAL",
+     "DECIMAL",
+     "NO",
+     null,
+     "Account balance with this supplier"
+    ],
+    [
+     "supplier",
+     "S_COMMENT",
+     "STRING",
+     "YES",
+     null,
+     "General comments about the supplier"
+    ]
+   ]
+  },
+  {
+   "match": "FROM system.information_schema.table_constraints",
+   "columns": [
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "constraint_name",
+     "STRING"
+    ],
+    [
+     "constraint_type",
+     "STRING"
+    ],
+    [
+     "constraint_columns",
+     "ARRAY<STRING>"
+    ],
+    [
+     "referenced_table_name",
+     "STRING"
+    ],
+    [
+     "referenced_columns",
+     "ARRAY<STRING>"
+    ]
+   ],
+   "rows": [
+    [
+     "customer",
+     "customer_nationkey_fk",
+     "FOREIGN KEY",
+     [
+      "C_NATIONKEY"
+     ],
+     "nation",
+     [
+      "N_NATIONKEY"
+     ]
+    ],
+    [
+     "customer",
+     "customer_pk",
+     "PRIMARY KEY",
+     [
+      "C_CUSTKEY"
+     ],
+     "",
+     []
+    ],
+    [
+     "lineitem",
+     "lineitem_orderkey_fk",
+     "FOREIGN KEY",
+     [
+      "L_ORDERKEY"
+     ],
+     "orders",
+     [
+      "O_ORDERKEY"
+     ]
+    ],
+    [
+     "lineitem",
+     "lineitem_partsupp_fk",
+     "FOREIGN KEY",
+     [
+      "L_SUPPKEY",
+      "L_PARTKEY"
+     ],
+     "partsupp",
+     [
+      "PS_SUPPKEY",
+      "PS_PARTKEY"
+     ]
+    ],
+    [
+     "lineitem",
+     "lineitem_pk",
+     "PRIMARY KEY",
+     [
+      "L_LINENUMBER",
+      "L_ORDERKEY"
+     ],
+     "",
+     []
+    ],
+    [
+     "nation",
+     "nation_pk",
+     "PRIMARY KEY",
+     [
+      "N_NATIONKEY"
+     ],
+     "",
+     []
+    ],
+    [
+     "nation",
+     "nation_regionkey_fk",
+     "FOREIGN KEY",
+     [
+      "N_REGIONKEY"
+     ],
+     "region",
+     [
+      "R_REGIONKEY"
+     ]
+    ],
+    [
+     "orders",
+     "orders_custkey_fk",
+     "FOREIGN KEY",
+     [
+      "O_CUSTKEY"
+     ],
+     "customer",
+     [
+      "C_CUSTKEY"
+     ]
+    ],
+    [
+     "orders",
+     "orders_pk",
+     "PRIMARY KEY",
+     [
+      "O_ORDERKEY"
+     ],
+     "",
+     []
+    ],
+    [
+     "part",
+     "part_pk",
+     "PRIMARY KEY",
+     [
+      "P_PARTKEY"
+     ],
+     "",
+     []
+    ],
+    [
+     "partsupp",
+     "partsupp_partkey_fk",
+     "FOREIGN KEY",
+     [
+      "PS_PARTKEY"
+     ],
+     "part",
+     [
+      "P_PARTKEY"
+     ]
+    ],
+    [
+     "partsupp",
+     "partsupp_pk",
+     "PRIMARY KEY",
+     [
+      "PS_SUPPKEY",
+      "PS_PARTKEY"
+     ],
+     "",
+     []
+    ],
+    [
+     "partsupp",
+     "partsupp_suppkey_fk",
+     "FOREIGN KEY",
+     [
+      "PS_SUPPKEY"
+     ],
+     "supplier",
+     [
+      "S_SUPPKEY"
+     ]
+    ],
+    [
+     "region",
+     "region_pk",
+     "PRIMARY KEY",
+     [
+      "R_REGIONKEY"
+     ],
+     "",
+     []
+    ],
+    [
+     "supplier",
+     "supplier_nationkey_fk",
+     "FOREIGN KEY",
+     [
+      "S_NATIONKEY"
+     ],
+     "nation",
+     [
+      "N_NATIONKEY"
+     ]
+    ],
+    [
+     "supplier",
+     "supplier_pk",
+     "PRIMARY KEY",
+     [
+      "S_SUPPKEY"
+     ],
+     "",
+     []
+    ]
+   ]
+  },
+  {
+   "match": "FROM system.information_schema.referential_constraints",
+   "columns": [
+    [
+     "constraint_name",
+     "STRING"
+    ],
+    [
+     "table_name",
+     "STRING"
+    ],
+    [
+     "column_name",
+     "STRING"
+    ],
+    [
+     "unique_constraint_catalog",
+     "STRING"
+    ],
+    [
+     "unique_constraint_schema",
+     "STRING"
+    ],
+    [
+     "unique_constraint_name",
+     "STRING"
+    ],
+    [
+     "referenced_table_name",
+     "STRING"
+    ],
+    [
+     "referenced_column_name",
+     "STRING"
+    ],
+    [
+     "ordinal_position",
+     "INT"
+    ]
+   ],
+   "rows": [
+    [
+     "customer_nationkey_fk",
+     "customer",
+     "C_NATIONKEY",
+     "workspace",
+     "tpch_sf1",
+     "nation_pk",
+     "nation",
+     "N_NATIONKEY",
+     1
+    ],
+    [
+     "lineitem_orderkey_fk",
+     "lineitem",
+     "L_ORDERKEY",
+     "workspace",
+     "tpch_sf1",
+     "orders_pk",
+     "orders",
+     "O_ORDERKEY",
+     1
+    ],
+    [
+     "lineitem_partsupp_fk",
+     "lineitem",
+     "L_PARTKEY",
+     "workspace",
+     "tpch_sf1",
+     "partsupp_pk",
+     "partsupp",
+     "PS_PARTKEY",
+     1
+    ],
+    [
+     "lineitem_partsupp_fk",
+     "lineitem",
+     "L_SUPPKEY",
+     "workspace",
+     "tpch_sf1",
+     "partsupp_pk",
+     "partsupp",
+     "PS_SUPPKEY",
+     2
+    ],
+    [
+     "nation_regionkey_fk",
+     "nation",
+     "N_REGIONKEY",
+     "workspace",
+     "tpch_sf1",
+     "region_pk",
+     "region",
+     "R_REGIONKEY",
+     1
+    ],
+    [
+     "orders_custkey_fk",
+     "orders",
+     "O_CUSTKEY",
+     "workspace",
+     "tpch_sf1",
+     "customer_pk",
+     "customer",
+     "C_CUSTKEY",
+     1
+    ],
+    [
+     "partsupp_partkey_fk",
+     "partsupp",
+     "PS_PARTKEY",
+     "workspace",
+     "tpch_sf1",
+     "part_pk",
+     "part",
+     "P_PARTKEY",
+     1
+    ],
+    [
+     "partsupp_suppkey_fk",
+     "partsupp",
+     "PS_SUPPKEY",
+     "workspace",
+     "tpch_sf1",
+     "supplier_pk",
+     "supplier",
+     "S_SUPPKEY",
+     1
+    ],
+    [
+     "supplier_nationkey_fk",
+     "supplier",
+     "S_NATIONKEY",
+     "workspace",
+     "tpch_sf1",
+     "nation_pk",
+     "nation",
+     "N_NATIONKEY",
+     1
+    ]
+   ]
+  }
+ ]
+}

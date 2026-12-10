@@ -1,0 +1,8 @@
+{
+ "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&ocspFailOpen=true&certRevocationCheckMode=enabled",
+ "error": "both OCSP and CRL cannot be enabled at the same time, please disable one of them",
+ "json": null,
+ "json_inline": null,
+ "stderr": "",
+ "requests": []
+}

@@ -674,16 +674,28 @@ fn class_char(t: &str, whole: &str) -> Result<(char, usize), E> {
 
 /// Validate a pattern like `regexp.Compile` and make sure the translation
 /// compiles in Rust.
-pub fn check(pat: &str) -> Checked {
+pub fn check(pat: &[u8]) -> Checked {
     match compile(pat) {
         Ok(_) => Checked::Ok,
         Err(c) => c,
     }
 }
 
-pub fn compile(pat: &str) -> Result<Regex, Checked> {
+pub struct Re(Regex);
+
+impl Re {
+    pub fn is_match(&self, subject: &[u8]) -> bool {
+        self.0.is_match(&crate::funcs::go_runes(subject))
+    }
+}
+
+pub fn compile(pat: &[u8]) -> Result<Re, Checked> {
+    let Ok(pat) = std::str::from_utf8(pat) else {
+        return Err(Checked::Unsupported("regexp pattern with invalid UTF-8".into()));
+    };
     match translate(pat) {
         Ok(text) => Regex::new(&text)
+            .map(Re)
             .map_err(|e| Checked::Unsupported(format!("rust regex rejected translation: {e}"))),
         Err(E::Go(m)) => Err(Checked::Err(m)),
         Err(E::Unsup(m)) => Err(Checked::Unsupported(m)),

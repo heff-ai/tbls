@@ -1,0 +1,12 @@
+{
+  "name": "bq_ea_aws2",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"external_account\", \"audience\": \"//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/x\", \"subject_token_type\": \"urn:ietf:params:oauth:token-type:jwt\", \"token_url\": \"http://{{HTTP}}/sts\", \"credential_source\": {\"environment_id\": \"aws2\"}, \"quota_project_id\": \"qp-ea\"}"
+  },
+  "routes": [],
+  "calls": 1
+}

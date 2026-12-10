@@ -1,0 +1,6 @@
+{
+  "name": "bq_au_missing_rt",
+  "construct_error": "bigquery: constructing client: auth: refresh token must be provided",
+  "requests": [],
+  "api_calls": []
+}

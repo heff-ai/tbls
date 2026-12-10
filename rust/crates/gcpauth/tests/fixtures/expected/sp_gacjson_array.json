@@ -1,0 +1,6 @@
+{
+  "name": "sp_gacjson_array",
+  "construct_error": "json: cannot unmarshal array into Go value of type struct { Type string \"json:\\\"type\\\"\" }",
+  "requests": [],
+  "api_calls": []
+}

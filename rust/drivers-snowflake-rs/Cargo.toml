@@ -15,16 +15,28 @@ schema-rs = { path = "../schema-rs" }
 datasource-rs = { path = "../datasource-rs" }
 # Go's resolver and dialer (connection error texts), pure Rust.
 gonet = { path = "../crates/gonet" }
+# Go's net/http + crypto/tls (rustls with the RustCrypto provider), pure Rust: HTTPS to
+# Snowflake and result-chunk storage, ProxyFromEnvironment, Go's error texts.
+gohttp = { path = "../crates/gohttp" }
 # Server responses (JSON).
-serde_json = { version = "1", default-features = false, features = ["std", "preserve_order"] }
+serde_json = { version = "1", default-features = false, features = ["std", "preserve_order", "float_roundtrip"] }
 # Key-pair (SNOWFLAKE_JWT) authentication: PKCS#8 parsing, RS256 (RustCrypto, pure Rust).
 rsa = { version = "0.9", default-features = false, features = ["std", "pem"] }
 sha2 = { version = "0.10", default-features = false, features = ["oid"] }
 base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+# UUIDs (crypto/rand): OS randomness through libc / windows-sys bindings only.
+getrandom = { version = "0.2", default-features = false, features = ["std"] }
+# gosnowflake's secret masking of log lines (RE2-compatible patterns).
+regex = { version = "1", default-features = false, features = ["std", "unicode"] }
 # gzip result chunks (pure-Rust inflate).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 
 [dev-dependencies]
+base64 = "0.22"
+rsa = { version = "0.9", default-features = false, features = ["std"] }
+sha2 = "0.10"
+regex = "1"
+schema-rs = { path = "../schema-rs" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [lints.clippy]

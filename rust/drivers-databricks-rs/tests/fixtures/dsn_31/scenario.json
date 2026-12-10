@@ -1,0 +1,50 @@
+{
+ "self_url": "https://dbc-mock.cloud.databricks.com",
+ "host_metadata": {
+  "status": 404,
+  "body": ""
+ },
+ "feature_flags": {
+  "status": 200,
+  "body": {
+   "flags": []
+  }
+ },
+ "open_session": {
+  "status_code": 3,
+  "error_message": "stop here"
+ },
+ "queries": [],
+ "openid": {
+  "status": 200,
+  "body": {
+   "issuer": "https://dbc-mock.cloud.databricks.com/oidc",
+   "token_endpoint": "https://dbc-mock.cloud.databricks.com/oidc/v1/token",
+   "authorization_endpoint": "https://dbc-mock.cloud.databricks.com/oidc/v1/authorize"
+  }
+ },
+ "token": {
+  "status": 200,
+  "body": {
+   "access_token": "m2m-token",
+   "token_type": "Bearer",
+   "expires_in": 3600,
+   "scope": "all-apis"
+  }
+ },
+ "oauth_server": {
+  "status": 200,
+  "body": {
+   "authorization_endpoint": "https://dbc-mock.cloud.databricks.com/oidc/v1/authorize",
+   "token_endpoint": "https://dbc-mock.cloud.databricks.com/oidc/v1/token"
+  }
+ },
+ "token_sdk": {
+  "status": 200,
+  "body": {
+   "access_token": "sdk-token",
+   "token_type": "Bearer",
+   "expires_in": 3600
+  }
+ }
+}

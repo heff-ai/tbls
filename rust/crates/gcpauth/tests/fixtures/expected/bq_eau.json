@@ -1,0 +1,47 @@
+{
+  "name": "bq_eau",
+  "construct_error": null,
+  "requests": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "uri": "/sts",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Authorization": [
+          "Basic Y2lkOmNzZWM="
+        ],
+        "Content-Length": [
+          "41"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "FORM:grant_type=refresh_token&refresh_token=rt"
+    }
+  ],
+  "api_calls": [
+    {
+      "metadata": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Authorization": [
+          "Bearer eau-tok"
+        ],
+        "User-Agent": [
+          "gcloud-golang-bigquery/1.86.2"
+        ],
+        "X-Goog-Api-Client": [
+          "gl-go/1.27.3 gccl/1.86.2"
+        ]
+      }
+    }
+  ]
+}

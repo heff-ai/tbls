@@ -1,0 +1,6 @@
+{
+  "name": "sp_gac_missing",
+  "construct_error": "open {{DIR}}/nope.json: no such file or directory",
+  "requests": [],
+  "api_calls": []
+}

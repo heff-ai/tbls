@@ -1,0 +1,32 @@
+{
+  "name": "sp_imp_and_gacjson",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT": "target@p1.iam.gserviceaccount.com",
+    "GOOGLE_APPLICATION_CREDENTIALS_JSON": "{\"type\": \"service_account\", \"project_id\": \"p1\", \"private_key_id\": \"kid1\", \"private_key\": \"{{KEY}}\", \"client_email\": \"sa@p1.iam.gserviceaccount.com\", \"client_id\": \"123\", \"token_uri\": \"http://{{HTTP}}/token\"}"
+  },
+  "files": {},
+  "routes": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/token",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\": \"tok-1\", \"token_type\": \"Bearer\", \"expires_in\": 3599}"
+    },
+    {
+      "method": "POST",
+      "host": "iamcredentials.googleapis.com",
+      "path": "/v1/projects/-/serviceAccounts/target@p1.iam.gserviceaccount.com:generateAccessToken",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"accessToken\": \"imp-tok\", \"expireTime\": \"2099-01-01T00:00:00Z\"}"
+    }
+  ],
+  "calls": 1
+}

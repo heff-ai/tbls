@@ -283,14 +283,17 @@ pub fn equal_fold(a: &str, b: &str) -> bool {
     la == lb
 }
 
+/// A JSON value of the wrong type for a Go struct field (Go's error text is not reproduced).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TypeMismatch;
+
 /// Decode a JSON string field into a Go `string` struct field: `Ok(None)` when absent or
-/// null (Go leaves the field alone), `Err(())` on a type mismatch (Go's error text is not
-/// reproduced).
-pub fn string_field(obj: &JValue, name: &str) -> Result<Option<String>, ()> {
+/// null (Go leaves the field alone), `Err(TypeMismatch)` on a type mismatch.
+pub fn string_field(obj: &JValue, name: &str) -> Result<Option<String>, TypeMismatch> {
     match obj.field(name) {
         None | Some(JValue::Null) => Ok(None),
         Some(JValue::Str(s)) => Ok(Some(s.clone())),
-        Some(_) => Err(()),
+        Some(_) => Err(TypeMismatch),
     }
 }
 

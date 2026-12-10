@@ -1,0 +1,21 @@
+{
+  "name": "bq_md_404",
+  "service": "bigquery",
+  "env": {
+    "GCE_METADATA_HOST": "{{HTTP}}"
+  },
+  "files": {},
+  "routes": [
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "path": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fbigquery",
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "not here"
+    }
+  ],
+  "calls": 1
+}

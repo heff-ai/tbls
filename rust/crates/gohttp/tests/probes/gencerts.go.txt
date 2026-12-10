@@ -1,0 +1,149 @@
+// gencerts writes the test PKI used by gohttp's network tests (Go generates it, so the
+// certificates are what Go's x509 package produces).
+package main
+
+import (
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"net"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+var dir string
+var serial int64 = 1
+
+func write(name string, typ string, der []byte) {
+	f, err := os.Create(filepath.Join(dir, name))
+	if err != nil {
+		panic(err)
+	}
+	pem.Encode(f, &pem.Block{Type: typ, Bytes: der})
+	f.Close()
+}
+
+func appendPEM(name string, typ string, der []byte) {
+	f, err := os.OpenFile(filepath.Join(dir, name), os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		panic(err)
+	}
+	pem.Encode(f, &pem.Block{Type: typ, Bytes: der})
+	f.Close()
+}
+
+func writeKey(name string, k crypto.Signer) {
+	der, err := x509.MarshalPKCS8PrivateKey(k)
+	if err != nil {
+		panic(err)
+	}
+	write(name, "PRIVATE KEY", der)
+}
+
+type ca struct {
+	cert *x509.Certificate
+	key  crypto.Signer
+}
+
+var (
+	t0 = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	t1 = time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
+)
+
+func mk(tmpl *x509.Certificate, parent *ca, k crypto.Signer) *ca {
+	serial++
+	tmpl.SerialNumber = big.NewInt(serial)
+	if tmpl.NotBefore.IsZero() {
+		tmpl.NotBefore, tmpl.NotAfter = t0, t1
+	}
+	pc, pk := tmpl, k
+	if parent != nil {
+		pc, pk = parent.cert, parent.key
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, pc, k.Public(), pk)
+	if err != nil {
+		panic(err)
+	}
+	c, _ := x509.ParseCertificate(der)
+	return &ca{c, k}
+}
+
+func rsaKey() crypto.Signer { k, _ := rsa.GenerateKey(rand.Reader, 2048); return k }
+func ecKey() crypto.Signer  { k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader); return k }
+func edKey() crypto.Signer  { _, k, _ := ed25519.GenerateKey(rand.Reader); return k }
+
+func caT(cn string) *x509.Certificate {
+	return &x509.Certificate{Subject: pkix.Name{CommonName: cn}, IsCA: true, BasicConstraintsValid: true,
+		KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign, MaxPathLen: -1}
+}
+
+func leafT(dns []string, ips []string) *x509.Certificate {
+	t := &x509.Certificate{Subject: pkix.Name{CommonName: "gohttp test leaf"}, DNSNames: dns,
+		KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+	for _, ip := range ips {
+		t.IPAddresses = append(t.IPAddresses, net.ParseIP(ip))
+	}
+	return t
+}
+
+func leaf(name string, tmpl *x509.Certificate, parent *ca, k crypto.Signer) *ca {
+	c := mk(tmpl, parent, k)
+	write(name+".pem", "CERTIFICATE", c.cert.Raw)
+	writeKey(name+".key", k)
+	return c
+}
+
+func main() {
+	dir = os.Args[1]
+	os.MkdirAll(dir, 0o755)
+	root := mk(caT("gohttp Test Root"), nil, rsaKey())
+	write("ca.pem", "CERTIFICATE", root.cert.Raw)
+	decoy := mk(caT("gohttp Test Root"), nil, rsaKey())
+	write("decoy_ca.pem", "CERTIFICATE", decoy.cert.Raw)
+	other := mk(caT("gohttp Other Root"), nil, ecKey())
+	write("other_ca.pem", "CERTIFICATE", other.cert.Raw)
+	inter := mk(caT("gohttp Test Intermediate"), root, ecKey())
+	write("inter.pem", "CERTIFICATE", inter.cert.Raw)
+
+	hosts := []string{"localhost", "proxied.test"}
+	ips := []string{"127.0.0.1", "::1"}
+	leaf("good", leafT(hosts, ips), root, rsaKey())
+	leaf("ecdsa", leafT(hosts, ips), root, ecKey())
+	leaf("ed25519", leafT(hosts, ips), root, edKey())
+	c := leaf("chain", leafT(hosts, ips), inter, ecKey())
+	_ = c
+	appendPEM("chain.pem", "CERTIFICATE", inter.cert.Raw)
+	leaf("nochain", leafT(hosts, ips), inter, ecKey())
+	leaf("wronghost", leafT([]string{"other.example", "*.other.example"}, nil), root, rsaKey())
+	exp := leafT(hosts, ips)
+	exp.NotBefore, exp.NotAfter = t0, time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+	leaf("expired", exp, root, rsaKey())
+	ny := leafT(hosts, ips)
+	ny.NotBefore, ny.NotAfter = time.Date(2090, 1, 1, 0, 0, 0, 0, time.UTC), t1
+	leaf("notyet", ny, root, rsaKey())
+	ss := leafT(hosts, ips)
+	k := rsaKey()
+	s := mk(ss, nil, k)
+	write("selfsigned.pem", "CERTIFICATE", s.cert.Raw)
+	writeKey("selfsigned.key", k)
+	cn := leafT(nil, nil)
+	cn.Subject.CommonName = "localhost"
+	leaf("cnonly", cn, root, rsaKey())
+
+	cl := &x509.Certificate{Subject: pkix.Name{CommonName: "gohttp client"},
+		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}
+	leaf("client", cl, root, rsaKey())
+	cl2 := *cl
+	leaf("client_ec", &cl2, root, ecKey())
+	cl3 := *cl
+	leaf("client_other", &cl3, other, ecKey())
+}

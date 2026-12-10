@@ -1,0 +1,20 @@
+{
+  "inputs": [
+    "eyJhY2Nlc3NfdG9rZW4iOiJhIiwiZXhwaXJlc19pbiI6MzYwMH0=",
+    "eyJleHBpcmVzX2luIjoxLjV9",
+    "eyJleHBpcmVzX2luIjoiMSJ9",
+    "eyJleHBpcmVzX2luIjo5MjIzMzcyMDM2ODU0Nzc1ODA4fQ==",
+    "eyJleHBpcmVzX2luIjotMX0=",
+    "eyJlcnJvciI6NX0="
+  ],
+  "kind": "json",
+  "results": [
+    "ok {\"access_token\":\"a\",\"token_type\":\"\",\"refresh_token\":\"\",\"expires_in\":3600,\"error\":\"\",\"error_description\":\"\",\"error_uri\":\"\"}",
+    "err json: cannot unmarshal number 1.5 into Go struct field tokenJSON.expires_in of type int",
+    "err json: cannot unmarshal string into Go struct field tokenJSON.expires_in of type int",
+    "err json: cannot unmarshal number 9223372036854775808 into Go struct field tokenJSON.expires_in of type int",
+    "ok {\"access_token\":\"\",\"token_type\":\"\",\"refresh_token\":\"\",\"expires_in\":-1,\"error\":\"\",\"error_description\":\"\",\"error_uri\":\"\"}",
+    "err json: cannot unmarshal number into Go struct field tokenJSON.error of type string"
+  ],
+  "target": "tokenJSON"
+}

@@ -1,0 +1,6 @@
+{
+  "name": "bq_gacjson_invalid",
+  "construct_error": "invalid character 'x' looking for beginning of object key string",
+  "requests": [],
+  "api_calls": []
+}

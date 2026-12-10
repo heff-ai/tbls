@@ -1,0 +1,11 @@
+{
+  "name": "bq_sa_universe_other",
+  "construct_error": null,
+  "requests": [],
+  "api_calls": [
+    {
+      "metadata": null,
+      "error": "Get \"https://{{API}}/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false\": the configured universe domain (\"googleapis.com\") does not match the universe domain found in the credentials (\"example.com\"). If you haven't configured the universe domain explicitly, \"googleapis.com\" is the default"
+    }
+  ]
+}

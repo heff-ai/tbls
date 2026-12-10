@@ -1,0 +1,6 @@
+{
+  "name": "bq_sa_missing_key",
+  "construct_error": "bigquery: constructing client: auth: private key must be provided",
+  "requests": [],
+  "api_calls": []
+}

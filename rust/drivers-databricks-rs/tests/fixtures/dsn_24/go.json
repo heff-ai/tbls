@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/p?schema=s&token=t",
+ "error": "no catalog name in the connection string"
+}

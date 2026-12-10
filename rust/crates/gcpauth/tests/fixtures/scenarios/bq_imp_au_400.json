@@ -1,0 +1,24 @@
+{
+  "name": "bq_imp_au_400",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json",
+    "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT": "target@p1.iam.gserviceaccount.com"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"authorized_user\", \"client_id\": \"cid.apps.googleusercontent.com\", \"client_secret\": \"csecret\", \"refresh_token\": \"1//rt\", \"token_uri\": \"http://{{HTTP}}/token\"}"
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/token",
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"Bad Request\"}"
+    }
+  ],
+  "calls": 1
+}

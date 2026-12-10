@@ -166,10 +166,17 @@ var kindSQL = map[string]string{"v": qVersion, "m": qTables, "s": qIndexSQL, "t"
 	"x": "PRAGMA table_xinfo(`%s`)", "f": "PRAGMA foreign_key_list(`%s`)",
 	"l": "PRAGMA index_list(`%s`)", "i": "PRAGMA index_info(`%s`)"}
 
+// kindCols are the columns each kind answers with (joined with ",").
+var kindCols = map[string]string{"v": "sqlite_version()", "m": "name,type,sql", "s": "sql",
+	"t": "name,sql", "p": "name", "x": "cid,name,type,notnull,dflt_value,pk,hidden",
+	"f": "id,seq,table,from,to,on_update,on_delete,match", "l": "seq,name,unique,origin,partial",
+	"i": "seqno,cid,name"}
+
 // dump writes one JSON line per database: {"db", "cols": {kind: column names}, "q": [...]},
 // each statement {"k": kind, "a": arguments, "d": 1 if the driver sends it in this order
 // (0 for extra probes), "r": rows, "e": error text or null, "at": "next" when the error
-// came from rows.Err() rather than Query}.
+// came from rows.Err() rather than Query, "c": the columns when they are not the kind's
+// usual ones}.
 func dump(w io.Writer, name, path string) {
 	db, err := sql.Open("sqlite3", path)
 	must(err)
@@ -186,13 +193,19 @@ func dump(w io.Writer, name, path string) {
 			params = args
 		}
 		a := run(db, q, params...)
-		if a.Err == nil || len(a.Cols) > 0 {
+		// A name spliced into a PRAGMA can make it another statement: columns other than the
+		// kind's usual ones are recorded with the entry ("c") instead of for the kind.
+		usual := a.Err != nil || strings.Join(a.Cols, ",") == kindCols[kind]
+		if usual && (a.Err == nil || len(a.Cols) > 0) {
 			cols[kind] = a.Cols
 		}
 		if args == nil {
 			args = []string{}
 		}
 		e := map[string]any{"k": kind, "a": args, "r": a.Rows, "e": a.Err}
+		if !usual {
+			e["c"] = a.Cols
+		}
 		if !driver {
 			e["d"] = 0
 		}

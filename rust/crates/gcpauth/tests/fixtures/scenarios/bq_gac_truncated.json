@@ -1,0 +1,12 @@
+{
+  "name": "bq_gac_truncated",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\":\"servi"
+  },
+  "routes": [],
+  "calls": 1
+}

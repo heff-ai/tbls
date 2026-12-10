@@ -105,7 +105,9 @@ pub fn parse_target(url: &str) -> Result<Target> {
         },
     };
     if authority.contains('@') || authority.starts_with('[') {
-        return Err(unsupported(format!("URL host form not handled: {authority}")));
+        return Err(unsupported(format!(
+            "URL host form not handled: {authority}"
+        )));
     }
     let (host, port) = match authority.rsplit_once(':') {
         Some((h, p)) => (
@@ -166,19 +168,105 @@ fn check_no_proxy(t: &Target) -> std::result::Result<(), TransportError> {
 pub struct PlainHttp {
     /// `net.Dialer.Timeout` of gosnowflake's Snowflake transport (30 s).
     pub dial_timeout: Option<Duration>,
+    /// `Transport.Proxy` is nil (metadata-server clients): proxy variables are ignored.
+    pub no_proxy: bool,
 }
 
 impl PlainHttp {
     pub fn new() -> Self {
         PlainHttp {
             dial_timeout: Some(Duration::from_secs(30)),
+            no_proxy: false,
         }
+    }
+}
+
+/// gosnowflake's Snowflake transport (`createTransport` with OCSP and CRL off): Go's
+/// `http.Transport` with `ProxyFromEnvironment`, a 30 s dial timeout, 3 idle connections
+/// per host kept 30 minutes, and `SNOWFLAKE_MIN_TLS_VERSION` applied; ported by
+/// `crates/gohttp` (pure Rust TLS, Go's error texts).
+#[derive(Clone)]
+pub struct GoHttp {
+    transport: gohttp::http::Transport,
+}
+
+impl GoHttp {
+    /// The transport, or Go's error for an invalid `SNOWFLAKE_MIN_TLS_VERSION`.
+    pub fn new() -> Result<GoHttp> {
+        let mut t = gohttp::http::Transport {
+            dial_timeout: Some(Duration::from_secs(30)),
+            idle_conn_timeout: Some(Duration::from_secs(30 * 60)),
+            max_idle_conns_per_host: 3,
+            ..gohttp::http::Transport::default()
+        };
+        if let Ok(v) = std::env::var("SNOWFLAKE_MIN_TLS_VERSION")
+            && !v.is_empty()
+        {
+            let l = v.trim().to_lowercase();
+            let min = match l.as_str() {
+                "1.2" | "tlsv1.2" => gohttp::tls::VERSION_TLS12,
+                "1.3" | "tlsv1.3" => gohttp::tls::VERSION_TLS13,
+                _ => {
+                    return Err(go(format!(
+                        "invalid SNOWFLAKE_MIN_TLS_VERSION value: {l}. Valid values are: 1.2, 1.3, TLSv1.2, TLSv1.3"
+                    )));
+                }
+            };
+            t.tls_client_config = Some(gohttp::tls::Config {
+                min_version: min,
+                ..gohttp::tls::Config::default()
+            });
+        }
+        Ok(GoHttp { transport: t })
+    }
+}
+
+impl Transport for GoHttp {
+    fn round_trip(&self, req: &HttpRequest) -> std::result::Result<HttpResponse, TransportError> {
+        let map = |e: gohttp::Error| match e {
+            gohttp::Error::Go(text) => {
+                let timeout = text.contains("Client.Timeout") || text.ends_with("i/o timeout");
+                TransportError::Go { text, timeout }
+            }
+            gohttp::Error::Unsupported(r) => TransportError::Unsupported(r),
+        };
+        let client = gohttp::http::Client {
+            transport: self.transport.clone(),
+            timeout: (!req.timeout.is_zero()).then_some(req.timeout),
+        };
+        let mut r = gohttp::http::Request::new(&req.method, &req.url, Some(req.body.clone()))
+            .map_err(map)?;
+        for (k, v) in &req.headers {
+            r.header.set(k, v);
+        }
+        let mut resp = client.do_request(r).map_err(map)?;
+        let body = resp.body.read_all().map_err(|e| match e {
+            // Go fails later, while decoding the body (texts differ per caller).
+            gohttp::Error::Go(m) => TransportError::Unsupported(format!(
+                "reading a response body failed ({m}): gosnowflake reports it per call site"
+            )),
+            gohttp::Error::Unsupported(r) => TransportError::Unsupported(r),
+        })?;
+        let mut headers = Vec::new();
+        for (k, vs) in resp.header.iter() {
+            for v in vs {
+                headers.push((k.to_string(), v.clone()));
+            }
+        }
+        Ok(HttpResponse {
+            status: resp.status_code,
+            headers,
+            body,
+        })
     }
 }
 
 /// The request bytes Go's `http.Request.Write` + `Transport` put on the wire.
 pub fn wire_request(req: &HttpRequest, t: &Target) -> Vec<u8> {
-    let mut out = format!("{} {} HTTP/1.1\r\nHost: {}\r\n", req.method, t.request_uri, t.authority);
+    let mut out = format!(
+        "{} {} HTTP/1.1\r\nHost: {}\r\n",
+        req.method, t.request_uri, t.authority
+    );
     let ua = req
         .headers
         .iter()
@@ -247,7 +335,9 @@ impl Transport for PlainHttp {
                 t.scheme
             )));
         }
-        check_no_proxy(&t)?;
+        if !self.no_proxy {
+            check_no_proxy(&t)?;
+        }
         let start = Instant::now();
         let deadline = (!req.timeout.is_zero()).then(|| start + req.timeout);
         let dial_timeout = match (self.dial_timeout, req.timeout.is_zero()) {
@@ -271,17 +361,18 @@ impl Transport for PlainHttp {
             Err(gonet::Error::Unsupported(r)) => return Err(TransportError::Unsupported(r)),
         };
         let remaining = |d: Option<Instant>| d.map(|d| d.saturating_duration_since(Instant::now()));
-        let set_timeouts = |s: &TcpStream, d: Option<Instant>| -> std::result::Result<(), TransportError> {
-            if let Some(r) = remaining(d) {
-                if r.is_zero() {
-                    return Err(timeout_error(req));
+        let set_timeouts =
+            |s: &TcpStream, d: Option<Instant>| -> std::result::Result<(), TransportError> {
+                if let Some(r) = remaining(d) {
+                    if r.is_zero() {
+                        return Err(timeout_error(req));
+                    }
+                    s.set_read_timeout(Some(r))
+                        .and_then(|_| s.set_write_timeout(Some(r)))
+                        .map_err(|e| TransportError::Unsupported(format!("socket timeout: {e}")))?;
                 }
-                s.set_read_timeout(Some(r))
-                    .and_then(|_| s.set_write_timeout(Some(r)))
-                    .map_err(|e| TransportError::Unsupported(format!("socket timeout: {e}")))?;
-            }
-            Ok(())
-        };
+                Ok(())
+            };
         set_timeouts(&stream, deadline)?;
         let bytes = wire_request(req, &t);
         stream.write_all(&bytes).map_err(|e| io_error(req, &e))?;
@@ -293,15 +384,26 @@ impl Transport for PlainHttp {
 }
 
 fn io_error(req: &HttpRequest, e: &std::io::Error) -> TransportError {
-    if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) {
+    if matches!(
+        e.kind(),
+        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+    ) {
         return timeout_error(req);
     }
-    TransportError::Unsupported(format!("I/O error on {} (Go's text names local addresses): {e}", req.url))
+    TransportError::Unsupported(format!(
+        "I/O error on {} (Go's text names local addresses): {e}",
+        req.url
+    ))
 }
 
-fn read_line(r: &mut BufReader<TcpStream>, req: &HttpRequest) -> std::result::Result<Option<String>, TransportError> {
+fn read_line(
+    r: &mut BufReader<TcpStream>,
+    req: &HttpRequest,
+) -> std::result::Result<Option<String>, TransportError> {
     let mut line = Vec::new();
-    let n = r.read_until(b'\n', &mut line).map_err(|e| io_error(req, &e))?;
+    let n = r
+        .read_until(b'\n', &mut line)
+        .map_err(|e| io_error(req, &e))?;
     if n == 0 {
         return Ok(None);
     }
@@ -350,7 +452,9 @@ fn read_response(
             break;
         }
         let Some((k, v)) = line.split_once(':') else {
-            return Err(TransportError::Unsupported(format!("malformed header {line:?}")));
+            return Err(TransportError::Unsupported(format!(
+                "malformed header {line:?}"
+            )));
         };
         headers.push((canonical_header_key(k.trim()), v.trim().to_string()));
     }
@@ -385,7 +489,8 @@ fn read_response(
                 break;
             }
             let mut chunk = vec![0u8; size];
-            r.read_exact(&mut chunk).map_err(|_| unexpected_eof_body(req))?;
+            r.read_exact(&mut chunk)
+                .map_err(|_| unexpected_eof_body(req))?;
             body.extend_from_slice(&chunk);
             let _ = read_line(r, req)?;
         }
@@ -394,16 +499,23 @@ fn read_response(
             .parse()
             .map_err(|_| TransportError::Unsupported(format!("bad Content-Length {cl:?}")))?;
         body.resize(n, 0);
-        r.read_exact(&mut body).map_err(|_| unexpected_eof_body(req))?;
+        r.read_exact(&mut body)
+            .map_err(|_| unexpected_eof_body(req))?;
     } else {
         r.read_to_end(&mut body).map_err(|e| io_error(req, &e))?;
     }
     // Go's transport undoes gzip when it asked for it and removes the header.
     if header("Content-Encoding").is_some_and(|v| v.eq_ignore_ascii_case("gzip")) {
         body = gunzip(&body).map_err(|e| TransportError::Unsupported(format!("gzip body: {e}")))?;
-        headers.retain(|(k, _)| !k.eq_ignore_ascii_case("Content-Encoding") && !k.eq_ignore_ascii_case("Content-Length"));
+        headers.retain(|(k, _)| {
+            !k.eq_ignore_ascii_case("Content-Encoding") && !k.eq_ignore_ascii_case("Content-Length")
+        });
     }
-    Ok(HttpResponse { status, headers, body })
+    Ok(HttpResponse {
+        status,
+        headers,
+        body,
+    })
 }
 
 fn unexpected_eof_body(_req: &HttpRequest) -> TransportError {
@@ -452,8 +564,8 @@ pub fn gunzip(data: &[u8]) -> std::result::Result<Vec<u8>, String> {
 }
 
 fn inflate_with_len(data: &[u8]) -> std::result::Result<(Vec<u8>, usize), String> {
-    use miniz_oxide::inflate::core::{DecompressorOxide, decompress, inflate_flags};
     use miniz_oxide::inflate::TINFLStatus;
+    use miniz_oxide::inflate::core::{DecompressorOxide, decompress, inflate_flags};
     let mut d = DecompressorOxide::new();
     let mut out = vec![0u8; data.len().saturating_mul(4).max(1024)];
     let mut in_pos = 0;
@@ -487,7 +599,11 @@ fn crc32(data: &[u8]) -> u32 {
     for &b in data {
         crc ^= u32::from(b);
         for _ in 0..8 {
-            crc = if crc & 1 != 0 { (crc >> 1) ^ 0xedb8_8320 } else { crc >> 1 };
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0xedb8_8320
+            } else {
+                crc >> 1
+            };
         }
     }
     !crc
@@ -504,6 +620,9 @@ mod tests {
         assert_eq!(t.request_uri, "/session/v1/login-request?a=b");
         assert_eq!(canonical_header_key("CLIENT_APP_ID"), "Client_app_id");
         assert_eq!(canonical_header_key("accept"), "Accept");
-        assert_eq!(url_error("POST", "http://h/x", "EOF"), "Post \"http://h/x\": EOF");
+        assert_eq!(
+            url_error("POST", "http://h/x", "EOF"),
+            "Post \"http://h/x\": EOF"
+        );
     }
 }

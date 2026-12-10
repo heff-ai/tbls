@@ -1,0 +1,11 @@
+{
+  "name": "bq_imp_gac_missing",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT": "target@p1.iam.gserviceaccount.com",
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/nope.json"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

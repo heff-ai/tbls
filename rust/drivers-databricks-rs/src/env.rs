@@ -16,6 +16,9 @@ pub struct HttpRequest {
     /// the wire; the order here carries no meaning).
     pub headers: Vec<(String, String)>,
     pub body: Option<Vec<u8>>,
+    /// The body's length is unknown to Go's transport (a wrapping reader), so it is sent
+    /// with `Transfer-Encoding: chunked` instead of `Content-Length`.
+    pub chunked: bool,
     /// Which Go client sends it (selects timeouts/transport options in the real transport).
     pub client: ClientKind,
 }
@@ -40,6 +43,7 @@ impl HttpRequest {
             url: url.to_string(),
             headers: Vec::new(),
             body: None,
+            chunked: false,
             client,
         }
     }
@@ -91,7 +95,9 @@ impl HttpResponse {
     /// Whether the header is present (Go `resp.Header[k]` ok).
     pub fn has_header(&self, k: &str) -> bool {
         let k = canonical_header_key(k);
-        self.headers.iter().any(|(hk, _)| canonical_header_key(hk) == k)
+        self.headers
+            .iter()
+            .any(|(hk, _)| canonical_header_key(hk) == k)
     }
 }
 
@@ -132,7 +138,10 @@ pub trait Env: Send + Sync {
 
 /// Go `textproto.CanonicalMIMEHeaderKey` for ASCII keys.
 pub fn canonical_header_key(k: &str) -> String {
-    if !k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+    if !k
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
         return k.to_string();
     }
     let mut out = String::with_capacity(k.len());

@@ -1,0 +1,187 @@
+// h2probe: "server" runs Go's HTTP/2 servers (h2c with prior knowledge, and TLS with ALPN
+// h2) with test handlers and records the bytes each connection sends; "client" runs the
+// requests with Go's http2.Transport and prints results in the format gohttp's h2 test uses.
+package main
+
+import (
+	"bufio"
+	"context"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"golang.org/x/net/http2"
+	"golang.org/x/net/http2/h2c"
+)
+
+var reqs = []struct{ method, path string; body int }{
+	{"GET", "/small", 0}, {"GET", "/big", 0}, {"POST", "/echo", 200000}, {"GET", "/trailers", 0},
+	{"POST", "/grpc", 7}, {"GET", "/headers", 0}, {"GET", "/status/404", 0}, {"GET", "/reset", 0},
+	{"GET", "/small", 0},
+}
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	switch {
+	case r.URL.Path == "/small":
+		w.Header().Set("Content-Type", "text/plain")
+		io.WriteString(w, "hello h2")
+	case r.URL.Path == "/big":
+		b := make([]byte, 300000)
+		for i := range b {
+			b[i] = byte('a' + i%26)
+		}
+		w.Write(b)
+	case r.URL.Path == "/echo":
+		b, _ := io.ReadAll(r.Body)
+		w.Header().Set("X-Len", fmt.Sprint(len(b)))
+		w.Write(b)
+	case r.URL.Path == "/trailers":
+		w.Header().Set("Trailer", "Grpc-Status, Grpc-Message")
+		io.WriteString(w, "body")
+		w.Header().Set("Grpc-Status", "0")
+		w.Header().Set("Grpc-Message", "ok%20x")
+	case r.URL.Path == "/grpc":
+		b, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/grpc")
+		w.Header().Set("Trailer", "Grpc-Status, Grpc-Message")
+		w.Write(append([]byte{0, 0, 0, 0, byte(len(b))}, b...))
+		w.Header().Set("Grpc-Status", "5")
+		w.Header().Set("Grpc-Message", "Database not found")
+	case r.URL.Path == "/headers":
+		for i := 0; i < 60; i++ {
+			w.Header().Add("X-Repeat", "same-value")
+			w.Header().Add(fmt.Sprintf("X-H%d", i%7), strings.Repeat("v", i))
+		}
+		w.Header().Set("X-Huge", strings.Repeat("z", 20000))
+		io.WriteString(w, "headers")
+	case strings.HasPrefix(r.URL.Path, "/status/"):
+		w.WriteHeader(404)
+		io.WriteString(w, "nope")
+	case r.URL.Path == "/reset":
+		panic(http.ErrAbortHandler)
+	}
+}
+
+type teeConn struct {
+	net.Conn
+	f *os.File
+}
+
+func (c teeConn) Write(b []byte) (int, error) { c.f.Write(b); return c.Conn.Write(b) }
+
+type teeListener struct {
+	net.Listener
+	dir, name string
+	n         *int32
+}
+
+func (l teeListener) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	i := atomic.AddInt32(l.n, 1)
+	f, _ := os.Create(fmt.Sprintf("%s/%s-%d.bin", l.dir, l.name, i))
+	return teeConn{c, f}, nil
+}
+
+func server(dir, certs string) {
+	h2s := &http2.Server{}
+	var n1, n2 int32
+	l1, _ := net.Listen("tcp", "127.0.0.1:0")
+	l2, _ := net.Listen("tcp", "127.0.0.1:0")
+	go http.Serve(teeListener{l1, dir, "h2c", &n1}, h2c.NewHandler(http.HandlerFunc(handler), h2s))
+	cert, err := tls.LoadX509KeyPair(certs+"/good.pem", certs+"/good.key")
+	if err != nil {
+		panic(err)
+	}
+	srv := &http.Server{Handler: http.HandlerFunc(handler), TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{"h2"}}}
+	http2.ConfigureServer(srv, h2s)
+	go srv.Serve(tls.NewListener(teeListener{l2, dir, "tls", &n2}, srv.TLSConfig))
+	fmt.Printf("%d %d\n", l1.Addr().(*net.TCPAddr).Port, l2.Addr().(*net.TCPAddr).Port)
+	bufio.NewReader(os.Stdin).ReadString('\n')
+}
+
+func body(n int) []byte {
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = byte(i % 251)
+	}
+	return b
+}
+
+func client(mode, addr, certs string) {
+	var tr *http2.Transport
+	scheme := "https"
+	if mode == "h2c" {
+		scheme = "http"
+		tr = &http2.Transport{AllowHTTP: true, DialTLSContext: func(ctx context.Context, n, a string, _ *tls.Config) (net.Conn, error) {
+			return net.Dial(n, a)
+		}}
+	} else {
+		p := x509.NewCertPool()
+		b, _ := os.ReadFile(certs + "/ca.pem")
+		p.AppendCertsFromPEM(b)
+		tr = &http2.Transport{TLSClientConfig: &tls.Config{RootCAs: p}}
+	}
+	var mu sync.Mutex
+	_ = mu
+	for _, r := range reqs {
+		var rd io.Reader
+		if r.body > 0 {
+			rd = strings.NewReader(string(body(r.body)))
+		}
+		req, _ := http.NewRequest(r.method, scheme+"://"+addr+r.path, rd)
+		resp, err := tr.RoundTrip(req)
+		if err != nil {
+			fmt.Printf("%s ERR\n", r.path)
+			continue
+		}
+		b, err := io.ReadAll(resp.Body)
+		if err != nil {
+			fmt.Printf("%s BODYERR\n", r.path)
+			continue
+		}
+		fmt.Printf("%s %d len=%d sha=%x\n", r.path, resp.StatusCode, len(b), sha256.Sum256(b))
+		var keys []string
+		for k, vs := range resp.Header {
+			if k == "Date" {
+				continue
+			}
+			for _, v := range vs {
+				keys = append(keys, strings.ToLower(k)+": "+v)
+			}
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			fmt.Printf("  H %s\n", k)
+		}
+		var tk []string
+		for k, vs := range resp.Trailer {
+			for _, v := range vs {
+				tk = append(tk, strings.ToLower(k)+": "+v)
+			}
+		}
+		sort.Strings(tk)
+		for _, k := range tk {
+			fmt.Printf("  T %s\n", k)
+		}
+	}
+}
+
+func main() {
+	if os.Args[1] == "server" {
+		server(os.Args[2], os.Args[3])
+	} else {
+		client(os.Args[2], os.Args[3], os.Args[4])
+	}
+}

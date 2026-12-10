@@ -1,0 +1,29 @@
+// keypair records tls.LoadX509KeyPair over pairs of files: the oracle for gohttp's
+// x509_key_pair.
+package main
+
+import (
+	"crypto/tls"
+	"encoding/json"
+	"os"
+)
+
+func main() {
+	dir := os.Args[1]
+	var pairs [][2]string
+	json.Unmarshal([]byte(os.Args[2]), &pairs)
+	var out []map[string]string
+	for _, p := range pairs {
+		res := "OK"
+		kp, err := tls.LoadX509KeyPair(dir+"/"+p[0], dir+"/"+p[1])
+		if err != nil {
+			res = "ERR " + err.Error()
+		} else if len(kp.Certificate) != 1 {
+			res = "OK chain"
+		}
+		out = append(out, map[string]string{"cert": p[0], "key": p[1], "want": res})
+	}
+	e := json.NewEncoder(os.Stdout)
+	e.SetIndent("", " ")
+	e.Encode(out)
+}

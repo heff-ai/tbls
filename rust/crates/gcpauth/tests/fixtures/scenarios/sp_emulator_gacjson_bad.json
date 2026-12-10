@@ -1,0 +1,11 @@
+{
+  "name": "sp_emulator_gacjson_bad",
+  "service": "spanner",
+  "env": {
+    "SPANNER_EMULATOR_HOST": "x",
+    "GOOGLE_APPLICATION_CREDENTIALS_JSON": "{x"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

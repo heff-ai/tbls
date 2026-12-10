@@ -1,0 +1,129 @@
+[
+ {
+  "method": "GET",
+  "target": "/.well-known/databricks-config",
+  "headers": {
+   "Accept": "application/json",
+   "Accept-Encoding": "gzip",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "Traceparent": "<random>",
+   "User-Agent": "unknown/0.0.0 databricks-sdk-go/0.199.0 go/1.27.3 os/linux"
+  },
+  "body": ""
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "90",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift OpenSession type=1 seq=1 {1:{1:I32(0) 4:map() 1282:I64(42248) 1284:{1:\"workspace\" 2:\"tpch\"} 1285:Bool(true)}}"
+ },
+ {
+  "method": "GET",
+  "target": "/api/2.0/connector-service/feature-flags/GOLANG/1.19.0",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": ""
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "157",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift ExecuteStatement type=1 seq=2 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}} 2:\"SELECT VERSION()\" 4:Bool(true) 1281:{1:I64(100000)} 1282:Bool(true) 1283:Bool(true) 1286:{1:Bool(true) 2:Bool(false) 3:Bool(true) 4:Bool(false)}}}"
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "100",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift GetOperationStatus type=1 seq=3 {1:{1:{1:{1:\"\\u{e}\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"\\u{f}\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"} 2:I32(0) 3:Bool(true)}}}"
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "100",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift GetOperationStatus type=1 seq=4 {1:{1:{1:{1:\"\\u{e}\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"\\u{f}\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"} 2:I32(0) 3:Bool(true)}}}"
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "102",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift GetResultSetMetadata type=1 seq=5 {1:{1:{1:{1:\"\\u{e}\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"\\u{f}\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"} 2:I32(0) 3:Bool(true)}}}"
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "116",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift FetchResults type=1 seq=6 {1:{1:{1:{1:\"\\u{e}\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"\\u{f}\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"} 2:I32(0) 3:Bool(true)} 2:I32(0) 3:I64(100000) 1283:Bool(true)}}"
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "96",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift CloseOperation type=1 seq=7 {1:{1:{1:{1:\"\\u{e}\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"\\u{f}\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"} 2:I32(0) 3:Bool(true)}}}"
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "83",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift CloseSession type=1 seq=8 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}}}}"
+ }
+]

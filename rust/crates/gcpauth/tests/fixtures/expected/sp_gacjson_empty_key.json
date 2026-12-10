@@ -1,0 +1,11 @@
+{
+  "name": "sp_gacjson_empty_key",
+  "construct_error": null,
+  "requests": [],
+  "api_calls": [
+    {
+      "metadata": null,
+      "error": "rpc error: code = Unauthenticated desc = transport: per-RPC creds failed due to error: private key should be a PEM or plain PKCS1 or PKCS8; parse error: asn1: syntax error: sequence truncated"
+    }
+  ]
+}

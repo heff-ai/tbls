@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=tpch&token=dapi123",
+ "error": "databricks: execution error: failed to execute query: [TABLE_OR_VIEW_NOT_FOUND] The table or view `system`.`information_schema`.`tables` cannot be found. SQLSTATE: 42P01"
+}

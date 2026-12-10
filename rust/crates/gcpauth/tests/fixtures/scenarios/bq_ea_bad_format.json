@@ -1,0 +1,13 @@
+{
+  "name": "bq_ea_bad_format",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"external_account\", \"audience\": \"//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/x\", \"subject_token_type\": \"urn:ietf:params:oauth:token-type:jwt\", \"token_url\": \"http://{{HTTP}}/sts\", \"credential_source\": {\"file\": \"{{DIR}}/subject.txt\", \"format\": {\"type\": \"xml\"}}, \"quota_project_id\": \"qp-ea\"}",
+    "subject.txt": "s"
+  },
+  "routes": [],
+  "calls": 1
+}

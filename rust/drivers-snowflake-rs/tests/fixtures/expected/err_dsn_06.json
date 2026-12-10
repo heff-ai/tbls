@@ -1,0 +1,8 @@
+{
+ "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&privateKey=bm90LWEta2V5",
+ "error": "260010: Error decoding private key using PKCS8.",
+ "json": null,
+ "json_inline": null,
+ "stderr": "",
+ "requests": []
+}

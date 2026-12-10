@@ -1,0 +1,12 @@
+{
+  "kind": "json",
+  "target": "ImpersonatedServiceAccountFile",
+  "inputs": [
+    "eyJzb3VyY2VfY3JlZGVudGlhbHMiOnsiYSI6IDEgfX0=",
+    "eyJzb3VyY2VfY3JlZGVudGlhbHMiOm51bGx9",
+    "eyJkZWxlZ2F0ZXMiOlsiYSIsbnVsbCwiYiJdfQ==",
+    "eyJkZWxlZ2F0ZXMiOiJhIn0=",
+    "eyJzY29wZXMiOlsxXX0="
+  ],
+  "service": "batch"
+}

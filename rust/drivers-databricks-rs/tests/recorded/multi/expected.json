@@ -1,0 +1,259 @@
+{
+ "error": null,
+ "requests": [
+  {
+   "method": "POST",
+   "target": "/sql/1.0/warehouses/abc",
+   "headers": {
+    "Accept-Encoding": "gzip",
+    "Authorization": "Bearer dapi123",
+    "Content-Length": "63",
+    "Content-Type": "application/x-thrift",
+    "Host": "dbc-mock.cloud.databricks.com:443",
+    "User-Agent": "godatabrickssqlconnector/1.19.0"
+   },
+   "body": "thrift OpenSession type=1 seq=1 {1:{1:I32(0) 4:map() 1282:I64(42248) 1284:{} 1285:Bool(true)}}"
+  },
+  {
+   "method": "GET",
+   "target": "/api/2.0/connector-service/feature-flags/GOLANG/1.19.0",
+   "headers": {
+    "Accept-Encoding": "gzip",
+    "Authorization": "Bearer dapi123",
+    "Host": "dbc-mock.cloud.databricks.com",
+    "User-Agent": "godatabrickssqlconnector/1.19.0"
+   },
+   "body": ""
+  },
+  {
+   "method": "POST",
+   "target": "/sql/1.0/warehouses/abc",
+   "headers": {
+    "Accept-Encoding": "gzip",
+    "Authorization": "Bearer dapi123",
+    "Content-Length": "156",
+    "Content-Type": "application/x-thrift",
+    "Host": "dbc-mock.cloud.databricks.com:443",
+    "User-Agent": "godatabrickssqlconnector/1.19.0"
+   },
+   "body": "thrift ExecuteStatement type=1 seq=2 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}} 2:\"SELECT * FROM t\" 4:Bool(true) 1281:{1:I64(100000)} 1282:Bool(true) 1283:Bool(true) 1286:{1:Bool(true) 2:Bool(false) 3:Bool(true) 4:Bool(false)}}}"
+  },
+  {
+   "method": "POST",
+   "target": "/sql/1.0/warehouses/abc",
+   "headers": {
+    "Accept-Encoding": "gzip",
+    "Authorization": "Bearer dapi123",
+    "Content-Length": "116",
+    "Content-Type": "application/x-thrift",
+    "Host": "dbc-mock.cloud.databricks.com:443",
+    "User-Agent": "godatabrickssqlconnector/1.19.0"
+   },
+   "body": "thrift FetchResults type=1 seq=3 {1:{1:{1:{1:0x01ee58bfd3ce13ceb771a8cdbd761112 2:0x338d529d827246eb8482cb419466839d} 2:I32(0) 3:Bool(true)} 2:I32(0) 3:I64(100000) 1283:Bool(true)}}"
+  },
+  {
+   "method": "POST",
+   "target": "/sql/1.0/warehouses/abc",
+   "headers": {
+    "Accept-Encoding": "gzip",
+    "Authorization": "Bearer dapi123",
+    "Content-Length": "116",
+    "Content-Type": "application/x-thrift",
+    "Host": "dbc-mock.cloud.databricks.com:443",
+    "User-Agent": "godatabrickssqlconnector/1.19.0"
+   },
+   "body": "thrift FetchResults type=1 seq=4 {1:{1:{1:{1:0x01ee58bfd3ce13ceb771a8cdbd761112 2:0x338d529d827246eb8482cb419466839d} 2:I32(0) 3:Bool(true)} 2:I32(0) 3:I64(100000) 1283:Bool(true)}}"
+  },
+  {
+   "method": "POST",
+   "target": "/sql/1.0/warehouses/abc",
+   "headers": {
+    "Accept-Encoding": "gzip",
+    "Authorization": "Bearer dapi123",
+    "Content-Length": "96",
+    "Content-Type": "application/x-thrift",
+    "Host": "dbc-mock.cloud.databricks.com:443",
+    "User-Agent": "godatabrickssqlconnector/1.19.0"
+   },
+   "body": "thrift CloseOperation type=1 seq=5 {1:{1:{1:{1:0x01ee58bfd3ce13ceb771a8cdbd761112 2:0x338d529d827246eb8482cb419466839d} 2:I32(0) 3:Bool(true)}}}"
+  },
+  {
+   "method": "POST",
+   "target": "/sql/1.0/warehouses/abc",
+   "headers": {
+    "Accept-Encoding": "gzip",
+    "Authorization": "Bearer dapi123",
+    "Content-Length": "83",
+    "Content-Type": "application/x-thrift",
+    "Host": "dbc-mock.cloud.databricks.com:443",
+    "User-Agent": "godatabrickssqlconnector/1.19.0"
+   },
+   "body": "thrift CloseSession type=1 seq=6 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}}}}"
+  }
+ ],
+ "go_rows": 21932,
+ "unsupported_cells": 87728,
+ "rows_sha256": "ebb389c369ec9ba672000d82350d1286c69032ef0aa6110022972735b1ad5757",
+ "first_rows": [
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10003",
+   "11238"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10282",
+   "10001"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10119",
+   "10003"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10001",
+   "11222"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10028",
+   "10028"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10038",
+   "10005"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10001",
+   "11377"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10103",
+   "10167"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10003",
+   "10011"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10199",
+   "10020"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10002",
+   "11211"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10012",
+   "10009"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10103",
+   "10016"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10022",
+   "10110"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10065",
+   "10021"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10110",
+   "11371"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10021",
+   "10027"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10119",
+   "10009"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10003",
+   "10282"
+  ],
+  [
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "<UNSUPPORTED>",
+   "10018",
+   "10018"
+  ]
+ ]
+}

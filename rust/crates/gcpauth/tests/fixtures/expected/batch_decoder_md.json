@@ -1,0 +1,30 @@
+{
+  "inputs": [
+    "",
+    "ICAg",
+    "ew==",
+    "eyJhY2Nlc3NfdG9rZW4iOiJhIiwiZXhwaXJlc19pbiI6NX0gdHJhaWxpbmc=",
+    "NSA2",
+    "eyJleHBpcmVzX2luIjoieCJ9",
+    "WzFd",
+    "eyJhIjoxfX0=",
+    "eA==",
+    "dHJ1",
+    "LQ=="
+  ],
+  "kind": "decoder",
+  "results": [
+    "err EOF",
+    "err EOF",
+    "err unexpected EOF",
+    "ok {\"access_token\":\"a\",\"expires_in\":5,\"token_type\":\"\"}",
+    "err json: cannot unmarshal number into Go value of type main.metadataTokenResp",
+    "err json: cannot unmarshal string into Go struct field metadataTokenResp.expires_in of type int",
+    "err json: cannot unmarshal array into Go value of type main.metadataTokenResp",
+    "ok {\"access_token\":\"\",\"expires_in\":0,\"token_type\":\"\"}",
+    "err invalid character 'x' looking for beginning of value",
+    "err unexpected EOF",
+    "err unexpected EOF"
+  ],
+  "target": "metadataTokenResp"
+}

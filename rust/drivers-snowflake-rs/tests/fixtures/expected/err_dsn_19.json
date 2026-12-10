@@ -1,0 +1,8 @@
+{
+ "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&authenticator=OAUTH_AUTHORIZATION_CODE",
+ "error": "260017: client ID or client secret are empty",
+ "json": null,
+ "json_inline": null,
+ "stderr": "",
+ "requests": []
+}

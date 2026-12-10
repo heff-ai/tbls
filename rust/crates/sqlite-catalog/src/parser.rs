@@ -103,9 +103,9 @@ pub enum Stmt {
     },
 }
 
-/// Deepest nesting of expressions / selects the parser accepts (SQLite allows 1000; real
-/// schemas stay far below, and the limit keeps the recursion off the end of small stacks).
-const MAX_DEPTH: u32 = 200;
+/// Bound on the parser's recursion. SQLite stops much earlier (parser stack of 2500 entries,
+/// expression height 1000); this only guards the reader's stack (see `DEEP_STACK` in lib.rs).
+const MAX_DEPTH: u32 = 20_000;
 
 type PResult<T> = Result<T, String>;
 
@@ -117,6 +117,8 @@ pub struct Parser<'a> {
     in_trigger: bool,
     /// Variables seen (`pParse->nVar`).
     pub n_var: u32,
+    /// SELECTs created so far (`pParse->nSelect`, the source of `selId`).
+    n_select: u32,
 }
 
 fn syntax(what: &str) -> String {
@@ -202,6 +204,7 @@ impl<'a> Parser<'a> {
             depth: 0,
             in_trigger: false,
             n_var: 0,
+            n_select: 0,
         })
     }
 
@@ -244,10 +247,16 @@ impl<'a> Parser<'a> {
             _ => self.err(),
         }
     }
+    /// `sqlite3SelectNew`'s `selId = ++pParse->nSelect`.
+    fn new_sel_id(&mut self) -> u32 {
+        self.n_select += 1;
+        self.n_select
+    }
+
     fn enter(&mut self) -> PResult<()> {
         self.depth += 1;
         if self.depth > MAX_DEPTH {
-            return Err("parser stack overflow".into());
+            return Err("nesting deeper than this port parses (not ported)".into());
         }
         Ok(())
     }
@@ -771,16 +780,24 @@ impl<'a> Parser<'a> {
             let expr = self.expr()?;
             let desc = self.sortorder() == Some(true);
             let mut nulls = false;
+            let mut bignull = false;
             if self.eat(tk::NULLS) {
-                if !self.eat(tk::FIRST) {
+                // sqlite3ExprListSetSortOrder: BIGNULL when the NULLS order differs from
+                // the sort order (NULLS FIRST is SQLITE_SO_ASC, NULLS LAST SQLITE_SO_DESC).
+                let last = if self.eat(tk::FIRST) {
+                    false
+                } else {
                     self.expect(tk::LAST)?;
-                }
+                    true
+                };
                 nulls = true;
+                bignull = last != desc;
             }
             v.push(SortItem {
                 expr,
                 desc,
                 nulls,
+                bignull,
                 order_by_col: 0,
             });
             if !self.eat(tk::COMMA) {
@@ -1156,14 +1173,40 @@ impl<'a> Parser<'a> {
                 ));
             }
             let mut right = self.oneselect()?;
-            count += 1;
-            if count > 500 && right.flags & (sf::VALUES | sf::MULTI_VALUE) == 0 {
-                return Err("too many terms in compound SELECT".into());
+            if right.prior.is_some() {
+                // A multi-row VALUES on the right of a compound operator becomes
+                // `SELECT * FROM (VALUES ...)`.
+                right = Select {
+                    op: tk::SELECT,
+                    elist: vec![Item {
+                        expr: Expr::new(tk::ASTERISK, ""),
+                        ..Default::default()
+                    }],
+                    src: vec![SrcItem {
+                        subquery: Some(Box::new(right)),
+                        ..Default::default()
+                    }],
+                    sel_id: self.new_sel_id(),
+                    ..Default::default()
+                };
             }
+            count += 1;
             right.op = op;
             right.prior = Some(Box::new(sel));
             sel = right;
         }
+        // parserDoubleLinkSelect: the chain (multi-row VALUES included) may have at most
+        // SQLITE_MAX_COMPOUND_SELECT terms unless its head is a VALUES row.
+        let mut n = 1u32;
+        let mut p = sel.prior.as_deref();
+        while let Some(x) = p {
+            n += 1;
+            p = x.prior.as_deref();
+        }
+        if n > 500 && sel.flags & (sf::VALUES | sf::MULTI_VALUE) == 0 {
+            return Err("too many terms in compound SELECT".into());
+        }
+        let _ = count;
         sel.with = with;
         Ok(sel)
     }
@@ -1241,12 +1284,13 @@ impl<'a> Parser<'a> {
                 sel.limit = Some(a);
             }
         }
+        sel.sel_id = self.new_sel_id();
         Ok(sel)
     }
 
     fn values(&mut self) -> PResult<Select> {
         self.expect(tk::VALUES)?;
-        let mut rows: Vec<Vec<Expr>> = Vec::new();
+        let mut rows: Vec<(Vec<Expr>, u32)> = Vec::new();
         loop {
             self.expect(tk::LP)?;
             let mut row = Vec::new();
@@ -1257,27 +1301,50 @@ impl<'a> Parser<'a> {
                 }
             }
             self.expect(tk::RP)?;
-            rows.push(row);
+            let id = self.new_sel_id();
+            rows.push((row, id));
             if !self.eat(tk::COMMA) {
                 break;
             }
         }
-        if rows.len() > 1 {
-            return Err("multi-row VALUES are not ported".into());
-        }
-        let row = rows.pop().unwrap_or_default();
-        Ok(Select {
-            op: tk::SELECT,
-            elist: row
+        // `values` + `mvalues` (sqlite3MultiValues): while the schema is loaded
+        // (db->init.busy) the rows become a UNION ALL chain of SF_Values SELECTs; the head
+        // (the last row) alone keeps SF_MultiValue.
+        let mut sel: Option<Select> = None;
+        for (row, sel_id) in rows {
+            let elist = row
                 .into_iter()
                 .map(|expr| Item {
                     expr,
                     ..Default::default()
                 })
-                .collect(),
-            flags: sf::VALUES,
-            ..Default::default()
-        })
+                .collect();
+            sel = Some(match sel {
+                None => Select {
+                    op: tk::SELECT,
+                    elist,
+                    flags: sf::VALUES,
+                    sel_id,
+                    ..Default::default()
+                },
+                Some(mut left) => {
+                    let mut f = sf::VALUES | sf::MULTI_VALUE;
+                    if left.prior.is_some() {
+                        f &= left.flags;
+                    }
+                    left.flags &= !sf::MULTI_VALUE;
+                    Select {
+                        op: tk::ALL,
+                        elist,
+                        flags: f,
+                        prior: Some(Box::new(left)),
+                        sel_id,
+                        ..Default::default()
+                    }
+                }
+            });
+        }
+        Ok(sel.unwrap_or_default())
     }
 
     fn selcollist(&mut self) -> PResult<Vec<Item>> {
@@ -1419,8 +1486,13 @@ impl<'a> Parser<'a> {
                     item.nested_from = true;
                     item.subquery = Some(Box::new(Select {
                         op: tk::SELECT,
+                        elist: vec![Item {
+                            expr: Expr::new(tk::ASTERISK, ""),
+                            ..Default::default()
+                        }],
                         src: inner,
                         flags: sf::NESTED_FROM,
+                        sel_id: self.new_sel_id(),
                         ..Default::default()
                     }));
                     item.jointype = jointype;
@@ -1717,12 +1789,9 @@ impl<'a> Parser<'a> {
                     }
                 }
                 self.expect(tk::RP)?;
-                if lhs.op == tk::VECTOR {
-                    return Err("row-value IN list not ported".into());
-                }
                 if v.len() == 1 {
                     let mut rhs = v.pop().unwrap_or_default();
-                    if rhs.op != tk::COLLATE_E && constant_walk(&mut rhs) {
+                    if rhs.op != tk::COLLATE_E && constant_walk(&mut rhs) && lhs.op != tk::VECTOR {
                         let e = Expr::binary(tk::EQ, lhs, Expr::unary(tk::UPLUS, rhs));
                         return Ok(if not { Expr::unary(tk::NOT, e) } else { e });
                     }
@@ -1732,6 +1801,53 @@ impl<'a> Parser<'a> {
                         return Ok(if not { Expr::unary(tk::NOT, e) } else { e });
                     }
                     v.push(rhs);
+                }
+                if lhs.op == tk::VECTOR {
+                    // sqlite3ExprListToValues: `(a, b) IN ((1, 2), (3, 4))` is
+                    // `(a, b) IN (VALUES (1, 2) UNION ALL VALUES (3, 4))`.
+                    let n_elem = lhs.list.as_ref().map(Vec::len).unwrap_or(0);
+                    let mut chain: Option<Select> = None;
+                    for x in v {
+                        let n = if x.op == tk::VECTOR {
+                            x.list.as_ref().map(Vec::len).unwrap_or(0)
+                        } else {
+                            1
+                        };
+                        if n != n_elem {
+                            return Err(format!(
+                                "IN(...) element has {n} term{} - expected {n_elem}",
+                                if n > 1 { "s" } else { "" }
+                            ));
+                        }
+                        let elist = x
+                            .list
+                            .unwrap_or_default()
+                            .into_iter()
+                            .map(|expr| Item {
+                                expr,
+                                ..Default::default()
+                            })
+                            .collect();
+                        let mut s = Select {
+                            op: tk::SELECT,
+                            elist,
+                            flags: sf::VALUES,
+                            sel_id: self.new_sel_id(),
+                            ..Default::default()
+                        };
+                        if let Some(prev) = chain.take() {
+                            s.op = tk::ALL;
+                            s.prior = Some(Box::new(prev));
+                        }
+                        chain = Some(s);
+                    }
+                    let mut rhs = chain.unwrap_or_default();
+                    if rhs.prior.is_some() {
+                        rhs.flags |= sf::MULTI_VALUE;
+                    }
+                    let mut e = Expr::unary(tk::IN_E, lhs);
+                    e.select = Some(Box::new(rhs));
+                    return Ok(if not { Expr::unary(tk::NOT, e) } else { e });
                 }
                 let mut e = Expr::unary(tk::IN_E, lhs);
                 e.list = Some(v);
@@ -1767,6 +1883,7 @@ impl<'a> Parser<'a> {
                     ..Default::default()
                 }],
                 src: vec![item],
+                sel_id: self.new_sel_id(),
                 ..Default::default()
             }));
             e

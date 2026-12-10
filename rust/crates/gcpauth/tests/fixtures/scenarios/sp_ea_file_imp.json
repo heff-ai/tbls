@@ -1,0 +1,34 @@
+{
+  "name": "sp_ea_file_imp",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"external_account\", \"audience\": \"//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/x\", \"subject_token_type\": \"urn:ietf:params:oauth:token-type:jwt\", \"token_url\": \"http://{{HTTP}}/sts\", \"credential_source\": {\"file\": \"{{DIR}}/subject.txt\"}, \"quota_project_id\": \"qp-ea\", \"service_account_impersonation_url\": \"http://{{HTTP}}/imp\", \"service_account_impersonation\": {\"token_lifetime_seconds\": 600}, \"client_id\": \"cid\", \"client_secret\": \"csec\"}",
+    "subject.txt": "subject-jwt"
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/sts",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\": \"sts-tok\", \"issued_token_type\": \"urn:ietf:params:oauth:token-type:access_token\", \"token_type\": \"Bearer\", \"expires_in\": 3600}"
+    },
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/imp",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"accessToken\": \"ea-imp\", \"expireTime\": \"2099-01-01T00:00:00Z\"}"
+    }
+  ],
+  "calls": 1
+}

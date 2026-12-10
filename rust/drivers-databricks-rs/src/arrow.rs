@@ -78,14 +78,10 @@ impl<'a> Table<'a> {
             .unwrap_or(d)
     }
     fn i32_or(&self, i: usize, d: i32) -> i32 {
-        self.field(i)
-            .and_then(|p| rd_i32(self.buf, p))
-            .unwrap_or(d)
+        self.field(i).and_then(|p| rd_i32(self.buf, p)).unwrap_or(d)
     }
     fn i64_or(&self, i: usize, d: i64) -> i64 {
-        self.field(i)
-            .and_then(|p| rd_i64(self.buf, p))
-            .unwrap_or(d)
+        self.field(i).and_then(|p| rd_i64(self.buf, p)).unwrap_or(d)
     }
 
     fn deref(&self, p: usize) -> Option<usize> {
@@ -94,7 +90,10 @@ impl<'a> Table<'a> {
 
     fn table(&self, i: usize) -> Option<Table<'a>> {
         let p = self.deref(self.field(i)?)?;
-        Some(Table { buf: self.buf, pos: p })
+        Some(Table {
+            buf: self.buf,
+            pos: p,
+        })
     }
 
     fn string(&self, i: usize) -> Option<Vec<u8>> {
@@ -118,7 +117,10 @@ impl<'a> Table<'a> {
         for k in 0..n {
             let ep = start + 4 * k;
             let p = self.deref(ep)?;
-            out.push(Table { buf: self.buf, pos: p });
+            out.push(Table {
+                buf: self.buf,
+                pos: p,
+            });
         }
         Some(out)
     }
@@ -132,12 +134,23 @@ impl<'a> Table<'a> {
 pub enum DataType {
     Null,
     Bool,
-    Int { bits: i32, signed: bool },
-    Float { precision: i16 },
+    Int {
+        bits: i32,
+        signed: bool,
+    },
+    Float {
+        precision: i16,
+    },
     Utf8,
     Binary,
-    Decimal { precision: i32, scale: i32, bits: i32 },
-    Date { unit: i16 },
+    Decimal {
+        precision: i32,
+        scale: i32,
+        bits: i32,
+    },
+    Date {
+        unit: i16,
+    },
     Timestamp,
     List(Box<Field>),
     Struct(Vec<Field>),
@@ -314,12 +327,25 @@ pub enum ColData {
     F64(Vec<f64>),
     Utf8(Vec<Vec<u8>>),
     Binary(Vec<Vec<u8>>),
-    Decimal { values: Vec<i128>, scale: i32 },
+    Decimal {
+        values: Vec<i128>,
+        scale: i32,
+    },
     Date,
     Timestamp,
-    List { offsets: Vec<i32>, child: Box<Column> },
-    Struct { names: Vec<String>, children: Vec<Column> },
-    Map { offsets: Vec<i32>, keys: Box<Column>, items: Box<Column> },
+    List {
+        offsets: Vec<i32>,
+        child: Box<Column>,
+    },
+    Struct {
+        names: Vec<String>,
+        children: Vec<Column>,
+    },
+    Map {
+        offsets: Vec<i32>,
+        keys: Box<Column>,
+        items: Box<Column>,
+    },
 }
 
 impl Column {
@@ -675,8 +701,10 @@ fn struct_vec(t: &Table<'_>, i: usize) -> Result<Vec<(i64, i64)>> {
     };
     let mut v = Vec::with_capacity(n.min(1 << 16));
     for k in 0..n {
-        let (Some(a), Some(b)) = (rd_i64(t.buf, start + 16 * k), rd_i64(t.buf, start + 16 * k + 8))
-        else {
+        let (Some(a), Some(b)) = (
+            rd_i64(t.buf, start + 16 * k),
+            rd_i64(t.buf, start + 16 * k + 8),
+        ) else {
             return unsupported("truncated struct vector");
         };
         v.push((a, b));

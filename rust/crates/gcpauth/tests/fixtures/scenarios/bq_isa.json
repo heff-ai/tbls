@@ -1,0 +1,33 @@
+{
+  "name": "bq_isa",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"impersonated_service_account\", \"service_account_impersonation_url\": \"http://{{HTTP}}/v1/projects/-/serviceAccounts/t@p.iam.gserviceaccount.com:generateAccessToken\", \"delegates\": [\"d1@p.iam.gserviceaccount.com\"], \"source_credentials\": {\"type\": \"service_account\", \"project_id\": \"p1\", \"private_key_id\": \"kid1\", \"private_key\": \"{{KEY}}\", \"client_email\": \"sa@p1.iam.gserviceaccount.com\", \"client_id\": \"123\", \"token_uri\": \"http://{{HTTP}}/token\"}}"
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/token",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"access_token\": \"tok-1\", \"token_type\": \"Bearer\", \"expires_in\": 3599}"
+    },
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "path": "/v1/projects/-/serviceAccounts/t@p.iam.gserviceaccount.com:generateAccessToken",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"accessToken\": \"isa-tok\", \"expireTime\": \"2099-01-01T00:00:00Z\"}"
+    }
+  ],
+  "calls": 2
+}

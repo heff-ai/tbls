@@ -1,0 +1,76 @@
+{
+  "name": "bq_ea_file_imp",
+  "construct_error": null,
+  "requests": [
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "uri": "/sts",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Authorization": [
+          "Basic Y2lkOmNzZWM="
+        ],
+        "Content-Length": [
+          "414"
+        ],
+        "Content-Type": [
+          "application/x-www-form-urlencoded"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ],
+        "X-Goog-Api-Client": [
+          "gl-go/1.27.3 auth/unknown google-byoid-sdk source/file sa-impersonation/true config-lifetime/true"
+        ]
+      },
+      "body": "FORM:audience=%2F%2Fiam.googleapis.com%2Fprojects%2F1%2Flocations%2Fglobal%2FworkloadIdentityPools%2Fp%2Fproviders%2Fx&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&requested_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aaccess_token&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform&subject_token=subject-jwt&subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt"
+    },
+    {
+      "method": "POST",
+      "host": "{{HTTP}}",
+      "uri": "/imp",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Authorization": [
+          "Bearer sts-tok"
+        ],
+        "Content-Length": [
+          "72"
+        ],
+        "Content-Type": [
+          "application/json"
+        ],
+        "User-Agent": [
+          "Go-http-client/1.1"
+        ]
+      },
+      "body": "{\"lifetime\":\"600s\",\"scope\":[\"https://www.googleapis.com/auth/bigquery\"]}"
+    }
+  ],
+  "api_calls": [
+    {
+      "metadata": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Authorization": [
+          "Bearer ea-imp"
+        ],
+        "User-Agent": [
+          "gcloud-golang-bigquery/1.86.2"
+        ],
+        "X-Goog-Api-Client": [
+          "gl-go/1.27.3 gccl/1.86.2"
+        ],
+        "X-Goog-User-Project": [
+          "qp-ea"
+        ]
+      }
+    }
+  ]
+}

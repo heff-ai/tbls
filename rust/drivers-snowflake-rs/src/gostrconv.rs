@@ -108,8 +108,14 @@ mod tests {
 
     #[test]
     fn texts() {
-        assert_eq!(parse_bool("yes").unwrap_err(), go("strconv.ParseBool: parsing \"yes\": invalid syntax"));
-        assert_eq!(atoi("").unwrap_err(), go("strconv.Atoi: parsing \"\": invalid syntax"));
+        assert_eq!(
+            parse_bool("yes").unwrap_err(),
+            go("strconv.ParseBool: parsing \"yes\": invalid syntax")
+        );
+        assert_eq!(
+            atoi("").unwrap_err(),
+            go("strconv.Atoi: parsing \"\": invalid syntax")
+        );
         assert_eq!(atoi("+12").unwrap(), 12);
         assert_eq!(atoi("-0").unwrap(), 0);
         assert_eq!(
@@ -121,6 +127,9 @@ mod tests {
             go("strconv.Atoi: parsing \"99999999999999999999x\": value out of range")
         );
         assert_eq!(atoi("-9223372036854775808").unwrap(), i64::MIN);
-        assert_eq!(parse_int("1_0").unwrap_err(), go("strconv.ParseInt: parsing \"1_0\": invalid syntax"));
+        assert_eq!(
+            parse_int("1_0").unwrap_err(),
+            go("strconv.ParseInt: parsing \"1_0\": invalid syntax")
+        );
     }
 }

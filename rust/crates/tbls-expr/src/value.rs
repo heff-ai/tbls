@@ -1,49 +1,78 @@
-//! Runtime values and ports of `vm/runtime` helpers (Equal, Less, Add, ...).
+//! Runtime values (Go `any`) and ports of the `vm/runtime` helpers
+//! (Equal, Less, Add, ...), `reflect.DeepEqual`, Go `==` on interface
+//! values and `fmt`'s `%v`.
 
 use crate::gofmt::format_float;
+use crate::gotime::{self, Location, Time};
+use crate::types::{Kind, Type};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
+use std::sync::Arc;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ArrKind {
-    /// `[]interface {}`
-    Any,
-    /// `[]int`
-    Int,
-    /// `[]string`
-    Str,
+/// A Go string (bytes, not necessarily UTF-8).
+pub type GStr = Arc<[u8]>;
+
+#[derive(Clone, Debug)]
+pub struct SliceV {
+    /// Element type (`[]interface {}`, `[]int`, `[]string`, `[]uint8`, `[][2]interface {}`).
+    pub elem: Type,
+    pub items: Vec<V>,
+    /// A nil slice (`[]T(nil)`).
+    pub nil: bool,
 }
 
 #[derive(Clone, Debug)]
-pub enum Value {
+pub enum MapV {
+    /// `map[string]interface {}`
+    StrAny(BTreeMap<Vec<u8>, V>),
+    /// `map[interface {}]T` (insertion order kept; Go iterates randomly).
+    AnyKey { elem: Type, entries: Vec<(V, V)> },
+    /// `map[int]struct {}` (optimizer constant)
+    IntSet(BTreeSet<i64>),
+    /// `map[string]struct {}` (optimizer constant)
+    StrSet(BTreeSet<Vec<u8>>),
+}
+
+/// A function value: a method bound to its receiver.
+#[derive(Clone, Debug)]
+pub struct FuncV {
+    pub recv: V,
+    pub method: &'static str,
+    pub ty: Type,
+}
+
+#[derive(Clone, Debug)]
+pub enum V {
     Nil,
     Bool(bool),
     Int(i64),
-    /// `uint8` (result of indexing a string)
+    Int64(i64),
     U8(u8),
     Float(f64),
-    /// Go string (raw bytes).
-    Str(Vec<u8>),
-    Arr {
-        kind: ArrKind,
-        items: Vec<Value>,
-        is_nil: bool,
-    },
-    /// `map[string]interface {}`
-    MapAny(BTreeMap<Vec<u8>, Value>),
+    Str(GStr),
+    Slice(Arc<SliceV>),
+    /// `[2]interface {}` (from `toPairs`).
+    Pair(Arc<[V; 2]>),
+    Map(Arc<MapV>),
     /// The `Env` field (`map[string]string`).
     EnvMap,
     /// `*cmdutil.WhenEnv`
     EnvPtr,
     /// `cmdutil.WhenEnv`
     EnvStruct,
-    /// `map[int]struct {}`
-    IntSet(BTreeSet<i64>),
-    /// `map[string]struct {}`
-    StrSet(BTreeSet<Vec<u8>>),
+    Time(Time),
+    Duration(i64),
+    Month(i64),
+    Weekday(i64),
+    /// `*time.Location`
+    Loc(Arc<Location>),
+    /// `time.Location` (a dereferenced `*time.Location`).
+    LocStruct(Arc<Location>),
+    Func(Arc<FuncV>),
 }
 
 /// A Go panic message, or "not reproduced".
+#[derive(Debug)]
 pub enum Fail {
     Panic(String),
     Unsup(String),
@@ -61,71 +90,130 @@ pub fn panic<T>(msg: String) -> VResult<T> {
 
 pub type Env = BTreeMap<String, String>;
 
-impl Value {
-    pub fn s(s: &str) -> Value {
-        Value::Str(s.as_bytes().to_vec())
+impl V {
+    pub fn s(s: &str) -> V {
+        V::Str(Arc::from(s.as_bytes()))
+    }
+    pub fn b(s: &[u8]) -> V {
+        V::Str(Arc::from(s))
+    }
+    pub fn slice(elem: Type, items: Vec<V>) -> V {
+        V::Slice(Arc::new(SliceV {
+            elem,
+            items,
+            nil: false,
+        }))
+    }
+    pub fn any_slice(items: Vec<V>) -> V {
+        V::slice(Type::Any, items)
+    }
+    pub fn nil_slice(elem: Type) -> V {
+        V::Slice(Arc::new(SliceV {
+            elem,
+            items: Vec::new(),
+            nil: true,
+        }))
+    }
+
+    /// `reflect.TypeOf(v)`; `None` for nil.
+    pub fn type_of(&self) -> Option<Type> {
+        Some(match self {
+            V::Nil => return None,
+            V::Bool(_) => Type::Bool,
+            V::Int(_) => Type::Int,
+            V::Int64(_) => Type::Int64,
+            V::U8(_) => Type::Uint8,
+            V::Float(_) => Type::Float64,
+            V::Str(_) => Type::String,
+            V::Slice(s) => Type::slice(s.elem.clone()),
+            V::Pair(_) => Type::Array(2, Arc::new(Type::Any)),
+            V::Map(m) => match &**m {
+                MapV::StrAny(_) => Type::map(Type::String, Type::Any),
+                MapV::AnyKey { elem, .. } => Type::map(Type::Any, elem.clone()),
+                MapV::IntSet(_) => Type::map(Type::Int, Type::EmptyStruct),
+                MapV::StrSet(_) => Type::map(Type::String, Type::EmptyStruct),
+            },
+            V::EnvMap => Type::map(Type::String, Type::String),
+            V::EnvPtr => Type::ptr(Type::WhenEnv),
+            V::EnvStruct => Type::WhenEnv,
+            V::Time(_) => Type::Time,
+            V::Duration(_) => Type::Duration,
+            V::Month(_) => Type::Month,
+            V::Weekday(_) => Type::Weekday,
+            V::Loc(_) => Type::ptr(Type::Location),
+            V::LocStruct(_) => Type::Location,
+            V::Func(f) => f.ty.clone(),
+        })
+    }
+
+    pub fn kind(&self) -> Kind {
+        self.type_of().map_or(Kind::Invalid, |t| t.kind())
     }
 
     /// `%T`
-    pub fn type_name(&self) -> &'static str {
-        match self {
-            Value::Nil => "<nil>",
-            Value::Bool(_) => "bool",
-            Value::Int(_) => "int",
-            Value::U8(_) => "uint8",
-            Value::Float(_) => "float64",
-            Value::Str(_) => "string",
-            Value::Arr { kind, .. } => match kind {
-                ArrKind::Any => "[]interface {}",
-                ArrKind::Int => "[]int",
-                ArrKind::Str => "[]string",
-            },
-            Value::MapAny(_) => "map[string]interface {}",
-            Value::EnvMap => "map[string]string",
-            Value::EnvPtr => "*cmdutil.WhenEnv",
-            Value::EnvStruct => "cmdutil.WhenEnv",
-            Value::IntSet(_) => "map[int]struct {}",
-            Value::StrSet(_) => "map[string]struct {}",
+    pub fn type_name(&self) -> String {
+        match self.type_of() {
+            Some(t) => t.name(),
+            None => "<nil>".into(),
         }
     }
 
     /// Name used in `interface conversion: interface {} is X, not Y`.
-    pub fn assert_name(&self) -> &'static str {
+    pub fn assert_name(&self) -> String {
         match self {
-            Value::Nil => "nil",
+            V::Nil => "nil".into(),
             v => v.type_name(),
         }
     }
 
+    /// `runtime.IsNil`
     pub fn is_nil(&self) -> bool {
         match self {
-            Value::Nil => true,
-            Value::Arr { is_nil, .. } => *is_nil,
+            V::Nil => true,
+            V::Slice(s) => s.nil,
             _ => false,
         }
     }
 
     /// `deref.Interface`
-    pub fn deref(self) -> Value {
+    pub fn deref(self) -> V {
         match self {
-            Value::EnvPtr => Value::EnvStruct,
+            V::EnvPtr => V::EnvStruct,
+            V::Loc(l) => V::LocStruct(l),
             v => v,
         }
     }
 
+    /// Integer value of the integer kinds `runtime` treats as numbers.
     fn int_like(&self) -> Option<i64> {
         match self {
-            Value::Int(i) => Some(*i),
-            Value::U8(u) => Some(i64::from(*u)),
+            V::Int(i) | V::Int64(i) => Some(*i),
+            V::U8(u) => Some(i64::from(*u)),
             _ => None,
         }
     }
 
     fn num(&self) -> Option<Num> {
         match self {
-            Value::Int(i) => Some(Num::I(*i)),
-            Value::U8(u) => Some(Num::I(i64::from(*u))),
-            Value::Float(f) => Some(Num::F(*f)),
+            V::Int(i) | V::Int64(i) => Some(Num::I(*i)),
+            V::U8(u) => Some(Num::I(i64::from(*u))),
+            V::Float(f) => Some(Num::F(*f)),
+            _ => None,
+        }
+    }
+
+    /// Items of a slice or array value.
+    pub fn items(&self) -> Option<&[V]> {
+        match self {
+            V::Slice(s) => Some(&s.items),
+            V::Pair(p) => Some(&p[..]),
+            _ => None,
+        }
+    }
+
+    pub fn str_bytes(&self) -> Option<&[u8]> {
+        match self {
+            V::Str(s) => Some(s),
             _ => None,
         }
     }
@@ -146,129 +234,283 @@ impl Num {
     }
 }
 
-pub fn assert_fail(v: &Value, want: &str) -> Fail {
+pub fn assert_fail(v: &V, want: &str) -> Fail {
     Fail::Panic(format!(
         "interface conversion: interface {{}} is {}, not {want}",
         v.assert_name()
     ))
 }
 
-pub fn as_str(v: &Value) -> VResult<&[u8]> {
+pub fn as_str(v: &V) -> VResult<&[u8]> {
     match v {
-        Value::Str(s) => Ok(s),
+        V::Str(s) => Ok(s),
         _ => Err(assert_fail(v, "string")),
     }
 }
 
+pub fn as_bool(v: &V) -> VResult<bool> {
+    match v {
+        V::Bool(b) => Ok(*b),
+        _ => Err(assert_fail(v, "bool")),
+    }
+}
+
 /// `fmt` `%v`.
-pub fn fmt_v(v: &Value, env: &Env) -> VResult<String> {
-    let mut out = String::new();
-    write_v(&mut out, v, env, true)?;
+pub fn fmt_v(v: &V, env: &Env) -> VResult<Vec<u8>> {
+    let mut out = Vec::new();
+    write_v(&mut out, v, env, 0)?;
     Ok(out)
 }
 
-fn write_v(out: &mut String, v: &Value, env: &Env, top: bool) -> VResult<()> {
+/// `fmt` `%v` as a Rust string (for messages).
+pub fn fmt_v_string(v: &V, env: &Env) -> VResult<String> {
+    let b = fmt_v(v, env)?;
+    String::from_utf8(b).or_else(|_| unsup("message contains invalid UTF-8"))
+}
+
+fn push(out: &mut Vec<u8>, s: &str) {
+    out.extend_from_slice(s.as_bytes());
+}
+
+fn write_v(out: &mut Vec<u8>, v: &V, env: &Env, depth: usize) -> VResult<()> {
     match v {
-        Value::Nil => out.push_str("<nil>"),
-        Value::Bool(b) => {
-            let _ = write!(out, "{b}");
-        }
-        Value::Int(i) => {
-            let _ = write!(out, "{i}");
-        }
-        Value::U8(u) => {
-            let _ = write!(out, "{u}");
-        }
-        Value::Float(f) => out.push_str(&format_float(*f)),
-        Value::Str(s) => match std::str::from_utf8(s) {
-            Ok(s) => out.push_str(s),
-            Err(_) => return unsup("non-UTF-8 string in message"),
-        },
-        Value::Arr { items, .. } => {
-            out.push('[');
-            for (i, it) in items.iter().enumerate() {
+        V::Nil => push(out, "<nil>"),
+        V::Bool(b) => push(out, if *b { "true" } else { "false" }),
+        V::Int(i) | V::Int64(i) => push(out, &i.to_string()),
+        V::U8(u) => push(out, &u.to_string()),
+        V::Float(f) => push(out, &format_float(*f)),
+        V::Str(s) => out.extend_from_slice(s),
+        V::Slice(s) => {
+            out.push(b'[');
+            for (i, it) in s.items.iter().enumerate() {
                 if i > 0 {
-                    out.push(' ');
+                    out.push(b' ');
                 }
-                write_v(out, it, env, false)?;
+                write_v(out, it, env, depth + 1)?;
             }
-            out.push(']');
+            out.push(b']');
         }
-        Value::MapAny(m) => {
-            // fmt sorts string keys bytewise
-            out.push_str("map[");
-            for (i, (k, val)) in m.iter().enumerate() {
-                if i > 0 {
-                    out.push(' ');
+        V::Pair(p) => {
+            out.push(b'[');
+            write_v(out, &p[0], env, depth + 1)?;
+            out.push(b' ');
+            write_v(out, &p[1], env, depth + 1)?;
+            out.push(b']');
+        }
+        V::Map(m) => {
+            push(out, "map[");
+            match &**m {
+                MapV::StrAny(m) => {
+                    for (i, (k, val)) in m.iter().enumerate() {
+                        if i > 0 {
+                            out.push(b' ');
+                        }
+                        out.extend_from_slice(k);
+                        out.push(b':');
+                        write_v(out, val, env, depth + 1)?;
+                    }
                 }
-                match std::str::from_utf8(k) {
-                    Ok(s) => out.push_str(s),
-                    Err(_) => return unsup("non-UTF-8 map key"),
+                MapV::AnyKey { entries, .. } => {
+                    let sorted = fmtsort(entries)?;
+                    for (i, (k, val)) in sorted.iter().enumerate() {
+                        if i > 0 {
+                            out.push(b' ');
+                        }
+                        write_v(out, k, env, depth + 1)?;
+                        out.push(b':');
+                        write_v(out, val, env, depth + 1)?;
+                    }
                 }
-                out.push(':');
-                write_v(out, val, env, false)?;
+                MapV::IntSet(s) => {
+                    for (i, k) in s.iter().enumerate() {
+                        if i > 0 {
+                            out.push(b' ');
+                        }
+                        push(out, &format!("{k}:{{}}"));
+                    }
+                }
+                MapV::StrSet(s) => {
+                    for (i, k) in s.iter().enumerate() {
+                        if i > 0 {
+                            out.push(b' ');
+                        }
+                        out.extend_from_slice(k);
+                        push(out, ":{}");
+                    }
+                }
             }
-            out.push(']');
+            out.push(b']');
         }
-        Value::EnvMap => write_env(out, env),
-        Value::EnvStruct => {
-            out.push('{');
+        V::EnvMap => write_env(out, env),
+        V::EnvStruct => {
+            out.push(b'{');
             write_env(out, env);
-            out.push('}');
+            out.push(b'}');
         }
-        Value::EnvPtr => {
-            if top {
-                out.push_str("&{");
+        V::EnvPtr => {
+            if depth == 0 {
+                push(out, "&{");
                 write_env(out, env);
-                out.push('}');
+                out.push(b'}');
             } else {
-                return unsup("pointer inside container");
+                return unsup("fmt prints a pointer inside a container as an address");
             }
         }
-        Value::IntSet(s) => {
-            out.push_str("map[");
-            for (i, k) in s.iter().enumerate() {
-                if i > 0 {
-                    out.push(' ');
-                }
-                let _ = write!(out, "{k}:{{}}");
-            }
-            out.push(']');
-        }
-        Value::StrSet(s) => {
-            out.push_str("map[");
-            for (i, k) in s.iter().enumerate() {
-                if i > 0 {
-                    out.push(' ');
-                }
-                match std::str::from_utf8(k) {
-                    Ok(s) => out.push_str(s),
-                    Err(_) => return unsup("non-UTF-8 map key"),
-                }
-                out.push_str(":{}");
-            }
-            out.push(']');
-        }
+        V::Time(t) => push(out, &t.string()),
+        V::Duration(d) => push(out, &gotime::duration_string(*d)),
+        V::Month(m) => push(out, &gotime::month_string(*m)),
+        V::Weekday(d) => push(out, &gotime::weekday_string(*d)),
+        V::Loc(l) => push(out, l.name()),
+        V::LocStruct(l) => push(out, &l.fmt_struct()?),
+        V::Func(_) => return unsup("fmt prints a func value as its address"),
     }
     Ok(())
 }
 
-fn write_env(out: &mut String, env: &Env) {
-    out.push_str("map[");
+fn write_env(out: &mut Vec<u8>, env: &Env) {
+    push(out, "map[");
     // BTreeMap<String,..> orders by bytes, like fmt's sorted map printing.
     for (i, (k, v)) in env.iter().enumerate() {
         if i > 0 {
-            out.push(' ');
+            out.push(b' ');
         }
-        out.push_str(k);
-        out.push(':');
-        out.push_str(v);
+        push(out, k);
+        out.push(b':');
+        push(out, v);
     }
-    out.push(']');
+    out.push(b']');
+}
+
+/// `internal/fmtsort` ordering of interface-keyed map entries.
+pub fn fmtsort(entries: &[(V, V)]) -> VResult<Vec<(V, V)>> {
+    let mut v: Vec<(V, V)> = entries.to_vec();
+    let mut err: Option<Fail> = None;
+    // Keys of one dynamic type sort by value; mixed types sort by the
+    // address of their type descriptors, which depends on the Go binary.
+    let first = v.first().map(|(k, _)| k.type_of());
+    if v.iter().any(|(k, _)| k.type_of() != first.clone().flatten()) {
+        let nils = v.iter().filter(|(k, _)| k.is_nil_iface()).count();
+        if v.len() - nils > 0 {
+            let types: BTreeSet<String> = v
+                .iter()
+                .filter(|(k, _)| !k.is_nil_iface())
+                .map(|(k, _)| k.type_name())
+                .collect();
+            if types.len() > 1 {
+                return unsup("fmt orders map keys of different types by Go type addresses");
+            }
+        }
+    }
+    v.sort_by(|a, b| match fmt_compare(&a.0, &b.0) {
+        Ok(o) => o,
+        Err(e) => {
+            if err.is_none() {
+                err = Some(e);
+            }
+            std::cmp::Ordering::Equal
+        }
+    });
+    if let Some(e) = err {
+        return Err(e);
+    }
+    Ok(v)
+}
+
+impl V {
+    fn is_nil_iface(&self) -> bool {
+        matches!(self, V::Nil)
+    }
+}
+
+/// `fmtsort.compare` for values of the same type (interface level: nil first).
+fn fmt_compare(a: &V, b: &V) -> VResult<std::cmp::Ordering> {
+    use std::cmp::Ordering as O;
+    match (a, b) {
+        (V::Nil, V::Nil) => return Ok(O::Equal),
+        (V::Nil, _) => return Ok(O::Less),
+        (_, V::Nil) => return Ok(O::Greater),
+        _ => {}
+    }
+    Ok(match (a, b) {
+        (V::Int(x), V::Int(y))
+        | (V::Int64(x), V::Int64(y))
+        | (V::Duration(x), V::Duration(y))
+        | (V::Month(x), V::Month(y))
+        | (V::Weekday(x), V::Weekday(y)) => x.cmp(y),
+        (V::U8(x), V::U8(y)) => x.cmp(y),
+        (V::Str(x), V::Str(y)) => x.cmp(y),
+        (V::Bool(x), V::Bool(y)) => x.cmp(y),
+        (V::Float(x), V::Float(y)) => {
+            if x < y {
+                O::Less
+            } else if x > y {
+                O::Greater
+            } else if x.is_nan() && !y.is_nan() {
+                O::Less
+            } else if !x.is_nan() && y.is_nan() {
+                O::Greater
+            } else {
+                O::Equal
+            }
+        }
+        (V::Pair(x), V::Pair(y)) => {
+            for i in 0..2 {
+                let (p, q) = (&x[i], &y[i]);
+                if p.type_of() != q.type_of() && !p.is_nil() && !q.is_nil() {
+                    return unsup("fmt orders interface values of different types by Go type addresses");
+                }
+                let c = fmt_compare(p, q)?;
+                if c != O::Equal {
+                    return Ok(c);
+                }
+            }
+            O::Equal
+        }
+        (V::Time(_), V::Time(_)) | (V::Loc(_), V::Loc(_)) => {
+            return unsup("fmt orders these map keys by pointer addresses");
+        }
+        _ => return unsup("fmt map key ordering"),
+    })
+}
+
+/// Go `==` on two interface values (map keys). `Err` for unhashable types.
+pub fn go_eq(a: &V, b: &V) -> bool {
+    match (a, b) {
+        (V::Nil, V::Nil) => true,
+        (V::Bool(x), V::Bool(y)) => x == y,
+        (V::Int(x), V::Int(y))
+        | (V::Int64(x), V::Int64(y))
+        | (V::Duration(x), V::Duration(y))
+        | (V::Month(x), V::Month(y))
+        | (V::Weekday(x), V::Weekday(y)) => x == y,
+        (V::U8(x), V::U8(y)) => x == y,
+        (V::Float(x), V::Float(y)) => x == y,
+        (V::Str(x), V::Str(y)) => x == y,
+        (V::Pair(x), V::Pair(y)) => go_eq(&x[0], &y[0]) && go_eq(&x[1], &y[1]),
+        (V::Time(x), V::Time(y)) => x.struct_eq(y),
+        (V::Loc(x), V::Loc(y)) => Arc::ptr_eq(x, y),
+        (V::EnvPtr, V::EnvPtr) => true,
+        _ => false,
+    }
+}
+
+/// Panic message when a value cannot be a map key.
+pub fn hashable(v: &V) -> VResult<()> {
+    match v {
+        V::Slice(_) | V::Map(_) | V::EnvMap | V::Func(_) | V::EnvStruct => panic(format!(
+            "runtime error: hash of unhashable type {}",
+            v.type_name()
+        )),
+        V::Pair(p) => {
+            hashable(&p[0])?;
+            hashable(&p[1])
+        }
+        _ => Ok(()),
+    }
 }
 
 /// `runtime.Equal`.
-pub fn equal(a: &Value, b: &Value) -> bool {
+pub fn equal(a: &V, b: &V) -> bool {
     if let (Some(x), Some(y)) = (a.num(), b.num()) {
         return match (x, y) {
             (Num::I(x), Num::I(y)) => x == y,
@@ -276,25 +518,22 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         };
     }
     match (a, b) {
-        (
-            Value::Arr {
-                kind: ka,
-                items: xa,
-                ..
-            },
-            Value::Arr {
-                kind: kb,
-                items: xb,
-                ..
-            },
-        ) if *ka == ArrKind::Any || *kb == ArrKind::Any || ka == kb => {
-            if xa.len() != xb.len() {
+        (V::Slice(x), V::Slice(y)) if array_equal_kinds(&x.elem, &y.elem) => {
+            if x.items.len() != y.items.len() {
                 return false;
             }
-            return xa.iter().zip(xb.iter()).all(|(x, y)| equal(x, y));
+            return x.items.iter().zip(y.items.iter()).all(|(p, q)| {
+                if x.elem == Type::Any || y.elem == Type::Any {
+                    equal(p, q)
+                } else {
+                    go_eq(p, q)
+                }
+            });
         }
-        (Value::Str(x), Value::Str(y)) => return x == y,
-        (Value::Bool(x), Value::Bool(y)) => return x == y,
+        (V::Str(x), V::Str(y)) => return x == y,
+        (V::Bool(x), V::Bool(y)) => return x == y,
+        (V::Time(x), V::Time(y)) => return x.equal(y),
+        (V::Duration(x), V::Duration(y)) => return x == y,
         _ => {}
     }
     if a.is_nil() && b.is_nil() {
@@ -303,48 +542,78 @@ pub fn equal(a: &Value, b: &Value) -> bool {
     deep_equal(a, b)
 }
 
-/// `reflect.DeepEqual`.
-pub fn deep_equal(a: &Value, b: &Value) -> bool {
+/// The typed-slice pairs `runtime.Equal` compares element by element.
+fn array_equal_kinds(a: &Type, b: &Type) -> bool {
+    let simple = |t: &Type| matches!(t, Type::String | Type::Int | Type::Int64 | Type::Uint8 | Type::Float64);
     match (a, b) {
-        (Value::Nil, Value::Nil) => true,
-        (Value::Bool(x), Value::Bool(y)) => x == y,
-        (Value::Int(x), Value::Int(y)) => x == y,
-        (Value::U8(x), Value::U8(y)) => x == y,
-        (Value::Float(x), Value::Float(y)) => x == y,
-        (Value::Str(x), Value::Str(y)) => x == y,
-        (
-            Value::Arr {
-                kind: ka,
-                items: xa,
-                is_nil: na,
-            },
-            Value::Arr {
-                kind: kb,
-                items: xb,
-                is_nil: nb,
-            },
-        ) => {
-            ka == kb
-                && na == nb
-                && xa.len() == xb.len()
-                && xa.iter().zip(xb.iter()).all(|(x, y)| deep_equal(x, y))
-        }
-        (Value::MapAny(x), Value::MapAny(y)) => {
-            x.len() == y.len()
-                && x.iter()
-                    .all(|(k, v)| y.get(k).is_some_and(|w| deep_equal(v, w)))
-        }
-        (Value::EnvMap, Value::EnvMap) => true,
-        (Value::EnvPtr, Value::EnvPtr) => true,
-        (Value::EnvStruct, Value::EnvStruct) => true,
-        (Value::IntSet(x), Value::IntSet(y)) => x == y,
-        (Value::StrSet(x), Value::StrSet(y)) => x == y,
-        _ => false,
+        (Type::Any, Type::Any) => true,
+        (Type::Any, t) | (t, Type::Any) => simple(t),
+        (x, y) => x == y && simple(x),
     }
 }
 
+/// `reflect.DeepEqual`.
+pub fn deep_equal(a: &V, b: &V) -> bool {
+    match (a, b) {
+        (V::Nil, V::Nil) => true,
+        (V::Slice(x), V::Slice(y)) => {
+            x.elem == y.elem
+                && x.nil == y.nil
+                && x.items.len() == y.items.len()
+                && x.items
+                    .iter()
+                    .zip(y.items.iter())
+                    .all(|(p, q)| deep_equal(p, q))
+        }
+        (V::Pair(x), V::Pair(y)) => deep_equal(&x[0], &y[0]) && deep_equal(&x[1], &y[1]),
+        (V::Map(x), V::Map(y)) => match (&**x, &**y) {
+            (MapV::StrAny(x), MapV::StrAny(y)) => {
+                x.len() == y.len()
+                    && x.iter()
+                        .all(|(k, v)| y.get(k).is_some_and(|w| deep_equal(v, w)))
+            }
+            (
+                MapV::AnyKey {
+                    elem: ex,
+                    entries: x,
+                },
+                MapV::AnyKey {
+                    elem: ey,
+                    entries: y,
+                },
+            ) => {
+                ex == ey
+                    && x.len() == y.len()
+                    && x.iter().all(|(k, v)| {
+                        y.iter()
+                            .find(|(k2, _)| go_eq(k, k2))
+                            .is_some_and(|(_, w)| deep_equal(v, w))
+                    })
+            }
+            (MapV::IntSet(x), MapV::IntSet(y)) => x == y,
+            (MapV::StrSet(x), MapV::StrSet(y)) => x == y,
+            _ => false,
+        },
+        (V::EnvMap, V::EnvMap) | (V::EnvPtr, V::EnvPtr) | (V::EnvStruct, V::EnvStruct) => true,
+        (V::Time(x), V::Time(y)) => x.deep_eq(y),
+        (V::Loc(x), V::Loc(y)) => Arc::ptr_eq(x, y) || x.deep_eq(y),
+        (V::LocStruct(x), V::LocStruct(y)) => x.deep_eq(y),
+        // Func values are deeply equal only when both are nil.
+        (V::Func(_), V::Func(_)) => false,
+        _ => go_eq(a, b) && a.type_of() == b.type_of(),
+    }
+}
+
+fn type_mismatch(op: &str, a: &V, b: &V) -> Fail {
+    Fail::Panic(format!(
+        "invalid operation: {} {op} {}",
+        a.type_name(),
+        b.type_name()
+    ))
+}
+
 /// Comparison operators (`runtime.Less`, `More`, ...).
-pub fn compare(op: &str, a: &Value, b: &Value) -> VResult<bool> {
+pub fn compare(op: &str, a: &V, b: &V) -> VResult<bool> {
     if let (Some(x), Some(y)) = (a.num(), b.num()) {
         let r = match (x, y) {
             (Num::I(x), Num::I(y)) => match op {
@@ -365,99 +634,149 @@ pub fn compare(op: &str, a: &Value, b: &Value) -> VResult<bool> {
         };
         return Ok(r);
     }
-    if let (Value::Str(x), Value::Str(y)) = (a, b) {
-        return Ok(match op {
-            "<" => x < y,
-            ">" => x > y,
-            "<=" => x <= y,
-            _ => x >= y,
-        });
+    match (a, b) {
+        (V::Str(x), V::Str(y)) => {
+            return Ok(match op {
+                "<" => x < y,
+                ">" => x > y,
+                "<=" => x <= y,
+                _ => x >= y,
+            });
+        }
+        (V::Time(x), V::Time(y)) => {
+            return Ok(match op {
+                "<" => x.before(y),
+                ">" => x.after(y),
+                "<=" => x.before(y) || x.equal(y),
+                _ => x.after(y) || x.equal(y),
+            });
+        }
+        (V::Duration(x), V::Duration(y)) => {
+            return Ok(match op {
+                "<" => x < y,
+                ">" => x > y,
+                "<=" => x <= y,
+                _ => x >= y,
+            });
+        }
+        _ => {}
     }
-    panic(format!(
-        "invalid operation: {} {op} {}",
-        a.type_name(),
-        b.type_name()
-    ))
+    Err(type_mismatch(op, a, b))
 }
 
 /// `+ - * / % **`
-pub fn arith(op: &str, a: &Value, b: &Value) -> VResult<Value> {
-    if op == "**" || op == "^" {
-        let x = to_float64(a)?;
-        let y = to_float64(b)?;
-        return Ok(Value::Float(crate::gomath::pow(x, y)?));
+pub fn arith(op: &str, a: &V, b: &V) -> VResult<V> {
+    match op {
+        "**" | "^" => {
+            let x = to_float64(a)?;
+            let y = to_float64(b)?;
+            return Ok(V::Float(crate::gomath::pow(x, y)?));
+        }
+        "/" => {
+            if let (Some(x), Some(y)) = (a.num(), b.num()) {
+                return Ok(V::Float(x.f() / y.f()));
+            }
+            return Err(type_mismatch("/", a, b));
+        }
+        "%" => {
+            if let (Some(x), Some(y)) = (a.int_like(), b.int_like()) {
+                if y == 0 {
+                    return panic("runtime error: integer divide by zero".to_string());
+                }
+                return Ok(V::Int(x.wrapping_rem(y)));
+            }
+            return Err(type_mismatch("%", a, b));
+        }
+        _ => {}
     }
     if let (Some(x), Some(y)) = (a.num(), b.num()) {
-        match op {
-            "/" => return Ok(Value::Float(x.f() / y.f())),
-            "%" => {
-                if let (Some(x), Some(y)) = (a.int_like(), b.int_like()) {
-                    if y == 0 {
-                        return panic("runtime error: integer divide by zero".to_string());
-                    }
-                    return Ok(Value::Int(x.wrapping_rem(y)));
-                }
-            }
+        return Ok(match (x, y) {
+            (Num::I(x), Num::I(y)) => V::Int(match op {
+                "+" => x.wrapping_add(y),
+                "-" => x.wrapping_sub(y),
+                _ => x.wrapping_mul(y),
+            }),
             _ => {
-                let r = match (x, y) {
-                    (Num::I(x), Num::I(y)) => Value::Int(match op {
-                        "+" => x.wrapping_add(y),
-                        "-" => x.wrapping_sub(y),
-                        _ => x.wrapping_mul(y),
-                    }),
-                    _ => {
-                        let (x, y) = (x.f(), y.f());
-                        Value::Float(match op {
-                            "+" => x + y,
-                            "-" => x - y,
-                            _ => x * y,
-                        })
-                    }
-                };
-                return Ok(r);
+                let (x, y) = (x.f(), y.f());
+                V::Float(match op {
+                    "+" => x + y,
+                    "-" => x - y,
+                    _ => x * y,
+                })
             }
+        });
+    }
+    match (op, a, b) {
+        ("+", V::Str(x), V::Str(y)) => {
+            let mut v = x.to_vec();
+            v.extend_from_slice(y);
+            return Ok(V::b(&v));
         }
+        ("+", V::Time(t), V::Duration(d)) | ("+", V::Duration(d), V::Time(t)) => {
+            return Ok(V::Time(t.add(*d)));
+        }
+        ("+", V::Duration(x), V::Duration(y)) => return Ok(V::Duration(x.wrapping_add(*y))),
+        ("-", V::Time(x), V::Time(y)) => return Ok(V::Duration(x.sub(y))),
+        ("-", V::Time(t), V::Duration(d)) => return Ok(V::Time(t.add(d.wrapping_neg()))),
+        ("-", V::Duration(x), V::Duration(y)) => return Ok(V::Duration(x.wrapping_sub(*y))),
+        ("*", V::Duration(x), V::Duration(y)) => return Ok(V::Duration(x.wrapping_mul(*y))),
+        ("*", V::Duration(x), other) | ("*", other, V::Duration(x)) => match other {
+            V::Int(_) | V::Int64(_) | V::U8(_) => {
+                let y = other.int_like().unwrap_or(0);
+                return Ok(V::Duration(x.wrapping_mul(y)));
+            }
+            V::Float(f) => return Ok(V::Float(*x as f64 * f)),
+            _ => {}
+        },
+        _ => {}
     }
-    if op == "+"
-        && let (Value::Str(x), Value::Str(y)) = (a, b)
-    {
-        let mut v = x.clone();
-        v.extend_from_slice(y);
-        return Ok(Value::Str(v));
+    Err(type_mismatch(op, a, b))
+}
+
+/// `runtime.Negate`
+pub fn negate(v: V) -> VResult<V> {
+    match v {
+        V::Int(i) => Ok(V::Int(i.wrapping_neg())),
+        V::Int64(i) => Ok(V::Int64(i.wrapping_neg())),
+        V::U8(u) => Ok(V::U8(u.wrapping_neg())),
+        V::Float(f) => Ok(V::Float(-f)),
+        other => panic(format!("invalid operation: - {}", other.type_name())),
     }
-    let sym = if op == "%" { "%" } else { op };
-    panic(format!(
-        "invalid operation: {} {sym} {}",
-        a.type_name(),
-        b.type_name()
-    ))
 }
 
 /// `runtime.ToInt`
-pub fn to_int(v: &Value) -> VResult<i64> {
+pub fn to_int(v: &V) -> VResult<i64> {
     match v {
-        Value::Int(i) => Ok(*i),
-        Value::U8(u) => Ok(i64::from(*u)),
-        Value::Float(f) => go_f64_to_int(*f),
+        V::Int(i) | V::Int64(i) => Ok(*i),
+        V::U8(u) => Ok(i64::from(*u)),
+        V::Float(f) => Ok(go_f64_to_int(*f)),
         _ => panic(format!("invalid operation: int({})", v.type_name())),
     }
 }
 
 /// `runtime.ToFloat64`
-pub fn to_float64(v: &Value) -> VResult<f64> {
+pub fn to_float64(v: &V) -> VResult<f64> {
     match v {
-        Value::Int(i) => Ok(*i as f64),
-        Value::U8(u) => Ok(f64::from(*u)),
-        Value::Float(f) => Ok(*f),
+        V::Int(i) | V::Int64(i) => Ok(*i as f64),
+        V::U8(u) => Ok(f64::from(*u)),
+        V::Float(f) => Ok(*f),
         _ => panic(format!("invalid operation: float({})", v.type_name())),
     }
 }
 
-/// Go `int(f)` conversion; only the well-defined range is reproduced.
-pub fn go_f64_to_int(f: f64) -> VResult<i64> {
+/// Go `int(f)` on amd64 (`CVTTSD2SQ`): out-of-range values and NaN give
+/// the "integer indefinite" value `math.MinInt64`. Other architectures
+/// differ; tbls release builds for amd64 and arm64 share this crate, so
+/// the amd64 result is used everywhere.
+pub fn go_f64_to_int(f: f64) -> i64 {
     if f.is_finite() && f >= i64::MIN as f64 && f < -(i64::MIN as f64) {
-        Ok(f.trunc() as i64)
+        f.trunc() as i64
     } else {
-        unsup("float to int conversion out of range")
+        i64::MIN
     }
+}
+
+/// Rendering helpers shared with the builtins.
+pub fn write_str(out: &mut String, s: &str) {
+    let _ = write!(out, "{s}");
 }

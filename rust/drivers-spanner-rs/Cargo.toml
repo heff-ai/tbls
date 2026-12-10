@@ -1,0 +1,40 @@
+[package]
+name = "drivers-spanner-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Rust port of tbls `drivers/spanner` and the Spanner part of `datasource/gcp.go`: analyze a Cloud Spanner database into a schema_rs::Schema over a pure-Rust gRPC client (HTTP/2 from crates/gohttp, hand-written protobuf), reproducing cloud.google.com/go/spanner v1.96.1"
+
+[lib]
+name = "drivers_spanner_rs"
+crate-type = ["rlib"]
+
+[dependencies]
+schema-rs = { path = "../schema-rs" }
+# HTTP/2 + TLS (rustls with RustCrypto) and Go's proxy rules; Go's dialer texts.
+gohttp = { path = "../crates/gohttp" }
+gonet = { path = "../crates/gonet" }
+# Google credentials exactly as gcp.go / cloud.google.com/go/auth obtain them.
+gcpauth = { path = "../crates/gcpauth", features = ["gohttp"] }
+# randIDForProcess (crypto/rand) and gax backoff jitter; OS randomness, pure Rust.
+getrandom = { version = "0.2", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+serde_json = "1"
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+datasource-rs = { path = "../datasource-rs" }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"

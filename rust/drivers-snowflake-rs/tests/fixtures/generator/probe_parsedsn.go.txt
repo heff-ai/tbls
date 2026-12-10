@@ -1,0 +1,35 @@
+package main
+
+import (
+	sf "github.com/snowflakedb/gosnowflake/v2"
+)
+
+func parseDSN(dsn string) map[string]any {
+	res := map[string]any{"dsn": dsn}
+	c, err := sf.ParseDSN(dsn)
+	if err != nil {
+		res["error"] = err.Error()
+		return res
+	}
+	params := map[string]string{}
+	for k, v := range c.Params {
+		params[k] = *v
+	}
+	res["error"] = nil
+	res["cfg"] = map[string]any{
+		"account": c.Account, "user": c.User, "password": c.Password, "database": c.Database,
+		"schema": c.Schema, "warehouse": c.Warehouse, "role": c.Role, "region": c.Region,
+		"protocol": c.Protocol, "host": c.Host, "port": c.Port, "authenticator": c.Authenticator.String(),
+		"application": c.Application, "params": params, "token": c.Token, "tokenFilePath": c.TokenFilePath,
+		"passcode": c.Passcode, "passcodeInPassword": c.PasscodeInPassword,
+		"loginTimeout": c.LoginTimeout.String(), "requestTimeout": c.RequestTimeout.String(),
+		"jwtTimeout": c.JWTExpireTimeout.String(), "clientTimeout": c.ClientTimeout.String(),
+		"jwtClientTimeout": c.JWTClientTimeout.String(), "maxRetryCount": c.MaxRetryCount,
+		"validateDefaultParameters": int(c.ValidateDefaultParameters), "ocspFailOpen": int(c.OCSPFailOpen),
+		"disableOCSPChecks": c.DisableOCSPChecks, "hasPrivateKey": c.PrivateKey != nil,
+		"serverSessionKeepAlive": c.ServerSessionKeepAlive, "includeRetryReason": int(c.IncludeRetryReason),
+		"disableQueryContextCache": c.DisableQueryContextCache,
+		"clientRequestMfaToken": int(c.ClientRequestMfaToken), "clientStoreTemporaryCredential": int(c.ClientStoreTemporaryCredential),
+	}
+	return res
+}

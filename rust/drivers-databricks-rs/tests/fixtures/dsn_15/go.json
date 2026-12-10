@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/p?catalog=c&token=a%3Fb",
+ "error": "databricks: request error: invalid DSN: invalid format: parse \"https://token:a?b@dbc-mock.cloud.databricks.com:443/p?catalog=c\": invalid port \":a\" after host"
+}

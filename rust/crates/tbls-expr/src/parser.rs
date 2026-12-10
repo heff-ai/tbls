@@ -23,23 +23,19 @@ const MAX_NODES: usize = 10_000;
 /// Recursion guard so deeply nested input cannot overflow the Rust stack.
 const MAX_DEPTH: usize = 6000;
 
-const PREDICATES: &[&str] = &[
-    "all",
-    "none",
-    "any",
-    "one",
-    "filter",
-    "map",
-    "count",
-    "sum",
-    "find",
-    "findIndex",
-    "findLast",
-    "findLastIndex",
-    "groupBy",
-    "sortBy",
-    "reduce",
-];
+/// Predicate builtins and their argument kinds: (is_predicate, optional).
+fn predicate_args(name: &str) -> Option<&'static [(bool, bool)]> {
+    const EP: &[(bool, bool)] = &[(false, false), (true, false)];
+    const EPO: &[(bool, bool)] = &[(false, false), (true, true)];
+    const EPEO: &[(bool, bool)] = &[(false, false), (true, false), (false, true)];
+    Some(match name {
+        "all" | "none" | "any" | "one" | "filter" | "map" | "find" | "findIndex"
+        | "findLast" | "findLastIndex" | "groupBy" => EP,
+        "count" | "sum" => EPO,
+        "sortBy" | "reduce" => EPEO,
+        _ => return None,
+    })
+}
 
 pub const BUILTINS: &[&str] = &[
     "all",
@@ -151,7 +147,7 @@ fn allowed_negate_suffix(op: &str) -> bool {
     )
 }
 
-fn is_valid_identifier(s: &str) -> bool {
+pub fn is_valid_identifier(s: &str) -> bool {
     let mut it = s.chars();
     match it.next() {
         Some(h) if is_alphabetic(h) => it.all(is_alphanumeric),
@@ -167,7 +163,8 @@ pub struct Parser<'a> {
     err: Option<LocError>,
     node_count: usize,
     depth: usize,
-    saw_bytes: bool,
+    /// Predicate nesting (`Parser.depth` in Go).
+    pred_depth: usize,
 }
 
 pub fn parse(input: &str) -> PResult<Result<Node, LocError>> {
@@ -179,7 +176,7 @@ pub fn parse(input: &str) -> PResult<Result<Node, LocError>> {
         err: None,
         node_count: 0,
         depth: 0,
-        saw_bytes: false,
+        pred_depth: 0,
     };
     p.next()?;
     let node = p.parse_sequence_expression()?;
@@ -189,9 +186,6 @@ pub fn parse(input: &str) -> PResult<Result<Node, LocError>> {
     }
     if let Some(e) = p.err {
         return Ok(Err(e));
-    }
-    if p.saw_bytes {
-        return Err(Unsup("bytes literal".into()));
     }
     match node {
         Some(n) => Ok(Ok(*n)),
@@ -484,6 +478,7 @@ impl<'a> Parser<'a> {
         match (cond, e1, e2) {
             (Some(c), Some(a), Some(b)) if self.err.is_none() => Ok(Some(Box::new(Node::new(
                 NodeKind::Cond {
+                    ternary: false,
                     cond: c,
                     e1: a,
                     e2: b,
@@ -511,6 +506,7 @@ impl<'a> Parser<'a> {
                 node = match (node.take(), e1, e2) {
                     (Some(c), Some(a), Some(b)) => self.create(
                         NodeKind::Cond {
+                            ternary: true,
                             cond: c,
                             e1: a,
                             e2: b,
@@ -531,6 +527,7 @@ impl<'a> Parser<'a> {
                         let a = c.clone();
                         self.create(
                             NodeKind::Cond {
+                                ternary: true,
                                 cond: c,
                                 e1: a,
                                 e2: b,
@@ -581,6 +578,23 @@ impl<'a> Parser<'a> {
             let expr = self.parse_sequence_expression()?;
             self.expect(Kind::Bracket, Some(")"))?;
             return self.parse_postfix_expression(expr);
+        }
+        if self.pred_depth > 0
+            && (token.is_v(Kind::Operator, "#") || token.is_v(Kind::Operator, "."))
+        {
+            let mut name = String::new();
+            if token.is_v(Kind::Operator, "#") {
+                self.next()?;
+                if self.current.is(Kind::Identifier) {
+                    name = self.current.val().to_string();
+                    self.next()?;
+                }
+            }
+            let node = self.create(NodeKind::Pointer(name), token.from);
+            if node.is_none() {
+                return Ok(None);
+            }
+            return self.parse_postfix_expression(node);
         }
         if token.is_v(Kind::Operator, "::") {
             self.next()?;
@@ -660,16 +674,14 @@ impl<'a> Parser<'a> {
             }
             Kind::String => {
                 self.next()?;
-                node = self.create(NodeKind::Str(token.val().to_string()), token.from);
+                node = self.create(NodeKind::Str(token.value.clone()), token.from);
                 if node.is_none() {
                     return Ok(None);
                 }
             }
             Kind::Bytes => {
-                // Not reproduced; parsing continues so that syntax errors stay exact.
-                self.saw_bytes = true;
                 self.next()?;
-                node = self.create(NodeKind::Nil, token.from);
+                node = self.create(NodeKind::Bytes(token.value.clone()), token.from);
                 if node.is_none() {
                     return Ok(None);
                 }
@@ -720,17 +732,45 @@ impl<'a> Parser<'a> {
         let name = token.val().to_string();
         // Config.IsOverridden: only `Env` (a field of the environment struct).
         let is_overridden = check_overrides && name == "Env";
-        if PREDICATES.contains(&name.as_str()) && !is_overridden {
-            return Err(Unsup(format!("predicate builtin {name}")));
+        if let Some(specs) = predicate_args(&name)
+            && !is_overridden
+        {
+            self.expect(Kind::Bracket, Some("("))?;
+            let specs = &specs[arguments.len().min(specs.len())..];
+            let nspecs = specs.len();
+            for (i, (is_pred, optional)) in specs.iter().enumerate() {
+                if *optional {
+                    if self.current.is_v(Kind::Bracket, ")") {
+                        break;
+                    }
+                } else if self.current.is_v(Kind::Bracket, ")") {
+                    self.error(format!("expected at least {nspecs} arguments"));
+                }
+                if i > 0 {
+                    self.expect(Kind::Operator, Some(","))?;
+                }
+                let n = if *is_pred {
+                    self.parse_predicate()?
+                } else {
+                    self.parse_expression(0)?
+                };
+                arguments.push(n);
+            }
+            if self.current.is_v(Kind::Operator, ",") {
+                self.next()?;
+            }
+            self.expect(Kind::Bracket, Some(")"))?;
+            return Ok(self.make_with_args(
+                arguments,
+                |args| Node::builtin(&name, args),
+                token.from,
+            ));
         }
         if BUILTINS.contains(&name.as_str()) && !is_overridden {
             let args = self.parse_arguments(arguments)?;
             return Ok(self.make_with_args(
                 args,
-                |args| NodeKind::Builtin {
-                    name: name.clone(),
-                    args,
-                },
+                |args| Node::builtin(&name, args),
                 token.from,
             ));
         }
@@ -759,6 +799,36 @@ impl<'a> Parser<'a> {
             }
         }
         self.create(mk(v), loc)
+    }
+
+    fn parse_predicate(&mut self) -> PResult<N> {
+        let start = self.current.from;
+        let mut with_brackets = false;
+        if self.current.is_v(Kind::Bracket, "{") {
+            self.next()?;
+            with_brackets = true;
+        }
+        self.pred_depth += 1;
+        let node = if with_brackets {
+            self.parse_sequence_expression()?
+        } else {
+            let n = self.parse_expression(0)?;
+            if self.current.is_v(Kind::Operator, ";") {
+                self.error("wrap predicate with brackets { and }".into());
+            }
+            n
+        };
+        self.pred_depth -= 1;
+        if with_brackets {
+            self.expect(Kind::Bracket, Some("}"))?;
+        }
+        match node {
+            Some(n) => Ok(self.create(NodeKind::Predicate(n), start)),
+            None => {
+                self.create_nil();
+                Ok(None)
+            }
+        }
     }
 
     fn parse_arguments(&mut self, mut arguments: Vec<N>) -> PResult<Vec<N>> {
@@ -814,7 +884,7 @@ impl<'a> Parser<'a> {
                 || self.current.is(Kind::String)
                 || self.current.is(Kind::Identifier)
             {
-                let s = self.current.val().to_string();
+                let s = self.current.value.clone();
                 let loc = self.current.from;
                 key = self.create(NodeKind::Str(s), loc);
                 if key.is_none() {
@@ -874,7 +944,7 @@ impl<'a> Parser<'a> {
                     self.error("expected name".into());
                 }
                 let property =
-                    self.create(NodeKind::Str(prop_token.val().to_string()), prop_token.from);
+                    self.create(NodeKind::Str(prop_token.value.clone()), prop_token.from);
                 let Some(property) = property else {
                     return Ok(None);
                 };

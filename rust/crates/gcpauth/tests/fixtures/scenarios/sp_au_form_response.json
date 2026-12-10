@@ -1,0 +1,23 @@
+{
+  "name": "sp_au_form_response",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"authorized_user\", \"client_id\": \"cid.apps.googleusercontent.com\", \"client_secret\": \"csecret\", \"refresh_token\": \"1//rt\"}"
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "path": "/token",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "access_token=form-tok&token_type=Bearer&expires_in=3600"
+    }
+  ],
+  "calls": 1
+}

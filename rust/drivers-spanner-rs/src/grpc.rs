@@ -1,0 +1,397 @@
+//! gRPC over HTTP/2 (crates/gohttp `h2`): one connection per channel of Go's connection pool,
+//! dialed lazily on its first RPC like grpc-go's idle `ClientConn`s.
+
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use gohttp::h2;
+use gohttp::tls;
+
+use crate::{Error, Result};
+
+/// grpc-go `codes.Code`.
+pub type Code = u32;
+pub const OK: Code = 0;
+pub const CANCELED: Code = 1;
+pub const UNKNOWN: Code = 2;
+pub const DEADLINE_EXCEEDED: Code = 4;
+pub const RESOURCE_EXHAUSTED: Code = 8;
+pub const INTERNAL: Code = 13;
+pub const UNAVAILABLE: Code = 14;
+pub const UNAUTHENTICATED: Code = 16;
+
+/// grpc-go `codes.Code.String()`.
+pub fn code_string(c: Code) -> String {
+    match c {
+        0 => "OK".into(),
+        1 => "Canceled".into(),
+        2 => "Unknown".into(),
+        3 => "InvalidArgument".into(),
+        4 => "DeadlineExceeded".into(),
+        5 => "NotFound".into(),
+        6 => "AlreadyExists".into(),
+        7 => "PermissionDenied".into(),
+        8 => "ResourceExhausted".into(),
+        9 => "FailedPrecondition".into(),
+        10 => "Aborted".into(),
+        11 => "OutOfRange".into(),
+        12 => "Unimplemented".into(),
+        13 => "Internal".into(),
+        14 => "Unavailable".into(),
+        15 => "DataLoss".into(),
+        16 => "Unauthenticated".into(),
+        n => format!("Code({n})"),
+    }
+}
+
+/// The final status of an RPC.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Status {
+    pub code: Code,
+    /// `grpc-message`, percent-decoded (may hold invalid UTF-8 like a Go string).
+    pub message: Vec<u8>,
+    /// `grpc-status-details-bin`, base64-decoded (a `google.rpc.Status`).
+    pub details: Vec<u8>,
+}
+
+impl Status {
+    pub fn ok() -> Self {
+        Status {
+            code: OK,
+            message: Vec::new(),
+            details: Vec::new(),
+        }
+    }
+}
+
+/// One RPC to send.
+#[derive(Debug, Clone)]
+pub struct Call {
+    /// `/google.spanner.v1.Spanner/CreateSession`.
+    pub method: &'static str,
+    /// Metadata in Go's order (lower-case names).
+    pub metadata: Vec<(String, String)>,
+    /// The request message (unframed).
+    pub message: Vec<u8>,
+    /// The call's deadline (`grpc-timeout`), if any.
+    pub deadline: Option<Instant>,
+}
+
+/// What came back.
+#[derive(Debug, Clone)]
+pub struct Reply {
+    pub messages: Vec<Vec<u8>>,
+    pub status: Status,
+}
+
+/// Why an RPC did not get a reply.
+#[derive(Debug, Clone)]
+pub enum CallError {
+    /// The channel could not be connected (dial, TLS or HTTP/2 handshake failed): grpc-go
+    /// fails the RPC with `Unavailable` (`connection error: desc = ...`). The text is Go's
+    /// net/tls error (for the x509 check gax does).
+    Connect(String),
+    /// The deadline passed while connecting or waiting (grpc `DeadlineExceeded`).
+    Deadline,
+    /// Anything not reproduced.
+    Other(Error),
+}
+
+/// The seam between the Spanner client emulation and the network.
+pub trait Transport {
+    /// Makes sure pool channel `channel` (1-based) is connected (grpc-go waits for a ready
+    /// transport before it asks for per-RPC credentials).
+    fn connect(&mut self, channel: u64, deadline: Option<Instant>) -> std::result::Result<(), CallError>;
+
+    /// Sends one unary or server-streaming RPC on pool channel `channel` (1-based) and reads
+    /// the whole response.
+    fn call(&mut self, channel: u64, call: &Call) -> std::result::Result<Reply, CallError>;
+}
+
+/// grpc-go `grpcutil.EncodeDuration`.
+pub fn encode_timeout(d: Duration) -> String {
+    const MAX: u128 = 100_000_000 - 1;
+    let ns = d.as_nanos();
+    if ns == 0 {
+        return "0n".into();
+    }
+    let div = |unit: u128| ns.div_ceil(unit);
+    for (unit, suffix) in [
+        (1u128, "n"),
+        (1_000, "u"),
+        (1_000_000, "m"),
+        (1_000_000_000, "S"),
+        (60_000_000_000, "M"),
+    ] {
+        let v = div(unit);
+        if v <= MAX {
+            return format!("{v}{suffix}");
+        }
+    }
+    format!("{}H", div(3_600_000_000_000))
+}
+
+/// grpc-go `decodeGrpcMessage`: `%XX` escapes are decoded, anything malformed kept.
+pub fn decode_grpc_message(s: &str) -> Vec<u8> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while let Some(&c) = b.get(i) {
+        if c == b'%'
+            && let (Some(&h), Some(&l)) = (b.get(i + 1), b.get(i + 2))
+            && let (Some(h), Some(l)) = (hex(h), hex(l))
+        {
+            out.push(h << 4 | l);
+            i += 3;
+            continue;
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
+fn hex(c: u8) -> Option<u8> {
+    match c {
+        b'0'..=b'9' => Some(c - b'0'),
+        b'a'..=b'f' => Some(c - b'a' + 10),
+        b'A'..=b'F' => Some(c - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// Standard base64 with or without padding (grpc-go `decodeBinHeader`).
+fn base64_decode(s: &str) -> Option<Vec<u8>> {
+    let s = s.trim_end_matches('=');
+    let mut out = Vec::with_capacity(s.len() * 3 / 4);
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for c in s.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+        }
+    }
+    Some(out)
+}
+
+/// Splits a gRPC body into messages, inflating gzip-compressed ones.
+pub fn unframe(mut body: &[u8], encoding: Option<&str>) -> Result<Vec<Vec<u8>>> {
+    let mut out = Vec::new();
+    while !body.is_empty() {
+        let (h, rest) = body
+            .split_at_checked(5)
+            .ok_or_else(|| Error::Unsupported("grpc: truncated message header".into()))?;
+        let n = u32::from_be_bytes([h[1], h[2], h[3], h[4]]) as usize;
+        let (m, rest) = rest
+            .split_at_checked(n)
+            .ok_or_else(|| Error::Unsupported("grpc: truncated message".into()))?;
+        match (h[0], encoding) {
+            (0, _) => out.push(m.to_vec()),
+            (1, Some("gzip")) => out.push(gohttp::http::gunzip_bytes(m).map_err(|e| {
+                Error::Unsupported(format!("grpc: bad gzip message: {e}"))
+            })?),
+            _ => {
+                return Err(Error::Unsupported(
+                    "grpc: compressed message with an unsupported encoding".into(),
+                ));
+            }
+        }
+        body = rest;
+    }
+    Ok(out)
+}
+
+/// Turns an HTTP/2 response into a gRPC reply (grpc-go `http2Client.operateHeaders`).
+pub fn reply_of(resp: &h2::Response) -> Result<Reply> {
+    if resp.status != 200 {
+        return Err(Error::Unsupported(format!(
+            "gRPC response with HTTP status {} (grpc-go maps it to a status; not reproduced)",
+            resp.status
+        )));
+    }
+    let ct = resp.headers.iter().find(|(k, _)| k == "content-type");
+    if !ct.is_some_and(|(_, v)| v.starts_with("application/grpc")) {
+        return Err(Error::Unsupported(
+            "gRPC response without an application/grpc content-type".into(),
+        ));
+    }
+    // A trailers-only response carries grpc-status in the headers.
+    let fields = if resp.trailers.is_empty() {
+        &resp.headers
+    } else {
+        &resp.trailers
+    };
+    let get = |n: &str| fields.iter().find(|(k, _)| k == n).map(|(_, v)| v.as_str());
+    let code: Code = get("grpc-status")
+        .and_then(|s| s.parse::<u32>().ok())
+        .ok_or_else(|| Error::Unsupported("gRPC response without a valid grpc-status".into()))?;
+    let message = get("grpc-message").map(decode_grpc_message).unwrap_or_default();
+    let details = match get("grpc-status-details-bin") {
+        Some(v) => base64_decode(v).ok_or_else(|| {
+            Error::Unsupported("gRPC response with a malformed grpc-status-details-bin".into())
+        })?,
+        None => Vec::new(),
+    };
+    let encoding = resp
+        .headers
+        .iter()
+        .find(|(k, _)| k == "grpc-encoding")
+        .map(|(_, v)| v.as_str());
+    Ok(Reply {
+        messages: unframe(&resp.body, encoding)?,
+        status: Status {
+            code,
+            message,
+            details,
+        },
+    })
+}
+
+/// Where the channels connect.
+#[derive(Debug, Clone)]
+pub enum Endpoint {
+    /// `SPANNER_EMULATOR_HOST`: `passthrough:///<addr>`, insecure (h2c).
+    Plain { addr: String },
+    /// `spanner.googleapis.com:443` over TLS (ALPN h2).
+    Tls { addr: String, server_name: String },
+}
+
+enum Conn {
+    Plain(h2::Conn<tls::TcpConn>),
+    Tls(Box<h2::Conn<tls::Conn<tls::TcpConn>>>),
+}
+
+/// The real network: one HTTP/2 connection per pool channel.
+pub struct H2Transport {
+    endpoint: Endpoint,
+    conns: HashMap<u64, Conn>,
+}
+
+impl H2Transport {
+    pub fn new(endpoint: Endpoint) -> Self {
+        H2Transport {
+            endpoint,
+            conns: HashMap::new(),
+        }
+    }
+
+    fn authority(&self) -> &str {
+        match &self.endpoint {
+            Endpoint::Plain { addr } | Endpoint::Tls { addr, .. } => addr,
+        }
+    }
+
+    fn dial(&self, deadline: Option<Instant>) -> std::result::Result<Conn, CallError> {
+        let timeout = match deadline {
+            Some(d) => {
+                let left = d.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    return Err(CallError::Deadline);
+                }
+                // grpc-go's minimum connect timeout is 20s.
+                Some(left.min(Duration::from_secs(20)))
+            }
+            None => Some(Duration::from_secs(20)),
+        };
+        let conn_err = |e: gohttp::Error| match e {
+            gohttp::Error::Go(t) => CallError::Connect(t),
+            gohttp::Error::Unsupported(u) => CallError::Other(Error::Unsupported(u)),
+        };
+        match &self.endpoint {
+            Endpoint::Plain { addr } => h2::dial_h2c(addr, timeout)
+                .map(Conn::Plain)
+                .map_err(conn_err),
+            Endpoint::Tls { addr, server_name } => {
+                let cfg = tls::Config {
+                    server_name: server_name.clone(),
+                    ..tls::Config::default()
+                };
+                h2::dial_tls(addr, &cfg, timeout)
+                    .map(|c| Conn::Tls(Box::new(c)))
+                    .map_err(conn_err)
+            }
+        }
+    }
+}
+
+impl Transport for H2Transport {
+    fn connect(&mut self, channel: u64, deadline: Option<Instant>) -> std::result::Result<(), CallError> {
+        if !self.conns.contains_key(&channel) {
+            let c = self.dial(deadline)?;
+            self.conns.insert(channel, c);
+        }
+        Ok(())
+    }
+
+    fn call(&mut self, channel: u64, call: &Call) -> std::result::Result<Reply, CallError> {
+        self.connect(channel, call.deadline)?;
+        let scheme = match self.endpoint {
+            Endpoint::Plain { .. } => "http",
+            Endpoint::Tls { .. } => "https",
+        };
+        let mut headers = vec![
+            ("content-type".to_string(), "application/grpc".to_string()),
+            (
+                "user-agent".to_string(),
+                format!("{} grpc-go/{}", crate::client::USER_AGENT, crate::client::GRPC_VERSION),
+            ),
+            ("te".to_string(), "trailers".to_string()),
+        ];
+        if let Some(d) = call.deadline {
+            let left = d.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(CallError::Deadline);
+            }
+            headers.push(("grpc-timeout".to_string(), encode_timeout(left)));
+        }
+        headers.push(("grpc-accept-encoding".to_string(), "gzip".to_string()));
+        headers.extend(call.metadata.iter().cloned());
+        let req = h2::Request {
+            method: "POST".into(),
+            scheme: scheme.into(),
+            authority: self.authority().to_string(),
+            path: call.method.into(),
+            headers,
+            body: h2::grpc_frame(&call.message),
+        };
+        let timeout = call
+            .deadline
+            .map(|d| d.saturating_duration_since(Instant::now()).max(Duration::from_millis(1)));
+        let resp = match self.conns.get_mut(&channel) {
+            Some(Conn::Plain(c)) => {
+                let _ = c.get_ref().get_ref().set_read_timeout(timeout);
+                c.request(&req)
+            }
+            Some(Conn::Tls(c)) => {
+                let _ = c.get_ref().get_ref().get_ref().set_read_timeout(timeout);
+                c.request(&req)
+            }
+            None => return Err(CallError::Other(Error::Unsupported("no connection".into()))),
+        };
+        match resp {
+            Ok(r) => reply_of(&r).map_err(CallError::Other),
+            Err(_) if call.deadline.is_some_and(|d| Instant::now() >= d) => {
+                self.conns.remove(&channel);
+                Err(CallError::Deadline)
+            }
+            Err(e) => {
+                // A broken connection: grpc-go reports transport errors with texts that are
+                // not reproduced (and the stream decoder may retry them).
+                self.conns.remove(&channel);
+                Err(CallError::Other(Error::Unsupported(format!(
+                    "gRPC transport failure: {e}"
+                ))))
+            }
+        }
+    }
+}

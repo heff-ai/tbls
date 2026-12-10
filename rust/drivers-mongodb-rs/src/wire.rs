@@ -1,27 +1,50 @@
-//! A minimal synchronous MongoDB client over the OP_MSG wire protocol (MongoDB 3.6+): connect,
-//! handshake with speculative SCRAM authentication like mongo-go-driver v1.17, run commands,
-//! and drain cursors with `getMore`. No TLS, no compression, one connection.
+//! The MongoDB wire protocol as mongo-go-driver v1.17.10 speaks it: dialing (TCP through
+//! `gonet`, TLS through `gohttp`), the legacy `OP_QUERY` hello of the initial handshake with
+//! the client metadata document, `OP_MSG` commands, and their replies. No compression (a
+//! negotiated compressor is declined by the caller).
 
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
-use std::time::Duration;
+use std::sync::atomic::{AtomicI32, Ordering};
+use std::time::{Duration, Instant};
 
 use schema_rs::{Error, Result};
 
 use crate::bson::{Bson, Document, decode_document_prefix, encode_document};
-use crate::scram::{Client as Scram, Mechanism};
-use crate::uri::{Auth, ConnString};
+use crate::options::{Tls, from_gohttp};
 
+const OP_REPLY: i32 = 1;
+const OP_QUERY: i32 = 2004;
 const OP_MSG: i32 = 2013;
-/// mongo-go-driver v1.17 needs wire version 6 (MongoDB 3.6); OP_MSG needs it too.
-const MIN_WIRE_VERSION: i32 = 6;
 /// Largest reply accepted (MongoDB's maxMessageSizeBytes is 48 MB).
 const MAX_MESSAGE: usize = 64 * 1024 * 1024;
+/// `wiremessage.SecondaryOK`.
+const SECONDARY_OK: i32 = 4;
 
-fn io_unsupported(e: std::io::Error) -> Error {
-    Error::Unsupported(format!(
-        "network error talking to MongoDB ({e}); Go reports these with driver-specific topology text"
-    ))
+/// `wiremessage.NextRequestID` (process-wide).
+static REQUEST_ID: AtomicI32 = AtomicI32::new(0);
+
+fn next_request_id() -> i32 {
+    REQUEST_ID.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
+}
+
+/// A byte stream to a server (TCP or TLS).
+pub trait Stream: Read + Write + Send {
+    /// Sets the read and write timeouts of the socket.
+    fn set_timeouts(&self, t: Option<Duration>);
+}
+
+impl Stream for std::net::TcpStream {
+    fn set_timeouts(&self, t: Option<Duration>) {
+        let _ = self.set_read_timeout(t);
+        let _ = self.set_write_timeout(t);
+    }
+}
+
+impl Stream for gohttp::tls::Conn<gohttp::tls::TcpConn> {
+    fn set_timeouts(&self, t: Option<Duration>) {
+        let _ = self.get_ref().get_ref().set_read_timeout(t);
+        let _ = self.get_ref().get_ref().set_write_timeout(t);
+    }
 }
 
 /// A server error reply (`ok: 0`). `Display` is Go's `mongo.CommandError.Error()`.
@@ -45,224 +68,277 @@ impl std::fmt::Display for CommandError {
 /// Result of one command: the reply, or the server's error.
 pub type CmdResult = std::result::Result<Document, CommandError>;
 
-/// One authenticated connection.
-pub struct Conn {
-    stream: TcpStream,
-    request_id: i32,
-    /// The implicit session id the Go driver sends with every command (`lsid`).
-    lsid: [u8; 16],
+fn io_unsupported(e: std::io::Error) -> Error {
+    Error::Unsupported(format!(
+        "network error talking to MongoDB ({e}); Go's text names its connection ids"
+    ))
 }
 
-fn random_bytes<const N: usize>() -> Result<[u8; N]> {
-    let mut b = [0u8; N];
-    getrandom::getrandom(&mut b)
-        .map_err(|e| Error::Unsupported(format!("no OS random source: {e}")))?;
-    Ok(b)
+/// `address.Address.String()` split for dialing: (host, port) of a canonical `host:port`.
+pub fn host_of(addr: &str) -> &str {
+    match addr.rfind(':') {
+        Some(i) => &addr[..i],
+        None => addr,
+    }
 }
 
-impl Conn {
-    /// Connect, handshake and authenticate (`mongo.Connect` + `Ping(readpref.Primary())`).
-    pub fn open(cs: &ConnString) -> Result<Conn> {
-        let addrs: Vec<_> = (cs.host.as_str(), cs.port)
-            .to_socket_addrs()
-            .map_err(io_unsupported)?
-            .collect();
-        let mut last = None;
-        let mut stream = None;
-        for a in addrs {
-            match TcpStream::connect_timeout(&a, Duration::from_secs(30)) {
-                Ok(s) => {
-                    stream = Some(s);
-                    break;
-                }
-                Err(e) => last = Some(e),
-            }
+/// Dial `addr` (`tcp`; Unix sockets are declined) within `connect_timeout` (zero: none) and
+/// run the TLS handshake (plus the OCSP rules of `configureTLS`). The error is Go's text.
+pub fn dial(addr: &str, connect_timeout: Duration, tls: Option<&Tls>) -> Result<Box<dyn Stream>> {
+    if addr.ends_with("sock") {
+        return Err(Error::Unsupported(
+            "a Unix domain socket address (tbls' URL parsing never yields one)".into(),
+        ));
+    }
+    let timeout = (!connect_timeout.is_zero()).then_some(connect_timeout);
+    let deadline = timeout.map(|t| Instant::now() + t);
+    let tcp = gonet::Dialer {
+        timeout,
+        ..gonet::Dialer::default()
+    }
+    .dial("tcp", addr)
+    .map_err(|e| match e {
+        gonet::Error::Go(s) => Error::Go(s),
+        gonet::Error::Unsupported(s) => Error::Unsupported(s),
+    })?;
+    let _ = tcp.set_nodelay(true);
+    let Some(tls) = tls else {
+        return Ok(Box::new(tcp));
+    };
+    let mut cfg = tls.config.clone();
+    if cfg.server_name.is_empty() {
+        let host = host_of(addr);
+        if host.starts_with('[') {
+            return Err(Error::Unsupported(
+                "TLS to an IPv6 literal (Go sets the bracketed host as ServerName)".into(),
+            ));
         }
-        let stream = match (stream, last) {
-            (Some(s), _) => s,
-            (None, Some(e)) => return Err(io_unsupported(e)),
-            (None, None) => {
-                return Err(Error::Unsupported(
-                    "the MongoDB host resolves to no address".to_string(),
-                ));
+        cfg.server_name = host.to_string();
+    }
+    let conn = gohttp::tls::client_detailed(gohttp::tls::TcpConn::new(tcp), &cfg, deadline)
+        .map_err(|h| from_gohttp(h.error))?;
+    if !cfg.insecure_skip_verify {
+        crate::der::ocsp_check(&conn.peer_certificates(), tls.disable_ocsp_endpoint_check)?;
+    }
+    Ok(Box::new(conn))
+}
+
+/// `runtime.GOOS` / `runtime.GOARCH` of the Go build this port stands in for.
+fn go_os_arch() -> Result<(&'static str, &'static str)> {
+    let os = match std::env::consts::OS {
+        "linux" => "linux",
+        "macos" => "darwin",
+        "windows" => "windows",
+        "freebsd" => "freebsd",
+        o => return Err(Error::Unsupported(format!("client metadata for OS {o}"))),
+    };
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "amd64",
+        "aarch64" => "arm64",
+        "x86" => "386",
+        a => return Err(Error::Unsupported(format!("client metadata for arch {a}"))),
+    };
+    Ok((os, arch))
+}
+
+fn env(name: &str) -> String {
+    std::env::var(name).unwrap_or_default()
+}
+
+/// `getFaasEnvName`.
+fn faas_env_name() -> &'static str {
+    let mut names: Vec<&'static str> = Vec::new();
+    for var in [
+        "AWS_EXECUTION_ENV",
+        "AWS_LAMBDA_RUNTIME_API",
+        "FUNCTIONS_WORKER_RUNTIME",
+        "K_SERVICE",
+        "FUNCTION_NAME",
+        "VERCEL",
+    ] {
+        let val = env(var);
+        if val.is_empty() {
+            continue;
+        }
+        let name = match var {
+            "AWS_EXECUTION_ENV" => {
+                if !val.starts_with("AWS_Lambda_") {
+                    continue;
+                }
+                "aws.lambda"
+            }
+            "AWS_LAMBDA_RUNTIME_API" => "aws.lambda",
+            "FUNCTIONS_WORKER_RUNTIME" => "azure.func",
+            "K_SERVICE" | "FUNCTION_NAME" => "gcp.func",
+            _ => {
+                names.retain(|n| *n != "aws.lambda");
+                "vercel"
             }
         };
-        let _ = stream.set_nodelay(true);
-        let mut uuid = random_bytes::<16>()?;
-        uuid[6] = (uuid[6] & 0x0f) | 0x40;
-        uuid[8] = (uuid[8] & 0x3f) | 0x80;
-        let mut conn = Conn {
-            stream,
-            request_id: 0,
-            lsid: uuid,
-        };
-        conn.handshake(cs)?;
-        // Ping(ctx, readpref.Primary())
-        conn.command("admin", Document::new().with("ping", Bson::Int32(1)), false)?
-            .map_err(|e| {
-                Error::Unsupported(format!("ping failed ({e}); Go wraps it differently"))
-            })?;
-        Ok(conn)
+        if !names.contains(&name) {
+            names.push(name);
+        }
+        if names.len() > 1 {
+            names.clear();
+            break;
+        }
     }
+    names.first().copied().unwrap_or("")
+}
 
-    /// The session id as Go prints UUIDs inside server messages (`UUID("...")` text), used to
-    /// recognize server errors that echo the command (their text holds this random id).
-    pub fn lsid_text(&self) -> String {
-        let h: String = self.lsid.iter().map(|b| format!("{b:02x}")).collect();
-        format!(
-            "{}-{}-{}-{}-{}",
-            &h[0..8],
-            &h[8..12],
-            &h[12..16],
-            &h[16..20],
-            &h[20..32]
-        )
+/// `strconv.ParseInt(s, 10, 32)` then `int32`.
+fn parse_i32(s: &str) -> Option<i32> {
+    match crate::gostr::atoi(s) {
+        Ok(v) => i32::try_from(v).ok(),
+        Err(_) => None,
     }
+}
 
-    fn handshake(&mut self, cs: &ConnString) -> Result<()> {
-        let mut hello = Document::new().with("isMaster", Bson::Int32(1));
-        hello.push("helloOk", Bson::Boolean(true));
-        let mut client = Document::new().with(
+/// `encodeClientMetadata(appname, 512)` (the `client` field of the handshake).
+pub fn client_metadata(app_name: &str) -> Result<Option<Document>> {
+    let (os, arch) = go_os_arch()?;
+    let name = faas_env_name();
+    let docker = std::path::Path::new("/.dockerenv").exists();
+    let k8s = !env("KUBERNETES_SERVICE_HOST").is_empty();
+    let build = |omit_env_non_name: bool,
+                 omit_os_non_type: bool,
+                 omit_env_doc: bool,
+                 truncate_platform: bool|
+     -> Document {
+        let mut d = Document::new();
+        if !app_name.is_empty() {
+            d.push(
+                "application",
+                Bson::Document(Document::new().with("name", Bson::String(app_name.into()))),
+            );
+        }
+        d.push(
             "driver",
             Bson::Document(
                 Document::new()
                     .with("name", Bson::String(b"mongo-go-driver".to_vec()))
-                    .with("version", Bson::String(b"v1.17.10".to_vec())),
+                    .with("version", Bson::String(b"1.17.10".to_vec())),
             ),
         );
-        if let Some(app) = &cs.app_name {
-            client.0.insert(
-                0,
-                (
-                    b"application".to_vec(),
-                    Bson::Document(
-                        Document::new().with("name", Bson::String(app.as_bytes().to_vec())),
-                    ),
-                ),
-            );
+        let mut o = Document::new().with("type", Bson::String(os.into()));
+        if !omit_os_non_type {
+            o.push("architecture", Bson::String(arch.into()));
         }
-        client.push(
-            "os",
-            Bson::Document(Document::new().with("type", Bson::String(b"linux".to_vec()))),
-        );
-        hello.push("client", Bson::Document(client));
-        hello.push("compression", Bson::Array(Document::new()));
-        let mut speculative = None;
-        if let Some(auth) = &cs.auth {
-            hello.push(
-                "saslSupportedMechs",
-                Bson::String(format!("{}.{}", auth.source, auth.username).into_bytes()),
-            );
-            // The default authenticator speculates with SCRAM-SHA-256.
-            let mech = auth.mechanism.unwrap_or(Mechanism::Sha256);
-            let scram = new_scram(mech, auth)?;
-            let start =
-                sasl_start(mech, &scram).with("db", Bson::String(auth.source.as_bytes().to_vec()));
-            hello.push("speculativeAuthenticate", Bson::Document(start));
-            speculative = Some((mech, scram));
+        d.push("os", Bson::Document(o));
+        if !truncate_platform {
+            d.push("platform", Bson::String(b"go1.27.3".to_vec()));
         }
-        let reply = self
-            .command("admin", hello, false)?
-            .map_err(|e| Error::Unsupported(format!("handshake failed: {e}")))?;
-        check_server(&reply)?;
-        let Some(auth) = &cs.auth else {
-            return Ok(());
-        };
-        if let (Some(Bson::Document(spec)), Some((mech, scram))) =
-            (reply.get("speculativeAuthenticate"), speculative)
-        {
-            // authHandshaker: finish the speculative conversation (errors are not wrapped in
-            // "sasl conversation error").
-            return self
-                .finish_sasl(auth, mech, scram, spec.clone())
-                .map_err(|e| auth_error(e, mech, false));
-        }
-        let mech = match auth.mechanism {
-            Some(m) => m,
-            None => {
-                // chooseAuthMechanism: SCRAM-SHA-256 when listed for the user, else SCRAM-SHA-1.
-                let listed = matches!(reply.get("saslSupportedMechs"), Some(Bson::Array(a))
-                    if a.values().any(|v| *v == Bson::String(b"SCRAM-SHA-256".to_vec())));
-                if listed {
-                    Mechanism::Sha256
-                } else {
-                    Mechanism::Sha1
+        if !omit_env_doc && (!name.is_empty() || docker || k8s) {
+            let mut e = Document::new();
+            if !name.is_empty() {
+                e.push("name", Bson::String(name.into()));
+            }
+            if !omit_env_non_name {
+                let mut add_i32 = |field: &str, var: &str| {
+                    if let Some(v) = parse_i32(&env(var)) {
+                        e.push(field, Bson::Int32(v));
+                    }
+                };
+                match name {
+                    "aws.lambda" => add_i32("memory_mb", "AWS_LAMBDA_FUNCTION_MEMORY_SIZE"),
+                    "gcp.func" => add_i32("memory_mb", "FUNCTION_MEMORY_MB"),
+                    _ => {}
+                }
+                let region = match name {
+                    "aws.lambda" => env("AWS_REGION"),
+                    "gcp.func" => env("FUNCTION_REGION"),
+                    "vercel" => env("VERCEL_REGION"),
+                    _ => String::new(),
+                };
+                if !region.is_empty() {
+                    e.push("region", Bson::String(region.into_bytes()));
+                }
+                if name == "gcp.func"
+                    && let Some(v) = parse_i32(&env("FUNCTION_TIMEOUT_SEC"))
+                {
+                    e.push("timeout_sec", Bson::Int32(v));
                 }
             }
-        };
-        let scram = new_scram(mech, auth)?;
-        let start = sasl_start(mech, &scram);
-        let first = self
-            .command(&auth.source, start, false)?
-            .map_err(|e| auth_error(SaslError::Server(e), mech, true))?;
-        self.finish_sasl(auth, mech, scram, first)
-            .map_err(|e| auth_error(e, mech, true))
+            if docker || k8s {
+                let mut c = Document::new();
+                if docker {
+                    c.push("runtime", Bson::String(b"docker".to_vec()));
+                }
+                if k8s {
+                    c.push("orchestrator", Bson::String(b"kubernetes".to_vec()));
+                }
+                e.push("container", Bson::Document(c));
+            }
+            d.push("env", Bson::Document(e));
+        }
+        d
+    };
+    let mut flags = [false; 4];
+    loop {
+        let d = build(flags[0], flags[1], flags[2], flags[3]);
+        if encode_document(&d)?.len() <= 512 {
+            return Ok(Some(d));
+        }
+        match flags.iter_mut().find(|f| !**f) {
+            Some(f) => *f = true,
+            None => return Ok(None),
+        }
     }
+}
 
-    /// `saslConversation.Finish`.
-    fn finish_sasl(
-        &mut self,
-        auth: &Auth,
-        _mech: Mechanism,
-        mut scram: Scram,
-        mut resp: Document,
-    ) -> std::result::Result<(), SaslError> {
-        let cid = match resp.get("conversationId") {
-            Some(Bson::Int32(i)) => *i,
-            _ => return Err(SaslError::Other(unsupported_reply("conversationId"))),
-        };
-        loop {
-            let done = matches!(resp.get("done"), Some(Bson::Boolean(true)));
-            if done && scram.completed() {
-                return Ok(());
-            }
-            let payload = match resp.get("payload") {
-                Some(Bson::Binary(_, p)) => p.clone(),
-                _ => return Err(SaslError::Other(unsupported_reply("payload"))),
-            };
-            let next = scram.step(&payload).map_err(SaslError::Other)?;
-            if done && scram.completed() {
-                return Ok(());
-            }
-            let cont = Document::new()
-                .with("saslContinue", Bson::Int32(1))
-                .with("conversationId", Bson::Int32(cid))
-                .with("payload", Bson::Binary(0, next));
-            resp = self
-                .command(&auth.source, cont, false)
-                .map_err(SaslError::Other)?
-                .map_err(SaslError::Server)?;
+/// The legacy hello `Hello.handshakeCommand` builds.
+pub fn hello_command(
+    app_name: &str,
+    compressors: &[String],
+    sasl_supported_mechs: Option<&str>,
+    speculative: Option<Document>,
+) -> Result<Document> {
+    let mut d = Document::new().with("isMaster", Bson::Int32(1));
+    d.push("helloOk", Bson::Boolean(true));
+    if let Some(m) = sasl_supported_mechs {
+        d.push("saslSupportedMechs", Bson::String(m.as_bytes().to_vec()));
+    }
+    if let Some(s) = speculative {
+        d.push("speculativeAuthenticate", Bson::Document(s));
+    }
+    let mut arr = Document::new();
+    for (i, c) in compressors.iter().enumerate() {
+        arr.push(&i.to_string(), Bson::String(c.as_bytes().to_vec()));
+    }
+    d.push("compression", Bson::Array(arr));
+    if let Some(m) = client_metadata(app_name)? {
+        d.push("client", Bson::Document(m));
+    }
+    Ok(d)
+}
+
+/// One connection.
+pub struct Conn {
+    stream: Box<dyn Stream>,
+    /// The address it was dialed for.
+    pub addr: String,
+}
+
+impl Conn {
+    /// A dialed stream.
+    pub fn new(stream: Box<dyn Stream>, addr: &str) -> Conn {
+        Conn {
+            stream,
+            addr: addr.to_string(),
         }
     }
 
-    /// Run one command on `db` (`$db` and, when `session`, `lsid` are appended).
-    pub fn command(&mut self, db: &str, mut cmd: Document, session: bool) -> Result<CmdResult> {
-        if session {
-            cmd.push(
-                "lsid",
-                Bson::Document(Document::new().with("id", Bson::Binary(4, self.lsid.to_vec()))),
-            );
-        }
-        cmd.push("$db", Bson::String(db.as_bytes().to_vec()));
-        let body = encode_document(&cmd)?;
-        self.request_id = self.request_id.wrapping_add(1);
-        let len = 16 + 4 + 1 + body.len();
-        let len32 =
-            i32::try_from(len).map_err(|_| Error::Unsupported("command too large".to_string()))?;
-        let mut msg = Vec::with_capacity(len);
-        msg.extend_from_slice(&len32.to_le_bytes());
-        msg.extend_from_slice(&self.request_id.to_le_bytes());
-        msg.extend_from_slice(&0i32.to_le_bytes());
-        msg.extend_from_slice(&OP_MSG.to_le_bytes());
-        msg.extend_from_slice(&0u32.to_le_bytes());
-        msg.push(0);
-        msg.extend_from_slice(&body);
-        self.stream.write_all(&msg).map_err(io_unsupported)?;
-        let reply = self.read_reply()?;
-        Ok(check_ok(reply))
+    /// Socket timeouts for the following reads and writes.
+    pub fn set_timeouts(&self, t: Option<Duration>) {
+        self.stream.set_timeouts(t);
     }
 
-    fn read_reply(&mut self) -> Result<Document> {
+    fn write_all(&mut self, msg: &[u8]) -> Result<()> {
+        self.stream.write_all(msg).map_err(io_unsupported)?;
+        self.stream.flush().map_err(io_unsupported)
+    }
+
+    fn read_message(&mut self, request_id: i32) -> Result<(i32, Vec<u8>)> {
         let mut header = [0u8; 16];
         self.stream
             .read_exact(&mut header)
@@ -271,13 +347,68 @@ impl Conn {
         let response_to = i32::from_le_bytes([header[8], header[9], header[10], header[11]]);
         let op = i32::from_le_bytes([header[12], header[13], header[14], header[15]]);
         let len = usize::try_from(len).unwrap_or(0);
-        if !(21..=MAX_MESSAGE).contains(&len) || op != OP_MSG || response_to != self.request_id {
+        if !(20..=MAX_MESSAGE).contains(&len) || response_to != request_id {
             return Err(Error::Unsupported(
                 "unexpected MongoDB reply framing".to_string(),
             ));
         }
         let mut body = vec![0u8; len - 16];
         self.stream.read_exact(&mut body).map_err(io_unsupported)?;
+        Ok((op, body))
+    }
+
+    /// The legacy handshake: `OP_QUERY` on `admin.$cmd` (`SecondaryOK`, numberToReturn -1),
+    /// answered with `OP_REPLY`.
+    pub fn legacy_command(&mut self, cmd: &Document) -> Result<Document> {
+        let body = encode_document(cmd)?;
+        let request_id = next_request_id();
+        let mut msg = Vec::with_capacity(body.len() + 40);
+        msg.extend_from_slice(&0i32.to_le_bytes());
+        msg.extend_from_slice(&request_id.to_le_bytes());
+        msg.extend_from_slice(&0i32.to_le_bytes());
+        msg.extend_from_slice(&OP_QUERY.to_le_bytes());
+        msg.extend_from_slice(&SECONDARY_OK.to_le_bytes());
+        msg.extend_from_slice(b"admin.$cmd\0");
+        msg.extend_from_slice(&0i32.to_le_bytes());
+        msg.extend_from_slice(&(-1i32).to_le_bytes());
+        msg.extend_from_slice(&body);
+        let len = i32::try_from(msg.len())
+            .map_err(|_| Error::Unsupported("command too large".to_string()))?;
+        msg[..4].copy_from_slice(&len.to_le_bytes());
+        self.write_all(&msg)?;
+        let (op, body) = self.read_message(request_id)?;
+        if op != OP_REPLY || body.len() < 20 {
+            return Err(Error::Unsupported("unexpected reply to OP_QUERY".into()));
+        }
+        let flags = i32::from_le_bytes([body[0], body[1], body[2], body[3]]);
+        let n = i32::from_le_bytes([body[16], body[17], body[18], body[19]]);
+        if flags & 2 != 0 || n < 1 {
+            return Err(Error::Unsupported("OP_REPLY query failure".into()));
+        }
+        let (doc, _) = decode_document_prefix(&body[20..])?;
+        Ok(doc)
+    }
+
+    /// One `OP_MSG` command (the document is sent as built), its reply.
+    pub fn msg_command(&mut self, cmd: &Document) -> Result<Document> {
+        let body = encode_document(cmd)?;
+        let request_id = next_request_id();
+        let len = 16 + 4 + 1 + body.len();
+        let len32 =
+            i32::try_from(len).map_err(|_| Error::Unsupported("command too large".to_string()))?;
+        let mut msg = Vec::with_capacity(len);
+        msg.extend_from_slice(&len32.to_le_bytes());
+        msg.extend_from_slice(&request_id.to_le_bytes());
+        msg.extend_from_slice(&0i32.to_le_bytes());
+        msg.extend_from_slice(&OP_MSG.to_le_bytes());
+        msg.extend_from_slice(&0u32.to_le_bytes());
+        msg.push(0);
+        msg.extend_from_slice(&body);
+        self.write_all(&msg)?;
+        let (op, body) = self.read_message(request_id)?;
+        if op != OP_MSG || body.len() < 5 {
+            return Err(Error::Unsupported("unexpected reply to OP_MSG".into()));
+        }
         let flags = u32::from_le_bytes([body[0], body[1], body[2], body[3]]);
         let mut sections = &body[4..];
         if flags & 1 != 0 {
@@ -304,70 +435,10 @@ impl Conn {
             )),
         }
     }
-
-    /// Run a cursor-returning command and drain it (`cursor.All` / `cursor.Next` loop).
-    /// The batches are returned as raw documents in order.
-    pub fn cursor(&mut self, db: &str, cmd: Document) -> Result<CursorResult> {
-        let reply = match self.command(db, cmd, true)? {
-            Ok(r) => r,
-            Err(e) => return Ok(Err(e)),
-        };
-        let (mut id, ns, mut docs) = cursor_parts(&reply, "firstBatch")?;
-        let coll = ns
-            .split_once('.')
-            .map(|(_, c)| c.to_string())
-            .unwrap_or_default();
-        while id != 0 {
-            let get_more = Document::new()
-                .with("getMore", Bson::Int64(id))
-                .with("collection", Bson::String(coll.as_bytes().to_vec()));
-            let reply = match self.command(db, get_more, true)? {
-                Ok(r) => r,
-                Err(e) => return Ok(Err(e)),
-            };
-            let (next_id, _, batch) = cursor_parts(&reply, "nextBatch")?;
-            id = next_id;
-            docs.extend(batch);
-        }
-        Ok(Ok(docs))
-    }
-}
-
-/// Documents of a drained cursor, or the server error that stopped it.
-pub type CursorResult = std::result::Result<Vec<Document>, CommandError>;
-
-fn cursor_parts(reply: &Document, batch: &str) -> Result<(i64, String, Vec<Document>)> {
-    let Some(Bson::Document(c)) = reply.get("cursor") else {
-        return Err(unsupported_reply("cursor"));
-    };
-    let id = match c.get("id") {
-        Some(Bson::Int64(i)) => *i,
-        Some(Bson::Int32(i)) => i64::from(*i),
-        _ => return Err(unsupported_reply("cursor.id")),
-    };
-    let ns = match c.get("ns") {
-        Some(Bson::String(s)) => String::from_utf8_lossy(s).into_owned(),
-        _ => return Err(unsupported_reply("cursor.ns")),
-    };
-    let Some(Bson::Array(a)) = c.get(batch) else {
-        return Err(unsupported_reply(batch));
-    };
-    let mut docs = Vec::new();
-    for v in a.values() {
-        match v {
-            Bson::Document(d) => docs.push(d.clone()),
-            _ => return Err(unsupported_reply("a cursor batch element")),
-        }
-    }
-    Ok((id, ns, docs))
-}
-
-fn unsupported_reply(field: &str) -> Error {
-    Error::Unsupported(format!("unexpected MongoDB reply: missing or odd {field}"))
 }
 
 /// `ok` check of mongo-go-driver's `extractError` (the subset for plain command errors).
-fn check_ok(reply: Document) -> CmdResult {
+pub fn check_ok(reply: Document) -> CmdResult {
     let ok = match reply.get("ok") {
         Some(Bson::Double(f)) => *f == 1.0,
         Some(Bson::Int32(i)) => *i == 1,
@@ -397,75 +468,4 @@ fn check_ok(reply: Document) -> CmdResult {
         code_name: text("codeName"),
         message,
     })
-}
-
-fn check_server(reply: &Document) -> Result<()> {
-    let max_wire = match reply.get("maxWireVersion") {
-        Some(Bson::Int32(i)) => *i,
-        _ => 0,
-    };
-    if max_wire < MIN_WIRE_VERSION {
-        return Err(Error::Unsupported(
-            "a MongoDB server older than 3.6".to_string(),
-        ));
-    }
-    let primary = matches!(reply.get("ismaster"), Some(Bson::Boolean(true)))
-        || matches!(reply.get("isWritablePrimary"), Some(Bson::Boolean(true)));
-    if reply.get("setName").is_some() && !primary {
-        return Err(Error::Unsupported(
-            "a replica set member that is not the primary (Go discovers the topology)".to_string(),
-        ));
-    }
-    if !primary && reply.get("msg").is_none() {
-        return Err(Error::Unsupported(
-            "a server that is neither a primary, a standalone nor a mongos".to_string(),
-        ));
-    }
-    Ok(())
-}
-
-fn new_scram(mech: Mechanism, auth: &Auth) -> Result<Scram> {
-    use base64::Engine as _;
-    let nonce = base64::engine::general_purpose::STANDARD.encode(random_bytes::<24>()?);
-    Scram::new(mech, &auth.username, &auth.password, nonce)
-}
-
-fn sasl_start(mech: Mechanism, scram: &Scram) -> Document {
-    Document::new()
-        .with("saslStart", Bson::Int32(1))
-        .with("mechanism", Bson::String(mech.name().as_bytes().to_vec()))
-        .with("payload", Bson::Binary(0, scram.first()))
-        .with(
-            "options",
-            Bson::Document(Document::new().with("skipEmptyExchange", Bson::Boolean(true))),
-        )
-}
-
-/// Errors inside a SASL conversation.
-enum SaslError {
-    /// The server answered `ok: 0`: Go prints it.
-    Server(CommandError),
-    /// Anything else (client-side SCRAM errors, network): Unsupported.
-    Other(Error),
-}
-
-/// The text mongo-go-driver gives a failed authentication during the connection handshake.
-fn auth_error(e: SaslError, mech: Mechanism, conversation: bool) -> Error {
-    match e {
-        SaslError::Server(ce) => {
-            let prefix = if conversation {
-                "sasl conversation error: "
-            } else {
-                ""
-            };
-            Error::Go(format!(
-                "connection() error occurred during connection handshake: auth error: {prefix}unable to authenticate using mechanism \"{}\": {ce}",
-                mech.name()
-            ))
-        }
-        SaslError::Other(e) => match e {
-            Error::Unsupported(m) => Error::Unsupported(m),
-            Error::Go(m) => Error::Unsupported(m),
-        },
-    }
 }

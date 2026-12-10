@@ -1,0 +1,8 @@
+{
+ "dsn": "sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&clientTimeout=abc",
+ "error": "strconv.ParseInt: parsing \"abc\": invalid syntax",
+ "json": null,
+ "json_inline": null,
+ "stderr": "",
+ "requests": []
+}

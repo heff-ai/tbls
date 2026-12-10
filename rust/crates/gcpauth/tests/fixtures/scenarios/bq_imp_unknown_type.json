@@ -1,0 +1,13 @@
+{
+  "name": "bq_imp_unknown_type",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json",
+    "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT": "target@p1.iam.gserviceaccount.com"
+  },
+  "files": {
+    "creds.json": "{\"type\":\"foo\"}"
+  },
+  "routes": [],
+  "calls": 1
+}

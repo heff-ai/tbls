@@ -1,0 +1,6 @@
+{
+  "name": "sp_au_missing_rt",
+  "construct_error": "auth: refresh token must be provided",
+  "requests": [],
+  "api_calls": []
+}

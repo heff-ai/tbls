@@ -26,6 +26,27 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   Debug a decline with `cargo run --example why -- <command> <args>` in `rust/cmd-rs`, from a
   copy of `rust/app-cases/files`.
 
+## Pending: benchmark Go vs Rust after the migration (user request, 2026-12-10)
+
+Run once the cloud-driver, TLS and audit workflows have landed and replay is 545/545, on a quiet
+machine (no agents or builds running; the container has 4 vCPUs, so report medians and spread,
+not single runs). Write results to `research/benchmarks.md` with the raw data and charts.
+
+- Builds compared as shipped: Go per `.goreleaser/linux.yml` (`netgo,timetzdata,sqlite_fts5,
+  minicore_disabled`, static, `-s -w`) vs the Rust front door in release mode (also with
+  `lto = "fat"`, `codegen-units = 1`, `strip = true`, reported separately).
+- Execution time: `doc`, `out` (each format), `lint`, `diff` against every compose DB and
+  `json://` (the latter isolates tbls from DB latency). Tool: `hyperfine` (pure Rust dev tool).
+- Cold startup: `tbls version` / `tbls --help` after evicting the binary from the page cache
+  (`posix_fadvise DONTNEED`), and warm startup separately.
+- Peak memory and CPU: `getrusage` per run (max RSS, user + sys time, CPU utilisation).
+- Binary size: stripped and unstripped, plus the size of each dependency (`cargo bloat`).
+- Schema sizes: small (testdata), medium (~200 tables), very large (~5,000 tables, ~100k
+  columns, many relations), generated in the scratchpad (never under `testdata/` or `sample/`),
+  loaded into PostgreSQL and as `json://`.
+- ER rendering: `out -t svg/png/jpg` and `doc` with and without `--er-format` images, per table and
+  whole schema; go-graphviz vs graphviz-pure.
+
 ## Before running anything
 
 1. DBs up and loaded: `scripts/cloud-dbs.sh` (cloud sessions run it at start). DynamoDB needs

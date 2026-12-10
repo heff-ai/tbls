@@ -88,6 +88,8 @@ pub struct Expr {
     pub join_cursor: i32,
     /// `affExpr`.
     pub aff: u8,
+    /// `op2`: the operator of a `TK_TRUTH` (`TK_IS` / `TK_ISNOT`).
+    pub op2: u8,
 }
 
 impl Expr {
@@ -144,10 +146,18 @@ pub struct Item {
     pub ename: Option<String>,
     /// `fg.eEName`.
     pub ename_kind: u8,
+    /// `fg.bUsingTerm`: a USING column added by the `*` expansion of a nested FROM.
+    pub using_term: bool,
+    /// `fg.bNoExpand`: omit from a later `*` expansion.
+    pub no_expand: bool,
 }
 
 pub const ENAME_NAME: u8 = 0;
 pub const ENAME_SPAN: u8 = 1;
+/// `zEName` is "DATABASE.TABLE.COLUMN" (the `*` expansion of a nested FROM).
+pub const ENAME_TAB: u8 = 2;
+/// `zEName` is "DATABASE.TABLE.<rowid alias>" (the implicit rowid of a nested FROM term).
+pub const ENAME_ROWID: u8 = 3;
 
 /// One ORDER BY / sortlist / index term.
 #[derive(Debug, Clone, Default)]
@@ -156,6 +166,8 @@ pub struct SortItem {
     pub desc: bool,
     /// `NULLS FIRST` / `NULLS LAST` was given.
     pub nulls: bool,
+    /// `KEYINFO_ORDER_BIGNULL`: the NULLS order given is not the default of the direction.
+    pub bignull: bool,
     /// `u.x.iOrderByCol`.
     pub order_by_col: u16,
 }
@@ -225,6 +237,8 @@ pub struct Select {
     pub with: Option<Vec<Cte>>,
     pub win_defn: Vec<Window>,
     pub flags: u32,
+    /// `selId`: the SELECT's number in the order the parser created them.
+    pub sel_id: u32,
 }
 
 /// `SF_*` flags this crate uses.

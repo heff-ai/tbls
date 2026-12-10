@@ -1,0 +1,18 @@
+{
+  "inputs": [
+    "eyJzb3VyY2VfY3JlZGVudGlhbHMiOnsiYSI6IDEgfX0=",
+    "eyJzb3VyY2VfY3JlZGVudGlhbHMiOm51bGx9",
+    "eyJkZWxlZ2F0ZXMiOlsiYSIsbnVsbCwiYiJdfQ==",
+    "eyJkZWxlZ2F0ZXMiOiJhIn0=",
+    "eyJzY29wZXMiOlsxXX0="
+  ],
+  "kind": "json",
+  "results": [
+    "ok {\"type\":\"\",\"service_account_impersonation_url\":\"\",\"delegates\":null,\"scopes\":null,\"source_credentials\":{\"a\":1},\"universe_domain\":\"\"}",
+    "ok {\"type\":\"\",\"service_account_impersonation_url\":\"\",\"delegates\":null,\"scopes\":null,\"source_credentials\":null,\"universe_domain\":\"\"}",
+    "ok {\"type\":\"\",\"service_account_impersonation_url\":\"\",\"delegates\":[\"a\",\"\",\"b\"],\"scopes\":null,\"source_credentials\":null,\"universe_domain\":\"\"}",
+    "err json: cannot unmarshal string into Go struct field .delegates of type []string",
+    "err json: cannot unmarshal number into .scopes.0 of type string"
+  ],
+  "target": "ImpersonatedServiceAccountFile"
+}

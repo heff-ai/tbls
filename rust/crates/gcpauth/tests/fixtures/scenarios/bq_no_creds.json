@@ -1,0 +1,8 @@
+{
+  "name": "bq_no_creds",
+  "service": "bigquery",
+  "env": {},
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

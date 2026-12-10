@@ -1,0 +1,10 @@
+{
+  "name": "sp_gac_missing",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/nope.json"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

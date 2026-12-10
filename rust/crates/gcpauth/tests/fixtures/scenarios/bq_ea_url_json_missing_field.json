@@ -1,0 +1,23 @@
+{
+  "name": "bq_ea_url_json_missing_field",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"external_account\", \"audience\": \"//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/x\", \"subject_token_type\": \"urn:ietf:params:oauth:token-type:jwt\", \"token_url\": \"http://{{HTTP}}/sts\", \"credential_source\": {\"url\": \"http://{{HTTP}}/subject\", \"headers\": {\"metadata\": \"True\", \"X-Extra\": \"1\"}, \"format\": {\"type\": \"json\", \"subject_token_field_name\": \"id_token\"}}, \"quota_project_id\": \"qp-ea\"}"
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "path": "/subject",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"other\": \"x\"}"
+    }
+  ],
+  "calls": 1
+}

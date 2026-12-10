@@ -1,0 +1,20 @@
+{
+  "inputs": [
+    "eyJ3ZWIiOnsicmVkaXJlY3RfdXJpcyI6WyJ4Il19fQ==",
+    "eyJ3ZWIiOiJ4In0=",
+    "eyJ3ZWIiOnsicmVkaXJlY3RfdXJpcyI6WzFdfX0=",
+    "eyJpbnN0YWxsZWQiOnsicmVkaXJlY3RfdXJpcyI6IngifX0=",
+    "eyJ3ZWIiOm51bGwsImluc3RhbGxlZCI6e319",
+    "eyJ3ZWIiOjV9"
+  ],
+  "kind": "json",
+  "results": [
+    "ok {\"web\":{\"client_id\":\"\",\"client_secret\":\"\",\"redirect_uris\":[\"x\"],\"auth_uri\":\"\",\"token_uri\":\"\"},\"installed\":null,\"universe_domain\":\"\"}",
+    "err json: cannot unmarshal string into Go struct field .web of type main.Config3LO",
+    "err json: cannot unmarshal number into .web.redirect_uris.0 of type string",
+    "err json: cannot unmarshal string into Go struct field .installed.redirect_uris of type []string",
+    "ok {\"web\":null,\"installed\":{\"client_id\":\"\",\"client_secret\":\"\",\"redirect_uris\":null,\"auth_uri\":\"\",\"token_uri\":\"\"},\"universe_domain\":\"\"}",
+    "err json: cannot unmarshal number into Go struct field .web of type main.Config3LO"
+  ],
+  "target": "ClientCredentialsFile"
+}

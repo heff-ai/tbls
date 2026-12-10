@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443?catalog=workspace&schema=tpch&token=dapi123",
+ "error": "databricks: driver error: error initializing thrift client: databricks: missing HTTP Path"
+}

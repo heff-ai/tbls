@@ -1,0 +1,10 @@
+{
+  "name": "sp_gacjson_invalid",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS_JSON": "{x"
+  },
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

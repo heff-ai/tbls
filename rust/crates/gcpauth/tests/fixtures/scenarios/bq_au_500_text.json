@@ -1,0 +1,23 @@
+{
+  "name": "bq_au_500_text",
+  "service": "bigquery",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\": \"authorized_user\", \"client_id\": \"cid.apps.googleusercontent.com\", \"client_secret\": \"csecret\", \"refresh_token\": \"1//rt\"}"
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "host": "oauth2.googleapis.com",
+      "path": "/token",
+      "status": 500,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "boom"
+    }
+  ],
+  "calls": 1
+}

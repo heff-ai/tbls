@@ -1,0 +1,39 @@
+{
+  "name": "sp_md",
+  "construct_error": null,
+  "requests": [
+    {
+      "method": "GET",
+      "host": "{{HTTP}}",
+      "uri": "/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform%2Chttps%3A%2F%2Fwww.googleapis.com%2Fauth%2Fspanner.data",
+      "headers": {
+        "Accept-Encoding": [
+          "gzip"
+        ],
+        "Metadata-Flavor": [
+          "Google"
+        ],
+        "User-Agent": [
+          "gcloud-golang/0.1"
+        ]
+      },
+      "body": ""
+    }
+  ],
+  "api_calls": [
+    {
+      "metadata": {
+        "authorization": [
+          "Bearer md-tok"
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "authorization": [
+          "Bearer md-tok"
+        ]
+      }
+    }
+  ]
+}

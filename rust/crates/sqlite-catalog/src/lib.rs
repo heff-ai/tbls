@@ -48,6 +48,7 @@
 mod ast;
 mod file;
 mod functions;
+mod gostmt;
 mod parser;
 mod resolve;
 mod schema;
@@ -62,6 +63,25 @@ pub use file::{MasterRow, Value};
 
 use file::Pager;
 use schema::{Column, IDX_APPDEF, IDX_PK, IDX_UNIQUE, Schema, TabKind, Table, stricmp};
+
+/// Stack size of the thread that parses schemas and resolves view columns: both recurse once
+/// per nesting level of the SQL (SQLite allows expressions 1000 deep and parser stacks of
+/// 2500 entries), far beyond what a caller's thread may have.
+const DEEP_STACK: usize = 512 << 20;
+
+/// Run `f` on a thread with a [`DEEP_STACK`] stack (the reader's recursion never depends on
+/// the caller's stack size).
+fn on_deep_stack<T: Send>(f: impl FnOnce() -> Result<T> + Send) -> Result<T> {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .name("sqlite-catalog".into())
+            .stack_size(DEEP_STACK)
+            .spawn_scoped(s, f)
+            .map_err(|e| Error::Unsupported(format!("cannot start the reader thread: {e}")))?
+            .join()
+            .unwrap_or_else(|_| Err(Error::Unsupported("the reader thread failed".into())))
+    })
+}
 
 /// The SQLite version whose behavior this crate reproduces (and `sqlite_version()` reports).
 pub const SQLITE_VERSION: &str = "3.54.1";
@@ -187,9 +207,12 @@ impl Database {
     pub fn open(path: impl AsRef<Path>) -> Result<Database> {
         let path = path.as_ref();
         for _ in 0..3 {
-            let mut pager = Pager::open(path)?;
-            let db = Database::load(&mut pager)?;
-            if Pager::current_fingerprint(path) == pager.fingerprint || pager.n_pages == 0 {
+            let (db, fingerprint, empty) = on_deep_stack(|| {
+                let mut pager = Pager::open(path)?;
+                let db = Database::load(&mut pager)?;
+                Ok((db, pager.fingerprint.clone(), pager.n_pages == 0))
+            })?;
+            if Pager::current_fingerprint(path) == fingerprint || empty {
                 return Ok(db);
             }
         }
@@ -200,8 +223,20 @@ impl Database {
 
     /// Load from in-memory images of the database file and its `-wal` file.
     pub fn from_bytes(db: &[u8], wal: Option<&[u8]>) -> Result<Database> {
-        let mut pager = Pager::from_bytes(db.to_vec(), wal.map(<[u8]>::to_vec))?;
-        Database::load(&mut pager)
+        Database::from_images(db, wal, None)
+    }
+
+    /// Load from in-memory images of the database file, its `-wal` and its `-journal` file
+    /// (a hot journal is played back in memory, as SQLite would before reading).
+    pub fn from_images(db: &[u8], wal: Option<&[u8]>, journal: Option<&[u8]>) -> Result<Database> {
+        on_deep_stack(|| {
+            let mut pager = Pager::from_images(
+                db.to_vec(),
+                wal.map(<[u8]>::to_vec),
+                journal.map(<[u8]>::to_vec),
+            )?;
+            Database::load(&mut pager)
+        })
     }
 
     fn load(pager: &mut Pager) -> Result<Database> {
@@ -225,6 +260,22 @@ impl Database {
             vtabs,
             views: std::sync::Mutex::new(resolve::ViewCache::default()),
         })
+    }
+
+    /// Name the sixth and later result columns of one name in a view deterministically.
+    ///
+    /// SQLite (`sqlite3ColumnsFromExprList`) names them `name:N` with `N` drawn from
+    /// `sqlite3_randomness`, a generator seeded once per process from the operating system
+    /// (`/dev/urandom`): the names change from one run to the next, so no fixed answer can
+    /// match them. By default a view whose columns carry such a name answers `Unsupported`.
+    /// With this switch on, the draw returns the counter itself, so the names continue
+    /// `name:5`, `name:6`, ... (still checked for collisions exactly as SQLite does): one of
+    /// the answers SQLite could give, the same on every run. Proposed in DECISIONS.md, pending
+    /// the user's approval; off by default.
+    pub fn set_deterministic_suffixes(&self, on: bool) {
+        if let Ok(mut v) = self.views.lock() {
+            v.deterministic_suffixes = on;
+        }
     }
 
     /// The rows of `sqlite_schema` in rowid order.
@@ -297,15 +348,11 @@ impl Database {
         ) {
             return Lookup::Table(std::sync::Arc::new(schema::schema_table()));
         }
-        if l.starts_with("pragma_")
-            || matches!(
-                l.as_str(),
-                "json_each" | "json_tree" | "jsonb_each" | "jsonb_tree" | "fts3tokenize"
-            )
-        {
-            return Lookup::Eponymous;
+        match vtab::eponymous(name) {
+            Some(Ok(cols)) => Lookup::Eponymous(cols),
+            Some(Err(e)) => Lookup::Error(e),
+            None => Lookup::None,
         }
-        Lookup::None
     }
 
     /// The columns of a table, view or virtual table as `PRAGMA table_xinfo` lists them:
@@ -376,7 +423,10 @@ impl Database {
                     .views
                     .lock()
                     .map_err(|_| Error::Unsupported("view cache lock poisoned".into()))?;
-                let cols = resolve::view_columns(&self.schema, &self.vtabs, &mut cache, t)?;
+                let cache = &mut *cache;
+                let cols = on_deep_stack(|| {
+                    resolve::view_columns(&self.schema, &self.vtabs, cache, t)
+                })?;
                 Ok(cols
                     .into_iter()
                     .map(|(name, decl)| {
@@ -399,11 +449,12 @@ impl Database {
         }
         let t = match self.locate(name) {
             Lookup::Table(t) => t,
-            Lookup::Eponymous => {
-                return Err(Error::Unsupported(format!(
-                    "eponymous virtual table {name}"
-                )));
+            Lookup::Eponymous(cols) => {
+                let mut t = Table::new(name.to_string(), TabKind::Ordinary);
+                t.cols = cols;
+                std::sync::Arc::new(t)
             }
+            Lookup::Error(e) => return Err(e),
             Lookup::None => return Ok(Rows::new(&cols, Vec::new())),
         };
         let mut rows = Vec::new();
@@ -441,9 +492,13 @@ impl Database {
 
     /// `SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;`
     pub fn pk_columns(&self, table: &str) -> Result<Rows> {
-        if matches!(self.locate(table), Lookup::Eponymous) {
+        // pragmaVtabFilter splices the argument into "PRAGMA table_info=%Q" as a C string.
+        let table = table.split('\0').next().unwrap_or_default();
+        match self.locate(table) {
             // Columns of eponymous virtual tables are never part of a PRIMARY KEY.
-            return Ok(Rows::new(&["name"], Vec::new()));
+            Lookup::Eponymous(_) => return Ok(Rows::new(&["name"], Vec::new())),
+            Lookup::Error(e) => return Err(e),
+            _ => {}
         }
         let info = self.table_info(table)?;
         let mut keyed: Vec<(i64, Value)> = Vec::new();
@@ -561,6 +616,54 @@ impl Database {
         Ok(Rows::new(&cols, rows))
     }
 
+    /// `sqlite3Pragma` for the pragmas the driver sends (any other known pragma is
+    /// `Unsupported`; an unknown one is a no-op).
+    fn pragma(&self, schema: Option<&str>, name: &str, arg: Option<&str>) -> Result<Rows> {
+        if let Some(db) = schema {
+            // sqlite3TwoPartName / sqlite3FindDb.
+            let d = token::dequote(db);
+            if d.eq_ignore_ascii_case("temp") {
+                return Err(Error::Unsupported("PRAGMA on the temp schema".into()));
+            }
+            if !d.eq_ignore_ascii_case("main") {
+                return Err(Error::Sqlite(format!("unknown database {db}")));
+            }
+        }
+        let lower = name.to_ascii_lowercase();
+        let cols: &[&str] = match lower.as_str() {
+            "table_xinfo" => &["cid", "name", "type", "notnull", "dflt_value", "pk", "hidden"],
+            "table_info" => &["cid", "name", "type", "notnull", "dflt_value", "pk"],
+            "foreign_key_list" => &[
+                "id",
+                "seq",
+                "table",
+                "from",
+                "to",
+                "on_update",
+                "on_delete",
+                "match",
+            ],
+            "index_list" => &["seq", "name", "unique", "origin", "partial"],
+            "index_info" => &["seqno", "cid", "name"],
+            _ if vtab::is_pragma(&lower) => {
+                return Err(Error::Unsupported(format!("PRAGMA {name} is not ported")));
+            }
+            // pragmaLocate found nothing: the statement does nothing.
+            _ => return Ok(Rows::new(&[], Vec::new())),
+        };
+        let Some(arg) = arg else {
+            // The result columns are declared, but without an argument there is no row.
+            return Ok(Rows::new(cols, Vec::new()));
+        };
+        match lower.as_str() {
+            "table_xinfo" => self.table_xinfo(arg),
+            "table_info" => self.table_info(arg),
+            "foreign_key_list" => self.foreign_key_list(arg),
+            "index_list" => self.index_list(arg),
+            _ => self.index_info(arg),
+        }
+    }
+
     /// Answer one of the driver's statements (see the crate documentation). Any other
     /// statement is `Unsupported`.
     pub fn query(&self, sql: &str, params: &[&str]) -> Result<Rows> {
@@ -581,25 +684,30 @@ impl Database {
         if sql == sql::PK_COLUMNS && n == 1 {
             return self.pk_columns(p(0).unwrap_or(""));
         }
-        if n == 0
-            && let Some((pragma, arg)) = parse_pragma(sql)
-        {
-            return match pragma.as_str() {
-                "table_xinfo" => self.table_xinfo(&arg),
-                "table_info" => self.table_info(&arg),
-                "foreign_key_list" => self.foreign_key_list(&arg),
-                "index_list" => self.index_list(&arg),
-                "index_info" => self.index_info(&arg),
-                _ => Err(Error::Unsupported(format!("statement not ported: {sql}"))),
+        if n > 0 {
+            return Err(Error::Unsupported(format!("statement not ported: {sql}")));
+        }
+        // Any other text: the driver's spliced ``PRAGMA ...(`name`)``, run as go-sqlite3 runs
+        // it (a name with a backtick or NUL can make it several statements, or none).
+        let mut answer = Rows::new(&[], Vec::new());
+        for stmt in gostmt::statements(sql)? {
+            answer = match stmt {
+                gostmt::Stmt::Empty => Rows::new(&[], Vec::new()),
+                gostmt::Stmt::Pragma { schema, name, arg } => {
+                    self.pragma(schema.as_deref(), &name, arg.as_deref())?
+                }
             };
         }
-        Err(Error::Unsupported(format!("statement not ported: {sql}")))
+        Ok(answer)
     }
 }
 
 enum Lookup {
     Table(std::sync::Arc<Table>),
-    Eponymous,
+    /// An eponymous virtual table (its declared columns).
+    Eponymous(Vec<Column>),
+    /// An eponymous virtual table whose xConnect fails.
+    Error(Error),
     None,
 }
 
@@ -614,34 +722,3 @@ fn action(a: u8) -> &'static str {
     }
 }
 
-/// `PRAGMA name(arg)` with a name-like argument: (lower-case pragma name, dequoted argument).
-fn parse_pragma(sql: &str) -> Option<(String, String)> {
-    use token::tk;
-    let toks = token::tokenize(sql).ok()?;
-    let text = |i: usize| toks.get(i).and_then(|t| sql.get(t.s..t.e));
-    let kind = |i: usize| toks.get(i).map(|t| t.t);
-    let is_nm = |t: Option<u8>| {
-        t.is_some_and(|t| {
-            t == tk::ID
-                || t == tk::STRING
-                || t == tk::INDEXED
-                || t == tk::JOIN_KW
-                || token::falls_back_to_id(t)
-        })
-    };
-    if kind(0) != Some(tk::PRAGMA)
-        || !is_nm(kind(1))
-        || kind(2) != Some(tk::LP)
-        || !is_nm(kind(3))
-        || kind(4) != Some(tk::RP)
-    {
-        return None;
-    }
-    match toks.len() {
-        5 if sql.get(toks.get(4)?.e..)?.trim().is_empty() => {}
-        6 if kind(5) == Some(tk::SEMI) && sql.get(toks.get(5)?.e..)?.trim().is_empty() => {}
-        _ => return None,
-    }
-    let name = token::dequote(text(1)?).to_ascii_lowercase();
-    Some((name, token::dequote(text(3)?)))
-}

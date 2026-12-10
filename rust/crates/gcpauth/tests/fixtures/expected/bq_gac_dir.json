@@ -1,0 +1,6 @@
+{
+  "name": "bq_gac_dir",
+  "construct_error": "bigquery: constructing client: read {{DIR}}: is a directory",
+  "requests": [],
+  "api_calls": []
+}

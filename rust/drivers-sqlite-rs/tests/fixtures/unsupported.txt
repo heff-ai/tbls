@@ -1,2 +1,0 @@
-backtick_index
-backtick_table

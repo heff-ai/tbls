@@ -1,0 +1,12 @@
+{
+  "name": "sp_gac_type_number",
+  "service": "spanner",
+  "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{DIR}}/creds.json"
+  },
+  "files": {
+    "creds.json": "{\"type\":5}"
+  },
+  "routes": [],
+  "calls": 1
+}

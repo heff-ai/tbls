@@ -1,0 +1,6 @@
+{
+  "name": "bq_sa_missing_email",
+  "construct_error": "bigquery: constructing client: auth: email must be provided",
+  "requests": [],
+  "api_calls": []
+}

@@ -1,0 +1,8 @@
+{
+  "name": "sp_no_creds",
+  "service": "spanner",
+  "env": {},
+  "files": {},
+  "routes": [],
+  "calls": 1
+}

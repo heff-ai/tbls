@@ -1,0 +1,6 @@
+{
+  "name": "sp_gacjson_wrong_type",
+  "construct_error": "google: expected credential type \"service_account\", found \"authorized_user\"",
+  "requests": [],
+  "api_calls": []
+}

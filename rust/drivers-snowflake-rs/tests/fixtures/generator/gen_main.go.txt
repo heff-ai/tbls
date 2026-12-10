@@ -1,0 +1,541 @@
+// Scenario generator for drivers-snowflake-rs: writes the mock scenarios (Snowflake REST
+// answers modeled on gosnowflake's wiremock fixtures and Snowflake's documented
+// result formats, with Arrow IPC streams encoded by arrow-go) and the case list.
+//
+//	go run ./gen <out-dir>
+package main
+
+import (
+	"bytes"
+	"compress/gzip"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/apache/arrow-go/v18/arrow"
+	"github.com/apache/arrow-go/v18/arrow/array"
+	"github.com/apache/arrow-go/v18/arrow/ipc"
+	"github.com/apache/arrow-go/v18/arrow/memory"
+)
+
+type M = map[string]any
+
+const (
+	tablesSQL  = "SELECT table_name, table_type, comment FROM information_schema.tables WHERE table_schema = ? order by table_name"
+	columnsSQL = "select column_name, column_default, is_nullable, data_type, comment\nfrom information_schema.columns\nwhere table_schema = ? and table_name = ? order by ordinal_position"
+	ddlSQL     = "SELECT GET_DDL(?, ?)"
+	versionSQL = "SELECT CURRENT_VERSION();"
+)
+
+func sp(s string) *string { return &s }
+
+// Session parameters as Snowflake sends them (gosnowflake's select1.json fixture).
+func sessionParams() []M {
+	return []M{
+		{"name": "TIMESTAMP_OUTPUT_FORMAT", "value": "YYYY-MM-DD HH24:MI:SS.FF3 TZHTZM"},
+		{"name": "CLIENT_PREFETCH_THREADS", "value": 4},
+		{"name": "TIME_OUTPUT_FORMAT", "value": "HH24:MI:SS"},
+		{"name": "CLIENT_RESULT_CHUNK_SIZE", "value": 16},
+		{"name": "TIMESTAMP_TZ_OUTPUT_FORMAT", "value": ""},
+		{"name": "CLIENT_SESSION_KEEP_ALIVE", "value": false},
+		{"name": "QUERY_CONTEXT_CACHE_SIZE", "value": 5},
+		{"name": "CLIENT_METADATA_USE_SESSION_DATABASE", "value": false},
+		{"name": "CLIENT_OUT_OF_BAND_TELEMETRY_ENABLED", "value": false},
+		{"name": "ENABLE_STAGE_S3_PRIVATELINK_FOR_US_EAST_1", "value": true},
+		{"name": "TIMESTAMP_NTZ_OUTPUT_FORMAT", "value": "YYYY-MM-DD HH24:MI:SS.FF3"},
+		{"name": "CLIENT_RESULT_PREFETCH_THREADS", "value": 1},
+		{"name": "CLIENT_METADATA_REQUEST_USE_CONNECTION_CTX", "value": false},
+		{"name": "CLIENT_HONOR_CLIENT_TZ_FOR_TIMESTAMP_NTZ", "value": true},
+		{"name": "CLIENT_MEMORY_LIMIT", "value": 1536},
+		{"name": "CLIENT_TIMESTAMP_TYPE_MAPPING", "value": "TIMESTAMP_LTZ"},
+		{"name": "TIMEZONE", "value": "America/Los_Angeles"},
+		{"name": "SERVICE_NAME", "value": ""},
+		{"name": "CLIENT_RESULT_PREFETCH_SLOTS", "value": 2},
+		{"name": "CLIENT_TELEMETRY_ENABLED", "value": true},
+		{"name": "CLIENT_DISABLE_INCIDENTS", "value": true},
+		{"name": "CLIENT_USE_V1_QUERY_API", "value": true},
+		{"name": "CLIENT_RESULT_COLUMN_CASE_INSENSITIVE", "value": false},
+		{"name": "CSV_TIMESTAMP_FORMAT", "value": ""},
+		{"name": "BINARY_OUTPUT_FORMAT", "value": "HEX"},
+		{"name": "CLIENT_ENABLE_LOG_INFO_STATEMENT_PARAMETERS", "value": false},
+		{"name": "CLIENT_TELEMETRY_SESSIONLESS_ENABLED", "value": true},
+		{"name": "DATE_OUTPUT_FORMAT", "value": "YYYY-MM-DD"},
+		{"name": "CLIENT_STAGE_ARRAY_BINDING_THRESHOLD", "value": 65280},
+		{"name": "CLIENT_SESSION_KEEP_ALIVE_HEARTBEAT_FREQUENCY", "value": 3600},
+		{"name": "CLIENT_SESSION_CLONE", "value": false},
+		{"name": "AUTOCOMMIT", "value": true},
+		{"name": "TIMESTAMP_LTZ_OUTPUT_FORMAT", "value": ""},
+	}
+}
+
+func loginOK(params []M) M {
+	return M{"status": 200, "body": M{
+		"data": M{
+			"masterToken": "$MASTER$", "token": "$TOKEN$", "validityInSeconds": 3600,
+			"masterValidityInSeconds": 14400, "displayUserName": "TEST_USER",
+			"serverVersion": "9.38.2", "firstLogin": false, "remMeToken": nil,
+			"remMeValidityInSeconds": 0, "healthCheckInterval": 45, "newClientForUpgrade": nil,
+			"sessionId": "$SID$", "parameters": params,
+			"sessionInfo": M{"databaseName": "SNOWFLAKE_SAMPLE_DATA", "schemaName": "TPCH_SF1", "warehouseName": "COMPUTE_WH", "roleName": "ACCOUNTADMIN"},
+			"idToken": nil, "idTokenValidityInSeconds": 0, "responseData": nil, "mfaToken": nil, "mfaTokenValidityInSeconds": 0,
+		},
+		"code": nil, "message": nil, "success": true,
+	}}
+}
+
+type col struct{ name, typ string }
+
+func textType(name, table string) M {
+	return M{"name": name, "database": "", "schema": "", "table": table, "nullable": true, "length": 16777216,
+		"type": "text", "scale": nil, "precision": nil, "byteLength": 16777216, "collation": nil}
+}
+
+var qid = 0
+
+func arrowStream(names []string, rows [][]*string) []byte {
+	fields := make([]arrow.Field, len(names))
+	for i, n := range names {
+		fields[i] = arrow.Field{Name: n, Type: arrow.BinaryTypes.String, Nullable: true,
+			Metadata: arrow.NewMetadata([]string{"logicalType", "charLength", "byteLength", "finalType"}, []string{"TEXT", "16777216", "16777216", "T"})}
+	}
+	schema := arrow.NewSchema(fields, nil)
+	var buf bytes.Buffer
+	w := ipc.NewWriter(&buf, ipc.WithSchema(schema))
+	// One record batch per 2 rows, to exercise several batches.
+	for start := 0; start < len(rows) || start == 0; start += 2 {
+		end := start + 2
+		if end > len(rows) {
+			end = len(rows)
+		}
+		b := array.NewRecordBuilder(memory.DefaultAllocator, schema)
+		for _, r := range rows[start:end] {
+			for c := range names {
+				sb := b.Field(c).(*array.StringBuilder)
+				if r[c] == nil {
+					sb.AppendNull()
+				} else {
+					sb.Append(*r[c])
+				}
+			}
+		}
+		rec := b.NewRecord()
+		if err := w.Write(rec); err != nil {
+			panic(err)
+		}
+		rec.Release()
+		b.Release()
+		if len(rows) == 0 {
+			break
+		}
+	}
+	if err := w.Close(); err != nil {
+		panic(err)
+	}
+	return buf.Bytes()
+}
+
+func queryOK(cols []string, table string, rows [][]*string, format string) M {
+	qid++
+	rt := []M{}
+	for _, c := range cols {
+		rt = append(rt, textType(c, table))
+	}
+	data := M{
+		"parameters": sessionParams(), "rowtype": rt,
+		"total": len(rows), "returned": len(rows), "queryId": fmt.Sprintf("01bf0000-0000-0001-0000-%012d", qid),
+		"databaseProvider": nil, "finalDatabaseName": "SNOWFLAKE_SAMPLE_DATA", "finalSchemaName": "TPCH_SF1",
+		"finalWarehouseName": "COMPUTE_WH", "finalRoleName": "ACCOUNTADMIN", "numberOfBinds": 0, "arrayBindSupported": false,
+		"statementTypeId": 4096, "version": 1, "sendResultTime": 1738317395581, "queryResultFormat": format,
+		"queryContext": M{"entries": []M{{"id": 0, "timestamp": 1738317395574564 + qid, "priority": 0, "context": "CPbPTg=="}}},
+	}
+	if format == "arrow" {
+		data["rowsetBase64"] = base64.StdEncoding.EncodeToString(arrowStream(cols, rows))
+	} else {
+		if rows == nil {
+			rows = [][]*string{}
+		}
+		data["rowset"] = rows
+	}
+	return M{"status": 200, "body": M{"data": data, "code": nil, "message": nil, "success": true}}
+}
+
+func select1() M {
+	qid++
+	return M{"status": 200, "body": M{"data": M{
+		"parameters": sessionParams(),
+		"rowtype":    []M{{"name": "1", "database": "", "schema": "", "table": "", "nullable": false, "length": nil, "type": "fixed", "scale": 0, "precision": 1, "byteLength": nil, "collation": nil}},
+		"rowset":     [][]string{{"1"}}, "total": 1, "returned": 1, "queryId": fmt.Sprintf("01bf0000-0000-0001-0000-%012d", qid),
+		"statementTypeId": 4096, "version": 1, "queryResultFormat": "json",
+		"queryContext": M{"entries": []M{{"id": 0, "timestamp": 1738317395574564, "priority": 0, "context": "CPbPTg=="}}},
+	}, "code": nil, "message": nil, "success": true}}
+}
+
+func sqlError(code, state, msg string) M {
+	qid++
+	return M{"status": 200, "body": M{"data": M{"internalError": false, "errorCode": code, "age": 0, "sqlState": state,
+		"queryId": fmt.Sprintf("01bf0000-0000-0001-0000-%012d", qid), "line": -1, "pos": -1, "type": "COMPILATION"},
+		"code": code, "message": msg, "success": false}}
+}
+
+type table struct {
+	name, typ string
+	comment   *string
+	ddl       []string // GET_DDL rows (nil: no rows)
+	cols      [][]*string
+}
+
+func q(sql string, bindings []string, responses ...M) M {
+	var b any
+	if bindings != nil {
+		b = bindings
+	}
+	return M{"sql": sql, "bindings": b, "responses": responses}
+}
+
+func quoteIdent(n string) string { return `"` + strings.ReplaceAll(n, `"`, `""`) + `"` }
+
+// scenario builds the answers for tbls' statements over a schema.
+func scenario(schema string, tables []table, format string) M {
+	tr := [][]*string{}
+	for _, t := range tables {
+		tr = append(tr, []*string{sp(t.name), sp(t.typ), t.comment})
+	}
+	queries := []any{
+		q("SELECT 1", nil, select1()),
+		q(versionSQL, nil, queryOK([]string{"CURRENT_VERSION()"}, "", [][]*string{{sp("9.38.2")}}, format)),
+		q(tablesSQL, []string{schema}, queryOK([]string{"TABLE_NAME", "TABLE_TYPE", "COMMENT"}, "TABLES", tr, format)),
+	}
+	for _, t := range tables {
+		obj := map[string]string{"BASE TABLE": "table", "VIEW": "view"}[t.typ]
+		if obj != "" {
+			rows := [][]*string{}
+			for _, d := range t.ddl {
+				rows = append(rows, []*string{sp(d)})
+			}
+			queries = append(queries, q(ddlSQL, []string{obj, quoteIdent(t.name)}, queryOK([]string{"GET_DDL(?, ?)"}, "", rows, format)))
+		}
+		queries = append(queries, q(columnsSQL, []string{schema, t.name},
+			queryOK([]string{"COLUMN_NAME", "COLUMN_DEFAULT", "IS_NULLABLE", "DATA_TYPE", "COMMENT"}, "COLUMNS", t.cols, format)))
+	}
+	return M{"logins": []any{loginOK(sessionParams())}, "queries": queries}
+}
+
+var mdCols = regexp.MustCompile(`(?m)^\| ([^|]+) \| ([^|]+) \| [^|]* \| (true|false) \|`)
+
+func tpch() []table {
+	files, _ := filepath.Glob("/home/user/tbls/sample/snowflake/*.md")
+	sort.Strings(files)
+	var out []table
+	for _, f := range files {
+		name := strings.TrimSuffix(filepath.Base(f), ".md")
+		if name == "README" {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			panic(err)
+		}
+		s := string(b)
+		i := strings.Index(s, "```sql\n")
+		j := strings.Index(s[i+7:], "\n```")
+		ddl := s[i+7 : i+7+j]
+		t := table{name: name, typ: "BASE TABLE", ddl: []string{ddl}}
+		for _, m := range mdCols.FindAllStringSubmatch(s[strings.Index(s, "## Columns"):], -1) {
+			if m[1] == "Name" || strings.HasPrefix(m[1], "--") {
+				continue
+			}
+			null := "YES"
+			if m[3] == "false" {
+				null = "NO"
+			}
+			t.cols = append(t.cols, []*string{sp(m[1]), nil, sp(null), sp(strings.TrimSpace(m[2])), nil})
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+func edge() []table {
+	return []table{
+		{name: "EXT_EVENTS", typ: "EXTERNAL TABLE", comment: sp("external, no DDL query"),
+			cols: [][]*string{{sp("VALUE"), nil, sp("NO"), sp("VARIANT"), sp("raw <json> & more")}}},
+		{name: "My \"Quoted\" Table", typ: "BASE TABLE", comment: nil, ddl: []string{"create or replace TABLE \"My \"\"Quoted\"\" Table\" (\n\tID NUMBER(38,0)\n);"},
+			cols: [][]*string{{sp("ID"), sp("1"), sp("YES"), sp("NUMBER"), nil}}},
+		{name: "USERS", typ: "BASE TABLE", comment: sp("users <table> & \"friends\""),
+			ddl: []string{"first DDL row (overwritten)", "create or replace TABLE USERS (\n\tID NUMBER(38,0) NOT NULL autoincrement start 1 increment 1 noorder,\n\tNAME VARCHAR(16777216) DEFAULT 'anon',\n\tprimary key (ID)\n)COMMENT='users <table> & \"friends\"'\n;"},
+			cols: [][]*string{
+				{sp("ID"), sp("IDENTITY START 1 INCREMENT 1 NOORDER"), sp("NO"), sp("NUMBER"), sp("primary key")},
+				{sp("NAME"), sp("'anon'"), sp("YES"), sp("TEXT"), nil},
+				{sp("CREATED"), sp("CURRENT_TIMESTAMP()"), sp("YES"), sp("TIMESTAMP_LTZ"), sp("")},
+			}},
+		{name: "V_USERS", typ: "VIEW", comment: sp("a view"), ddl: []string{"create or replace view V_USERS(\n\tID,\n\tNAME\n) as select id, name from users;"},
+			cols: [][]*string{{sp("ID"), nil, sp("YES"), sp("NUMBER"), nil}, {sp("NAME"), nil, sp("YES"), sp("TEXT"), nil}}},
+		{name: "日本語テーブル", typ: "BASE TABLE", comment: sp("テーブル\tタブ\n改行"), ddl: []string{"create or replace TABLE \"日本語テーブル\" (\n\t\"列\" VARCHAR(10)\n);"},
+			cols: [][]*string{{sp("列"), nil, sp("YES"), sp("TEXT"), sp("コメント")}}},
+		{name: "NODDL", typ: "BASE TABLE", ddl: nil, cols: [][]*string{}},
+	}
+}
+
+func gz(b []byte) []byte {
+	var buf bytes.Buffer
+	w := gzip.NewWriter(&buf)
+	_, _ = w.Write(b)
+	_ = w.Close()
+	return buf.Bytes()
+}
+
+// chunked: the tables query answers a first part inline and the rest in chunks.
+func chunked(format string) M {
+	ts := tpch()
+	sc := scenario("TPCH_SF1", ts, format)
+	var rows [][]*string
+	for _, t := range ts {
+		rows = append(rows, []*string{sp(t.name), sp(t.typ), t.comment})
+	}
+	first := queryOK([]string{"TABLE_NAME", "TABLE_TYPE", "COMMENT"}, "TABLES", rows[:3], format)
+	data := first["body"].(M)["data"].(M)
+	data["total"] = len(rows)
+	data["qrmk"] = "+sQqn+0P/wqx+wNEt8nUMxzz36Z0J3eMXMQYJUJhnlk="
+	gets := M{}
+	chunks := []M{}
+	parts := [][][]*string{rows[3:6], rows[6:]}
+	for i, p := range parts {
+		path := fmt.Sprintf("/chunks/%s/data_%d", format, i)
+		var body []byte
+		if format == "arrow" {
+			body = arrowStream([]string{"TABLE_NAME", "TABLE_TYPE", "COMMENT"}, p)
+			if i == 1 {
+				body = gz(body)
+			}
+		} else {
+			var parts []string
+			for _, r := range p {
+				b, _ := json.Marshal(r)
+				parts = append(parts, string(b))
+			}
+			body = []byte(strings.Join(parts, ","))
+			if i == 0 {
+				body = gz(body)
+			}
+		}
+		gets[path] = []M{{"status": 200, "body_b64": base64.StdEncoding.EncodeToString(body), "headers": [][]string{{"Content-Type", "application/octet-stream"}}}}
+		chunks = append(chunks, M{"url": "$BASE$" + path, "rowCount": len(p), "uncompressedSize": 1000, "compressedSize": 500})
+	}
+	data["chunks"] = chunks
+	sc["queries"].([]any)[2] = q(tablesSQL, []string{"TPCH_SF1"}, first)
+	sc["gets"] = gets
+	return sc
+}
+
+type tcase struct {
+	Name     string            `json:"name"`
+	Scenario string            `json:"scenario"`
+	DSN      string            `json:"dsn"`
+	GoEnv    map[string]string `json:"go_env,omitempty"`
+	Note     string            `json:"note,omitempty"`
+}
+
+func write(dir, name string, v any) {
+	var b []byte
+	var err error
+	if name == "cases.json" {
+		b, err = json.MarshalIndent(v, "", " ")
+	} else {
+		b, err = json.Marshal(v)
+	}
+	if err != nil {
+		panic(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), append(b, '\n'), 0o644); err != nil {
+		panic(err)
+	}
+}
+
+func clone(m M) M {
+	b, _ := json.Marshal(m)
+	var out M
+	_ = json.Unmarshal(b, &out)
+	return out
+}
+
+// replace the responses of the statement `sql` (with bindings) in a scenario.
+func setQuery(sc M, sql string, bindings []string, responses ...M) {
+	qs := sc["queries"].([]any)
+	for i, x := range qs {
+		qq := x.(M)
+		if qq["sql"] == sql {
+			bb, _ := json.Marshal(qq["bindings"])
+			want, _ := json.Marshal(bindings)
+			if bindings == nil || string(bb) == string(want) {
+				qs[i] = q(sql, bindings, responses...)
+				return
+			}
+		}
+	}
+	sc["queries"] = append(qs, q(sql, bindings, responses...))
+}
+
+func jwtKey(out string) {
+	p := filepath.Join(out, "jwt_key.pkcs8.b64url")
+	if _, err := os.Stat(p); err == nil {
+		return
+	}
+	k, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		panic(err)
+	}
+	der, err := x509.MarshalPKCS8PrivateKey(k)
+	if err != nil {
+		panic(err)
+	}
+	if err := os.WriteFile(p, []byte(base64.URLEncoding.EncodeToString(der)+"\n"), 0o644); err != nil {
+		panic(err)
+	}
+}
+
+func main() {
+	out := os.Args[1]
+	jwtKey(out)
+	scDir := filepath.Join(out, "scenarios")
+	_ = os.MkdirAll(scDir, 0o755)
+	base := "sf://tbls_user:secret@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount&protocol=http"
+	disabled := map[string]string{"SNOWFLAKE_DISABLE_PLATFORM_DETECTION": "true"}
+	var cases []tcase
+	add := func(name string, sc M, dsn string, note string) {
+		write(scDir, name+".json", sc)
+		cases = append(cases, tcase{Name: name, Scenario: name + ".json", DSN: dsn, GoEnv: disabled, Note: note})
+	}
+	add("tpch_json", scenario("TPCH_SF1", tpch(), "json"), base, "sample/snowflake schema, JSON results")
+	add("tpch_arrow", scenario("TPCH_SF1", tpch(), "arrow"), base, "sample/snowflake schema, Arrow results")
+	edgeDSN := "sf://tbls_user:secret@127.0.0.1:$PORT$/MYDB/PUBLIC?account=myaccount&protocol=http"
+	add("edge_json", scenario("PUBLIC", edge(), "json"), edgeDSN, "quotes, unicode, views, external tables, defaults, comments")
+	add("edge_arrow", scenario("PUBLIC", edge(), "arrow"), edgeDSN, "same over Arrow")
+	add("chunks_json", chunked("json"), base, "tables result in an inline part and two gzip/plain JSON chunks")
+	add("chunks_arrow", chunked("arrow"), base, "tables result in an inline Arrow part and two Arrow chunks (one gzip)")
+	empty := scenario("EMPTY", nil, "json")
+	add("empty_schema", empty, "sf://tbls_user:secret@127.0.0.1:$PORT$/MYDB/EMPTY?account=myaccount&protocol=http", "no tables")
+
+	// DSN variants (all against the TPCH answers).
+	add("dsn_params", scenario("TPCH_SF1", tpch(), "json"),
+		base+"&warehouse=COMPUTE_WH&role=ANALYST&application=tbls&QUERY_TAG=docs&timezone=UTC&validateDefaultParameters=false&clientTimeout=60&loginTimeout=60",
+		"warehouse/role/application, session parameters, timeouts")
+	add("dsn_password_escaped", scenario("TPCH_SF1", tpch(), "json"),
+		"sf://tbls%40user:p%40ss%2Fw%3Ard@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount&protocol=http",
+		"user and password with escapes")
+	add("auth_oauth", scenario("TPCH_SF1", tpch(), "json"),
+		"sf://tbls_user@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount&protocol=http&authenticator=oauth&token=oauth-access-token-123", "OAuth token")
+	add("auth_pat", scenario("TPCH_SF1", tpch(), "json"),
+		"sf://tbls_user@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount&protocol=http&authenticator=PROGRAMMATIC_ACCESS_TOKEN&token=pat-secret-123", "programmatic access token")
+	add("auth_passcode", scenario("TPCH_SF1", tpch(), "json"),
+		base+"&authenticator=username_password_mfa&passcode=123456", "MFA passcode")
+	add("auth_passcode_in_password", scenario("TPCH_SF1", tpch(), "json"),
+		base+"&passcodeInPassword=true", "passcode in password")
+	add("auth_jwt", scenario("TPCH_SF1", tpch(), "json"),
+		"sf://tbls_user@127.0.0.1:$PORT$/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?account=myaccount&protocol=http&authenticator=SNOWFLAKE_JWT&privateKey=$PRIVKEY$", "key-pair JWT")
+
+	// Errors.
+	sc := scenario("TPCH_SF1", tpch(), "json")
+	sc["logins"] = []any{M{"status": 200, "body": M{"data": nil, "code": "390100", "message": "Incorrect username or password was specified.", "success": false}}}
+	add("err_login_failed", sc, base, "login answered success=false")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	sc["logins"] = []any{M{"status": 403, "body_text": "<html>Forbidden</html>"}}
+	add("err_login_403", sc, base, "login HTTP 403")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	sc["logins"] = []any{M{"status": 500, "body_text": "oops"}}
+	add("err_login_500_retry", sc, base+"&maxRetryCount=1", "login HTTP 500, retried once, then the retry error")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	sc["logins"] = []any{M{"status": 200, "body": M{"data": M{"token": 5}, "success": true}}}
+	add("err_login_bad_json_type", sc, base, "login answer of the wrong JSON type")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	setQuery(sc, "SELECT 1", nil, sqlError("000606", "57P03", "No active warehouse selected in the current session."))
+	add("err_ping", sc, base, "the ping's SELECT 1 fails (session still closed)")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	setQuery(sc, tablesSQL, []string{"TPCH_SF1"}, sqlError("002003", "02000", "SQL compilation error:\nSchema 'SNOWFLAKE_SAMPLE_DATA.TPCH_SF1' does not exist or not authorized."))
+	add("err_tables_query", sc, base, "information_schema.tables fails")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	setQuery(sc, ddlSQL, []string{"table", `"LINEITEM"`}, sqlError("003001", "42501", "SQL access control error:\nInsufficient privileges to operate on table 'LINEITEM'"))
+	add("err_ddl_second_table", sc, base, "GET_DDL of the second table fails (two sessions open)")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	setQuery(sc, ddlSQL, []string{"table", `"NATION"`}, queryOK([]string{"GET_DDL(?, ?)"}, "", [][]*string{{nil}}, "json"))
+	add("err_ddl_null", sc, base, "GET_DDL answers NULL (scan into string)")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	setQuery(sc, tablesSQL, []string{"TPCH_SF1"}, queryOK([]string{"TABLE_NAME", "TABLE_TYPE", "COMMENT"}, "TABLES", [][]*string{{nil, sp("BASE TABLE"), nil}}, "json"))
+	add("err_null_table_name", sc, base, "NULL table name")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	setQuery(sc, versionSQL, nil, queryOK([]string{"CURRENT_VERSION()"}, "", [][]*string{}, "arrow"))
+	add("err_version_no_rows", sc, base, "CURRENT_VERSION() without rows")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	setQuery(sc, versionSQL, nil, M{"status": 200, "body": M{"data": M{"rowtype": "x"}, "success": true}})
+	add("err_query_bad_json_type", sc, base, "query answer of the wrong JSON type (Go's UnmarshalTypeError text)")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	setQuery(sc, versionSQL, nil, M{"status": 404, "body_text": "nope"})
+	add("err_query_404", sc, base, "query HTTP 404")
+
+	// Protocol paths that succeed.
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	setQuery(sc, versionSQL, nil, M{"status": 200, "body": M{"data": nil, "code": "390112", "message": "Session no longer exists. New login required to access the service.", "success": false}},
+		queryOK([]string{"CURRENT_VERSION()"}, "", [][]*string{{sp("9.38.2")}}, "json"))
+	sc["posts"] = M{"/session/token-request": []M{{"status": 200, "body": M{"data": M{"sessionToken": "renewed-token", "validityInSecondsST": 3600, "masterToken": "renewed-master", "validityInSecondsMT": 14400, "sessionId": 4242}, "code": nil, "message": nil, "success": true}}}}
+	add("session_renew", sc, base, "390112 on a query: token renewal, then the query again")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	setQuery(sc, versionSQL, nil, M{"status": 200, "body": M{"data": M{"getResultUrl": "/queries/01bf-in-progress/result", "queryId": "01bf-in-progress", "progressDesc": nil}, "code": "333334", "message": "Asynchronous execution in progress.", "success": true}})
+	sc["gets"] = M{"/queries/01bf-in-progress/result": []M{
+		{"status": 200, "body": M{"data": M{"getResultUrl": "/queries/01bf-in-progress/result", "queryId": "01bf-in-progress"}, "code": "333333", "message": "Query execution in progress.", "success": true}},
+		queryOK([]string{"CURRENT_VERSION()"}, "", [][]*string{{sp("9.38.2")}}, "json"),
+	}}
+	add("query_in_progress", sc, base, "333334/333333 answers: the result is polled")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	setQuery(sc, versionSQL, nil, M{"status": 503, "body_text": "busy"}, queryOK([]string{"CURRENT_VERSION()"}, "", [][]*string{{sp("9.38.2")}}, "json"))
+	add("query_503_retry", sc, base, "a query answered 503 once: retried with retryCount/retryReason/clientStartTime")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	sc["posts"] = M{"/telemetry/send": []M{{"status": 500, "body_text": "no"}, {"status": 500, "body_text": "no"}},
+		"/session": []M{{"status": 200, "body": M{"data": nil, "code": "390111", "message": "Session no longer exists.", "success": false}}}}
+	add("telemetry_and_close_errors", sc, base+"&maxRetryCount=1", "telemetry upload fails, session close answers an error (both only logged)")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	sc["logins"] = []any{loginOK(append(sessionParams(), M{"name": "CLIENT_TELEMETRY_ENABLED", "value": false}))}
+	add("telemetry_disabled", sc, base, "CLIENT_TELEMETRY_ENABLED=false")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	setQuery(sc, versionSQL, nil, M{"status": 200, "body": M{"data": M{"rowtype": []M{textType("CURRENT_VERSION()", "")}, "rowset": [][]string{{"9.38.2"}}, "queryResultFormat": "json", "statementTypeId": 4096, "queryContext": nil}, "success": true}})
+	add("query_context_null", sc, base, "queryContext null clears the cache")
+	sc = scenario("TPCH_SF1", tpch(), "json")
+	sc["logins"] = []any{M{"status": 200, "body": loginOK(sessionParams())["body"], "gzip": true}}
+	add("gzip_answers", sc, base, "gzip-encoded login answer")
+
+	// Errors before connecting.
+	write(scDir, "dsn_schema.json", scenario("SCHEMA", nil, "json"))
+	for i, d := range []string{
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=my%20account&protocol=http",
+		"sf://tbls_user@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?protocol=http",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&authenticator=bogus",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&clientTimeout=abc",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&tlsConfigName=custom",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&privateKey=bm90LWEta2V5",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&privateKey=!!",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&authenticator=PROGRAMMATIC_ACCESS_TOKEN",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&token=a&tokenFilePath=/tmp/x",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&certRevocationCheckMode=sometimes",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&ocspFailOpen=true&certRevocationCheckMode=enabled",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&maxRetryCount=x",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&crlAllowCertificatesWithoutCrlURL=maybe",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&crlAllowCertificatesWithoutCrlURL=maybe&database=X",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&authenticator=https%3A%2F%2F",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&region=bad%20region",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&workloadIdentityProvider=azure&workloadIdentityImpersonationPath=a,b",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&role=%zz",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&authenticator=OAUTH_AUTHORIZATION_CODE",
+		"sf://tbls_user:secret@127.0.0.1:$PORT$/DB/SCHEMA?account=myaccount&protocol=http&authenticator=WORKLOAD_IDENTITY",
+	} {
+		cases = append(cases, tcase{Name: fmt.Sprintf("err_dsn_%02d", i), Scenario: "dsn_schema.json", DSN: d, GoEnv: disabled, Note: "DSN handling"})
+	}
+	cases = append(cases, tcase{Name: "err_connection_refused", Scenario: "", DSN: "sf://tbls_user:secret@127.0.0.1:1/DB/SCHEMA?account=myaccount&protocol=http&loginTimeout=1", GoEnv: disabled, Note: "nothing listens: the retry loop ends with the dial error"})
+	write(out, "cases.json", cases)
+}

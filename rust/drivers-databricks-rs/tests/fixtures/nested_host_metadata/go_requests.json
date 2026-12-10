@@ -1,0 +1,156 @@
+[
+ {
+  "method": "GET",
+  "target": "/.well-known/databricks-config",
+  "headers": {
+   "Accept": "application/json",
+   "Accept-Encoding": "gzip",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "Traceparent": "<random>",
+   "User-Agent": "unknown/0.0.0 databricks-sdk-go/0.199.0 go/1.27.3 os/linux"
+  },
+  "body": ""
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "102",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift OpenSession type=1 seq=1 {1:{1:I32(0) 4:map() 1282:I64(42248) 1284:{1:\"workspace\" 2:\"nesting_examples\"} 1285:Bool(true)}}"
+ },
+ {
+  "method": "GET",
+  "target": "/api/2.0/connector-service/feature-flags/GOLANG/1.19.0",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Host": "dbc-mock.cloud.databricks.com",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": ""
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "157",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift ExecuteStatement type=1 seq=2 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}} 2:\"SELECT VERSION()\" 4:Bool(true) 1281:{1:I64(100000)} 1282:Bool(true) 1283:Bool(true) 1286:{1:Bool(true) 2:Bool(false) 3:Bool(true) 4:Bool(false)}}}"
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "165",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift ExecuteStatement type=1 seq=3 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}} 2:\"SELECT current_catalog()\" 4:Bool(true) 1281:{1:I64(100000)} 1282:Bool(true) 1283:Bool(true) 1286:{1:Bool(true) 2:Bool(false) 3:Bool(true) 4:Bool(false)}}}"
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "164",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift ExecuteStatement type=1 seq=4 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}} 2:\"SELECT current_schema()\" 4:Bool(true) 1281:{1:I64(100000)} 1282:Bool(true) 1283:Bool(true) 1286:{1:Bool(true) 2:Bool(false) 3:Bool(true) 4:Bool(false)}}}"
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "442",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift ExecuteStatement type=1 seq=5 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}} 2:\"\\n\\t\\t\\tSELECT \\n\\t\\t\\t\\ttable_schema,\\n\\t\\t\\t\\ttable_name, \\n\\t\\t\\t\\ttable_type,\\n\\t\\t\\t\\tCOALESCE(comment, '') as table_comment\\n\\t\\t\\tFROM system.information_schema.tables \\n\\t\\t\\tWHERE table_catalog = ? AND table_schema = ?\\n\\t\\t\\tORDER BY table_name\" 4:Bool(true) 1281:{1:I64(100000)} 1282:Bool(true) 1283:Bool(true) 1286:{1:Bool(true) 2:Bool(false) 3:Bool(true) 4:Bool(false)} 1288:[12:{3:\"STRING\" 4:{1:\"workspace\"}},{3:\"STRING\" 4:{1:\"nesting_examples\"}}]}}"
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "692",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift ExecuteStatement type=1 seq=6 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}} 2:\"\\n\\t\\t\\tSELECT \\n\\t\\t\\t\\tc.table_name,\\n\\t\\t\\t\\tc.column_name,\\n\\t\\t\\t\\tc.data_type,\\n\\t\\t\\t\\tc.is_nullable,\\n\\t\\t\\t\\tc.column_default,\\n\\t\\t\\t\\tCOALESCE(c.comment, '') as column_comment\\n\\t\\t\\tFROM system.information_schema.columns c\\n\\t\\t\\tINNER JOIN system.information_schema.tables t\\n\\t\\t\\t    ON c.table_catalog = t.table_catalog\\n\\t\\t\\t    AND c.table_schema = t.table_schema\\n\\t\\t\\t    AND c.table_name = t.table_name\\n\\t\\t\\tWHERE c.table_catalog = ? AND c.table_schema = ?\\n\\t\\t\\tORDER BY c.table_name, c.ordinal_position\" 4:Bool(true) 1281:{1:I64(100000)} 1282:Bool(true) 1283:Bool(true) 1286:{1:Bool(true) 2:Bool(false) 3:Bool(true) 4:Bool(false)} 1288:[12:{3:\"STRING\" 4:{1:\"workspace\"}},{3:\"STRING\" 4:{1:\"nesting_examples\"}}]}}"
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "1521",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift ExecuteStatement type=1 seq=7 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}} 2:\"\\n\\t\\t\\tSELECT \\n\\t\\t\\t\\ttc.table_name,\\n\\t\\t\\t\\ttc.constraint_name,\\n\\t\\t\\t\\ttc.constraint_type,\\n\\t\\t\\t\\tCOALESCE(COLLECT_LIST(kcu.column_name), ARRAY()) as constraint_columns,\\n\\t\\t\\t\\tCOALESCE(MAX(kcu2.table_name), '') as referenced_table_name,\\n\\t\\t\\t\\tCOALESCE(COLLECT_LIST(kcu2.column_name), ARRAY()) as referenced_columns\\n\\t\\t\\tFROM system.information_schema.table_constraints tc\\n\\t\\t\\tLEFT JOIN system.information_schema.key_column_usage kcu\\n\\t\\t\\t\\tON tc.constraint_catalog = kcu.constraint_catalog\\n\\t\\t\\t\\tAND tc.constraint_schema = kcu.constraint_schema\\n\\t\\t\\t\\tAND tc.constraint_name = kcu.constraint_name\\n\\t\\t\\t\\tAND tc.table_name = kcu.table_name\\n\\t\\t\\tLEFT JOIN system.information_schema.referential_constraints rc\\n\\t\\t\\t\\tON tc.constraint_catalog = rc.constraint_catalog\\n\\t\\t\\t\\tAND tc.constraint_schema = rc.constraint_schema\\n\\t\\t\\t\\tAND tc.constraint_name = rc.constraint_name\\n\\t\\t\\tLEFT JOIN system.information_schema.key_column_usage kcu2\\n\\t\\t\\t\\tON rc.unique_constraint_catalog = kcu2.constraint_catalog\\n\\t\\t\\t\\tAND rc.unique_constraint_schema = kcu2.constraint_schema\\n\\t\\t\\t\\tAND rc.unique_constraint_name = kcu2.constraint_name\\n\\t\\t\\t\\tAND kcu.position_in_unique_constraint = kcu2.ordinal_position\\n\\t\\t\\tWHERE tc.table_catalog = ? AND tc.table_schema = ?\\n\\t\\t\\tGROUP BY tc.table_name, tc.constraint_name, tc.constraint_type\\n\\t\\t\\tORDER BY tc.table_name, tc.constraint_name\" 4:Bool(true) 1281:{1:I64(100000)} 1282:Bool(true) 1283:Bool(true) 1286:{1:Bool(true) 2:Bool(false) 3:Bool(true) 4:Bool(false)} 1288:[12:{3:\"STRING\" 4:{1:\"workspace\"}},{3:\"STRING\" 4:{1:\"nesting_examples\"}}]}}"
+ },
+ {
+  "method": "GET",
+  "target": "/api/2.1/unity-catalog/tables/workspace.nesting_examples.orders?",
+  "headers": {
+   "Accept": "application/json",
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "Traceparent": "<random>",
+   "User-Agent": "unknown/0.0.0 databricks-sdk-go/0.199.0 go/1.27.3 os/linux auth/pat",
+   "X-Databricks-Workspace-Id": "987"
+  },
+  "body": ""
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "1263",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift ExecuteStatement type=1 seq=8 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}} 2:\"\\n\\t\\t\\tSELECT \\n\\t\\t\\t\\trc.constraint_name,\\n\\t\\t\\t\\tkcu1.table_name as table_name,\\n\\t\\t\\t\\tkcu1.column_name as column_name,\\n\\t\\t\\t\\trc.unique_constraint_catalog,\\n\\t\\t\\t\\trc.unique_constraint_schema,\\n\\t\\t\\t\\trc.unique_constraint_name,\\n\\t\\t\\t\\tkcu2.table_name as referenced_table_name,\\n\\t\\t\\t\\tkcu2.column_name as referenced_column_name,\\n\\t\\t\\t\\tkcu1.ordinal_position\\n\\t\\t\\tFROM system.information_schema.referential_constraints rc\\n\\t\\t\\tINNER JOIN system.information_schema.key_column_usage kcu1 \\n\\t\\t\\t\\tON rc.constraint_catalog = kcu1.constraint_catalog\\n\\t\\t\\t\\tAND rc.constraint_schema = kcu1.constraint_schema\\n\\t\\t\\t\\tAND rc.constraint_name = kcu1.constraint_name\\n\\t\\t\\tINNER JOIN system.information_schema.key_column_usage kcu2\\n\\t\\t\\t\\tON rc.unique_constraint_catalog = kcu2.constraint_catalog\\n\\t\\t\\t\\tAND rc.unique_constraint_schema = kcu2.constraint_schema\\n\\t\\t\\t\\tAND rc.unique_constraint_name = kcu2.constraint_name\\n\\t\\t\\t\\tAND kcu1.position_in_unique_constraint = kcu2.ordinal_position\\n\\t\\t\\tWHERE rc.constraint_catalog = ?\\n\\t\\t\\t\\tAND rc.constraint_schema = ?\\n\\t\\t\\tORDER BY rc.constraint_name, kcu1.ordinal_position\" 4:Bool(true) 1281:{1:I64(100000)} 1282:Bool(true) 1283:Bool(true) 1286:{1:Bool(true) 2:Bool(false) 3:Bool(true) 4:Bool(false)} 1288:[12:{3:\"STRING\" 4:{1:\"workspace\"}},{3:\"STRING\" 4:{1:\"nesting_examples\"}}]}}"
+ },
+ {
+  "method": "POST",
+  "target": "/sql/1.0/warehouses/abc",
+  "headers": {
+   "Accept-Encoding": "gzip",
+   "Authorization": "Bearer dapi123",
+   "Content-Length": "83",
+   "Content-Type": "application/x-thrift",
+   "Host": "dbc-mock.cloud.databricks.com:443",
+   "User-Agent": "godatabrickssqlconnector/1.19.0"
+  },
+  "body": "thrift CloseSession type=1 seq=9 {1:{1:{1:{1:\"^\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\" 2:\"_\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\u{1}\"}}}}"
+ }
+]

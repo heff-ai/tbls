@@ -1,0 +1,11 @@
+{
+  "name": "bq_gacjson_empty_key",
+  "construct_error": null,
+  "requests": [],
+  "api_calls": [
+    {
+      "metadata": null,
+      "error": "Get \"https://{{API}}/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false\": private key should be a PEM or plain PKCS1 or PKCS8; parse error: asn1: syntax error: sequence truncated"
+    }
+  ]
+}

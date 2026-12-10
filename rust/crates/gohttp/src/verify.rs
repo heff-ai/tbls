@@ -25,6 +25,8 @@ pub struct VerifyOptions {
     pub current_time: Option<(i64, u32)>,
     /// `KeyUsages` (empty: server auth).
     pub key_usages: Vec<ExtKeyUsage>,
+    /// The UTC offset (seconds) of `time.Local` for error texts (`None`: from `TZ`, as Go).
+    pub local_offset: Option<i32>,
 }
 
 const MAX_CHAIN_SIGNATURE_CHECKS: usize = 100;
@@ -79,6 +81,7 @@ struct Ctx<'a> {
     roots: &'a CertPool,
     intermediates: &'a CertPool,
     now: (i64, u32),
+    offset: Option<i32>,
 }
 
 /// `Certificate.Verify(opts)`: `Ok(())` when Go returns at least one chain.
@@ -99,6 +102,7 @@ pub fn verify(c: &Certificate, opts: &VerifyOptions) -> Result<()> {
         roots,
         intermediates: &opts.intermediates,
         now: opts.current_time.unwrap_or_else(now),
+        offset: opts.local_offset,
     };
     is_valid(c, CertType::Leaf, &[], &ctx).map_err(Error::from)?;
     if !opts.dns_name.is_empty() {
@@ -187,14 +191,21 @@ fn check_chain_for_key_usage(chain: &[Arc<Certificate>], key_usages: &[ExtKeyUsa
     true
 }
 
-fn expired_text(c: &Certificate, now: (i64, u32)) -> std::result::Result<Option<String>, VErr> {
+fn expired_text(
+    c: &Certificate,
+    now: (i64, u32),
+    offset: Option<i32>,
+) -> std::result::Result<Option<String>, VErr> {
     let (secs, nanos) = now;
     let before = secs < c.not_before;
     let after = secs > c.not_after || (secs == c.not_after && nanos > 0);
     if !before && !after {
         return Ok(None);
     }
-    let off = local_offset(secs)?;
+    let off = match offset {
+        Some(o) => o,
+        None => local_offset(secs)?,
+    };
     let now_s = rfc3339(secs, off);
     let detail = if before {
         format!(
@@ -226,7 +237,7 @@ fn is_valid(
             "x509: issuer name does not match subject from issuing certificate".into(),
         ));
     }
-    if let Some(t) = expired_text(c, ctx.now)? {
+    if let Some(t) = expired_text(c, ctx.now, ctx.offset)? {
         return Err(VErr::Go(t));
     }
     if cert_type == CertType::Intermediate && (!c.basic_constraints_valid || !c.is_ca) {
@@ -381,6 +392,46 @@ fn go_quote(s: &str) -> std::result::Result<String, VErr> {
     Ok(out)
 }
 
+enum SigHash {
+    Ok,
+    Insecure(&'static str),
+    Unknown,
+}
+
+/// The key algorithm and hash class of a signatureAlgorithm (AlgorithmIdentifier content),
+/// as Go's `signatureAlgorithmDetails`.
+fn signature_algorithm(alg: &[u8]) -> (PublicKeyAlgorithm, SigHash) {
+    const RSA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01];
+    const ECDSA_SHA2: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03];
+    const ECDSA_SHA1: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x01];
+    const ED25519: &[u8] = &[0x2b, 0x65, 0x70];
+    let oid = match alg {
+        [0x06, len, rest @ ..] => rest.get(..usize::from(*len)).unwrap_or_default(),
+        _ => &[],
+    };
+    if let Some(last) = oid.strip_prefix(RSA) {
+        return match last {
+            [11] | [12] | [13] | [10] => (PublicKeyAlgorithm::Rsa, SigHash::Ok),
+            [5] => (PublicKeyAlgorithm::Rsa, SigHash::Insecure("SHA1-RSA")),
+            [4] => (PublicKeyAlgorithm::Rsa, SigHash::Insecure("MD5-RSA")),
+            _ => (PublicKeyAlgorithm::Unknown, SigHash::Unknown),
+        };
+    }
+    if let Some(last) = oid.strip_prefix(ECDSA_SHA2) {
+        return match last {
+            [2] | [3] | [4] => (PublicKeyAlgorithm::Ecdsa, SigHash::Ok),
+            _ => (PublicKeyAlgorithm::Unknown, SigHash::Unknown),
+        };
+    }
+    if oid == ECDSA_SHA1 {
+        return (PublicKeyAlgorithm::Ecdsa, SigHash::Insecure("ECDSA-SHA1"));
+    }
+    if oid == ED25519 {
+        return (PublicKeyAlgorithm::Ed25519, SigHash::Ok);
+    }
+    (PublicKeyAlgorithm::Unknown, SigHash::Unknown)
+}
+
 /// RSA PKCS#1 v1.5 signature OIDs (1.2.840.113549.1.1.{11,12,13}), whose NULL parameters
 /// Go accepts absent.
 const RSA_PKCS1_SIG_OIDS: &[u8] = &[11, 12, 13];
@@ -406,6 +457,48 @@ fn check_signature_from(
         return Ok(Err(
             "x509: cannot verify signature: algorithm unimplemented".into(),
         ));
+    }
+    // checkSignature: the algorithm's hash, then the key type, then the signature.
+    let (sig_key, sig_name) = signature_algorithm(&c.signature_alg);
+    match sig_name {
+        SigHash::Unknown => {
+            return Ok(Err(
+                "x509: cannot verify signature: algorithm unimplemented".into(),
+            ));
+        }
+        SigHash::Insecure(name) => {
+            return Ok(Err(format!(
+                "x509: cannot verify signature: insecure algorithm {name}"
+            )));
+        }
+        SigHash::Ok => {}
+    }
+    let (have, type_name) = match parent.public_key_algorithm {
+        PublicKeyAlgorithm::Rsa => (PublicKeyAlgorithm::Rsa, "*rsa.PublicKey"),
+        PublicKeyAlgorithm::Ecdsa => (PublicKeyAlgorithm::Ecdsa, "*ecdsa.PublicKey"),
+        PublicKeyAlgorithm::Ed25519 => (PublicKeyAlgorithm::Ed25519, "ed25519.PublicKey"),
+        PublicKeyAlgorithm::Dsa => (PublicKeyAlgorithm::Dsa, "*dsa.PublicKey"),
+        PublicKeyAlgorithm::X25519 => (PublicKeyAlgorithm::X25519, "*ecdh.PublicKey"),
+        PublicKeyAlgorithm::Unknown => {
+            return Err(VErr::Unsupported("unknown parent key".into()));
+        }
+    };
+    if matches!(have, PublicKeyAlgorithm::Dsa | PublicKeyAlgorithm::X25519) {
+        // Go: "x509: cannot verify signature: algorithm unimplemented" for these.
+        return Ok(Err(
+            "x509: cannot verify signature: algorithm unimplemented".into(),
+        ));
+    }
+    if have != sig_key {
+        let want = match sig_key {
+            PublicKeyAlgorithm::Rsa => "RSA",
+            PublicKeyAlgorithm::Ecdsa => "ECDSA",
+            PublicKeyAlgorithm::Ed25519 => "Ed25519",
+            _ => return Err(VErr::Unsupported("signature key type".into())),
+        };
+        return Ok(Err(format!(
+            "x509: signature algorithm specifies an {want} public key, but have public key of type {type_name}"
+        )));
     }
     let mut sig_alg = c.signature_alg.clone();
     // 06 09 2a864886f70d01010b (sha256WithRSAEncryption) without parameters.

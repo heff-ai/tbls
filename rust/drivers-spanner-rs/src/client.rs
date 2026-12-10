@@ -1,0 +1,488 @@
+//! The parts of `cloud.google.com/go/spanner` v1.96.1 tbls uses: `NewClient` (multiplexed
+//! session, channel pool, request ids) and `Single().Query(...)` with its resumable stream
+//! decoder, over the [`Transport`] seam.
+
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use crate::goerr::{SpannerError, query_escape};
+use crate::grpc::{self, Call, CallError, Reply, Status, Transport};
+use crate::pb;
+use crate::rows::{Decoder, Row};
+use crate::{Error, Result};
+
+/// `spanner-go/v` + `internal.Version`.
+pub const USER_AGENT: &str = "spanner-go/v1.96.1";
+/// grpc-go's version in the user agent.
+pub const GRPC_VERSION: &str = "1.84.0";
+/// `x-goog-api-client` of the generated client (`SetGoogleClientInfo("gccl", "1.96.1")`)
+/// as built by Go 1.27.3 with gax v2.27.0, grpc v1.84.0, protobuf v1.36.
+pub const X_GOOG_API_CLIENT: &str =
+    "gl-go/1.27.3 gccl/1.96.1 gapic/1.96.1 gax/2.27.0 grpc/1.84.0 pb/1.36";
+
+const METHOD_CREATE_SESSION: &str = "/google.spanner.v1.Spanner/CreateSession";
+const METHOD_EXECUTE_STREAMING_SQL: &str = "/google.spanner.v1.Spanner/ExecuteStreamingSql";
+
+/// `maxBytesBetweenResumeTokens`.
+const MAX_BYTES_BETWEEN_RESUME_TOKENS: usize = 128 * 1024 * 1024;
+
+/// `randIDForProcess`: 16 hex digits of a crypto-random uint64 in `[0, MaxUint64)`.
+pub fn rand_id_for_process() -> Result<String> {
+    static ID: OnceLock<std::result::Result<String, String>> = OnceLock::new();
+    ID.get_or_init(|| {
+        loop {
+            let mut b = [0u8; 8];
+            getrandom::getrandom(&mut b).map_err(|e| e.to_string())?;
+            let v = u64::from_le_bytes(b);
+            if v != u64::MAX {
+                return Ok(format!("{v:016x}"));
+            }
+        }
+    })
+    .clone()
+    .map_err(|e| Error::Unsupported(format!("crypto/rand: {e}")))
+}
+
+/// `cidGen.nextClientIDAndOrdinal(database)`: process-wide per-database client ordinals.
+pub fn next_client_ordinal(database: &str) -> u64 {
+    static IDS: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
+    let m = IDS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut g = match m.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    let id = g.get(database).map_or(1, |v| v + 1);
+    g.insert(database.to_string(), id);
+    id
+}
+
+/// A uniformly random duration in `[1ns, max]` (gax `Backoff.Pause`'s `1 + rand.Int63n(cur)`).
+fn jitter(max: Duration) -> Duration {
+    let n = u64::try_from(max.as_nanos()).unwrap_or(u64::MAX).max(1);
+    let mut b = [0u8; 8];
+    // A failed OS RNG only makes the pause deterministic (the full span).
+    let r = match getrandom::getrandom(&mut b) {
+        Ok(()) => u64::from_le_bytes(b) % n,
+        Err(_) => n - 1,
+    };
+    Duration::from_nanos(1 + r)
+}
+
+/// gax `Backoff{Initial: 250ms, Max: 32s, Multiplier: 1.3}`.
+struct Backoff {
+    cur: Duration,
+}
+
+impl Backoff {
+    fn new() -> Self {
+        Backoff {
+            cur: Duration::from_millis(250),
+        }
+    }
+    fn pause(&mut self) -> Duration {
+        let d = jitter(self.cur);
+        self.cur = self.cur.mul_f64(1.3).min(Duration::from_secs(32));
+        d
+    }
+}
+
+/// The credentials attached to each RPC.
+pub trait PerRpcAuth {
+    /// The `authorization` / `x-goog-user-project` metadata, or the error text grpc-go wraps
+    /// as `transport: per-RPC creds failed due to error: <e>`.
+    fn metadata(&self) -> std::result::Result<Vec<(String, String)>, Error>;
+}
+
+impl PerRpcAuth for gcpauth::ClientAuth {
+    fn metadata(&self) -> std::result::Result<Vec<(String, String)>, Error> {
+        self.request_headers()
+    }
+}
+
+/// Client settings from the environment.
+#[derive(Debug, Clone, Default)]
+pub struct Config {
+    /// `SPANNER_OPTIMIZER_VERSION`.
+    pub optimizer_version: String,
+    /// `SPANNER_OPTIMIZER_STATISTICS_PACKAGE`.
+    pub optimizer_statistics_package: String,
+    /// `SPANNER_ENABLE_END_TO_END_TRACING=true`.
+    pub end_to_end_tracing: bool,
+    /// `SPANNER_DISABLE_AFE_SERVER_TIMING=false` (adds the AFE server-timing header).
+    pub afe_server_timing: bool,
+}
+
+/// What the multiplexed session creation ended with.
+enum SessionState {
+    Pending,
+    Ready(String),
+    Failed(Error),
+}
+
+/// A `*spanner.Client` with one multiplexed session.
+pub struct Client<'a> {
+    database: String,
+    nth_client: u64,
+    nth_request: u32,
+    rand_id: String,
+    config: Config,
+    transport: &'a mut dyn Transport,
+    auth: Option<&'a dyn PerRpcAuth>,
+    session: SessionState,
+    /// `sessionManager.clientPool` (channel ids) and its round-robin counter.
+    client_pool: Vec<u64>,
+    rr: usize,
+    /// Deadline of `CreateSession` (gax `WithTimeout(30s)`), from client creation.
+    create_session_timeout: Duration,
+}
+
+/// The outcome of one RPC attempt, as grpc-go reports it to the caller.
+enum Attempt {
+    Reply(Reply),
+    /// A status error the RPC failed with before any response (connection, credentials,
+    /// deadline).
+    Status(Status),
+}
+
+impl<'a> Client<'a> {
+    /// `NewClient(ctx, database)` after `validDatabaseName`.
+    pub fn new(
+        database: &str,
+        config: Config,
+        transport: &'a mut dyn Transport,
+        auth: Option<&'a dyn PerRpcAuth>,
+        rand_id: String,
+    ) -> Self {
+        // The pool's `Conn()` round-robins from index 1: the session's channel gets id 1,
+        // then `getRoundRobinClientLocked` builds the client pool from the next four
+        // `Conn()`s: ids 2, 3, 4 and 1 again.
+        Client {
+            nth_client: next_client_ordinal(database),
+            database: database.to_string(),
+            nth_request: 0,
+            rand_id,
+            config,
+            transport,
+            auth,
+            session: SessionState::Pending,
+            client_pool: vec![2, 3, 4, 1],
+            rr: 0,
+            create_session_timeout: Duration::from_secs(30),
+        }
+    }
+
+    /// Overrides the CreateSession timeout (tests).
+    pub fn set_create_session_timeout(&mut self, d: Duration) {
+        self.create_session_timeout = d;
+    }
+
+    fn request_id(&self, channel: u64, nth: u32, attempt: u32) -> String {
+        format!(
+            "1.{}.{}.{}.{}.{}",
+            self.rand_id, self.nth_client, channel, nth, attempt
+        )
+    }
+
+    /// `sc.md` (+ route-to-leader) + gapic headers + request id.
+    fn metadata(&self, params: String, request_id: String, route_to_leader: bool) -> Vec<(String, String)> {
+        let mut md = vec![
+            ("x-goog-api-client".to_string(), X_GOOG_API_CLIENT.to_string()),
+            ("x-goog-request-params".to_string(), params),
+            ("google-cloud-resource-prefix".to_string(), self.database.clone()),
+        ];
+        if self.config.end_to_end_tracing {
+            md.push(("x-goog-spanner-end-to-end-tracing".into(), "true".into()));
+        }
+        if self.config.afe_server_timing {
+            md.push(("x-goog-spanner-enable-afe-server-timing".into(), "true".into()));
+        }
+        if route_to_leader {
+            md.push(("x-goog-spanner-route-to-leader".into(), "true".into()));
+        }
+        md.push(("x-goog-spanner-request-id".into(), request_id));
+        md
+    }
+
+    /// One RPC attempt: connect, per-RPC credentials, send.
+    fn attempt(&mut self, channel: u64, mut call: Call) -> Result<Attempt> {
+        // grpc-go picks a ready transport first (connecting), then asks for credentials.
+        if let Err(e) = self.transport.connect(channel, call.deadline) {
+            return self.call_error(e);
+        }
+        if let Some(a) = self.auth {
+            match a.metadata() {
+                Ok(h) => call.metadata.extend(h),
+                Err(Error::Go(e)) => {
+                    return Ok(Attempt::Status(Status {
+                        code: grpc::UNAUTHENTICATED,
+                        message: format!("transport: per-RPC creds failed due to error: {e}")
+                            .into_bytes(),
+                        details: Vec::new(),
+                    }));
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        match self.transport.call(channel, &call) {
+            Ok(r) => Ok(Attempt::Reply(r)),
+            Err(e) => self.call_error(e),
+        }
+    }
+
+    fn call_error(&self, e: CallError) -> Result<Attempt> {
+        match e {
+            CallError::Connect(t) => {
+                if t.contains("x509: certificate signed by unknown authority") {
+                    // gax does not retry it; grpc-go's `connection error: desc = ...`
+                    // wrapping of the TLS text is not reproduced.
+                    return Err(Error::Unsupported(format!(
+                        "TLS certificate not trusted ({t}): grpc-go's error text not reproduced"
+                    )));
+                }
+                Ok(Attempt::Status(Status {
+                    code: grpc::UNAVAILABLE,
+                    message: format!("connection error: {t}").into_bytes(),
+                    details: Vec::new(),
+                }))
+            }
+            CallError::Deadline => Ok(Attempt::Status(Status {
+                code: grpc::DEADLINE_EXCEEDED,
+                message: b"context deadline exceeded".to_vec(),
+                details: Vec::new(),
+            })),
+            CallError::Other(e) => Err(e),
+        }
+    }
+
+    /// `executeCreateMultiplexedSession`: `CreateSession` with gax's retry on
+    /// Unavailable/ResourceExhausted within 30 seconds.
+    fn create_session(&mut self) -> Result<std::result::Result<String, SpannerError>> {
+        let start = Instant::now();
+        let deadline = start + self.create_session_timeout;
+        self.nth_request += 1;
+        let nth = self.nth_request;
+        let channel = 1;
+        let mut attempt = 1u32;
+        let mut backoff = Backoff::new();
+        loop {
+            let call = Call {
+                method: METHOD_CREATE_SESSION,
+                metadata: self.metadata(
+                    format!("database={}", query_escape(&self.database)),
+                    self.request_id(channel, nth, attempt),
+                    true,
+                ),
+                message: pb::create_session_request(&self.database, ""),
+                deadline: Some(deadline),
+            };
+            let status = match self.attempt(channel, call)? {
+                Attempt::Reply(r) if r.status.code == grpc::OK => {
+                    let Some(m) = r.messages.first() else {
+                        return Err(Error::Unsupported(
+                            "CreateSession returned no message: grpc-go's error not reproduced"
+                                .into(),
+                        ));
+                    };
+                    return Ok(Ok(pb::session_name(m)?));
+                }
+                Attempt::Reply(r) => r.status,
+                Attempt::Status(s) => s,
+            };
+            let retry = matches!(status.code, grpc::UNAVAILABLE | grpc::RESOURCE_EXHAUSTED)
+                && !String::from_utf8_lossy(&status.message)
+                    .contains("x509: certificate signed by unknown authority");
+            if !retry {
+                return Ok(Err(self.status_error(&status, channel, nth, attempt)?));
+            }
+            let pause = backoff.pause();
+            let now = Instant::now();
+            if now + pause >= deadline {
+                std::thread::sleep(deadline.saturating_duration_since(now));
+                // gax.Sleep returns ctx.Err(): `toSpannerError` of context.DeadlineExceeded.
+                return Ok(Err(SpannerError::new(
+                    grpc::DEADLINE_EXCEEDED,
+                    "context deadline exceeded",
+                )));
+            }
+            std::thread::sleep(pause);
+            attempt += 1;
+        }
+    }
+
+    /// A status error through `requestIDHeaderInjector` (`augmentErrorWithRequestID`).
+    fn status_error(&self, s: &Status, channel: u64, nth: u32, attempt: u32) -> Result<SpannerError> {
+        if s.code == grpc::OK {
+            return Err(Error::Unsupported("OK status treated as an error".into()));
+        }
+        let mut e = if s.code == grpc::UNKNOWN {
+            // `&Error{codes.Unknown, .., err.Error(), ..}`: desc is the whole status text.
+            let mut d = b"rpc error: code = Unknown desc = ".to_vec();
+            d.extend_from_slice(&s.message);
+            SpannerError::new(grpc::UNKNOWN, d)
+        } else if s.code == grpc::DEADLINE_EXCEEDED || s.code == grpc::CANCELED {
+            // augmentErrorWithRequestID treats a DeadlineExceeded status as a potential
+            // commit: toSpannerErrorWithCommitInfo(err, true) appends the outcome note.
+            let mut d = s.message.clone();
+            d.extend_from_slice(b", transaction outcome unknown");
+            SpannerError::new(s.code, d)
+        } else {
+            SpannerError::new(s.code, s.message.clone())
+        };
+        e.request_id = self.request_id(channel, nth, attempt);
+        Ok(e)
+    }
+
+    /// `sessionManager.takeMultiplexed`.
+    fn session(&mut self) -> Result<String> {
+        if matches!(self.session, SessionState::Pending) {
+            self.session = match self.create_session()? {
+                Ok(name) => SessionState::Ready(name),
+                Err(e) => SessionState::Failed(e.into()),
+            };
+        }
+        match &self.session {
+            SessionState::Ready(n) => Ok(n.clone()),
+            SessionState::Failed(e) => Err(e.clone()),
+            SessionState::Pending => Err(Error::Unsupported("session not created".into())),
+        }
+    }
+
+    /// `client.Single().Query(ctx, stmt)` iterated to the end, calling `f` for each row as
+    /// `RowIterator.Next` yields it. `f`'s error stops the iteration (Go returns it).
+    pub fn query(&mut self, sql: &str, mut f: impl FnMut(&Row) -> Result<()>) -> Result<()> {
+        let session = self.session()?;
+        let channel = self
+            .client_pool
+            .get(self.rr % self.client_pool.len().max(1))
+            .copied()
+            .unwrap_or(1);
+        self.rr += 1;
+        // The query's request id ordinal, then one more ordinal used by the gapic layer.
+        self.nth_request += 1;
+        let nth = self.nth_request;
+        self.nth_request += 1;
+        let attempt = 1;
+
+        let req = pb::execute_sql_request(&pb::ExecuteSql {
+            session: &session,
+            sql,
+            seqno: 1,
+            optimizer_version: &self.config.optimizer_version,
+            optimizer_statistics_package: &self.config.optimizer_statistics_package,
+            resume_token: &[],
+        });
+        let call = Call {
+            method: METHOD_EXECUTE_STREAMING_SQL,
+            metadata: self.metadata(
+                format!("session={}", query_escape(&session)),
+                self.request_id(channel, nth, attempt),
+                false,
+            ),
+            message: req,
+            deadline: None,
+        };
+        let reply = match self.attempt(channel, call)? {
+            Attempt::Reply(r) => r,
+            Attempt::Status(s) => {
+                if stream_retryable(&s)? {
+                    return Err(Error::Unsupported(format!(
+                        "ExecuteStreamingSql could not start ({}): Go retries it with backoff",
+                        String::from_utf8_lossy(&s.message)
+                    )));
+                }
+                return Err(self.status_error(&s, channel, nth, attempt)?.into());
+            }
+        };
+
+        // resumableStreamDecoder: yield queued results when a new resume token arrives, or
+        // when the stream ends; drop the queue when it fails.
+        let mut decoder = Decoder::default();
+        let mut queue: Vec<pb::PartialResultSet> = Vec::new();
+        let mut resume_token: Vec<u8> = Vec::new();
+        let mut bytes_between = 0usize;
+        let mut unretryable = false;
+        let mut finished = false;
+        let mut yield_set = |prs: &pb::PartialResultSet,
+                             decoder: &mut Decoder|
+         -> Result<()> {
+            let rows = decoder.add(prs).map_err(Error::from)?;
+            for r in &rows {
+                f(r)?;
+            }
+            Ok(())
+        };
+        for m in &reply.messages {
+            let prs = pb::decode_partial_result_set(m)?;
+            let last = prs.last;
+            let token = prs.resume_token.clone();
+            let new_token = !prs.resume_token.is_empty() && prs.resume_token != resume_token;
+            if !unretryable && !new_token {
+                bytes_between += prs.size;
+            }
+            queue.push(prs);
+            if last {
+                finished = true;
+                break;
+            }
+            if new_token {
+                // Pop everything up to and including the token-bearing result.
+                for q in queue.drain(..) {
+                    yield_set(&q, &mut decoder)?;
+                }
+                resume_token = token;
+                bytes_between = 0;
+                unretryable = false;
+                continue;
+            }
+            if !unretryable && bytes_between >= MAX_BYTES_BETWEEN_RESUME_TOKENS {
+                unretryable = true;
+            }
+            if unretryable {
+                for q in queue.drain(..) {
+                    yield_set(&q, &mut decoder)?;
+                }
+            }
+        }
+        if finished || reply.status.code == grpc::OK {
+            // The stream ended (last flag or EOF): the queue is drained.
+            for q in queue.drain(..) {
+                yield_set(&q, &mut decoder)?;
+            }
+            if !decoder.done() {
+                return Err(SpannerError::new(9, "read completed with active stream").into());
+            }
+            return Ok(());
+        }
+        // The stream failed: retryable codes are retried (resumed) by Go.
+        if !unretryable && stream_retryable(&reply.status)? {
+            return Err(Error::Unsupported(format!(
+                "ExecuteStreamingSql failed with a retryable status ({}): Go resumes the stream",
+                String::from_utf8_lossy(&reply.status.message)
+            )));
+        }
+        Err(self.status_error(&reply.status, channel, nth, attempt)?.into())
+    }
+}
+
+/// `spannerRetryer.Retry` with the stream decoder's codes (Unavailable, Internal,
+/// ResourceExhausted): true when Go would retry.
+fn stream_retryable(s: &Status) -> Result<bool> {
+    let msg = String::from_utf8_lossy(&s.message);
+    Ok(match s.code {
+        grpc::UNAVAILABLE => true,
+        grpc::INTERNAL => [
+            "stream terminated by RST_STREAM",
+            "HTTP/2 error code: INTERNAL_ERROR",
+            "Connection closed with unknown cause",
+            "Received unexpected EOS on DATA frame from server",
+            "Authentication backend internal server error. Please retry",
+        ]
+        .iter()
+        .any(|p| msg.contains(p)),
+        grpc::RESOURCE_EXHAUSTED => {
+            matches!(pb::retry_delay_nanos(&s.details)?, Some(d) if d > 0)
+        }
+        _ => false,
+    })
+}

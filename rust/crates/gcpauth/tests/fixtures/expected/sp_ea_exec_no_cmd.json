@@ -1,0 +1,6 @@
+{
+  "name": "sp_ea_exec_no_cmd",
+  "construct_error": "credentials: missing `command` field — executable command must be provided",
+  "requests": [],
+  "api_calls": []
+}
