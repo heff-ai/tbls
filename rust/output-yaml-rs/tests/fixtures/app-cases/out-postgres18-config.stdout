@@ -1,0 +1,19 @@
+name: ""
+dsn: pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable
+docPath: dbdoc
+er:
+  format: svg
+  distance: 1
+comments:
+- table: public.rooms
+  tableComment: column comment required.
+  columnComments:
+    id: column comment required.
+    name: column comment required.
+    valid_at: column comment required.
+- table: public.reservations
+  tableComment: column comment required.
+  columnComments:
+    during: column comment required.
+    id: column comment required.
+    room_id: column comment required.

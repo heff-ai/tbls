@@ -1,0 +1,49 @@
+name: ""
+dsn: clickhouse://default@localhost:9000/testdb
+docPath: dbdoc
+er:
+  format: svg
+  distance: 1
+comments:
+- table: id_value_dictionary
+  tableComment: column comment required.
+  columnComments:
+    id: column comment required.
+    value: column comment required.
+- table: materialized_view
+  tableComment: column comment required.
+  columnComments:
+    name1: column comment required.
+    name2: column comment required.
+- table: numbers_table
+  tableComment: column comment required.
+  columnComments:
+    number: column comment required.
+- table: source_table
+  tableComment: column comment required.
+  columnComments:
+    id: column comment required.
+    value: column comment required.
+- table: t1
+  tableComment: column comment required.
+  columnComments:
+    x: column comment required.
+- table: table_name
+  tableComment: column comment required.
+  columnComments:
+    name1: column comment required.
+    name2: column comment required.
+    name3: column comment required.
+    name4: column comment required.
+    name5: column comment required.
+    name6: column comment required.
+    name7: column comment required.
+    name8: column comment required.
+- table: view
+  tableComment: column comment required.
+  columnComments:
+    name1: column comment required.
+    name2: column comment required.
+    name4: column comment required.
+    name5: column comment required.
+    name8: column comment required.

@@ -15,4 +15,5 @@ config-rs = { path = "../config-rs" }
 datasource-rs = { path = "../datasource-rs" }
 drivers-sqlite-rs = { path = "../drivers-sqlite-rs" }
 schema-rs = { path = "../schema-rs" }
+output-rs = { path = "../output-rs" }
 

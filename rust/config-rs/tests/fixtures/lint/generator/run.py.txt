@@ -1,0 +1,336 @@
+"""Regenerate config-rs lint fixtures from the Go original."""
+import glob, json, os, random, shutil, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROBE = os.path.join(HERE, "..")
+ROOT = "/home/user/tbls"
+CRATE = ROOT + "/rust/config-rs"
+FIX = CRATE + "/tests/fixtures/lint"
+CASES = ROOT + "/rust/app-cases"
+sys.path.insert(0, HERE)
+import synth  # noqa: E402
+
+os.makedirs(FIX + "/schemas", exist_ok=True)
+os.makedirs(FIX + "/configs", exist_ok=True)
+WORK = os.path.join(PROBE, "work")
+shutil.rmtree(WORK, ignore_errors=True)
+os.makedirs(WORK)
+
+
+def probe(cmd, data):
+    p = subprocess.run([PROBE + "/bin/probe", cmd], input=json.dumps(data).encode(), capture_output=True, cwd=WORK)
+    if p.returncode != 0:
+        sys.stderr.write(p.stderr.decode())
+        raise SystemExit(f"probe {cmd} failed")
+    return [json.loads(l) for l in p.stdout.decode().splitlines() if l.strip()]
+
+
+def write(name, data):
+    with open(FIX + "/" + name, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+
+
+# ---- schemas: key -> path relative to tests/fixtures ----
+schemas = {}
+for p in sorted(glob.glob(PROBE + "/raw/*.json")):
+    k = "raw_" + os.path.basename(p)[:-5]
+    d = json.load(open(p, encoding="utf-8"))
+    # A relation to a table of another database (detect_relations: external_refs ->
+    # testdb.users) points at a Table outside Schema.Tables, which JSON cannot carry
+    # (Repair fails): drop such relations (no recorded lint config reads relations).
+    names_ = {t["name"] for t in d["tables"]}
+    d["relations"] = [r for r in d.get("relations") or [] if r["table"] in names_ and r["parent_table"] in names_]
+    with open(FIX + "/schemas/" + k + ".json", "w", encoding="utf-8") as fh:
+        json.dump(d, fh, ensure_ascii=False)
+    schemas[k] = "lint/schemas/" + k + ".json"
+for k, f in synth.ALL.items():
+    with open(FIX + "/schemas/" + k + ".json", "w", encoding="utf-8") as fh:
+        json.dump(f(), fh, ensure_ascii=False)
+    schemas[k] = "lint/schemas/" + k + ".json"
+for p in sorted(glob.glob(CRATE + "/tests/fixtures/schemas/*.json")):
+    k = "fx_" + os.path.basename(p)[:-5]
+    schemas[k] = "schemas/" + os.path.basename(p)
+shutil.copy(ROOT + "/testdata/testdb.json", FIX + "/schemas/testdata_testdb.json")
+schemas["testdata_testdb"] = "lint/schemas/testdata_testdb.json"
+FIXROOT = CRATE + "/tests/fixtures/"
+
+# ---- configs: copies of every testdata config ----
+configs = {}
+for p in sorted(glob.glob(ROOT + "/testdata/*.yml")) + sorted(glob.glob(ROOT + "/testdata/config/*")):
+    name = os.path.relpath(p, ROOT + "/testdata").replace("/", "__")
+    shutil.copy(p, FIX + "/configs/" + name)
+    configs[name] = open(p, encoding="utf-8").read()
+with open(FIX + "/configs/noconfig.yml", "w") as f:
+    f.write("docPath: dbdoc\n")
+configs["noconfig.yml"] = "docPath: dbdoc\n"
+
+
+def run(cases):
+    """cases: [{id, schema(key), config(name), yaml}] -> go results"""
+    inp = []
+    for c in cases:
+        cp = os.path.join(WORK, c["id"] + ".yml")
+        with open(cp, "w", encoding="utf-8") as f:
+            f.write(c["yaml"])
+        inp.append({"id": c["id"], "schema": FIXROOT + schemas[c["schema"]], "config": cp})
+    res = probe("lint", inp)
+    out = []
+    for c, r in zip(cases, res):
+        assert r["id"] == c["id"]
+        if "err" in r:
+            r["err"] = r["err"].replace(WORK + "/", "<DIR>/").replace(FIXROOT, "<FIX>/")
+        out.append(r)
+    return out
+
+
+# ---- recorded app cases ----
+APP = {
+    "lint-azuresql": ("raw_azuresql", "test_tbls_azuresql.yml"),
+    "lint-clickhouse": ("raw_clickhouse", "noconfig.yml"),
+    "lint-detect-relations": ("raw_detect_relations", "test_tbls_detect_relations.yml"),
+    "lint-detect-relations-singular": ("raw_detect_relations_singular", "test_tbls_detect_relations_singular.yml"),
+    "lint-dict": ("raw_mysql", "dict_test_tbls.yml"),
+    "lint-dynamodb": ("raw_dynamodb", "test_tbls_dynamodb.yml"),
+    "lint-exclude": ("raw_mysql", "exclude_test_tbls.yml"),
+    "lint-font": ("raw_mysql", "font_test_tbls.yml"),
+    "lint-hide-not-related-column": ("raw_mysql", "test_tbls_hide_not_related_column.yml"),
+    "lint-hide": ("raw_mysql", "hide_test_tbls.yml"),
+    "lint-mariadb": ("raw_mariadb", "test_tbls.yml"),
+    "lint-mongo": ("raw_mongo", "noconfig.yml"),
+    "lint-mssql": ("raw_mssql", "test_tbls_mssql.yml"),
+    "lint-mysql": ("raw_mysql", "test_tbls.yml"),
+    "lint-mysql56": ("raw_mysql56", "test_tbls.yml"),
+    "lint-number": ("raw_mysql", "number_test_tbls.yml"),
+    "lint-postgres": ("raw_postgres", "test_tbls_postgres.yml"),
+    "lint-postgres18": ("raw_postgres18", "noconfig.yml"),
+    "lint-postgres95": ("raw_postgres95", "test_tbls_postgres.yml"),
+    "lint-sqlite": ("raw_sqlite", "test_tbls.yml"),
+    "lint-viewpoints": ("raw_mysql", "test_tbls_viewpoints.yml"),
+    "lint-when-env-true": ("raw_sqlite", "test_tbls.yml"),
+}
+app = []
+for case, (s, cfg) in APP.items():
+    toml = open(f"{CASES}/{case}.toml").read()
+    code = int([l for l in toml.splitlines() if l.startswith("status.code")][0].split("=")[1])
+    app.append({"id": case, "schema": s, "config": cfg, "yaml": configs[cfg],
+                "stdout": open(f"{CASES}/{case}.stdout", encoding="utf-8").read(), "code": code})
+res = run(app)
+bad = 0
+for c, r in zip(app, res):
+    if r.get("err") or r.get("panic") or r["stdout"] != c["stdout"] or r["code"] != c["code"]:
+        bad += 1
+        print("APP MISMATCH (go vs recorded)", c["id"], r.get("err"), r.get("panic"))
+print(f"app cases: {len(app)}, go vs recorded mismatches: {bad}")
+write("app_cases.json", [dict({k: v for k, v in c.items() if k != "yaml"}, schema_path=schemas[c["schema"]]) for c in app])
+
+# ---- testdata configs x schemas ----
+cases = []
+for sk in schemas:
+    for cn in configs:
+        cases.append({"id": f"td-{sk}-{cn}", "schema": sk, "config": cn, "yaml": configs[cn]})
+
+
+# ---- generated lint configs ----
+def q(s):
+    return "'" + s.replace("'", "''") + "'"
+
+
+def names(path):
+    d = json.load(open(FIXROOT + path, encoding="utf-8"))
+    ts, cs, ix, cn, tg = [], [], [], [], []
+    for t in d.get("tables") or []:
+        ts.append(t["name"])
+        for c in t.get("columns") or []:
+            cs.append((t["name"], c["name"]))
+        for i in t.get("indexes") or []:
+            ix.append((t["name"], i["name"]))
+        for c in t.get("constraints") or []:
+            cn.append((t["name"], c["name"]))
+        for g in t.get("triggers") or []:
+            tg.append((t["name"], g["name"]))
+    rel = set()
+    for r in d.get("relations") or []:
+        rel.add(r["table"]); rel.add(r["parent_table"])
+    unrel = [t for t in ts if t not in rel]
+    return ts, cs, ix, cn, tg, unrel
+
+
+def tpat(rng, ts):
+    if not ts or rng.random() < 0.08:
+        return rng.choice(["*", "nomatch", "", "*_*", "public.*", "?"])
+    t = rng.choice(ts)
+    r = rng.random()
+    if r < 0.4:
+        return t
+    if r < 0.5 and "." in t:
+        return t.split(".", 1)[1]
+    if r < 0.6:
+        return "public." + t
+    k = rng.randint(1, max(1, len(t) - 1))
+    return t[:k] + "*" if r < 0.8 else "*" + t[k:]
+
+
+def cpat(rng, items):
+    if not items or rng.random() < 0.08:
+        return rng.choice(["*", "nomatch", "*id", "id"])
+    t, c = rng.choice(items)
+    r = rng.random()
+    if r < 0.35:
+        return c
+    if r < 0.6:
+        return f"{t}.{c}"
+    if r < 0.7:
+        return f"{t}.*"
+    if r < 0.8:
+        return "*." + c
+    k = rng.randint(1, max(1, len(c)))
+    return c[:k] + "*" if r < 0.9 else "*" + c[k - 1:]
+
+
+def lst(rng, f, n=3):
+    return [f() for _ in range(rng.randint(0, n))]
+
+
+def ylist(ind, xs):
+    if not xs:
+        return [ind + "[]"] if False else []
+    return [f"{ind}- {q(x)}" for x in xs]
+
+
+def gen_config(rng, path):
+    ts, cs, ix, cn, tg, unrel = names(path)
+    L = ["lint:"]
+
+    def rule(name, body):
+        L.append(f"  {name}:")
+        L.append(f"    enabled: {'true' if rng.random() < 0.85 else 'false'}")
+        L.extend(body)
+
+    def excl(key, xs):
+        if xs or rng.random() < 0.2:
+            if not xs:
+                return [f"    {key}: []"]
+            return [f"    {key}:"] + ylist("      ", xs)
+        return []
+
+    def aon():
+        return [f"    allOrNothing: {'true' if rng.random() < 0.4 else 'false'}"] if rng.random() < 0.7 else []
+
+    p = rng.random
+    if p() < 0.5:
+        rule("requireTableComment", aon() + excl("exclude", lst(rng, lambda: tpat(rng, ts))))
+    for nm, items in (("requireColumnComment", cs), ("requireIndexComment", ix), ("requireConstraintComment", cn), ("requireTriggerComment", tg)):
+        if p() < 0.45:
+            rule(nm, aon() + excl("exclude", lst(rng, lambda: cpat(rng, items))) + excl("excludeTables", lst(rng, lambda: tpat(rng, ts))))
+    if p() < 0.4:
+        rule("requireTableLabels", aon() + excl("exclude", lst(rng, lambda: tpat(rng, ts))))
+    if p() < 0.5:
+        ex = lst(rng, lambda: tpat(rng, ts))
+        if len(unrel) > 1 and p() < 0.6:
+            keep = rng.choice(unrel)
+            ex += [u for u in unrel if u != keep]
+        elif unrel and p() < 0.3:
+            ex += unrel
+        rule("unrelatedTable", aon() + excl("exclude", ex))
+    if p() < 0.5:
+        mx = rng.choice([-1, 0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 20, 1000])
+        rule("columnCount", [f"    max: {mx}"] + excl("exclude", lst(rng, lambda: tpat(rng, ts))))
+    if p() < 0.4:
+        body = ["    columns:"]
+        for _ in range(rng.randint(1, 3)):
+            nm = rng.choice([c for _, c in cs] or ["id"]) if p() < 0.8 else rng.choice(["id", "created", "nothere"])
+            body.append(f"      - name: {q(nm)}")
+            ex = lst(rng, lambda: tpat(rng, ts))
+            if ex:
+                body.append("        exclude:")
+                body += ylist("          ", ex)
+        rule("requireColumns", body)
+    if p() < 0.4:
+        rule("duplicateRelations", [])
+    if p() < 0.4:
+        rule("requireForeignKeyIndex", excl("exclude", lst(rng, lambda: cpat(rng, cs))))
+    if p() < 0.4:
+        rule("labelStyleBigQuery", excl("exclude", lst(rng, lambda: tpat(rng, ts))))
+    if p() < 0.4:
+        rule("requireViewpoints", excl("exclude", lst(rng, lambda: tpat(rng, ts))))
+    if len(L) == 1:
+        rule("requireTableComment", [])
+    le = lst(rng, lambda: tpat(rng, ts), 2)
+    if le:
+        L.append("lintExclude:")
+        L += ylist("  ", le)
+    if p() < 0.25:
+        L.append(f"name: {q(rng.choice(['renamed', 'x y', 'ナマエ']))}")
+    if p() < 0.3:
+        L.append("labels:")
+        L += ylist("  ", rng.sample(synth.BQ_LABELS[:20], 3))
+    if ts and p() < 0.45:
+        L.append("viewpoints:")
+        for i in range(rng.randint(1, 2)):
+            L.append(f"  - name: {q('vp%d' % i)}")
+            L.append(f"    desc: {q('viewpoint %d' % i)}")
+            if p() < 0.3:
+                L.append("    labels:")
+                L += ylist("      ", rng.sample(synth.BQ_LABELS[:20], 2))
+            else:
+                L.append("    tables:")
+                L += ylist("      ", rng.sample(ts, min(len(ts), rng.randint(1, 3))))
+    if ts and p() < 0.25:
+        L.append("comments:")
+        for t in rng.sample(ts, min(len(ts), 2)):
+            L.append(f"  - table: {q(t)}")
+            L.append("    labels:")
+            L += ylist("      ", rng.sample(synth.BQ_LABELS[:20], 2))
+            if p() < 0.5:
+                L.append(f"    tableComment: {q('generated comment')}")
+    return "\n".join(L) + "\n"
+
+
+rng = random.Random(20261210)
+GEN_PER = {"raw_": 40, "synth_": 60, "fx_": 12, "testdata_": 20}
+for sk in schemas:
+    n = next(v for k, v in GEN_PER.items() if sk.startswith(k))
+    for i in range(n):
+        cases.append({"id": f"gen-{sk}-{i}", "schema": sk, "config": None, "yaml": gen_config(rng, schemas[sk])})
+
+res = run(cases)
+out = []
+stats = {"ok": 0, "err": 0, "panic": 0, "nondet": 0, "warned": 0}
+for c, r in zip(cases, res):
+    e = {"id": c["id"], "schema": schemas[c["schema"]]}
+    if c["config"]:
+        e["config"] = c["config"]
+    else:
+        e["yaml"] = c["yaml"]
+    if r.get("panic"):
+        stats["panic"] += 1
+        e["panic"] = r["panic"]
+    elif r.get("err"):
+        stats["err"] += 1
+        e["err"] = r["err"]
+    elif r["unrelated"] > 1:
+        stats["nondet"] += 1
+        e["unsupported"] = True
+    else:
+        stats["ok"] += 1
+        if r["code"]:
+            stats["warned"] += 1
+        e["stdout"] = r["stdout"]
+        if stats["ok"] % 8 == 1:  # the colored (tty) rendering for every 8th case
+            e["colored"] = r["colored"]
+        e["code"] = r["code"]
+    out.append(e)
+print(len(out), stats)
+write("cases.json", out)
+
+# ---- BigQuery label style ----
+labels = list(synth.BQ_LABELS)
+chars = [chr(i) for i in range(32, 127)] + ["é", "日", "\t", " ", "K"]
+for ch in chars:
+    labels += [ch + "k:v", "k" + ch + ":v", "k:v" + ch, "k:" + ch]
+labels += ["k" * n + ":" + "v" * m for n in (0, 1, 62, 63, 64) for m in (0, 1, 62, 63, 64)]
+labels += ["é" * 31 + ":v", "é" * 32 + ":v", "k:" + "é" * 32]
+bq = probe("bq", labels)
+write("bq.json", [[r["label"], r["ok"]] for r in bq])
+print("bq", len(bq))

@@ -1,7 +1,7 @@
-//! Rust port of tbls' `config` package (`config/*.go` without the lint checks of
-//! `lint.go`): the [`Config`] type and its YAML loading (with `k1LoW/expand` environment
-//! expansion and goccy/go-yaml decoding), options, validation, `ModifySchema` and
-//! `MaskedDSN`.
+//! Rust port of tbls' `config` package (`config/*.go`): the [`Config`] type and its YAML
+//! loading (with `k1LoW/expand` environment expansion and goccy/go-yaml decoding), options,
+//! validation, `ModifySchema`, `MaskedDSN`, and the lint rules of `lint.go` with the report
+//! `tbls lint` prints ([`lint_report`]).
 //!
 //! Errors are [`Error::Go`] with Go's exact message, or [`Error::Unsupported`] for
 //! behavior that is not reproduced (the caller falls back to the Go original).

@@ -4,6 +4,8 @@
 use crate::cmdutil::{Outcome, when_outcome};
 use config_rs::{Config, ConfigOption};
 
+use output_rs::Output;
+
 use crate::answer::{Answer, Done, Fail, decline, finish};
 use crate::flags::Parsed;
 use crate::source::schema_from_json_or_dsn;
@@ -77,22 +79,44 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
     if !OUT_FORMATS.contains(&format.as_str()) {
         return Err(Fail::Go(format!("unsupported format '{format}'")));
     }
-    if format != "json" {
-        return decline(format!("format {format} not ported yet"));
-    }
-    let bytes = s.to_json_output(false);
+    let mut bytes = Vec::new();
+    let rendered = match format.as_str() {
+        "json" => {
+            bytes = s.to_json_output(false);
+            Ok(())
+        }
+        "dot" => output_rs::Dot::new(&c).output_schema(&mut bytes, &s),
+        "plantuml" => output_rs::PlantUml::new(&c).output_schema(&mut bytes, &s),
+        "mermaid" => output_rs::Mermaid::new(&c).output_schema(&mut bytes, &s),
+        other => return decline(format!("format {other} not ported yet")),
+    };
+    // A template that fails while executing has already written part of its output (Go writes
+    // straight to the file or stdout); the error is printed after it.
+    let error = match rendered {
+        Ok(()) => None,
+        Err(schema_rs::Error::Go(m)) => Some(m),
+        Err(schema_rs::Error::Unsupported(r)) => return decline(r),
+    };
     let out_path = p.string("out");
+    let mut stdout = Vec::new();
     if out_path.is_empty() {
-        return Ok(Done::ok(bytes));
-    }
-    // os.OpenFile(outPath, O_WRONLY|O_CREATE|O_TRUNC, 0644); Go's open errors are not mapped.
-    match write_file(&out_path, &bytes) {
-        Ok(()) => Ok(Done::ok(Vec::new())),
-        Err(e) => match go_errno_text(&e) {
+        stdout = bytes;
+    } else if let Err(e) = write_file(&out_path, &bytes) {
+        // os.OpenFile(outPath, O_WRONLY|O_CREATE|O_TRUNC, 0644) fails before rendering.
+        return match go_errno_text(&e) {
             // errors.WithStack(*PathError): "open <path>: <errno text>".
             Some(text) => Err(Fail::Go(format!("open {out_path}: {text}"))),
             None => decline(format!("open {out_path}: {e}")),
-        },
+        };
+    }
+    match error {
+        None => Ok(Done::ok(stdout)),
+        Some(_) if crate::answer::debug() => decline("DEBUG stack traces"),
+        Some(m) => {
+            stdout.extend_from_slice(m.as_bytes());
+            stdout.push(b'\n');
+            Ok(Done { stdout, code: 1 })
+        }
     }
 }
 

@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.97"
 publish = false
-description = "Rust port of tbls `config/` (without lint.go): Config, YAML loading (with k1LoW/expand), ModifySchema"
+description = "Rust port of tbls `config/`: Config, YAML loading (with k1LoW/expand), ModifySchema, lint rules"
 
 [lib]
 name = "config_rs"

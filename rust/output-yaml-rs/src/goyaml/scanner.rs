@@ -133,7 +133,9 @@ impl GoBuf {
     }
     fn reslice(&mut self, n: usize) -> Result<()> {
         if n > self.data.len() {
-            return Err(bad("buffer resliced beyond what was ever written (Go's capacity)"));
+            return Err(bad(
+                "buffer resliced beyond what was ever written (Go's capacity)",
+            ));
         }
         self.len = n;
         Ok(())
@@ -178,6 +180,21 @@ impl From<Error> for ScanErr {
 }
 
 type SResult<T> = std::result::Result<T, ScanErr>;
+
+const RESERVED_TAGS: [&str; 12] = [
+    "!!int",
+    "!!float",
+    "!!null",
+    "!!seq",
+    "!!map",
+    "!!str",
+    "!!binary",
+    "!!omap",
+    "!!set",
+    "!!timestamp",
+    "!!bool",
+    "!!merge",
+];
 
 fn bad(msg: &str) -> Error {
     Error::Unsupported(format!("goccy/go-yaml scanner: {msg}"))
@@ -383,7 +400,7 @@ impl Context {
         }
         Ok(src)
     }
-    fn buffered_token(&mut self, pos: Position) -> Result<Option<Token>> {
+    fn buffered_token(&mut self, arena: &Arena, pos: Position) -> Result<Option<Token>> {
         if self.idx == 0 {
             return Ok(None);
         }
@@ -397,9 +414,13 @@ impl Context {
         } else {
             tk::new_token(&s(&source), &s(&self.obuf), pos)?
         };
-        // setTokenTypeByPrevTag: a tag before a scalar (never produced by the encoder;
-        // the parser refuses tags).
-        let _ = &mut t;
+        // setTokenTypeByPrevTag: a scalar after a non-reserved tag is a string.
+        if let Some(last) = self.last_token() {
+            let lt = arena.get(last);
+            if lt.typ == TT::Tag && !RESERVED_TAGS.contains(&lt.value.as_str()) {
+                t.typ = TT::String;
+            }
+        }
         self.reset_buffer();
         Ok(Some(t))
     }
@@ -531,7 +552,7 @@ impl Scanner {
 
     fn buffered_token(&mut self, ctx: &mut Context, arena: &Arena) -> Result<Option<Token>> {
         if let Some(p) = self.saved_pos.take() {
-            return ctx.buffered_token(p);
+            return ctx.buffered_token(arena, p);
         }
         let mut line = self.line;
         let mut column = self.column - ctx.buf.len() as i64;
@@ -555,7 +576,7 @@ impl Scanner {
             indent_num: self.indent_num,
             indent_level: level,
         };
-        ctx.buffered_token(pos)
+        ctx.buffered_token(arena, pos)
     }
 
     fn progress_column(&mut self, ctx: &mut Context, num: usize) {

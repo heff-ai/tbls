@@ -1,0 +1,60 @@
+name: ""
+desc: Sample Azure SQL / Microsoft Fabric Warehouse document.
+labels:
+- sample
+- tbls
+dsn: ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true
+docPath: dbdoc
+er:
+  format: svg
+  distance: 1
+comments:
+- table: users
+  tableComment: column comment required.
+  columnComments:
+    created: column comment required.
+    email: column comment required.
+    id: column comment required.
+    updated: column comment required.
+    username: column comment required.
+- table: user_options
+  tableComment: column comment required.
+  columnComments:
+    created: column comment required.
+    show_email: column comment required.
+    updated: column comment required.
+    user_id: column comment required.
+- table: products
+  tableComment: column comment required.
+  columnComments:
+    created: column comment required.
+    id: column comment required.
+    name: column comment required.
+    price: column comment required.
+    stock_quantity: column comment required.
+- table: orders
+  tableComment: column comment required.
+  columnComments:
+    created: column comment required.
+    id: column comment required.
+    status: column comment required.
+    total_amount: column comment required.
+    updated: column comment required.
+    user_id: column comment required.
+- table: order_items
+  tableComment: column comment required.
+  columnComments:
+    created: column comment required.
+    id: column comment required.
+    order_id: column comment required.
+    product_id: column comment required.
+    quantity: column comment required.
+    unit_price: column comment required.
+- table: order_summary
+  tableComment: column comment required.
+  columnComments:
+    created: column comment required.
+    id: column comment required.
+    status: column comment required.
+    total_amount: column comment required.
+    username: column comment required.

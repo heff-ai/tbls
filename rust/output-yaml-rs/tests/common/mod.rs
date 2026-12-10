@@ -91,7 +91,9 @@ fn compare(
     blobs: &HashMap<String, String>,
 ) -> Result<(), CaseResult> {
     match got {
-        Err(Error::Unsupported(r)) => Err(CaseResult::Unsupported(format!("{what}: {}", short(&r)))),
+        Err(Error::Unsupported(r)) => {
+            Err(CaseResult::Unsupported(format!("{what}: {}", short(&r))))
+        }
         Ok(b) => {
             let Some(h) = want["h"].as_str() else {
                 return Err(CaseResult::Mismatch(format!(

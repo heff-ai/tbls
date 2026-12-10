@@ -28,6 +28,37 @@ pub enum Node {
     },
     Mapping(MappingNode),
     Sequence(SequenceNode),
+    /// `MappingKeyNode` (`? key`).
+    MappingKey {
+        start: TokId,
+        value: Option<Box<Node>>,
+    },
+    /// `AnchorNode` (`&name value`).
+    Anchor {
+        start: TokId,
+        name: Option<Box<Node>>,
+        value: Option<Box<Node>>,
+    },
+    /// `AliasNode` (`*name`).
+    Alias {
+        start: TokId,
+        value: Option<Box<Node>>,
+    },
+    /// `TagNode` (`!tag value`).
+    Tag {
+        start: TokId,
+        value: Option<Box<Node>>,
+    },
+    /// `DirectiveNode` (`%NAME values`).
+    Directive {
+        start: TokId,
+        name: Option<Box<Node>>,
+        values: Vec<Node>,
+    },
+}
+
+fn need(n: &Option<Box<Node>>) -> Result<&Node> {
+    n.as_deref().ok_or_else(nil_deref)
 }
 
 /// `ast.MappingNode`.
@@ -85,6 +116,11 @@ impl Node {
             Node::Literal { start, .. } => Some(*start),
             Node::Mapping(m) => m.start,
             Node::Sequence(s) => s.start,
+            Node::MappingKey { start, .. }
+            | Node::Anchor { start, .. }
+            | Node::Alias { start, .. }
+            | Node::Tag { start, .. }
+            | Node::Directive { start, .. } => Some(*start),
         }
     }
 
@@ -93,8 +129,11 @@ impl Node {
     }
 
     /// Go's `ast.ScalarNode` interface.
-    fn is_scalar(&self) -> bool {
-        !matches!(self, Node::Mapping(_) | Node::Sequence(_))
+    pub(crate) fn is_scalar(&self) -> bool {
+        !matches!(
+            self,
+            Node::Mapping(_) | Node::Sequence(_) | Node::MappingKey { .. } | Node::Directive { .. }
+        )
     }
 
     /// Go's `ast.MapNode` interface (`MappingNode`, `MappingValueNode`).
@@ -131,6 +170,31 @@ impl Node {
                     v.add_column(a, col);
                 }
             }
+            Node::MappingKey { start, value }
+            | Node::Alias { start, value }
+            | Node::Tag { start, value } => {
+                a.add_column(Some(*start), col);
+                if let Some(v) = value {
+                    v.add_column(a, col);
+                }
+            }
+            Node::Anchor { start, name, value } => {
+                a.add_column(Some(*start), col);
+                if let Some(n) = name {
+                    n.add_column(a, col);
+                }
+                if let Some(v) = value {
+                    v.add_column(a, col);
+                }
+            }
+            Node::Directive { name, values, .. } => {
+                if let Some(n) = name {
+                    n.add_column(a, col);
+                }
+                for v in values {
+                    v.add_column(a, col);
+                }
+            }
         }
     }
 
@@ -158,6 +222,47 @@ impl Node {
             }
             Node::Mapping(m) => m.string(a),
             Node::Sequence(s) => s.string(a),
+            Node::MappingKey { start, value } => Ok(format!(
+                "{} {}",
+                a.get(*start).value,
+                need(value)?.string(a)?
+            )),
+            Node::Anchor { name, value, .. } => {
+                let anchor = format!("&{}", need(name)?.string(a)?);
+                let v = need(value)?;
+                let vs = v.string(a)?;
+                if v.is_block_collection() {
+                    return Ok(format!("{anchor}\n{vs}"));
+                }
+                if vs.is_empty() {
+                    return Ok(anchor);
+                }
+                Ok(format!("{anchor} {vs}"))
+            }
+            Node::Alias { value, .. } => Ok(format!("*{}", need(value)?.string(a)?)),
+            Node::Tag { start, value } => {
+                let v = need(value)?;
+                let vs = v.string(a)?;
+                if v.is_block_collection() {
+                    return Ok(format!("{}\n{vs}", a.get(*start).value));
+                }
+                Ok(format!("{} {vs}", a.get(*start).value))
+            }
+            Node::Directive { name, values, .. } => {
+                let mut parts = vec![format!("%{}", need(name)?.string(a)?)];
+                for v in values {
+                    parts.push(v.string(a)?);
+                }
+                Ok(parts.join(" "))
+            }
+        }
+    }
+
+    fn is_block_collection(&self) -> bool {
+        match self {
+            Node::Sequence(s) => !s.is_flow,
+            Node::Mapping(m) => !m.is_flow,
+            _ => false,
         }
     }
 

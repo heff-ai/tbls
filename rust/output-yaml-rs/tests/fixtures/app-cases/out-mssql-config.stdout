@@ -1,0 +1,171 @@
+name: ""
+desc: Sample database document.
+labels:
+- sample
+- tbls
+dsn: ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb
+docPath: dbdoc
+er:
+  format: svg
+  distance: 1
+lint:
+  requireTableComment:
+    enabled: false
+    allOrNothing: false
+    exclude: []
+  requireColumnComment:
+    enabled: true
+    allOrNothing: false
+    exclude:
+    - id
+    - created
+    - updated
+    excludeTables: []
+  requireIndexComment:
+    enabled: false
+    allOrNothing: false
+    exclude: []
+    excludeTables: []
+  requireConstraintComment:
+    enabled: false
+    allOrNothing: false
+    exclude: []
+    excludeTables: []
+  requireTriggerComment:
+    enabled: false
+    allOrNothing: false
+    exclude: []
+    excludeTables: []
+  requireTableLabels:
+    enabled: false
+    allOrNothing: false
+    exclude: []
+  unrelatedTable:
+    enabled: false
+    allOrNothing: false
+    exclude: []
+  columnCount:
+    enabled: true
+    max: 5
+    exclude: []
+  requireColumns:
+    enabled: false
+    columns: []
+  duplicateRelations:
+    enabled: false
+  requireForeignKeyIndex:
+    enabled: false
+    exclude: []
+  labelStyleBigQuery:
+    enabled: false
+    exclude: []
+  requireViewpoints:
+    enabled: false
+    exclude: []
+relations:
+- table: logs
+  columns:
+  - user_id
+  parentTable: users
+  parentColumns:
+  - id
+  def: logs->users
+- table: logs
+  columns:
+  - post_id
+  parentTable: posts
+  parentColumns:
+  - id
+- table: logs
+  columns:
+  - comment_id
+  parentTable: comments
+  parentColumns:
+  - id
+- table: logs
+  columns:
+  - comment_star_id
+  parentTable: comment_stars
+  parentColumns:
+  - id
+comments:
+- table: posts
+  columnComments:
+    body: post body
+    title: column comment required.
+    user_id: column comment required.
+  labels:
+  - green
+  - red
+  - blue
+- table: logs
+  columnComments:
+    comment_id: column comment required.
+    comment_star_id: column comment required.
+    payload: column comment required.
+    post_id: column comment required.
+    user_id: column comment required.
+- table: post_comments
+  tableComment: post and comments View table
+  columnComments:
+    comment: column comment required.
+    comment_user: comments.users.username
+    created: comments.created
+    id: comments.id
+    post_user: posts.users.username
+    title: posts.title
+    updated: comments.updated
+- table: administrator.blogs
+  tableComment: admin blogs
+  columnComments:
+    description: column comment required.
+    name: column comment required.
+    user_id: column comment required.
+- table: tableWithOutClusterIndex
+  tableComment: column comment required.
+  columnComments:
+    comments: column comment required.
+    test1: column comment required.
+    testIndex: column comment required.
+- table: users
+  tableComment: column comment required.
+  columnComments:
+    username: column comment required.
+- table: user_options
+  tableComment: column comment required.
+  columnComments:
+    show_email: column comment required.
+    user_id: column comment required.
+- table: comments
+  tableComment: column comment required.
+  columnComments:
+    comment: column comment required.
+    post_id: column comment required.
+    user_id: column comment required.
+- table: comment_stars
+  tableComment: column comment required.
+  columnComments:
+    comment_post_id: column comment required.
+    comment_user_id: column comment required.
+    user_id: column comment required.
+- table: CamelizeTable
+  tableComment: column comment required.
+- table: hyphen-table
+  tableComment: column comment required.
+  columnComments:
+    hyphen-column: column comment required.
+- table: name with spaces
+  tableComment: column comment required.
+  columnComments:
+    title: column comment required.
+- table: Sales.Product
+  tableComment: column comment required.
+  columnComments:
+    ProductID: column comment required.
+    SalesPersonID: column comment required.
+- table: Rabbits.Running
+  tableComment: column comment required.
+  columnComments:
+    EmployeeID: column comment required.
+    LocationID: column comment required.
+    ProductID: column comment required.

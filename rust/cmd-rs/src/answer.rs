@@ -61,6 +61,12 @@ impl From<datasource_rs::Error> for Fail {
     }
 }
 
+/// `printError` adds Go stack traces when `DEBUG` parses as true (`strconv.ParseBool`).
+pub fn debug() -> bool {
+    std::env::var("DEBUG")
+        .is_ok_and(|v| matches!(v.as_str(), "1" | "t" | "T" | "TRUE" | "true" | "True"))
+}
+
 pub fn decline<T>(reason: impl Into<String>) -> Result<T, Fail> {
     Err(Fail::Decline(reason.into()))
 }

@@ -1,0 +1,188 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"reflect"
+	"strings"
+
+	wildcard "github.com/IGLOU-EU/go-wildcard/v2"
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	"github.com/k1LoW/tbls/schema"
+	"github.com/labstack/gommon/color"
+	_ "github.com/mattn/go-sqlite3"
+)
+
+type lintCase struct {
+	ID     string `json:"id"`
+	Schema string `json:"schema"`
+	Config string `json:"config"`
+}
+
+type warn struct {
+	Target  string `json:"target"`
+	Message string `json:"message"`
+}
+
+type result struct {
+	ID        string `json:"id"`
+	Err       string `json:"err,omitempty"`
+	Panic     string `json:"panic,omitempty"`
+	Stdout    string `json:"stdout"`
+	Colored   string `json:"colored"`
+	Code      int    `json:"code"`
+	Warns     []warn `json:"warns"`
+	Unrelated int    `json:"unrelated"`
+}
+
+func out(v any) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	os.Stdout.Write(b)
+	os.Stdout.Write([]byte("\n"))
+}
+
+// unrelatedCount replicates the map of UnrelatedTable.Check to know whether Go's output
+// order is random (two or more unrelated tables, and the warn is emitted).
+func unrelatedCount(r config.UnrelatedTable, s *schema.Schema, exclude []string) int {
+	if !r.Enabled {
+		return 0
+	}
+	nt := s.NormalizeTableNames(append([]string{}, r.Exclude...))
+	m := func(ps []string, e string) bool {
+		for _, p := range ps {
+			if wildcard.Match(p, e) {
+				return true
+			}
+		}
+		return false
+	}
+	ut := map[string]bool{}
+	for _, t := range s.Tables {
+		if m(exclude, t.Name) || m(nt, t.Name) {
+			continue
+		}
+		ut[t.Name] = true
+	}
+	before := len(ut)
+	for _, rl := range s.Relations {
+		delete(ut, rl.Table.Name)
+		delete(ut, rl.ParentTable.Name)
+	}
+	if r.AllOrNothing && before == len(ut) {
+		return 0
+	}
+	return len(ut)
+}
+
+func render(ruleWarns []config.RuleWarn) string {
+	var b strings.Builder
+	if len(ruleWarns) > 0 {
+		for _, warn := range ruleWarns {
+			fmt.Fprintf(&b, "%s%s\n", color.Cyan(warn.Target), color.White(fmt.Sprintf(": %s", warn.Message), color.B))
+		}
+		fmt.Fprintln(&b, color.White(fmt.Sprintf("\n%d detected", len(ruleWarns)), color.B))
+	}
+	return b.String()
+}
+
+func runCase(c lintCase) (res result) {
+	res.ID = c.ID
+	res.Warns = []warn{}
+	defer func() {
+		if r := recover(); r != nil {
+			res.Panic = fmt.Sprintf("%v", r)
+		}
+	}()
+	cfg, err := config.New()
+	if err != nil {
+		res.Err = err.Error()
+		return
+	}
+	if err := cfg.Load(c.Config); err != nil {
+		res.Err = err.Error()
+		return
+	}
+	s, err := datasource.Analyze(config.DSN{URL: "json://" + c.Schema})
+	if err != nil {
+		res.Err = err.Error()
+		return
+	}
+	if err := cfg.ModifySchema(s); err != nil {
+		res.Err = err.Error()
+		return
+	}
+	// cmd/lint.go
+	l := reflect.Indirect(reflect.ValueOf(cfg.Lint))
+	t := l.Type()
+	ruleWarns := []config.RuleWarn{}
+	for i := 0; i < t.NumField(); i++ {
+		r := l.Field(i)
+		v, ok := r.Interface().(config.Rule)
+		if !ok {
+			res.Err = fmt.Sprintf("invalid rule: %v", r.Interface())
+			return
+		}
+		if ur, ok := v.(config.UnrelatedTable); ok {
+			res.Unrelated = unrelatedCount(ur, s, s.NormalizeTableNames(append([]string{}, cfg.LintExclude...)))
+		}
+		ruleWarns = append(ruleWarns, v.Check(s, s.NormalizeTableNames(cfg.LintExclude))...)
+	}
+	for _, w := range ruleWarns {
+		res.Warns = append(res.Warns, warn{w.Target, w.Message})
+	}
+	color.Disable()
+	res.Stdout = render(ruleWarns)
+	color.Enable()
+	res.Colored = render(ruleWarns)
+	color.Disable()
+	if len(ruleWarns) > 0 {
+		res.Code = 1
+	}
+	return
+}
+
+func main() {
+	switch os.Args[1] {
+	case "raw":
+		s, err := datasource.Analyze(config.DSN{URL: os.Args[2]})
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		b, err := json.Marshal(s)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Stdout.Write(b)
+	case "lint":
+		b, _ := io.ReadAll(os.Stdin)
+		var cs []lintCase
+		if err := json.Unmarshal(b, &cs); err != nil {
+			panic(err)
+		}
+		for _, c := range cs {
+			os.Unsetenv("TBLS_DSN")
+			os.Unsetenv("TBLS_DOC_PATH")
+			out(runCase(c))
+		}
+	case "bq":
+		// label style check over stdin lines (via LabelStyleBigQuery on a one-label schema)
+		b, _ := io.ReadAll(os.Stdin)
+		var labels []string
+		if err := json.Unmarshal(b, &labels); err != nil {
+			panic(err)
+		}
+		for _, l := range labels {
+			s := &schema.Schema{Name: "s", Labels: schema.Labels{&schema.Label{Name: l}}}
+			ws := config.LabelStyleBigQuery{Enabled: true}.Check(s, []string{})
+			out(map[string]any{"label": l, "ok": len(ws) == 0})
+		}
+	}
+}

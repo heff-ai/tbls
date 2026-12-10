@@ -1,0 +1,130 @@
+"""Synthetic schemas exercising lint rule edge cases (Go schema JSON)."""
+
+
+def col(name, comment="", typ="text", nullable=True):
+    return {"name": name, "type": typ, "nullable": nullable, "default": None, "comment": comment}
+
+
+def table(name, cols, comment="", labels=None, indexes=None, constraints=None, triggers=None, typ="BASE TABLE"):
+    t = {"name": name, "type": typ, "comment": comment, "columns": cols,
+         "indexes": indexes or [], "constraints": constraints or [], "triggers": triggers or [], "def": ""}
+    if labels is not None:
+        t["labels"] = [{"name": l, "virtual": False} for l in labels]
+    return t
+
+
+def rel(t, cs, pt, pcs, d=""):
+    return {"table": t, "columns": cs, "cardinality": "", "parent_table": pt, "parent_columns": pcs,
+            "parent_cardinality": "", "def": d, "virtual": False}
+
+
+def idx(name, tbl, cols, comment=""):
+    return {"name": name, "def": name + " def", "table": tbl, "columns": cols, "comment": comment}
+
+
+def con(name, typ, tbl, cols, rt=None, rcs=None, comment=""):
+    return {"name": name, "type": typ, "def": name + " def", "table": tbl, "referenced_table": rt,
+            "columns": cols, "referenced_columns": rcs, "comment": comment}
+
+
+def trig(name, comment=""):
+    return {"name": name, "def": "CREATE TRIGGER " + name, "comment": comment}
+
+
+def lint_test():
+    """newTestSchema of config/lint_test.go."""
+    ta = table("table_a", [col("column_a1", "column a", "bigint(20)", False),
+                           {"name": "column_a2", "type": "datetime", "nullable": False, "default": "CURRENT_TIMESTAMP", "comment": "column a2"}],
+               labels=["bq-invalid"],
+               indexes=[idx("a2_idx", "table_a", ["column_a2"])],
+               constraints=[con("a1_b1_fk", "FOREIGN KEY", "table_a", ["column_a1"], "table_b", ["column_b1"], "a1_b1_fk comment"),
+                            con("a1_unique", "UNIQUE", "table_a", ["column_a1"])],
+               triggers=[trig("update_table_a_column_a1", "Update column_a1 when update table"), trig("update_table_a_column_a2")])
+    tb = table("table_b", [col("column_b1"), col("column_b2", "column b2")], comment="table b")
+    tc = table("table_c", [col("column_c%d" % i, "column c%d" % i, nullable=False) for i in range(1, 5)], comment="table c")
+    return {"name": "testschema", "desc": "", "labels": [{"name": "bq-invalid", "virtual": False}],
+            "tables": [ta, tb, tc], "relations": [rel("table_a", ["column_a1"], "table_b", ["column_b1"])],
+            "functions": [], "driver": {"name": "testdriver", "database_version": "1.0.0"},
+            "viewpoints": [{"name": "testviewpoint", "desc": "testviewpoint desc", "tables": ["table_c"]}]}
+
+
+BQ_LABELS = ["env:prod", "env:", "e:p", "env", ":prod", "Env:prod", "0nv:prod", "env:0rod", "-nv:prod",
+             "env:-rod", "(nv:prod", "en v:prod", "env:pr od", "env:テスト", "e変数:テスト", "a:b:c", "_x:y",
+             "x_:y_", "k-1:v-1", "k" * 63 + ":v", "k" * 64 + ":v", "k:" + "v" * 63, "k:" + "v" * 64,
+             "ké:v", "k:é", "k:V", "kV:v", "k~:v", "k:`", "k\t:v", "k:\n", "", ":", "a:", "日本:語"]
+
+
+def bq():
+    tabs = []
+    for i in range(0, len(BQ_LABELS), 6):
+        tabs.append(table("bq_%d" % (i // 6), [col("id", "id")], comment="c", labels=BQ_LABELS[i:i + 6]))
+    tabs.append(table("nolabels", [col("id")]))
+    return {"name": "bq_schema", "desc": "", "labels": [{"name": l, "virtual": i % 2 == 0} for i, l in enumerate(BQ_LABELS[:12])],
+            "tables": tabs, "relations": [], "functions": [], "driver": {"name": "bigquery", "database_version": ""}}
+
+
+def dup():
+    """Duplicate relations, including Go's `%v` key collision ([a b] for ["a b"] and ["a","b"])."""
+    t1 = table("child", [col("a"), col("b"), col("a b"), col("c")],
+               indexes=[idx("i_a", "child", ["a"]), idx("i_null", "child", None)],
+               constraints=[con("fk_ab", "FOREIGN KEY", "child", ["a", "b"], "parent", ["x", "y"]),
+                            con("fk_c", "FOREIGN KEY", "child", ["c"], "parent", ["x"]),
+                            con("fk_lower", "foreign key", "child", ["b"], "parent", ["x"])])
+    t2 = table("parent", [col("x"), col("y"), col("x y")], indexes=[idx("i_xy", "parent", ["x", "y"])])
+    t3 = table("other", [col("x")])
+    return {"name": "dup", "desc": "", "tables": [t1, t2, t3],
+            "relations": [rel("child", ["a", "b"], "parent", ["x", "y"], "r1"),
+                          rel("child", ["b", "a"], "parent", ["y", "x"], "r2"),
+                          rel("child", ["a b"], "parent", ["x y"], "r3"),
+                          rel("child", ["a", "b"], "parent", ["x", "y"], "r4"),
+                          rel("child", ["c"], "parent", ["x"], "r5"),
+                          rel("child", ["c"], "child", ["c"], "self"),
+                          rel("child", ["c"], "child", ["c"], "self2")],
+            "functions": [], "driver": {"name": "mysql", "database_version": ""}}
+
+
+def pg():
+    """postgres driver meta: NormalizeTableNames prefixes current_schema."""
+    tabs = [table("public.users", [col("id"), col("name", "n")], labels=["a:b"]),
+            table("users", [col("id")]),
+            table("other.users", [col("id", "x")], comment="o"),
+            table("public.lonely", [col("id")]),
+            table("public.posts", [col("id"), col("user_id")],
+                  constraints=[con("posts_user_id_fkey", "FOREIGN KEY", "public.posts", ["user_id"], "public.users", ["id"])])]
+    return {"name": "pg", "desc": "", "tables": tabs,
+            "relations": [rel("public.posts", ["user_id"], "public.users", ["id"])],
+            "functions": [], "driver": {"name": "postgres", "database_version": "", "meta": {"current_schema": "public", "search_paths": ["public"]}}}
+
+
+def redshift():
+    s = pg()
+    s["name"] = "rs"
+    s["driver"] = {"name": "redshift", "database_version": "", "meta": {"current_schema": "public"}}
+    return s
+
+
+def unrelated_one():
+    return {"name": "u1", "desc": "", "tables": [table("a", [col("id")]), table("b", [col("a_id")]), table("lonely", [col("id")])],
+            "relations": [rel("b", ["a_id"], "a", ["id"])], "functions": [], "driver": {"name": "sqlite", "database_version": ""}}
+
+
+def unrelated_none():
+    return {"name": "u0", "desc": "", "tables": [table("a", [col("id")]), table("b", [col("a_id")])],
+            "relations": [rel("b", ["a_id"], "a", ["id"])], "functions": [], "driver": {"name": "sqlite", "database_version": ""}}
+
+
+def odd_names():
+    tabs = [table("star*name", [col("c*1"), col("c?2")]),
+            table("q?mark", [col("[x]")], comment="c"),
+            table("br[ack]et", [col("x")]),
+            table("ünï.cödé", [col("名前")], comment="日本"),
+            table("dot.ted", [col("a.b")]),
+            table("empty_cols", []),
+            table("t", [col("c%d" % i) for i in range(40)], triggers=[trig("tg1"), trig("tg2", "x")],
+                  indexes=[idx("ix", "t", ["c1"], "ixc")], constraints=[con("pk", "PRIMARY KEY", "t", ["c0"], comment="")])]
+    return {"name": "odd", "desc": "", "tables": tabs, "relations": [], "functions": [],
+            "driver": {"name": "mysql", "database_version": ""}}
+
+
+ALL = {"synth_lint_test": lint_test, "synth_bq": bq, "synth_dup": dup, "synth_pg": pg, "synth_redshift": redshift,
+       "synth_unrelated_one": unrelated_one, "synth_unrelated_none": unrelated_none, "synth_odd": odd_names}

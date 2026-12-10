@@ -1,8 +1,8 @@
 # config-rs
 
-Rust port of tbls `config/` without the lint checks of `lint.go` (`config.go`,
-`yaml.go`, `naming.go`, `viewpoints.go`, `templates.go`, plus the `Lint` config types),
-built on `schema-rs`. Proved differentially against the Go package, byte for byte.
+Rust port of tbls `config/` (`config.go`, `yaml.go`, `naming.go`, `viewpoints.go`,
+`templates.go`, `lint.go`) and the output logic of `cmd/lint.go`, built on `schema-rs`.
+Proved differentially against the Go package, byte for byte.
 
 ## API (`config_rs`)
 
@@ -21,6 +21,14 @@ built on `schema-rs`. Proved differentially against the Go package, byte for byt
   `merge_detected_relations`, `NamingStrategy`, `select_naming_strategy`.
 - Constants `DEFAULT_DOC_PATH`, `DEFAULT_CONFIG_FILE_PATHS`, `DEFAULT_ER_FORMAT`,
   `SUPPORT_ER_FORMAT`, `SCHEMA_FILE_NAME`, `DEFAULT_ER_DISTANCE`, `TBLS_VERSION`.
+- Lint (`lint.rs`): every rule's `check(&self, s: &Schema, exclude: &[String])`
+  (`RequireTableComment`, ..., `RequireViewpoints`; `UnrelatedTable::check` returns
+  `Result`), `Lint::check` (all rules in Go's field order), `RuleWarn`,
+  `check_label_style_big_query`, `format_lint_report(warns, color)`, and the CLI entry
+  `lint_report(c: &Config, s: &Schema, color: bool) -> Result<LintReport>`
+  (`LintReport { stdout, exit_code, warns }`): call it after `c.modify_schema(&mut s)`;
+  print `stdout` as is (nothing goes to stderr) and exit with `exit_code` (1 when anything
+  was detected, else 0). `color` is gommon's global state: true iff stdout is a terminal.
 - Helper ports: `pluralize` (gertd/go-pluralize), `version` (aquasecurity/go-version
   constraints), `yaml` (the goccy/go-yaml subset tbls configs use, and k1LoW/expand
   `ReplaceYAML`), `gopath` (path/filepath).
@@ -46,6 +54,9 @@ where the port does not reproduce Go (the caller falls back to the Go binary).
   map (Go's random map order decides what was applied and which key is reported).
 - `MaskedDSN`: IP-literal hosts, http(s) hosts with several colons, net/url error
   messages that would quote non-ASCII text.
+- Lint: `unrelatedTable` when two or more unrelated tables would be listed (Go ranges over
+  a map, so their order in the message is random); with `allOrNothing` and no related table
+  the rule is silent and stays supported.
 - Non-UTF-8 config files or environment values; Unicode case mappings Go and Rust
   disagree on (pluralize).
 
@@ -53,5 +64,8 @@ where the port does not reproduce Go (the caller falls back to the Go binary).
 
 - `tests/go_tests.rs`: the Go tests of `config_test.go`, `cardinality_regression_test.go`
   and `naming_test.go`.
+- `tests/lint_go_tests.rs`: the Go tests of `lint_test.go` plus the report format.
+- `tests/lint.rs`: the recorded `rust/app-cases/lint-*` CLI cases (22) and 3202 Go probe
+  cases of lint configs x schemas, plus 463 BigQuery label checks (`tests/fixtures/lint/`).
 - `tests/differential.rs`: replays the recorded Go outputs of `tests/fixtures/` (see its
   README); 0 mismatches required.

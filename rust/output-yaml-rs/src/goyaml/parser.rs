@@ -1,16 +1,15 @@
 //! Port of goccy/go-yaml v1.19.2 `parser` (parser.go, token.go grouping, context.go,
-//! node.go) for the documents `yaml.Marshal` produces, plus `internal/errors` syntax error
-//! formatting.
+//! node.go) plus `internal/errors` syntax error formatting.
 //!
-//! Comments, anchors, aliases, tags, directives and `?` keys cannot come out of the
-//! encoder for tbls' values except through broken re-parses; documents containing them
-//! return `Unsupported`.
+//! Comments cannot come out of the encoder (`#` is always quoted), so documents with
+//! comment tokens return `Unsupported`; everything else is ported.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::ast::{MappingNode, MappingValueNode, Node, SequenceNode};
+use super::gostr::go_quote;
 use super::printer::format_error;
 use super::scanner::tokenize;
 use super::token::{self as tk, Arena, TT, TokId};
@@ -19,9 +18,15 @@ use crate::error::{Error, Result};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GT {
     None,
+    Directive,
+    DirectiveName,
     Document,
+    Anchor,
+    AnchorName,
+    Alias,
     Literal,
     Folded,
+    ScalarTag,
     MapKey,
     MapKeyValue,
 }
@@ -45,8 +50,8 @@ fn new_pt(token: Option<TokId>, group: Option<GroupRef>) -> PT {
     Rc::new(RefCell::new(PTok { token, group }))
 }
 
-fn new_group(typ: GT, tokens: Vec<PT>) -> GroupRef {
-    Rc::new(RefCell::new(Group { typ, tokens }))
+fn grp(typ: GT, tokens: Vec<PT>) -> PT {
+    new_pt(None, Some(Rc::new(RefCell::new(Group { typ, tokens }))))
 }
 
 fn raw(t: &PT) -> Option<TokId> {
@@ -57,6 +62,10 @@ fn raw(t: &PT) -> Option<TokId> {
     let g = b.group.as_ref()?;
     let g = g.borrow();
     raw(g.tokens.first()?)
+}
+
+fn raw_opt(t: Option<&PT>) -> Option<TokId> {
+    t.and_then(raw)
 }
 
 fn typ(a: &Arena, t: Option<&PT>) -> TT {
@@ -127,14 +136,8 @@ fn group_last(g: &GroupRef) -> Option<PT> {
     g.borrow().tokens.last().cloned()
 }
 
-fn unsupported(what: &str) -> Error {
-    Error::Unsupported(format!(
-        "goccy/go-yaml re-parse with {what} is not reproduced"
-    ))
-}
-
 fn panic_unsupported() -> Error {
-    Error::Unsupported("goccy/go-yaml parser dereferences a nil token here (Go panics)".into())
+    Error::Unsupported("goccy/go-yaml parser dereferences a nil value here (Go panics)".into())
 }
 
 /// A syntax error (`errors.ErrSyntax(msg, tk)`) formatted as Go's `err.Error()`.
@@ -187,6 +190,13 @@ fn is_not_map_key_type(a: &Arena, t: &PT) -> bool {
     )
 }
 
+fn is_flow_type(a: &Arena, t: &PT) -> bool {
+    matches!(
+        typ(a, Some(t)),
+        TT::MappingStart | TT::MappingEnd | TT::SequenceStart | TT::SequenceEntry
+    )
+}
+
 fn create_literal_and_folded_token_groups(a: &Arena, tokens: Vec<PT>) -> Vec<PT> {
     let mut ret = Vec::with_capacity(tokens.len());
     let mut i = 0;
@@ -202,7 +212,7 @@ fn create_literal_and_folded_token_groups(a: &Arena, tokens: Vec<PT>) -> Vec<PT>
             if i + 1 < tokens.len() {
                 tks.push(tokens[i + 1].clone());
             }
-            ret.push(new_pt(None, Some(new_group(gt, tks))));
+            ret.push(grp(gt, tks));
             i += 2;
             continue;
         }
@@ -210,6 +220,174 @@ fn create_literal_and_folded_token_groups(a: &Arena, tokens: Vec<PT>) -> Vec<PT>
         i += 1;
     }
     ret
+}
+
+fn create_anchor_and_alias_token_groups(a: &Arena, tokens: Vec<PT>) -> Result<Vec<PT>> {
+    let mut ret = Vec::with_capacity(tokens.len());
+    let mut i = 0;
+    while i < tokens.len() {
+        let t = &tokens[i];
+        match typ(a, Some(t)) {
+            TT::Anchor => {
+                if i + 1 >= tokens.len() {
+                    return Err(syntax(a, "undefined anchor name", raw(t)));
+                }
+                if i + 2 >= tokens.len() {
+                    return Err(syntax(a, "undefined anchor value", raw(t)));
+                }
+                let anchor_name = grp(GT::AnchorName, vec![t.clone(), tokens[i + 1].clone()]);
+                let value_tk = &tokens[i + 2];
+                let same_line = line(a, Some(t)) == line(a, Some(value_tk));
+                if same_line && typ(a, Some(value_tk)) == TT::SequenceEntry {
+                    return Err(syntax(
+                        a,
+                        "sequence entries are not allowed after anchor on the same line",
+                        raw(value_tk),
+                    ));
+                }
+                if same_line && is_scalar_type(a, value_tk) {
+                    ret.push(grp(GT::Anchor, vec![anchor_name, value_tk.clone()]));
+                    i += 1;
+                } else {
+                    ret.push(anchor_name);
+                }
+                i += 2;
+            }
+            TT::Alias => {
+                if i + 1 == tokens.len() {
+                    return Err(syntax(a, "undefined alias name", raw(t)));
+                }
+                ret.push(grp(GT::Alias, vec![t.clone(), tokens[i + 1].clone()]));
+                i += 2;
+            }
+            _ => {
+                ret.push(t.clone());
+                i += 1;
+            }
+        }
+    }
+    Ok(ret)
+}
+
+fn create_scalar_tag_token_groups(a: &Arena, tokens: Vec<PT>) -> Result<Vec<PT>> {
+    let mut ret = Vec::with_capacity(tokens.len());
+    let mut i = 0;
+    while i < tokens.len() {
+        let t = &tokens[i];
+        if typ(a, Some(t)) != TT::Tag {
+            ret.push(t.clone());
+            i += 1;
+            continue;
+        }
+        let tag_value = raw(t).map(|id| a.get(id).value.clone()).unwrap_or_default();
+        let next = tokens.get(i + 1);
+        if tag_value.starts_with("!!") {
+            match tag_value.as_str() {
+                "!!int" | "!!float" | "!!str" | "!!binary" | "!!timestamp" | "!!bool"
+                | "!!null" => {
+                    let Some(n) = next else {
+                        ret.push(t.clone());
+                        i += 1;
+                        continue;
+                    };
+                    if line(a, Some(t)) != line(a, Some(n)) || group_type(Some(n)) == GT::AnchorName
+                    {
+                        ret.push(t.clone());
+                        i += 1;
+                        continue;
+                    }
+                    if is_scalar_type(a, n) {
+                        ret.push(grp(GT::ScalarTag, vec![t.clone(), n.clone()]));
+                        i += 2;
+                    } else {
+                        ret.push(t.clone());
+                        i += 1;
+                    }
+                }
+                "!!merge" => {
+                    let Some(n) = next else {
+                        ret.push(t.clone());
+                        i += 1;
+                        continue;
+                    };
+                    if line(a, Some(t)) != line(a, Some(n)) || group_type(Some(n)) == GT::AnchorName
+                    {
+                        ret.push(t.clone());
+                        i += 1;
+                        continue;
+                    }
+                    if typ(a, Some(n)) != TT::MergeKey {
+                        return Err(syntax(a, "could not find merge key", raw(n)));
+                    }
+                    ret.push(grp(GT::ScalarTag, vec![t.clone(), n.clone()]));
+                    i += 2;
+                }
+                _ => {
+                    ret.push(t.clone());
+                    i += 1;
+                }
+            }
+        } else {
+            let Some(n) = next else {
+                ret.push(t.clone());
+                i += 1;
+                continue;
+            };
+            if line(a, Some(t)) != line(a, Some(n))
+                || group_type(Some(n)) == GT::AnchorName
+                || is_flow_type(a, n)
+            {
+                ret.push(t.clone());
+                i += 1;
+                continue;
+            }
+            ret.push(grp(GT::ScalarTag, vec![t.clone(), n.clone()]));
+            i += 2;
+        }
+    }
+    Ok(ret)
+}
+
+fn create_anchor_with_scalar_tag_token_groups(a: &Arena, tokens: Vec<PT>) -> Result<Vec<PT>> {
+    let mut ret = Vec::with_capacity(tokens.len());
+    let mut i = 0;
+    while i < tokens.len() {
+        let t = &tokens[i];
+        if group_type(Some(t)) == GT::AnchorName {
+            let Some(value_tk) = tokens.get(i + 1) else {
+                return Err(syntax(a, "undefined anchor value", raw(t)));
+            };
+            if line(a, Some(t)) == line(a, Some(value_tk))
+                && group_type(Some(value_tk)) == GT::ScalarTag
+            {
+                ret.push(grp(GT::Anchor, vec![t.clone(), value_tk.clone()]));
+                i += 2;
+                continue;
+            }
+        }
+        ret.push(t.clone());
+        i += 1;
+    }
+    Ok(ret)
+}
+
+fn create_map_key_by_mapping_key(a: &Arena, tokens: Vec<PT>) -> Result<Vec<PT>> {
+    let mut ret = Vec::with_capacity(tokens.len());
+    let mut i = 0;
+    while i < tokens.len() {
+        let t = &tokens[i];
+        if typ(a, Some(t)) == TT::MappingKey {
+            let Some(n) = tokens.get(i + 1) else {
+                return Err(syntax(a, "undefined map key", raw(t)));
+            };
+            ret.push(grp(GT::MapKey, vec![t.clone(), n.clone()]));
+            i += 2;
+            continue;
+        }
+        ret.push(t.clone());
+        i += 1;
+    }
+    Ok(ret)
 }
 
 fn create_map_key_by_mapping_value(a: &Arena, tokens: Vec<PT>) -> Result<Vec<PT>> {
@@ -224,14 +402,16 @@ fn create_map_key_by_mapping_value(a: &Arena, tokens: Vec<PT>) -> Result<Vec<PT>
             if is_not_map_key_type(a, map_key_tk) {
                 return Err(syntax(a, "found an invalid key for this map", raw(t)));
             }
-            let (tok, grp) = {
+            let (tok, g) = {
                 let b = map_key_tk.borrow();
                 (b.token, b.group.clone())
             };
-            let new_tk = new_pt(tok, grp);
+            let new_tk = new_pt(tok, g);
+            let wrapped = grp(GT::MapKey, vec![new_tk, t.clone()]);
+            let wg = group_of(&wrapped);
             let mut b = map_key_tk.borrow_mut();
             b.token = None;
-            b.group = Some(new_group(GT::MapKey, vec![new_tk, t.clone()]));
+            b.group = wg;
         } else {
             ret.push(t.clone());
         }
@@ -244,24 +424,65 @@ fn create_map_key_value_token_groups(a: &Arena, tokens: Vec<PT>) -> Vec<PT> {
     let mut i = 0;
     while i < tokens.len() {
         let t = &tokens[i];
-        if group_type(Some(t)) == GT::MapKey && i + 1 < tokens.len() {
-            let value_tk = &tokens[i + 1];
-            if line(a, Some(t)) == line(a, Some(value_tk)) && is_scalar_type(a, value_tk) {
-                ret.push(new_pt(
-                    None,
-                    Some(new_group(
-                        GT::MapKeyValue,
-                        vec![t.clone(), value_tk.clone()],
-                    )),
-                ));
-                i += 2;
-                continue;
-            }
+        if group_type(Some(t)) == GT::MapKey
+            && let Some(value_tk) = tokens.get(i + 1)
+            && line(a, Some(t)) == line(a, Some(value_tk))
+            && group_type(Some(value_tk)) != GT::AnchorName
+            && !(typ(a, Some(value_tk)) == TT::Tag && group_type(Some(value_tk)) != GT::ScalarTag)
+            && (is_scalar_type(a, value_tk) || typ(a, Some(value_tk)) == TT::Tag)
+        {
+            ret.push(grp(GT::MapKeyValue, vec![t.clone(), value_tk.clone()]));
+            i += 2;
+            continue;
         }
         ret.push(t.clone());
         i += 1;
     }
     ret
+}
+
+fn create_directive_token_groups(a: &Arena, tokens: Vec<PT>) -> Result<Vec<PT>> {
+    let mut ret = Vec::with_capacity(tokens.len());
+    let mut i = 0;
+    while i < tokens.len() {
+        let t = &tokens[i];
+        if typ(a, Some(t)) != TT::Directive {
+            ret.push(t.clone());
+            i += 1;
+            continue;
+        }
+        let Some(n) = tokens.get(i + 1) else {
+            return Err(syntax(a, "undefined directive value", raw(t)));
+        };
+        let directive_name = grp(GT::DirectiveName, vec![t.clone(), n.clone()]);
+        i += 1;
+        let mut value_tks = Vec::new();
+        let mut j = i + 1;
+        while j < tokens.len() {
+            if line(a, Some(&tokens[j])) != line(a, Some(t)) {
+                break;
+            }
+            value_tks.push(tokens[j].clone());
+            i += 1;
+            j += 1;
+        }
+        if i + 1 >= tokens.len() || typ(a, Some(&tokens[i + 1])) != TT::DocumentHeader {
+            return Err(syntax(
+                a,
+                "unexpected directive value. document not started",
+                raw(t),
+            ));
+        }
+        if !value_tks.is_empty() {
+            let mut tks = vec![directive_name];
+            tks.extend(value_tks);
+            ret.push(grp(GT::Directive, tks));
+        } else {
+            ret.push(directive_name);
+        }
+        i += 1;
+    }
+    Ok(ret)
 }
 
 fn create_document_tokens(a: &Arena, tokens: &[PT]) -> Result<Vec<PT>> {
@@ -271,17 +492,14 @@ fn create_document_tokens(a: &Arena, tokens: &[PT]) -> Result<Vec<PT>> {
         match typ(a, Some(t)) {
             TT::DocumentHeader => {
                 if i != 0 {
-                    ret.push(new_pt(
-                        None,
-                        Some(new_group(GT::None, tokens[..i].to_vec())),
-                    ));
+                    ret.push(grp(GT::None, tokens[..i].to_vec()));
                 }
                 if i + 1 == tokens.len() {
-                    ret.push(new_pt(None, Some(new_group(GT::Document, vec![t.clone()]))));
+                    ret.push(grp(GT::Document, vec![t.clone()]));
                     return Ok(ret);
                 }
                 if typ(a, Some(&tokens[i + 1])) == TT::DocumentHeader {
-                    ret.push(new_pt(None, Some(new_group(GT::Document, vec![t.clone()]))));
+                    ret.push(grp(GT::Document, vec![t.clone()]));
                     return Ok(ret);
                 }
                 if line(a, Some(t)) == line(a, Some(&tokens[i + 1])) {
@@ -307,15 +525,12 @@ fn create_document_tokens(a: &Arena, tokens: &[PT]) -> Result<Vec<PT>> {
                     ret.extend(tks);
                     return Ok(ret);
                 }
-                ret.push(new_pt(None, Some(new_group(GT::Document, vec![t.clone()]))));
+                ret.push(grp(GT::Document, vec![t.clone()]));
                 return Ok(ret);
             }
             TT::DocumentEnd => {
                 if i != 0 {
-                    ret.push(new_pt(
-                        None,
-                        Some(new_group(GT::Document, tokens[..=i].to_vec())),
-                    ));
+                    ret.push(grp(GT::Document, tokens[..=i].to_vec()));
                 }
                 if i + 1 == tokens.len() {
                     return Ok(ret);
@@ -330,7 +545,7 @@ fn create_document_tokens(a: &Arena, tokens: &[PT]) -> Result<Vec<PT>> {
             _ => {}
         }
     }
-    ret.push(new_pt(None, Some(new_group(GT::Document, tokens.to_vec()))));
+    ret.push(grp(GT::Document, tokens.to_vec()));
     Ok(ret)
 }
 
@@ -368,22 +583,15 @@ impl Ctx {
     fn is_token_not_found(&self) -> bool {
         self.current().is_none()
     }
-    fn with_group(&self, g: &GroupRef) -> Ctx {
-        Ctx {
-            tref: Rc::new(RefCell::new(TokenRef {
-                tokens: g.borrow().tokens.clone(),
-                idx: 0,
-            })),
-            path: self.path.clone(),
-            is_flow: self.is_flow,
-        }
-    }
     fn with_tokens(&self, tokens: Vec<PT>) -> Ctx {
         Ctx {
             tref: Rc::new(RefCell::new(TokenRef { tokens, idx: 0 })),
             path: self.path.clone(),
             is_flow: self.is_flow,
         }
+    }
+    fn with_group(&self, g: &GroupRef) -> Ctx {
+        self.with_tokens(g.borrow().tokens.clone())
     }
     fn with_child(&self, path: &str) -> Ctx {
         Ctx {
@@ -490,11 +698,13 @@ impl Ctx {
 }
 
 // ---------------------------------------------------------------------------------------
-// The parser (parser/parser.go).
+// The parser (parser/parser.go, parser/node.go).
 
 struct Parser<'a> {
     a: &'a mut Arena,
     path_map: HashMap<String, TokId>,
+    yaml_version: String,
+    secondary_tag_directive: bool,
 }
 
 fn str_node(a: &Arena, id: TokId) -> Node {
@@ -511,30 +721,33 @@ impl Parser<'_> {
             return Ok(None);
         }
         self.path_map.clear();
-        let mut toks = tokens;
-        if typ(self.a, toks.first()) == TT::DocumentHeader {
+        let mut toks = tokens.clone();
+        if typ(self.a, tokens.first()) == TT::DocumentHeader {
             toks.remove(0);
         }
-        // The DocumentEnd check reads the group's last token (before the header removal).
-        let last_is_end = {
-            let g = doc.borrow();
-            typ(self.a, g.tokens.last()) == TT::DocumentEnd
-        };
-        if last_is_end {
+        let has_end = typ(self.a, tokens.last()) == TT::DocumentEnd;
+        if has_end {
             toks.pop();
         }
+        let res = self.parse_document_tokens(ctx, toks);
+        if has_end {
+            self.yaml_version.clear();
+        }
+        res
+    }
+
+    fn parse_document_tokens(&mut self, ctx: &Ctx, toks: Vec<PT>) -> Result<Option<Node>> {
         if toks.is_empty() {
             return Ok(None);
         }
         let c = ctx.with_tokens(toks);
-        let cur = c.current().ok_or_else(panic_unsupported)?;
-        let node = self.parse_token(&c, Some(cur))?;
+        let node = self.parse_token(&c, c.current())?;
         if c.next() {
             let cur = c.current();
             return Err(syntax(
                 self.a,
                 "value is not allowed in this context",
-                cur.as_ref().and_then(raw),
+                raw_opt(cur.as_ref()),
             ));
         }
         Ok(Some(node))
@@ -542,17 +755,58 @@ impl Parser<'_> {
 
     fn parse_token(&mut self, ctx: &Ctx, t: Option<PT>) -> Result<Node> {
         let t = t.ok_or_else(panic_unsupported)?;
+        let g = group_of(&t);
         match group_type(Some(&t)) {
             GT::MapKey | GT::MapKeyValue => return self.parse_map(ctx).map(Node::Mapping),
+            GT::Directive => {
+                let g = g.ok_or_else(panic_unsupported)?;
+                let n = self.parse_directive(&ctx.with_group(&g), &g)?;
+                ctx.go_next();
+                return Ok(n);
+            }
+            GT::DirectiveName => {
+                let g = g.ok_or_else(panic_unsupported)?;
+                let n = self.parse_directive_name(&ctx.with_group(&g))?;
+                ctx.go_next();
+                return Ok(n);
+            }
+            GT::Anchor => {
+                let g = g.ok_or_else(panic_unsupported)?;
+                let n = self.parse_anchor(&ctx.with_group(&g), &g)?;
+                ctx.go_next();
+                return Ok(n);
+            }
+            GT::AnchorName => {
+                let g = g.ok_or_else(panic_unsupported)?;
+                return self.parse_anchor_name_then_value(ctx, &g, &t);
+            }
+            GT::Alias => {
+                let g = g.ok_or_else(panic_unsupported)?;
+                let n = self.parse_alias(&ctx.with_group(&g))?;
+                ctx.go_next();
+                return Ok(n);
+            }
             GT::Literal | GT::Folded => {
-                let g = group_of(&t).ok_or_else(panic_unsupported)?;
+                let g = g.ok_or_else(panic_unsupported)?;
                 let n = self.parse_literal(&ctx.with_group(&g))?;
+                ctx.go_next();
+                return Ok(n);
+            }
+            GT::ScalarTag => {
+                let g = g.ok_or_else(panic_unsupported)?;
+                let n = self.parse_tag(&ctx.with_group(&g))?;
                 ctx.go_next();
                 return Ok(n);
             }
             _ => {}
         }
         match typ(self.a, Some(&t)) {
+            TT::Comment => {
+                return Err(Error::Unsupported(
+                    "goccy/go-yaml re-parse with a comment is not reproduced".into(),
+                ));
+            }
+            TT::Tag => return self.parse_tag(ctx),
             TT::MappingStart => {
                 return self.parse_flow_map(&ctx.with_flow(true)).map(Node::Mapping);
             }
@@ -581,16 +835,39 @@ impl Parser<'_> {
             }
             _ => {}
         }
-        let n = self.parse_scalar_value(ctx, &t)?;
+        let n = self.parse_scalar_value(ctx, Some(&t))?;
         ctx.go_next();
         Ok(n)
     }
 
-    fn parse_scalar_value(&mut self, ctx: &Ctx, t: &PT) -> Result<Node> {
+    /// The `TokenGroupAnchorName` case of `parseToken` / `parseScalarValue`.
+    fn parse_anchor_name_then_value(&mut self, ctx: &Ctx, g: &GroupRef, t: &PT) -> Result<Node> {
+        let anchor = self.parse_anchor_name(&ctx.with_group(g))?;
+        ctx.go_next();
+        if ctx.is_token_not_found() {
+            return Err(syntax(self.a, "could not find anchor value", raw(t)));
+        }
+        let value = self.parse_token(ctx, ctx.current())?;
+        if matches!(value, Node::Anchor { .. }) {
+            return Err(syntax(
+                self.a,
+                "anchors cannot be used consecutively",
+                value.token(),
+            ));
+        }
+        Ok(with_anchor_value(anchor, value))
+    }
+
+    fn parse_scalar_value(&mut self, ctx: &Ctx, t: Option<&PT>) -> Result<Node> {
+        let t = t.ok_or_else(panic_unsupported)?;
         if let Some(g) = group_of(t) {
             let gt = g.borrow().typ;
             return match gt {
+                GT::Anchor => self.parse_anchor(&ctx.with_group(&g), &g),
+                GT::AnchorName => self.parse_anchor_name_then_value(ctx, &g, t),
+                GT::Alias => self.parse_alias(&ctx.with_group(&g)),
                 GT::Literal | GT::Folded => self.parse_literal(&ctx.with_group(&g)),
+                GT::ScalarTag => self.parse_tag(&ctx.with_group(&g)),
                 _ => Err(syntax(self.a, "unexpected scalar value", raw(t))),
             };
         }
@@ -606,12 +883,13 @@ impl Parser<'_> {
             TT::Infinity => Node::Infinity(id),
             TT::Nan => Node::Nan(id),
             TT::String | TT::SingleQuote | TT::DoubleQuote => str_node(self.a, id),
+            TT::Tag => return self.parse_scalar_tag(ctx),
             _ => return Err(syntax(self.a, "unexpected scalar value type", Some(id))),
         })
     }
 
     fn parse_flow_map(&mut self, ctx: &Ctx) -> Result<MappingNode> {
-        let start = ctx.current().and_then(|t| raw(&t));
+        let start = raw_opt(ctx.current().as_ref());
         let mut node = MappingNode {
             start,
             end: None,
@@ -626,14 +904,11 @@ impl Parser<'_> {
                 node.end = raw(&t);
                 break;
             }
-            let mut entry = false;
             if typ(self.a, Some(&t)) == TT::CollectEntry {
-                entry = true;
                 ctx.go_next();
             } else if !is_first {
                 return Err(syntax(self.a, "',' or '}' must be specified", raw(&t)));
             }
-            let _ = entry;
             if let Some(t2) = ctx.current()
                 && typ(self.a, Some(&t2)) == TT::MappingEnd
             {
@@ -688,7 +963,7 @@ impl Parser<'_> {
                         ));
                     }
                     let mk = map_key_tk.ok_or_else(panic_unsupported)?;
-                    let key = self.parse_scalar_value(ctx, &mk)?;
+                    let key = self.parse_scalar_value(ctx, Some(&mk))?;
                     let nt = ctx.insert_null_token(self.a, &mk)?;
                     let value = Node::Null(raw(&nt).ok_or_else(panic_unsupported)?);
                     node.values.push(MappingValueNode {
@@ -743,7 +1018,7 @@ impl Parser<'_> {
                 return Err(syntax(
                     self.a,
                     "block sequence entries are not allowed in this context",
-                    value_tk.as_ref().and_then(raw),
+                    raw_opt(value_tk.as_ref()),
                 ));
             }
             let kt = self.map_key_text(&key);
@@ -808,12 +1083,12 @@ impl Parser<'_> {
 
     fn parse_map_key_value(&mut self, ctx: &Ctx, g: &GroupRef) -> Result<MappingValueNode> {
         if g.borrow().typ != GT::MapKeyValue {
-            let r = g.borrow().tokens.first().and_then(raw);
+            let r = raw_opt(g.borrow().tokens.first());
             return Err(syntax(self.a, "unexpected map key-value pair", r));
         }
         let first = group_first(g).ok_or_else(panic_unsupported)?;
         let Some(key_group) = group_of(&first) else {
-            let r = g.borrow().tokens.first().and_then(raw);
+            let r = raw_opt(g.borrow().tokens.first());
             return Err(syntax(self.a, "unexpected map key", r));
         };
         let key = self.parse_map_key(&ctx.with_group(&key_group), &key_group)?;
@@ -830,13 +1105,35 @@ impl Parser<'_> {
 
     fn parse_map_key(&mut self, ctx: &Ctx, g: &GroupRef) -> Result<Node> {
         if g.borrow().typ != GT::MapKey {
-            let r = g.borrow().tokens.first().and_then(raw);
+            let r = raw_opt(g.borrow().tokens.first());
             return Err(syntax(self.a, "unexpected map key", r));
         }
         let first = group_first(g).ok_or_else(panic_unsupported)?;
         let last = group_last(g).ok_or_else(panic_unsupported)?;
         if typ(self.a, Some(&first)) == TT::MappingKey {
-            return Err(unsupported("an explicit '?' map key"));
+            let mut c = ctx.clone();
+            if let Some(fg) = group_of(&first) {
+                c = c.with_group(&fg);
+            }
+            let start = raw(&first).ok_or_else(panic_unsupported)?;
+            c.go_next();
+            if c.is_token_not_found() {
+                return Err(syntax(
+                    self.a,
+                    "could not find value for mapping key",
+                    Some(start),
+                ));
+            }
+            let scalar = self.parse_scalar_value(&c, c.current().as_ref())?;
+            let key_text = self.map_key_text(&scalar);
+            let key_path = c.with_child(&key_text).path;
+            let key = Node::MappingKey {
+                start,
+                value: Some(Box::new(scalar)),
+            };
+            self.validate_map_key(&c, start, &key_path, &last)?;
+            self.path_map.insert(key_path, start);
+            return Ok(key);
         }
         if typ(self.a, Some(&last)) != TT::MappingValue {
             return Err(syntax(
@@ -845,7 +1142,7 @@ impl Parser<'_> {
                 raw(&last),
             ));
         }
-        let key = self.parse_scalar_value(ctx, &first)?;
+        let key = self.parse_scalar_value(ctx, Some(&first))?;
         let kt = self.map_key_text(&key);
         let key_path = ctx.with_child(&kt).path;
         let ktok = key.token().ok_or_else(panic_unsupported)?;
@@ -859,7 +1156,7 @@ impl Parser<'_> {
             let pos = self.a.get(n).pos;
             let msg = format!(
                 "mapping key {} already defined at [{}:{}]",
-                super::gostr::go_quote(&self.a.get(t).value),
+                go_quote(&self.a.get(t).value),
                 pos.line,
                 pos.column
             );
@@ -889,11 +1186,30 @@ impl Parser<'_> {
         Ok(())
     }
 
+    /// Go `mapKeyText`.
     fn map_key_text(&self, n: &Node) -> String {
-        match n.token() {
-            Some(t) => self.a.get(t).value.clone(),
-            None => String::new(),
+        match n {
+            Node::MappingKey { value, .. }
+            | Node::Tag { value, .. }
+            | Node::Anchor { value, .. } => match value {
+                Some(v) => self.map_key_text(v),
+                None => String::new(),
+            },
+            Node::Alias { .. } => String::new(),
+            _ => match n.token() {
+                Some(t) => self.a.get(t).value.clone(),
+                None => String::new(),
+            },
         }
+    }
+
+    fn implicit_anchor(&mut self, ctx: &Ctx, t: &PT) -> Result<Node> {
+        let null = ctx.create_implicit_null_token(self.a, t)?;
+        let g = grp(GT::Anchor, vec![t.clone(), null]);
+        let g = group_of(&g).ok_or_else(panic_unsupported)?;
+        let n = self.parse_anchor(&ctx.with_group(&g), &g)?;
+        ctx.go_next();
+        Ok(n)
     }
 
     fn parse_map_value(&mut self, ctx: &Ctx, key: &Node, colon: &PT) -> Result<Node> {
@@ -905,10 +1221,9 @@ impl Parser<'_> {
         let key_col = self.a.get(ktok).pos.column;
         let key_line = self.a.get(ktok).pos.line;
         let tcol = column(self.a, Some(&t));
-        if tcol != key_col
-            && line(self.a, Some(&t)) == key_line
-            && matches!(group_type(Some(&t)), GT::MapKey | GT::MapKeyValue)
-        {
+        let tline = line(self.a, Some(&t));
+        let gt = group_type(Some(&t));
+        if tcol != key_col && tline == key_line && matches!(gt, GT::MapKey | GT::MapKeyValue) {
             return Err(syntax(
                 self.a,
                 "mapping value is not allowed in this context",
@@ -919,11 +1234,118 @@ impl Parser<'_> {
             let nt = ctx.insert_null_token(self.a, colon)?;
             return Ok(Node::Null(raw(&nt).ok_or_else(panic_unsupported)?));
         }
+        let next = ctx.next_token();
+        if tline == key_line
+            && gt == GT::AnchorName
+            && column(self.a, next.as_ref()) == key_col
+            && next.as_ref().map(|n| self.is_map_token(n)).unwrap_or(false)
+        {
+            return self.implicit_anchor(ctx, &t);
+        }
+        if tcol <= key_col && gt == GT::AnchorName {
+            return Err(syntax(
+                self.a,
+                "anchor is not allowed in this context",
+                raw(&t),
+            ));
+        }
+        if tcol <= key_col && typ(self.a, Some(&t)) == TT::Tag {
+            return Err(syntax(
+                self.a,
+                "tag is not allowed in this context",
+                raw(&t),
+            ));
+        }
         if tcol < key_col {
             let nt = ctx.insert_null_token(self.a, colon)?;
             return Ok(Node::Null(raw(&nt).ok_or_else(panic_unsupported)?));
         }
-        self.parse_token(ctx, ctx.current())
+        if tline == key_line && gt == GT::AnchorName && column(self.a, next.as_ref()) < key_col {
+            return self.implicit_anchor(ctx, &t);
+        }
+        let value = self.parse_token(ctx, ctx.current())?;
+        self.validate_anchor_value_in_map_or_seq(&value, key_col)?;
+        Ok(value)
+    }
+
+    fn validate_anchor_value_in_map_or_seq(&self, value: &Node, col: i64) -> Result<()> {
+        let Node::Anchor {
+            start,
+            value: Some(v),
+            ..
+        } = value
+        else {
+            return Ok(());
+        };
+        let Node::Tag {
+            start: tag_start, ..
+        } = &**v
+        else {
+            return Ok(());
+        };
+        let anchor_pos = self.a.get(*start).pos;
+        let tag_pos = self.a.get(*tag_start).pos;
+        if anchor_pos.line == tag_pos.line {
+            return Ok(());
+        }
+        if tag_pos.column <= col {
+            return Err(syntax(
+                self.a,
+                "tag is not allowed in this context",
+                Some(*tag_start),
+            ));
+        }
+        Ok(())
+    }
+
+    fn parse_anchor(&mut self, ctx: &Ctx, g: &GroupRef) -> Result<Node> {
+        let first = group_first(g).ok_or_else(panic_unsupported)?;
+        let name_group = group_of(&first).ok_or_else(panic_unsupported)?;
+        let anchor = self.parse_anchor_name(&ctx.with_group(&name_group))?;
+        ctx.go_next();
+        if ctx.is_token_not_found() {
+            return Err(syntax(
+                self.a,
+                "could not find anchor value",
+                anchor.token(),
+            ));
+        }
+        let value = self.parse_token(ctx, ctx.current())?;
+        if matches!(value, Node::Anchor { .. }) {
+            return Err(syntax(
+                self.a,
+                "anchors cannot be used consecutively",
+                value.token(),
+            ));
+        }
+        Ok(with_anchor_value(anchor, value))
+    }
+
+    fn parse_anchor_name(&mut self, ctx: &Ctx) -> Result<Node> {
+        let start = raw_opt(ctx.current().as_ref()).ok_or_else(panic_unsupported)?;
+        ctx.go_next();
+        if ctx.is_token_not_found() {
+            return Err(syntax(self.a, "could not find anchor value", Some(start)));
+        }
+        let name = self.parse_scalar_value(ctx, ctx.current().as_ref())?;
+        Ok(Node::Anchor {
+            start,
+            name: Some(Box::new(name)),
+            value: None,
+        })
+    }
+
+    fn parse_alias(&mut self, ctx: &Ctx) -> Result<Node> {
+        let start = raw_opt(ctx.current().as_ref()).ok_or_else(panic_unsupported)?;
+        ctx.go_next();
+        if ctx.is_token_not_found() {
+            return Err(syntax(self.a, "could not find alias value", Some(start)));
+        }
+        let name = self.parse_scalar_value(ctx, ctx.current().as_ref())?;
+        Ok(Node::Alias {
+            start,
+            value: Some(Box::new(name)),
+        })
     }
 
     fn parse_literal(&mut self, ctx: &Ctx) -> Result<Node> {
@@ -953,8 +1375,106 @@ impl Parser<'_> {
         }
     }
 
+    fn parse_scalar_tag(&mut self, ctx: &Ctx) -> Result<Node> {
+        let tag = self.parse_tag(ctx)?;
+        let ok = matches!(&tag, Node::Tag { value: Some(v), .. } if v.is_scalar());
+        if !ok {
+            return Err(syntax(self.a, "specified not scalar tag", tag.token()));
+        }
+        Ok(tag)
+    }
+
+    fn parse_tag(&mut self, ctx: &Ctx) -> Result<Node> {
+        let tag_tk = ctx.current();
+        let start = raw_opt(tag_tk.as_ref()).ok_or_else(panic_unsupported)?;
+        ctx.go_next();
+        let value = if self.secondary_tag_directive {
+            let id = raw_opt(ctx.current().as_ref()).ok_or_else(panic_unsupported)?;
+            str_node(self.a, id)
+        } else {
+            self.parse_tag_value(ctx, start, ctx.current())?
+        };
+        Ok(Node::Tag {
+            start,
+            value: Some(Box::new(value)),
+        })
+    }
+
+    fn parse_tag_value(&mut self, ctx: &Ctx, tag_raw: TokId, t: Option<PT>) -> Result<Node> {
+        let Some(t) = t else {
+            let base = new_pt(Some(tag_raw), None);
+            let nt = ctx.create_implicit_null_token(self.a, &base)?;
+            return Ok(Node::Null(raw(&nt).ok_or_else(panic_unsupported)?));
+        };
+        let tag_value = self.a.get(tag_raw).value.clone();
+        match tag_value.as_str() {
+            "!!map" | "!!set" => {
+                if !self.is_map_token(&t) {
+                    return Err(syntax(self.a, "could not find map", raw(&t)));
+                }
+                if typ(self.a, Some(&t)) == TT::MappingStart {
+                    return self.parse_flow_map(&ctx.with_flow(true)).map(Node::Mapping);
+                }
+                return self.parse_map(ctx).map(Node::Mapping);
+            }
+            "!!int" | "!!float" | "!!str" | "!!binary" | "!!timestamp" | "!!bool" | "!!null" => {
+                if matches!(group_type(Some(&t)), GT::Literal | GT::Folded) {
+                    let g = group_of(&t).ok_or_else(panic_unsupported)?;
+                    return self.parse_literal(&ctx.with_group(&g));
+                } else if matches!(typ(self.a, Some(&t)), TT::CollectEntry | TT::MappingValue) {
+                    return self.new_tag_default_scalar_value_node(ctx, tag_raw);
+                }
+                let scalar = self.parse_scalar_value(ctx, Some(&t))?;
+                ctx.go_next();
+                return Ok(scalar);
+            }
+            "!!seq" | "!!omap" => {
+                if typ(self.a, Some(&t)) == TT::SequenceStart {
+                    return self
+                        .parse_flow_sequence(&ctx.with_flow(true))
+                        .map(Node::Sequence);
+                }
+                return self.parse_sequence(ctx).map(Node::Sequence);
+            }
+            _ => {}
+        }
+        self.parse_token(ctx, Some(t))
+    }
+
+    fn new_tag_default_scalar_value_node(&mut self, ctx: &Ctx, tag: TokId) -> Result<Node> {
+        let mut pos = self.a.get(tag).pos;
+        pos.column += 1;
+        let tag_value = self.a.get(tag).value.clone();
+        let (text, kind) = match tag_value.as_str() {
+            "!!int" => ("0", 0),
+            "!!float" => ("0", 1),
+            "!!str" | "!!binary" | "!!timestamp" => ("", 2),
+            "!!bool" => ("false", 3),
+            "!!null" => ("null", 4),
+            _ => {
+                let msg = format!(
+                    "cannot assign default value for {} tag",
+                    go_quote(&tag_value)
+                );
+                return Err(syntax(self.a, &msg, Some(tag)));
+            }
+        };
+        let t = tk::new_token(text, text, pos)?;
+        let id = self.a.alloc(t);
+        let node = match kind {
+            0 => Node::Integer(id),
+            1 => Node::Float(id),
+            2 => str_node(self.a, id),
+            3 => Node::Bool(id),
+            _ => Node::Null(id),
+        };
+        ctx.insert_token(self.a, &new_pt(Some(id), None))?;
+        ctx.go_next();
+        Ok(node)
+    }
+
     fn parse_flow_sequence(&mut self, ctx: &Ctx) -> Result<SequenceNode> {
-        let start = ctx.current().and_then(|t| raw(&t));
+        let start = raw_opt(ctx.current().as_ref());
         let mut node = SequenceNode {
             start,
             end: None,
@@ -1034,16 +1554,148 @@ impl Parser<'_> {
             return Ok(Node::Null(raw(&nt).ok_or_else(panic_unsupported)?));
         };
         let seq_col = column(self.a, Some(seq_tk));
+        let seq_line = line(self.a, Some(seq_tk));
         let tcol = column(self.a, Some(&t));
+        let tline = line(self.a, Some(&t));
+        let gt = group_type(Some(&t));
         if tcol == seq_col && typ(self.a, Some(&t)) == TT::SequenceEntry {
             let nt = ctx.insert_null_token(self.a, seq_tk)?;
             return Ok(Node::Null(raw(&nt).ok_or_else(panic_unsupported)?));
+        }
+        let next = ctx.next_token();
+        if tline == seq_line
+            && gt == GT::AnchorName
+            && column(self.a, next.as_ref()) == seq_col
+            && typ(self.a, next.as_ref()) == TT::SequenceEntry
+        {
+            return self.implicit_anchor(ctx, &t);
+        }
+        if tcol <= seq_col && gt == GT::AnchorName {
+            return Err(syntax(
+                self.a,
+                "anchor is not allowed in this sequence context",
+                raw(&t),
+            ));
+        }
+        if tcol <= seq_col && typ(self.a, Some(&t)) == TT::Tag {
+            return Err(syntax(
+                self.a,
+                "tag is not allowed in this sequence context",
+                raw(&t),
+            ));
         }
         if tcol < seq_col {
             let nt = ctx.insert_null_token(self.a, seq_tk)?;
             return Ok(Node::Null(raw(&nt).ok_or_else(panic_unsupported)?));
         }
-        self.parse_token(ctx, ctx.current())
+        if tline == seq_line && gt == GT::AnchorName && column(self.a, next.as_ref()) < seq_col {
+            return self.implicit_anchor(ctx, &t);
+        }
+        let value = self.parse_token(ctx, ctx.current())?;
+        self.validate_anchor_value_in_map_or_seq(&value, seq_col)?;
+        Ok(value)
+    }
+
+    fn parse_directive(&mut self, ctx: &Ctx, g: &GroupRef) -> Result<Node> {
+        let first = group_first(g).ok_or_else(panic_unsupported)?;
+        let name_group = group_of(&first).ok_or_else(panic_unsupported)?;
+        let directive = self.parse_directive_name(&ctx.with_group(&name_group))?;
+        let Node::Directive {
+            start,
+            name,
+            mut values,
+        } = directive
+        else {
+            return Err(panic_unsupported());
+        };
+        let name_str = match &name {
+            Some(n) => n.string(self.a)?,
+            None => return Err(panic_unsupported()),
+        };
+        let tokens = g.borrow().tokens.clone();
+        match name_str.as_str() {
+            "YAML" => {
+                if tokens.len() != 2 {
+                    return Err(syntax(
+                        self.a,
+                        "unexpected format YAML directive",
+                        raw(&first),
+                    ));
+                }
+                let value_raw = raw(&tokens[1]).ok_or_else(panic_unsupported)?;
+                let value = self.a.get(value_raw).value.clone();
+                if !matches!(value.as_str(), "1.0" | "1.1" | "1.2" | "1.3") {
+                    let msg = format!("unknown YAML version {}", go_quote(&value));
+                    return Err(syntax(self.a, &msg, Some(value_raw)));
+                }
+                if !self.yaml_version.is_empty() {
+                    return Err(syntax(
+                        self.a,
+                        "YAML version has already been specified",
+                        Some(value_raw),
+                    ));
+                }
+                self.yaml_version = value;
+                values.push(str_node(self.a, value_raw));
+            }
+            "TAG" => {
+                if tokens.len() != 3 {
+                    return Err(syntax(
+                        self.a,
+                        "unexpected format TAG directive",
+                        raw(&first),
+                    ));
+                }
+                let k = raw(&tokens[1]).ok_or_else(panic_unsupported)?;
+                let key = str_node(self.a, k);
+                if self.a.get(k).value == "!!" {
+                    self.secondary_tag_directive = true;
+                }
+                let v = raw(&tokens[2]).ok_or_else(panic_unsupported)?;
+                values.push(key);
+                values.push(str_node(self.a, v));
+            }
+            _ => {
+                for t in tokens.iter().skip(1) {
+                    let id = raw(t).ok_or_else(panic_unsupported)?;
+                    values.push(str_node(self.a, id));
+                }
+            }
+        }
+        Ok(Node::Directive {
+            start,
+            name,
+            values,
+        })
+    }
+
+    fn parse_directive_name(&mut self, ctx: &Ctx) -> Result<Node> {
+        let start = raw_opt(ctx.current().as_ref()).ok_or_else(panic_unsupported)?;
+        ctx.go_next();
+        if ctx.is_token_not_found() {
+            return Err(syntax(
+                self.a,
+                "could not find directive value",
+                Some(start),
+            ));
+        }
+        let name = self.parse_scalar_value(ctx, ctx.current().as_ref())?;
+        Ok(Node::Directive {
+            start,
+            name: Some(Box::new(name)),
+            values: Vec::new(),
+        })
+    }
+}
+
+fn with_anchor_value(anchor: Node, value: Node) -> Node {
+    match anchor {
+        Node::Anchor { start, name, .. } => Node::Anchor {
+            start,
+            name,
+            value: Some(Box::new(value)),
+        },
+        other => other,
     }
 }
 
@@ -1067,8 +1719,8 @@ fn new_line_character_num(src: &str) -> i64 {
     num
 }
 
-/// Go `encoder.encodeDocument`: `parser.ParseBytes(doc, 0)`, then the first document
-/// with a body. `Ok(None)` when no document has a body.
+/// Go `encoder.encodeDocument`: `parser.ParseBytes(doc, 0)`, then the body of the first
+/// document that has one. `Ok(None)` when no document has a body.
 pub fn parse_document_body(a: &mut Arena, doc: &str) -> Result<Option<Node>> {
     let ids = tokenize(a, doc)?;
     // Parse: the first invalid token is a syntax error.
@@ -1078,20 +1730,20 @@ pub fn parse_document_body(a: &mut Arena, doc: &str) -> Result<Option<Node>> {
             return Err(syntax(a, &msg, Some(id)));
         }
     }
-    for &id in &ids {
-        match a.get(id).typ {
-            TT::Comment => return Err(unsupported("a comment")),
-            TT::Anchor | TT::Alias => return Err(unsupported("an anchor or alias")),
-            TT::Tag => return Err(unsupported("a tag")),
-            TT::Directive => return Err(unsupported("a directive")),
-            TT::MappingKey => return Err(unsupported("an explicit '?' map key")),
-            _ => {}
-        }
+    if ids.iter().any(|&id| a.get(id).typ == TT::Comment) {
+        return Err(Error::Unsupported(
+            "goccy/go-yaml re-parse with a comment is not reproduced".into(),
+        ));
     }
     let pts: Vec<PT> = ids.iter().map(|&id| new_pt(Some(id), None)).collect();
     let pts = create_literal_and_folded_token_groups(a, pts);
+    let pts = create_anchor_and_alias_token_groups(a, pts)?;
+    let pts = create_scalar_tag_token_groups(a, pts)?;
+    let pts = create_anchor_with_scalar_tag_token_groups(a, pts)?;
+    let pts = create_map_key_by_mapping_key(a, pts)?;
     let pts = create_map_key_by_mapping_value(a, pts)?;
     let pts = create_map_key_value_token_groups(a, pts);
+    let pts = create_directive_token_groups(a, pts)?;
     let docs = create_document_tokens(a, &pts)?;
     let root = Ctx {
         tref: Rc::new(RefCell::new(TokenRef {
@@ -1104,6 +1756,8 @@ pub fn parse_document_body(a: &mut Arena, doc: &str) -> Result<Option<Node>> {
     let mut p = Parser {
         a,
         path_map: HashMap::new(),
+        yaml_version: String::new(),
+        secondary_tag_directive: false,
     };
     let mut bodies = Vec::new();
     for d in &docs {
