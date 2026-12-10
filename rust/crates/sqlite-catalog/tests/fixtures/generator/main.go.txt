@@ -1,0 +1,442 @@
+// Fixture generator for the Rust crate sqlite-catalog (rust/crates/sqlite-catalog).
+//
+// It builds SQLite databases with the real SQLite that tbls' Go build links
+// (mattn/go-sqlite3 v1.14.53, SQLite 3.54.1, tags sqlite_fts5 sqlite_json1) and records the
+// answers go-sqlite3 gives to the statements the tbls SQLite driver sends, so the Rust crate
+// can be tested without any C in its dependency tree.
+//
+// Build: go build -tags "sqlite_fts5 sqlite_json1" -o gen .
+//
+//	gen version                               -> sqlite_version() and PRAGMA compile_options
+//	gen funcs                                 -> pragma_function_list as TSV (name, narg, type)
+//	gen build <manifest.tsv>                  -> each line "<script.sql>\t<out.db>\t<page size>":
+//	                                             builds out.db (removed first) with db.Exec of
+//	                                             "PRAGMA page_size = N;" + script (N = 0: no pragma);
+//	                                             prints one JSON line per failed script
+//	gen buildlines <manifest.tsv>             -> like build, one statement per line, failing
+//	                                             statements skipped
+//	gen wal <script.sql> <extra.sql> <out.db> -> builds out.db in WAL mode: script committed in
+//	                                             the WAL (no checkpoint), then extra.sql run in an
+//	                                             open transaction that spills uncommitted frames;
+//	                                             out.db and out.db-wal are copied while the
+//	                                             writer is still open (the transaction is then
+//	                                             rolled back on the original, not on the copy)
+//	gen hot <script.sql> <extra.sql> <out.db> -> same in rollback-journal mode: out.db-journal is
+//	                                             a hot journal
+//	gen reserve <script.sql> <out.db> <n>   -> builds out.db with 1024-byte pages and n reserved
+//	                                             bytes at the end of each page
+//	gen dump <manifest.tsv> <out.jsonl>       -> each line "<name>\t<db>": records the statements
+//	                                             of drivers/sqlite (in the order the driver sends
+//	                                             them, continuing after errors) plus a few extra
+//	                                             probes, one JSON object per statement
+package main
+
+import (
+	"bufio"
+	"context"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/mattn/go-sqlite3"
+)
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func emit(w io.Writer, v any) {
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	must(enc.Encode(v))
+}
+
+// val encodes one scanned value: JSON null, number (int64), string (valid UTF-8 TEXT), or
+// {"r": "<float>"}, {"b": "<hex>"} (BLOB), {"tx": "<hex>"} (TEXT that is not valid UTF-8).
+func val(v any) any {
+	switch x := v.(type) {
+	case nil:
+		return nil
+	case int64:
+		return x
+	case float64:
+		return map[string]string{"r": strconv.FormatFloat(x, 'g', -1, 64)}
+	case string:
+		if utf8.ValidString(x) {
+			return x
+		}
+		return map[string]string{"tx": hex.EncodeToString([]byte(x))}
+	case []byte:
+		return map[string]string{"b": hex.EncodeToString(x)}
+	case bool:
+		if x {
+			return int64(1)
+		}
+		return int64(0)
+	default:
+		return map[string]string{"?": fmt.Sprintf("%T %v", v, v)}
+	}
+}
+
+type answer struct {
+	Cols  []string `json:"cols"`
+	Rows  [][]any  `json:"rows"`
+	Err   *string  `json:"err"`
+	ErrAt string   `json:"err_at,omitempty"`
+}
+
+func run(db *sql.DB, q string, params ...string) answer {
+	args := make([]any, len(params))
+	for i, p := range params {
+		args[i] = p
+	}
+	a := answer{Cols: []string{}, Rows: [][]any{}}
+	rows, err := db.Query(q, args...)
+	if err != nil {
+		s := err.Error()
+		a.Err = &s
+		a.ErrAt = "query"
+		return a
+	}
+	defer rows.Close()
+	cols, err := rows.Columns()
+	must(err)
+	a.Cols = cols
+	for rows.Next() {
+		dest := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range dest {
+			ptrs[i] = &dest[i]
+		}
+		must(rows.Scan(ptrs...))
+		row := make([]any, len(cols))
+		for i, d := range dest {
+			row[i] = val(d)
+		}
+		a.Rows = append(a.Rows, row)
+	}
+	if err := rows.Err(); err != nil {
+		s := err.Error()
+		a.Err = &s
+		a.ErrAt = "next"
+	}
+	return a
+}
+
+// str is what the driver's Scan into a Go string gives (enough to drive the dump).
+func str(x any) string {
+	switch v := x.(type) {
+	case nil:
+		return ""
+	case string:
+		return v
+	default:
+		return fmt.Sprint(v)
+	}
+}
+
+const (
+	qVersion  = "SELECT sqlite_version();"
+	qTables   = "\nSELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');"
+	qIndexSQL = "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;\n"
+	qTriggers = "\nSELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;\n"
+	qPK       = "SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;"
+)
+
+// Statement kinds of the reference files; the SQL text of each is rebuilt from the kind and
+// its arguments exactly as the driver formats it:
+//
+//	v  SELECT sqlite_version();                          (no argument)
+//	m  SELECT name, type, sql FROM sqlite_master ...     (no argument)
+//	x  PRAGMA table_xinfo(`A`)          f  PRAGMA foreign_key_list(`A`)
+//	l  PRAGMA index_list(`A`)           i  PRAGMA index_info(`A`)
+//	s  SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;
+//	t  SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ...
+//	p  SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;
+var kindSQL = map[string]string{"v": qVersion, "m": qTables, "s": qIndexSQL, "t": qTriggers, "p": qPK,
+	"x": "PRAGMA table_xinfo(`%s`)", "f": "PRAGMA foreign_key_list(`%s`)",
+	"l": "PRAGMA index_list(`%s`)", "i": "PRAGMA index_info(`%s`)"}
+
+// dump writes one JSON line per database: {"db", "cols": {kind: column names}, "q": [...]},
+// each statement {"k": kind, "a": arguments, "d": 1 if the driver sends it in this order
+// (0 for extra probes), "r": rows, "e": error text or null, "at": "next" when the error
+// came from rows.Err() rather than Query}.
+func dump(w io.Writer, name, path string) {
+	db, err := sql.Open("sqlite3", path)
+	must(err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	cols := map[string][]string{}
+	qs := []map[string]any{}
+	rec := func(kind string, driver bool, args ...string) answer {
+		q := kindSQL[kind]
+		var params []string
+		if strings.Contains(q, "%s") {
+			q = fmt.Sprintf(q, args[0])
+		} else {
+			params = args
+		}
+		a := run(db, q, params...)
+		if a.Err == nil || len(a.Cols) > 0 {
+			cols[kind] = a.Cols
+		}
+		if args == nil {
+			args = []string{}
+		}
+		e := map[string]any{"k": kind, "a": args, "r": a.Rows, "e": a.Err}
+		if !driver {
+			e["d"] = 0
+		}
+		if a.ErrAt == "next" {
+			e["at"] = "next"
+		}
+		qs = append(qs, e)
+		return a
+	}
+	rec("v", true)
+	tables := rec("m", true)
+	names := []string{}
+	for _, r := range tables.Rows {
+		tname := str(r[0])
+		names = append(names, tname)
+		rec("x", true, tname)
+		fks := rec("f", true, tname)
+		seen := map[string]bool{}
+		for _, fr := range fks.Rows {
+			if len(fr) > 4 && fr[4] == nil {
+				parent := str(fr[2])
+				if !seen[parent] {
+					seen[parent] = true
+					rec("p", true, parent)
+				}
+			}
+		}
+		idx := rec("l", true, tname)
+		for _, ir := range idx.Rows {
+			iname := str(ir[1])
+			rec("i", true, iname)
+			if str(ir[3]) == "c" {
+				rec("s", true, tname, iname)
+			}
+		}
+		rec("t", true, tname)
+	}
+	// Extra probes (the same statements with other arguments).
+	for _, n := range names {
+		rec("p", false, n)
+		if u := strings.ToUpper(n); u != n {
+			rec("p", false, u)
+		}
+	}
+	rec("p", false, "no_such_table_zz")
+	rec("x", false, "no_such_table_zz")
+	rec("i", false, "no_such_index_zz")
+	all := run(db, "SELECT type, name, tbl_name FROM sqlite_master ORDER BY rowid")
+	if all.Err == nil {
+		for _, r := range all.Rows {
+			if str(r[0]) == "index" {
+				iname, tname := str(r[1]), str(r[2])
+				rec("i", false, iname)
+				rec("s", false, tname, iname)
+			}
+		}
+	}
+	emit(w, map[string]any{"db": name, "cols": cols, "q": qs})
+}
+
+func readManifest(p string) [][]string {
+	f, err := os.Open(p)
+	must(err)
+	defer f.Close()
+	var out [][]string
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	for sc.Scan() {
+		if sc.Text() == "" {
+			continue
+		}
+		out = append(out, strings.Split(sc.Text(), "\t"))
+	}
+	must(sc.Err())
+	return out
+}
+
+func build(script, out string, pageSize int) error {
+	b, err := os.ReadFile(script)
+	must(err)
+	_ = os.Remove(out)
+	db, err := sql.Open("sqlite3", out)
+	must(err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	s := string(b)
+	if pageSize > 0 {
+		s = fmt.Sprintf("PRAGMA page_size = %d;\n", pageSize) + s
+	}
+	_, err = db.Exec(s)
+	return err
+}
+
+func copyFile(from, to string) {
+	b, err := os.ReadFile(from)
+	if os.IsNotExist(err) {
+		_ = os.Remove(to)
+		return
+	}
+	must(err)
+	must(os.WriteFile(to, b, 0o644))
+}
+
+// snapshot builds a database with script committed, then runs extra inside an open
+// transaction with a tiny cache so that it spills, and copies the files while the writer is
+// still open.
+func snapshot(script, extra, out, mode string) {
+	tmp := out + ".work"
+	for _, s := range []string{"", "-wal", "-shm", "-journal"} {
+		_ = os.Remove(tmp + s)
+		_ = os.Remove(out + s)
+	}
+	db, err := sql.Open("sqlite3", tmp)
+	must(err)
+	db.SetMaxOpenConns(1)
+	if mode == "wal" {
+		_, err = db.Exec("PRAGMA page_size = 512; PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0;")
+	} else {
+		_, err = db.Exec("PRAGMA page_size = 512; PRAGMA journal_mode = DELETE;")
+	}
+	must(err)
+	b, err := os.ReadFile(script)
+	must(err)
+	_, err = db.Exec(string(b))
+	must(err)
+	e, err := os.ReadFile(extra)
+	must(err)
+	tx, err := db.Begin()
+	must(err)
+	_, err = tx.Exec("PRAGMA cache_size = 1;")
+	must(err)
+	if len(strings.TrimSpace(string(e))) > 0 {
+		_, err = tx.Exec(string(e))
+		must(err)
+	}
+	copyFile(tmp, out)
+	copyFile(tmp+"-wal", out+"-wal")
+	copyFile(tmp+"-journal", out+"-journal")
+	must(tx.Rollback())
+	must(db.Close())
+	for _, s := range []string{"", "-wal", "-shm", "-journal"} {
+		_ = os.Remove(tmp + s)
+	}
+}
+
+func main() {
+	switch os.Args[1] {
+	case "version":
+		db, err := sql.Open("sqlite3", ":memory:")
+		must(err)
+		emit(os.Stdout, run(db, "SELECT sqlite_version()"))
+		emit(os.Stdout, run(db, "PRAGMA compile_options"))
+	case "q":
+		// gen q <script.sql or -> <sql>...: builds a scratch database from the script (or
+		// uses an empty one) and prints the answers of the statements (exploration only).
+		f, err := os.CreateTemp("", "q*.db")
+		must(err)
+		path := f.Name()
+		f.Close()
+		defer os.Remove(path)
+		db, err := sql.Open("sqlite3", path)
+		must(err)
+		db.SetMaxOpenConns(1)
+		if os.Args[2] != "-" {
+			b, err := os.ReadFile(os.Args[2])
+			must(err)
+			if _, err := db.Exec(string(b)); err != nil {
+				fmt.Println("BUILD ERROR:", err)
+				return
+			}
+		}
+		for _, q := range os.Args[3:] {
+			emit(os.Stdout, run(db, q))
+		}
+	case "funcs":
+		db, err := sql.Open("sqlite3", ":memory:")
+		must(err)
+		a := run(db, "SELECT name, narg, type, flags FROM pragma_function_list ORDER BY name, narg, type")
+		for _, r := range a.Rows {
+			fmt.Printf("%s\t%s\t%s\t%s\n", str(r[0]), str(r[1]), str(r[2]), str(r[3]))
+		}
+	case "build":
+		for _, l := range readManifest(os.Args[2]) {
+			ps, err := strconv.Atoi(l[2])
+			must(err)
+			if err := build(l[0], l[1], ps); err != nil {
+				_ = os.Remove(l[1])
+				emit(os.Stdout, map[string]any{"script": filepath.Base(l[0]), "error": err.Error()})
+			}
+		}
+	case "reserve":
+		// gen reserve <script.sql> <out.db> <n>: page size 1024 with n reserved bytes per page.
+		n, err := strconv.Atoi(os.Args[4])
+		must(err)
+		_ = os.Remove(os.Args[3])
+		db, err := sql.Open("sqlite3", os.Args[3])
+		must(err)
+		db.SetMaxOpenConns(1)
+		conn, err := db.Conn(context.Background())
+		must(err)
+		_, err = conn.ExecContext(context.Background(), "PRAGMA page_size = 1024;")
+		must(err)
+		must(conn.Raw(func(dc any) error {
+			return dc.(*sqlite3.SQLiteConn).SetFileControlInt("main", 38, n)
+		}))
+		b, err := os.ReadFile(os.Args[2])
+		must(err)
+		_, err = conn.ExecContext(context.Background(), string(b))
+		must(err)
+		must(conn.Close())
+		must(db.Close())
+	case "buildlines":
+		// gen buildlines <manifest.tsv>: like build, but every line of a script is one
+		// statement, run on its own; failing statements are skipped.
+		for _, l := range readManifest(os.Args[2]) {
+			b, err := os.ReadFile(l[0])
+			must(err)
+			_ = os.Remove(l[1])
+			db, err := sql.Open("sqlite3", l[1])
+			must(err)
+			db.SetMaxOpenConns(1)
+			if l[2] != "0" {
+				_, err = db.Exec("PRAGMA page_size = " + l[2])
+				must(err)
+			}
+			for _, stmt := range strings.Split(string(b), "\n") {
+				if strings.TrimSpace(stmt) != "" {
+					_, _ = db.Exec(stmt)
+				}
+			}
+			must(db.Close())
+		}
+	case "wal", "hot":
+		snapshot(os.Args[2], os.Args[3], os.Args[4], os.Args[1])
+	case "dump":
+		f, err := os.Create(os.Args[3])
+		must(err)
+		w := bufio.NewWriter(f)
+		for _, l := range readManifest(os.Args[2]) {
+			dump(w, l[0], l[1])
+		}
+		must(w.Flush())
+		must(f.Close())
+	default:
+		panic("unknown mode " + os.Args[1])
+	}
+}

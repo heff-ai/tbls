@@ -129,8 +129,8 @@ Temporary scaffolding that the lift removes (the Go fallback in `rust/app`, the 
 bridged units, ADR-002) is not an exception.
 
 ### Exceptions
-1. Pending evaluation (the user asked for it before deciding, 2026-12-10): `drivers-sqlite-rs`
-   links C SQLite 3.54.1 through `rusqlite` (`libsqlite3-sys`, bundled, FFI). A pure-Rust engine
+1. Closed by ADR-016 (no exception needed): `drivers-sqlite-rs` linked C SQLite 3.54.1 through
+   `rusqlite` (`libsqlite3-sys`, bundled, FFI); it now uses the pure-Rust `sqlite-catalog`. A pure-Rust engine
    (Turso/Limbo and any other native option) is being evaluated against the catalog queries and
    pragmas tbls uses: [research/pure-rust-sqlite.md](research/pure-rust-sqlite.md).
 2. Approved (2026-12-10, by the user): external subcommands (`tbls-<name>` on `PATH`,
@@ -236,3 +236,21 @@ deflated with miniz_oxide (pure Rust), so compressed bytes, sizes and offsets di
 Go's temp-file leak (`$TMPDIR/tbls.xlsx<random>` left behind on every run) is reproduced, as a
 known Go bug kept by the faithful translation; removing it is a change for the user to approve.
 Consequences: no recorded case holds xlsx bytes; `out -t xlsx` is answered in Rust.
+
+## ADR-016: Pure-Rust SQLite reader replaces C SQLite; no C left in the build
+Status: accepted (2026-12-10); supersedes ADR-010 and closes ADR-011 exception 1 without one
+Context: [research/pure-rust-sqlite.md](research/pure-rust-sqlite.md) (sections 1-9). No pure-Rust
+SQLite engine answers tbls' 9 catalog statements as C SQLite does; a read-only reader of the file
+format with a Rust port of SQLite's logic behind those statements does.
+Decision: `rust/crates/sqlite-catalog` (no dependencies, no unsafe) answers the driver's statements;
+`drivers-sqlite-rs` uses it, and `rusqlite`/`libsqlite3-sys` are gone, so the root
+`.cargo/config.toml` (`LIBSQLITE3_FLAGS`) is removed. It reports `sqlite_version()` 3.54.1, the
+version the Go build bundles, so outputs are unchanged. Proof: 0 mismatches against go-sqlite3 over
+2,782 databases and 166,598 statements (fixture, held-out, adversarial-view and mutated corpora;
+300,000 fuzzed files without a panic). Anything it cannot answer exactly declines: view columns
+using `pragma_*` table-valued functions, more than five same-named result columns, some nested
+FROM shapes; hot rollback journals; corrupt files; names with a backtick or NUL.
+Consequences: the dependency tree of `rust/app` has no C, FFI or WASM (only the OS bindings
+`libc`/`windows-sys`; `ring` appears in Cargo.lock as a disabled optional dependency of
+rustls-webpki and is never built). Test databases are written by the Go original's go-sqlite3,
+outside the Rust tree.

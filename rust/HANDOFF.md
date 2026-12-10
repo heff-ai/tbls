@@ -19,7 +19,7 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   progress), xlsx and `completion` decline to the original.
 - Library crates compile a bridge unit's `port.rs` through `#[path]` (see `cmd-rs/src/lib.rs`,
   `drivers-sqlite-rs/src/lib.rs`): two bridge crates in one binary clash on their FFI symbols.
-- SQLite needs the root `.cargo/config.toml` (ADR-010).
+- SQLite is read by the pure-Rust `crates/sqlite-catalog` (ADR-016); no C anywhere in the build.
 - Next: output formats (`output/yaml`, `output/config`, `output/dot`, `output/mermaid`,
   `output/plantuml`, `output/md`), then `lint` (config/lint.go), then the other drivers.
   Debug a decline with `cargo run --example why -- <command> <args>` in `rust/cmd-rs`, from a

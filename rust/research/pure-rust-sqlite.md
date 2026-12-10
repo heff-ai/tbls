@@ -316,3 +316,97 @@ python3 purity/check.py turso-probe
 
 `mini-probe q <db> out/functions.tsv '<statement>'...` answers single statements. The
 candidates always work on copies of the databases, because the driver opens READWRITE.
+
+## 9. Results: the production reader (`rust/crates/sqlite-catalog`, 2026-12-10)
+
+Recommendation 2 is done. `drivers-sqlite-rs` now reads SQLite through
+`rust/crates/sqlite-catalog` and no longer depends on `rusqlite` / `libsqlite3-sys`.
+`cargo tree -e normal,build` of `drivers-sqlite-rs` lists only `regex` (with `aho-corasick`,
+`memchr`, `regex-automata`, `regex-syntax`), `schema-rs` and `sqlite-catalog`: no `*-sys`
+crate, no `cc`/`bindgen` build script, no `links`. `sqlite-catalog` has no dependencies
+(`serde_json` is a dev-dependency of its tests), uses `#![forbid(unsafe_code)]`, and denies
+`unwrap`/`expect`/`panic`/indexing in the library (clippy).
+
+### Design
+
+| File | Lines | What it is |
+| --- | ---: | --- |
+| `file.rs` | 728 | Pager: header checks (`lockBtree`), page sizes 512..65536, reserved bytes, UTF-8/16le/16be text, overflow chains, table/index B-tree walks with SQLite's corruption checks (cell bounds, empty interior children, depth, cycles), records (`OP_Column` size checks), WAL recovery (`walIndexRecover`), journal check, change fingerprint |
+| `token.rs` | 924 | `sqlite3GetToken`, the 147 keywords, the fallback-to-ID set, `sqlite3Dequote` |
+| `parser.rs` | 2261 | The `parse.y` subset of CREATE TABLE/INDEX/VIEW/TRIGGER/VIRTUAL TABLE and all of SELECT and expressions, including the parser's rewrites (`IN ()`, `IN (x)`, `AND` folding, LIKE/GLOB/`->` as functions) |
+| `schema.rs` | 1161 | build.c (`sqlite3AddColumn` ... `sqlite3EndTable`, `sqlite3CreateIndex`, `sqlite3CreateForeignKey`, WITHOUT ROWID, STRICT) and `sqlite3InitCallback`'s schema checks (`malformed database schema`) |
+| `vtab.rs` | 851 | xConnect of fts3/fts4/fts4aux, fts5 (reads `%_config`), fts5vocab, rtree/rtree_i32 (checks the node table), fts3tokenize; their declared schemas; `no such module: X` |
+| `resolve.rs` | 2901 | View columns: `selectExpander`, `sqlite3ProcessJoin` (NATURAL/USING/ON, RIGHT/FULL with coalesce), CTEs incl. recursive, `resolveSelectStep`/`resolveExprStep`/`lookupName`, aggregates/windows, `sqlite3SelectCheckOnClauses`, `sqlite3ColumnsFromExprList`, `sqlite3SubqueryColumnTypes`; SQLite's walk order and error bookkeeping so that the reported error is SQLite's |
+| `functions.rs` | 261 | The Go build's `pragma_function_list` (154 entries) and `sqlite3FindFunction`'s matching |
+| `ast.rs`, `lib.rs` | 889 | AST; the `Database` API and the pragma row layouts of pragma.c |
+
+Total 9,976 lines of library code, plus 578 lines of tests (`tests/reference.rs`,
+`tests/fuzz.rs`) and 14 unit tests.
+
+API: `Database::open(path)` / `Database::from_bytes(db, wal)`, then `sqlite_version()`
+(`"3.54.1"`), `master_tables()`, `table_xinfo(t)`, `table_info(t)`, `foreign_key_list(t)`,
+`index_list(t)`, `index_info(i)`, `index_sql(t, i)`, `triggers(t)`, `pk_columns(t)`,
+`schema_rows()`, and `query(sql, params)` for the driver's exact statement texts. Results are
+`Rows { columns, rows: Vec<Vec<Value>> }`; errors are `Error::Sqlite(msg)` (SQLite's message)
+or `Error::Unsupported(reason)` (fall back to Go).
+
+Decisions:
+
+- **Version**: `sqlite_version()` is `3.54.1`, the SQLite of go-sqlite3 v1.14.53 whose answers
+  are reproduced, so `driver.database_version` and the app-cases are unchanged.
+- **WAL**: a `-wal` file is read with SQLite's recovery rules (committed frames up to the last
+  valid commit frame); uncommitted frames are ignored. **Rollback journal**: a `-journal`
+  whose first byte is not 0 (hot, or a writer in progress) answers `Unsupported`, because
+  SQLite would roll it back first. No locks are taken: the header change counter and the WAL
+  size are read again after loading; on a change the load is retried (3 times), then
+  `Unsupported`.
+- **Open**: `Sqlite::open` creates a missing file empty (0 bytes, mode 0644), as
+  `sqlite3_open_v2(READWRITE|CREATE)` does; a 0-byte file is an empty database. `:memory:` and
+  `""` are empty. Directories, `file:` URIs and DSN parameters are `Unsupported`.
+- **Corrupt or unexpected files** answer `Unsupported` (never a panic, never a different
+  answer); `malformed database schema` follows SQLite where the corpora show its message.
+
+### Corpora and results
+
+All databases were written and all reference answers recorded by go-sqlite3 v1.14.53 (the
+Go generator in `tests/fixtures/generator/`); the committed corpora are 28 MB of files
+(2.4 MB compressed). "Unsupported" counts statements answered `Unsupported`; a mismatch is
+any other answer that differs from SQLite's rows or error text.
+
+| Corpus | Databases | Statements | Identical | Unsupported | Mismatches |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| drivers (196 fixture scripts + `testdb.sqlite3`) | 197 | 23,133 | 23,128 | 5 (backtick names) | 0 |
+| formats (page sizes, encodings, WAL, journals, ...) | 29 | 12,156 | 11,863 | 293 (all of `hot_journal.db`) | 0 |
+| held-out 1 (evaluation generator, seeds 20261211/4242) | 372 | 32,587 | 32,587 | 0 | 0 |
+| held-out 2 (seeds 20261212/777) | 384 | 22,000 | 22,000 | 0 | 0 |
+| mutated (corrupted databases) | 400 | 7,363 | 6,079 | 1,284 | 0 |
+| views3 (adversarial views, seed 31337) | 400 | 20,003 | 19,908 | 95 (`pragma_table_info` in FROM) | 0 |
+| views4 (held out, not committed, seed 4747) | 1,000 | 49,356 | 49,148 | 208 (205 `pragma_*` in FROM, 3 with more than five result columns of one name) | 0 |
+
+- views4 was generated once the resolver passed views3. Its first run had 6 mismatches in
+  2 views, both about which error SQLite reports after an earlier one: `resolveExprStep`
+  aborts on the `TK_LIMIT` node before resolving a LIMIT once an error is recorded, and
+  `resolveFromTermToCte` matches no CTE after an error. Both were ported; RIGHT and FULL JOIN
+  (previously `Unsupported`, 573 views3 statements) were ported afterwards from
+  `sqlite3ProcessJoin` / `lookupName` / `selectExpander` and checked on views3, views4 and 27
+  hand-written joins.
+- `tests/fuzz.rs` mutates the fixtures (header fields, cell pointers, varints, page copies,
+  truncation, SQL text, WAL frames): 300,000 images per long run (seed 246813579, 86,406 of
+  them loadable) with no panic; the default `cargo test` runs 4,000.
+- `rust/drivers-sqlite-rs`: `tests/analyze.rs` passes byte for byte (196 scripts, 222 checks,
+  0 mismatches; 5 sequences, 22 checks, 0 mismatches), analyzing the committed go-sqlite3
+  databases. Its only `Unsupported` cases are the pre-existing `backtick_index` and
+  `backtick_table`; no view case became `Unsupported`.
+
+`Unsupported` remains for: views using eponymous `pragma_*` table-valued functions, parenthesized
+joins kept as nested FROM terms, multi-row `VALUES`, row-value `IN` lists, compound ORDER BY
+terms that are expressions, more than five result columns with one name (SQLite adds a random
+suffix), very deep nesting; table/index names with a backtick (driver); corrupt files, hot
+journals, text invalid in the database encoding.
+
+### Build configuration
+
+Nothing in the repository links `libsqlite3-sys` any more (`rust/app/Cargo.lock` and
+`rust/cmd-rs/Cargo.lock` no longer list it), so the root `.cargo/config.toml`, whose only
+content is `LIBSQLITE3_FLAGS`, can be removed and ADR-010 superseded; the crate-local
+`rust/drivers-sqlite-rs/.cargo/config.toml` is already gone.

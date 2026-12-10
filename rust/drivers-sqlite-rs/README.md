@@ -16,35 +16,34 @@ driver.analyze(&mut s)?;
 
 ## Public API
 
-- `Sqlite::new(rusqlite::Connection)` (Go `New`), `Sqlite::open(dsn)` (what `sql.Open` +
-  `Ping` do with go-sqlite3: `sqlite3_open_v2(FULLMUTEX|READWRITE|CREATE|URI)`, then
-  `PRAGMA busy_timeout = 5000`), `Sqlite::connection()`.
+- `Sqlite::open(dsn)`: what `sql.Open` + `Ping` do with go-sqlite3
+  (`sqlite3_open_v2(FULLMUTEX|READWRITE|CREATE|URI)`): an existing regular file is used as is,
+  a missing file is created empty (0 bytes, mode 0644 before the umask; it analyzes as an
+  empty schema), `""` and `:memory:` are an empty database. The file is never written
+  otherwise and no lock is taken.
 - `Sqlite::analyze(&mut Schema)` (Go `Analyze`, with the process-wide shadow-table list),
   `Sqlite::analyze_with_shadow_tables(&mut Schema, &mut Vec<String>)` (same with an explicit
   list), `Sqlite::info()` (Go `Info`), `shadow_tables()` (snapshot of the process-wide list).
-- `GO_SQLITE_VERSION`, `GO_COMPILE_OPTIONS`, `linked_sqlite(&Connection)`.
-- Re-exports `rusqlite`, `schema_rs::{Error, Result}`. `Error::Go(msg)` displays exactly the
-  Go `err.Error()`; `Error::Unsupported(reason)` means: fall back to the Go original.
+- `GO_SQLITE_VERSION` (`3.54.1`).
+- Re-exports `schema_rs::{Error, Result}`. `Error::Go(msg)` displays exactly the Go
+  `err.Error()`; `Error::Unsupported(reason)` means: fall back to the Go original.
 
-## SQLite build
+Each `analyze`/`info` call reads the file afresh (one consistent snapshot per call, like
+one go-sqlite3 connection).
 
-go-sqlite3 v1.14.53 (tbls' `go.mod`) bundles **SQLite 3.54.1**; rusqlite 0.43.0 /
-libsqlite3-sys 0.40.0 (`bundled`) bundle the same 3.54.1, so `driver.database_version` and
-every PRAGMA answer are the same. The two builds differ in compile options by default
-(libsqlite3-sys adds `dbstat`, `soundex()`, STAT4, foreign keys on by default, ... and lacks
-`SQLITE_ENABLE_UPDATE_DELETE_LIMIT`, `SQLITE_OMIT_DEPRECATED`, ...). Output does depend on
-that: a view using `soundex()` or a `dbstat` virtual table analyzes fine with the default
-libsqlite3-sys build but fails in Go (`no such function: soundex`, `no such module: dbstat`;
-both are fixtures). So:
+## SQLite
 
-- `.cargo/config.toml` sets `LIBSQLITE3_FLAGS` so the bundled build has exactly the Go
-  build's `PRAGMA compile_options` (tags `sqlite_fts5 sqlite_json1`: FTS3/FTS3_PARENTHESIS,
-  FTS5, RTREE, UPDATE_DELETE_LIMIT, OMIT_DEPRECATED, ...; JSON is built in). The
-  `linked_sqlite_is_the_go_build` test checks it.
-- `analyze`/`info` check the linked library at runtime (version and compile options, except
-  `COMPILER=`) and return `Unsupported` if it differs. **A crate that links this one (e.g.
-  `rust/app`) must set the same `LIBSQLITE3_FLAGS`** (cargo reads `.cargo/config.toml` from
-  the directory it is run in), otherwise every SQLite analysis falls back to Go.
+No C SQLite is linked. The database is read by `rust/crates/sqlite-catalog`, a pure-Rust,
+read-only reader of the SQLite file format that answers exactly the statements this driver
+sends (`sqlite_version()`, the `sqlite_master` queries, `PRAGMA table_xinfo` /
+`foreign_key_list` / `index_list` / `index_info`, `pragma_table_info(?)`) the way SQLite
+3.54.1 does with the Go build's compile options (go-sqlite3 v1.14.53, tags
+`sqlite_fts5 sqlite_json1`): `driver.database_version` is `3.54.1`, a view using
+`soundex()` fails with `no such function: soundex`, a `dbstat` table with
+`no such module: dbstat`, and so on. Where that crate cannot be sure to answer like SQLite
+(a view using a construct whose name-resolution rules it does not port, a corrupt file, a
+hot rollback journal) it answers `Unsupported`, which this driver passes on. See
+`rust/crates/sqlite-catalog/src/lib.rs` and `rust/research/pure-rust-sqlite.md`.
 
 ## Faithfulness notes (all kept from Go)
 
@@ -76,13 +75,15 @@ both are fixtures). So:
 - Text that is not valid UTF-8 (names, SQL, defaults).
 - Scans Go would do differently from this port: a REAL into a Go `string`
   (`strconv.FormatFloat`), a non-integer into `int`.
-- SQLite errors carrying an OS errno (`SQLITE_CANTOPEN`, `SQLITE_IOERR`: go-sqlite3 appends
-  `": " + errno`), errors rusqlite raises on its own, and every open error.
-- go-sqlite3 DSN parameters (`?_foreign_keys=1`, ...).
-- A linked SQLite that is not the Go build (see above).
+- Every open error and every read error (go-sqlite3 appends the OS errno to those
+  messages), a DSN that is a directory, `file:` URIs and go-sqlite3 DSN parameters
+  (`?_foreign_keys=1`, ...).
+- What `sqlite-catalog` answers `Unsupported` (see above).
 
 ## Proof
 
-`tests/analyze.rs` builds each `tests/fixtures/sql/*.sql` with rusqlite, analyzes it and
-compares `to_json_output(false/true)` byte for byte with what the Go probe printed, or the
+`tests/analyze.rs` analyzes, for each `tests/fixtures/sql/*.sql`, the database go-sqlite3
+built from that script (committed as
+`rust/crates/sqlite-catalog/tests/fixtures/drivers/<case>.db`, copied to a temporary file
+first) and compares `to_json_output(false/true)` byte for byte with what the Go probe printed, or the
 exact Go error text. See `tests/fixtures/README.md`.

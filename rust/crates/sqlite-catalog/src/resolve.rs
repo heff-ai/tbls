@@ -6,9 +6,9 @@
 //!
 //! The port keeps SQLite's walk order and error bookkeeping (`sqlite3ErrorMsg` replaces the
 //! message and later steps may record another one), so that the reported error is SQLite's.
-//! Constructs whose rules are not ported answer `Unsupported`: RIGHT and FULL joins,
-//! parenthesized joins kept as nested FROM terms, table-valued functions other than
-//! `json_each` / `json_tree`, compound ORDER BY terms that are expressions, and a few others.
+//! Constructs whose rules are not ported answer `Unsupported`: parenthesized joins kept as
+//! nested FROM terms, table-valued functions other than `json_each` / `json_tree`, compound
+//! ORDER BY terms that are expressions, multi-row VALUES, and a few others.
 
 use std::collections::HashMap;
 
@@ -22,6 +22,10 @@ use crate::schema::{
     Schema, TabKind, Table, affinity_type, is_rowid, stricmp,
 };
 use crate::token::tk;
+
+/// `SQLITE_AFF_DEFER`: the affinity of the coalesce() of a FULL JOIN ... USING column is
+/// that of its first argument.
+const AFF_DEFER: u8 = 0x58;
 
 type VtabCols = HashMap<String, crate::Result<Vec<Column>>>;
 
@@ -723,7 +727,9 @@ impl Ctx<'_> {
 
     /// `resolveFromTermToCte`: 0 no match, 1 matched, 2 error.
     fn resolve_from_term_to_cte(&mut self, it: &mut SrcItem) -> Result<u8, Error> {
-        if self.with.is_empty() || it.db.is_some() {
+        // No WITH on the stack, or prior errors (SQLite: "might have left pParse->pWith
+        // in a goofy state, so go no further"), or a schema-qualified name: no match.
+        if self.with.is_empty() || self.n_err > 0 || it.db.is_some() {
             return Ok(0);
         }
         let Some(name) = it.name.clone() else {
@@ -900,12 +906,7 @@ impl Ctx<'_> {
 
     /// `sqlite3ProcessJoin`; true on error.
     fn process_join(&mut self, p: &mut Select) -> Result<bool, Error> {
-        if p.src
-            .iter()
-            .any(|it| it.jointype & (jt::RIGHT | jt::LTORJ) != 0)
-        {
-            return unsup("RIGHT or FULL JOIN");
-        }
+        let has_right_join = p.src.first().is_some_and(|f| f.jointype & jt::LTORJ != 0);
         let n = p.src.len();
         for i in 0..n.saturating_sub(1) {
             let Some(right) = p.src.get(i + 1) else { break };
@@ -936,6 +937,9 @@ impl Ctx<'_> {
                     r.using = Some(using);
                     r.synth_using = true;
                 }
+                if self.n_err > 0 {
+                    return Ok(true);
+                }
             }
             let (using, synth) = match p.src.get(i + 1) {
                 Some(r) => (r.using.clone(), r.synth_using),
@@ -951,6 +955,27 @@ impl Ctx<'_> {
                         ));
                         return Ok(true);
                     };
+                    if has_right_join && self.n_err == 0 {
+                        // With a RIGHT or FULL JOIN in the FROM clause, every further table
+                        // on the left holding the column must name it in its own USING
+                        // (SQLite then joins on a coalesce() of them); otherwise the
+                        // reference is ambiguous. The error does not stop the join.
+                        let mut il = li;
+                        while let Some((nl, _)) =
+                            self.table_and_column_index(&p.src, il + 1, i, name, synth)
+                        {
+                            let in_using = p.src.get(nl).is_some_and(|x| {
+                                x.using
+                                    .as_ref()
+                                    .is_some_and(|u| u.iter().any(|c| stricmp(c, name)))
+                            });
+                            if !in_using {
+                                self.error(format!("ambiguous reference to {name} in USING()"));
+                                break;
+                            }
+                            il = nl;
+                        }
+                    }
                     let (Some(l), Some(r)) = (p.src.get(li), p.src.get(i + 1)) else {
                         continue;
                     };
@@ -1067,7 +1092,16 @@ impl Ctx<'_> {
                         continue;
                     }
                     let right = Expr::new(tk::ID, c.name.clone());
-                    let expr = if n_src > 1 {
+                    // Left of a RIGHT JOIN, a column named in a later USING stays unqualified
+                    // (it resolves to the right-most table or a coalesce()).
+                    let in_later_using = p.src.iter().skip(i + 1).any(|x| {
+                        x.using
+                            .as_ref()
+                            .is_some_and(|u| u.iter().any(|n| stricmp(n, &c.name)))
+                    });
+                    let qualify =
+                        from.jointype & jt::LTORJ == 0 || tname.is_some() || !in_later_using;
+                    let expr = if n_src > 1 && qualify {
                         let left = Expr::new(tk::ID, tab_name.clone());
                         let dot = Expr::binary(tk::DOT, left, right);
                         Expr::binary(tk::DOT, Expr::new(tk::ID, schema_name), dot)
@@ -1116,6 +1150,12 @@ impl Ctx<'_> {
                 win_defs: p.win_defn.clone(),
                 ..Default::default()
             }];
+            // SQLite keeps LIMIT and OFFSET under one TK_LIMIT node: resolveExprStep
+            // aborts on that node, before either child is visited, once any error has
+            // been recorded.
+            if p.limit.is_some() && self.n_err > 0 {
+                return Ok(ABORT);
+            }
             for e in [p.limit.as_mut(), p.offset.as_mut()].into_iter().flatten() {
                 if self.resolve_expr_names(&mut empty, e)? {
                     return Ok(ABORT);
@@ -1678,6 +1718,8 @@ impl Ctx<'_> {
         let mut cnt = 0usize;
         let mut matched: Option<(i32, i32, usize)> = None;
         let mut alias_hit: Option<(Expr, bool)> = None;
+        // Columns of a FULL JOIN ... USING match (pFJMatch): they become a coalesce().
+        let mut fj: Option<Vec<Expr>> = None;
         for level in (0..top).rev() {
             let Some(nc) = ncs.get(level) else { break };
             let mut cnt_tab = 0usize;
@@ -1708,12 +1750,19 @@ impl Ctx<'_> {
                             .using
                             .as_ref()
                             .is_some_and(|u| u.iter().any(|x| stricmp(x, col)));
-                        if in_using && s.jointype & jt::RIGHT == 0 {
+                        if !in_using {
+                            // Two tables with the column, not joined by USING: ambiguous.
+                            fj = None;
+                        } else if s.jointype & jt::RIGHT == 0 {
                             // An INNER or LEFT JOIN: use the left-most table.
                             continue;
-                        }
-                        if in_using {
-                            return unsup("RIGHT JOIN column lookup");
+                        } else if s.jointype & jt::LEFT == 0 {
+                            // A RIGHT JOIN: use the right-most table.
+                            cnt = 0;
+                            fj = None;
+                        } else if let Some(m) = matched {
+                            // A FULL JOIN: gather the matches for a coalesce().
+                            fj.get_or_insert_with(Vec::new).push(fj_column(m));
                         }
                     }
                     cnt += 1;
@@ -1784,6 +1833,20 @@ impl Ctx<'_> {
                 e.op = tk::TRUEFALSE;
                 return Ok(PRUNE);
             }
+        }
+        if cnt != 1
+            && let Some(mut list) = fj.take()
+            && list.len() + 1 == cnt
+            && let Some(m) = matched
+        {
+            list.push(fj_column(m));
+            e.op = tk::FUNCTION;
+            e.token = "coalesce".to_string();
+            e.left = None;
+            e.right = None;
+            e.list = Some(list);
+            e.aff = AFF_DEFER;
+            return Ok(PRUNE);
         }
         if cnt != 1 {
             let what = if cnt == 0 {
@@ -2290,79 +2353,71 @@ impl Ctx<'_> {
         }
     }
 
-    /// `sqlite3SelectCheckOnClauses` for LEFT joins (RIGHT joins are not ported): an ON clause
-    /// may not reference a table to the right of its join; true on error.
+    /// `sqlite3SelectCheckOnClauses`: an ON clause of an outer join (or of any join when the
+    /// FROM clause has a RIGHT or FULL JOIN) may not reference a table to the right of its
+    /// join, nor may some table-valued function arguments; true on error.
     fn check_on_clauses(&mut self, p: &Select, outer: &[Nc]) -> bool {
         let _ = outer;
-        let mut stack: Vec<(Vec<i32>, i32)> = vec![(p.src.iter().map(|i| i.cursor).collect(), -1)];
-        if let Some(w) = &p.where_
-            && self.check_on_expr(w, &mut stack)
-        {
-            return true;
+        let mut stack: Vec<OnCtx> = vec![OnCtx::new(&p.src)];
+        if let Some(w) = &p.where_ {
+            self.check_on_expr_inner(w, &mut stack, false);
         }
-        // Table-valued function arguments of terms before an outer join.
+        // Table-valued function arguments (the WHERE walk's error does not stop these).
         for (ii, it) in p.src.iter().enumerate() {
             let Some(args) = &it.func_args else { continue };
-            let join = p
-                .src
-                .iter()
-                .enumerate()
-                .skip(ii + 1)
-                .find(|(_, x)| x.jointype & jt::OUTER != 0);
-            if let Some((jj, _)) = join
-                && let Some(prev) = p.src.get(jj - 1)
-            {
+            let ijoin = if it.jointype & (jt::LTORJ | jt::RIGHT) != 0 {
+                it.cursor
+            } else {
+                p.src
+                    .iter()
+                    .enumerate()
+                    .skip(ii + 1)
+                    .find(|(_, x)| x.jointype & jt::OUTER != 0)
+                    .and_then(|(jj, _)| p.src.get(jj - 1))
+                    .map(|prev| prev.cursor)
+                    .unwrap_or(-1)
+            };
+            if ijoin >= 0 {
                 if let Some(top) = stack.last_mut() {
-                    top.1 = prev.cursor;
+                    top.ijoin = ijoin;
                 }
                 for a in args {
                     if self.check_on_expr_inner(a, &mut stack, true) {
-                        return true;
+                        break;
                     }
                 }
                 if let Some(top) = stack.last_mut() {
-                    top.1 = -1;
+                    top.ijoin = -1;
                 }
             }
         }
-        false
+        self.n_err > 0
     }
 
-    fn check_on_expr(&mut self, e: &Expr, stack: &mut Vec<(Vec<i32>, i32)>) -> bool {
-        self.check_on_expr_inner(e, stack, false)
-    }
-
-    fn check_on_expr_inner(
-        &mut self,
-        e: &Expr,
-        stack: &mut Vec<(Vec<i32>, i32)>,
-        func_arg: bool,
-    ) -> bool {
-        if e.has(ep::OUTER_ON) && stack.last().is_some_and(|t| t.1 < 0) {
+    fn check_on_expr_inner(&mut self, e: &Expr, stack: &mut Vec<OnCtx>, func_arg: bool) -> bool {
+        let root = stack.last().is_some_and(|t| {
+            t.ijoin < 0 && (e.has(ep::OUTER_ON) || (e.has(ep::INNER_ON) && t.has_right_join))
+        });
+        if root {
             if let Some(top) = stack.last_mut() {
-                top.1 = e.join_cursor;
+                top.ijoin = e.join_cursor;
             }
             let r = self.check_on_node(e, stack, func_arg);
             if let Some(top) = stack.last_mut() {
-                top.1 = -1;
+                top.ijoin = -1;
             }
             return r;
         }
         self.check_on_node(e, stack, func_arg)
     }
 
-    fn check_on_node(
-        &mut self,
-        e: &Expr,
-        stack: &mut Vec<(Vec<i32>, i32)>,
-        func_arg: bool,
-    ) -> bool {
+    fn check_on_node(&mut self, e: &Expr, stack: &mut Vec<OnCtx>, func_arg: bool) -> bool {
         if e.op == tk::COLUMN
             && let Some(c) = e.col
         {
-            for (cursors, ijoin) in stack.iter().rev() {
-                if let Some(ii) = cursors.iter().position(|&x| x == c.cursor) {
-                    if *ijoin >= 0 && cursors.iter().take(ii).any(|&x| x == *ijoin) {
+            for ctx in stack.iter().rev() {
+                if let Some(ii) = ctx.cursors.iter().position(|&x| x == c.cursor) {
+                    if ctx.ijoin >= 0 && ctx.cursors.iter().take(ii).any(|&x| x == ctx.ijoin) {
                         self.error(format!(
                             "{} references tables to its right",
                             if func_arg {
@@ -2396,7 +2451,7 @@ impl Ctx<'_> {
             while let Some(q) = cur {
                 let nested = !q.src.is_empty();
                 if nested {
-                    stack.push((q.src.iter().map(|i| i.cursor).collect(), -1));
+                    stack.push(OnCtx::new(&q.src));
                 }
                 let mut exprs: Vec<&Expr> = q.elist.iter().map(|i| &i.expr).collect();
                 exprs.extend(q.where_.iter());
@@ -2439,6 +2494,12 @@ impl Ctx<'_> {
                 .unwrap_or(0),
             tk::CAST_E => affinity_type(&e.token),
             tk::VECTOR => e
+                .list
+                .as_ref()
+                .and_then(|l| l.first())
+                .map(|x| self.expr_affinity(x))
+                .unwrap_or(0),
+            tk::FUNCTION if e.aff == AFF_DEFER => e
                 .list
                 .as_ref()
                 .and_then(|l| l.first())
@@ -2737,6 +2798,35 @@ fn expr_and(left: Option<Expr>, right: Expr) -> Expr {
 }
 
 /// `sqlite3CreateColumnExpr`.
+/// `CheckOnCtx`: one FROM clause of the ON-clause check.
+struct OnCtx {
+    cursors: Vec<i32>,
+    /// The cursor of the right-hand table of the join whose ON clause is being walked.
+    ijoin: i32,
+    has_right_join: bool,
+}
+
+impl OnCtx {
+    fn new(src: &[SrcItem]) -> Self {
+        OnCtx {
+            cursors: src.iter().map(|i| i.cursor).collect(),
+            ijoin: -1,
+            has_right_join: src.first().is_some_and(|f| f.jointype & jt::LTORJ != 0),
+        }
+    }
+}
+
+/// `extendFJMatch`: a column of one table of a FULL JOIN ... USING match.
+fn fj_column((cursor, icol, table): (i32, i32, usize)) -> Expr {
+    let mut e = Expr::new(tk::COLUMN, "");
+    e.col = Some(ColRef {
+        cursor,
+        icol,
+        table,
+    });
+    e
+}
+
 fn column_expr(it: &SrcItem, icol: usize, cx: &Ctx) -> Expr {
     let table = it.tab.unwrap_or(0);
     let ipk = cx.tab(table).map(|t| t.ipkey).unwrap_or(-1);

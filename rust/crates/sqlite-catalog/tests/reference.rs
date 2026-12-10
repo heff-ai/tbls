@@ -19,6 +19,15 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
+/// The directory holding `<corpus>.jsonl` and `<corpus>/`: the committed fixtures, or for
+/// the held-out `views4` corpus (kept outside the repository) `SQLITE_CATALOG_EXTRA_FIXTURES`.
+fn base(corpus: &str) -> Option<PathBuf> {
+    if corpus == "views4" {
+        return std::env::var_os("SQLITE_CATALOG_EXTRA_FIXTURES").map(PathBuf::from);
+    }
+    Some(fixtures())
+}
+
 /// The statement of a reference entry: (SQL text, parameters).
 fn statement(kind: &str, args: &[String]) -> Option<(String, Vec<String>)> {
     let a0 = args.first().cloned().unwrap_or_default();
@@ -87,7 +96,7 @@ struct Stats {
 }
 
 fn open(corpus: &str, db: &str) -> Result<Database, Error> {
-    let dir = fixtures().join(corpus);
+    let dir = base(corpus).unwrap_or_else(fixtures).join(corpus);
     let file = if db == "testdb" {
         "testdb.sqlite3".to_string()
     } else {
@@ -97,7 +106,9 @@ fn open(corpus: &str, db: &str) -> Result<Database, Error> {
 }
 
 fn run_corpus(corpus: &str) -> Stats {
-    let text = fs::read_to_string(fixtures().join(format!("{corpus}.jsonl"))).unwrap_or_default();
+    let text = base(corpus)
+        .map(|b| fs::read_to_string(b.join(format!("{corpus}.jsonl"))).unwrap_or_default())
+        .unwrap_or_default();
     let mut st = Stats::default();
     for line in text.lines() {
         let Ok(d) = serde_json::from_str::<J>(line) else {
@@ -291,8 +302,12 @@ fn views3_corpus() {
 }
 
 #[test]
-#[ignore = "held-out corpus kept outside the repository (see the research notes)"]
+#[ignore = "held-out corpus kept outside the repository (see tests/fixtures/README.md)"]
 fn views4_corpus() {
+    if base("views4").is_none() {
+        eprintln!("views4: SQLITE_CATALOG_EXTRA_FIXTURES is not set; skipped");
+        return;
+    }
     let st = run_corpus("views4");
     check("views4", &st, false);
 }

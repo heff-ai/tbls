@@ -1,7 +1,0 @@
-# Rust port (rust/): build the bundled SQLite with the compile options of the Go build
-# (mattn/go-sqlite3 v1.14.53, tags sqlite_fts5 sqlite_json1). Cargo reads [env] from the
-# directory it runs in and its parents, so this lives at the repository root to cover
-# every cargo invocation (rust-anything builds rust/app from here). See rust/DECISIONS.md
-# ADR-010 and rust/drivers-sqlite-rs/README.md.
-[env]
-LIBSQLITE3_FLAGS = "-USQLITE_DEFAULT_FOREIGN_KEYS -USQLITE_ENABLE_API_ARMOR -USQLITE_ENABLE_COLUMN_METADATA -USQLITE_ENABLE_DBSTAT_VTAB -USQLITE_ENABLE_LOAD_EXTENSION -USQLITE_ENABLE_STAT4 -USQLITE_SOUNDEX -USQLITE_USE_URI -USQLITE_ENABLE_JSON1 -UHAVE_ISNAN -DSQLITE_TRACE_SIZE_LIMIT=15 -DSQLITE_OMIT_DEPRECATED -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_ENABLE_UPDATE_DELETE_LIMIT"

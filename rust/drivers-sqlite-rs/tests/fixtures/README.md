@@ -13,8 +13,10 @@ To regenerate: copy them to a scratch Go module outside the repo (`main.go`, `ge
     python3 gen.py /path/to/tbls/rust/drivers-sqlite-rs
 
 - `sql/<case>.sql`: the scripts. The probe builds each into a fresh database with
-  go-sqlite3 (`db.Exec(script)`); the Rust test builds it again with rusqlite
-  (`execute_batch`) and analyzes that.
+  go-sqlite3 (`db.Exec(script)`). The Rust test analyzes the same database, built by the
+  sqlite-catalog fixture generator (go-sqlite3 too, page size 512) and committed as
+  `rust/crates/sqlite-catalog/tests/fixtures/drivers/<case>.db`; rebuild those after
+  changing a script (`rust/crates/sqlite-catalog/tests/fixtures/README.md`).
   - `testdata_*.sql`: copies of `testdata/ddl/sqlite.sql`, `test_schema.sql` and
     `createtable_too_many.sql` (the `testdata/ddl` scripts SQLite accepts).
   - `synth_NNN.sql`: 150 random schemas (`synth.py`, fixed seed).

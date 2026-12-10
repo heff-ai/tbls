@@ -1,0 +1,57 @@
+# Fixtures
+
+Every database here was written by the real SQLite of tbls' Go build (mattn/go-sqlite3
+v1.14.53 = SQLite 3.54.1, tags `sqlite_fts5 sqlite_json1`), and every reference answer was
+recorded through go-sqlite3. No C is built on the Rust side: `tests/reference.rs` only reads
+these files.
+
+| corpus | databases | statements | what |
+| --- | --- | --- | --- |
+| `drivers/` | 197 | 23133 | the 196 scripts of `rust/drivers-sqlite-rs/tests/fixtures/sql` (`<case>.db`, which that crate's `tests/analyze.rs` analyzes) and `testdb.sqlite3` (a snapshot of `testdata/testdb.sqlite3`) |
+| `heldout1/` | 372 | 32587 | held-out corpus 1 (`heldout.py`, the research evaluation generator: N=150, seeds 20261211 / 4242, with the `hdb_` table and format edge cases) |
+| `heldout2/` | 384 | 22000 | held-out corpus 2 (N=200, seeds 20261212 / 777, without `hdb_`) |
+| `formats/` | 29 | 12156 | page sizes 512..65536, UTF-8/16le/16be, auto-vacuum full/incremental, reserved bytes, 300 tables, rowid reuse, ALTER TABLE, `sqlite_stat1`/`sqlite_sequence`, VACUUM, long SQL on overflow pages, a header-only file, WAL files (committed, uncommitted, restarted, checkpointed, 0-byte main file), a hot and a cold rollback journal |
+| `mutated/` | 400 | 7363 | small databases with corrupted bytes, headers, cells, record headers and schema SQL; SQLite's answer (often `database disk image is malformed`) is recorded |
+| `views3/` | 400 | 20003 | adversarial random views (`views3.py`, seed 31337) for view-column resolution |
+
+`functions.tsv`: `pragma_function_list` of the Go build (`gen funcs`), from which the
+`FUNCTIONS` table of `src/functions.rs` is generated (`genfuncs.py.txt`).
+
+A fourth view corpus, `views4` (1000 databases, 49356 statements, seed 4747), is held out
+and not committed (about 11 MB): generate it with `corpora.py ... views4` into
+`$SQLITE_CATALOG_EXTRA_FIXTURES` and run
+`SQLITE_CATALOG_EXTRA_FIXTURES=... cargo test --release --test reference views4 -- --ignored`.
+
+## Reference format
+
+`<corpus>.jsonl` has one line per database:
+`{"db": name, "cols": {kind: column names}, "q": [entry...]}`, each entry
+`{"k": kind, "a": arguments, "r": rows, "e": error text or null}` plus `"d": 0` for probes
+the driver does not send and `"at": "next"` when the error came from `rows.Err()` (after the
+first row) rather than from `Query`. Kinds: `v` `sqlite_version()`, `m` the `sqlite_master`
+table/view query, `x` `PRAGMA table_xinfo`, `p` `pragma_table_info(?) WHERE pk > 0`, `f`
+`PRAGMA foreign_key_list`, `l` `PRAGMA index_list`, `i` `PRAGMA index_info`, `s` the index
+SQL query, `t` the trigger query (see `kindSQL` in `main.go.txt`). Databases with `-wal` or
+`-journal` files are dumped from a copy, since go-sqlite3 checkpoints or rolls them back.
+
+## Regenerating
+
+The generator sources are in `generator/` as `.txt` files so that neither the tbls Go module
+nor cargo sees them. Copy them to a scratch directory outside the repository:
+
+    main.go  go.mod  go.sum              (from main.go.txt, go.mod.txt, go.sum.txt)
+    corpora.py  heldout.py  views3.py  genfuncs.py
+
+then
+
+    GOFLAGS=-mod=mod go build -tags "sqlite_fts5 sqlite_json1" -o gen .
+    python3 corpora.py ./gen /path/to/tbls [drivers heldout1 heldout2 formats mutated views3]
+
+`corpora.py` rewrites `tests/fixtures/<corpus>/` and `<corpus>.jsonl` (work files go to
+`work/` next to it). Databases use 512-byte pages unless a script sets its own: the page size
+changes no catalog answer and keeps the files small. Regenerating reproduces every `.jsonl`
+byte for byte except `drivers.jsonl`'s `testdb` line (`testdata/testdb.sqlite3` is rebuilt
+by the repository's session hook, which changes its `sqlite_master` order); `.db` files
+differ only where a script stores `datetime('now')`, and `-wal` / `-journal` files in their
+random salts and nonces. After regenerating `drivers`, run `rust/drivers-sqlite-rs`'s tests:
+they analyze these databases.

@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Build the test corpora of rust/crates/sqlite-catalog with the Go generator (go-sqlite3
+v1.14.53 = SQLite 3.54.1, the SQLite of tbls' Go build) and record the reference answers.
+
+usage: corpora.py <gen binary> <tbls repo> [corpus ...]
+  corpora: drivers heldout1 heldout2 formats mutated views3 (default: all), and views4
+  (held out, not committed: written to $SQLITE_CATALOG_EXTRA_FIXTURES, which the ignored
+  test `views4_corpus` reads)
+
+Writes <crate>/tests/fixtures/<corpus>/*.db (plus -wal / -journal files in `formats`) and
+<crate>/tests/fixtures/<corpus>.jsonl (one JSON object per statement, see main.go `dump`).
+Databases are built with 512-byte pages unless a script sets its own page size: the page size
+does not change any catalog answer, and it keeps the fixtures small.
+"""
+import json, os, random, shutil, subprocess, sys, tempfile
+
+GEN = os.path.abspath(sys.argv[1])
+REPO = os.path.abspath(sys.argv[2])
+WANT = sys.argv[3:] or ['drivers', 'heldout1', 'heldout2', 'formats', 'mutated', 'views3']
+HERE = os.path.dirname(os.path.abspath(__file__))
+CRATE = os.path.join(REPO, 'rust', 'crates', 'sqlite-catalog')
+FIX = os.path.join(CRATE, 'tests', 'fixtures')
+DRV = os.path.join(REPO, 'rust', 'drivers-sqlite-rs', 'tests', 'fixtures')
+WORK = os.path.join(HERE, 'work')
+os.makedirs(WORK, exist_ok=True)
+
+
+def gen(*args):
+    return subprocess.run([GEN, *args], check=True, capture_output=True, text=True).stdout
+
+
+def build(scripts, out_dir, page_size=512):
+    """scripts: [(name, script path)] -> builds out_dir/<name>.db; returns built names."""
+    man = os.path.join(WORK, 'build.tsv')
+    with open(man, 'w') as f:
+        for name, sp in scripts:
+            ps = 0 if 'page_size' in open(sp, encoding='utf-8').read() else page_size
+            f.write(f'{sp}\t{os.path.join(out_dir, name + ".db")}\t{ps}\n')
+    failed = set()
+    for line in gen('build', man).splitlines():
+        r = json.loads(line)
+        failed.add(r['script'])
+        print('  skip', r['script'], r['error'])
+    return [n for n, sp in scripts if os.path.basename(sp) not in failed]
+
+
+def build_lines(scripts, out_dir, page_size=512):
+    """Like build, but one statement per line; statements SQLite rejects are skipped."""
+    man = os.path.join(WORK, 'build.tsv')
+    with open(man, 'w') as f:
+        for name, sp in scripts:
+            f.write(f'{sp}\t{os.path.join(out_dir, name + ".db")}\t{page_size}\n')
+    gen('buildlines', man)
+    return [n for n, _ in scripts]
+
+
+def base(corpus):
+    if corpus == 'views4':
+        return os.environ['SQLITE_CATALOG_EXTRA_FIXTURES']
+    return FIX
+
+
+def dump(corpus, entries):
+    """entries: [(name, db file name in the corpus dir)]. Databases with side files are
+    dumped from a copy (go-sqlite3 checkpoints a WAL or rolls a hot journal back)."""
+    d = os.path.join(base(corpus), corpus)
+    tmp = tempfile.mkdtemp(dir=WORK)
+    man = os.path.join(WORK, 'dump.tsv')
+    with open(man, 'w') as f:
+        for name, file in entries:
+            src = os.path.join(d, file)
+            dst = os.path.join(tmp, file)
+            for s in ['', '-wal', '-journal']:
+                if os.path.exists(src + s):
+                    shutil.copyfile(src + s, dst + s)
+            f.write(f'{name}\t{dst}\n')
+    gen('dump', man, os.path.join(base(corpus), corpus + '.jsonl'))
+    shutil.rmtree(tmp)
+
+
+def fresh(corpus):
+    d = os.path.join(base(corpus), corpus)
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    return d
+
+
+def scripts_in(d, prefix=''):
+    return sorted((f[:-4], os.path.join(d, f)) for f in os.listdir(d)
+                  if f.endswith('.sql') and f.startswith(prefix))
+
+
+def heldout(dir_name, n, seed1, seed2):
+    sd = os.path.join(WORK, dir_name)
+    shutil.rmtree(sd, ignore_errors=True)
+    subprocess.run([sys.executable, os.path.join(HERE, 'heldout.py'),
+                    os.path.join(DRV, 'generator', 'synth.py.txt'), sd, str(n), str(seed1),
+                    str(seed2)], check=True)
+    return sd
+
+
+def corpus_drivers():
+    d = fresh('drivers')
+    names = build(scripts_in(os.path.join(DRV, 'sql')), d)
+    shutil.copyfile(os.path.join(REPO, 'testdata', 'testdb.sqlite3'), os.path.join(d, 'testdb.sqlite3'))
+    dump('drivers', [('testdb', 'testdb.sqlite3')] + [(n, n + '.db') for n in names])
+
+
+def corpus_heldout(corpus, n, s1, s2, edge):
+    sd = heldout(corpus, n, s1, s2)
+    d = fresh(corpus)
+    prefixes = ['hsynth_', 'hview_'] + (['hdb_'] if edge else [])
+    scripts = [s for p in prefixes for s in scripts_in(sd, p)]
+    names = build(scripts, d)
+    dump(corpus, [(n, n + '.db') for n in names])
+
+
+SMALL = '''CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, "e mail" VARCHAR(255) DEFAULT 'x');
+CREATE TABLE posts (id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users (id) ON DELETE CASCADE, title TEXT, body TEXT, UNIQUE (user_id, title));
+CREATE INDEX posts_title ON posts (title COLLATE NOCASE DESC) WHERE title IS NOT NULL;
+CREATE VIEW v AS SELECT u.name, p.title FROM users AS u JOIN posts AS p ON p.user_id = u.id;
+CREATE TRIGGER tr AFTER INSERT ON posts BEGIN UPDATE users SET name = name WHERE id = new.user_id; END;
+'''
+
+
+def wide(n, w=40):
+    cols = ', '.join(f'"column_{i:04d}_{"w" * w}" VARCHAR({i}) DEFAULT \'{"d" * 20}\'' for i in range(n))
+    return f'CREATE TABLE wide ({cols});\n'
+
+
+def many(n, prefix='t'):
+    return ''.join(f'CREATE TABLE {prefix}{i:04d} (id INTEGER PRIMARY KEY, a{i} TEXT UNIQUE, b REFERENCES {prefix}0000 (id));\n'
+                   f'CREATE INDEX {prefix}{i:04d}_b ON {prefix}{i:04d} (b);\n' for i in range(n))
+
+
+def corpus_formats():
+    d = fresh('formats')
+    sd = os.path.join(WORK, 'formats')
+    shutil.rmtree(sd, ignore_errors=True)
+    os.makedirs(sd)
+
+    def script(name, body):
+        p = os.path.join(sd, name + '.sql')
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(body)
+        return (name, p)
+
+    entries = []
+    plain = []
+    for ps in [512, 1024, 2048, 4096, 8192, 16384, 32768, 65536]:
+        body = f'PRAGMA page_size = {ps};\n' + SMALL
+        if ps <= 1024:
+            body += wide(300) + many(120)
+        plain.append(script(f'pagesize_{ps}', body))
+    uni = '''CREATE TABLE "Ünïcødé 😀" ("名前" TEXT DEFAULT 'é😀', "𝔘" INT PRIMARY KEY, x REFERENCES "Ünïcødé 😀");
+CREATE INDEX "idx 😀" ON "Ünïcødé 😀" ("名前");
+CREATE VIEW "ビュー" AS SELECT "名前" AS "😀", "𝔘" FROM "Ünïcødé 😀";
+'''
+    for enc in ['UTF-8', 'UTF-16le', 'UTF-16be']:
+        plain.append(script(f'encoding_{enc.lower().replace("-", "")}',
+                            f'PRAGMA encoding = "{enc}";\n' + SMALL + uni + wide(200)))
+    for av in ['FULL', 'INCREMENTAL']:
+        plain.append(script(f'autovacuum_{av.lower()}',
+                            f'PRAGMA page_size = 512; PRAGMA auto_vacuum = {av};\n' + many(80) +
+                            ''.join(f'DROP TABLE t{i:04d};\n' for i in range(1, 80, 3)) + SMALL +
+                            ('PRAGMA incremental_vacuum(5);\n' if av == 'INCREMENTAL' else '')))
+    plain.append(script('many_tables', many(300)))
+    plain.append(script('rowid_reuse', many(10) + 'DROP TABLE t0009;\nCREATE TABLE z_after (a);\nDROP INDEX t0003_b;\nCREATE TABLE z_last (b);\nCREATE INDEX t0003_b ON t0003 (a3);\n'))
+    plain.append(script('alter', SMALL + 'ALTER TABLE users ADD COLUMN extra INT DEFAULT 5 NOT NULL;\nALTER TABLE posts RENAME TO articles;\nALTER TABLE articles RENAME COLUMN title TO headline;\nALTER TABLE users DROP COLUMN "e mail";\n'))
+    plain.append(script('stat_sequence', SMALL + "INSERT INTO users (name) VALUES ('a'), ('b');\nANALYZE;\nCREATE TABLE stat_like (a);\n"))
+    plain.append(script('header_only', 'PRAGMA user_version = 7;\n'))
+    plain.append(script('long_sql', 'CREATE TABLE long_sql (a TEXT DEFAULT \'' + 'L' * 200000 + '\', b);\nCREATE VIEW long_view AS SELECT ' + ', '.join(f'a AS "{"n" * 50}{i}"' for i in range(1500)) + ' FROM long_sql;\n'))
+    plain.append(script('vacuumed', many(60) + ''.join(f'DROP TABLE t{i:04d};\n' for i in range(0, 60, 2)) + 'VACUUM;\n'))
+    names = build(plain, d)
+    entries += [(n, n + '.db') for n in names]
+
+    # reserved bytes at the end of each page
+    for n_res in [8, 64]:
+        name = f'reserved_{n_res}'
+        _, sp = script(name, SMALL + wide(100) + many(30))
+        gen('reserve', sp, os.path.join(d, name + '.db'), str(n_res))
+        entries.append((name, name + '.db'))
+
+    # WAL: committed frames (some after a checkpoint that restarted the WAL), then uncommitted
+    # frames spilled by an open transaction.
+    wal_cases = {
+        'wal_committed': (SMALL + many(20), ''),
+        'wal_uncommitted': (SMALL + many(20), many(40, 'u') + 'DROP TABLE t0005;\nCREATE TABLE late (x);\n'),
+        'wal_restarted': (many(30) + 'PRAGMA wal_checkpoint(TRUNCATE);\n' + SMALL + 'DROP TABLE t0002;\n',
+                          many(50, 'u')),
+        'wal_checkpointed': (many(30) + 'PRAGMA wal_checkpoint(PASSIVE);\n' + SMALL, ''),
+        'wal_empty_db_file': ('', SMALL),
+    }
+    for name, (a, b) in wal_cases.items():
+        _, sa = script(name + '_a', a)
+        _, sb = script(name + '_b', b)
+        gen('wal', sa, sb, os.path.join(d, name + '.db'))
+        entries.append((name, name + '.db'))
+    for name, (a, b) in {
+        'hot_journal': (SMALL + many(20), many(60, 'u') + 'DROP TABLE users;\n'),
+        'cold_journal': (SMALL, ''),
+    }.items():
+        _, sa = script(name + '_a', a)
+        _, sb = script(name + '_b', b)
+        gen('hot', sa, sb, os.path.join(d, name + '.db'))
+        entries.append((name, name + '.db'))
+    dump('formats', entries)
+
+
+def corpus_mutated(count=400, seed=20261213):
+    """Mutations of small databases. Each mutated file is kept with go-sqlite3's answers: the
+    reader must answer Unsupported or exactly what SQLite answers, and never panic."""
+    d = fresh('mutated')
+    src_dirs = [os.path.join(FIX, c) for c in ['drivers', 'heldout1', 'formats']]
+    pool = []
+    for sd in src_dirs:
+        for f in sorted(os.listdir(sd)):
+            p = os.path.join(sd, f)
+            if f.endswith('.db') and 512 <= os.path.getsize(p) <= 6144 and not os.path.exists(p + '-wal'):
+                pool.append(p)
+    r = random.Random(seed)
+    entries = []
+    for k in range(count):
+        src = r.choice(pool)
+        b = bytearray(open(src, 'rb').read())
+        ps = int.from_bytes(b[16:18], 'big') or 65536
+        kind = r.choice(['header', 'page1', 'byte', 'bytes', 'sqltext', 'truncate', 'zero_page',
+                         'swap_pages', 'cellptr', 'overflow', 'pagecount'])
+        if kind == 'header':
+            for _ in range(r.randint(1, 3)):
+                b[r.randrange(16, 100)] = r.randrange(256)
+        elif kind == 'page1':
+            for _ in range(r.randint(1, 4)):
+                b[r.randrange(100, min(ps, len(b)))] ^= 1 << r.randrange(8)
+        elif kind == 'byte':
+            b[r.randrange(len(b))] = r.randrange(256)
+        elif kind == 'bytes':
+            for _ in range(r.randint(2, 20)):
+                b[r.randrange(len(b))] = r.randrange(256)
+        elif kind == 'sqltext':
+            # change one letter inside CREATE statements
+            idx = [i for i in range(len(b) - 6) if b[i:i + 6] == b'CREATE']
+            if idx:
+                i = r.choice(idx) + r.randint(0, 80)
+                if i < len(b):
+                    b[i] = r.choice(b'abcxyz_ ,()"\'`[]-;0129')
+        elif kind == 'truncate':
+            b = b[:r.randrange(0, len(b))]
+        elif kind == 'zero_page' and len(b) // ps > 1:
+            pg = r.randrange(len(b) // ps)
+            b[pg * ps + (100 if pg == 0 else 0):(pg + 1) * ps] = bytes(ps - (100 if pg == 0 else 0))
+        elif kind == 'swap_pages' and len(b) // ps > 2:
+            i, j = r.sample(range(1, len(b) // ps), 2)
+            pi, pj = b[i * ps:(i + 1) * ps], b[j * ps:(j + 1) * ps]
+            b[i * ps:(i + 1) * ps], b[j * ps:(j + 1) * ps] = pj, pi
+        elif kind == 'cellptr':
+            n = int.from_bytes(b[103:105], 'big')
+            if n:
+                c = r.randrange(n)
+                off = 108 + 2 * c if b[100] == 0x0d else 112 + 2 * c
+                b[off:off + 2] = r.randrange(65536).to_bytes(2, 'big')
+        elif kind == 'overflow':
+            pos = r.randrange(len(b) - 4)
+            b[pos:pos + 4] = r.choice([0, 1, 2, 3, len(b) // ps, 0xffffffff]).to_bytes(4, 'big')
+        elif kind == 'pagecount':
+            b[28:32] = r.randrange(0, 64).to_bytes(4, 'big')
+        name = f'm{k:03d}_{kind}'
+        with open(os.path.join(d, name + '.db'), 'wb') as f:
+            f.write(b)
+        entries.append((name, name + '.db'))
+    dump('mutated', entries)
+
+
+def corpus_views3(corpus='views3', n=400, seed=31337):
+    sd = os.path.join(WORK, corpus)
+    shutil.rmtree(sd, ignore_errors=True)
+    subprocess.run([sys.executable, os.path.join(HERE, 'views3.py'), sd, str(n), str(seed)], check=True)
+    d = fresh(corpus)
+    names = build_lines(scripts_in(sd), d)
+    dump(corpus, [(n, n + '.db') for n in names])
+
+
+if 'views3' in WANT:
+    corpus_views3()
+if 'views4' in WANT:
+    # Held out: another seed and size, generated once the resolver passed views3 (its first
+    # run found 6 mismatches in 2 views, since fixed; see rust/research/pure-rust-sqlite.md).
+    corpus_views3('views4', 1000, 4747)
+if 'drivers' in WANT:
+    corpus_drivers()
+if 'heldout1' in WANT:
+    corpus_heldout('heldout1', 150, 20261211, 4242, True)
+if 'heldout2' in WANT:
+    corpus_heldout('heldout2', 200, 20261212, 777, False)
+if 'formats' in WANT:
+    corpus_formats()
+if 'mutated' in WANT:
+    corpus_mutated()
+for c in WANT:
+    p = os.path.join(base(c), c)
+    n = len([f for f in os.listdir(p) if not f.startswith('.')])
+    size = sum(os.path.getsize(os.path.join(p, f)) for f in os.listdir(p))
+    lines = sum(1 for _ in open(p + '.jsonl'))
+    print(f'{c}: {n} files, {size} bytes, {lines} statements, reference {os.path.getsize(p + ".jsonl")} bytes')
