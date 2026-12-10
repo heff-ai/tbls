@@ -1,0 +1,9 @@
+sample-clickhouse = case-out-clickhouse-json
+sample-dynamodb = case-out-dynamodb-json
+sample-mariadb = case-out-mariadb-json
+sample-mongo = case-out-mongo-json
+sample-mysql = sample-mermaid
+sample-mysql56 = case-out-mysql56-json
+sample-png = sample-mermaid
+sample-postgres = sample-adjust
+sample-postgres95 = case-out-postgres95-json

@@ -1,0 +1,157 @@
+# Generates schema-rs fixtures from the Go probe.
+import json, os, subprocess, glob, shutil, re
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = '/home/user/tbls'
+FX = os.path.join(REPO, 'rust/schema-rs/tests/fixtures')
+RT = os.path.join(FX, 'roundtrip')
+OPS = os.path.join(FX, 'ops')
+GEN = os.path.join(FX, 'generator')
+for d in (RT, OPS, GEN):
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+PROBE = os.path.join(HERE, 'probe')
+
+inputs = []
+for f in sorted(glob.glob(REPO + '/rust/app-cases/*.stdout')):
+    b = open(f, 'rb').read()
+    if b[:1] == b'{':
+        inputs.append(('case-' + os.path.basename(f)[:-len('.stdout')], f))
+for f in sorted(glob.glob(REPO + '/sample/*/schema.json')):
+    inputs.append(('sample-' + f.split('/')[-2], f))
+for f in ['testdata/json_output_schema.golden', 'testdata/test_repair.golden', 'testdata/test_schema.json', 'testdata/testdb.json']:
+    inputs.append(('testdata-' + os.path.basename(f).replace('.', '_'), os.path.join(REPO, f)))
+for f in sorted(glob.glob(HERE + '/synth/*.json')):
+    inputs.append(('synth-' + os.path.basename(f)[:-5], f))
+
+UNSUP = ['synth-null-table-element', 'synth-null-index-element', 'synth-null-function-element', 'synth-dup-key-name',
+         'synth-dup-key-folded', 'synth-dup-key-driver', 'synth-syntax-error', 'synth-syntax-bad-literal', 'synth-syntax-control-char',
+         'synth-syntax-bad-escape', 'synth-top-array', 'synth-top-number', 'synth-top-string', 'synth-type-name-number',
+         'synth-type-nullable-string', 'synth-type-tables-object', 'synth-type-distance-float', 'synth-type-distance-exp',
+         'synth-type-then-cardinality', 'synth-type-in-relation-then-card', 'synth-type-dict-value', 'synth-deep-unknown-too-deep']
+open(os.path.join(RT, 'unsupported.txt'), 'w').write('\n'.join(UNSUP) + '\n')
+loaded = []
+seen = {}
+dups = []
+for name, path in inputs:
+    content = open(path, 'rb').read()
+    if content in seen:
+        dups.append((name, seen[content]))
+        continue
+    seen[content] = name
+    dst = os.path.join(RT, name + '.input.json')
+    shutil.copyfile(path, dst)
+    subprocess.run([PROBE, 'roundtrip', dst, RT, name], check=True)
+    meta = json.load(open(os.path.join(RT, name + '.meta.json')))
+    if meta['decode_err'] is None and meta['repair_err'] is None and name not in UNSUP:
+        loaded.append((name, dst))
+print('roundtrip inputs:', len(inputs), 'unique:', len(seen), 'loaded ok:', len(loaded))
+open(os.path.join(RT, 'duplicates.txt'), 'w').write(''.join('%s = %s\n' % d for d in dups))
+
+def short(n):
+    return n.split('.', 1)[1] if '.' in n else n
+
+def spec_for(name, path):
+    s = json.load(open(os.path.join(RT, name + '.indent.golden')))
+    tables = s.get('tables') or []
+    tnames = [t['name'] for t in tables]
+    rels = s.get('relations') or []
+    vps = s.get('viewpoints') or []
+    funcs = s.get('functions') or []
+    labels = sorted({l['name'] for t in tables for l in (t.get('labels') or [])} |
+                    {l['name'] for t in tables for c in (t.get('columns') or []) for l in (c.get('labels') or [])})
+    uniq = []
+    for t in tables:
+        if t['name'] not in [u['name'] for u in uniq]:
+            uniq.append(t)
+    sel = uniq[:12]
+    q = []
+    for n in tnames[:20] + [short(n) for n in tnames[:20]] + ['x.y', '', 'nope']:
+        q.append({"op": "normalize", "name": n})
+        q.append({"op": "find_table", "name": n})
+    pats = ['*', 'nope*', '?', '*.*', '.', '']
+    for n in tnames[:8]:
+        pats += [n, n[:3] + '*', '?' + n[1:], short(n), '*' + n[-2:], n.replace('_', '.')]
+    for p in pats:
+        q.append({"op": "match_tables", "name": p})
+    for loc in ['0', '1', '-1', '+0', '00', 'x', '', '99', ' 0', '1.0'] + [v.get('id', '') for v in vps] + [str(i) for i in range(len(vps))]:
+        q.append({"op": "find_viewpoint", "name": loc})
+    for vid, i in [('', 0), ('x', 3), ('a/b', 1), ('a\\b', 2), ('é', 7), ('-', -1)]:
+        q.append({"op": "viewpoint_name", "name": vid, "distance": i})
+    q.append({"op": "has_table_with_labels"})
+    hides = [[], ['Children', 'Parents', 'Comment'], ['Labels', 'ExtraDef', 'Labels', 'Name']]
+    for t in sel[:6]:
+        for cn in ['ExtraDef', 'Occurrences', 'Percents', 'Children', 'Parents', 'Comment', 'Labels', 'Name', 'Default']:
+            for h in hides:
+                q.append({"op": "show_column", "table": t['name'], "name": cn, "hide": h})
+    for i in range(min(len(rels), 60)):
+        q.append({"op": "find_relation", "rel": i})
+        q.append({"op": "find_relation", "rel": i, "swap": True})
+    for t in sel[:8]:
+        cols = [c['name'] for c in (t.get('columns') or [])]
+        for c in cols[:4] + ['nope']:
+            q.append({"op": "find_column", "table": t['name'], "name": c})
+            q.append({"op": "constraints_by_column", "table": t['name'], "name": c})
+        for x in [i['name'] for i in (t.get('indexes') or [])][:3] + ['nope']:
+            q.append({"op": "find_index", "table": t['name'], "name": x})
+        for x in [i['name'] for i in (t.get('constraints') or [])][:3] + ['nope']:
+            q.append({"op": "find_constraint", "table": t['name'], "name": x})
+        for x in [i['name'] for i in (t.get('triggers') or [])][:3] + ['nope']:
+            q.append({"op": "find_trigger", "table": t['name'], "name": x})
+    for t in sel:
+        for d, root in [(0, True), (1, True), (2, True), (1, False), (2, False), (3, True)]:
+            q.append({"op": "collect", "table": t['name'], "distance": d, "root": root})
+    for t in sel[:6]:
+        for inline in [True, False]:
+            q.append({"op": "table_json", "table": t['name'], "root": inline})
+    first = tnames[0] if tnames else 'x'
+    opts = [
+        {}, {"include": [first]}, {"include": [first], "distance": 1}, {"include": [short(first)]},
+        {"exclude": [first]}, {"include": ['*'], "exclude": [first[:3] + '*']},
+        {"include": [first[:3] + '*'], "exclude": [first]}, {"include": [first], "exclude": ['*']},
+        {"include": [first], "exclude": [first]}, {"include": ['*' + first[-3:]], "exclude": [first[:2] + '*']},
+        {"labels": labels[:1]}, {"labels": ['*']}, {"labels": labels[:1], "exclude": [first]},
+        {"labels": labels[:2], "distance": 2}, {"include": ['?' + first[1:]]}, {"include": [first, short(first), 'nope']},
+        {"include": [n for n in tnames[1:4]], "exclude": [short(n) for n in tnames[2:3]], "distance": 1},
+        {"include": [f['name'] for f in funcs[:2]]}, {"exclude": [f['name'] for f in funcs[:1]]},
+        {"include": [(f['name'].split('.')[0] + '.*') for f in funcs[:1]], "exclude": [f['name'] for f in funcs[1:2]]},
+    ]
+    for o in opts:
+        q.append(dict(op="separate", **o))
+        q.append(dict(op="separate_functions", **o))
+    cases = [{"steps": q, "dump": False}]
+    cases.append({"steps": [], "dump": True})
+    cases.append({"steps": [{"op": "sort"}], "dump": True})
+    for o in opts:
+        cases.append({"steps": [dict(op="filter", **o)], "dump": True})
+    cases.append({"steps": [{"op": "sort"}, {"op": "filter", "include": [first], "distance": 1}], "dump": True})
+    cases.append({"steps": [{"op": "filter", "include": [first], "distance": 2}, {"op": "sort"}, {"op": "clone"}], "dump": True})
+    cases.append({"steps": [{"op": "filter", "exclude": [first]}, {"op": "filter", "include": tnames[1:3]}], "dump": True})
+    cases.append({"steps": [{"op": "clone"}], "dump": True})
+    cases.append({"steps": [{"op": "clone_without_viewpoints"}], "dump": True})
+    cases.append({"steps": [{"op": "sort"}, {"op": "clone"}, {"op": "sort"}], "dump": True})
+    cases.append({"steps": [{"op": "repair"}], "dump": True})
+    for i in range(len(vps)):
+        cases.append({"steps": [{"op": "viewpoint_schema", "rel": i}], "dump": True})
+        if i < 2:
+            cases.append({"steps": [{"op": "sort"}, {"op": "viewpoint_schema", "rel": i}, {"op": "sort"}], "dump": True})
+    if tnames:
+        cases.append({"steps": [{"op": "labels_merge", "table": first, "name": "added"}, {"op": "labels_merge", "table": first, "name": "added"},
+                                {"op": "clone"}], "dump": True})
+        cases.append({"steps": [{"op": "sort"}] + [{"op": "collect", "table": t['name'], "distance": 2, "root": True} for t in sel], "dump": False})
+    return cases
+
+total_steps = 0
+for name, path in loaded:
+    cases = spec_for(name, path)
+    sp = os.path.join(OPS, name + '.spec.json')
+    json.dump(cases, open(sp, 'w'), separators=(',', ':'))
+    out = subprocess.run([PROBE, 'ops', path, sp], check=True, capture_output=True).stdout
+    open(os.path.join(OPS, name + '.expected.json'), 'wb').write(out)
+    total_steps += sum(len(c['steps']) for c in cases) + sum(1 for c in cases if c['dump'])
+print('ops schemas:', len(loaded), 'checks:', total_steps)
+
+WC = os.path.join(FX, 'wildcard.tsv')
+open(WC, 'wb').write(subprocess.run([PROBE, 'wildcard'], check=True, capture_output=True).stdout)
+print('wildcard rows:', sum(1 for _ in open(WC)) - 1)
+for f in ['main.go', 'gen.py', 'synth.py']:
+    shutil.copyfile(os.path.join(HERE, f), os.path.join(FX, 'generator', f + '.txt'))

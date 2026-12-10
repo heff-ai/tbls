@@ -1,0 +1,166 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "9fdf6d744298d00a",
+  "json_len": 4968,
+  "relations": [],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "value",
+      "parents": []
+     }
+    ],
+    "name": "id_value_dictionary",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "name1",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name2",
+      "parents": []
+     }
+    ],
+    "name": "materialized_view",
+    "referenced": [
+     {
+      "external": false,
+      "idx": 5,
+      "name": "table_name"
+     }
+    ]
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "number",
+      "parents": []
+     }
+    ],
+    "name": "numbers_table",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "value",
+      "parents": []
+     }
+    ],
+    "name": "source_table",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "x",
+      "parents": []
+     }
+    ],
+    "name": "t1",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "name1",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name2",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name3",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name4",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name5",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name6",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name7",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name8",
+      "parents": []
+     }
+    ],
+    "name": "table_name",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "name1",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name2",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name4",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name5",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name8",
+      "parents": []
+     }
+    ],
+    "name": "view",
+    "referenced": []
+   }
+  ],
+  "viewpoints": []
+ },
+ "repair_err": null,
+ "viewpoint_schemas": []
+}

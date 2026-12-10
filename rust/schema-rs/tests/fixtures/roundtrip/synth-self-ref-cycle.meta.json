@@ -1,0 +1,391 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "b2ee3e24a520859a",
+  "json_len": 1056,
+  "relations": [
+   {
+    "cardinality": "",
+    "key": "node(parent_id)-\u003enode(id)",
+    "parent": {
+     "idx": 0,
+     "name": "node"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 0,
+     "name": "node"
+    }
+   },
+   {
+    "cardinality": "",
+    "key": "x(y_id)-\u003ey(id)",
+    "parent": {
+     "idx": 2,
+     "name": "y"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 1,
+     "name": "x"
+    }
+   },
+   {
+    "cardinality": "",
+    "key": "y(x_id)-\u003ex(id)",
+    "parent": {
+     "idx": 1,
+     "name": "x"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 2,
+     "name": "y"
+    }
+   },
+   {
+    "cardinality": "",
+    "key": "x(y_id,id)-\u003ey(id,x_id)",
+    "parent": {
+     "idx": 2,
+     "name": "y"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 1,
+     "name": "x"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "node(parent_id)-\u003enode(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "parent_id",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "node(parent_id)-\u003enode(id)"
+       }
+      ]
+     }
+    ],
+    "name": "node",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 2,
+        "key": "y(x_id)-\u003ex(id)"
+       }
+      ],
+      "name": "id",
+      "parents": [
+       {
+        "idx": 3,
+        "key": "x(y_id,id)-\u003ey(id,x_id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "y_id",
+      "parents": [
+       {
+        "idx": 1,
+        "key": "x(y_id)-\u003ey(id)"
+       },
+       {
+        "idx": 3,
+        "key": "x(y_id,id)-\u003ey(id,x_id)"
+       }
+      ]
+     }
+    ],
+    "name": "x",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 1,
+        "key": "x(y_id)-\u003ey(id)"
+       },
+       {
+        "idx": 3,
+        "key": "x(y_id,id)-\u003ey(id,x_id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [
+       {
+        "idx": 3,
+        "key": "x(y_id,id)-\u003ey(id,x_id)"
+       }
+      ],
+      "name": "x_id",
+      "parents": [
+       {
+        "idx": 2,
+        "key": "y(x_id)-\u003ex(id)"
+       }
+      ]
+     }
+    ],
+    "name": "y",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "z",
+    "referenced": []
+   }
+  ],
+  "viewpoints": [
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "c",
+    "tables": [
+     "x"
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "n",
+    "tables": [
+     "node"
+    ]
+   }
+  ]
+ },
+ "repair_err": null,
+ "viewpoint_schemas": [
+  {
+   "json_fnv": "d2ad9bcabb882507",
+   "json_len": 717,
+   "relations": [
+    {
+     "cardinality": "",
+     "key": "x(y_id)-\u003ey(id)",
+     "parent": {
+      "idx": 1,
+      "name": "y"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 0,
+      "name": "x"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "y(x_id)-\u003ex(id)",
+     "parent": {
+      "idx": 0,
+      "name": "x"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 1,
+      "name": "y"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "x(y_id,id)-\u003ey(id,x_id)",
+     "parent": {
+      "idx": 1,
+      "name": "y"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 0,
+      "name": "x"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 1,
+         "key": "y(x_id)-\u003ex(id)"
+        }
+       ],
+       "name": "id",
+       "parents": [
+        {
+         "idx": 2,
+         "key": "x(y_id,id)-\u003ey(id,x_id)"
+        }
+       ]
+      },
+      {
+       "children": [],
+       "name": "y_id",
+       "parents": [
+        {
+         "idx": 0,
+         "key": "x(y_id)-\u003ey(id)"
+        },
+        {
+         "idx": 2,
+         "key": "x(y_id,id)-\u003ey(id,x_id)"
+        }
+       ]
+      }
+     ],
+     "name": "x",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 0,
+         "key": "x(y_id)-\u003ey(id)"
+        },
+        {
+         "idx": 2,
+         "key": "x(y_id,id)-\u003ey(id,x_id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [
+        {
+         "idx": 2,
+         "key": "x(y_id,id)-\u003ey(id,x_id)"
+        }
+       ],
+       "name": "x_id",
+       "parents": [
+        {
+         "idx": 1,
+         "key": "y(x_id)-\u003ex(id)"
+        }
+       ]
+      }
+     ],
+     "name": "y",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "c",
+     "tables": [
+      "x"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "n",
+     "tables": [
+      "node"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "493bcc9a79b0bb8d",
+   "json_len": 397,
+   "relations": [
+    {
+     "cardinality": "",
+     "key": "node(parent_id)-\u003enode(id)",
+     "parent": {
+      "idx": 0,
+      "name": "node"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 0,
+      "name": "node"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 0,
+         "key": "node(parent_id)-\u003enode(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "parent_id",
+       "parents": [
+        {
+         "idx": 0,
+         "key": "node(parent_id)-\u003enode(id)"
+        }
+       ]
+      }
+     ],
+     "name": "node",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "c",
+     "tables": [
+      "x"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "n",
+     "tables": [
+      "node"
+     ]
+    }
+   ]
+  }
+ ]
+}

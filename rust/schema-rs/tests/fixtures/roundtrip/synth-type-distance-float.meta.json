@@ -1,0 +1,4 @@
+{
+ "decode_err": "json: cannot unmarshal number 1.5 into Go struct field Schema.viewpoints.0.distance of type int",
+ "repair_err": null
+}

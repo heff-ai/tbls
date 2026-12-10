@@ -1,0 +1,86 @@
+{
+  "name": "n",
+  "desc": "d",
+  "tables": [
+    {
+      "name": "a",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": true,
+          "default": "1",
+          "extra_def": "x",
+          "labels": [
+            {
+              "name": "l",
+              "virtual": true
+            }
+          ],
+          "comment": "c"
+        }
+      ],
+      "def": "d",
+      "referenced_tables": [
+        "b"
+      ]
+    },
+    {
+      "name": "b",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "a",
+      "columns": [
+        "id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "b",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "fk",
+      "virtual": true
+    }
+  ],
+  "driver": {
+    "name": "mysql",
+    "database_version": "8",
+    "meta": {
+      "search_paths": [
+        "s"
+      ],
+      "dict": {
+        "a": "A",
+        "b": "B"
+      }
+    }
+  },
+  "viewpoints": [
+    {
+      "name": "v1",
+      "desc": "d",
+      "tables": [
+        "a"
+      ]
+    },
+    {
+      "name": "v2",
+      "desc": "d",
+      "tables": [
+        "b"
+      ]
+    }
+  ]
+}

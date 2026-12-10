@@ -1,0 +1,4 @@
+{
+ "decode_err": "json: cannot unmarshal object into Go struct field Schema.tables of type []*schema.Table",
+ "repair_err": null
+}

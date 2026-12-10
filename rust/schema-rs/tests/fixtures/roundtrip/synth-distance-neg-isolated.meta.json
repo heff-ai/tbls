@@ -1,0 +1,108 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "73fdf1f5f8a990d5",
+  "json_len": 467,
+  "relations": [
+   {
+    "cardinality": "",
+    "key": "b(a_id)-\u003ea(id)",
+    "parent": {
+     "idx": 1,
+     "name": "a"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 2,
+     "name": "b"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "solo",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "b(a_id)-\u003ea(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "a",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "a_id",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "b(a_id)-\u003ea(id)"
+       }
+      ]
+     }
+    ],
+    "name": "b",
+    "referenced": []
+   }
+  ],
+  "viewpoints": [
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "neg",
+    "tables": [
+     "solo"
+    ]
+   }
+  ]
+ },
+ "repair_err": null,
+ "viewpoint_schemas": [
+  {
+   "json_fnv": "c7d4ac77f2501f56",
+   "json_len": 177,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "solo",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "neg",
+     "tables": [
+      "solo"
+     ]
+    }
+   ]
+  }
+ ]
+}

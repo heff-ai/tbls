@@ -1,0 +1,306 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "69a82c2af4141413",
+  "json_len": 292,
+  "relations": [],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "a",
+    "referenced": []
+   }
+  ],
+  "viewpoints": [
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "zeta",
+    "tables": []
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "alpha",
+    "tables": []
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "beta",
+    "tables": []
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "gamma",
+    "tables": []
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "delta",
+    "tables": []
+   }
+  ]
+ },
+ "repair_err": null,
+ "viewpoint_schemas": [
+  {
+   "json_fnv": "69a82c2af4141413",
+   "json_len": 292,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "a",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "zeta",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "alpha",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "beta",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "gamma",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "delta",
+     "tables": []
+    }
+   ]
+  },
+  {
+   "json_fnv": "69a82c2af4141413",
+   "json_len": 292,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "a",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "zeta",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "alpha",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "beta",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "gamma",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "delta",
+     "tables": []
+    }
+   ]
+  },
+  {
+   "json_fnv": "69a82c2af4141413",
+   "json_len": 292,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "a",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "zeta",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "alpha",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "beta",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "gamma",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "delta",
+     "tables": []
+    }
+   ]
+  },
+  {
+   "json_fnv": "69a82c2af4141413",
+   "json_len": 292,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "a",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "zeta",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "alpha",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "beta",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "gamma",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "delta",
+     "tables": []
+    }
+   ]
+  },
+  {
+   "json_fnv": "69a82c2af4141413",
+   "json_len": 292,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "a",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "zeta",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "alpha",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "beta",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "gamma",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "delta",
+     "tables": []
+    }
+   ]
+  }
+ ]
+}

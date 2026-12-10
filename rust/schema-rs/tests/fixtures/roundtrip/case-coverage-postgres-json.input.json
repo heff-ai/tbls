@@ -1,0 +1,70 @@
+{
+  "name": "testdb",
+  "coverage": 16.7,
+  "tables": [
+    {
+      "name": "public.users",
+      "coverage": 20
+    },
+    {
+      "name": "public.user_options",
+      "coverage": 37.5
+    },
+    {
+      "name": "public.posts",
+      "coverage": 35.3
+    },
+    {
+      "name": "public.comments",
+      "coverage": 13.3
+    },
+    {
+      "name": "public.comment_stars",
+      "coverage": 0
+    },
+    {
+      "name": "public.logs",
+      "coverage": 12.5
+    },
+    {
+      "name": "public.post_comments",
+      "coverage": 87.5
+    },
+    {
+      "name": "public.post_comment_stars",
+      "coverage": 0
+    },
+    {
+      "name": "public.CamelizeTable",
+      "coverage": 0
+    },
+    {
+      "name": "public.hyphen-table",
+      "coverage": 0
+    },
+    {
+      "name": "administrator.blogs",
+      "coverage": 10
+    },
+    {
+      "name": "backup.blogs",
+      "coverage": 0
+    },
+    {
+      "name": "backup.blog_options",
+      "coverage": 0
+    },
+    {
+      "name": "time.bar",
+      "coverage": 0
+    },
+    {
+      "name": "time.hyphenated-table",
+      "coverage": 0
+    },
+    {
+      "name": "time.referencing",
+      "coverage": 0
+    }
+  ]
+}

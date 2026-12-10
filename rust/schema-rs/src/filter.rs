@@ -50,7 +50,8 @@ impl Schema {
         if match_labels(il, &self.table(t).labels) {
             return true;
         }
-        self.table_columns(t).any(|(_, c)| match_labels(il, &c.labels))
+        self.table_columns(t)
+            .any(|(_, c)| match_labels(il, &c.labels))
     }
 
     /// Go `Filter`: drop the tables (and their relations) and the functions the option
@@ -224,7 +225,14 @@ mod tests {
     // Port of schema/filter_test.go TestSchema_SeparateFunctionsThatAreIncludedOrNot.
     #[test]
     fn test_separate_functions() {
-        let cases: Vec<(&[&str], &[&str], &[&str], &[&str], &[&str])> = vec![
+        type Case<'a> = (
+            &'a [&'a str],
+            &'a [&'a str],
+            &'a [&'a str],
+            &'a [&'a str],
+            &'a [&'a str],
+        );
+        let cases: Vec<Case> = vec![
             (
                 &["func1", "func2", "other_func"],
                 &["func*"],
@@ -269,7 +277,9 @@ mod tests {
                 exclude: exc.iter().map(|s| s.to_string()).collect(),
                 ..Default::default()
             };
-            let (i, e) = s.separate_functions_that_are_included_or_not(&mut opt).unwrap();
+            let (i, e) = s
+                .separate_functions_that_are_included_or_not(&mut opt)
+                .unwrap();
             assert_eq!(names(&s, &i), want_in.to_vec());
             assert_eq!(names(&s, &e), want_ex.to_vec());
         }
@@ -290,7 +300,8 @@ mod tests {
             include: vec!["users".into(), "*_log".into(), "x.y".into()],
             ..Default::default()
         };
-        s.separate_tables_that_are_included_or_not(&mut opt).unwrap();
+        s.separate_tables_that_are_included_or_not(&mut opt)
+            .unwrap();
         assert_eq!(opt.include, ["public.users", "public.*_log", "x.y"]);
     }
 }

@@ -1,0 +1,259 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "d43859ef61a4e672",
+  "json_len": 5976,
+  "relations": [],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "order_id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "order_date",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "total_amount",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "customer",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "customer.customer_id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "customer.email",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "customer.loyalty_tier",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "shipping_address",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "shipping_address.street",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "shipping_address.city",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "shipping_address.state",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "shipping_address.postal_code",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "shipping_address.country",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "shipping_address.coordinates",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "shipping_address.coordinates.latitude",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "shipping_address.coordinates.longitude",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "applied_coupon_codes",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "line_items",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "line_items.item_id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "line_items.product_name",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "line_items.quantity",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "line_items.unit_price",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "line_items.discount_percentage",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payment_info",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payment_info.payment_method",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payment_info.currency",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payment_info.billing_address",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payment_info.billing_address.street",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payment_info.billing_address.city",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payment_info.billing_address.postal_code",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payment_info.transactions",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payment_info.transactions.transaction_id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payment_info.transactions.amount",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payment_info.transactions.status",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payment_info.transactions.timestamp",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "product_metadata",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "fulfillment_events",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "fulfillment_events.event_type",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "fulfillment_events.event_timestamp",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "fulfillment_events.warehouse_location",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "fulfillment_events.tracking_numbers",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "fulfillment_events.packages",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "fulfillment_events.packages.package_id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "fulfillment_events.packages.weight_kg",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "fulfillment_events.packages.dimensions_cm",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "fulfillment_events.packages.dimensions_cm.length",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "fulfillment_events.packages.dimensions_cm.width",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "fulfillment_events.packages.dimensions_cm.height",
+      "parents": []
+     }
+    ],
+    "name": "orders",
+    "referenced": []
+   }
+  ],
+  "viewpoints": []
+ },
+ "repair_err": null,
+ "viewpoint_schemas": []
+}

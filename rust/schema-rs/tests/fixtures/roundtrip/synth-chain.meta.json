@@ -1,0 +1,1930 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "9c25af59c50e509f",
+  "json_len": 2332,
+  "relations": [
+   {
+    "cardinality": "",
+    "key": "t1(prev_id)-\u003et0(id)",
+    "parent": {
+     "idx": 0,
+     "name": "t0"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 1,
+     "name": "t1"
+    }
+   },
+   {
+    "cardinality": "",
+    "key": "t2(prev_id)-\u003et1(id)",
+    "parent": {
+     "idx": 1,
+     "name": "t1"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 2,
+     "name": "t2"
+    }
+   },
+   {
+    "cardinality": "",
+    "key": "t3(prev_id)-\u003et2(id)",
+    "parent": {
+     "idx": 2,
+     "name": "t2"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 3,
+     "name": "t3"
+    }
+   },
+   {
+    "cardinality": "",
+    "key": "t4(prev_id)-\u003et3(id)",
+    "parent": {
+     "idx": 3,
+     "name": "t3"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 4,
+     "name": "t4"
+    }
+   },
+   {
+    "cardinality": "",
+    "key": "t5(prev_id)-\u003et4(id)",
+    "parent": {
+     "idx": 4,
+     "name": "t4"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 5,
+     "name": "t5"
+    }
+   },
+   {
+    "cardinality": "",
+    "key": "t6(prev_id)-\u003et5(id)",
+    "parent": {
+     "idx": 5,
+     "name": "t5"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 6,
+     "name": "t6"
+    }
+   },
+   {
+    "cardinality": "",
+    "key": "t7(prev_id)-\u003et6(id)",
+    "parent": {
+     "idx": 6,
+     "name": "t6"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 7,
+     "name": "t7"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "t1(prev_id)-\u003et0(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "prev_id",
+      "parents": []
+     }
+    ],
+    "name": "t0",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 1,
+        "key": "t2(prev_id)-\u003et1(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "prev_id",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "t1(prev_id)-\u003et0(id)"
+       }
+      ]
+     }
+    ],
+    "name": "t1",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 2,
+        "key": "t3(prev_id)-\u003et2(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "prev_id",
+      "parents": [
+       {
+        "idx": 1,
+        "key": "t2(prev_id)-\u003et1(id)"
+       }
+      ]
+     }
+    ],
+    "name": "t2",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 3,
+        "key": "t4(prev_id)-\u003et3(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "prev_id",
+      "parents": [
+       {
+        "idx": 2,
+        "key": "t3(prev_id)-\u003et2(id)"
+       }
+      ]
+     }
+    ],
+    "name": "t3",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 4,
+        "key": "t5(prev_id)-\u003et4(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "prev_id",
+      "parents": [
+       {
+        "idx": 3,
+        "key": "t4(prev_id)-\u003et3(id)"
+       }
+      ]
+     }
+    ],
+    "name": "t4",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 5,
+        "key": "t6(prev_id)-\u003et5(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "prev_id",
+      "parents": [
+       {
+        "idx": 4,
+        "key": "t5(prev_id)-\u003et4(id)"
+       }
+      ]
+     }
+    ],
+    "name": "t5",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 6,
+        "key": "t7(prev_id)-\u003et6(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "prev_id",
+      "parents": [
+       {
+        "idx": 5,
+        "key": "t6(prev_id)-\u003et5(id)"
+       }
+      ]
+     }
+    ],
+    "name": "t6",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "prev_id",
+      "parents": [
+       {
+        "idx": 6,
+        "key": "t7(prev_id)-\u003et6(id)"
+       }
+      ]
+     }
+    ],
+    "name": "t7",
+    "referenced": []
+   }
+  ],
+  "viewpoints": [
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "d0",
+    "tables": [
+     "t4"
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "d1",
+    "tables": [
+     "t4"
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "d2",
+    "tables": [
+     "t4"
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "d3",
+    "tables": [
+     "t4"
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "d4",
+    "tables": [
+     "t4"
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [
+     "even"
+    ],
+    "name": "lbl",
+    "tables": []
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "neg",
+    "tables": [
+     "t9"
+    ]
+   }
+  ]
+ },
+ "repair_err": null,
+ "viewpoint_schemas": [
+  {
+   "json_fnv": "d2c685b438ab3744",
+   "json_len": 557,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": []
+      }
+     ],
+     "name": "t4",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d0",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d1",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d2",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d3",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d4",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "even"
+     ],
+     "name": "lbl",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "neg",
+     "tables": [
+      "t9"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "16ab09ac3c670f1f",
+   "json_len": 1051,
+   "relations": [
+    {
+     "cardinality": "",
+     "key": "t4(prev_id)-\u003et3(id)",
+     "parent": {
+      "idx": 0,
+      "name": "t3"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 1,
+      "name": "t4"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t5(prev_id)-\u003et4(id)",
+     "parent": {
+      "idx": 1,
+      "name": "t4"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 2,
+      "name": "t5"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 0,
+         "key": "t4(prev_id)-\u003et3(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": []
+      }
+     ],
+     "name": "t3",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 1,
+         "key": "t5(prev_id)-\u003et4(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 0,
+         "key": "t4(prev_id)-\u003et3(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t4",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 1,
+         "key": "t5(prev_id)-\u003et4(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t5",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d0",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d1",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d2",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d3",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d4",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "even"
+     ],
+     "name": "lbl",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "neg",
+     "tables": [
+      "t9"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "96d2838d009c19fb",
+   "json_len": 1585,
+   "relations": [
+    {
+     "cardinality": "",
+     "key": "t3(prev_id)-\u003et2(id)",
+     "parent": {
+      "idx": 0,
+      "name": "t2"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 1,
+      "name": "t3"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t4(prev_id)-\u003et3(id)",
+     "parent": {
+      "idx": 1,
+      "name": "t3"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 2,
+      "name": "t4"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t5(prev_id)-\u003et4(id)",
+     "parent": {
+      "idx": 2,
+      "name": "t4"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 3,
+      "name": "t5"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t6(prev_id)-\u003et5(id)",
+     "parent": {
+      "idx": 3,
+      "name": "t5"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 4,
+      "name": "t6"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 0,
+         "key": "t3(prev_id)-\u003et2(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": []
+      }
+     ],
+     "name": "t2",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 1,
+         "key": "t4(prev_id)-\u003et3(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 0,
+         "key": "t3(prev_id)-\u003et2(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t3",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 2,
+         "key": "t5(prev_id)-\u003et4(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 1,
+         "key": "t4(prev_id)-\u003et3(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t4",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 3,
+         "key": "t6(prev_id)-\u003et5(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 2,
+         "key": "t5(prev_id)-\u003et4(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t5",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 3,
+         "key": "t6(prev_id)-\u003et5(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t6",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d0",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d1",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d2",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d3",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d4",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "even"
+     ],
+     "name": "lbl",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "neg",
+     "tables": [
+      "t9"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "160965790a44386b",
+   "json_len": 2065,
+   "relations": [
+    {
+     "cardinality": "",
+     "key": "t2(prev_id)-\u003et1(id)",
+     "parent": {
+      "idx": 0,
+      "name": "t1"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 1,
+      "name": "t2"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t3(prev_id)-\u003et2(id)",
+     "parent": {
+      "idx": 1,
+      "name": "t2"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 2,
+      "name": "t3"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t4(prev_id)-\u003et3(id)",
+     "parent": {
+      "idx": 2,
+      "name": "t3"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 3,
+      "name": "t4"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t5(prev_id)-\u003et4(id)",
+     "parent": {
+      "idx": 3,
+      "name": "t4"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 4,
+      "name": "t5"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t6(prev_id)-\u003et5(id)",
+     "parent": {
+      "idx": 4,
+      "name": "t5"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 5,
+      "name": "t6"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t7(prev_id)-\u003et6(id)",
+     "parent": {
+      "idx": 5,
+      "name": "t6"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 6,
+      "name": "t7"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 0,
+         "key": "t2(prev_id)-\u003et1(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": []
+      }
+     ],
+     "name": "t1",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 1,
+         "key": "t3(prev_id)-\u003et2(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 0,
+         "key": "t2(prev_id)-\u003et1(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t2",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 2,
+         "key": "t4(prev_id)-\u003et3(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 1,
+         "key": "t3(prev_id)-\u003et2(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t3",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 3,
+         "key": "t5(prev_id)-\u003et4(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 2,
+         "key": "t4(prev_id)-\u003et3(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t4",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 4,
+         "key": "t6(prev_id)-\u003et5(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 3,
+         "key": "t5(prev_id)-\u003et4(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t5",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 5,
+         "key": "t7(prev_id)-\u003et6(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 4,
+         "key": "t6(prev_id)-\u003et5(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t6",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 5,
+         "key": "t7(prev_id)-\u003et6(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t7",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d0",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d1",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d2",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d3",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d4",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "even"
+     ],
+     "name": "lbl",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "neg",
+     "tables": [
+      "t9"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "9c25af59c50e509f",
+   "json_len": 2332,
+   "relations": [
+    {
+     "cardinality": "",
+     "key": "t1(prev_id)-\u003et0(id)",
+     "parent": {
+      "idx": 0,
+      "name": "t0"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 1,
+      "name": "t1"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t2(prev_id)-\u003et1(id)",
+     "parent": {
+      "idx": 1,
+      "name": "t1"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 2,
+      "name": "t2"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t3(prev_id)-\u003et2(id)",
+     "parent": {
+      "idx": 2,
+      "name": "t2"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 3,
+      "name": "t3"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t4(prev_id)-\u003et3(id)",
+     "parent": {
+      "idx": 3,
+      "name": "t3"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 4,
+      "name": "t4"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t5(prev_id)-\u003et4(id)",
+     "parent": {
+      "idx": 4,
+      "name": "t4"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 5,
+      "name": "t5"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t6(prev_id)-\u003et5(id)",
+     "parent": {
+      "idx": 5,
+      "name": "t5"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 6,
+      "name": "t6"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t7(prev_id)-\u003et6(id)",
+     "parent": {
+      "idx": 6,
+      "name": "t6"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 7,
+      "name": "t7"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 0,
+         "key": "t1(prev_id)-\u003et0(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": []
+      }
+     ],
+     "name": "t0",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 1,
+         "key": "t2(prev_id)-\u003et1(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 0,
+         "key": "t1(prev_id)-\u003et0(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t1",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 2,
+         "key": "t3(prev_id)-\u003et2(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 1,
+         "key": "t2(prev_id)-\u003et1(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t2",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 3,
+         "key": "t4(prev_id)-\u003et3(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 2,
+         "key": "t3(prev_id)-\u003et2(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t3",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 4,
+         "key": "t5(prev_id)-\u003et4(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 3,
+         "key": "t4(prev_id)-\u003et3(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t4",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 5,
+         "key": "t6(prev_id)-\u003et5(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 4,
+         "key": "t5(prev_id)-\u003et4(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t5",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 6,
+         "key": "t7(prev_id)-\u003et6(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 5,
+         "key": "t6(prev_id)-\u003et5(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t6",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 6,
+         "key": "t7(prev_id)-\u003et6(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t7",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d0",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d1",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d2",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d3",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d4",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "even"
+     ],
+     "name": "lbl",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "neg",
+     "tables": [
+      "t9"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "9c25af59c50e509f",
+   "json_len": 2332,
+   "relations": [
+    {
+     "cardinality": "",
+     "key": "t1(prev_id)-\u003et0(id)",
+     "parent": {
+      "idx": 0,
+      "name": "t0"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 1,
+      "name": "t1"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t2(prev_id)-\u003et1(id)",
+     "parent": {
+      "idx": 1,
+      "name": "t1"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 2,
+      "name": "t2"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t3(prev_id)-\u003et2(id)",
+     "parent": {
+      "idx": 2,
+      "name": "t2"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 3,
+      "name": "t3"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t4(prev_id)-\u003et3(id)",
+     "parent": {
+      "idx": 3,
+      "name": "t3"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 4,
+      "name": "t4"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t5(prev_id)-\u003et4(id)",
+     "parent": {
+      "idx": 4,
+      "name": "t4"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 5,
+      "name": "t5"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t6(prev_id)-\u003et5(id)",
+     "parent": {
+      "idx": 5,
+      "name": "t5"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 6,
+      "name": "t6"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t7(prev_id)-\u003et6(id)",
+     "parent": {
+      "idx": 6,
+      "name": "t6"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 7,
+      "name": "t7"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 0,
+         "key": "t1(prev_id)-\u003et0(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": []
+      }
+     ],
+     "name": "t0",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 1,
+         "key": "t2(prev_id)-\u003et1(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 0,
+         "key": "t1(prev_id)-\u003et0(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t1",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 2,
+         "key": "t3(prev_id)-\u003et2(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 1,
+         "key": "t2(prev_id)-\u003et1(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t2",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 3,
+         "key": "t4(prev_id)-\u003et3(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 2,
+         "key": "t3(prev_id)-\u003et2(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t3",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 4,
+         "key": "t5(prev_id)-\u003et4(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 3,
+         "key": "t4(prev_id)-\u003et3(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t4",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 5,
+         "key": "t6(prev_id)-\u003et5(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 4,
+         "key": "t5(prev_id)-\u003et4(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t5",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 6,
+         "key": "t7(prev_id)-\u003et6(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 5,
+         "key": "t6(prev_id)-\u003et5(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t6",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 6,
+         "key": "t7(prev_id)-\u003et6(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t7",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d0",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d1",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d2",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d3",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d4",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "even"
+     ],
+     "name": "lbl",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "neg",
+     "tables": [
+      "t9"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "c70bd34733def53e",
+   "json_len": 394,
+   "relations": [],
+   "tables": [],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d0",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d1",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d2",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d3",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "d4",
+     "tables": [
+      "t4"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "even"
+     ],
+     "name": "lbl",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "neg",
+     "tables": [
+      "t9"
+     ]
+    }
+   ]
+  }
+ ]
+}

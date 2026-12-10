@@ -41,6 +41,19 @@ pub fn quote(s: &str) -> String {
     out
 }
 
+/// `strconv.Quote` of arbitrary bytes (invalid UTF-8 bytes become `\\xHH`).
+pub fn quote_bytes(b: &[u8]) -> String {
+    let mut out = String::new();
+    for chunk in b.utf8_chunks() {
+        let q = quote(chunk.valid());
+        out.push_str(&q[1..q.len() - 1]);
+        for x in chunk.invalid() {
+            let _ = write!(out, "\\x{x:02x}");
+        }
+    }
+    format!("\"{out}\"")
+}
+
 /// `fmt.Sprintf("%#U", r)`.
 pub fn sharp_u(c: char) -> String {
     let mut s = format!("U+{:04X}", c as u32);
@@ -387,4 +400,45 @@ fn common_prefix_ci(s: &[u8], prefix: &[u8]) -> usize {
         n += 1;
     }
     n
+}
+
+/// `fmt.Sprintf(format)` with no operands (used where Go passes a message
+/// as a format string). `None` for forms not reproduced (`*`, `[n]`).
+pub fn sprintf_no_args(format: &str) -> Option<String> {
+    let mut out = String::with_capacity(format.len());
+    let mut it = format.chars().peekable();
+    while let Some(c) = it.next() {
+        if c != '%' {
+            out.push(c);
+            continue;
+        }
+        while matches!(it.peek(), Some('#' | '0' | '+' | '-' | ' ')) {
+            it.next();
+        }
+        if matches!(it.peek(), Some('*' | '[')) {
+            return None;
+        }
+        while matches!(it.peek(), Some('0'..='9')) {
+            it.next();
+        }
+        if it.peek() == Some(&'.') {
+            it.next();
+            if matches!(it.peek(), Some('*' | '[')) {
+                return None;
+            }
+            while matches!(it.peek(), Some('0'..='9')) {
+                it.next();
+            }
+        }
+        match it.next() {
+            None => out.push_str("%!(NOVERB)"),
+            Some('%') => out.push('%'),
+            Some(v) => {
+                out.push_str("%!");
+                out.push(v);
+                out.push_str("(MISSING)");
+            }
+        }
+    }
+    Some(out)
 }

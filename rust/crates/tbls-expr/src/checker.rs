@@ -404,7 +404,13 @@ impl Checker {
                 if let Some(pat) = right_str {
                     match regex_go::check(&pat) {
                         regex_go::Checked::Ok => {}
-                        regex_go::Checked::Err(msg) => return Ok(self.error(loc, msg)),
+                        regex_go::Checked::Err(msg) => {
+                            // Go passes the message to v.error as a format string.
+                            let Some(msg) = crate::gofmt::sprintf_no_args(&msg) else {
+                                return self.unsup("regexp error message used as format string");
+                            };
+                            return Ok(self.error(loc, msg));
+                        }
                         regex_go::Checked::Unsupported(why) => return self.unsup(&why),
                     }
                 }

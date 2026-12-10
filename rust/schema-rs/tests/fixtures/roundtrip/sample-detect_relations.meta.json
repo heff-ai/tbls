@@ -1,0 +1,4 @@
+{
+ "decode_err": null,
+ "repair_err": "failed to repair relation: not found table 'testdb.users'"
+}

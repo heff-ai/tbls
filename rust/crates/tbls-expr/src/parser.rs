@@ -164,6 +164,7 @@ pub struct Parser<'a> {
     err: Option<LocError>,
     node_count: usize,
     depth: usize,
+    saw_bytes: bool,
 }
 
 pub fn parse(input: &str) -> PResult<Result<Node, LocError>> {
@@ -175,6 +176,7 @@ pub fn parse(input: &str) -> PResult<Result<Node, LocError>> {
         err: None,
         node_count: 0,
         depth: 0,
+        saw_bytes: false,
     };
     p.next()?;
     let node = p.parse_sequence_expression()?;
@@ -184,6 +186,9 @@ pub fn parse(input: &str) -> PResult<Result<Node, LocError>> {
     }
     if let Some(e) = p.err {
         return Ok(Err(e));
+    }
+    if p.saw_bytes {
+        return Err(Unsup("bytes literal".into()));
     }
     match node {
         Some(n) => Ok(Ok(*n)),
@@ -651,7 +656,13 @@ impl<'a> Parser<'a> {
                 }
             }
             Kind::Bytes => {
-                return Err(Unsup("bytes literal".into()));
+                // Not reproduced; parsing continues so that syntax errors stay exact.
+                self.saw_bytes = true;
+                self.next()?;
+                node = self.create(NodeKind::Nil, token.from);
+                if node.is_none() {
+                    return Ok(None);
+                }
             }
             _ => {
                 if token.is_v(Kind::Bracket, "[") {

@@ -1,0 +1,73 @@
+{
+  "tables": [
+    {
+      "name": "a",
+      "type": "",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "i",
+          "def": "d",
+          "table": null,
+          "columns": null
+        },
+        {
+          "name": "j",
+          "def": "d",
+          "table": "a",
+          "columns": [
+            "",
+            "x"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "c",
+          "type": "PRIMARY KEY",
+          "def": "d",
+          "table": null
+        },
+        {
+          "name": "c2",
+          "type": "UNIQUE",
+          "def": "d",
+          "table": "a",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "b",
+      "type": "VIEW",
+      "columns": null
+    }
+  ],
+  "enums": [
+    {
+      "name": "e",
+      "values": null
+    },
+    {
+      "name": "f",
+      "values": []
+    },
+    {
+      "name": "g",
+      "values": [
+        "x",
+        ""
+      ]
+    }
+  ],
+  "driver": {
+    "name": "postgres",
+    "meta": {}
+  }
+}

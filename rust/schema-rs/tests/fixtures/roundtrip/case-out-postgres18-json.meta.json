@@ -1,0 +1,89 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "1531502361c0dc17",
+  "json_len": 27215,
+  "relations": [
+   {
+    "cardinality": "zero_or_more",
+    "key": "public.reservations(room_id,during)-\u003epublic.rooms(id,valid_at)",
+    "parent": {
+     "idx": 0,
+     "name": "public.rooms"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 1,
+     "name": "public.reservations"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "public.reservations(room_id,during)-\u003epublic.rooms(id,valid_at)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "public.reservations(room_id,during)-\u003epublic.rooms(id,valid_at)"
+       }
+      ],
+      "name": "valid_at",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name",
+      "parents": []
+     }
+    ],
+    "name": "public.rooms",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "room_id",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "public.reservations(room_id,during)-\u003epublic.rooms(id,valid_at)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "during",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "public.reservations(room_id,during)-\u003epublic.rooms(id,valid_at)"
+       }
+      ]
+     }
+    ],
+    "name": "public.reservations",
+    "referenced": []
+   }
+  ],
+  "viewpoints": []
+ },
+ "repair_err": null,
+ "viewpoint_schemas": []
+}

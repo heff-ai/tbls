@@ -39,7 +39,10 @@ impl Dict {
     }
 
     /// Go `Merge`: store every pair, overwriting.
-    pub fn merge<K: Into<String>, V: Into<String>>(&mut self, input: impl IntoIterator<Item = (K, V)>) {
+    pub fn merge<K: Into<String>, V: Into<String>>(
+        &mut self,
+        input: impl IntoIterator<Item = (K, V)>,
+    ) {
         for (k, v) in input {
             self.m.insert(k.into(), v.into());
         }
@@ -102,7 +105,11 @@ mod tests {
         for (ain, bin, want) in [
             (vec![("a", "1")], vec![("b", "2")], 2),
             (vec![("a", "1"), ("b", "1")], vec![("b", "2")], 2),
-            (vec![("a", "1"), ("b", "1"), ("c", "1")], vec![("b", "2")], 3),
+            (
+                vec![("a", "1"), ("b", "1"), ("c", "1")],
+                vec![("b", "2")],
+                3,
+            ),
         ] {
             let mut a = from(&ain);
             let b = from(&bin);
@@ -118,7 +125,11 @@ mod tests {
     fn test_merge_if_not_present() {
         for (ain, bin, want) in [
             (vec![("a", "1"), ("b", "1")], vec![("b", "2")], 2),
-            (vec![("a", "1"), ("b", "1"), ("c", "1")], vec![("b", "2")], 3),
+            (
+                vec![("a", "1"), ("b", "1"), ("c", "1")],
+                vec![("b", "2")],
+                3,
+            ),
         ] {
             let mut a = from(&ain);
             let b = from(&bin);

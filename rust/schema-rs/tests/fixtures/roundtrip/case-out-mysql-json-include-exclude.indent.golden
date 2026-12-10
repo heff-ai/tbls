@@ -1,0 +1,142 @@
+{
+  "name": "testdb",
+  "desc": "Sample database document.",
+  "tables": [
+    {
+      "name": "users",
+      "type": "BASE TABLE",
+      "comment": "Users table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false,
+          "extra_def": "auto_increment"
+        },
+        {
+          "name": "username",
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        {
+          "name": "password",
+          "type": "varchar(50)",
+          "nullable": false,
+          "labels": [
+            {
+              "name": "secure",
+              "virtual": true
+            },
+            {
+              "name": "encrypted",
+              "virtual": true
+            }
+          ]
+        },
+        {
+          "name": "email",
+          "type": "varchar(355)",
+          "nullable": false,
+          "labels": [
+            {
+              "name": "secure",
+              "virtual": true
+            }
+          ],
+          "comment": "ex. user@example.com"
+        },
+        {
+          "name": "created",
+          "type": "timestamp",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "timestamp",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (id) USING BTREE",
+          "table": "users",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "email",
+          "def": "UNIQUE KEY email (email) USING BTREE",
+          "table": "users",
+          "columns": [
+            "email"
+          ]
+        },
+        {
+          "name": "username",
+          "def": "UNIQUE KEY username (username) USING BTREE",
+          "table": "users",
+          "columns": [
+            "username"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "email",
+          "type": "UNIQUE",
+          "def": "UNIQUE KEY email (email)",
+          "table": "users",
+          "columns": [
+            "email"
+          ]
+        },
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "users",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "username",
+          "type": "UNIQUE",
+          "def": "UNIQUE KEY username (username)",
+          "table": "users",
+          "columns": [
+            "username"
+          ]
+        },
+        {
+          "name": "users_chk_1",
+          "type": "CHECK",
+          "def": "CHECK ((char_length(`username`) \u003e 4))",
+          "table": "users"
+        }
+      ],
+      "def": "CREATE TABLE `users` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  `username` varchar(50) NOT NULL,\n  `password` varchar(50) NOT NULL,\n  `email` varchar(355) NOT NULL COMMENT 'ex. user@example.com',\n  `created` timestamp NOT NULL,\n  `updated` timestamp NULL DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `username` (`username`),\n  UNIQUE KEY `email` (`email`),\n  CONSTRAINT `users_chk_1` CHECK ((char_length(`username`) \u003e 4))\n) ENGINE=InnoDB AUTO_INCREMENT=[Redacted by tbls] DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Users table'"
+    }
+  ],
+  "driver": {
+    "name": "mysql",
+    "database_version": "8.4.13",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  },
+  "labels": [
+    {
+      "name": "sample",
+      "virtual": true
+    },
+    {
+      "name": "tbls",
+      "virtual": true
+    }
+  ]
+}

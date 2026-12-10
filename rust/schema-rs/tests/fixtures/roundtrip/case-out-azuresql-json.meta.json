@@ -1,0 +1,307 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "5de4bb7071869439",
+  "json_len": 7421,
+  "relations": [
+   {
+    "cardinality": "zero_or_one",
+    "key": "user_options(user_id)-\u003eusers(id)",
+    "parent": {
+     "idx": 0,
+     "name": "users"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 1,
+     "name": "user_options"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "orders(user_id)-\u003eusers(id)",
+    "parent": {
+     "idx": 0,
+     "name": "users"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 3,
+     "name": "orders"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "order_items(order_id)-\u003eorders(id)",
+    "parent": {
+     "idx": 3,
+     "name": "orders"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 4,
+     "name": "order_items"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "order_items(product_id)-\u003eproducts(id)",
+    "parent": {
+     "idx": 2,
+     "name": "products"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 4,
+     "name": "order_items"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "user_options(user_id)-\u003eusers(id)"
+       },
+       {
+        "idx": 1,
+        "key": "orders(user_id)-\u003eusers(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "username",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "email",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "updated",
+      "parents": []
+     }
+    ],
+    "name": "users",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "user_id",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "user_options(user_id)-\u003eusers(id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "show_email",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "updated",
+      "parents": []
+     }
+    ],
+    "name": "user_options",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 3,
+        "key": "order_items(product_id)-\u003eproducts(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "price",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "stock_quantity",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     }
+    ],
+    "name": "products",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 2,
+        "key": "order_items(order_id)-\u003eorders(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "user_id",
+      "parents": [
+       {
+        "idx": 1,
+        "key": "orders(user_id)-\u003eusers(id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "total_amount",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "status",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "updated",
+      "parents": []
+     }
+    ],
+    "name": "orders",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "order_id",
+      "parents": [
+       {
+        "idx": 2,
+        "key": "order_items(order_id)-\u003eorders(id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "product_id",
+      "parents": [
+       {
+        "idx": 3,
+        "key": "order_items(product_id)-\u003eproducts(id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "quantity",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "unit_price",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     }
+    ],
+    "name": "order_items",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "username",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "total_amount",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "status",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     }
+    ],
+    "name": "order_summary",
+    "referenced": [
+     {
+      "external": false,
+      "idx": 3,
+      "name": "orders"
+     },
+     {
+      "external": false,
+      "idx": 0,
+      "name": "users"
+     }
+    ]
+   }
+  ],
+  "viewpoints": []
+ },
+ "repair_err": null,
+ "viewpoint_schemas": []
+}

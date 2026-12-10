@@ -139,10 +139,18 @@ impl Obj {
         if v.is_empty() { self } else { self.s(k, v) }
     }
     fn strs_omit(self, k: &'static str, v: &[String]) -> Self {
-        if v.is_empty() { self } else { self.f(k, strs(v)) }
+        if v.is_empty() {
+            self
+        } else {
+            self.f(k, strs(v))
+        }
     }
     fn arr_omit(self, k: &'static str, v: Vec<J>) -> Self {
-        if v.is_empty() { self } else { self.f(k, J::Arr(v)) }
+        if v.is_empty() {
+            self
+        } else {
+            self.f(k, J::Arr(v))
+        }
     }
     fn end(self) -> J {
         J::Obj(self.0)
@@ -169,7 +177,12 @@ fn labels(l: &Labels) -> Vec<J> {
     l.iter()
         .map(|l| {
             let o = Obj::new().s("name", &l.name);
-            if l.is_virtual { o.f("virtual", J::Bool(true)) } else { o }.end()
+            if l.is_virtual {
+                o.f("virtual", J::Bool(true))
+            } else {
+                o
+            }
+            .end()
         })
         .collect()
 }
@@ -322,7 +335,10 @@ impl Schema {
                 appended(table.columns.iter().map(|&c| self.column_json(c)).collect()),
             )
             .arr_omit("indexes", table.indexes.iter().map(index).collect())
-            .arr_omit("constraints", table.constraints.iter().map(constraint).collect())
+            .arr_omit(
+                "constraints",
+                table.constraints.iter().map(constraint).collect(),
+            )
             .arr_omit("triggers", table.triggers.iter().map(trigger).collect())
             .s_omit("def", &table.def)
             .arr_omit("labels", labels(&table.labels))
@@ -373,7 +389,10 @@ impl Schema {
             )
             .arr_omit(
                 "relations",
-                self.relations.iter().map(|&r| self.relation_json(r)).collect(),
+                self.relations
+                    .iter()
+                    .map(|&r| self.relation_json(r))
+                    .collect(),
             )
             .arr_omit("functions", self.functions.iter().map(function).collect())
             .arr_omit("enums", self.enums.iter().map(enum_).collect());
@@ -382,7 +401,10 @@ impl Schema {
             None => o,
         };
         o.arr_omit("labels", labels(&self.labels))
-            .arr_omit("viewpoints", self.viewpoints.iter().map(viewpoint).collect())
+            .arr_omit(
+                "viewpoints",
+                self.viewpoints.iter().map(viewpoint).collect(),
+            )
             .end()
     }
 }

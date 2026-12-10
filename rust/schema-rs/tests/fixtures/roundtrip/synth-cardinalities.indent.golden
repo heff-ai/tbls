@@ -1,0 +1,592 @@
+{
+  "name": "card",
+  "tables": [
+    {
+      "name": "p",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c00",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c01",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c02",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c03",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c04",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c05",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c06",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c07",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c08",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c09",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c10",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c11",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c12",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c13",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c14",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c15",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c16",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c17",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c18",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c19",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c20",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c21",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c22",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "c23",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "p_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "c00",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c01",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "exactly_one",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c02",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "one_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c03",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "one_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c04",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c05",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c06",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "one_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "one_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c07",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c08",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "exactly_one",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "one_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c09",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c10",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "one_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "one_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c11",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c12",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c13",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "one_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "one_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c14",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c15",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "one_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c16",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c17",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "one_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "one_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c18",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c19",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c20",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "one_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c21",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "one_or_more",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_more",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c22",
+      "columns": [
+        "p_id"
+      ],
+      "cardinality": "exactly_one",
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "c23",
+      "columns": [
+        "p_id"
+      ],
+      "parent_table": "p",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY"
+    }
+  ]
+}

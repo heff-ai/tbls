@@ -1,0 +1,431 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "85ddf99e28a84096",
+  "json_len": 977,
+  "relations": [],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "user_log",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "user_logs",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "users",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "usersX",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "a.b",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "aXb",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "été",
+    "referenced": []
+   }
+  ],
+  "viewpoints": [
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "q",
+    "tables": [
+     "user?"
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "dot",
+    "tables": [
+     "a.b"
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [
+     "p*"
+    ],
+    "name": "lbl",
+    "tables": []
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "uni",
+    "tables": [
+     "...."
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "qa",
+    "tables": [
+     "?sers"
+    ]
+   }
+  ]
+ },
+ "repair_err": null,
+ "viewpoint_schemas": [
+  {
+   "json_fnv": "709d50820b52d6e2",
+   "json_len": 332,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "users",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "q",
+     "tables": [
+      "user?"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "dot",
+     "tables": [
+      "a.b"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "p*"
+     ],
+     "name": "lbl",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "uni",
+     "tables": [
+      "...."
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "qa",
+     "tables": [
+      "?sers"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "87492d55f2b633bc",
+   "json_len": 421,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "a.b",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "aXb",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "q",
+     "tables": [
+      "user?"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "dot",
+     "tables": [
+      "a.b"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "p*"
+     ],
+     "name": "lbl",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "uni",
+     "tables": [
+      "...."
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "qa",
+     "tables": [
+      "?sers"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "6e3580f135c987c0",
+   "json_len": 361,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "user_log",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "q",
+     "tables": [
+      "user?"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "dot",
+     "tables": [
+      "a.b"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "p*"
+     ],
+     "name": "lbl",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "uni",
+     "tables": [
+      "...."
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "qa",
+     "tables": [
+      "?sers"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "5fa48c0e6d090171",
+   "json_len": 242,
+   "relations": [],
+   "tables": [],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "q",
+     "tables": [
+      "user?"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "dot",
+     "tables": [
+      "a.b"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "p*"
+     ],
+     "name": "lbl",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "uni",
+     "tables": [
+      "...."
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "qa",
+     "tables": [
+      "?sers"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "709d50820b52d6e2",
+   "json_len": 332,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "users",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "q",
+     "tables": [
+      "user?"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "dot",
+     "tables": [
+      "a.b"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "p*"
+     ],
+     "name": "lbl",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "uni",
+     "tables": [
+      "...."
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "qa",
+     "tables": [
+      "?sers"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -160,13 +160,6 @@ pub fn as_str<'a>(v: &'a Value) -> VResult<&'a [u8]> {
     }
 }
 
-pub fn as_bool(v: &Value) -> VResult<bool> {
-    match v {
-        Value::Bool(b) => Ok(*b),
-        _ => Err(assert_fail(v, "bool")),
-    }
-}
-
 /// `fmt` `%v`.
 pub fn fmt_v(v: &Value, env: &Env) -> VResult<String> {
     let mut out = String::new();
@@ -467,9 +460,4 @@ pub fn go_f64_to_int(f: f64) -> VResult<i64> {
     } else {
         unsup("float to int conversion out of range")
     }
-}
-
-/// `runtime.IsNil`
-pub fn is_nil(v: &Value) -> bool {
-    v.is_nil()
 }

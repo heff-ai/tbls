@@ -1,0 +1,1 @@
+{"name":"e","tables":[{"name":"a","type":"BASE TABLE","columns":null},{"name":"b","type":"BASE TABLE","columns":[{"name":"id","type":"int","nullable":false}]}],"relations":[{"table":"a","columns":null,"parent_table":"b","parent_columns":null,"def":"FOREIGN KEY"}]}

@@ -1,0 +1,54 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "91be0be92121e685",
+  "json_len": 718,
+  "relations": [],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "_id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "address",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "borough",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "cuisine",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "grades",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "restaurant_id",
+      "parents": []
+     }
+    ],
+    "name": "test.restaurants",
+    "referenced": []
+   }
+  ],
+  "viewpoints": []
+ },
+ "repair_err": null,
+ "viewpoint_schemas": []
+}

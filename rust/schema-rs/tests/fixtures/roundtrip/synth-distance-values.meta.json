@@ -1,0 +1,360 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "f8105fc8c01e95d2",
+  "json_len": 864,
+  "relations": [
+   {
+    "cardinality": "",
+    "key": "t1(prev_id)-\u003et0(id)",
+    "parent": {
+     "idx": 0,
+     "name": "t0"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 1,
+     "name": "t1"
+    }
+   },
+   {
+    "cardinality": "",
+    "key": "t2(prev_id)-\u003et1(id)",
+    "parent": {
+     "idx": 1,
+     "name": "t1"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 2,
+     "name": "t2"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "t1(prev_id)-\u003et0(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "prev_id",
+      "parents": []
+     }
+    ],
+    "name": "t0",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 1,
+        "key": "t2(prev_id)-\u003et1(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "prev_id",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "t1(prev_id)-\u003et0(id)"
+       }
+      ]
+     }
+    ],
+    "name": "t1",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "prev_id",
+      "parents": [
+       {
+        "idx": 1,
+        "key": "t2(prev_id)-\u003et1(id)"
+       }
+      ]
+     }
+    ],
+    "name": "t2",
+    "referenced": []
+   }
+  ],
+  "viewpoints": [
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "big",
+    "tables": [
+     "t0"
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "neg-isolated",
+    "tables": [
+     "t2"
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "minus0",
+    "tables": [
+     "t1"
+    ]
+   }
+  ]
+ },
+ "repair_err": null,
+ "viewpoint_schemas": [
+  {
+   "json_fnv": "f8105fc8c01e95d2",
+   "json_len": 864,
+   "relations": [
+    {
+     "cardinality": "",
+     "key": "t1(prev_id)-\u003et0(id)",
+     "parent": {
+      "idx": 0,
+      "name": "t0"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 1,
+      "name": "t1"
+     }
+    },
+    {
+     "cardinality": "",
+     "key": "t2(prev_id)-\u003et1(id)",
+     "parent": {
+      "idx": 1,
+      "name": "t1"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 2,
+      "name": "t2"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 0,
+         "key": "t1(prev_id)-\u003et0(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": []
+      }
+     ],
+     "name": "t0",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 1,
+         "key": "t2(prev_id)-\u003et1(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 0,
+         "key": "t1(prev_id)-\u003et0(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t1",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": [
+        {
+         "idx": 1,
+         "key": "t2(prev_id)-\u003et1(id)"
+        }
+       ]
+      }
+     ],
+     "name": "t2",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "big",
+     "tables": [
+      "t0"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "neg-isolated",
+     "tables": [
+      "t2"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "minus0",
+     "tables": [
+      "t1"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "7cd27247bccc7bde",
+   "json_len": 343,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": []
+      }
+     ],
+     "name": "t2",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "big",
+     "tables": [
+      "t0"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "neg-isolated",
+     "tables": [
+      "t2"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "minus0",
+     "tables": [
+      "t1"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "6d35563fd746fd75",
+   "json_len": 316,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "prev_id",
+       "parents": []
+      }
+     ],
+     "name": "t1",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "big",
+     "tables": [
+      "t0"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "neg-isolated",
+     "tables": [
+      "t2"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "minus0",
+     "tables": [
+      "t1"
+     ]
+    }
+   ]
+  }
+ ]
+}

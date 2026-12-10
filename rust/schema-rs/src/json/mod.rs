@@ -12,7 +12,9 @@ use parse::SyntaxError;
 fn syntax_unsupported(e: SyntaxError) -> Error {
     match e {
         SyntaxError::TooDeep => Error::unsupported("JSON nested deeper than this port reads"),
-        _ => Error::unsupported("JSON syntax error (Go's *json.SyntaxError text is not reproduced)"),
+        _ => {
+            Error::unsupported("JSON syntax error (Go's *json.SyntaxError text is not reproduced)")
+        }
     }
 }
 

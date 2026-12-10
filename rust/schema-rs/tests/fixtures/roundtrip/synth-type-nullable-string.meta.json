@@ -1,0 +1,4 @@
+{
+ "decode_err": "json: cannot unmarshal string into Go struct field .nullable of type bool",
+ "repair_err": null
+}

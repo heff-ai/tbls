@@ -1,0 +1,1 @@
+{"name":"u","tables":[{"name":"a","type":"BASE TABLE","columns":[{"name":"id","type":"int","nullable":false}],"indexes":[{"name":"i","def":"d","table":"a","columns":["id"]}]}],"functions":[{"name":"f","return_type":"int","arguments":"","type":"FUNCTION"}]}

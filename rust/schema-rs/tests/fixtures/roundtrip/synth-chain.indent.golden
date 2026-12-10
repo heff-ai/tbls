@@ -1,0 +1,288 @@
+{
+  "tables": [
+    {
+      "name": "t0",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "prev_id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "labels": [
+        {
+          "name": "even"
+        }
+      ]
+    },
+    {
+      "name": "t1",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "prev_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "t2",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "prev_id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "labels": [
+        {
+          "name": "even"
+        }
+      ]
+    },
+    {
+      "name": "t3",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "prev_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "t4",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "prev_id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "labels": [
+        {
+          "name": "even"
+        }
+      ]
+    },
+    {
+      "name": "t5",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "prev_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "t6",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "prev_id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "labels": [
+        {
+          "name": "even"
+        }
+      ]
+    },
+    {
+      "name": "t7",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "prev_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t1",
+      "columns": [
+        "prev_id"
+      ],
+      "parent_table": "t0",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "prev_id"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "t3",
+      "columns": [
+        "prev_id"
+      ],
+      "parent_table": "t2",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "t4",
+      "columns": [
+        "prev_id"
+      ],
+      "parent_table": "t3",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "t5",
+      "columns": [
+        "prev_id"
+      ],
+      "parent_table": "t4",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "t6",
+      "columns": [
+        "prev_id"
+      ],
+      "parent_table": "t5",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "t7",
+      "columns": [
+        "prev_id"
+      ],
+      "parent_table": "t6",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY"
+    }
+  ],
+  "viewpoints": [
+    {
+      "name": "d0",
+      "desc": "",
+      "tables": [
+        "t4"
+      ]
+    },
+    {
+      "name": "d1",
+      "desc": "",
+      "tables": [
+        "t4"
+      ],
+      "distance": 1
+    },
+    {
+      "name": "d2",
+      "desc": "",
+      "tables": [
+        "t4"
+      ],
+      "distance": 2
+    },
+    {
+      "name": "d3",
+      "desc": "",
+      "tables": [
+        "t4"
+      ],
+      "distance": 3
+    },
+    {
+      "name": "d4",
+      "desc": "",
+      "tables": [
+        "t4"
+      ],
+      "distance": 4
+    },
+    {
+      "name": "lbl",
+      "desc": "",
+      "labels": [
+        "even"
+      ],
+      "distance": 1
+    },
+    {
+      "name": "neg",
+      "desc": "",
+      "tables": [
+        "t9"
+      ],
+      "distance": -1
+    }
+  ]
+}

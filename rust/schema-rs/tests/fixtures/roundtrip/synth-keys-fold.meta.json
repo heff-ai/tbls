@@ -1,0 +1,161 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "2bfc7834b449f065",
+  "json_len": 707,
+  "relations": [
+   {
+    "cardinality": "zero_or_one",
+    "key": "a(id)-\u003eb(id)",
+    "parent": {
+     "idx": 1,
+     "name": "b"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 0,
+     "name": "a"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "a(id)-\u003eb(id)"
+       }
+      ]
+     }
+    ],
+    "name": "a",
+    "referenced": [
+     {
+      "external": false,
+      "idx": 1,
+      "name": "b"
+     }
+    ]
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "a(id)-\u003eb(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "b",
+    "referenced": []
+   }
+  ],
+  "viewpoints": [
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "v1",
+    "tables": [
+     "a"
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "v2",
+    "tables": [
+     "b"
+    ]
+   }
+  ]
+ },
+ "repair_err": null,
+ "viewpoint_schemas": [
+  {
+   "json_fnv": "5a5f4dd32eaa2319",
+   "json_len": 441,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "a",
+     "referenced": [
+      {
+       "external": false,
+       "idx": -1,
+       "name": "b"
+      }
+     ]
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "v1",
+     "tables": [
+      "a"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "v2",
+     "tables": [
+      "b"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "20bc5437912a69e8",
+   "json_len": 323,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "b",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "v1",
+     "tables": [
+      "a"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "v2",
+     "tables": [
+      "b"
+     ]
+    }
+   ]
+  }
+ ]
+}

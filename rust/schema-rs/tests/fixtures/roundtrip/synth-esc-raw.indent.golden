@@ -1,0 +1,18 @@
+{
+  "name": "aé😀/b",
+  "desc": "lone � end � �A",
+  "tables": [
+    {
+      "name": "t����x",
+      "type": "T���",
+      "columns": [
+        {
+          "name": "c\u0000z",
+          "type": "int",
+          "nullable": true,
+          "comment": "�("
+        }
+      ]
+    }
+  ]
+}

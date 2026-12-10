@@ -1,0 +1,96 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "b4a0e61eba815872",
+  "json_len": 1949,
+  "relations": [
+   {
+    "cardinality": "zero_or_more",
+    "key": "Thread(ForumName)-\u003eForum(Name)",
+    "parent": {
+     "idx": 0,
+     "name": "Forum"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 3,
+     "name": "Thread"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "Thread(ForumName)-\u003eForum(Name)"
+       }
+      ],
+      "name": "Name",
+      "parents": []
+     }
+    ],
+    "name": "Forum",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "Id",
+      "parents": []
+     }
+    ],
+    "name": "ProductCatalog",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "Id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "ReplyDateTime",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "PostedBy",
+      "parents": []
+     }
+    ],
+    "name": "Reply",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "ForumName",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "Thread(ForumName)-\u003eForum(Name)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "Subject",
+      "parents": []
+     }
+    ],
+    "name": "Thread",
+    "referenced": []
+   }
+  ],
+  "viewpoints": []
+ },
+ "repair_err": null,
+ "viewpoint_schemas": []
+}

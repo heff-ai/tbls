@@ -1,0 +1,29 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "fc3dc44637f86adf",
+  "json_len": 530,
+  "relations": [],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "a",
+    "referenced": []
+   },
+   {
+    "columns": [],
+    "name": "b",
+    "referenced": []
+   }
+  ],
+  "viewpoints": []
+ },
+ "repair_err": null,
+ "viewpoint_schemas": []
+}

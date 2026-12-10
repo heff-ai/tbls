@@ -2,8 +2,9 @@
 //! `Schema`, `Driver`, `Index`, ... plus the custom `UnmarshalJSON` of `Table`, `Column`,
 //! `Relation` (`schema/json.go`) and `dict.Dict`.
 //!
-//! Go semantics kept: keys match fields exactly or case-insensitively (Go's fold, where
-//! `ſ`, `ı`, `İ` and the Kelvin sign fold into ASCII), unknown keys are ignored, `null` leaves
+//! Go semantics kept: keys match fields exactly or case-insensitively (Go's `foldName`:
+//! ASCII upper-casing, and the smallest rune of each `unicode.SimpleFold` orbit, so `ſ`
+//! folds to `S` and the Kelvin sign to `K`; `ı` and `İ` fold to themselves), unknown keys are ignored, `null` leaves
 //! scalars untouched and makes slices/pointers nil, a `null` string-slice element is `""`,
 //! and the first error in document order wins (an `UnmarshalJSON` error such as
 //! `invalid cardinality: x` is reported where its object ends).
@@ -19,12 +20,13 @@ use crate::dict::Dict;
 use crate::error::Error;
 use crate::model::*;
 
-/// Go's `foldName` restricted to what can equal an ASCII field name.
+/// Go's `foldName` (`foldRune`: smallest rune of the `SimpleFold` orbit) restricted to what
+/// can equal an ASCII field name: the only non-ASCII runes whose orbit holds an ASCII
+/// letter are U+017F (s) and U+212A (k).
 fn fold_char(c: char) -> Option<char> {
     match c {
         'a'..='z' => Some(c.to_ascii_uppercase()),
         '\u{17F}' => Some('S'),
-        '\u{131}' | '\u{130}' => Some('I'),
         '\u{212A}' => Some('K'),
         c if c.is_ascii() => Some(c),
         _ => None,
@@ -204,8 +206,21 @@ impl<'s> Decoder<'s> {
         let mut driver = None;
         let mut labels = Labels::default();
         let mut viewpoints = Vec::new();
-        fields!(self, v, "schema.Schema",
-            ["name", "desc", "tables", "relations", "functions", "enums", "driver", "labels", "viewpoints"],
+        fields!(
+            self,
+            v,
+            "schema.Schema",
+            [
+                "name",
+                "desc",
+                "tables",
+                "relations",
+                "functions",
+                "enums",
+                "driver",
+                "labels",
+                "viewpoints"
+            ],
             |i, val| {
                 match i {
                     0 => self.string(val, &mut name),
@@ -216,9 +231,12 @@ impl<'s> Decoder<'s> {
                     5 => enums = self.ptr_slice(val, "schema.Enum", |d, x| d.enum_(x)),
                     6 => driver = self.driver(val),
                     7 => labels = self.labels(val),
-                    _ => viewpoints = self.ptr_slice(val, "schema.Viewpoint", |d, x| d.viewpoint(x)),
+                    _ => {
+                        viewpoints = self.ptr_slice(val, "schema.Viewpoint", |d, x| d.viewpoint(x))
+                    }
                 }
-            });
+            }
+        );
         let s = &mut *self.schema;
         s.name = name;
         s.desc = desc;
@@ -234,8 +252,22 @@ impl<'s> Decoder<'s> {
     fn table(&mut self, v: &Value) -> TableId {
         let mut t = Table::default();
         let mut referenced: Vec<String> = Vec::new();
-        fields!(self, v, "schema.Table",
-            ["name", "type", "comment", "columns", "indexes", "constraints", "triggers", "def", "labels", "referenced_tables"],
+        fields!(
+            self,
+            v,
+            "schema.Table",
+            [
+                "name",
+                "type",
+                "comment",
+                "columns",
+                "indexes",
+                "constraints",
+                "triggers",
+                "def",
+                "labels",
+                "referenced_tables"
+            ],
             |i, val| {
                 match i {
                     0 => self.string(val, &mut t.name),
@@ -243,13 +275,17 @@ impl<'s> Decoder<'s> {
                     2 => self.string(val, &mut t.comment),
                     3 => t.columns = self.ptr_slice(val, "schema.Column", |d, x| d.column(x)),
                     4 => t.indexes = self.ptr_slice(val, "schema.Index", |d, x| d.index(x)),
-                    5 => t.constraints = self.ptr_slice(val, "schema.Constraint", |d, x| d.constraint(x)),
+                    5 => {
+                        t.constraints =
+                            self.ptr_slice(val, "schema.Constraint", |d, x| d.constraint(x))
+                    }
                     6 => t.triggers = self.ptr_slice(val, "schema.Trigger", |d, x| d.trigger(x)),
                     7 => self.string(val, &mut t.def),
                     8 => t.labels = self.labels(val),
                     _ => referenced = self.strings(val).unwrap_or_default(),
                 }
-            });
+            }
+        );
         for name in referenced {
             let stub = self.schema.alloc_table(Table {
                 name,
@@ -262,8 +298,19 @@ impl<'s> Decoder<'s> {
 
     fn column(&mut self, v: &Value) -> ColumnId {
         let mut c = Column::default();
-        fields!(self, v, "schema.Column",
-            ["name", "type", "nullable", "default", "comment", "extra_def", "labels"],
+        fields!(
+            self,
+            v,
+            "schema.Column",
+            [
+                "name",
+                "type",
+                "nullable",
+                "default",
+                "comment",
+                "extra_def",
+                "labels"
+            ],
             |i, val| {
                 match i {
                     0 => self.string(val, &mut c.name),
@@ -274,7 +321,8 @@ impl<'s> Decoder<'s> {
                     5 => self.string(val, &mut c.extra_def),
                     _ => c.labels = self.labels(val),
                 }
-            });
+            }
+        );
         self.schema.alloc_column(c)
     }
 
@@ -287,8 +335,20 @@ impl<'s> Decoder<'s> {
         let mut parent_cardinality = String::new();
         let mut def = String::new();
         let mut is_virtual = false;
-        fields!(self, v, "schema.Relation",
-            ["table", "columns", "cardinality", "parent_table", "parent_columns", "parent_cardinality", "def", "virtual"],
+        fields!(
+            self,
+            v,
+            "schema.Relation",
+            [
+                "table",
+                "columns",
+                "cardinality",
+                "parent_table",
+                "parent_columns",
+                "parent_cardinality",
+                "def",
+                "virtual"
+            ],
             |i, val| {
                 match i {
                     0 => self.string(val, &mut table),
@@ -300,7 +360,8 @@ impl<'s> Decoder<'s> {
                     6 => self.string(val, &mut def),
                     _ => self.bool(val, &mut is_virtual),
                 }
-            });
+            }
+        );
         let t = self.schema.alloc_table(Table {
             name: table,
             ..Default::default()
@@ -341,22 +402,40 @@ impl<'s> Decoder<'s> {
 
     fn index(&mut self, v: &Value) -> Index {
         let mut x = Index::default();
-        fields!(self, v, "schema.Index", ["name", "def", "table", "columns", "comment"], |i, val| {
-            match i {
-                0 => self.string(val, &mut x.name),
-                1 => self.string(val, &mut x.def),
-                2 => self.opt_string(val, &mut x.table),
-                3 => x.columns = self.strings(val),
-                _ => self.string(val, &mut x.comment),
+        fields!(
+            self,
+            v,
+            "schema.Index",
+            ["name", "def", "table", "columns", "comment"],
+            |i, val| {
+                match i {
+                    0 => self.string(val, &mut x.name),
+                    1 => self.string(val, &mut x.def),
+                    2 => self.opt_string(val, &mut x.table),
+                    3 => x.columns = self.strings(val),
+                    _ => self.string(val, &mut x.comment),
+                }
             }
-        });
+        );
         x
     }
 
     fn constraint(&mut self, v: &Value) -> Constraint {
         let mut x = Constraint::default();
-        fields!(self, v, "schema.Constraint",
-            ["name", "type", "def", "table", "referenced_table", "columns", "referenced_columns", "comment"],
+        fields!(
+            self,
+            v,
+            "schema.Constraint",
+            [
+                "name",
+                "type",
+                "def",
+                "table",
+                "referenced_table",
+                "columns",
+                "referenced_columns",
+                "comment"
+            ],
             |i, val| {
                 match i {
                     0 => self.string(val, &mut x.name),
@@ -368,32 +447,45 @@ impl<'s> Decoder<'s> {
                     6 => x.referenced_columns = self.strings(val).unwrap_or_default(),
                     _ => self.string(val, &mut x.comment),
                 }
-            });
+            }
+        );
         x
     }
 
     fn trigger(&mut self, v: &Value) -> Trigger {
         let mut x = Trigger::default();
-        fields!(self, v, "schema.Trigger", ["name", "def", "comment"], |i, val| {
-            match i {
-                0 => self.string(val, &mut x.name),
-                1 => self.string(val, &mut x.def),
-                _ => self.string(val, &mut x.comment),
+        fields!(
+            self,
+            v,
+            "schema.Trigger",
+            ["name", "def", "comment"],
+            |i, val| {
+                match i {
+                    0 => self.string(val, &mut x.name),
+                    1 => self.string(val, &mut x.def),
+                    _ => self.string(val, &mut x.comment),
+                }
             }
-        });
+        );
         x
     }
 
     fn function(&mut self, v: &Value) -> Function {
         let mut x = Function::default();
-        fields!(self, v, "schema.Function", ["name", "return_type", "arguments", "type"], |i, val| {
-            match i {
-                0 => self.string(val, &mut x.name),
-                1 => self.string(val, &mut x.return_type),
-                2 => self.string(val, &mut x.arguments),
-                _ => self.string(val, &mut x.r#type),
+        fields!(
+            self,
+            v,
+            "schema.Function",
+            ["name", "return_type", "arguments", "type"],
+            |i, val| {
+                match i {
+                    0 => self.string(val, &mut x.name),
+                    1 => self.string(val, &mut x.return_type),
+                    2 => self.string(val, &mut x.arguments),
+                    _ => self.string(val, &mut x.r#type),
+                }
             }
-        });
+        );
         x
     }
 
@@ -413,13 +505,19 @@ impl<'s> Decoder<'s> {
             return None;
         }
         let mut x = Driver::default();
-        fields!(self, v, "schema.Driver", ["name", "database_version", "meta"], |i, val| {
-            match i {
-                0 => self.string(val, &mut x.name),
-                1 => self.string(val, &mut x.database_version),
-                _ => x.meta = self.driver_meta(val),
+        fields!(
+            self,
+            v,
+            "schema.Driver",
+            ["name", "database_version", "meta"],
+            |i, val| {
+                match i {
+                    0 => self.string(val, &mut x.name),
+                    1 => self.string(val, &mut x.database_version),
+                    _ => x.meta = self.driver_meta(val),
+                }
             }
-        });
+        );
         Some(x)
     }
 
@@ -428,13 +526,19 @@ impl<'s> Decoder<'s> {
             return None;
         }
         let mut x = DriverMeta::default();
-        fields!(self, v, "schema.DriverMeta", ["current_schema", "search_paths", "dict"], |i, val| {
-            match i {
-                0 => self.string(val, &mut x.current_schema),
-                1 => x.search_paths = self.strings(val).unwrap_or_default(),
-                _ => x.dict = self.dict(val),
+        fields!(
+            self,
+            v,
+            "schema.DriverMeta",
+            ["current_schema", "search_paths", "dict"],
+            |i, val| {
+                match i {
+                    0 => self.string(val, &mut x.current_schema),
+                    1 => x.search_paths = self.strings(val).unwrap_or_default(),
+                    _ => x.dict = self.dict(val),
+                }
             }
-        });
+        );
         Some(x)
     }
 
@@ -472,8 +576,13 @@ impl<'s> Decoder<'s> {
 
     fn viewpoint(&mut self, v: &Value) -> Viewpoint {
         let mut x = Viewpoint::default();
-        fields!(self, v, "schema.Viewpoint",
-            ["id", "name", "desc", "labels", "tables", "distance", "groups"],
+        fields!(
+            self,
+            v,
+            "schema.Viewpoint",
+            [
+                "id", "name", "desc", "labels", "tables", "distance", "groups"
+            ],
             |i, val| {
                 match i {
                     0 => self.string(val, &mut x.id),
@@ -482,23 +591,33 @@ impl<'s> Decoder<'s> {
                     3 => x.labels = self.strings(val).unwrap_or_default(),
                     4 => x.tables = self.strings(val).unwrap_or_default(),
                     5 => self.int(val, &mut x.distance),
-                    _ => x.groups = self.ptr_slice(val, "schema.ViewpointGroup", |d, y| d.viewpoint_group(y)),
+                    _ => {
+                        x.groups = self
+                            .ptr_slice(val, "schema.ViewpointGroup", |d, y| d.viewpoint_group(y))
+                    }
                 }
-            });
+            }
+        );
         x
     }
 
     fn viewpoint_group(&mut self, v: &Value) -> ViewpointGroup {
         let mut x = ViewpointGroup::default();
-        fields!(self, v, "schema.ViewpointGroup", ["name", "desc", "labels", "tables", "color"], |i, val| {
-            match i {
-                0 => self.string(val, &mut x.name),
-                1 => self.string(val, &mut x.desc),
-                2 => x.labels = self.strings(val).unwrap_or_default(),
-                3 => x.tables = self.strings(val).unwrap_or_default(),
-                _ => self.string(val, &mut x.color),
+        fields!(
+            self,
+            v,
+            "schema.ViewpointGroup",
+            ["name", "desc", "labels", "tables", "color"],
+            |i, val| {
+                match i {
+                    0 => self.string(val, &mut x.name),
+                    1 => self.string(val, &mut x.desc),
+                    2 => x.labels = self.strings(val).unwrap_or_default(),
+                    3 => x.tables = self.strings(val).unwrap_or_default(),
+                    _ => self.string(val, &mut x.color),
+                }
             }
-        });
+        );
         x
     }
 }
@@ -512,8 +631,8 @@ mod tests {
         assert!(key_matches("NAME", "name"));
         assert!(key_matches("Name", "name"));
         assert!(key_matches("de\u{17F}c", "desc"));
-        assert!(key_matches("\u{130}d", "id"));
-        assert!(key_matches("\u{131}d", "id"));
+        assert!(!key_matches("\u{130}d", "id"));
+        assert!(!key_matches("\u{131}d", "id"));
         assert!(!key_matches("nam", "name"));
         assert!(!key_matches("namé", "name"));
         assert!(!key_matches("parent-table", "parent_table"));

@@ -1,0 +1,489 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "c042399b4eb1cd1f",
+  "json_len": 16856,
+  "relations": [
+   {
+    "cardinality": "zero_or_more",
+    "key": "comment_stars(comment_user_id)-\u003eusers(id)",
+    "parent": {
+     "idx": 9,
+     "name": "users"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 1,
+     "name": "comment_stars"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "comment_stars(comment_post_id,comment_user_id)-\u003ecomments(post_id,user_id)",
+    "parent": {
+     "idx": 2,
+     "name": "comments"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 1,
+     "name": "comment_stars"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "comments(post_id)-\u003eposts(id)",
+    "parent": {
+     "idx": 7,
+     "name": "posts"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 2,
+     "name": "comments"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "comments(user_id)-\u003eusers(id)",
+    "parent": {
+     "idx": 9,
+     "name": "users"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 2,
+     "name": "comments"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "posts(user_id)-\u003eusers(id)",
+    "parent": {
+     "idx": 9,
+     "name": "users"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 7,
+     "name": "posts"
+    }
+   },
+   {
+    "cardinality": "zero_or_one",
+    "key": "user_options(user_id)-\u003eusers(id)",
+    "parent": {
+     "idx": 9,
+     "name": "users"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 8,
+     "name": "user_options"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     }
+    ],
+    "name": "CamelizeTable",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "user_id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "comment_post_id",
+      "parents": [
+       {
+        "idx": 1,
+        "key": "comment_stars(comment_post_id,comment_user_id)-\u003ecomments(post_id,user_id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "comment_user_id",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "comment_stars(comment_user_id)-\u003eusers(id)"
+       },
+       {
+        "idx": 1,
+        "key": "comment_stars(comment_post_id,comment_user_id)-\u003ecomments(post_id,user_id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "updated",
+      "parents": []
+     }
+    ],
+    "name": "comment_stars",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [
+       {
+        "idx": 1,
+        "key": "comment_stars(comment_post_id,comment_user_id)-\u003ecomments(post_id,user_id)"
+       }
+      ],
+      "name": "post_id",
+      "parents": [
+       {
+        "idx": 2,
+        "key": "comments(post_id)-\u003eposts(id)"
+       }
+      ]
+     },
+     {
+      "children": [
+       {
+        "idx": 1,
+        "key": "comment_stars(comment_post_id,comment_user_id)-\u003ecomments(post_id,user_id)"
+       }
+      ],
+      "name": "user_id",
+      "parents": [
+       {
+        "idx": 3,
+        "key": "comments(user_id)-\u003eusers(id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "comment",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "post_id_desc",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "updated",
+      "parents": []
+     }
+    ],
+    "name": "comments",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "hyphen-column",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     }
+    ],
+    "name": "hyphen-table",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "user_id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "post_id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "comment_id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "comment_star_id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "payload",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     }
+    ],
+    "name": "logs",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     }
+    ],
+    "name": "long_long_long_long_long_long_long_long_table_name",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "title",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "post_user",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "comment",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "comment_user",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "updated",
+      "parents": []
+     }
+    ],
+    "name": "post_comments",
+    "referenced": [
+     {
+      "external": false,
+      "idx": 7,
+      "name": "posts"
+     },
+     {
+      "external": false,
+      "idx": 2,
+      "name": "comments"
+     },
+     {
+      "external": false,
+      "idx": 9,
+      "name": "users"
+     }
+    ]
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 2,
+        "key": "comments(post_id)-\u003eposts(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "user_id",
+      "parents": [
+       {
+        "idx": 4,
+        "key": "posts(user_id)-\u003eusers(id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "title",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "body",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "post_type",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "updated",
+      "parents": []
+     }
+    ],
+    "name": "posts",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "user_id",
+      "parents": [
+       {
+        "idx": 5,
+        "key": "user_options(user_id)-\u003eusers(id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "show_email",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "updated",
+      "parents": []
+     }
+    ],
+    "name": "user_options",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "comment_stars(comment_user_id)-\u003eusers(id)"
+       },
+       {
+        "idx": 3,
+        "key": "comments(user_id)-\u003eusers(id)"
+       },
+       {
+        "idx": 4,
+        "key": "posts(user_id)-\u003eusers(id)"
+       },
+       {
+        "idx": 5,
+        "key": "user_options(user_id)-\u003eusers(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "username",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "password",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "email",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "created",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "updated",
+      "parents": []
+     }
+    ],
+    "name": "users",
+    "referenced": []
+   }
+  ],
+  "viewpoints": []
+ },
+ "repair_err": null,
+ "viewpoint_schemas": []
+}

@@ -1,0 +1,12 @@
+{
+  "tables": [
+    {
+      "name": "a",
+      "type": "",
+      "columns": null,
+      "indexes": [
+        null
+      ]
+    }
+  ]
+}

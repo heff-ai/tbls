@@ -1,0 +1,64 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "a469876f5cd9801b",
+  "json_len": 1050,
+  "relations": [
+   {
+    "cardinality": "",
+    "key": "a(b_id)-\u003eb(id)",
+    "parent": {
+     "idx": 1,
+     "name": "b"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 0,
+     "name": "a"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "b_id",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "a(b_id)-\u003eb(id)"
+       }
+      ]
+     }
+    ],
+    "name": "a",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "a(b_id)-\u003eb(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "b",
+    "referenced": []
+   }
+  ],
+  "viewpoints": []
+ },
+ "repair_err": null,
+ "viewpoint_schemas": []
+}

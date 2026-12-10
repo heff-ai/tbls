@@ -1,0 +1,488 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "08a5d4ef2a061779",
+  "json_len": 1789,
+  "relations": [
+   {
+    "cardinality": "one_or_more",
+    "key": "b(b)-\u003ea(a)",
+    "parent": {
+     "idx": 0,
+     "name": "a"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 1,
+     "name": "b"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "b(b)-\u003ea(a)"
+       }
+      ],
+      "name": "a",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "a2",
+      "parents": []
+     }
+    ],
+    "name": "a",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "b",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "b(b)-\u003ea(a)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "b2",
+      "parents": []
+     }
+    ],
+    "name": "b",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "view_column",
+      "parents": []
+     }
+    ],
+    "name": "view",
+    "referenced": [
+     {
+      "external": false,
+      "idx": 0,
+      "name": "a"
+     },
+     {
+      "external": false,
+      "idx": 1,
+      "name": "b"
+     }
+    ]
+   }
+  ],
+  "viewpoints": [
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "table a b",
+    "tables": [
+     "a",
+     "b"
+    ]
+   },
+   {
+    "has_schema": true,
+    "labels": [
+     "blue"
+    ],
+    "name": "label blue",
+    "tables": []
+   },
+   {
+    "has_schema": true,
+    "labels": [
+     "green"
+    ],
+    "name": "label green",
+    "tables": []
+   },
+   {
+    "has_schema": true,
+    "labels": [
+     "red"
+    ],
+    "name": "table a label red",
+    "tables": [
+     "a"
+    ]
+   }
+  ]
+ },
+ "repair_err": null,
+ "viewpoint_schemas": [
+  {
+   "json_fnv": "1c284593e20e33ce",
+   "json_len": 1549,
+   "relations": [
+    {
+     "cardinality": "one_or_more",
+     "key": "b(b)-\u003ea(a)",
+     "parent": {
+      "idx": 0,
+      "name": "a"
+     },
+     "pcard": "exactly_one",
+     "table": {
+      "idx": 1,
+      "name": "b"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 0,
+         "key": "b(b)-\u003ea(a)"
+        }
+       ],
+       "name": "a",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "a2",
+       "parents": []
+      }
+     ],
+     "name": "a",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "b",
+       "parents": [
+        {
+         "idx": 0,
+         "key": "b(b)-\u003ea(a)"
+        }
+       ]
+      },
+      {
+       "children": [],
+       "name": "b2",
+       "parents": []
+      }
+     ],
+     "name": "b",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "table a b",
+     "tables": [
+      "a",
+      "b"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "blue"
+     ],
+     "name": "label blue",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "green"
+     ],
+     "name": "label green",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "red"
+     ],
+     "name": "table a label red",
+     "tables": [
+      "a"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "a605ca8556611ac5",
+   "json_len": 1108,
+   "relations": [],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "a",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "a2",
+       "parents": []
+      }
+     ],
+     "name": "a",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "table a b",
+     "tables": [
+      "a",
+      "b"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "blue"
+     ],
+     "name": "label blue",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "green"
+     ],
+     "name": "label green",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "red"
+     ],
+     "name": "table a label red",
+     "tables": [
+      "a"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "1c284593e20e33ce",
+   "json_len": 1549,
+   "relations": [
+    {
+     "cardinality": "one_or_more",
+     "key": "b(b)-\u003ea(a)",
+     "parent": {
+      "idx": 0,
+      "name": "a"
+     },
+     "pcard": "exactly_one",
+     "table": {
+      "idx": 1,
+      "name": "b"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 0,
+         "key": "b(b)-\u003ea(a)"
+        }
+       ],
+       "name": "a",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "a2",
+       "parents": []
+      }
+     ],
+     "name": "a",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "b",
+       "parents": [
+        {
+         "idx": 0,
+         "key": "b(b)-\u003ea(a)"
+        }
+       ]
+      },
+      {
+       "children": [],
+       "name": "b2",
+       "parents": []
+      }
+     ],
+     "name": "b",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "table a b",
+     "tables": [
+      "a",
+      "b"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "blue"
+     ],
+     "name": "label blue",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "green"
+     ],
+     "name": "label green",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "red"
+     ],
+     "name": "table a label red",
+     "tables": [
+      "a"
+     ]
+    }
+   ]
+  },
+  {
+   "json_fnv": "1c284593e20e33ce",
+   "json_len": 1549,
+   "relations": [
+    {
+     "cardinality": "one_or_more",
+     "key": "b(b)-\u003ea(a)",
+     "parent": {
+      "idx": 0,
+      "name": "a"
+     },
+     "pcard": "exactly_one",
+     "table": {
+      "idx": 1,
+      "name": "b"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 0,
+         "key": "b(b)-\u003ea(a)"
+        }
+       ],
+       "name": "a",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "a2",
+       "parents": []
+      }
+     ],
+     "name": "a",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "b",
+       "parents": [
+        {
+         "idx": 0,
+         "key": "b(b)-\u003ea(a)"
+        }
+       ]
+      },
+      {
+       "children": [],
+       "name": "b2",
+       "parents": []
+      }
+     ],
+     "name": "b",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "table a b",
+     "tables": [
+      "a",
+      "b"
+     ]
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "blue"
+     ],
+     "name": "label blue",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "green"
+     ],
+     "name": "label green",
+     "tables": []
+    },
+    {
+     "has_schema": false,
+     "labels": [
+      "red"
+     ],
+     "name": "table a label red",
+     "tables": [
+      "a"
+     ]
+    }
+   ]
+  }
+ ]
+}

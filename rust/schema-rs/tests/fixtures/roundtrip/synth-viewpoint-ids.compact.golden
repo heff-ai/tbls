@@ -1,0 +1,1 @@
+{"tables":[{"name":"a","type":"BASE TABLE","columns":[{"name":"id","type":"int","nullable":false}]}],"viewpoints":[{"id":"1","name":"zeta","desc":""},{"name":"alpha","desc":""},{"id":"../x","name":"beta","desc":""},{"id":"a\\b","name":"gamma","desc":""},{"id":"0","name":"delta","desc":""}]}

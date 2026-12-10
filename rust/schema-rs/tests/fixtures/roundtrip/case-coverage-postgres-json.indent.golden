@@ -1,0 +1,85 @@
+{
+  "name": "testdb",
+  "tables": [
+    {
+      "name": "public.users",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "public.user_options",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "public.posts",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "public.comments",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "public.comment_stars",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "public.logs",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "public.post_comments",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "public.post_comment_stars",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "public.CamelizeTable",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "public.hyphen-table",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "administrator.blogs",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "backup.blogs",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "backup.blog_options",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "time.bar",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "time.hyphenated-table",
+      "type": "",
+      "columns": null
+    },
+    {
+      "name": "time.referencing",
+      "type": "",
+      "columns": null
+    }
+  ]
+}

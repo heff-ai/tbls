@@ -1,0 +1,177 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "ce2a81b67727d92f",
+  "json_len": 5355,
+  "relations": [
+   {
+    "cardinality": "zero_or_more",
+    "key": "posts(category_id)-\u003ecategories(id)",
+    "parent": {
+     "idx": 1,
+     "name": "categories"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 2,
+     "name": "posts"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "posts(user_id)-\u003eusers(id)",
+    "parent": {
+     "idx": 0,
+     "name": "users"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 2,
+     "name": "posts"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "user_options(user_id)-\u003eusers(id)",
+    "parent": {
+     "idx": 0,
+     "name": "users"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 3,
+     "name": "user_options"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 1,
+        "key": "posts(user_id)-\u003eusers(id)"
+       },
+       {
+        "idx": 2,
+        "key": "user_options(user_id)-\u003eusers(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "username",
+      "parents": []
+     }
+    ],
+    "name": "users",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "posts(category_id)-\u003ecategories(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name",
+      "parents": []
+     }
+    ],
+    "name": "categories",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "user_id",
+      "parents": [
+       {
+        "idx": 1,
+        "key": "posts(user_id)-\u003eusers(id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "category_id",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "posts(category_id)-\u003ecategories(id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "title",
+      "parents": []
+     }
+    ],
+    "name": "posts",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "user_id",
+      "parents": [
+       {
+        "idx": 2,
+        "key": "user_options(user_id)-\u003eusers(id)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "email",
+      "parents": []
+     }
+    ],
+    "name": "user_options",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "name",
+      "parents": []
+     }
+    ],
+    "name": "schema_migrations",
+    "referenced": []
+   }
+  ],
+  "viewpoints": []
+ },
+ "repair_err": null,
+ "viewpoint_schemas": []
+}

@@ -491,6 +491,9 @@ impl Schema {
 
     /// The columns of a table in order.
     pub fn table_columns(&self, t: TableId) -> impl Iterator<Item = (ColumnId, &Column)> {
-        self.table(t).columns.iter().map(|&id| (id, self.column(id)))
+        self.table(t)
+            .columns
+            .iter()
+            .map(|&id| (id, self.column(id)))
     }
 }

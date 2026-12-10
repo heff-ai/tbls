@@ -1,6 +1,6 @@
 //! Port of `expr/parser/lexer` (lexer.go, state.go, utils.go).
 
-use crate::gofmt::{quote, sharp_u};
+use crate::gofmt::{quote, quote_bytes, sharp_u};
 use crate::unicode::{is_alphanumeric, is_space};
 use std::collections::VecDeque;
 
@@ -67,8 +67,7 @@ impl Token {
         if self.value.is_empty() {
             return Some(self.kind.name().to_string());
         }
-        let s = std::str::from_utf8(&self.value).ok()?;
-        Some(format!("{}({})", self.kind.name(), quote(s)))
+        Some(format!("{}({})", self.kind.name(), quote_bytes(&self.value)))
     }
 }
 
@@ -335,13 +334,15 @@ impl<'a> Lexer<'a> {
             }
             '`' => self.scan_raw_string(r),
             'b' | 'B' if matches!(self.peek(), Some('\'') | Some('"')) => {
-                // Bytes literals are not reproduced; still lex them so that
-                // errors appearing earlier in the token stream stay exact.
                 let q = self.next().unwrap_or('\'');
                 self.scan_string(q);
-                self.emit_value(Kind::Bytes, Vec::new());
-                if self.err.is_none() {
-                    self.unsupported = Some("bytes literal".to_string());
+                let word = self.word();
+                match unescape_bytes(&word[1..]) {
+                    Ok(v) => self.emit_value(Kind::Bytes, v),
+                    Err(e) => {
+                        self.error(e.to_string());
+                        self.emit_value(Kind::Bytes, Vec::new());
+                    }
                 }
             }
             '0'..='9' => {
@@ -772,4 +773,72 @@ fn utf8_len(b: u8) -> usize {
     } else {
         2
     }
+}
+
+/// Port of lexer `unescapeBytes` (input includes the quotes).
+pub fn unescape_bytes(value: &str) -> Result<Vec<u8>, UnescapeError> {
+    let value = value.replace("\r\n", "\n").replace('\r', "\n");
+    let b = value.as_bytes();
+    let n = b.len();
+    if n < 2 {
+        return Err(UnescapeError::Generic);
+    }
+    if b[0] != b[n - 1] || (b[0] != b'"' && b[0] != b'\'') {
+        return Err(UnescapeError::Generic);
+    }
+    let mut s = &b[1..n - 1];
+    let mut out: Vec<u8> = Vec::with_capacity(n);
+    while let Some(&c) = s.first() {
+        if c != b'\\' {
+            out.push(c);
+            s = &s[1..];
+            continue;
+        }
+        if s.len() <= 1 {
+            return Err(UnescapeError::TrailingBackslash);
+        }
+        let c = s[1];
+        s = &s[2..];
+        let v = match c {
+            b'a' => 7u8,
+            b'b' => 8,
+            b'f' => 12,
+            b'n' => b'\n',
+            b'r' => b'\r',
+            b't' => b'\t',
+            b'v' => 11,
+            b'\\' => b'\\',
+            b'\'' => b'\'',
+            b'"' => b'"',
+            b'`' => b'`',
+            b'?' => b'?',
+            b'x' | b'X' => {
+                if s.len() < 2 {
+                    return Err(UnescapeError::Generic);
+                }
+                let (Some(hi), Some(lo)) = (unhex(s[0]), unhex(s[1])) else {
+                    return Err(UnescapeError::Generic);
+                };
+                s = &s[2..];
+                (hi * 16 + lo) as u8
+            }
+            b'0'..=b'3' => {
+                if s.len() < 2 {
+                    return Err(UnescapeError::Octal);
+                }
+                if !(b'0'..=b'7').contains(&s[0]) || !(b'0'..=b'7').contains(&s[1]) {
+                    return Err(UnescapeError::Octal);
+                }
+                let v = u32::from(c - b'0') * 64 + u32::from(s[0] - b'0') * 8 + u32::from(s[1] - b'0');
+                if v > 255 {
+                    return Err(UnescapeError::Generic);
+                }
+                s = &s[2..];
+                v as u8
+            }
+            _ => return Err(UnescapeError::Generic),
+        };
+        out.push(v);
+    }
+    Ok(out)
 }

@@ -1,0 +1,419 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	fnv1a "hash/fnv"
+	"strings"
+
+	jsonout "github.com/k1LoW/tbls/output/json"
+	"github.com/k1LoW/tbls/schema"
+	wildcard "github.com/IGLOU-EU/go-wildcard/v2"
+)
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func errStr(err error) any {
+	if err == nil {
+		return nil
+	}
+	return err.Error()
+}
+
+func load(path string) (s *schema.Schema, derr error, rerr error) {
+	defer func() {
+		if r := recover(); r != nil {
+			s = nil
+			derr = fmt.Errorf("PANIC: %v", r)
+			rerr = nil
+		}
+	}()
+	b, err := os.ReadFile(path)
+	must(err)
+	s = &schema.Schema{}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	if err := dec.Decode(s); err != nil {
+		return nil, err, nil
+	}
+	if err := s.Repair(); err != nil {
+		return s, nil, err
+	}
+	return s, nil, nil
+}
+
+func relKey(r *schema.Relation) string {
+	cs := []string{}
+	for _, c := range r.Columns {
+		cs = append(cs, c.Name)
+	}
+	pcs := []string{}
+	for _, c := range r.ParentColumns {
+		pcs = append(pcs, c.Name)
+	}
+	return fmt.Sprintf("%s(%s)->%s(%s)", r.Table.Name, strings.Join(cs, ","), r.ParentTable.Name, strings.Join(pcs, ","))
+}
+
+func relRef(s *schema.Schema, r *schema.Relation) map[string]any {
+	idx := -1
+	for i, rr := range s.Relations {
+		if rr == r {
+			idx = i
+			break
+		}
+	}
+	return map[string]any{"idx": idx, "key": relKey(r)}
+}
+
+func tableRef(s *schema.Schema, t *schema.Table) map[string]any {
+	idx := -1
+	for i, tt := range s.Tables {
+		if tt == t {
+			idx = i
+			break
+		}
+	}
+	return map[string]any{"idx": idx, "name": t.Name}
+}
+
+func compactJSON(s *schema.Schema) string {
+	buf := &bytes.Buffer{}
+	must(jsonout.New(true).OutputSchema(buf, s))
+	return buf.String()
+}
+
+func indentJSON(s *schema.Schema) string {
+	buf := &bytes.Buffer{}
+	must(jsonout.New(false).OutputSchema(buf, s))
+	return buf.String()
+}
+
+func dump(s *schema.Schema) map[string]any {
+	if s == nil {
+		return nil
+	}
+	tables := []any{}
+	for _, t := range s.Tables {
+		cols := []any{}
+		for _, c := range t.Columns {
+			ps := []any{}
+			for _, r := range c.ParentRelations {
+				ps = append(ps, relRef(s, r))
+			}
+			cs := []any{}
+			for _, r := range c.ChildRelations {
+				cs = append(cs, relRef(s, r))
+			}
+			cols = append(cols, map[string]any{"name": c.Name, "parents": ps, "children": cs})
+		}
+		rts := []any{}
+		for _, rt := range t.ReferencedTables {
+			ref := tableRef(s, rt)
+			ref["external"] = rt.External
+			rts = append(rts, ref)
+		}
+		tables = append(tables, map[string]any{"name": t.Name, "columns": cols, "referenced": rts})
+	}
+	rels := []any{}
+	for _, r := range s.Relations {
+		rels = append(rels, map[string]any{
+			"key":         relKey(r),
+			"table":       tableRef(s, r.Table),
+			"parent":      tableRef(s, r.ParentTable),
+			"cardinality": r.Cardinality.String(),
+			"pcard":       r.ParentCardinality.String(),
+		})
+	}
+	vps := []any{}
+	for _, v := range s.Viewpoints {
+		vps = append(vps, map[string]any{"name": v.Name, "tables": strs(v.Tables), "labels": strs(v.Labels), "has_schema": v.Schema != nil})
+	}
+	j := compactJSON(s)
+	return map[string]any{"tables": tables, "relations": rels, "viewpoints": vps, "json_fnv": fnv(j), "json_len": len(j)}
+}
+
+func fnv(x string) string {
+	h := fnv1a.New64a()
+	h.Write([]byte(x))
+	return fmt.Sprintf("%016x", h.Sum64())
+}
+
+func strs(x []string) []string {
+	if x == nil {
+		return []string{}
+	}
+	return x
+}
+
+func names(ts []*schema.Table) []string {
+	r := []string{}
+	for _, t := range ts {
+		r = append(r, t.Name)
+	}
+	return r
+}
+
+type step struct {
+	Op       string   `json:"op"`
+	Include  []string `json:"include"`
+	Exclude  []string `json:"exclude"`
+	Labels   []string `json:"labels"`
+	Distance int      `json:"distance"`
+	Table    string   `json:"table"`
+	Name     string   `json:"name"`
+	Root     bool     `json:"root"`
+	Hide     []string `json:"hide"`
+	Rel      int      `json:"rel"`
+	Swap     bool     `json:"swap"`
+}
+
+func findTable(s *schema.Schema, name string) *schema.Table {
+	for _, t := range s.Tables {
+		if t.Name == name {
+			return t
+		}
+	}
+	panic("no table " + name)
+}
+
+func runStep(s *schema.Schema, st step) (any, *schema.Schema) {
+	opt := func() *schema.FilterOption {
+		return &schema.FilterOption{Include: st.Include, Exclude: st.Exclude, IncludeLabels: st.Labels, Distance: st.Distance}
+	}
+	switch st.Op {
+	case "sort":
+		return errStr(s.Sort()), s
+	case "filter":
+		o := opt()
+		err := s.Filter(o)
+		return map[string]any{"err": errStr(err), "include": strs(o.Include), "exclude": strs(o.Exclude)}, s
+	case "separate":
+		o := opt()
+		i, e, err := s.SeparateTablesThatAreIncludedOrNot(o)
+		return map[string]any{"err": errStr(err), "in": names(i), "ex": names(e), "include": strs(o.Include), "exclude": strs(o.Exclude)}, s
+	case "separate_functions":
+		o := opt()
+		i, e, err := s.SeparateFunctionsThatAreIncludedOrNot(o)
+		in := []string{}
+		for _, f := range i {
+			in = append(in, f.Name+"|"+f.Arguments)
+		}
+		ex := []string{}
+		for _, f := range e {
+			ex = append(ex, f.Name+"|"+f.Arguments)
+		}
+		return map[string]any{"err": errStr(err), "in": in, "ex": ex}, s
+	case "collect":
+		t := findTable(s, st.Table)
+		ts, rs, err := t.CollectTablesAndRelations(st.Distance, st.Root)
+		tr := []any{}
+		for _, t := range ts {
+			tr = append(tr, tableRef(s, t))
+		}
+		rr := []any{}
+		for _, r := range rs {
+			rr = append(rr, relRef(s, r))
+		}
+		return map[string]any{"err": errStr(err), "tables": tr, "relations": rr}, s
+	case "find_viewpoint":
+		v, i, err := s.FindViewpoint(st.Name)
+		if err != nil {
+			return map[string]any{"err": err.Error()}, s
+		}
+		return map[string]any{"name": v.Name, "index": i}, s
+	case "viewpoint_name":
+		return schema.ViewpointName(st.Name, st.Distance), s
+	case "find_table":
+		t, err := s.FindTableByName(st.Name)
+		if err != nil {
+			return map[string]any{"err": err.Error()}, s
+		}
+		return map[string]any{"table": tableRef(s, t)}, s
+	case "match_tables":
+		ts, err := s.MatchTablesByName(st.Name)
+		if err != nil {
+			return map[string]any{"err": err.Error()}, s
+		}
+		tr := []any{}
+		for _, t := range ts {
+			tr = append(tr, tableRef(s, t))
+		}
+		return map[string]any{"tables": tr}, s
+	case "normalize":
+		return s.NormalizeTableName(st.Name), s
+	case "show_column":
+		t := findTable(s, st.Table)
+		return t.ShowColumn(st.Name, st.Hide), s
+	case "has_table_with_labels":
+		return s.HasTableWithLabels(), s
+	case "find_relation":
+		r := s.Relations[st.Rel]
+		cs, pcs := r.Columns, r.ParentColumns
+		if st.Swap {
+			cs, pcs = pcs, cs
+		}
+		fr, err := s.FindRelation(cs, pcs)
+		if err != nil {
+			return -1, s
+		}
+		return relRef(s, fr)["idx"], s
+	case "find_column":
+		t := findTable(s, st.Table)
+		c, err := t.FindColumnByName(st.Name)
+		if err != nil {
+			return map[string]any{"err": err.Error()}, s
+		}
+		return c.Name, s
+	case "find_index":
+		t := findTable(s, st.Table)
+		c, err := t.FindIndexByName(st.Name)
+		if err != nil {
+			return map[string]any{"err": err.Error()}, s
+		}
+		return c.Name, s
+	case "find_constraint":
+		t := findTable(s, st.Table)
+		c, err := t.FindConstraintByName(st.Name)
+		if err != nil {
+			return map[string]any{"err": err.Error()}, s
+		}
+		return c.Name, s
+	case "find_trigger":
+		t := findTable(s, st.Table)
+		c, err := t.FindTriggerByName(st.Name)
+		if err != nil {
+			return map[string]any{"err": err.Error()}, s
+		}
+		return c.Name, s
+	case "constraints_by_column":
+		t := findTable(s, st.Table)
+		r := []string{}
+		for _, c := range t.FindConstrainsByColumnName(st.Name) {
+			r = append(r, c.Name)
+		}
+		return r, s
+	case "clone":
+		c, err := s.Clone()
+		if err != nil {
+			return map[string]any{"err": err.Error()}, s
+		}
+		return nil, c
+	case "clone_without_viewpoints":
+		c, err := s.CloneWithoutViewpoints()
+		if err != nil {
+			return map[string]any{"err": err.Error()}, s
+		}
+		return nil, c
+	case "repair":
+		return errStr(s.Repair()), s
+	case "viewpoint_schema":
+		v := s.Viewpoints[st.Rel]
+		if v.Schema == nil {
+			return nil, &schema.Schema{}
+		}
+		return nil, v.Schema
+	case "table_json":
+		t := findTable(s, st.Table)
+		buf := &bytes.Buffer{}
+		must(jsonout.New(st.Root).OutputTable(buf, t))
+		return buf.String(), s
+	case "labels_merge":
+		t := findTable(s, st.Table)
+		t.Labels = t.Labels.Merge(st.Name)
+		return t.Labels.Contains(st.Name), s
+	}
+	panic("unknown op " + st.Op)
+}
+
+func main() {
+	switch os.Args[1] {
+	case "roundtrip":
+		// roundtrip <in> <outdir> <base>
+		in, outdir, base := os.Args[2], os.Args[3], os.Args[4]
+		s, derr, rerr := load(in)
+		meta := map[string]any{"decode_err": errStr(derr), "repair_err": errStr(rerr)}
+		if derr == nil && rerr == nil {
+			must(os.WriteFile(filepath.Join(outdir, base+".indent.golden"), []byte(indentJSON(s)), 0o644))
+			must(os.WriteFile(filepath.Join(outdir, base+".compact.golden"), []byte(compactJSON(s)), 0o644))
+			meta["graph"] = dump(s)
+			vps := []any{}
+			for _, v := range s.Viewpoints {
+				vps = append(vps, dump(v.Schema))
+			}
+			meta["viewpoint_schemas"] = vps
+		}
+		b, err := json.MarshalIndent(meta, "", " ")
+		must(err)
+		must(os.WriteFile(filepath.Join(outdir, base+".meta.json"), append(b, '\n'), 0o644))
+	case "wildcard":
+		// wildcard: every pattern over {a,b,*,?,.} up to length 4 against every string over
+		// {a,b,é} up to 4 bytes; one line per pattern: "<pattern>\t<0/1 per string>".
+		var gen func(alpha []string, maxBytes int) []string
+		gen = func(alpha []string, maxBytes int) []string {
+			out := []string{""}
+			frontier := []string{""}
+			for len(frontier) > 0 {
+				next := []string{}
+				for _, f := range frontier {
+					for _, a := range alpha {
+						if len(f)+len(a) <= maxBytes {
+							next = append(next, f+a)
+						}
+					}
+				}
+				out = append(out, next...)
+				frontier = next
+			}
+			return out
+		}
+		pats := gen([]string{"a", "b", "*", "?", "."}, 4)
+		strsx := gen([]string{"a", "b", "\u00e9"}, 4)
+		fmt.Println(strings.Join(strsx, "\t"))
+		for _, p := range pats {
+			bits := make([]byte, len(strsx))
+			for i, x := range strsx {
+				bits[i] = '0'
+				if wildcard.Match(p, x) {
+					bits[i] = '1'
+				}
+			}
+			fmt.Printf("%s\t%s\n", p, bits)
+		}
+	case "ops":
+		// ops <schema> <spec> -> stdout
+		spec, err := os.ReadFile(os.Args[3])
+		must(err)
+		var cases []struct {
+			Steps []step `json:"steps"`
+			Dump  bool   `json:"dump"`
+		}
+		must(json.Unmarshal(spec, &cases))
+		out := []any{}
+		for _, c := range cases {
+			s, derr, rerr := load(os.Args[2])
+			if derr != nil || rerr != nil {
+				panic("load failed")
+			}
+			results := []any{}
+			for _, st := range c.Steps {
+				var r any
+				r, s = runStep(s, st)
+				results = append(results, r)
+			}
+			var d any
+			if c.Dump {
+				d = dump(s)
+			}
+			out = append(out, map[string]any{"results": results, "dump": d})
+		}
+		b, err := json.Marshal(out)
+		must(err)
+		os.Stdout.Write(append(b, '\n'))
+	}
+}

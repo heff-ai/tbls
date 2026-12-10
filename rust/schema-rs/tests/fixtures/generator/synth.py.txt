@@ -1,0 +1,173 @@
+# Writes synthetic edge-case schema JSON inputs into synth/.
+import json, os
+D = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'synth')
+os.makedirs(D, exist_ok=True)
+for f in os.listdir(D):
+    os.remove(os.path.join(D, f))
+
+def w(name, data):
+    if isinstance(data, str):
+        data = data.encode('utf-8')
+    elif not isinstance(data, bytes):
+        data = json.dumps(data, ensure_ascii=False, indent=1).encode('utf-8')
+    open(os.path.join(D, name + '.json'), 'wb').write(data)
+
+def col(n, **kw):
+    d = {"name": n, "type": "int", "nullable": False}
+    d.update(kw)
+    return d
+
+def tbl(n, cols, **kw):
+    d = {"name": n, "type": "BASE TABLE", "columns": cols}
+    d.update(kw)
+    return d
+
+def rel(t, cs, pt, pcs, **kw):
+    d = {"table": t, "columns": cs, "parent_table": pt, "parent_columns": pcs, "def": "FOREIGN KEY"}
+    d.update(kw)
+    return d
+
+pg = {"name": "postgres", "database_version": "16.1", "meta": {"current_schema": "public", "search_paths": ["public", "x"]}}
+
+# 1. escapes and unicode
+w('esc-strings', {
+    "name": "esc <db> &    \b\f\n\r\t \x01\x1f \x7f é 😀 \"q\" \\ /",
+    "desc": "<script>alert('x')</script> &amp;",
+    "tables": [tbl("t<1>&", [col("c ", comment="line1\nline2\ttab", default="'a'::text", extra_def="auto_increment <x>")],
+                   comment="日本語のコメント", def_="x")],
+})
+# raw escapes in source text incl. surrogates and invalid UTF-8
+w('esc-raw', b'{"name":"a\\u00e9\\ud83d\\ude00\\/b","desc":"lone \\ud83d end \\ude00 \\ud83d\\u0041","tables":[{"name":"t\xff\xfe\xe2\x82x","type":"T\xed\xa0\x80","columns":[{"name":"c\\u0000z","type":"int","nullable":true,"comment":"\xc3\x28"}]}]}')
+# 2. case-insensitive keys, escaped keys, unknown fields
+w('keys-fold', '{"NAME":"n","Desc":"d","TABLES":[{"Name":"a","TYPE":"BASE TABLE","Columns":[{"NAME":"id","Type":"int","NULLABLE":true,"Default":"1","Extra_Def":"x","Comment":"c","LABELS":[{"NAME":"l","VIRTUAL":true}]}],"Referenced_Tables":["b"],"DEF":"d"},{"n\\u0061me":"b","type":"BASE TABLE","columns":[{"name":"id","type":"int"}]}],"Relations":[{"TABLE":"a","COLUMNS":["id"],"Parent_Table":"b","PARENT_COLUMNS":["id"],"Cardinality":"ZERO OR ONE","Parent_Cardinality":"exactly one","DEF":"fk","VIRTUAL":true}],"DRIVER":{"NAME":"mysql","Database_Version":"8","META":{"ſearch_paths":["s"],"DICT":{"b":"B","a":"A"}}},"viewpoints":[{"İd":"vi","name":"v1","deſc":"d","tables":["a"]},{"ıd":"vj","name":"v2","desc":"d","tables":["b"]}]}')
+w('unknown-fields', {"name": "u", "extra": {"deep": [1, 2.5e10, -0.0, True, None, {"x": [[[]]]}]}, "tables": [
+    tbl("a", [col("id", unknown=123456789012345678901234567890)], unknown_t={"a": 1}, indexes=[{"name": "i", "def": "d", "table": "a", "columns": ["id"], "zzz": 1}])],
+    "relations": [], "functions": [{"name": "f", "return_type": "int", "arguments": "", "type": "FUNCTION", "q": None}]})
+# 3. nulls
+w('nulls', '{"name":null,"desc":null,"tables":[{"name":"a","type":null,"comment":null,"columns":[{"name":"id","type":"int","nullable":null,"default":null,"comment":null,"extra_def":null,"labels":null}],"indexes":[{"name":"i","def":"d","table":null,"columns":null,"comment":null},{"name":"j","def":"d","table":"a","columns":[null,"x"]}],"constraints":[{"name":"c","type":"PRIMARY KEY","def":"d","table":null,"referenced_table":null,"columns":null,"referenced_columns":null},{"name":"c2","type":"UNIQUE","def":"d","table":"a","referenced_table":"","columns":[],"referenced_columns":[]}],"triggers":null,"def":null,"labels":null,"referenced_tables":null},{"name":"b","type":"VIEW","columns":null}],"relations":null,"functions":null,"enums":[{"name":"e","values":null},{"name":"f","values":[]},{"name":"g","values":["x",null]}],"driver":{"name":"postgres","database_version":null,"meta":{"current_schema":null,"search_paths":null,"dict":null}},"labels":null,"viewpoints":null}')
+w('null-top', 'null')
+w('empty-object', '{}')
+w('null-driver-meta', '{"tables":[],"driver":{"name":"x","meta":null}}')
+w('empty-meta', '{"tables":[],"driver":{"name":"x","meta":{}}}')
+w('empty-dict', '{"tables":[],"driver":{"name":"x","meta":{"dict":{}}}}')
+w('dict-values', '{"tables":[],"driver":{"name":"x","meta":{"dict":{"z":"Z","a":null,"é":"<e>","a b":"x","dup":"1","dup":"2","":"empty"}}}}')
+# 4. empty arrays
+w('empty-arrays', {"name": "e", "tables": [tbl("a", [], indexes=[], constraints=[], triggers=[], labels=[], referenced_tables=[]), tbl("b", [col("id")])],
+    "relations": [rel("a", [], "b", [])], "functions": [], "enums": [], "labels": [], "viewpoints": []})
+# 5. cardinalities
+cards = ["zero or one", "exactly one", "zero or more", "one or more", "one or zero", "zero or many", "one or many",
+         "Zero_Or_One", "EXACTLY_ONE", "zero_or_more", "one_or_more", "one_or_zero", "zero_or_many", "one_or_many",
+         "many(0)", "MANY(1)", "0+", "1+", "*", "0..*", "0..1", "1..*", "1", ""]
+tables = [tbl("p", [col("id")])] + [tbl("c%02d" % i, [col("p_id")]) for i in range(len(cards))]
+w('cardinalities', {"name": "card", "tables": tables, "relations": [
+    rel("c%02d" % i, ["p_id"], "p", ["id"], cardinality=c, parent_cardinality=cards[-1 - i]) for i, c in enumerate(cards)]})
+w('cardinality-invalid', {"tables": tables[:2], "relations": [rel("c00", ["p_id"], "p", ["id"], cardinality="0")]})
+w('cardinality-invalid-parent', {"tables": tables[:2], "relations": [rel("c00", ["p_id"], "p", ["id"], parent_cardinality="many")]})
+w('cardinality-invalid-two', {"tables": tables[:3], "relations": [rel("c00", ["p_id"], "p", ["id"], cardinality="bad1"), rel("c01", ["p_id"], "p", ["id"], cardinality="bad2")]})
+w('cardinality-invalid-unicode', {"tables": tables[:2], "relations": [rel("c00", ["p_id"], "p", ["id"], cardinality="zéro")]})
+w('cardinality-kelvin', {"tables": tables[:2], "relations": [rel("c00", ["p_id"], "p", ["id"], cardinality="K")]})
+# 6. repair errors
+w('repair-missing-table', {"tables": [tbl("a", [col("id")])], "relations": [rel("a", ["id"], "zzz", ["id"])]})
+w('repair-missing-child-table', {"tables": [tbl("a", [col("id")])], "relations": [rel("nope", ["id"], "a", ["id"])]})
+w('repair-missing-column', {"tables": [tbl("a", [col("id")]), tbl("b", [col("id")])], "relations": [rel("a", ["nope"], "b", ["id"])]})
+w('repair-missing-parent-column', {"tables": [tbl("a", [col("id")]), tbl("b", [col("id")])], "relations": [rel("a", ["id"], "b", ["nope"])]})
+# 7. postgres normalization, referenced tables, viewpoints
+pgt = [tbl("public.users", [col("id"), col("name", type="text", labels=[{"name": "pii"}])], labels=[{"name": "core"}]),
+       tbl("public.posts", [col("id"), col("user_id")], labels=[{"name": "blog", "virtual": True}]),
+       tbl("public.comments", [col("id"), col("post_id"), col("user_id")]),
+       tbl("other.logs", [col("id"), col("user_id")]),
+       tbl("public.user_view", [col("id")], type="VIEW", referenced_tables=["users", "public.posts", "missing_tbl", "other.logs", "other.users"]),
+       tbl("public.lonely", [col("id")])]
+pgr = [rel("posts", ["user_id"], "users", ["id"]), rel("public.comments", ["post_id"], "posts", ["id"], cardinality="zero or more", parent_cardinality="exactly one"),
+       rel("comments", ["user_id"], "public.users", ["id"], virtual=True), rel("other.logs", ["user_id"], "users", ["id"])]
+pgv = [{"name": "users only", "desc": "u", "tables": ["users"]},
+       {"id": "blog", "name": "blog", "desc": "b", "tables": ["posts", "public.comments"], "distance": 1,
+        "groups": [{"name": "g1", "desc": "gd", "tables": ["posts"], "color": "#fff"}, {"name": "g2", "desc": "", "labels": ["core"]}]},
+       {"name": "by label", "desc": "", "labels": ["pii", "blog"]},
+       {"id": "wild", "name": "wild", "desc": "", "tables": ["public.*", "*logs"], "distance": 2},
+       {"id": "nothing", "name": "nothing", "desc": "", "tables": ["nope"]},
+       {"name": "all", "desc": ""}]
+w('pg-normalize', {"name": "pgdb", "desc": "pg", "tables": pgt, "relations": pgr, "driver": pg, "viewpoints": pgv,
+                   "functions": [{"name": "public.f", "return_type": "int", "arguments": "a int", "type": "FUNCTION"},
+                                 {"name": "public.f", "return_type": "int", "arguments": "", "type": "FUNCTION"},
+                                 {"name": "other.g", "return_type": "void", "arguments": "", "type": "PROCEDURE"}],
+                   "enums": [{"name": "public.mood", "values": ["sad", "ok", "happy"]}],
+                   "labels": [{"name": "db"}, {"name": "v", "virtual": True}]})
+redshift = dict(pg); redshift = {"name": "redshift", "meta": {"current_schema": "public"}}
+w('redshift-normalize', {"tables": pgt[:3], "relations": pgr[:2], "driver": redshift, "viewpoints": pgv[:2]})
+mysqld = {"name": "mysql", "meta": {"current_schema": "public"}}
+w('mysql-no-normalize', {"tables": [tbl("users", [col("id")]), tbl("posts", [col("id"), col("user_id")]), tbl("v", [col("id")], type="VIEW", referenced_tables=["users", "public.users"])],
+                         "relations": [rel("posts", ["user_id"], "users", ["id"])], "driver": mysqld, "viewpoints": [{"name": "x", "desc": "", "tables": ["users"], "distance": 1}]})
+# 8. duplicate table names
+w('dup-tables', {"tables": [tbl("a", [col("id")]), tbl("a", [col("id"), col("x")]), tbl("b", [col("a_id")])], "relations": [rel("b", ["a_id"], "a", ["id"])]})
+w('dup-tables-viewpoint', {"tables": [tbl("a", [col("id")]), tbl("a", [col("id")]), tbl("b", [col("a_id")])], "relations": [rel("b", ["a_id"], "a", ["id"])],
+                           "viewpoints": [{"name": "v", "desc": "", "tables": ["b"]}]})
+w('dup-columns', {"tables": [tbl("a", [col("id"), col("id", type="text")]), tbl("b", [col("a_id"), col("a_id")])], "relations": [rel("b", ["a_id", "a_id"], "a", ["id"])]})
+# 9. self reference and cycles
+w('self-ref-cycle', {"tables": [tbl("node", [col("id"), col("parent_id")]), tbl("x", [col("id"), col("y_id")]), tbl("y", [col("id"), col("x_id")]), tbl("z", [col("id")])],
+                     "relations": [rel("node", ["parent_id"], "node", ["id"]), rel("x", ["y_id"], "y", ["id"]), rel("y", ["x_id"], "x", ["id"]), rel("x", ["y_id", "id"], "y", ["id", "x_id"])],
+                     "viewpoints": [{"name": "c", "desc": "", "tables": ["x"], "distance": 3}, {"name": "n", "desc": "", "tables": ["node"], "distance": 5}]})
+# chain for distances
+chain = [tbl("t%d" % i, [col("id"), col("prev_id")], labels=([{"name": "even"}] if i % 2 == 0 else [])) for i in range(8)]
+w('chain', {"tables": chain, "relations": [rel("t%d" % i, ["prev_id"], "t%d" % (i - 1), ["id"]) for i in range(1, 8)],
+            "viewpoints": [{"name": "d%d" % d, "desc": "", "tables": ["t4"], "distance": d} for d in range(0, 5)] +
+                          [{"name": "lbl", "desc": "", "labels": ["even"], "distance": 1}, {"name": "neg", "desc": "", "tables": ["t9"], "distance": -1}]})
+# 10. viewpoint ids / numbers
+w('viewpoint-ids', {"tables": [tbl("a", [col("id")])], "viewpoints": [
+    {"id": "1", "name": "zeta", "desc": ""}, {"name": "alpha", "desc": ""}, {"id": "../x", "name": "beta", "desc": ""}, {"id": "a\\b", "name": "gamma", "desc": ""}, {"id": "0", "name": "delta", "desc": ""}]})
+# 11. decoder stream behavior
+w('trailing-garbage', '{"name":"t","tables":[]} this is ignored {')
+w('trailing-object', '{"name":"first","tables":[]}\n{"name":"second"}')
+w('leading-space', ' \n\t\r {"name":"ws","tables":[]}')
+w('empty-input', '')
+w('whitespace-only', '  \n ')
+w('truncated', '{"name":"t","tables":[{"name":"a"')
+w('truncated-string', '{"name":"t')
+w('syntax-error', '{"name":"t",}')
+w('syntax-bad-literal', '{"name":tru}')
+w('syntax-control-char', '{"name":"a\x01b"}')
+w('syntax-bad-escape', '{"name":"a\\qb"}')
+w('top-array', '[]')
+w('top-number', '1 ')
+w('top-string', '"x"')
+# 12. type errors (Rust: unsupported)
+w('type-name-number', '{"name":1,"tables":[]}')
+w('type-nullable-string', '{"tables":[{"name":"a","columns":[{"name":"x","nullable":"true"}]}]}')
+w('type-tables-object', '{"tables":{}}')
+w('type-distance-float', '{"tables":[],"viewpoints":[{"name":"v","desc":"","distance":1.5}]}')
+w('type-distance-exp', '{"tables":[],"viewpoints":[{"name":"v","desc":"","distance":1e2}]}')
+w('type-then-cardinality', '{"name":1,"tables":[{"name":"a","columns":[{"name":"x"}]}],"relations":[{"table":"a","columns":["x"],"parent_table":"a","parent_columns":["x"],"cardinality":"bad"}]}')
+w('cardinality-then-type', '{"tables":[{"name":"a","columns":[{"name":"x"}]}],"relations":[{"table":"a","columns":["x"],"parent_table":"a","parent_columns":["x"],"cardinality":"bad"}],"desc":2}')
+w('type-in-relation-then-card', '{"tables":[{"name":"a","columns":[{"name":"x"}]}],"relations":[{"table":"a","columns":["x"],"parent_table":"a","parent_columns":["x"],"cardinality":"bad","def":3}]}')
+w('type-dict-value', '{"tables":[],"driver":{"name":"x","meta":{"dict":{"a":1}}}}')
+# 13. unsupported structure (Go keeps nil pointers / merges duplicates)
+w('null-table-element', '{"tables":[null]}')
+w('null-index-element', '{"tables":[{"name":"a","columns":[],"indexes":[null]}]}')
+w('null-function-element', '{"tables":[],"functions":[null]}')
+w('dup-key-name', '{"name":"a","name":"b","tables":[]}')
+w('dup-key-folded', '{"name":"a","NAME":"b","tables":[]}')
+w('dup-key-driver', '{"tables":[],"driver":{"name":"a","database_version":"1"},"driver":{"name":"b"}}')
+# 14. distance / numbers
+w('distance-values', {"tables": chain[:3], "relations": [rel("t1", ["prev_id"], "t0", ["id"]), rel("t2", ["prev_id"], "t1", ["id"])],
+                      "viewpoints": [{"name": "big", "desc": "", "tables": ["t0"], "distance": 24}, {"name": "neg-isolated", "desc": "", "tables": ["t2"], "distance": 0},
+                                     {"name": "minus0", "desc": "", "tables": ["t1"], "distance": 0}]})
+w('distance-neg-isolated', {"tables": [tbl("solo", [col("id")]), tbl("a", [col("id")]), tbl("b", [col("a_id")])], "relations": [rel("b", ["a_id"], "a", ["id"])],
+                            "viewpoints": [{"name": "neg", "desc": "", "tables": ["solo"], "distance": -3}]})
+# 15. labels and wildcard specifics
+w('labels-wildcard', {"tables": [tbl("user_log", [col("id", labels=[{"name": "pii"}])]), tbl("user_logs", [col("id")], labels=[{"name": "log"}, {"name": "core", "virtual": True}]),
+                                 tbl("users", [col("id")]), tbl("usersX", [col("id")]), tbl("a.b", [col("id")]), tbl("aXb", [col("id")]), tbl("été", [col("id")])],
+                      "viewpoints": [{"name": "q", "desc": "", "tables": ["user?"]}, {"name": "dot", "desc": "", "tables": ["a.b"]}, {"name": "lbl", "desc": "", "labels": ["p*"]},
+                                     {"name": "uni", "desc": "", "tables": ["...."]}, {"name": "qa", "desc": "", "tables": ["?sers"]}]})
+# 16. constraint referenced_table forms
+w('constraints', {"tables": [tbl("a", [col("id"), col("b_id")], constraints=[
+    {"name": "fk", "type": "FOREIGN KEY", "def": "FOREIGN KEY (b_id) REFERENCES b(id)", "table": "a", "referenced_table": "b", "columns": ["b_id"], "referenced_columns": ["id"], "comment": "c"},
+    {"name": "pk", "type": "PRIMARY KEY", "def": "PRIMARY KEY (id)", "table": "a", "referenced_table": "", "columns": ["id"]},
+    {"name": "ck", "type": "CHECK", "def": "CHECK (id > 0 && id < 10)", "table": "a"},
+    {"name": "dupcol", "type": "UNIQUE", "def": "U", "table": "a", "columns": ["id", "id"]}],
+    triggers=[{"name": "tr", "def": "CREATE TRIGGER", "comment": "<t>"}, {"name": "tr0", "def": "x"}],
+    indexes=[{"name": "z", "def": "z", "table": "a", "columns": []}, {"name": "a", "def": "a", "table": "a", "columns": ["id"], "comment": "ix"}]),
+    tbl("b", [col("id")])], "relations": [rel("a", ["b_id"], "b", ["id"])]})
+w('deep-unknown', '{"tables":[],"x":' + '[' * 300 + ']' * 300 + '}')
+w('deep-unknown-too-deep', '{"tables":[],"x":' + '[' * 900 + ']' * 900 + '}')
+w('dup-tables-viewpoint-distance', {"tables": [tbl("a", [col("id")]), tbl("a", [col("id")]), tbl("b", [col("a_id")])], "relations": [rel("b", ["a_id"], "a", ["id"])],
+                           "viewpoints": [{"name": "v", "desc": "", "tables": ["b"], "distance": 1}]})

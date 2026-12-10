@@ -25,7 +25,11 @@ fn go_atoi(s: &str) -> Option<i64> {
     for b in digits.bytes() {
         let d = i64::from(b - b'0');
         v = v.checked_mul(10)?;
-        v = if neg { v.checked_sub(d)? } else { v.checked_add(d)? };
+        v = if neg {
+            v.checked_sub(d)?
+        } else {
+            v.checked_add(d)?
+        };
     }
     Some(v)
 }
@@ -114,7 +118,9 @@ impl Schema {
 
     /// Go `HasTableWithLabels`.
     pub fn has_table_with_labels(&self) -> bool {
-        self.tables.iter().any(|&t| !self.table(t).labels.is_empty())
+        self.tables
+            .iter()
+            .any(|&t| !self.table(t).labels.is_empty())
     }
 
     /// Go `Sort`: tables, columns, indexes, constraints, triggers, relations (also each
@@ -298,7 +304,12 @@ impl Schema {
             .indexes
             .iter()
             .position(|i| i.name == name)
-            .ok_or_else(|| Error::go(format!("not found index '{name}' on table '{}'", table.name)))
+            .ok_or_else(|| {
+                Error::go(format!(
+                    "not found index '{name}' on table '{}'",
+                    table.name
+                ))
+            })
     }
 
     /// Go `Table.FindConstraintByName`: position in `table.constraints`.
@@ -361,8 +372,8 @@ impl Schema {
 
     /// Go `Table.ShowColumn`.
     pub fn show_column<S: AsRef<str>>(&self, t: TableId, name: &str, hide_columns: &[S]) -> bool {
-        let hidden = DEFAULT_HIDE_COLUMNS.contains(&name)
-            || hide_columns.iter().any(|h| h.as_ref() == name);
+        let hidden =
+            DEFAULT_HIDE_COLUMNS.contains(&name) || hide_columns.iter().any(|h| h.as_ref() == name);
         if hidden {
             return self.has_column_with_values(t, name);
         }
@@ -533,7 +544,9 @@ mod tests {
         assert_eq!(s.column(c).comment, "column b");
         assert_eq!(
             s.find_column_by_name(t, "z"),
-            Err(Error::Go("not found column 'z' on table 'testtable'".into()))
+            Err(Error::Go(
+                "not found column 'z' on table 'testtable'".into()
+            ))
         );
     }
 
@@ -793,7 +806,12 @@ mod tests {
                     ..Default::default()
                 })
             };
-            let (x, y, id, code) = (mk(&mut s, "x"), mk(&mut s, "y"), mk(&mut s, "id"), mk(&mut s, "code"));
+            let (x, y, id, code) = (
+                mk(&mut s, "x"),
+                mk(&mut s, "y"),
+                mk(&mut s, "id"),
+                mk(&mut s, "code"),
+            );
             s.table_mut(child).columns = vec![x, y];
             s.table_mut(pa).columns = vec![id, code];
             s.table_mut(pb).columns = vec![id];
@@ -905,6 +923,27 @@ mod tests {
                 (got, want) => panic!("{loc}: got {got:?} want {want:?}"),
             }
         }
+    }
+
+    // Go recurses until its stack overflows (fatal error) on a negative distance when the
+    // table has relations; the port reports Unsupported instead.
+    #[test]
+    fn negative_distance_with_relations_is_unsupported() {
+        let input = br#"{"tables":[{"name":"a","columns":[{"name":"id"}]},{"name":"b","columns":[{"name":"a_id"}]}],
+            "relations":[{"table":"b","columns":["a_id"],"parent_table":"a","parent_columns":["id"]}]}"#;
+        let s = Schema::load_json(input).unwrap();
+        let a = s.find_table_by_name("a").unwrap();
+        assert!(matches!(
+            s.collect_tables_and_relations(a, -1, true),
+            Err(Error::Unsupported(_))
+        ));
+        let with_vp = br#"{"tables":[{"name":"a","columns":[{"name":"id"}]},{"name":"b","columns":[{"name":"a_id"}]}],
+            "relations":[{"table":"b","columns":["a_id"],"parent_table":"a","parent_columns":["id"]}],
+            "viewpoints":[{"name":"v","desc":"","tables":["a"],"distance":-2}]}"#;
+        assert!(matches!(
+            Schema::load_json(with_vp),
+            Err(Error::Unsupported(_))
+        ));
     }
 
     // Port of TestRepair / TestClone (against testdata/test_repair.golden).

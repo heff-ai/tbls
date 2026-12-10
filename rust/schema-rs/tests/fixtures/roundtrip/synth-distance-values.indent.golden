@@ -1,0 +1,110 @@
+{
+  "tables": [
+    {
+      "name": "t0",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "prev_id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "labels": [
+        {
+          "name": "even"
+        }
+      ]
+    },
+    {
+      "name": "t1",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "prev_id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "t2",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "prev_id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "labels": [
+        {
+          "name": "even"
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "t1",
+      "columns": [
+        "prev_id"
+      ],
+      "parent_table": "t0",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY"
+    },
+    {
+      "table": "t2",
+      "columns": [
+        "prev_id"
+      ],
+      "parent_table": "t1",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY"
+    }
+  ],
+  "viewpoints": [
+    {
+      "name": "big",
+      "desc": "",
+      "tables": [
+        "t0"
+      ],
+      "distance": 24
+    },
+    {
+      "name": "neg-isolated",
+      "desc": "",
+      "tables": [
+        "t2"
+      ]
+    },
+    {
+      "name": "minus0",
+      "desc": "",
+      "tables": [
+        "t1"
+      ]
+    }
+  ]
+}

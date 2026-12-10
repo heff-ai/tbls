@@ -1,0 +1,164 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "25d0110e71a4e1a5",
+  "json_len": 628,
+  "relations": [
+   {
+    "cardinality": "",
+    "key": "posts(user_id)-\u003eusers(id)",
+    "parent": {
+     "idx": 0,
+     "name": "users"
+    },
+    "pcard": "",
+    "table": {
+     "idx": 1,
+     "name": "posts"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "posts(user_id)-\u003eusers(id)"
+       }
+      ],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "users",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "user_id",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "posts(user_id)-\u003eusers(id)"
+       }
+      ]
+     }
+    ],
+    "name": "posts",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "id",
+      "parents": []
+     }
+    ],
+    "name": "v",
+    "referenced": [
+     {
+      "external": false,
+      "idx": 0,
+      "name": "users"
+     },
+     {
+      "external": true,
+      "idx": -1,
+      "name": "public.users"
+     }
+    ]
+   }
+  ],
+  "viewpoints": [
+   {
+    "has_schema": true,
+    "labels": [],
+    "name": "x",
+    "tables": [
+     "users"
+    ]
+   }
+  ]
+ },
+ "repair_err": null,
+ "viewpoint_schemas": [
+  {
+   "json_fnv": "eff5407e938597d3",
+   "json_len": 500,
+   "relations": [
+    {
+     "cardinality": "",
+     "key": "posts(user_id)-\u003eusers(id)",
+     "parent": {
+      "idx": 0,
+      "name": "users"
+     },
+     "pcard": "",
+     "table": {
+      "idx": 1,
+      "name": "posts"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "columns": [
+      {
+       "children": [
+        {
+         "idx": 0,
+         "key": "posts(user_id)-\u003eusers(id)"
+        }
+       ],
+       "name": "id",
+       "parents": []
+      }
+     ],
+     "name": "users",
+     "referenced": []
+    },
+    {
+     "columns": [
+      {
+       "children": [],
+       "name": "id",
+       "parents": []
+      },
+      {
+       "children": [],
+       "name": "user_id",
+       "parents": [
+        {
+         "idx": 0,
+         "key": "posts(user_id)-\u003eusers(id)"
+        }
+       ]
+      }
+     ],
+     "name": "posts",
+     "referenced": []
+    }
+   ],
+   "viewpoints": [
+    {
+     "has_schema": false,
+     "labels": [],
+     "name": "x",
+     "tables": [
+      "users"
+     ]
+    }
+   ]
+  }
+ ]
+}

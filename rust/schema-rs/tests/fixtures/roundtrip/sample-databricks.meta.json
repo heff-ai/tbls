@@ -1,0 +1,560 @@
+{
+ "decode_err": null,
+ "graph": {
+  "json_fnv": "70d16d2cf27aa7f4",
+  "json_len": 12090,
+  "relations": [
+   {
+    "cardinality": "zero_or_more",
+    "key": "customer(C_NATIONKEY)-\u003enation(N_NATIONKEY)",
+    "parent": {
+     "idx": 2,
+     "name": "nation"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 0,
+     "name": "customer"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "lineitem(L_ORDERKEY)-\u003eorders(O_ORDERKEY)",
+    "parent": {
+     "idx": 3,
+     "name": "orders"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 1,
+     "name": "lineitem"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "lineitem(L_PARTKEY,L_SUPPKEY)-\u003epartsupp(PS_PARTKEY,PS_SUPPKEY)",
+    "parent": {
+     "idx": 5,
+     "name": "partsupp"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 1,
+     "name": "lineitem"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "nation(N_REGIONKEY)-\u003eregion(R_REGIONKEY)",
+    "parent": {
+     "idx": 6,
+     "name": "region"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 2,
+     "name": "nation"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "orders(O_CUSTKEY)-\u003ecustomer(C_CUSTKEY)",
+    "parent": {
+     "idx": 0,
+     "name": "customer"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 3,
+     "name": "orders"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "partsupp(PS_PARTKEY)-\u003epart(P_PARTKEY)",
+    "parent": {
+     "idx": 4,
+     "name": "part"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 5,
+     "name": "partsupp"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "partsupp(PS_SUPPKEY)-\u003esupplier(S_SUPPKEY)",
+    "parent": {
+     "idx": 7,
+     "name": "supplier"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 5,
+     "name": "partsupp"
+    }
+   },
+   {
+    "cardinality": "zero_or_more",
+    "key": "supplier(S_NATIONKEY)-\u003enation(N_NATIONKEY)",
+    "parent": {
+     "idx": 2,
+     "name": "nation"
+    },
+    "pcard": "exactly_one",
+    "table": {
+     "idx": 7,
+     "name": "supplier"
+    }
+   }
+  ],
+  "tables": [
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 4,
+        "key": "orders(O_CUSTKEY)-\u003ecustomer(C_CUSTKEY)"
+       }
+      ],
+      "name": "C_CUSTKEY",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "C_NAME",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "C_ADDRESS",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "C_NATIONKEY",
+      "parents": [
+       {
+        "idx": 0,
+        "key": "customer(C_NATIONKEY)-\u003enation(N_NATIONKEY)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "C_PHONE",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "C_ACCTBAL",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "C_MKTSEGMENT",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "C_COMMENT",
+      "parents": []
+     }
+    ],
+    "name": "customer",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [],
+      "name": "L_ORDERKEY",
+      "parents": [
+       {
+        "idx": 1,
+        "key": "lineitem(L_ORDERKEY)-\u003eorders(O_ORDERKEY)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "L_PARTKEY",
+      "parents": [
+       {
+        "idx": 2,
+        "key": "lineitem(L_PARTKEY,L_SUPPKEY)-\u003epartsupp(PS_PARTKEY,PS_SUPPKEY)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "L_SUPPKEY",
+      "parents": [
+       {
+        "idx": 2,
+        "key": "lineitem(L_PARTKEY,L_SUPPKEY)-\u003epartsupp(PS_PARTKEY,PS_SUPPKEY)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "L_LINENUMBER",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "L_QUANTITY",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "L_EXTENDEDPRICE",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "L_DISCOUNT",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "L_TAX",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "L_RETURNFLAG",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "L_LINESTATUS",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "L_SHIPDATE",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "L_COMMITDATE",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "L_RECEIPTDATE",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "L_SHIPINSTRUCT",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "L_SHIPMODE",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "L_COMMENT",
+      "parents": []
+     }
+    ],
+    "name": "lineitem",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 0,
+        "key": "customer(C_NATIONKEY)-\u003enation(N_NATIONKEY)"
+       },
+       {
+        "idx": 7,
+        "key": "supplier(S_NATIONKEY)-\u003enation(N_NATIONKEY)"
+       }
+      ],
+      "name": "N_NATIONKEY",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "N_NAME",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "N_REGIONKEY",
+      "parents": [
+       {
+        "idx": 3,
+        "key": "nation(N_REGIONKEY)-\u003eregion(R_REGIONKEY)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "N_COMMENT",
+      "parents": []
+     }
+    ],
+    "name": "nation",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 1,
+        "key": "lineitem(L_ORDERKEY)-\u003eorders(O_ORDERKEY)"
+       }
+      ],
+      "name": "O_ORDERKEY",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "O_CUSTKEY",
+      "parents": [
+       {
+        "idx": 4,
+        "key": "orders(O_CUSTKEY)-\u003ecustomer(C_CUSTKEY)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "O_ORDERSTATUS",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "O_TOTALPRICE",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "O_ORDERDATE",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "O_ORDERPRIORITY",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "O_CLERK",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "O_SHIPPRIORITY",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "O_COMMENT",
+      "parents": []
+     }
+    ],
+    "name": "orders",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 5,
+        "key": "partsupp(PS_PARTKEY)-\u003epart(P_PARTKEY)"
+       }
+      ],
+      "name": "P_PARTKEY",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "P_NAME",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "P_MFGR",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "P_BRAND",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "P_TYPE",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "P_SIZE",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "P_CONTAINER",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "P_RETAILPRICE",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "P_COMMENT",
+      "parents": []
+     }
+    ],
+    "name": "part",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 2,
+        "key": "lineitem(L_PARTKEY,L_SUPPKEY)-\u003epartsupp(PS_PARTKEY,PS_SUPPKEY)"
+       }
+      ],
+      "name": "PS_PARTKEY",
+      "parents": [
+       {
+        "idx": 5,
+        "key": "partsupp(PS_PARTKEY)-\u003epart(P_PARTKEY)"
+       }
+      ]
+     },
+     {
+      "children": [
+       {
+        "idx": 2,
+        "key": "lineitem(L_PARTKEY,L_SUPPKEY)-\u003epartsupp(PS_PARTKEY,PS_SUPPKEY)"
+       }
+      ],
+      "name": "PS_SUPPKEY",
+      "parents": [
+       {
+        "idx": 6,
+        "key": "partsupp(PS_SUPPKEY)-\u003esupplier(S_SUPPKEY)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "PS_AVAILQTY",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "PS_SUPPLYCOST",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "PS_COMMENT",
+      "parents": []
+     }
+    ],
+    "name": "partsupp",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 3,
+        "key": "nation(N_REGIONKEY)-\u003eregion(R_REGIONKEY)"
+       }
+      ],
+      "name": "R_REGIONKEY",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "R_NAME",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "R_COMMENT",
+      "parents": []
+     }
+    ],
+    "name": "region",
+    "referenced": []
+   },
+   {
+    "columns": [
+     {
+      "children": [
+       {
+        "idx": 6,
+        "key": "partsupp(PS_SUPPKEY)-\u003esupplier(S_SUPPKEY)"
+       }
+      ],
+      "name": "S_SUPPKEY",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "S_NAME",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "S_ADDRESS",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "S_NATIONKEY",
+      "parents": [
+       {
+        "idx": 7,
+        "key": "supplier(S_NATIONKEY)-\u003enation(N_NATIONKEY)"
+       }
+      ]
+     },
+     {
+      "children": [],
+      "name": "S_PHONE",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "S_ACCTBAL",
+      "parents": []
+     },
+     {
+      "children": [],
+      "name": "S_COMMENT",
+      "parents": []
+     }
+    ],
+    "name": "supplier",
+    "referenced": []
+   }
+  ],
+  "viewpoints": []
+ },
+ "repair_err": null,
+ "viewpoint_schemas": []
+}
