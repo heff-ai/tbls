@@ -1,0 +1,313 @@
+// Generator of the output-rs differential fixtures.
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	"github.com/k1LoW/tbls/output"
+	"github.com/k1LoW/tbls/output/dot"
+	"github.com/k1LoW/tbls/output/mermaid"
+	"github.com/k1LoW/tbls/output/plantuml"
+	"github.com/k1LoW/tbls/schema"
+)
+
+type Variant struct {
+	Comment  bool                    `json:"comment,omitempty"`
+	HideDef  bool                    `json:"hideDef,omitempty"`
+	SCT      *config.ShowColumnTypes `json:"sct,omitempty"`
+	Distance *int                    `json:"distance,omitempty"`
+	Sort     bool                    `json:"sort,omitempty"`
+}
+
+// Out is encoded as [key, sha256[:16], len] or [key, sha256[:16], len, err].
+type Out struct {
+	Key string
+	Sha string
+	Len int
+	Err string
+}
+
+func (o Out) MarshalJSON() ([]byte, error) {
+	a := []any{o.Key, o.Sha, o.Len}
+	if o.Err != "" {
+		a = append(a, o.Err)
+	}
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	err := e.Encode(a)
+	return bytes.TrimRight(b.Bytes(), "\n"), err
+}
+
+type Case struct {
+	ID        string  `json:"id"`
+	Schema    string  `json:"schema"`
+	Config    string  `json:"config"`
+	Variant   Variant `json:"variant"`
+	ModifyErr string  `json:"modify_err,omitempty"`
+	Outputs   []Out   `json:"o,omitempty"`
+}
+
+var fixtures = "/home/user/tbls/rust/output-rs/tests/fixtures"
+var fullDir = "/tmp/claude-0/s/471792556918/scratchpad/out-full"
+
+func ip(i int) *int { return &i }
+
+func shaHex(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+func newOut(key string, o output.Output, s *schema.Schema, t *schema.Table) Out {
+	buf := &bytes.Buffer{}
+	var err error
+	if t == nil {
+		err = o.OutputSchema(buf, s)
+	} else {
+		err = o.OutputTable(buf, t)
+	}
+	return mk(key, buf, err)
+}
+
+func mk(key string, buf *bytes.Buffer, err error) Out {
+	r := Out{Key: key, Sha: shaHex(buf.Bytes())[:16], Len: buf.Len()}
+	if err != nil {
+		r.Err = err.Error()
+	}
+	return r
+}
+
+func main() {
+	os.Unsetenv("TBLS_DSN")
+	os.Unsetenv("TBLS_DOC_PATH")
+	os.Unsetenv("TBLS_CONFIG_PATH")
+	full := len(os.Args) > 1 && os.Args[1] == "full"
+	// schemas
+	var inputs []string
+	add := func(pat string) {
+		m, _ := filepath.Glob(pat)
+		sort.Strings(m)
+		inputs = append(inputs, m...)
+	}
+	add("/home/user/tbls/rust/app-cases/out-*-json.stdout")
+	add("/home/user/tbls/sample/*/schema.json")
+	add("/home/user/tbls/testdata/*.json")
+	add("/home/user/tbls/rust/schema-rs/tests/fixtures/roundtrip/*.input.json")
+	add("/home/user/tbls/rust/config-rs/tests/fixtures/schemas/*.json")
+	add("/tmp/claude-0/s/471792556918/scratchpad/probes/output-rs/synth/*.json")
+	os.MkdirAll(filepath.Join(fixtures, "schemas"), 0755)
+	os.MkdirAll(filepath.Join(fixtures, "configs"), 0755)
+	seen := map[string]bool{}
+	var schemas []string
+	for _, in := range inputs {
+		b, err := os.ReadFile(in)
+		if err != nil {
+			panic(err)
+		}
+		h := shaHex(b)[:16]
+		if seen[h] {
+			continue
+		}
+		seen[h] = true
+		if maxDepth(b) > 400 || !loads(in) {
+			continue
+		}
+		name := "schemas/" + h + ".json"
+		os.WriteFile(filepath.Join(fixtures, name), b, 0644)
+		schemas = append(schemas, name)
+	}
+	// testutil schema
+	{
+		b, _ := json.Marshal(testutilSchema())
+		name := "schemas/testutil.json"
+		os.WriteFile(filepath.Join(fixtures, name), b, 0644)
+		schemas = append(schemas, name)
+	}
+	// configs
+	cfgs, _ := filepath.Glob("/home/user/tbls/testdata/*.yml")
+	sort.Strings(cfgs)
+	var configs []string
+	for _, c := range cfgs {
+		b, _ := os.ReadFile(c)
+		name := "configs/" + filepath.Base(c)
+		os.WriteFile(filepath.Join(fixtures, name), b, 0644)
+		configs = append(configs, name)
+	}
+	variants := []Variant{
+		{},
+		{Comment: true},
+		{Comment: true, HideDef: true},
+		{SCT: &config.ShowColumnTypes{Related: true}},
+		{SCT: &config.ShowColumnTypes{Primary: true}, Comment: true},
+		{SCT: &config.ShowColumnTypes{Related: true, Primary: true}, HideDef: true},
+		{SCT: &config.ShowColumnTypes{}},
+		{Distance: ip(0)},
+		{Distance: ip(2), Comment: true},
+		{Distance: ip(3), Sort: true},
+	}
+	os.Chdir("/home/user/tbls/testdata")
+	f, _ := os.Create(filepath.Join(fixtures, "cases.jsonl"))
+	defer f.Close()
+	enc := json.NewEncoder(f)
+	enc.SetEscapeHTML(false)
+	nCases, nOut, nErr := 0, 0, 0
+	for _, sp := range schemas {
+		for _, cp := range configs {
+			for vi, v := range variants {
+				if !strings.HasSuffix(cp, "/empty.yml") && vi != 0 && vi != 3 && vi != 8 {
+					continue
+				}
+				id := fmt.Sprintf("%s|%s|%d", sp, cp, vi)
+				c := Case{ID: id, Schema: sp, Config: cp, Variant: v}
+				cfg, err := config.New()
+				if err != nil {
+					panic(err)
+				}
+				if err := cfg.Load(filepath.Join(fixtures, cp)); err != nil {
+					if vi == 0 {
+						c.ModifyErr = "load: " + err.Error()
+						enc.Encode(c)
+						nCases++
+					}
+					break
+				}
+				cfg.ER.Comment = cfg.ER.Comment || v.Comment
+				cfg.ER.HideDef = cfg.ER.HideDef || v.HideDef
+				if v.SCT != nil {
+					cfg.ER.ShowColumnTypes = v.SCT
+				}
+				if v.Distance != nil {
+					cfg.ER.Distance = v.Distance
+				}
+				if v.Sort {
+					cfg.Format.Sort = true
+				}
+				s, err := datasource.AnalyzeJSONStringOrFile(filepath.Join(fixtures, sp))
+				if err != nil {
+					panic(err)
+				}
+				if err := safeModify(cfg, s); err != nil {
+					c.ModifyErr = err.Error()
+					enc.Encode(c)
+					nCases++
+					if vi == 0 {
+						break
+					}
+					continue
+				}
+				outs := map[string]output.Output{"dot": dot.New(cfg), "plantuml": plantuml.New(cfg), "mermaid": mermaid.New(cfg)}
+				for _, fm := range []string{"dot", "plantuml", "mermaid"} {
+					o := outs[fm]
+					c.Outputs = append(c.Outputs, newOut(fm+"/schema", o, s, nil))
+					for i, t := range s.Tables {
+						c.Outputs = append(c.Outputs, newOut(fmt.Sprintf("%s/table/%d", fm, i), o, s, t))
+					}
+					for i, vp := range s.Viewpoints {
+						c.Outputs = append(c.Outputs, newOut(fmt.Sprintf("%s/vpschema/%d", fm, i), o, vp.Schema, nil))
+						if fm == "dot" {
+							buf := &bytes.Buffer{}
+							err := o.(*dot.Dot).OutputViewpoint(buf, vp)
+							c.Outputs = append(c.Outputs, mk(fmt.Sprintf("dot/viewpoint/%d", i), buf, err))
+							if full {
+								dumpFull(id, fmt.Sprintf("dot/viewpoint/%d", i), buf.Bytes())
+							}
+						}
+					}
+				}
+				for _, o := range c.Outputs {
+					nOut++
+					if o.Err != "" {
+						nErr++
+					}
+				}
+				if full {
+					for _, o := range c.Outputs {
+						_ = o
+					}
+					dumpCaseFull(id, cfg, s)
+				}
+				enc.Encode(c)
+				nCases++
+			}
+		}
+	}
+	fmt.Fprintf(os.Stderr, "schemas=%d configs=%d cases=%d outputs=%d errors=%d\n", len(schemas), len(configs), nCases, nOut, nErr)
+}
+
+func dumpFull(id, key string, b []byte) {
+	p := filepath.Join(fullDir, strings.NewReplacer("/", "_", "|", "__").Replace(id), strings.ReplaceAll(key, "/", "_"))
+	os.MkdirAll(filepath.Dir(p), 0755)
+	os.WriteFile(p, b, 0644)
+}
+
+func dumpCaseFull(id string, cfg *config.Config, s *schema.Schema) {
+	outs := map[string]output.Output{"dot": dot.New(cfg), "plantuml": plantuml.New(cfg), "mermaid": mermaid.New(cfg)}
+	for fm, o := range outs {
+		buf := &bytes.Buffer{}
+		o.OutputSchema(buf, s)
+		dumpFull(id, fm+"/schema", buf.Bytes())
+		for i, t := range s.Tables {
+			buf := &bytes.Buffer{}
+			o.OutputTable(buf, t)
+			dumpFull(id, fmt.Sprintf("%s/table/%d", fm, i), buf.Bytes())
+		}
+		for i, vp := range s.Viewpoints {
+			buf := &bytes.Buffer{}
+			o.OutputSchema(buf, vp.Schema)
+			dumpFull(id, fmt.Sprintf("%s/vpschema/%d", fm, i), buf.Bytes())
+		}
+	}
+}
+
+func loads(p string) (ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			ok = false
+		}
+	}()
+	_, err := datasource.AnalyzeJSONStringOrFile(p)
+	return err == nil
+}
+
+func safeModify(c *config.Config, s *schema.Schema) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("PANIC: %v", r)
+		}
+	}()
+	return c.ModifySchema(s)
+}
+
+// maxDepth is the JSON nesting depth (schema-rs reads at most 500 levels).
+func maxDepth(b []byte) int {
+	d, m := 0, 0
+	inStr, esc := false, false
+	for _, c := range b {
+		switch {
+		case esc:
+			esc = false
+		case inStr && c == '\\':
+			esc = true
+		case c == '"':
+			inStr = !inStr
+		case !inStr && (c == '{' || c == '['):
+			d++
+			if d > m {
+				m = d
+			}
+		case !inStr && (c == '}' || c == ']'):
+			d--
+		}
+	}
+	return m
+}

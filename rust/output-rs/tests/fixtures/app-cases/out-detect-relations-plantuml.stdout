@@ -1,0 +1,97 @@
+@startuml
+!define table(name, desc) entity name as "desc" << (T,#5DBCD2) >>
+!define view(name, desc) entity name as "desc" << (V,#C6EDDB) >>
+!define column(name, type, desc) name <font color="#666666">[type]</font><font color="#333333">desc</font>
+hide methods
+hide stereotypes
+
+skinparam class {
+  BackgroundColor White
+  BorderColor #6E6E6E
+  ArrowColor #6E6E6E
+}
+
+' tables
+table("CamelizeTable", "CamelizeTable") {
+  column("+ id", "bigint", "")
+  column("created", "datetime", "")
+}
+table("comment_stars", "comment_stars") {
+  column("+ id", "bigint", "")
+  column("user_id", "int", "")
+  column("comment_post_id", "bigint", "")
+  column("comment_user_id", "int", "")
+  column("created", "timestamp", "")
+  column("updated", "timestamp", "")
+}
+table("comments", "comments") {
+  column("+ id", "bigint", "")
+  column("post_id", "bigint", "")
+  column("user_id", "int", "")
+  column("comment", "text", "")
+  column("created", "datetime", "")
+  column("updated", "datetime", "")
+}
+table("external_refs", "external_refs") {
+  column("# ref_id", "int", "")
+}
+table("hyphen-table", "hyphen-table") {
+  column("+ id", "bigint", "")
+  column("hyphen-column", "text", "")
+  column("created", "datetime", "")
+}
+table("logs", "logs") {
+  column("+ id", "bigint", "")
+  column("user_id", "int", "")
+  column("post_id", "bigint", "")
+  column("comment_id", "bigint", "")
+  column("comment_star_id", "bigint", "")
+  column("payload", "text", "")
+  column("created", "datetime", "")
+}
+view("post_comments", "post_comments") {
+  column("id", "bigint", "")
+  column("title", "varchar(255)", "")
+  column("post_user", "varchar(50)", "")
+  column("comment", "text", "")
+  column("comment_user", "varchar(50)", "")
+  column("created", "datetime", "")
+  column("updated", "datetime", "")
+}
+table("posts", "posts") {
+  column("+ id", "bigint", "")
+  column("user_id", "int", "")
+  column("title", "varchar(255)", "")
+  column("body", "text", "")
+  column("post_type", "enum(&#39;public&#39;,&#39;private&#39;,&#39;draft&#39;)", "")
+  column("created", "datetime", "")
+  column("updated", "datetime", "")
+}
+table("user_options", "user_options") {
+  column("+ user_id", "int", "")
+  column("show_email", "tinyint(1)", "")
+  column("created", "timestamp", "")
+  column("updated", "timestamp", "")
+}
+table("users", "users") {
+  column("+ id", "int", "")
+  column("username", "varchar(50)", "")
+  column("password", "varchar(50)", "")
+  column("email", "varchar(355)", "")
+  column("created", "timestamp", "")
+  column("updated", "timestamp", "")
+}
+
+' relations
+"external_refs" }o--|| "testdb.users" : "FOREIGN KEY (ref_id) REFERENCES testdb.users (id)"
+"user_options" |o--|| "users" : "FOREIGN KEY (user_id) REFERENCES users (id)"
+"comment_stars" }o--|| "users" : "Detected Relation"
+"comments" }o--|| "posts" : "Detected Relation"
+"comments" }o--|| "users" : "Detected Relation"
+"logs" }o--|| "users" : "Detected Relation"
+"logs" }o--o| "posts" : "Detected Relation"
+"logs" }o--o| "comments" : "Detected Relation"
+"logs" }o--o| "comment_stars" : "Detected Relation"
+"posts" }o--|| "users" : "Detected Relation"
+
+@enduml

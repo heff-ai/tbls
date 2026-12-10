@@ -1,0 +1,23 @@
+package main
+
+import (
+	"os"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+)
+
+func init() {
+	if len(os.Args) < 5 || os.Args[1] != "dump" {
+		return
+	}
+	// dump <cfg> <json> <format>
+	os.Chdir("/home/user/tbls/rust/app-cases/files")
+	c, _ := config.New()
+	c.Load(os.Args[2], config.DSNURL("json://"+os.Args[3]))
+	s, _ := datasource.AnalyzeJSONStringOrFile(os.Args[3])
+	c.ModifySchema(s)
+	out, _ := render(os.Args[4], c, s)
+	os.Stdout.WriteString(out)
+	os.Exit(0)
+}

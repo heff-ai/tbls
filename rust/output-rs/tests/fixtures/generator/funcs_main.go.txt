@@ -1,0 +1,102 @@
+// Probe of output.Funcs (and text/template's html) on a corpus of strings.
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sort"
+	"text/template"
+
+	"github.com/k1LoW/tbls/dict"
+	"github.com/k1LoW/tbls/output"
+	"github.com/k1LoW/tbls/schema"
+)
+
+func main() {
+	fixtures := "/home/user/tbls/rust/output-rs/tests/fixtures"
+	set := map[string]bool{}
+	files, _ := filepath.Glob(filepath.Join(fixtures, "schemas/*.json"))
+	var labelSets []schema.Labels
+	for _, f := range files {
+		b, _ := os.ReadFile(f)
+		s := &schema.Schema{}
+		if err := json.Unmarshal(b, s); err != nil {
+			continue
+		}
+		set[s.Name] = true
+		set[s.Desc] = true
+		for _, t := range s.Tables {
+			if t == nil {
+				continue
+			}
+			set[t.Name], set[t.Type], set[t.Comment], set[t.Def] = true, true, true, true
+			if len(t.Labels) > 0 {
+				labelSets = append(labelSets, t.Labels)
+			}
+			for _, c := range t.Columns {
+				if c == nil {
+					continue
+				}
+				set[c.Name], set[c.Type], set[c.Comment] = true, true, true
+				if len(c.Labels) > 0 {
+					labelSets = append(labelSets, c.Labels)
+				}
+			}
+			for _, i := range t.Indexes {
+				if i == nil {
+					continue
+				}
+				set[i.Def] = true
+			}
+		}
+		for _, r := range s.Relations {
+			if r == nil {
+				continue
+			}
+			set[r.Def] = true
+		}
+	}
+	for _, x := range []string{"", "\r\n\r\n", "a\r\rb", "a\n\nb\r\rc", "x\r\n\r\ny\n\nz", "\n", "\r", "\r\n", "\n\r", "%", "%4", "%41", "%4a%zz", "%e3%81%82", "a b\tc", "\x00nul", "\x7f", "<>&\"'", "#quot;", "é", "👍🏽", "日本語", "a/b?c=d&e#f", "[x]{y}|z^`\\", "~!*()';:@+$,", "Tables", "Columns", "Relations"} {
+		set[x] = true
+	}
+	var corpus []string
+	for k := range set {
+		corpus = append(corpus, k)
+	}
+	sort.Strings(corpus)
+	d := dict.New()
+	d.Merge(map[string]string{"Tables": "テーブル一覧", "Columns": "カラム一覧", "users": "ユーザー"})
+	fm := output.Funcs(&d)
+	type Row map[string]string
+	var rows []Row
+	names := []string{"nl2br", "nl2br_slash", "nl2mdnl", "nl2space", "escape_nl", "escape_double_quote", "show_only_first_paragraph", "lookup", "escape", "escape_mermaid"}
+	for _, in := range corpus {
+		r := Row{"in": in, "html": template.HTMLEscapeString(in)}
+		for _, n := range names {
+			r[n] = fm[n].(func(string) string)(in)
+		}
+		rows = append(rows, r)
+	}
+	labels := []Row{}
+	labelSets = append(labelSets, schema.Labels{}, schema.Labels{&schema.Label{Name: "a b"}, &schema.Label{Name: "`x`", Virtual: true}})
+	for _, ls := range labelSets {
+		names := []string{}
+		for _, l := range ls {
+			names = append(names, l.Name)
+		}
+		nb, _ := json.Marshal(names)
+		labels = append(labels, Row{"labels": string(nb), "label_join": fm["label_join"].(func(schema.Labels) string)(ls)})
+	}
+	cards := []Row{}
+	for _, c := range []schema.Cardinality{schema.ZeroOrOne, schema.ExactlyOne, schema.ZeroOrMore, schema.OneOrMore, schema.UnknownCardinality} {
+		cards = append(cards, Row{"c": string(c), "lcardi": fm["lcardi"].(func(schema.Cardinality) string)(c), "rcardi": fm["rcardi"].(func(schema.Cardinality) string)(c)})
+	}
+	out := map[string]any{"strings": rows, "labels": labels, "cardinalities": cards, "dict": d.Dump()}
+	f, _ := os.Create(filepath.Join(fixtures, "funcs.json"))
+	e := json.NewEncoder(f)
+	e.SetEscapeHTML(false)
+	e.SetIndent("", " ")
+	e.Encode(out)
+	f.Close()
+}

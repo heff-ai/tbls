@@ -1,0 +1,306 @@
+//! Port of `output/yaml` (`tbls out -t yaml`) and the `MarshalYAML` methods of
+//! `schema/yaml.go`: the schema is turned into the Go value goccy/go-yaml reflects over.
+
+use crate::error::Result;
+use crate::goyaml::{GoValue, marshal, token::Arena};
+use schema_rs::{Column, Labels, Relation, Schema, Table, TableId};
+
+fn s(v: &str) -> GoValue {
+    GoValue::Str(v.to_string())
+}
+
+fn strs(v: &[String]) -> GoValue {
+    GoValue::Seq(v.iter().map(|x| s(x)).collect())
+}
+
+/// `omitempty` on a string.
+fn opt_str(f: &mut Vec<(String, GoValue)>, name: &str, v: &str) {
+    if !v.is_empty() {
+        f.push((name.into(), s(v)));
+    }
+}
+
+/// `omitempty` on a slice of strings.
+fn opt_strs(f: &mut Vec<(String, GoValue)>, name: &str, v: &[String]) {
+    if !v.is_empty() {
+        f.push((name.into(), strs(v)));
+    }
+}
+
+/// `schema.Labels` (`[]*Label`, `Label{name, virtual,omitempty}`).
+fn labels(l: &Labels) -> GoValue {
+    GoValue::Seq(
+        l.iter()
+            .map(|x| {
+                let mut f = vec![("name".to_string(), s(&x.name))];
+                if x.is_virtual {
+                    f.push(("virtual".into(), GoValue::Bool(true)));
+                }
+                GoValue::Struct(f)
+            })
+            .collect(),
+    )
+}
+
+fn opt_labels(f: &mut Vec<(String, GoValue)>, l: &Labels) {
+    if !l.is_empty() {
+        f.push(("labels".into(), labels(l)));
+    }
+}
+
+/// `Column.MarshalYAML` (both variants: `Default` is the only difference).
+fn column_value(c: &Column) -> GoValue {
+    let mut f = vec![
+        ("name".to_string(), s(&c.name)),
+        ("type".to_string(), s(&c.r#type)),
+        ("nullable".to_string(), GoValue::Bool(c.nullable)),
+    ];
+    if let Some(d) = &c.default {
+        f.push(("default".into(), s(d)));
+    }
+    opt_str(&mut f, "extraDef", &c.extra_def);
+    opt_labels(&mut f, &c.labels);
+    opt_str(&mut f, "comment", &c.comment);
+    GoValue::Marshal(Box::new(GoValue::Struct(f)))
+}
+
+fn opt_ptr_str(v: &Option<String>) -> GoValue {
+    match v {
+        Some(x) => s(x),
+        None => GoValue::Nil,
+    }
+}
+
+/// `Table.MarshalYAML`.
+fn table_value(sc: &Schema, t: &Table) -> GoValue {
+    let mut f = vec![
+        ("name".to_string(), s(&t.name)),
+        ("type".to_string(), s(&t.r#type)),
+    ];
+    opt_str(&mut f, "comment", &t.comment);
+    f.push((
+        "columns".into(),
+        GoValue::Seq(
+            t.columns
+                .iter()
+                .map(|&c| column_value(sc.column(c)))
+                .collect(),
+        ),
+    ));
+    if !t.indexes.is_empty() {
+        let v = t
+            .indexes
+            .iter()
+            .map(|i| {
+                let mut f = vec![
+                    ("name".to_string(), s(&i.name)),
+                    ("def".to_string(), s(&i.def)),
+                    ("table".to_string(), opt_ptr_str(&i.table)),
+                    (
+                        "columns".to_string(),
+                        strs(i.columns.as_deref().unwrap_or(&[])),
+                    ),
+                ];
+                opt_str(&mut f, "comment", &i.comment);
+                GoValue::Struct(f)
+            })
+            .collect();
+        f.push(("indexes".into(), GoValue::Seq(v)));
+    }
+    if !t.constraints.is_empty() {
+        let v = t
+            .constraints
+            .iter()
+            .map(|c| {
+                let mut f = vec![
+                    ("name".to_string(), s(&c.name)),
+                    ("type".to_string(), s(&c.r#type)),
+                    ("def".to_string(), s(&c.def)),
+                    ("table".to_string(), opt_ptr_str(&c.table)),
+                ];
+                if let Some(rt) = &c.referenced_table {
+                    f.push(("referencedTable".into(), s(rt)));
+                }
+                opt_strs(&mut f, "columns", &c.columns);
+                opt_strs(&mut f, "referencedColumns", &c.referenced_columns);
+                opt_str(&mut f, "comment", &c.comment);
+                GoValue::Struct(f)
+            })
+            .collect();
+        f.push(("constraints".into(), GoValue::Seq(v)));
+    }
+    if !t.triggers.is_empty() {
+        let v = t
+            .triggers
+            .iter()
+            .map(|tr| {
+                let mut f = vec![
+                    ("name".to_string(), s(&tr.name)),
+                    ("def".to_string(), s(&tr.def)),
+                ];
+                opt_str(&mut f, "comment", &tr.comment);
+                GoValue::Struct(f)
+            })
+            .collect();
+        f.push(("triggers".into(), GoValue::Seq(v)));
+    }
+    opt_str(&mut f, "def", &t.def);
+    opt_labels(&mut f, &t.labels);
+    if !t.referenced_tables.is_empty() {
+        let names: Vec<String> = t
+            .referenced_tables
+            .iter()
+            .map(|&rt| sc.table(rt).name.clone())
+            .collect();
+        f.push(("referencedTables".into(), strs(&names)));
+    }
+    GoValue::Marshal(Box::new(GoValue::Struct(f)))
+}
+
+/// `Relation.MarshalYAML`.
+fn relation_value(sc: &Schema, r: &Relation) -> GoValue {
+    let cols: Vec<String> = r
+        .columns
+        .iter()
+        .map(|&c| sc.column(c).name.clone())
+        .collect();
+    let pcols: Vec<String> = r
+        .parent_columns
+        .iter()
+        .map(|&c| sc.column(c).name.clone())
+        .collect();
+    let mut f = vec![
+        ("table".to_string(), s(&sc.table(r.table).name)),
+        ("columns".to_string(), strs(&cols)),
+    ];
+    opt_str(&mut f, "cardinality", r.cardinality.as_str());
+    f.push(("parentTable".into(), s(&sc.table(r.parent_table).name)));
+    f.push(("parentColumns".into(), strs(&pcols)));
+    opt_str(&mut f, "parentCardinality", r.parent_cardinality.as_str());
+    f.push(("def".into(), s(&r.def)));
+    f.push(("virtual".into(), GoValue::Bool(r.is_virtual)));
+    GoValue::Marshal(Box::new(GoValue::Struct(f)))
+}
+
+/// The Go value of a `*schema.Schema` as goccy/go-yaml encodes it.
+pub fn schema_value(sc: &Schema) -> GoValue {
+    let mut f = Vec::new();
+    opt_str(&mut f, "name", &sc.name);
+    opt_str(&mut f, "desc", &sc.desc);
+    f.push((
+        "tables".into(),
+        GoValue::Seq(
+            sc.tables
+                .iter()
+                .map(|&t| table_value(sc, sc.table(t)))
+                .collect(),
+        ),
+    ));
+    if !sc.relations.is_empty() {
+        f.push((
+            "relations".into(),
+            GoValue::Seq(
+                sc.relations
+                    .iter()
+                    .map(|&r| relation_value(sc, sc.relation(r)))
+                    .collect(),
+            ),
+        ));
+    }
+    if !sc.functions.is_empty() {
+        let v = sc
+            .functions
+            .iter()
+            .map(|x| {
+                GoValue::Struct(vec![
+                    ("name".into(), s(&x.name)),
+                    ("returnType".into(), s(&x.return_type)),
+                    ("arguments".into(), s(&x.arguments)),
+                    ("type".into(), s(&x.r#type)),
+                ])
+            })
+            .collect();
+        f.push(("functions".into(), GoValue::Seq(v)));
+    }
+    if !sc.enums.is_empty() {
+        let v = sc
+            .enums
+            .iter()
+            .map(|e| {
+                GoValue::Struct(vec![
+                    ("name".into(), s(&e.name)),
+                    ("values".into(), strs(e.values.as_deref().unwrap_or(&[]))),
+                ])
+            })
+            .collect();
+        f.push(("enums".into(), GoValue::Seq(v)));
+    }
+    if let Some(d) = &sc.driver {
+        let mut df = vec![("name".to_string(), s(&d.name))];
+        opt_str(&mut df, "databaseVersion", &d.database_version);
+        if let Some(m) = &d.meta {
+            let mut mf = Vec::new();
+            opt_str(&mut mf, "currentSchema", &m.current_schema);
+            opt_strs(&mut mf, "searchPaths", &m.search_paths);
+            if m.dict.is_some() {
+                // *dict.Dict: a struct with only an unexported field, encoded as `{}`.
+                mf.push(("dict".into(), GoValue::Struct(Vec::new())));
+            }
+            df.push(("meta".into(), GoValue::Struct(mf)));
+        }
+        f.push(("driver".into(), GoValue::Struct(df)));
+    }
+    opt_labels(&mut f, &sc.labels);
+    if !sc.viewpoints.is_empty() {
+        let v = sc
+            .viewpoints
+            .iter()
+            .map(|vp| {
+                let mut f = Vec::new();
+                opt_str(&mut f, "id", &vp.id);
+                f.push(("name".into(), s(&vp.name)));
+                f.push(("desc".into(), s(&vp.desc)));
+                opt_strs(&mut f, "labels", &vp.labels);
+                opt_strs(&mut f, "tables", &vp.tables);
+                if vp.distance != 0 {
+                    f.push(("distance".into(), GoValue::Int(vp.distance)));
+                }
+                if !vp.groups.is_empty() {
+                    let g = vp
+                        .groups
+                        .iter()
+                        .map(|g| {
+                            let mut f = vec![
+                                ("name".to_string(), s(&g.name)),
+                                ("desc".to_string(), s(&g.desc)),
+                            ];
+                            opt_strs(&mut f, "labels", &g.labels);
+                            opt_strs(&mut f, "tables", &g.tables);
+                            opt_str(&mut f, "color", &g.color);
+                            GoValue::Struct(f)
+                        })
+                        .collect();
+                    f.push(("groups".into(), GoValue::Seq(g)));
+                }
+                GoValue::Struct(f)
+            })
+            .collect();
+        f.push(("viewpoints".into(), GoValue::Seq(v)));
+    }
+    GoValue::Struct(f)
+}
+
+/// `(*yaml.YAML).OutputSchema`: the bytes `tbls out -t yaml` writes.
+///
+/// `Err(Error::Go(msg))` is the error Go returns (tbls prints `msg` and exits 1), e.g. a
+/// syntax error from re-parsing a `MarshalYAML` result with mixed line breaks.
+pub fn output_schema(sc: &Schema) -> Result<Vec<u8>> {
+    let mut arena = Arena::new();
+    Ok(marshal(&mut arena, &schema_value(sc))?.into_bytes())
+}
+
+/// `(*yaml.YAML).OutputTable`.
+pub fn output_table(sc: &Schema, t: TableId) -> Result<Vec<u8>> {
+    let mut arena = Arena::new();
+    Ok(marshal(&mut arena, &table_value(sc, sc.table(t)))?.into_bytes())
+}

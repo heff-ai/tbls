@@ -1,0 +1,14 @@
+erDiagram
+
+"public.reservations" }o--|| "public.rooms" : "FOREIGN KEY (room_id, PERIOD during) REFERENCES rooms(id, PERIOD valid_at)"
+
+"public.rooms" {
+  integer id
+  daterange valid_at
+  text name
+}
+"public.reservations" {
+  integer id
+  integer room_id FK
+  daterange during FK
+}

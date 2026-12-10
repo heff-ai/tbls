@@ -1,0 +1,95 @@
+digraph "testdb" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "CamelizeTable" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">CamelizeTable</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[bigint(20)]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[datetime]</font></td></tr>
+              </table>>];
+  "comment_stars" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">comment_stars</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[bigint(20)]</font></td></tr>
+                 <tr><td port="user_id" align="left">user_id <font color="#666666">[int(11)]</font></td></tr>
+                 <tr><td port="comment_post_id" align="left">comment_post_id <font color="#666666">[bigint(20)]</font></td></tr>
+                 <tr><td port="comment_user_id" align="left">comment_user_id <font color="#666666">[int(11)]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[timestamp]</font></td></tr>
+              </table>>];
+  "comments" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">comments</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[bigint(20)]</font></td></tr>
+                 <tr><td port="post_id" align="left">post_id <font color="#666666">[bigint(20)]</font></td></tr>
+                 <tr><td port="user_id" align="left">user_id <font color="#666666">[int(11)]</font></td></tr>
+                 <tr><td port="comment" align="left">comment <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[datetime]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[datetime]</font></td></tr>
+              </table>>];
+  "hyphen-table" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">hyphen-table</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[bigint(20)]</font></td></tr>
+                 <tr><td port="hyphen-column" align="left">hyphen-column <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[datetime]</font></td></tr>
+              </table>>];
+  "logs" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">logs</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[bigint(20)]</font></td></tr>
+                 <tr><td port="user_id" align="left">user_id <font color="#666666">[int(11)]</font></td></tr>
+                 <tr><td port="post_id" align="left">post_id <font color="#666666">[bigint(20)]</font></td></tr>
+                 <tr><td port="comment_id" align="left">comment_id <font color="#666666">[bigint(20)]</font></td></tr>
+                 <tr><td port="comment_star_id" align="left">comment_star_id <font color="#666666">[bigint(20)]</font></td></tr>
+                 <tr><td port="payload" align="left">payload <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[datetime]</font></td></tr>
+              </table>>];
+  "post_comments" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">post_comments</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[VIEW]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[bigint(20)]</font></td></tr>
+                 <tr><td port="title" align="left">title <font color="#666666">[varchar(255)]</font></td></tr>
+                 <tr><td port="post_user" align="left">post_user <font color="#666666">[varchar(50)]</font></td></tr>
+                 <tr><td port="comment" align="left">comment <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="comment_user" align="left">comment_user <font color="#666666">[varchar(50)]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[datetime]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[datetime]</font></td></tr>
+              </table>>];
+  "posts" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">posts</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[bigint(20)]</font></td></tr>
+                 <tr><td port="user_id" align="left">user_id <font color="#666666">[int(11)]</font></td></tr>
+                 <tr><td port="title" align="left">title <font color="#666666">[varchar(255)]</font></td></tr>
+                 <tr><td port="body" align="left">body <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="post_type" align="left">post_type <font color="#666666">[enum(&#39;public&#39;,&#39;private&#39;,&#39;draft&#39;)]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[datetime]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[datetime]</font></td></tr>
+              </table>>];
+  "user_options" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">user_options</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="user_id" align="left">user_id <font color="#666666">[int(11)]</font></td></tr>
+                 <tr><td port="show_email" align="left">show_email <font color="#666666">[tinyint(1)]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[timestamp]</font></td></tr>
+              </table>>];
+  "users" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">users</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[int(11)]</font></td></tr>
+                 <tr><td port="username" align="left">username <font color="#666666">[varchar(50)]</font></td></tr>
+                 <tr><td port="password" align="left">password <font color="#666666">[varchar(50)]</font></td></tr>
+                 <tr><td port="email" align="left">email <font color="#666666">[varchar(355)]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[timestamp]</font></td></tr>
+              </table>>];
+
+  // Relations
+  "comment_stars":"comment_user_id" -> "users":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (comment_user_id) REFERENCES users (id)</td></tr></table>>];
+  "comment_stars":"comment_post_id" -> "comments":"post_id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (comment_post_id, comment_user_id) REFERENCES comments (post_id, user_id)</td></tr></table>>];
+  "comments":"post_id" -> "posts":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (post_id) REFERENCES posts (id)</td></tr></table>>];
+  "comments":"user_id" -> "users":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (user_id) REFERENCES users (id)</td></tr></table>>];
+  "posts":"user_id" -> "users":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (user_id) REFERENCES users (id)</td></tr></table>>];
+  "user_options":"user_id" -> "users":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (user_id) REFERENCES users (id)</td></tr></table>>];
+  "logs":"user_id" -> "users":"id" [dir=back, arrowtail=crow, style="dashed", taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>logs-&gt;users</td></tr></table>>];
+  "logs":"post_id" -> "posts":"id" [dir=back, arrowtail=crow, style="dashed", taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>Additional Relation</td></tr></table>>];
+  "logs":"comment_id" -> "comments":"id" [dir=back, arrowtail=crow, style="dashed", taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>Additional Relation</td></tr></table>>];
+  "logs":"comment_star_id" -> "comment_stars":"id" [dir=back, arrowtail=crow, style="dashed", taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>Additional Relation</td></tr></table>>];
+}

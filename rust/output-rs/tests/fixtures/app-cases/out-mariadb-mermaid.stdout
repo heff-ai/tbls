@@ -1,0 +1,85 @@
+erDiagram
+
+"comments" }o--|| "posts" : "FOREIGN KEY (post_id) REFERENCES posts (id)"
+"comments" }o--|| "users" : "FOREIGN KEY (user_id) REFERENCES users (id)"
+"comment_stars" }o--|| "users" : "FOREIGN KEY (comment_user_id) REFERENCES users (id)"
+"comment_stars" }o--|| "comments" : "FOREIGN KEY (comment_post_id, comment_user_id) REFERENCES comments (post_id, user_id)"
+"posts" }o--|| "users" : "FOREIGN KEY (user_id) REFERENCES users (id)"
+"same_name_constraints" }o--|| "users" : "FOREIGN KEY (user_id) REFERENCES users (id)"
+"user_options" |o--|| "users" : "FOREIGN KEY (user_id) REFERENCES users (id)"
+"logs" }o--|| "users" : "logs->users"
+"logs" }o--o| "posts" : "Additional Relation"
+"logs" }o--o| "comments" : "Additional Relation"
+"logs" ||--|| "comment_stars" : "Additional Relation"
+
+"CamelizeTable" {
+  bigint_20_ id PK
+  datetime created
+}
+"comments" {
+  bigint_20_ id PK
+  bigint_20_ post_id FK
+  int_11_ user_id FK
+  text comment
+  bigint_20_ post_id_desc
+  datetime created
+  datetime updated
+}
+"comment_stars" {
+  bigint_20_ id PK
+  int_11_ user_id
+  bigint_20_ comment_post_id FK
+  int_11_ comment_user_id FK
+  timestamp created
+  timestamp updated
+}
+"hyphen-table" {
+  bigint_20_ id PK
+  text hyphen-column
+  datetime created
+}
+"logs" {
+  bigint_20_ id PK
+  int_11_ user_id
+  bigint_20_ post_id
+  bigint_20_ comment_id
+  bigint_20_ comment_star_id
+  text payload
+  datetime created
+}
+"posts" {
+  bigint_20_ id PK
+  int_11_ user_id FK
+  varchar_255_ title
+  text body
+  enum__public___private___draft__ post_type
+  datetime created
+  datetime updated
+}
+"post_comments" {
+  bigint_20_ id
+  varchar_255_ title
+  varchar_50_ post_user
+  text comment
+  varchar_50_ comment_user
+  datetime created
+  datetime updated
+}
+"same_name_constraints" {
+  bigint_20_ id
+  int_11_ user_id FK
+}
+"users" {
+  int_11_ id PK
+  varchar_50_ username
+  varchar_50_ password
+  varchar_355_ email
+  timestamp created
+  timestamp updated
+}
+"user_options" {
+  int_11_ user_id PK
+  tinyint_1_ show_email
+  timestamp created
+  timestamp updated
+}

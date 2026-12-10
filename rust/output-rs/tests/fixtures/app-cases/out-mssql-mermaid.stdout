@@ -1,0 +1,106 @@
+erDiagram
+
+"user_options" |o--|| "users" : ""
+"posts" }o--|| "users" : ""
+"comments" }o--|| "posts" : ""
+"comments" }o--|| "users" : ""
+"comment_stars" }o--|| "users" : ""
+"comment_stars" }o--|| "comments" : ""
+"administrator.blogs" }o--|| "users" : ""
+"Rabbits.Running" |o--o| "Sales.Product" : ""
+"logs" }o--|| "users" : "logs->users"
+"logs" }o--o| "posts" : "Additional Relation"
+"logs" }o--o| "comments" : "Additional Relation"
+"logs" }o--o| "comment_stars" : "Additional Relation"
+
+"tableWithOutClusterIndex" {
+  int id PK
+  nvarchar_50_ test1
+  int testIndex
+  nvarchar_255_ comments
+}
+"users" {
+  int id PK
+  varchar_50_ username
+  varchar_50_ password
+  varchar_355_ email
+  date created
+  date updated
+}
+"user_options" {
+  int user_id PK
+  bit show_email
+  date created
+  date updated
+}
+"posts" {
+  int id PK
+  int user_id FK
+  varchar_255_ title
+  text body
+  date created
+  date updated
+}
+"comments" {
+  int id PK
+  int post_id FK
+  int user_id FK
+  text comment
+  date created
+  date updated
+}
+"comment_stars" {
+  int id
+  int user_id
+  int comment_post_id FK
+  int comment_user_id FK
+  date created
+  date updated
+}
+"logs" {
+  int id
+  int user_id
+  int post_id
+  int comment_id
+  int comment_star_id
+  text payload
+  date created
+}
+"post_comments" {
+  int id
+  varchar_255_ title
+  varchar_50_ post_user
+  text comment
+  varchar_50_ comment_user
+  date created
+  date updated
+}
+"CamelizeTable" {
+  int id
+  date created
+}
+"hyphen-table" {
+  int id
+  text hyphen-column
+  date created
+}
+"administrator.blogs" {
+  int id PK
+  int user_id FK
+  text name
+  text description
+  date created
+  date updated
+}
+"name with spaces" {
+  varchar_255_ title
+}
+"Sales.Product" {
+  int ProductID PK
+  int SalesPersonID
+}
+"Rabbits.Running" {
+  int LocationID PK
+  int ProductID FK
+  int EmployeeID
+}

@@ -1,0 +1,38 @@
+erDiagram
+
+
+"id_value_dictionary" {
+  UInt64 id
+  String value
+}
+"materialized_view" {
+  UInt64 name1
+  Nullable_String_ name2
+}
+"numbers_table" {
+  UInt64 number
+}
+"source_table" {
+  UInt64 id
+  String value
+}
+"t1" {
+  String x
+}
+"table_name" {
+  UInt64 name1
+  Nullable_String_ name2
+  LowCardinality_String_ name3
+  SimpleAggregateFunction_sum__Float64_ name4
+  DateTime name5
+  String name6
+  String name7
+  FixedString_4_ name8
+}
+"view" {
+  UInt64 name1
+  Nullable_String_ name2
+  SimpleAggregateFunction_sum__Float64_ name4
+  DateTime name5
+  FixedString_4_ name8
+}

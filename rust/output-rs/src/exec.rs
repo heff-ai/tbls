@@ -18,8 +18,12 @@ impl Rendered {
         Rendered { out, err: None }
     }
 
-    /// Write the output, then return the template error if any.
+    /// Write the output, then return the template error if any. An `Unsupported` error
+    /// writes nothing (the caller falls back to Go, which writes everything itself).
     pub(crate) fn emit(self, wr: &mut dyn Write) -> Result<()> {
+        if let Some(e @ Error::Unsupported(_)) = self.err {
+            return Err(e);
+        }
         wr.write_all(self.out.as_bytes())
             .map_err(|e| Error::Unsupported(format!("write error: {e}")))?;
         match self.err {
@@ -75,7 +79,8 @@ pub(crate) fn exec_error(name: &str, line: usize, col: usize, context: &str, msg
 }
 
 /// The message of `index x 0` on an empty slice.
-pub(crate) const INDEX_OUT_OF_RANGE: &str = "error calling index: reflect: slice index out of range";
+pub(crate) const INDEX_OUT_OF_RANGE: &str =
+    "error calling index: reflect: slice index out of range";
 
 /// `showComment` (`er.comment`) and `showDef` (`!er.hideDef`).
 pub(crate) fn er_switches(c: &Config) -> (bool, bool) {

@@ -1,0 +1,29 @@
+@startuml
+!define table(name, desc) entity name as "desc" << (T,#5DBCD2) >>
+!define view(name, desc) entity name as "desc" << (V,#C6EDDB) >>
+!define column(name, type, desc) name <font color="#666666">[type]</font><font color="#333333">desc</font>
+hide methods
+hide stereotypes
+
+skinparam class {
+  BackgroundColor White
+  BorderColor #6E6E6E
+  ArrowColor #6E6E6E
+}
+
+' tables
+table("public.rooms", "public.rooms") {
+  column("id", "integer", "")
+  column("valid_at", "daterange", "")
+  column("name", "text", "")
+}
+table("public.reservations", "public.reservations") {
+  column("id", "integer", "")
+  column("# room_id", "integer", "")
+  column("# during", "daterange", "")
+}
+
+' relations
+"public.reservations" }o--|| "public.rooms" : "FOREIGN KEY (room_id, PERIOD during) REFERENCES rooms(id, PERIOD valid_at)"
+
+@enduml

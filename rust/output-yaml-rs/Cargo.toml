@@ -1,0 +1,26 @@
+[package]
+name = "output-yaml-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Rust port of tbls `output/yaml` and `output/config` (goccy/go-yaml v1.19.2 encoding, schema/yaml.go MarshalYAML)"
+
+[lib]
+name = "output_yaml_rs"
+crate-type = ["rlib"]
+
+[dependencies]
+schema-rs = { path = "../schema-rs" }
+config-rs = { path = "../config-rs" }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"

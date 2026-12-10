@@ -185,7 +185,10 @@ mod tests {
 
     #[test]
     fn newlines() {
-        assert_eq!(nl2br("a\r\nb\nc\rd\n\re"), "a<br />b<br />c<br />d<br /><br />e");
+        assert_eq!(
+            nl2br("a\r\nb\nc\rd\n\re"),
+            "a<br />b<br />c<br />d<br /><br />e"
+        );
         assert_eq!(escape_nl("a\r\n"), "a\\n");
         assert_eq!(nl2mdnl("a\nb"), "a  \nb");
         assert_eq!(nl2space("a\r\r\nb"), "a  b");
@@ -208,6 +211,9 @@ mod tests {
 
     #[test]
     fn html_escape() {
-        assert_eq!(html("<a href='x'>&\"\0"), "&lt;a href=&#39;x&#39;&gt;&amp;&#34;\u{FFFD}");
+        assert_eq!(
+            html("<a href='x'>&\"\0"),
+            "&lt;a href=&#39;x&#39;&gt;&amp;&#34;\u{FFFD}"
+        );
     }
 }

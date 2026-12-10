@@ -1,0 +1,116 @@
+//! Port of `output/mermaid/mermaid.go` and its embedded templates
+//! `templates/schema.mermaid.tmpl` and `templates/table.mermaid.tmpl`.
+
+use crate::Output;
+use crate::exec::{Rendered, custom_template, er_distance, er_switches};
+use crate::funcs::{escape_double_quote, escape_mermaid, escape_nl, lcardi, rcardi};
+use config_rs::Config;
+use schema_rs::{RelationId, Result, Schema, TableId};
+use std::io::Write;
+
+/// Go `mermaid.Mermaid`.
+pub struct Mermaid<'a> {
+    config: &'a Config,
+}
+
+fn write_relations(o: &mut String, s: &Schema, relations: &[RelationId], sd: bool) {
+    for &rid in relations {
+        let r = s.relation(rid);
+        if r.hide_for_er {
+            continue;
+        }
+        o.push_str("\n\"");
+        o.push_str(&s.table(r.table).name);
+        o.push_str("\" ");
+        o.push_str(lcardi(r.cardinality));
+        o.push_str("--");
+        o.push_str(rcardi(r.parent_cardinality));
+        o.push_str(" \"");
+        o.push_str(&s.table(r.parent_table).name);
+        o.push_str("\" : \"");
+        if sd {
+            o.push_str(&escape_double_quote(&escape_nl(&r.def)));
+        }
+        o.push('"');
+    }
+}
+
+/// `"name" {` + columns + `\n}` (without the leading newline).
+fn write_entity(o: &mut String, s: &Schema, t: TableId, sc: bool) {
+    let table = s.table(t);
+    o.push('"');
+    o.push_str(&table.name);
+    o.push_str("\" {");
+    for (_, c) in s.table_columns(t) {
+        if c.hide_for_er {
+            continue;
+        }
+        o.push_str("\n  ");
+        o.push_str(&escape_mermaid(&c.r#type));
+        o.push(' ');
+        o.push_str(&c.name);
+        if c.pk {
+            o.push_str(" PK");
+        }
+        if c.fk {
+            o.push_str(" FK");
+        }
+        if sc {
+            o.push_str(" \"");
+            if !c.comment.is_empty() {
+                o.push_str(&escape_double_quote(&escape_nl(&c.comment)));
+            }
+            o.push('"');
+        }
+    }
+    o.push_str("\n}");
+}
+
+impl<'a> Mermaid<'a> {
+    /// Go `mermaid.New`.
+    pub fn new(c: &'a Config) -> Self {
+        Mermaid { config: c }
+    }
+
+    fn render_schema(&self, s: &Schema) -> Result<Rendered> {
+        custom_template("mermaid schema", &self.config.templates.mermaid.schema)?;
+        let (sc, sd) = er_switches(self.config);
+        let mut o = String::from("erDiagram\n");
+        write_relations(&mut o, s, &s.relations, sd);
+        o.push('\n');
+        for &t in &s.tables {
+            o.push('\n');
+            write_entity(&mut o, s, t, sc);
+        }
+        o.push('\n');
+        Ok(Rendered::ok(o))
+    }
+
+    fn render_table(&self, s: &Schema, t: TableId) -> Result<Rendered> {
+        let distance = er_distance(self.config)?;
+        let (tables, relations) = s.collect_tables_and_relations(t, distance, true)?;
+        custom_template("mermaid table", &self.config.templates.mermaid.table)?;
+        let (sc, sd) = er_switches(self.config);
+        let mut o = String::from("erDiagram\n");
+        write_relations(&mut o, s, &relations, sd);
+        o.push_str("\n\n");
+        for (i, &tt) in tables.iter().enumerate() {
+            if i > 0 {
+                o.push('\n');
+            }
+            write_entity(&mut o, s, tt, sc);
+        }
+        o.push('\n');
+        Ok(Rendered::ok(o))
+    }
+}
+
+impl Output for Mermaid<'_> {
+    fn output_schema(&self, wr: &mut dyn Write, s: &Schema) -> Result<()> {
+        self.render_schema(s)?.emit(wr)
+    }
+
+    fn output_table(&self, wr: &mut dyn Write, s: &Schema, t: TableId) -> Result<()> {
+        self.render_table(s, t)?.emit(wr)
+    }
+}

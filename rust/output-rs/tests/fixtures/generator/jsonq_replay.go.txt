@@ -1,0 +1,56 @@
+package main
+
+import (
+	"strings"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/schema"
+)
+
+// replayFlags re-derives the flags JSON does not carry.
+func replayFlags(c *config.Config, s *schema.Schema) error {
+	for _, t := range s.Tables {
+		for _, i := range t.Indexes {
+			if !strings.Contains(i.Def, "PRIMARY") {
+				continue
+			}
+			for _, cn := range i.Columns {
+				col, err := t.FindColumnByName(cn)
+				if err != nil {
+					return err
+				}
+				col.PK = true
+			}
+		}
+		for _, cc := range t.Columns {
+			if cc.PK {
+				continue
+			}
+			for _, r := range cc.ParentRelations {
+				if !r.Virtual {
+					cc.FK = true
+				}
+			}
+		}
+	}
+	if c.ER.ShowColumnTypes != nil {
+		for _, t := range s.Tables {
+			for _, cc := range t.Columns {
+				if c.ER.ShowColumnTypes.Related && (len(cc.ChildRelations) > 0 || len(cc.ParentRelations) > 0) {
+					cc.HideForER = false
+				} else if c.ER.ShowColumnTypes.Primary && cc.PK {
+					cc.HideForER = false
+				} else {
+					cc.HideForER = true
+					for _, r := range cc.ChildRelations {
+						r.HideForER = true
+					}
+					for _, r := range cc.ParentRelations {
+						r.HideForER = true
+					}
+				}
+			}
+		}
+	}
+	return nil
+}

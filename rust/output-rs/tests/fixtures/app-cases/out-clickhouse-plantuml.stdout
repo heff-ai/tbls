@@ -1,0 +1,53 @@
+@startuml
+!define table(name, desc) entity name as "desc" << (T,#5DBCD2) >>
+!define view(name, desc) entity name as "desc" << (V,#C6EDDB) >>
+!define column(name, type, desc) name <font color="#666666">[type]</font><font color="#333333">desc</font>
+hide methods
+hide stereotypes
+
+skinparam class {
+  BackgroundColor White
+  BorderColor #6E6E6E
+  ArrowColor #6E6E6E
+}
+
+' tables
+table("id_value_dictionary", "id_value_dictionary") {
+  column("id", "UInt64", "")
+  column("value", "String", "")
+}
+table("materialized_view", "materialized_view") {
+  column("name1", "UInt64", "")
+  column("name2", "Nullable(String)", "")
+}
+table("numbers_table", "numbers_table") {
+  column("number", "UInt64", "")
+}
+table("source_table", "source_table") {
+  column("id", "UInt64", "")
+  column("value", "String", "")
+}
+table("t1", "t1") {
+  column("x", "String", "")
+}
+table("table_name", "table_name") {
+  column("name1", "UInt64", "")
+  column("name2", "Nullable(String)", "")
+  column("name3", "LowCardinality(String)", "")
+  column("name4", "SimpleAggregateFunction(sum, Float64)", "")
+  column("name5", "DateTime", "")
+  column("name6", "String", "")
+  column("name7", "String", "")
+  column("name8", "FixedString(4)", "")
+}
+table("view", "view") {
+  column("name1", "UInt64", "")
+  column("name2", "Nullable(String)", "")
+  column("name4", "SimpleAggregateFunction(sum, Float64)", "")
+  column("name5", "DateTime", "")
+  column("name8", "FixedString(4)", "")
+}
+
+' relations
+
+@enduml

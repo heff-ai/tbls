@@ -1,0 +1,19 @@
+erDiagram
+
+"Thread" }o--|| "Forum" : "Thread->Forum"
+
+"Forum" {
+  S Name
+}
+"ProductCatalog" {
+  N Id
+}
+"Reply" {
+  S Id
+  S ReplyDateTime
+  S PostedBy
+}
+"Thread" {
+  S ForumName
+  S Subject
+}

@@ -1,0 +1,40 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/output/dot"
+	"github.com/k1LoW/tbls/schema"
+	"encoding/json"
+)
+
+func main() {
+	js := `{"name":"x\"yé\u0001","tables":[{"name":"a","type":"t","columns":[{"name":"id","type":"int","nullable":false}]},{"name":"b","type":"t","columns":[{"name":"aid","type":"int","nullable":false}]}],
+"relations":[{"table":"b","columns":[],"parent_table":"a","parent_columns":["id"],"def":"d"}]}`
+	s := &schema.Schema{}
+	if err := json.NewDecoder(strings.NewReader(js)).Decode(s); err != nil { panic(err) }
+	if err := s.Repair(); err != nil { fmt.Println("repair:", err); }
+	c, _ := config.New()
+	d := dot.New(c)
+	buf := &bytes.Buffer{}
+	err := d.OutputSchema(buf, s)
+	fmt.Printf("%q\n%v\n", buf.String()[len(buf.String())-40:], err)
+	buf.Reset()
+	err = d.OutputTable(buf, s.Tables[1])
+	fmt.Printf("%q\n%v\n", buf.String()[len(buf.String())-40:], err)
+	s.Relations[0].Columns = s.Relations[0].ParentColumns
+	s.Relations[0].ParentColumns = nil
+	buf.Reset()
+	err = d.OutputSchema(buf, s)
+	fmt.Printf("%q\n%v\n", buf.String()[len(buf.String())-40:], err)
+	buf.Reset()
+	err = d.OutputTable(buf, s.Tables[0])
+	fmt.Printf("%q\n%v\n", buf.String()[len(buf.String())-40:], err)
+	vp := &schema.Viewpoint{Name: "v\tp", Schema: s}
+	buf.Reset()
+	err = d.OutputViewpoint(buf, vp)
+	fmt.Printf("%v\n", err)
+}

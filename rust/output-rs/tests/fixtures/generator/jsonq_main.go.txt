@@ -1,0 +1,104 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	"github.com/k1LoW/tbls/output"
+	"github.com/k1LoW/tbls/output/dot"
+	"github.com/k1LoW/tbls/output/mermaid"
+	"github.com/k1LoW/tbls/output/plantuml"
+	"github.com/k1LoW/tbls/schema"
+)
+
+var cfgRe = regexp.MustCompile(`"-c", "([^"]+)"`)
+
+func render(format string, c *config.Config, s *schema.Schema) (string, error) {
+	var o output.Output
+	switch format {
+	case "dot":
+		o = dot.New(c)
+	case "plantuml":
+		o = plantuml.New(c)
+	case "mermaid":
+		o = mermaid.New(c)
+	}
+	buf := &bytes.Buffer{}
+	err := o.OutputSchema(buf, s)
+	return buf.String(), err
+}
+
+func main() {
+	cases := "/home/user/tbls/rust/app-cases"
+	os.Chdir(filepath.Join(cases, "files"))
+	dbs := []string{"azuresql", "clickhouse", "detect-relations", "detect-relations-singular", "dynamodb", "mariadb", "mongo", "mssql", "mysql", "mysql56", "postgres", "postgres18", "postgres95", "sqlite"}
+	for _, db := range dbs {
+		jsonPath := filepath.Join(cases, "out-"+db+"-json.stdout")
+		for _, f := range []string{"dot", "plantuml", "mermaid"} {
+			toml, _ := os.ReadFile(filepath.Join(cases, "out-"+db+"-"+f+".toml"))
+			cfg := ""
+			if m := cfgRe.FindSubmatch(toml); m != nil {
+				cfg = string(m[1])
+			}
+			want, _ := os.ReadFile(filepath.Join(cases, "out-"+db+"-"+f+".stdout"))
+			// (a) json:// DSN with same config
+			res := []string{}
+			for _, mode := range []string{"jsondsn", "file+modify", "file+filter", "file+nocfgmodify", "file+replay"} {
+				c, _ := config.New()
+				cp := cfg
+				if mode == "file+nocfgmodify" {
+					cp = "testdata/empty.yml"
+				}
+				opts := []config.Option{config.DSNURL("json://" + jsonPath), config.Distance(0), config.Include([]string{}), config.Exclude(nil), config.IncludeLabels(nil)}
+				if err := c.Load(cp, opts...); err != nil {
+					res = append(res, mode+":loaderr "+err.Error())
+					continue
+				}
+				var s *schema.Schema
+				var err error
+				switch mode {
+				case "jsondsn":
+					s, err = datasource.Analyze(c.DSN)
+					if err == nil {
+						err = c.ModifySchema(s)
+					}
+				case "file+modify", "file+nocfgmodify":
+					s, err = datasource.AnalyzeJSONStringOrFile(jsonPath)
+					if err == nil {
+						err = c.ModifySchema(s)
+					}
+				case "file+replay":
+					s, err = datasource.AnalyzeJSONStringOrFile(jsonPath)
+					if err == nil {
+						err = replayFlags(c, s)
+					}
+				case "file+filter":
+					s, err = datasource.AnalyzeJSONStringOrFile(jsonPath)
+					if err == nil {
+						err = c.FilterTables(s)
+					}
+				}
+				if err != nil {
+					res = append(res, mode+":err "+err.Error())
+					continue
+				}
+				got, err := render(f, c, s)
+				if err != nil {
+					res = append(res, mode+":renderr "+err.Error())
+					continue
+				}
+				if got == string(want) {
+					res = append(res, mode+":OK")
+				} else {
+					res = append(res, mode+":DIFF")
+				}
+			}
+			fmt.Println(db, f, cfg, res)
+		}
+	}
+}
