@@ -1,0 +1,15 @@
+{
+  "unit": "ddl/",
+  "files": 2,
+  "fingerprint": "67c972b4ee58d57a",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 256,
+  "cases_hash": "b39719a7bbf091dc",
+  "generated": 256,
+  "dropped": 0,
+  "inapplicable": 0
+}

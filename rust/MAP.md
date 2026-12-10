@@ -35,7 +35,7 @@ State: `open`, `claimed by <session> <date>`, `done` (gate + replay results).
 
 | Wave | Unit | State | Notes |
 | ---: | --- | --- | --- |
-| 0 | `ddl/` | open | |
+| 0 | `ddl/` | done (gate pass, 256/256 exact; not wired: helper, wired with the first command that reads views) | rust/ddl-rs |
 | 0 | `cmdutil/` | open | `--when` expression (expr-lang) |
 | 0 | `dict/` | open | |
 | 0 | `internal/dburlscheme/` | open | xo/dburl scheme registration |
