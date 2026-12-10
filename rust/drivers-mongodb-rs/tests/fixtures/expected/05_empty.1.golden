@@ -1,0 +1,13 @@
+{
+  "tables": null,
+  "driver": {
+    "name": "mongodb",
+    "meta": {
+      "dict": {
+        "Column": "Attribute",
+        "Columns": "Attributes",
+        "Indexes": "Indexes"
+      }
+    }
+  }
+}

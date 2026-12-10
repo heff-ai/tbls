@@ -1,0 +1,85 @@
+// Probe for the drivers-mongodb-rs / drivers-dynamo-rs crates: runs exactly what tbls'
+// datasource.Analyze does for a DSN and dumps the schema through output/json, before any
+// config modification, plus the column fields output/json does not show (occurrences,
+// percents as IEEE-754 bits).
+//
+//	probe analyze <dsn> [<dsn> ...] -> JSON array of {"dsn","error","json","json_inline","extra"}
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"math"
+	"os"
+	"strings"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	jsonout "github.com/k1LoW/tbls/output/json"
+	"github.com/k1LoW/tbls/schema"
+)
+
+func emit(v any) {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", " ")
+	if err := enc.Encode(v); err != nil {
+		panic(err)
+	}
+}
+
+func main() {
+	switch os.Args[1] {
+	case "analyze":
+		out := []map[string]any{}
+		for _, dsn := range os.Args[2:] {
+			out = append(out, analyze(dsn))
+		}
+		emit(out)
+	default:
+		panic("unknown mode")
+	}
+}
+
+// extra: one line per column: "<table>\t<column>\t<occurrences or ->\t<percents bits or ->".
+func extra(s *schema.Schema) string {
+	var b strings.Builder
+	for _, t := range s.Tables {
+		for _, c := range t.Columns {
+			occ, pct := "-", "-"
+			if c.Occurrences.Valid {
+				occ = fmt.Sprintf("%d", c.Occurrences.Int32)
+			}
+			if c.Percents.Valid {
+				pct = fmt.Sprintf("%016x", math.Float64bits(c.Percents.Float64))
+			}
+			fmt.Fprintf(&b, "%s\t%s\t%s\t%s\n", t.Name, c.Name, occ, pct)
+		}
+	}
+	return b.String()
+}
+
+func analyze(dsn string) map[string]any {
+	res := map[string]any{"dsn": dsn}
+	s, err := datasource.Analyze(config.DSN{URL: dsn})
+	if err != nil {
+		res["error"] = err.Error()
+		return res
+	}
+	res["error"] = nil
+	for _, inline := range []bool{false, true} {
+		buf := &bytes.Buffer{}
+		if err := jsonout.New(inline).OutputSchema(buf, s); err != nil {
+			res["error"] = "OUTPUT: " + err.Error()
+			return res
+		}
+		if inline {
+			res["json_inline"] = buf.String()
+		} else {
+			res["json"] = buf.String()
+		}
+	}
+	res["extra"] = extra(s)
+	return res
+}

@@ -1,0 +1,201 @@
+{
+  "tables": [
+    {
+      "name": "tblsm_types.alltypes",
+      "type": "collection",
+      "comment": "Count of documents is 2",
+      "columns": [
+        {
+          "name": "_id",
+          "type": "float64",
+          "nullable": false
+        },
+        {
+          "name": "arr",
+          "type": "array",
+          "nullable": false
+        },
+        {
+          "name": "bin",
+          "type": "primitive.Binary",
+          "nullable": false
+        },
+        {
+          "name": "binold",
+          "type": "primitive.Binary",
+          "nullable": false
+        },
+        {
+          "name": "bool",
+          "type": "bool",
+          "nullable": false
+        },
+        {
+          "name": "code",
+          "type": "primitive.JavaScript",
+          "nullable": false
+        },
+        {
+          "name": "codews",
+          "type": "primitive.CodeWithScope",
+          "nullable": false
+        },
+        {
+          "name": "date",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "dbl",
+          "type": "float64",
+          "nullable": false
+        },
+        {
+          "name": "dbptr",
+          "type": "primitive.DBPointer",
+          "nullable": false
+        },
+        {
+          "name": "dec",
+          "type": "primitive.Decimal128",
+          "nullable": false
+        },
+        {
+          "name": "doc",
+          "type": "document",
+          "nullable": false
+        },
+        {
+          "name": "emptyarr",
+          "type": "array",
+          "nullable": false
+        },
+        {
+          "name": "emptydoc",
+          "type": "document",
+          "nullable": false
+        },
+        {
+          "name": "i32",
+          "type": "int32",
+          "nullable": false
+        },
+        {
+          "name": "i64",
+          "type": "int64",
+          "nullable": false
+        },
+        {
+          "name": "maxkey",
+          "type": "primitive.MaxKey",
+          "nullable": false
+        },
+        {
+          "name": "minkey",
+          "type": "primitive.MinKey",
+          "nullable": false
+        },
+        {
+          "name": "nul",
+          "type": "\u003cnil\u003e",
+          "nullable": false
+        },
+        {
+          "name": "oid",
+          "type": "objectId",
+          "nullable": false
+        },
+        {
+          "name": "re",
+          "type": "primitive.Regex",
+          "nullable": false
+        },
+        {
+          "name": "str",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "ts",
+          "type": "primitive.Timestamp",
+          "nullable": false
+        },
+        {
+          "name": "undef",
+          "type": "primitive.Undefined",
+          "nullable": false
+        },
+        {
+          "name": "uuid",
+          "type": "primitive.Binary",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "_id_",
+          "def": "{\"_id\": {\"$numberInt\":\"1\"}}",
+          "table": null,
+          "columns": null,
+          "comment": "Non-unique, Version 2"
+        }
+      ]
+    },
+    {
+      "name": "tblsm_types.mixed",
+      "type": "collection",
+      "comment": "Count of documents is 4",
+      "columns": [
+        {
+          "name": "_id",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "v",
+          "type": "array",
+          "nullable": false
+        },
+        {
+          "name": "w",
+          "type": "document",
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "float64",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "bool",
+          "nullable": false
+        },
+        {
+          "name": "z",
+          "type": "datetime",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "_id_",
+          "def": "{\"_id\": {\"$numberInt\":\"1\"}}",
+          "table": null,
+          "columns": null,
+          "comment": "Non-unique, Version 2"
+        }
+      ]
+    }
+  ],
+  "driver": {
+    "name": "mongodb",
+    "meta": {
+      "dict": {
+        "Column": "Attribute",
+        "Columns": "Attributes",
+        "Indexes": "Indexes"
+      }
+    }
+  }
+}

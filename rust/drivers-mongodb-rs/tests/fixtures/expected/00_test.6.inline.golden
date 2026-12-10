@@ -1,0 +1,1 @@
+{"tables":[{"name":"test.restaurants","type":"collection","comment":"Count of documents is 149","columns":null,"indexes":[{"name":"_id_","def":"{\"_id\": {\"$numberInt\":\"1\"}}","table":null,"columns":null,"comment":"Non-unique, Version 2"}]}],"driver":{"name":"mongodb","meta":{"dict":{"Column":"Attribute","Columns":"Attributes","Indexes":"Indexes"}}}}

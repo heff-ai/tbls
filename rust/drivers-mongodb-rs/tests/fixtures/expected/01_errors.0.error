@@ -1,0 +1,1 @@
+error parsing uri: scheme must be "mongodb" or "mongodb+srv"

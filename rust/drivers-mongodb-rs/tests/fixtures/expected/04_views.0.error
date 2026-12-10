@@ -1,0 +1,1 @@
+(Unauthorized) not authorized on tblsm_views to execute command { count: "system.views", lsid: { id: UUID("003cb59d-ae97-4152-aeda-7b96ad912b76") }, $db: "tblsm_views" }

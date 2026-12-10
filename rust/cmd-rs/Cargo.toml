@@ -14,6 +14,10 @@ tbls-expr = { path = "../crates/tbls-expr" }
 config-rs = { path = "../config-rs" }
 datasource-rs = { path = "../datasource-rs" }
 drivers-sqlite-rs = { path = "../drivers-sqlite-rs" }
+drivers-postgres-rs = { path = "../drivers-postgres-rs" }
+drivers-mysql-rs = { path = "../drivers-mysql-rs" }
+drivers-mssql-rs = { path = "../drivers-mssql-rs" }
+drivers-clickhouse-rs = { path = "../drivers-clickhouse-rs" }
 schema-rs = { path = "../schema-rs" }
 output-rs = { path = "../output-rs" }
 output-md-rs = { path = "../output-md-rs" }

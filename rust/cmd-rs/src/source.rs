@@ -26,15 +26,39 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
         return decline("dsn.tls and dsn.headers are not ported");
     }
     let dsn = datasource_rs::Dsn::new(c.dsn.url.clone());
+    let mut s = Schema::default();
     match datasource_rs::analyze(&dsn)? {
-        Analysis::Schema(s) => Ok(*s),
-        Analysis::Sql(target) if target.kind == DriverKind::Sqlite => {
-            let driver = Sqlite::open(&target.driver_dsn)?;
-            let mut s = Schema::default();
-            s.name.clone_from(&target.schema_name);
-            driver.analyze(&mut s)?;
-            Ok(s)
+        Analysis::Schema(json) => return Ok(*json),
+        Analysis::Sql(t) => {
+            s.name.clone_from(&t.schema_name);
+            match t.kind {
+                DriverKind::Sqlite => Sqlite::open(&t.driver_dsn)?.analyze(&mut s)?,
+                DriverKind::Postgres | DriverKind::Redshift => {
+                    drivers_postgres_rs::Postgres::open_target(&t)?.analyze(&mut s)?
+                }
+                DriverKind::Mysql | DriverKind::Mariadb => {
+                    let opts = drivers_mysql_rs::Options {
+                        show_auto_increment: t.show_auto_increment,
+                        hide_auto_increment: t.hide_auto_increment,
+                    };
+                    let driver = if t.kind == DriverKind::Mariadb {
+                        drivers_mysql_rs::Mysql::open_mariadb(&t.driver_dsn, opts)?
+                    } else {
+                        drivers_mysql_rs::Mysql::open(&t.driver_dsn, opts)?
+                    };
+                    driver.analyze(&mut s)?
+                }
+                DriverKind::Mssql => {
+                    drivers_mssql_rs::Mssql::open_sql(&t.sql_driver, &t.driver_dsn)?
+                        .analyze(&mut s)?
+                }
+                DriverKind::Clickhouse => {
+                    drivers_clickhouse_rs::ClickHouse::open_target(&t)?.analyze(&mut s)?
+                }
+                _ => return decline("driver not ported yet"),
+            }
         }
-        _ => decline("data source not ported yet"),
+        _ => return decline("data source not ported yet"),
     }
+    Ok(s)
 }

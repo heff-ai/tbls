@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Regenerate tests/fixtures/expected from the Go probe (main.go.txt built as ./probe).
+
+usage: python3 gen.py <path to rust/drivers-mongodb-rs> [case ...]
+
+For each js/<case>.js: drop every tblsm_* database, run the script with the legacy `mongo`
+shell inside the compose container (`docker exec -i tbls-mongo-1 mongo ...`), analyze each
+`// dsn:` URL RUNS times with the real Go datasource.Analyze, write
+expected/<case>.<i>.{golden,inline.golden,extra,error}, and drop everything again. A DSN whose
+Go output varies between runs is reported (and must not be committed as a byte-compared case).
+"""
+import json
+import os
+import subprocess
+import sys
+
+RUNS = 5
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROBE = os.path.join(HERE, "probe")
+MONGO = ["docker", "exec", "-i", "tbls-mongo-1", "mongo", "--quiet", "-u", "mongoadmin",
+         "-p", "secret", "--authenticationDatabase", "admin"]
+
+TEARDOWN = """
+db.adminCommand({listDatabases: 1, nameOnly: true}).databases.forEach(function (x) {
+  if (x.name.indexOf('tblsm_') === 0) { db.getSiblingDB(x.name).dropDatabase(); }
+});
+"""
+
+
+def shell(script):
+    r = subprocess.run(MONGO, input=script.encode(), capture_output=True)
+    if r.returncode != 0 or r.stderr.strip():
+        sys.exit(f"mongo shell failed: {r.stdout.decode()} {r.stderr.decode()}")
+
+
+def main():
+    crate = sys.argv[1]
+    fx = os.path.join(crate, "tests", "fixtures")
+    only = set(sys.argv[2:])
+    varying = []
+    for f in sorted(os.listdir(os.path.join(fx, "js"))):
+        case = f[:-3]
+        if only and case not in only:
+            continue
+        path = os.path.join(fx, "js", f)
+        script = open(path, encoding="utf-8").read()
+        dsns = [l.split(":", 1)[1].strip() for l in script.splitlines() if l.startswith("// dsn:")]
+        shell(TEARDOWN)
+        shell(script)
+        for i, dsn in enumerate(dsns):
+            outs = []
+            for _ in range(RUNS):
+                outs.append(json.loads(subprocess.check_output([PROBE, "analyze", dsn]))[0])
+            first = outs[0]
+            if any(o != first for o in outs):
+                varying.append(f"{case}.{i}")
+            stem = os.path.join(fx, "expected", f"{case}.{i}")
+            for ext in ("golden", "inline.golden", "extra", "error"):
+                if os.path.exists(f"{stem}.{ext}"):
+                    os.remove(f"{stem}.{ext}")
+            if first["error"] is not None:
+                open(f"{stem}.error", "w", encoding="utf-8").write(first["error"])
+            else:
+                open(f"{stem}.golden", "w", encoding="utf-8").write(first["json"])
+                open(f"{stem}.inline.golden", "w", encoding="utf-8").write(first["json_inline"])
+                open(f"{stem}.extra", "w", encoding="utf-8").write(first["extra"])
+            print(case, i, dsn, "error" if first["error"] else "ok",
+                  "VARIES" if f"{case}.{i}" in varying else "")
+        shell(TEARDOWN)
+    print("varying:", varying)
+
+
+main()
