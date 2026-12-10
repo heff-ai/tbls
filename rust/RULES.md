@@ -8,3 +8,4 @@ Behavior the port must keep exactly, learned from corrections. Every agent promp
 - Pure Rust covers transitive dependencies too (TLS, cryptography, cloud SDKs): before adding a crate, check its tree for *-sys crates, cc/bindgen build scripts, links=, bundled C/asm (e.g. ring, aws-lc-rs, openssl, libsqlite3-sys) and WASM; any such dependency needs the user's approval first (ADR-011).
 - Built-in functionality never runs external executables; only the approved extensibility features do (tbls-<name> subcommands, tbls-driver-<name> drivers).
 - ER diagram changes may be cosmetic, but a readability regression (a label overprinting text, missing glyphs, wrong font) must be fixed before fixtures are re-recorded (ADR-012).
+- Never rebuild or modify testdata/testdb.sqlite3 or other recorded inputs: they must equal the snapshots in rust/app-cases/files; build scratch databases elsewhere.

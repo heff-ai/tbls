@@ -1,0 +1,30 @@
+-- One table per engine kind that works without external services.
+-- dsn: clickhouse://default@localhost:9000/tblsch_engines
+CREATE DATABASE tblsch_engines;
+CREATE TABLE tblsch_engines.mt (d Date, id UInt64, v String, n Nested(a UInt8, b String)) ENGINE = MergeTree PARTITION BY toYYYYMM(d) ORDER BY (id, intHash32(id), v) PRIMARY KEY (id, intHash32(id)) SAMPLE BY intHash32(id) TTL d + INTERVAL 1 YEAR SETTINGS index_granularity = 1024;
+CREATE TABLE tblsch_engines.mt_tuple (x String) ENGINE = MergeTree ORDER BY tuple();
+CREATE TABLE tblsch_engines.mt_partition_tuple (x String, y UInt8) ENGINE = MergeTree PARTITION BY tuple() ORDER BY (y, x);
+CREATE TABLE tblsch_engines.mt_expr_keys (a UInt32, b String, c DateTime) ENGINE = MergeTree PARTITION BY (toDate(c), a % 4) ORDER BY (cityHash64(b), a) SAMPLE BY cityHash64(b);
+CREATE TABLE tblsch_engines.replacing (id UInt64, ver UInt32, s String) ENGINE = ReplacingMergeTree(ver) ORDER BY id;
+CREATE TABLE tblsch_engines.summing (k String, v1 UInt64, v2 Float64) ENGINE = SummingMergeTree((v1, v2)) ORDER BY k;
+CREATE TABLE tblsch_engines.aggregating (k String, c AggregateFunction(count), u AggregateFunction(uniq, UInt64), s SimpleAggregateFunction(max, UInt64)) ENGINE = AggregatingMergeTree ORDER BY k;
+CREATE TABLE tblsch_engines.collapsing (k UInt64, sign Int8) ENGINE = CollapsingMergeTree(sign) ORDER BY k;
+CREATE TABLE tblsch_engines.vcollapsing (k UInt64, sign Int8, ver UInt8) ENGINE = VersionedCollapsingMergeTree(sign, ver) ORDER BY k;
+CREATE TABLE tblsch_engines.log (x UInt8) ENGINE = Log;
+CREATE TABLE tblsch_engines.tinylog (x UInt8) ENGINE = TinyLog;
+CREATE TABLE tblsch_engines.stripelog (x UInt8) ENGINE = StripeLog;
+CREATE TABLE tblsch_engines.memory (x UInt8) ENGINE = Memory SETTINGS min_rows_to_keep = 10, max_rows_to_keep = 100;
+CREATE TABLE tblsch_engines.null_t (x UInt8) ENGINE = Null;
+CREATE TABLE tblsch_engines.set_t (x UInt8) ENGINE = Set;
+CREATE TABLE tblsch_engines.join_t (k UInt8, v String) ENGINE = Join(ANY, LEFT, k);
+CREATE TABLE tblsch_engines.buffer_t (x UInt8) ENGINE = Buffer(tblsch_engines, log, 16, 10, 100, 10000, 1000000, 10000000, 100000000);
+CREATE TABLE tblsch_engines.merge_t (x UInt8) ENGINE = Merge(tblsch_engines, '^(log|tinylog)$');
+CREATE TABLE tblsch_engines.dist (x UInt8) ENGINE = Distributed(default, tblsch_engines, log, rand());
+CREATE TABLE tblsch_engines.file_t (x UInt8, s String) ENGINE = File(TabSeparated);
+CREATE TABLE tblsch_engines.url_t (x UInt8) ENGINE = URL('http://127.0.0.1:1/data.csv', CSV);
+CREATE TABLE tblsch_engines.generate (a UInt8, b Array(String)) ENGINE = GenerateRandom(1, 5, 3);
+CREATE TABLE tblsch_engines.rocks (k String, v UInt64) ENGINE = EmbeddedRocksDB PRIMARY KEY k;
+CREATE TABLE tblsch_engines.numbers_tf AS numbers(10);
+CREATE TABLE tblsch_engines.as_select ENGINE = Memory AS SELECT 1 AS one, 'x' AS two;
+CREATE TABLE tblsch_engines.empty_after_insert (x UInt8) ENGINE = MergeTree ORDER BY x;
+INSERT INTO tblsch_engines.empty_after_insert VALUES (1), (2);

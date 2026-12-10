@@ -116,6 +116,17 @@ impl Transport {
     }
 }
 
+/// The TLS a connection negotiated in PRELOGIN.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Negotiated {
+    /// No TLS (`encrypt=disable`, or a server without encryption).
+    None,
+    /// TLS for the LOGIN7 packet only (go-mssqldb's default, `ENCRYPT_OFF`).
+    LoginOnly,
+    /// TLS for the whole session (`encrypt=true`, or a server that requires it).
+    Full,
+}
+
 /// A failed packet read: go-mssqldb's own packet-size errors (whose wrapping depends on
 /// where the read happens), or anything else.
 enum ReadError {
@@ -142,6 +153,7 @@ pub struct Conn {
     downgrade_after_first: bool,
     /// database/sql's `ResetSession` on the next request.
     reset_session: bool,
+    negotiated: Negotiated,
 }
 
 impl std::fmt::Debug for Conn {
@@ -158,7 +170,7 @@ fn ucs2(s: &str) -> Vec<u8> {
 
 /// go-mssqldb `ucs22str` (invalid surrogates become U+FFFD, as `utf16.Decode` does).
 fn ucs22str(b: &[u8]) -> Result<String> {
-    if b.len() % 2 != 0 {
+    if !b.len().is_multiple_of(2) {
         return Err(malformed("odd UCS-2 length"));
     }
     let units = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]]));
@@ -651,6 +663,7 @@ impl Conn {
             packet_size,
             downgrade_after_first: false,
             reset_session: false,
+            negotiated: Negotiated::None,
         };
 
         // PRELOGIN
@@ -665,7 +678,14 @@ impl Conn {
         let mut fields: Vec<(u8, Vec<u8>)> = vec![
             (
                 0,
-                vec![v as u8, (v >> 8) as u8, (v >> 16) as u8, (v >> 24) as u8, 0, 0],
+                vec![
+                    v as u8,
+                    (v >> 8) as u8,
+                    (v >> 16) as u8,
+                    (v >> 24) as u8,
+                    0,
+                    0,
+                ],
             ),
             (1, vec![encrypt]),
             (2, instance),
@@ -712,6 +732,9 @@ impl Conn {
             conn.tls_handshake(&cfg.host, cfg.tls13_only)?;
             if server_encrypt == ENCRYPT_OFF {
                 conn.downgrade_after_first = true;
+                conn.negotiated = Negotiated::LoginOnly;
+            } else {
+                conn.negotiated = Negotiated::Full;
             }
         }
 
@@ -763,7 +786,9 @@ impl Conn {
         let mut tls = ClientConnection::new(Arc::clone(&config), name)
             .map_err(|e| Error::Unsupported(format!("TLS: {e}")))?;
         let tls_err = |e: &dyn std::fmt::Display| {
-            Error::Unsupported(format!("TLS handshake (Go prints its own crypto/tls error): {e}"))
+            Error::Unsupported(format!(
+                "TLS handshake (Go prints its own crypto/tls error): {e}"
+            ))
         };
         while tls.is_handshaking() {
             if tls.wants_write() {
@@ -897,6 +922,11 @@ impl Conn {
         h.extend_from_slice(&0u64.to_le_bytes());
         h.extend_from_slice(&1u32.to_le_bytes());
         h
+    }
+
+    /// The TLS negotiated at connect time.
+    pub fn negotiated(&self) -> Negotiated {
+        self.negotiated
     }
 
     /// `db.Exec(sql)` without arguments: one SQL batch, the first error of the response.
@@ -1035,7 +1065,10 @@ fn login_packet(cfg: &Config, packet_size: usize) -> Result<Vec<u8>> {
         cfg.database.as_str(),
     ];
     // Go writes rune counts as lengths: only equal to UTF-16 lengths within the BMP.
-    if fields.iter().any(|f| f.chars().any(|c| u32::from(c) > 0xFFFF)) {
+    if fields
+        .iter()
+        .any(|f| f.chars().any(|c| u32::from(c) > 0xFFFF))
+    {
         return Err(Error::Unsupported(
             "login strings outside the BMP (go-mssqldb writes rune counts)".into(),
         ));
@@ -1046,7 +1079,7 @@ fn login_packet(cfg: &Config, packet_size: usize) -> Result<Vec<u8>> {
     let mangle = |s: &str| -> Vec<u8> {
         ucs2(s)
             .into_iter()
-            .map(|ch| ((ch << 4) | (ch >> 4)) ^ 0xA5)
+            .map(|ch| ch.rotate_right(4) ^ 0xA5) // swap the nibbles, xor 0xA5
             .collect()
     };
     let hostname = ucs2(fields[0]);
@@ -1150,7 +1183,10 @@ mod tests {
                 message: "b".into(),
             },
         ];
-        assert_eq!(go_error(&e, "login error: "), "mssql: a (4060)\nmssql: b (18456)");
+        assert_eq!(
+            go_error(&e, "login error: "),
+            "mssql: a (4060)\nmssql: b (18456)"
+        );
         assert_eq!(
             go_error(&[], "login error: "),
             "mssql: login error: Request failed but didn't provide reason (0)"

@@ -1,0 +1,684 @@
+{
+  "name": "tblsch_engines",
+  "tables": [
+    {
+      "name": "aggregating",
+      "type": "AggregatingMergeTree",
+      "columns": [
+        {
+          "name": "k",
+          "type": "String",
+          "nullable": false
+        },
+        {
+          "name": "c",
+          "type": "AggregateFunction(count)",
+          "nullable": false
+        },
+        {
+          "name": "u",
+          "type": "AggregateFunction(uniq, UInt64)",
+          "nullable": false
+        },
+        {
+          "name": "s",
+          "type": "SimpleAggregateFunction(max, UInt64)",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (k)",
+          "table": "aggregating",
+          "columns": [
+            "k"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (k)",
+          "table": "aggregating",
+          "columns": [
+            "k"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.aggregating (`k` String, `c` AggregateFunction(count), `u` AggregateFunction(uniq, UInt64), `s` SimpleAggregateFunction(max, UInt64)) ENGINE = AggregatingMergeTree ORDER BY k SETTINGS index_granularity = 8192"
+    },
+    {
+      "name": "as_select",
+      "type": "Memory",
+      "columns": [
+        {
+          "name": "one",
+          "type": "UInt8",
+          "nullable": false
+        },
+        {
+          "name": "two",
+          "type": "String",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.as_select (`one` UInt8, `two` String) ENGINE = Memory"
+    },
+    {
+      "name": "buffer_t",
+      "type": "Buffer",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.buffer_t (`x` UInt8) ENGINE = Buffer('tblsch_engines', 'log', 16, 10, 100, 10000, 1000000, 10000000, 100000000)"
+    },
+    {
+      "name": "collapsing",
+      "type": "CollapsingMergeTree",
+      "columns": [
+        {
+          "name": "k",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "sign",
+          "type": "Int8",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (k)",
+          "table": "collapsing",
+          "columns": [
+            "k"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (k)",
+          "table": "collapsing",
+          "columns": [
+            "k"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.collapsing (`k` UInt64, `sign` Int8) ENGINE = CollapsingMergeTree(sign) ORDER BY k SETTINGS index_granularity = 8192"
+    },
+    {
+      "name": "dist",
+      "type": "Distributed",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.dist (`x` UInt8) ENGINE = Distributed('default', 'tblsch_engines', 'log', rand())"
+    },
+    {
+      "name": "empty_after_insert",
+      "type": "MergeTree",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (x)",
+          "table": "empty_after_insert",
+          "columns": [
+            "x"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (x)",
+          "table": "empty_after_insert",
+          "columns": [
+            "x"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.empty_after_insert (`x` UInt8) ENGINE = MergeTree ORDER BY x SETTINGS index_granularity = 8192"
+    },
+    {
+      "name": "file_t",
+      "type": "File",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false
+        },
+        {
+          "name": "s",
+          "type": "String",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.file_t (`x` UInt8, `s` String) ENGINE = File('TabSeparated')"
+    },
+    {
+      "name": "generate",
+      "type": "GenerateRandom",
+      "columns": [
+        {
+          "name": "a",
+          "type": "UInt8",
+          "nullable": false
+        },
+        {
+          "name": "b",
+          "type": "Array(String)",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.generate (`a` UInt8, `b` Array(String)) ENGINE = GenerateRandom(1, 5, 3)"
+    },
+    {
+      "name": "join_t",
+      "type": "Join",
+      "columns": [
+        {
+          "name": "k",
+          "type": "UInt8",
+          "nullable": false
+        },
+        {
+          "name": "v",
+          "type": "String",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.join_t (`k` UInt8, `v` String) ENGINE = Join(ANY, LEFT, k)"
+    },
+    {
+      "name": "log",
+      "type": "Log",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.log (`x` UInt8) ENGINE = Log"
+    },
+    {
+      "name": "memory",
+      "type": "Memory",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.memory (`x` UInt8) ENGINE = Memory SETTINGS min_rows_to_keep = 10, max_rows_to_keep = 100"
+    },
+    {
+      "name": "merge_t",
+      "type": "Merge",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.merge_t (`x` UInt8) ENGINE = Merge('tblsch_engines', '^(log|tinylog)$')"
+    },
+    {
+      "name": "mt",
+      "type": "MergeTree",
+      "columns": [
+        {
+          "name": "d",
+          "type": "Date",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "v",
+          "type": "String",
+          "nullable": false
+        },
+        {
+          "name": "n.a",
+          "type": "Array(UInt8)",
+          "nullable": false
+        },
+        {
+          "name": "n.b",
+          "type": "Array(String)",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "partition key",
+          "type": "PARTITION KEY",
+          "def": "PARTITION BY (toYYYYMM(d))",
+          "table": "mt",
+          "columns": [
+            "d"
+          ]
+        },
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (id, intHash32(id), v)",
+          "table": "mt",
+          "columns": [
+            "id",
+            "v"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id, intHash32(id))",
+          "table": "mt",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sampling key",
+          "type": "SAMPLING KEY",
+          "def": "SAMPLE BY (intHash32(id))",
+          "table": "mt",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.mt (`d` Date, `id` UInt64, `v` String, `n.a` Array(UInt8), `n.b` Array(String)) ENGINE = MergeTree PARTITION BY toYYYYMM(d) PRIMARY KEY (id, intHash32(id)) ORDER BY (id, intHash32(id), v) SAMPLE BY intHash32(id) TTL d + toIntervalYear(1) SETTINGS index_granularity = 1024"
+    },
+    {
+      "name": "mt_expr_keys",
+      "type": "MergeTree",
+      "columns": [
+        {
+          "name": "a",
+          "type": "UInt32",
+          "nullable": false
+        },
+        {
+          "name": "b",
+          "type": "String",
+          "nullable": false
+        },
+        {
+          "name": "c",
+          "type": "DateTime",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "partition key",
+          "type": "PARTITION KEY",
+          "def": "PARTITION BY ((toDate(c), a % 4))",
+          "table": "mt_expr_keys",
+          "columns": [
+            "a",
+            "c"
+          ]
+        },
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (cityHash64(b), a)",
+          "table": "mt_expr_keys",
+          "columns": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (cityHash64(b), a)",
+          "table": "mt_expr_keys",
+          "columns": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "name": "sampling key",
+          "type": "SAMPLING KEY",
+          "def": "SAMPLE BY (cityHash64(b))",
+          "table": "mt_expr_keys",
+          "columns": [
+            "b"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.mt_expr_keys (`a` UInt32, `b` String, `c` DateTime) ENGINE = MergeTree PARTITION BY (toDate(c), a % 4) ORDER BY (cityHash64(b), a) SAMPLE BY cityHash64(b) SETTINGS index_granularity = 8192"
+    },
+    {
+      "name": "mt_partition_tuple",
+      "type": "MergeTree",
+      "columns": [
+        {
+          "name": "x",
+          "type": "String",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "partition key",
+          "type": "PARTITION KEY",
+          "def": "PARTITION BY (tuple())",
+          "table": "mt_partition_tuple"
+        },
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (y, x)",
+          "table": "mt_partition_tuple",
+          "columns": [
+            "x",
+            "y"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (y, x)",
+          "table": "mt_partition_tuple",
+          "columns": [
+            "x",
+            "y"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.mt_partition_tuple (`x` String, `y` UInt8) ENGINE = MergeTree PARTITION BY tuple() ORDER BY (y, x) SETTINGS index_granularity = 8192"
+    },
+    {
+      "name": "mt_tuple",
+      "type": "MergeTree",
+      "columns": [
+        {
+          "name": "x",
+          "type": "String",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.mt_tuple (`x` String) ENGINE = MergeTree ORDER BY tuple() SETTINGS index_granularity = 8192"
+    },
+    {
+      "name": "null_t",
+      "type": "Null",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.null_t (`x` UInt8) ENGINE = Null"
+    },
+    {
+      "name": "numbers_tf",
+      "type": "SystemNumbers",
+      "columns": [
+        {
+          "name": "number",
+          "type": "UInt64",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.numbers_tf (`number` UInt64) AS numbers(10)"
+    },
+    {
+      "name": "replacing",
+      "type": "ReplacingMergeTree",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "ver",
+          "type": "UInt32",
+          "nullable": false
+        },
+        {
+          "name": "s",
+          "type": "String",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (id)",
+          "table": "replacing",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "replacing",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.replacing (`id` UInt64, `ver` UInt32, `s` String) ENGINE = ReplacingMergeTree(ver) ORDER BY id SETTINGS index_granularity = 8192"
+    },
+    {
+      "name": "rocks",
+      "type": "EmbeddedRocksDB",
+      "columns": [
+        {
+          "name": "k",
+          "type": "String",
+          "nullable": false
+        },
+        {
+          "name": "v",
+          "type": "UInt64",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (k)",
+          "table": "rocks",
+          "columns": [
+            "k"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.rocks (`k` String, `v` UInt64) ENGINE = EmbeddedRocksDB PRIMARY KEY k"
+    },
+    {
+      "name": "set_t",
+      "type": "Set",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.set_t (`x` UInt8) ENGINE = Set"
+    },
+    {
+      "name": "stripelog",
+      "type": "StripeLog",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.stripelog (`x` UInt8) ENGINE = StripeLog"
+    },
+    {
+      "name": "summing",
+      "type": "SummingMergeTree",
+      "columns": [
+        {
+          "name": "k",
+          "type": "String",
+          "nullable": false
+        },
+        {
+          "name": "v1",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "v2",
+          "type": "Float64",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (k)",
+          "table": "summing",
+          "columns": [
+            "k"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (k)",
+          "table": "summing",
+          "columns": [
+            "k"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.summing (`k` String, `v1` UInt64, `v2` Float64) ENGINE = SummingMergeTree((v1, v2)) ORDER BY k SETTINGS index_granularity = 8192"
+    },
+    {
+      "name": "tinylog",
+      "type": "TinyLog",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.tinylog (`x` UInt8) ENGINE = TinyLog"
+    },
+    {
+      "name": "url_t",
+      "type": "URL",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.url_t (`x` UInt8) ENGINE = URL('http://127.0.0.1:1/data.csv', 'CSV')"
+    },
+    {
+      "name": "vcollapsing",
+      "type": "VersionedCollapsingMergeTree",
+      "columns": [
+        {
+          "name": "k",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "sign",
+          "type": "Int8",
+          "nullable": false
+        },
+        {
+          "name": "ver",
+          "type": "UInt8",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (k, ver)",
+          "table": "vcollapsing",
+          "columns": [
+            "k",
+            "ver"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (k)",
+          "table": "vcollapsing",
+          "columns": [
+            "k"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_engines.vcollapsing (`k` UInt64, `sign` Int8, `ver` UInt8) ENGINE = VersionedCollapsingMergeTree(sign, ver) ORDER BY k SETTINGS index_granularity = 8192"
+    }
+  ],
+  "functions": [
+    {
+      "name": "linear_equation",
+      "return_type": "",
+      "arguments": "",
+      "type": ""
+    }
+  ],
+  "driver": {
+    "name": "clickhouse",
+    "database_version": "24.4.4.113",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

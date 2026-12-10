@@ -374,37 +374,40 @@ impl ClickHouse {
 }
 
 /// The "referenced tables" loop: Go ranges over `strTableDependencies`, a map, so the order
-/// of its entries is random. For each table T and each name D in T's
-/// `dependencies_table` (the views fed by T), the table named D (looked up in this database
-/// only) gets T appended to its referenced tables; a D not found is Go's error.
+/// of its entries is random (the order of the names inside one entry is the server's). For
+/// each table T and each name D in T's `dependencies_table` (the views fed by T), the table
+/// named D (looked up in this database only) gets T appended to its referenced tables; the
+/// first D not found is Go's error.
 ///
-/// What is determined is reproduced: the error when every failing lookup names the same
-/// table, and the referenced tables when no table receives two different tables. Anything
-/// else depends on Go's map order and is `Unsupported`.
+/// What is determined is reproduced: the error when every entry that fails fails first on
+/// the same name, and the referenced tables when no table receives two different tables.
+/// Anything else depends on Go's map order and is `Unsupported`.
 fn referenced_tables(s: &mut Schema, deps: &[(String, Vec<String>)]) -> Result<()> {
     let mut appends: Vec<(TableId, TableId)> = Vec::new();
-    let mut missing: Vec<&str> = Vec::new();
+    // The first missing name of each entry that has one.
+    let mut first_missing: Vec<&str> = Vec::new();
     for (table_name, dependencies) in deps {
         let target = s.find_table_by_name(table_name)?;
         for dependency in dependencies {
             match s.find_table_by_name(dependency) {
                 Ok(t) => appends.push((t, target)),
                 Err(Error::Go(_)) => {
-                    if !missing.contains(&dependency.as_str()) {
-                        missing.push(dependency);
+                    if !first_missing.contains(&dependency.as_str()) {
+                        first_missing.push(dependency);
                     }
+                    break;
                 }
                 Err(e) => return Err(e),
             }
         }
     }
-    match missing.as_slice() {
+    match first_missing.as_slice() {
         [] => {}
         [one] => return Err(Error::Go(format!("not found table '{one}'"))),
         _ => {
             return Err(unsupported(format!(
-                "several dependencies are not tables of the schema ({}); Go reports one of them at random",
-                missing.join(", ")
+                "dependencies {} are not tables of the schema; Go reports one of them depending on its map order",
+                first_missing.join(", ")
             )));
         }
     }

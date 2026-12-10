@@ -1,0 +1,270 @@
+{
+  "name": "tblsch_columns",
+  "tables": [
+    {
+      "name": "kinds",
+      "type": "MergeTree",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "d",
+          "type": "UInt8",
+          "nullable": false,
+          "default": "DEFAULT 42"
+        },
+        {
+          "name": "m",
+          "type": "String",
+          "nullable": false,
+          "default": "MATERIALIZED toString(id)"
+        },
+        {
+          "name": "a",
+          "type": "String",
+          "nullable": false,
+          "default": "ALIAS concat('x', toString(id))"
+        },
+        {
+          "name": "e",
+          "type": "UInt8",
+          "nullable": false,
+          "default": "EPHEMERAL defaultValueOfTypeName('UInt8')"
+        },
+        {
+          "name": "e2",
+          "type": "UInt8",
+          "nullable": false,
+          "default": "EPHEMERAL 7"
+        },
+        {
+          "name": "c",
+          "type": "String",
+          "nullable": false
+        },
+        {
+          "name": "t",
+          "type": "DateTime",
+          "nullable": false
+        },
+        {
+          "name": "dt",
+          "type": "DateTime",
+          "nullable": false,
+          "default": "DEFAULT now()",
+          "comment": "now"
+        },
+        {
+          "name": "empty_default",
+          "type": "String",
+          "nullable": false,
+          "default": "DEFAULT ''"
+        },
+        {
+          "name": "nul",
+          "type": "Nullable(String)",
+          "nullable": false,
+          "default": "DEFAULT NULL"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (id)",
+          "table": "kinds",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "kinds",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_columns.kinds (`id` UInt64, `d` UInt8 DEFAULT 42, `m` String MATERIALIZED toString(id), `a` String ALIAS concat('x', toString(id)), `e` UInt8 EPHEMERAL, `e2` UInt8 EPHEMERAL 7, `c` String CODEC(ZSTD(3)), `t` DateTime TTL t + toIntervalDay(1), `dt` DateTime DEFAULT now() COMMENT 'now', `empty_default` String DEFAULT '', `nul` Nullable(String) DEFAULT NULL) ENGINE = MergeTree ORDER BY id SETTINGS index_granularity = 8192"
+    },
+    {
+      "name": "types",
+      "type": "MergeTree",
+      "columns": [
+        {
+          "name": "i8",
+          "type": "Int8",
+          "nullable": false
+        },
+        {
+          "name": "i256",
+          "type": "Int256",
+          "nullable": false
+        },
+        {
+          "name": "u128",
+          "type": "UInt128",
+          "nullable": false
+        },
+        {
+          "name": "f32",
+          "type": "Float32",
+          "nullable": false
+        },
+        {
+          "name": "dec",
+          "type": "Decimal(38, 4)",
+          "nullable": false
+        },
+        {
+          "name": "dec9",
+          "type": "Decimal(9, 2)",
+          "nullable": false
+        },
+        {
+          "name": "b",
+          "type": "Bool",
+          "nullable": false
+        },
+        {
+          "name": "s",
+          "type": "String",
+          "nullable": false
+        },
+        {
+          "name": "fs",
+          "type": "FixedString(16)",
+          "nullable": false
+        },
+        {
+          "name": "u",
+          "type": "UUID",
+          "nullable": false
+        },
+        {
+          "name": "d",
+          "type": "Date",
+          "nullable": false
+        },
+        {
+          "name": "d32",
+          "type": "Date32",
+          "nullable": false
+        },
+        {
+          "name": "dt",
+          "type": "DateTime('Asia/Tokyo')",
+          "nullable": false
+        },
+        {
+          "name": "dt64",
+          "type": "DateTime64(9, 'UTC')",
+          "nullable": false
+        },
+        {
+          "name": "e8",
+          "type": "Enum8('a' = 1, 'b,c' = 2, 'd\\'e' = 3)",
+          "nullable": false
+        },
+        {
+          "name": "e16",
+          "type": "Enum16('x' = 1000)",
+          "nullable": false
+        },
+        {
+          "name": "lc",
+          "type": "LowCardinality(String)",
+          "nullable": false
+        },
+        {
+          "name": "lcn",
+          "type": "LowCardinality(Nullable(String))",
+          "nullable": false
+        },
+        {
+          "name": "arr",
+          "type": "Array(Array(Nullable(UInt8)))",
+          "nullable": false
+        },
+        {
+          "name": "tup",
+          "type": "Tuple(a String, b Array(UInt8))",
+          "nullable": false
+        },
+        {
+          "name": "mp",
+          "type": "Map(String, Array(UInt64))",
+          "nullable": false
+        },
+        {
+          "name": "ip4",
+          "type": "IPv4",
+          "nullable": false
+        },
+        {
+          "name": "ip6",
+          "type": "IPv6",
+          "nullable": false
+        },
+        {
+          "name": "pt",
+          "type": "Point",
+          "nullable": false
+        },
+        {
+          "name": "ring",
+          "type": "Ring",
+          "nullable": false
+        },
+        {
+          "name": "poly",
+          "type": "Polygon",
+          "nullable": false
+        },
+        {
+          "name": "mpoly",
+          "type": "MultiPolygon",
+          "nullable": false
+        },
+        {
+          "name": "n.x",
+          "type": "Array(UInt8)",
+          "nullable": false
+        },
+        {
+          "name": "n.y",
+          "type": "Array(String)",
+          "nullable": false
+        },
+        {
+          "name": "iv",
+          "type": "Nullable(Int32)",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_columns.types (`i8` Int8, `i256` Int256, `u128` UInt128, `f32` Float32, `dec` Decimal(38, 4), `dec9` Decimal(9, 2), `b` Bool, `s` String, `fs` FixedString(16), `u` UUID, `d` Date, `d32` Date32, `dt` DateTime('Asia/Tokyo'), `dt64` DateTime64(9, 'UTC'), `e8` Enum8('a' = 1, 'b,c' = 2, 'd\\'e' = 3), `e16` Enum16('x' = 1000), `lc` LowCardinality(String), `lcn` LowCardinality(Nullable(String)), `arr` Array(Array(Nullable(UInt8))), `tup` Tuple(a String, b Array(UInt8)), `mp` Map(String, Array(UInt64)), `ip4` IPv4, `ip6` IPv6, `pt` Point, `ring` Ring, `poly` Polygon, `mpoly` MultiPolygon, `n.x` Array(UInt8), `n.y` Array(String), `iv` Nullable(Int32)) ENGINE = MergeTree ORDER BY tuple() SETTINGS index_granularity = 8192"
+    }
+  ],
+  "functions": [
+    {
+      "name": "linear_equation",
+      "return_type": "",
+      "arguments": "",
+      "type": ""
+    }
+  ],
+  "driver": {
+    "name": "clickhouse",
+    "database_version": "24.4.4.113",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

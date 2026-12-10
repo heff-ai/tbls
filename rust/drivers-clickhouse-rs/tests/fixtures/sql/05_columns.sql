@@ -1,0 +1,5 @@
+-- Column kinds: defaults of every kind, codecs, TTL and many types.
+-- dsn: clickhouse://default@localhost:9000/tblsch_columns
+CREATE DATABASE tblsch_columns;
+CREATE TABLE tblsch_columns.kinds (id UInt64, d DEFAULT 42, m String MATERIALIZED toString(id), a String ALIAS concat('x', toString(id)), e UInt8 EPHEMERAL, e2 UInt8 EPHEMERAL 7, c String CODEC(ZSTD(3)), t DateTime TTL t + INTERVAL 1 DAY, dt DateTime DEFAULT now() COMMENT 'now', empty_default String DEFAULT '', nul Nullable(String) DEFAULT NULL) ENGINE = MergeTree ORDER BY id;
+CREATE TABLE tblsch_columns.types (i8 Int8, i256 Int256, u128 UInt128, f32 Float32, dec Decimal(38, 4), dec9 Decimal32(2), b Bool, s String, fs FixedString(16), u UUID, d Date, d32 Date32, dt DateTime('Asia/Tokyo'), dt64 DateTime64(9, 'UTC'), e8 Enum8('a' = 1, 'b,c' = 2, 'd\'e' = 3), e16 Enum16('x' = 1000), lc LowCardinality(String), lcn LowCardinality(Nullable(String)), arr Array(Array(Nullable(UInt8))), tup Tuple(a String, b Array(UInt8)), mp Map(String, Array(UInt64)), ip4 IPv4, ip6 IPv6, pt Point, ring Ring, poly Polygon, mpoly MultiPolygon, n Nested(x UInt8, y String), iv Nullable(Int32)) ENGINE = MergeTree ORDER BY tuple();

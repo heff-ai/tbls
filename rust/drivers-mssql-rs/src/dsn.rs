@@ -158,7 +158,11 @@ fn split_url(dsn: &str) -> Result<BTreeMap<String, String>> {
     }
     let (host, port) = split_host_port(&u.host).unwrap_or_else(|| (u.host.clone(), String::new()));
     if !u.path.is_empty() {
-        res.insert("server".to_string(), format!("{host}\\{}", &u.path[1..]));
+        let rest = u
+            .path
+            .strip_prefix('/')
+            .ok_or_else(|| Error::Unsupported("URL path without a leading slash".into()))?;
+        res.insert("server".to_string(), format!("{host}\\{rest}"));
     } else {
         res.insert("server".to_string(), host);
     }
@@ -219,10 +223,8 @@ pub fn parse(dsn: &str) -> Result<Config> {
     let params = split_url(dsn)?;
     let get = |k: &str| params.get(k).map(String::as_str);
 
-    if let Some(l) = get("log") {
-        if l != "0" {
-            return Err(unsupported_param("log"));
-        }
+    if get("log").is_some_and(|l| l != "0") {
+        return Err(unsupported_param("log"));
     }
     if get("timezone").is_some() {
         return Err(unsupported_param("timezone"));
@@ -463,18 +465,29 @@ mod tests {
         assert_eq!(c.encryption, Encryption::Disabled);
         let c = parse("sqlserver://h:1/?encrypt=true&TrustServerCertificate=yes").unwrap();
         assert_eq!(c.encryption, Encryption::Required);
-        assert!(parse("sqlserver://h:1/?encrypt=true").unwrap_err().is_unsupported());
+        assert!(
+            parse("sqlserver://h:1/?encrypt=true")
+                .unwrap_err()
+                .is_unsupported()
+        );
         assert!(
             parse("sqlserver://h:1/?TrustServerCertificate=false")
                 .unwrap_err()
                 .is_unsupported()
         );
-        assert!(parse("sqlserver://h:1/?encrypt=strict").unwrap_err().is_unsupported());
+        assert!(
+            parse("sqlserver://h:1/?encrypt=strict")
+                .unwrap_err()
+                .is_unsupported()
+        );
     }
 
     #[test]
     fn errors() {
-        assert_eq!(go_err("sqlserver://h:1/?encrypt=Bogus"), "invalid encrypt 'bogus'");
+        assert_eq!(
+            go_err("sqlserver://h:1/?encrypt=Bogus"),
+            "invalid encrypt 'bogus'"
+        );
         assert_eq!(
             go_err("sqlserver://h:1/?TrustServerCertificate=maybe"),
             "invalid trust server certificate 'maybe': strconv.ParseBool: parsing \"maybe\": invalid syntax"
@@ -515,6 +528,10 @@ mod tests {
         let c = parse("sqlserver://:5").unwrap();
         assert_eq!(c.host, "localhost");
         assert!(parse("sqlserver://h/inst").unwrap_err().is_unsupported());
-        assert!(parse("sqlserver://dom%5Cu:p@h:1/").unwrap_err().is_unsupported());
+        assert!(
+            parse("sqlserver://dom%5Cu:p@h:1/")
+                .unwrap_err()
+                .is_unsupported()
+        );
     }
 }

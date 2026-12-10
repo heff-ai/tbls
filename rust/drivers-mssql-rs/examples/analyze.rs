@@ -19,7 +19,9 @@ fn run(url: &str) -> Result<Schema, Error> {
             Ok(s)
         }
         Analysis::AzureSql { url, .. } => Mssql::open_azuresql(&url).map(|_| Schema::new()),
-        other => Err(Error::Unsupported(format!("not a SQL Server DSN: {other:?}"))),
+        other => Err(Error::Unsupported(format!(
+            "not a SQL Server DSN: {other:?}"
+        ))),
     }
 }
 

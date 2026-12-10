@@ -30,7 +30,10 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
    the `aws` CLI (`pip install awscli`) and `AWS_ACCESS_KEY_ID=dummy AWS_SECRET_ACCESS_KEY=dummy
    AWS_DEFAULT_REGION=ap-northeast-1 ./testdata/ddl/dynamodb.sh`.
 2. Reference binary: `go build -tags "timetzdata sqlite_fts5 sqlite_json1 minicore_disabled" -o tbls .`
-3. `rust-anything app replay .` must say 545/545.
+3. `rust-anything app replay .` must say 545/545. Since ADR-013 the recording's `run` is the front
+   door (`rust/app/target/debug/tbls`): build it first (`cargo build --manifest-path
+   rust/app/Cargo.toml`). `testdata/testdb.sqlite3` must equal the snapshot in
+   `rust/app-cases/files/testdata/` (copy it back if it was regenerated).
 
 ## Open questions for the user
 

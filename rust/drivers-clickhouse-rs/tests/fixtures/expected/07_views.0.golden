@@ -1,0 +1,281 @@
+{
+  "name": "tblsch_views",
+  "tables": [
+    {
+      "name": "mv_chain",
+      "type": "MaterializedView",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE MATERIALIZED VIEW tblsch_views.mv_chain TO tblsch_views.target2 (`id` UInt64) AS SELECT id FROM tblsch_views.target",
+      "referenced_tables": [
+        "target"
+      ]
+    },
+    {
+      "name": "mv_from_other",
+      "type": "MaterializedView",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE MATERIALIZED VIEW tblsch_views.mv_from_other (`id` UInt64) ENGINE = Memory AS SELECT id FROM tblsch_views_src.events"
+    },
+    {
+      "name": "mv_inner",
+      "type": "MaterializedView",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "s",
+          "type": "String",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE MATERIALIZED VIEW tblsch_views.mv_inner (`id` UInt64, `s` String) ENGINE = Memory AS SELECT id, s FROM tblsch_views.src",
+      "referenced_tables": [
+        "src"
+      ]
+    },
+    {
+      "name": "mv_inner_merge",
+      "type": "MaterializedView",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "c",
+          "type": "UInt64",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE MATERIALIZED VIEW tblsch_views.mv_inner_merge (`id` UInt64, `c` UInt64) ENGINE = MergeTree ORDER BY id SETTINGS index_granularity = 8192 AS SELECT id, count() AS c FROM tblsch_views.src GROUP BY id",
+      "referenced_tables": [
+        "src"
+      ]
+    },
+    {
+      "name": "mv_join",
+      "type": "MaterializedView",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "s",
+          "type": "String",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE MATERIALIZED VIEW tblsch_views.mv_join (`id` UInt64, `s` String) ENGINE = Memory AS SELECT a.id AS id, b.s AS s FROM tblsch_views.src AS a INNER JOIN tblsch_views.target AS b ON a.id = b.id",
+      "referenced_tables": [
+        "src"
+      ]
+    },
+    {
+      "name": "mv_to",
+      "type": "MaterializedView",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "s",
+          "type": "String",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE MATERIALIZED VIEW tblsch_views.mv_to TO tblsch_views.target (`id` UInt64, `s` String) AS SELECT id, s FROM tblsch_views.src",
+      "referenced_tables": [
+        "src"
+      ]
+    },
+    {
+      "name": "src",
+      "type": "MergeTree",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "s",
+          "type": "String",
+          "nullable": false
+        },
+        {
+          "name": "ts",
+          "type": "DateTime",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "partition key",
+          "type": "PARTITION KEY",
+          "def": "PARTITION BY (toYYYYMM(ts))",
+          "table": "src",
+          "columns": [
+            "ts"
+          ]
+        },
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (id)",
+          "table": "src",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "src",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_views.src (`id` UInt64, `s` String, `ts` DateTime) ENGINE = MergeTree PARTITION BY toYYYYMM(ts) ORDER BY id SETTINGS index_granularity = 8192"
+    },
+    {
+      "name": "target",
+      "type": "MergeTree",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "s",
+          "type": "String",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (id)",
+          "table": "target",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "target",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_views.target (`id` UInt64, `s` String) ENGINE = MergeTree ORDER BY id SETTINGS index_granularity = 8192"
+    },
+    {
+      "name": "target2",
+      "type": "Memory",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_views.target2 (`id` UInt64) ENGINE = Memory"
+    },
+    {
+      "name": "v1",
+      "type": "View",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "s",
+          "type": "String",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE VIEW tblsch_views.v1 (`id` UInt64, `s` String) AS SELECT id, s FROM tblsch_views.src"
+    },
+    {
+      "name": "v2",
+      "type": "View",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE VIEW tblsch_views.v2 (`id` UInt64) AS SELECT id FROM tblsch_views.v1 WHERE id \u003e 1"
+    },
+    {
+      "name": "v_of_mv",
+      "type": "View",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        },
+        {
+          "name": "s",
+          "type": "String",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE VIEW tblsch_views.v_of_mv (`id` UInt64, `s` String) AS SELECT * FROM tblsch_views.mv_inner"
+    },
+    {
+      "name": "v_param",
+      "type": "View",
+      "columns": null,
+      "def": "CREATE VIEW tblsch_views.v_param AS SELECT * FROM tblsch_views.src WHERE id = {id:UInt64}"
+    }
+  ],
+  "functions": [
+    {
+      "name": "linear_equation",
+      "return_type": "",
+      "arguments": "",
+      "type": ""
+    }
+  ],
+  "driver": {
+    "name": "clickhouse",
+    "database_version": "24.4.4.113",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

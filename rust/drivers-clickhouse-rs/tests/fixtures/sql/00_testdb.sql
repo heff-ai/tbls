@@ -1,0 +1,3 @@
+-- The compose database as loaded by testdata/ddl/clickhouse (read only).
+-- dsn: clickhouse://default@localhost:9000/testdb
+-- dsn: ch://default@localhost/testdb

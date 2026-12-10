@@ -130,7 +130,6 @@ ORDER BY schema_name, name;"#;
 
 pub(crate) const VERSION: &str = r#"SELECT @@VERSION"#;
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

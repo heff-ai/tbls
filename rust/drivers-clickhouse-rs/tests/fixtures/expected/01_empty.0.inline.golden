@@ -1,0 +1,1 @@
+{"name":"tblsch_empty","tables":null,"functions":[{"name":"linear_equation","return_type":"","arguments":"","type":""}],"driver":{"name":"clickhouse","database_version":"24.4.4.113","meta":{"dict":{"Functions":"Stored procedures and functions"}}}}

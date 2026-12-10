@@ -64,7 +64,9 @@ impl<'a> Scan<'a> {
         match self.value(i)? {
             Value::Null => Err(self.scan_error(i, "converting NULL to int is unsupported")?),
             Value::Int(n) => Ok(*n),
-            other => Err(Error::Unsupported(format!("scan of {other:?} into a Go int"))),
+            other => Err(Error::Unsupported(format!(
+                "scan of {other:?} into a Go int"
+            ))),
         }
     }
 
@@ -73,7 +75,9 @@ impl<'a> Scan<'a> {
         match self.value(i)? {
             Value::Null => Err(self.scan_error(i, "converting NULL to bool is unsupported")?),
             Value::Bool(b) => Ok(*b),
-            other => Err(Error::Unsupported(format!("scan of {other:?} into a Go bool"))),
+            other => Err(Error::Unsupported(format!(
+                "scan of {other:?} into a Go bool"
+            ))),
         }
     }
 

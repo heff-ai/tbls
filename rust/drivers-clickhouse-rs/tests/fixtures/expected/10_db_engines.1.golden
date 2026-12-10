@@ -1,0 +1,36 @@
+{
+  "name": "tblsch_memdb",
+  "tables": [
+    {
+      "name": "t",
+      "type": "Memory",
+      "comment": "in a Memory database",
+      "columns": [
+        {
+          "name": "x",
+          "type": "UInt8",
+          "nullable": false,
+          "comment": "c"
+        }
+      ],
+      "def": "CREATE TABLE tblsch_memdb.t (`x` UInt8 COMMENT 'c') ENGINE = Memory COMMENT 'in a Memory database'"
+    }
+  ],
+  "functions": [
+    {
+      "name": "linear_equation",
+      "return_type": "",
+      "arguments": "",
+      "type": ""
+    }
+  ],
+  "driver": {
+    "name": "clickhouse",
+    "database_version": "24.4.4.113",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

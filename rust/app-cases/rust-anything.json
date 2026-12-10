@@ -2,7 +2,7 @@
   "schema": "rust-anything/app-cases@1",
   "name": "tbls",
   "run": [
-    "./tbls"
+    "rust/app/target/debug/tbls"
   ],
   "timeout_secs": 180,
   "fresh": [

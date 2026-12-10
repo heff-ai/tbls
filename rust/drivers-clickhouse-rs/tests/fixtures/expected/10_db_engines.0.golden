@@ -1,0 +1,81 @@
+{
+  "name": "tblsch_ordinary",
+  "tables": [
+    {
+      "name": ".inner.mv",
+      "type": "Memory",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE tblsch_ordinary.`.inner.mv` (`id` UInt64) ENGINE = Memory"
+    },
+    {
+      "name": "mv",
+      "type": "MaterializedView",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE MATERIALIZED VIEW tblsch_ordinary.mv (`id` UInt64) ENGINE = Memory AS SELECT id FROM tblsch_ordinary.src",
+      "referenced_tables": [
+        "src"
+      ]
+    },
+    {
+      "name": "src",
+      "type": "MergeTree",
+      "columns": [
+        {
+          "name": "id",
+          "type": "UInt64",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sorting key",
+          "type": "SORTING KEY",
+          "def": "ORDER BY (id)",
+          "table": "src",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "primary key",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "src",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE tblsch_ordinary.src (`id` UInt64) ENGINE = MergeTree ORDER BY id SETTINGS index_granularity = 8192"
+    }
+  ],
+  "functions": [
+    {
+      "name": "linear_equation",
+      "return_type": "",
+      "arguments": "",
+      "type": ""
+    }
+  ],
+  "driver": {
+    "name": "clickhouse",
+    "database_version": "24.4.4.113",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

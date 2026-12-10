@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Regenerate tests/fixtures/expected from the Go probe (main.go.txt built as ./probe).
+
+usage: python3 gen.py <path to rust/drivers-clickhouse-rs> [case ...]
+
+For each sql/<case>.sql: drop every tblsch* database and function, run the script with the
+probe (clickhouse-go, native protocol), analyze each `-- dsn:` URL RUNS times with the real
+Go datasource.Analyze, write expected/<case>.<i>.{golden,inline.golden,error}, and drop
+everything again. A DSN whose Go output varies between runs is reported (those cases are
+listed in unsupported.txt).
+"""
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+
+RUNS = 12
+HTTP = "http://localhost:8123/"
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROBE = os.path.join(HERE, "probe")
+
+
+def http(q):
+    req = urllib.request.Request(HTTP, data=q.encode(), method="POST")
+    with urllib.request.urlopen(req) as r:
+        return r.read().decode()
+
+
+def teardown():
+    for name in http("SELECT name FROM system.databases WHERE startsWith(name, 'tblsch') FORMAT JSONEachRow").splitlines():
+        n = json.loads(name)["name"].replace("\\", "\\\\").replace("`", "\\`")
+        http(f"DROP DATABASE `{n}` SYNC")
+    for name in http("SELECT name FROM system.functions WHERE startsWith(name, 'tblsch') FORMAT JSONEachRow").splitlines():
+        n = json.loads(name)["name"].replace("\\", "\\\\").replace("`", "\\`")
+        http(f"DROP FUNCTION `{n}`")
+
+
+def main():
+    crate = sys.argv[1]
+    fx = os.path.join(crate, "tests", "fixtures")
+    only = set(sys.argv[2:])
+    varying = []
+    for f in sorted(os.listdir(os.path.join(fx, "sql"))):
+        case = f[:-4]
+        if only and case not in only:
+            continue
+        path = os.path.join(fx, "sql", f)
+        dsns = [l.split(":", 1)[1].strip() for l in open(path, encoding="utf-8") if l.startswith("-- dsn:")]
+        teardown()
+        r = json.loads(subprocess.check_output([PROBE, "exec", path]))
+        if r["error"]:
+            sys.exit(f"{case}: setup failed: {r['error']}")
+        for i, dsn in enumerate(dsns):
+            outs = []
+            for _ in range(RUNS):
+                outs.append(json.loads(subprocess.check_output([PROBE, "analyze", dsn]))[0])
+            first = outs[0]
+            if any(o != first for o in outs):
+                varying.append(f"{case}.{i}")
+            stem = os.path.join(fx, "expected", f"{case}.{i}")
+            for ext in ("golden", "inline.golden", "error"):
+                if os.path.exists(f"{stem}.{ext}"):
+                    os.remove(f"{stem}.{ext}")
+            if first["error"] is not None:
+                open(f"{stem}.error", "w", encoding="utf-8").write(first["error"])
+            else:
+                open(f"{stem}.golden", "w", encoding="utf-8").write(first["json"])
+                open(f"{stem}.inline.golden", "w", encoding="utf-8").write(first["json_inline"])
+            print(case, i, dsn, "error" if first["error"] else "ok", "VARIES" if f"{case}.{i}" in varying else "")
+        teardown()
+    print("varying:", varying)
+
+
+main()

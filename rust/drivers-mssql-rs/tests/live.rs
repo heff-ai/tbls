@@ -13,7 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use datasource_rs::{Analysis, Dsn};
-use drivers_mssql_rs::{Error, Mssql};
+use drivers_mssql_rs::{Error, Mssql, Negotiated};
 use schema_rs::Schema;
 use serde_json::Value;
 
@@ -98,7 +98,9 @@ fn drop_db(admin: &str, db: &str) {
     exec_all(
         admin,
         &[
-            format!("IF DB_ID(N'{db}') IS NOT NULL ALTER DATABASE [{db}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE"),
+            format!(
+                "IF DB_ID(N'{db}') IS NOT NULL ALTER DATABASE [{db}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE"
+            ),
             format!("IF DB_ID(N'{db}') IS NOT NULL DROP DATABASE [{db}]"),
         ],
         true,
@@ -107,7 +109,11 @@ fn drop_db(admin: &str, db: &str) {
 
 fn strings(v: &Value) -> Vec<String> {
     v.as_array()
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -194,6 +200,36 @@ fn script_batches_split_like_the_probe() {
         batches("-- c\nGO\nA\n go \nB\nC\nGO\n"),
         vec!["A".to_string(), "B\nC".to_string()]
     );
+}
+
+/// The TLS modes go-mssqldb negotiates with the compose server are the ones this client
+/// negotiates (rustls + RustCrypto for the login packet, or for the whole session).
+#[test]
+fn live_tls_modes() {
+    if std::env::var("TBLS_LIVE_DB").ok().as_deref() != Some("1") {
+        eprintln!("skipped: set TBLS_LIVE_DB=1");
+        return;
+    }
+    let base = "sqlserver://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?database=testdb";
+    for (q, want) in [
+        ("", Negotiated::LoginOnly),
+        ("&TrustServerCertificate=true", Negotiated::LoginOnly),
+        ("&encrypt=disable", Negotiated::None),
+        (
+            "&encrypt=true&TrustServerCertificate=true",
+            Negotiated::Full,
+        ),
+        (
+            "&encrypt=true&TrustServerCertificate=true&packet+size=32767",
+            Negotiated::Full,
+        ),
+    ] {
+        let m = Mssql::open(&format!("{base}{q}")).expect("connect");
+        let got = m.connection().expect("connection").negotiated();
+        assert_eq!(got, want, "{q}");
+        let d = m.info().expect("info");
+        assert!(d.database_version.starts_with("Microsoft SQL Server"));
+    }
 }
 
 #[test]

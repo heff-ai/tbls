@@ -1,0 +1,116 @@
+// Probe for the drivers-clickhouse-rs crate: runs what tbls' datasource.Analyze does for a
+// clickhouse:// DSN (dburl.Open + Ping, then drivers/clickhouse New + Analyze) and dumps the
+// schema through output/json, before any config modification.
+//
+//	probe analyze <dsn> [<dsn> ...] -> JSON array of {"dsn", "error", "json", "json_inline"}
+//	probe exec <file.sql>            -> runs the file's statements (separated by lines ending
+//	                                    in ";") on ONE native connection to the default
+//	                                    database; prints {"error": ...}
+package main
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
+	"os"
+	"strings"
+
+	_ "github.com/ClickHouse/clickhouse-go/v2"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	jsonout "github.com/k1LoW/tbls/output/json"
+)
+
+func emit(v any) {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		panic(err)
+	}
+}
+
+func main() {
+	switch os.Args[1] {
+	case "analyze":
+		out := []map[string]any{}
+		for _, dsn := range os.Args[2:] {
+			out = append(out, analyze(dsn))
+		}
+		emit(out)
+	case "exec":
+		emit(map[string]any{"error": execFile(os.Args[2])})
+	default:
+		panic("unknown mode")
+	}
+}
+
+func analyze(dsn string) map[string]any {
+	res := map[string]any{"dsn": dsn}
+	s, err := datasource.Analyze(config.DSN{URL: dsn})
+	if err != nil {
+		res["error"] = err.Error()
+		return res
+	}
+	res["error"] = nil
+	for _, inline := range []bool{false, true} {
+		buf := &bytes.Buffer{}
+		if err := jsonout.New(inline).OutputSchema(buf, s); err != nil {
+			res["error"] = "OUTPUT: " + err.Error()
+			return res
+		}
+		if inline {
+			res["json_inline"] = buf.String()
+		} else {
+			res["json"] = buf.String()
+		}
+	}
+	return res
+}
+
+// Statements: chunks of lines, each ended by a line whose last non-space character is ';'.
+func statements(script string) []string {
+	var out []string
+	var cur []string
+	for _, line := range strings.Split(script, "\n") {
+		cur = append(cur, line)
+		if strings.HasSuffix(strings.TrimRight(line, " \t\r"), ";") {
+			stmt := strings.TrimSpace(strings.Join(cur, "\n"))
+			stmt = strings.TrimSpace(strings.TrimSuffix(stmt, ";"))
+			if onlyComments(stmt) == false {
+				out = append(out, stmt)
+			}
+			cur = nil
+		}
+	}
+	return out
+}
+
+func onlyComments(stmt string) bool {
+	for _, l := range strings.Split(stmt, "\n") {
+		l = strings.TrimSpace(l)
+		if l != "" && !strings.HasPrefix(l, "--") {
+			return false
+		}
+	}
+	return true
+}
+
+func execFile(path string) any {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err.Error()
+	}
+	db, err := sql.Open("clickhouse", "clickhouse://default@localhost:9000/default")
+	if err != nil {
+		return err.Error()
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	for _, st := range statements(string(b)) {
+		if _, err := db.Exec(st); err != nil {
+			return st + ": " + err.Error()
+		}
+	}
+	return nil
+}

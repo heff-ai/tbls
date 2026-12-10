@@ -258,15 +258,15 @@
       "wild": []
     },
     "doc-sqlite": {
-      "digest": "7632f6b0205b4499a688bb8a25e87c76d03c51d13d9cffe50c36c39df8f81980",
+      "digest": "630b3334e6ebc4ccf0df60bdf5ce15831fb00eefe1a39fa9d9c19b5166945592",
       "wild": []
     },
     "doc-sqlite-base-url": {
-      "digest": "f727696f3d9d0ba1d05a7ac95d427a61f8f86ec909254b61fe4ee9239f2432d9",
+      "digest": "94ffeedf068cfb35bc97fcb04a7f2b68bf4ee222123cb2c4b8fb073fcbbca4c9",
       "wild": []
     },
     "doc-sqlite-dsn-flag": {
-      "digest": "701c0420343d77eafa05c54148fef8be85f9af6ffa75db36d95d193d8e2055af",
+      "digest": "3ac032536c62e1368f081f0d8c37aed245475c3510032f0dace038406a428d4d",
       "wild": []
     },
     "doc-sqlite-rm-dist": {
@@ -274,7 +274,7 @@
       "wild": []
     },
     "doc-sqlite-table-filter": {
-      "digest": "c1f68516ee1e5f0927437fbe5ac9e70891d64571be6e31104c3b3f5f77465c57",
+      "digest": "1c8ed007ab2b25eebaad584b2c135ee77587135bf2372f15486309c1269e2ae9",
       "wild": []
     },
     "doc-sqlite-without-er": {

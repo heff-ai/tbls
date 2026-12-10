@@ -33,4 +33,4 @@ mod tls;
 
 pub use mssql::Mssql;
 pub use schema_rs::{Error, Result};
-pub use tds::Conn;
+pub use tds::{Conn, Negotiated};

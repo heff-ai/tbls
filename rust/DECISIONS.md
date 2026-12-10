@@ -171,3 +171,36 @@ Findings and decisions:
   and metric-compatible bundled faces.
 Consequences: when the gviz unit is wired, the affected `doc-*` cases are re-recorded from the Rust
 build, and replay is checked to differ from the old recording only in ER image files.
+
+## ADR-013: ER images from output-gviz-rs; recorded image fixtures re-recorded from the Rust build
+Status: accepted (2026-12-10); implements ADR-009 and ADR-012 with the user's instruction to fix
+readability regressions before re-recording
+Context: [research/graphviz-pure-review.md](research/graphviz-pure-review.md), section "Fixes in
+output-gviz-rs". C Graphviz 16.1.0 (built in scratch as a test oracle only) equals graphviz-pure on
+306/306 diagrams, so the tail-label overlaps are Graphviz 16 behavior (`xladjust` scores with
+rounded doubles where 12 truncated to ints), not a port bug.
+Decisions:
+- Tail/head labels: after layout, a label whose text reaches a table's text area moves to the first
+  free Graphviz candidate position next to its port (render time only; `tbls out -t dot` output is
+  unchanged). Over the 306 recorded diagrams: 35 images change, 37 labels move, labels over table
+  text fall from 193 to 156, edge crossings from 254 to 239, no image gets worse. The 156 left are
+  long FOREIGN KEY labels Go drew in the same places.
+- PNG/JPG: drawn with resvg + fontdb (pure Rust) using bundled Arimo Regular/Bold (SIL OFL 1.1) for
+  Arial/Arial Bold, with long bold names condensed to fit. `er.font` is loaded as the fallback face:
+  it draws what Arimo lacks (Japanese), while Latin text stays in Arimo. Go drew all text with
+  `er.font`, but the layout measures Arial widths, so Latin text in a wider font overran its cells.
+  This is a deliberate readability deviation; the user may overrule it.
+- Re-recording: `app record` replaces the whole recording and `app replay` rejects hand-edited
+  cases, so the suite was re-recorded with the front door as the recorded command
+  (`rust/app-cases/rust-anything.json` `run`: `rust/app/target/debug/tbls`; build it first). The
+  front door answers in Rust what is wired and runs the Go original for the rest. Acceptance check
+  (done): against the previous recording (commit 50392f6), the re-recording changed only ER image
+  files (53: the four SQLite `doc` cases) and the tool's digests/settings/report; replay 545/545,
+  no noise. Every later re-record must pass the same check: only files an accepted ADR allows may
+  change; anything else is a port bug. The Go-only recording stays in git history as the oracle.
+- `testdata/testdb.sqlite3` is an input of the recording: it must equal
+  `rust/app-cases/files/testdata/testdb.sqlite3`. A background agent rebuilt it during the port,
+  which reordered tables in every SQLite output; it was restored from the snapshot.
+Consequences: `rust-anything app replay .` (no `--build`) now replays the front door. The
+`doc` cases for the other databases, PNG and font still hold go-graphviz images until their drivers
+are wired; they are re-recorded then, under the same check.

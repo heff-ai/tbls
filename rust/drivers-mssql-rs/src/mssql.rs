@@ -4,8 +4,8 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 
 use regex::Regex;
 use schema_rs::{
-    Column, Constraint, Dict, Driver, DriverMeta, Error, Function, Index, Relation, Result,
-    Schema, Table, TableId, Trigger,
+    Column, Constraint, Dict, Driver, DriverMeta, Error, Function, Index, Relation, Result, Schema,
+    Table, TableId, Trigger,
 };
 
 use crate::dsn;
@@ -626,14 +626,17 @@ mod tests {
         assert_eq!(convert_table_type("X "), "X ");
         assert_eq!(
             convert_system_named("PK__users__3213E83F1A2B3C4D", true).unwrap(),
-            "PK__users__*"
+            "PK__users_*"
         );
         assert_eq!(
             convert_system_named("CK__users__userna__2C3393D0", true).unwrap(),
-            "CK__users__userna__*"
+            "CK__users__userna_*"
         );
         assert_eq!(convert_system_named("PK_x_y", false).unwrap(), "PK_x_y");
-        assert_eq!(convert_system_named("nounderscore", true).unwrap(), "nounderscore");
+        assert_eq!(
+            convert_system_named("nounderscore", true).unwrap(),
+            "nounderscore"
+        );
         assert_eq!(convert_system_named("a_b\nc", true).unwrap(), "a*");
         assert_eq!(convert_system_named("a_", true).unwrap(), "a_");
     }

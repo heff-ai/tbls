@@ -1,0 +1,4 @@
+-- Built-in databases (read only): many tables and columns, several result blocks.
+-- dsn: clickhouse://default@localhost:9000/INFORMATION_SCHEMA
+-- dsn: clickhouse://default@localhost:9000/information_schema
+-- dsn: clickhouse://default@localhost:9000/default

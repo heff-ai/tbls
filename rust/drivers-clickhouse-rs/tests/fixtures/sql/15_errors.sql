@@ -1,0 +1,8 @@
+-- Connection errors with a deterministic Go text: authentication (an exception in the
+-- hello), a refused connection to a single address, https without secure. (A missing
+-- database is in 01_empty: Go's text for it is random.)
+-- dsn: clickhouse://bad@localhost:9000/testdb
+-- dsn: clickhouse://default:wrong@localhost:9000/testdb
+-- dsn: clickhouse://default@127.0.0.1:9001/testdb
+-- dsn: clickhouse://default@localhost:9001/testdb
+-- dsn: ch+https://default@localhost/testdb

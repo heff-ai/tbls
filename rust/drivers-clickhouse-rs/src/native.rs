@@ -108,6 +108,18 @@ impl QueryResult {
         self.len() == 0
     }
 
+    /// The row count of every block with rows, in order.
+    pub fn block_rows(&self) -> Vec<usize> {
+        self.blocks.iter().map(|b| b.rows).collect()
+    }
+
+    /// Column `idx` of every row scanned into Go strings (`String` and `UUID` columns).
+    pub fn string_column(&self, idx: usize) -> Result<Vec<String>> {
+        self.rows()
+            .map(|(block, i)| Row { block, i }.string(idx))
+            .collect()
+    }
+
     /// The rows in order, as (block, row index).
     pub(crate) fn rows(&self) -> impl Iterator<Item = (&Block, usize)> {
         self.blocks
@@ -313,13 +325,24 @@ impl Conn {
     }
 
     /// `connect.ping` (`database/sql` `Ping`).
+    ///
+    /// An exception here (e.g. `Database x does not exist`, which ClickHouse 24 sends after
+    /// the addendum and then closes the connection) is `Unsupported`: in Go it races with
+    /// `stdDriver.Ping`'s `healthCheck`, which sees the unread exception and answers
+    /// `driver.ErrBadConn`, so tbls prints either the exception or, after database/sql's
+    /// retries, `driver: bad connection`.
     pub fn ping(&mut self) -> Result<()> {
         let mut b = Buffer::default();
         b.byte(CLIENT_PING);
         self.flush(&b)?;
         loop {
             match self.reader.byte()? {
-                SERVER_EXCEPTION => return Err(read_exception(&mut self.reader)?),
+                SERVER_EXCEPTION => {
+                    let e = read_exception(&mut self.reader)?;
+                    return Err(unsupported(format!(
+                        "exception answering the ping (Go races it with its health check): {e}"
+                    )));
+                }
                 SERVER_PROGRESS => self.progress()?,
                 SERVER_PONG => return Ok(()),
                 p => return Err(Error::Go(format!("unexpected packet {p}"))),
