@@ -1,0 +1,43 @@
+name: "null"
+desc: "null"
+labels: ["null", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["null"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["null"]
+    excludeTables: ["null"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "null"
+    desc: "null"
+    tables: [users]
+    groups:
+      - name: "null"
+        desc: "null"
+        tables: [users]
+        color: "null"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "null"
+comments:
+  - table: users
+    tableComment: "null"
+    columnComments:
+      "null": "null"
+      id: "null"
+    columnLabels:
+      "null": ["null"]
+    indexComments:
+      "null": "null"
+    labels: ["null"]
+templates:
+  md:
+    index: "null"

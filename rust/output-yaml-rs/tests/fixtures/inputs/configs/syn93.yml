@@ -1,0 +1,40 @@
+name: "-9223372036854775808"
+desc: "-9223372036854775808"
+labels: ["-9223372036854775808", "x"]
+format:
+  adjust: true
+  number: true
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "-9223372036854775808"
+viewpoints:
+  - name: "-9223372036854775808"
+    desc: "-9223372036854775808"
+    tables: [users]
+    groups:
+      - name: "-9223372036854775808"
+        desc: "-9223372036854775808"
+        tables: [users]
+        color: "-9223372036854775808"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "-9223372036854775808"
+comments:
+  - table: users
+    tableComment: "-9223372036854775808"
+    columnComments:
+      "-9223372036854775808": "-9223372036854775808"
+      id: "-9223372036854775808"
+    columnLabels:
+      "-9223372036854775808": ["-9223372036854775808"]
+    indexComments:
+      "-9223372036854775808": "-9223372036854775808"
+    labels: ["-9223372036854775808"]

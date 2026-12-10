@@ -1,0 +1,44 @@
+name: "\n%!&1\\\\<\t"
+desc: "\n%!&1\\\\<\t"
+labels: ["\n%!&1\\\\<\t", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["\n%!&1\\\\<\t"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["\n%!&1\\\\<\t"]
+    excludeTables: ["\n%!&1\\\\<\t"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "\n%!&1\\\\<\t"
+    desc: "\n%!&1\\\\<\t"
+    tables: [users]
+    groups:
+      - name: "\n%!&1\\\\<\t"
+        desc: "\n%!&1\\\\<\t"
+        tables: [users]
+        color: "\n%!&1\\\\<\t"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\n%!&1\\\\<\t"
+comments:
+  - table: users
+    tableComment: "\n%!&1\\\\<\t"
+    columnComments:
+      "\n%!&1\\\\<\t": "\n%!&1\\\\<\t"
+      id: "\n%!&1\\\\<\t"
+    columnLabels:
+      "\n%!&1\\\\<\t": ["\n%!&1\\\\<\t"]
+    indexComments:
+      "\n%!&1\\\\<\t": "\n%!&1\\\\<\t"
+    labels: ["\n%!&1\\\\<\t"]
+baseUrl: "\n%!&1\\\\<\t"

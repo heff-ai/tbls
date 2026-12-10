@@ -1,0 +1,44 @@
+name: " =&b1 ?b|["
+desc: " =&b1 ?b|["
+labels: [" =&b1 ?b|[", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: [" =&b1 ?b|["]
+  requireColumnComment:
+    enabled: false
+    exclude: [" =&b1 ?b|["]
+    excludeTables: [" =&b1 ?b|["]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: " =&b1 ?b|["
+    desc: " =&b1 ?b|["
+    tables: [users]
+    groups:
+      - name: " =&b1 ?b|["
+        desc: " =&b1 ?b|["
+        tables: [users]
+        color: " =&b1 ?b|["
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: " =&b1 ?b|["
+comments:
+  - table: users
+    tableComment: " =&b1 ?b|["
+    columnComments:
+      " =&b1 ?b|[": " =&b1 ?b|["
+      id: " =&b1 ?b|["
+    columnLabels:
+      " =&b1 ?b|[": [" =&b1 ?b|["]
+    indexComments:
+      " =&b1 ?b|[": " =&b1 ?b|["
+    labels: [" =&b1 ?b|["]
+baseUrl: " =&b1 ?b|["

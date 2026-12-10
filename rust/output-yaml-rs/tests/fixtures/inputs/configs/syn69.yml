@@ -1,0 +1,40 @@
+name: "0b101"
+desc: "0b101"
+labels: ["0b101", "x"]
+format:
+  adjust: true
+  number: true
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "0b101"
+viewpoints:
+  - name: "0b101"
+    desc: "0b101"
+    tables: [users]
+    groups:
+      - name: "0b101"
+        desc: "0b101"
+        tables: [users]
+        color: "0b101"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "0b101"
+comments:
+  - table: users
+    tableComment: "0b101"
+    columnComments:
+      "0b101": "0b101"
+      id: "0b101"
+    columnLabels:
+      "0b101": ["0b101"]
+    indexComments:
+      "0b101": "0b101"
+    labels: ["0b101"]

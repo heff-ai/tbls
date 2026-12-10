@@ -1,0 +1,43 @@
+name: "a \n b \n c"
+desc: "a \n b \n c"
+labels: ["a \n b \n c", "x"]
+format:
+  adjust: true
+  number: true
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "a \n b \n c"
+viewpoints:
+  - name: "a \n b \n c"
+    desc: "a \n b \n c"
+    tables: [users]
+    groups:
+      - name: "a \n b \n c"
+        desc: "a \n b \n c"
+        tables: [users]
+        color: "a \n b \n c"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "a \n b \n c"
+comments:
+  - table: users
+    tableComment: "a \n b \n c"
+    columnComments:
+      "a \n b \n c": "a \n b \n c"
+      id: "a \n b \n c"
+    columnLabels:
+      "a \n b \n c": ["a \n b \n c"]
+    indexComments:
+      "a \n b \n c": "a \n b \n c"
+    labels: ["a \n b \n c"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

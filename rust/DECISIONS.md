@@ -128,18 +128,19 @@ Consequences: dependency choices are checked for C, FFI, WASM and spawned progra
 Temporary scaffolding that the lift removes (the Go fallback in `rust/app`, the cgo bindings of
 bridged units, ADR-002) is not an exception.
 
-### Exceptions awaiting the user's approval
-1. `drivers-sqlite-rs` links C SQLite 3.54.1 through `rusqlite` (`libsqlite3-sys`, bundled, FFI).
-   It is the same SQLite library the Go build bundles. Pure-Rust alternatives either
-   reimplement SQLite (e.g. Limbo/turso) or parse the file format, and neither reproduces
-   `sqlite_master` text, pragmas and the SQL parser that the driver relies on. Proposal: keep
-   C SQLite (approval needed), or evaluate a pure-Rust engine and accept the differences it brings.
-2. tbls features that run external programs by design, kept because they are the user-facing
-   contract (ADR-004): external subcommands (`tbls-<name>` on `PATH`, `cmd/root.go`) and external
-   drivers (`tbls-driver-<name>`, `datasource`). Proposal: keep (approval needed).
-3. To be flagged when reached: TLS for database connections (rustls needs a crypto provider;
-   `ring` and `aws-lc-rs` contain C and assembly, `rustls-rustcrypto` is pure Rust) and the cloud
-   SDKs (AWS, Google, Databricks, Snowflake).
+### Exceptions
+1. Pending evaluation (the user asked for it before deciding, 2026-12-10): `drivers-sqlite-rs`
+   links C SQLite 3.54.1 through `rusqlite` (`libsqlite3-sys`, bundled, FFI). A pure-Rust engine
+   (Turso/Limbo and any other native option) is being evaluated against the catalog queries and
+   pragmas tbls uses: [research/pure-rust-sqlite.md](research/pure-rust-sqlite.md).
+2. Approved (2026-12-10, by the user): external subcommands (`tbls-<name>` on `PATH`,
+   `cmd/root.go`) and external drivers (`tbls-driver-<name>`, `datasource`). They are intentional
+   extensibility features, not implementation dependencies. Built-in functionality must not
+   depend on external executables.
+3. Rule (2026-12-10, by the user): pure Rust applies to transitive dependencies too, including TLS,
+   cryptography and the cloud SDKs. C, FFI, WASM or external executables need the user's approval
+   before they are introduced, even as a shortcut. Check every new dependency tree (`cargo tree`,
+   build scripts, `links =`, `cc`/`bindgen`/`*-sys` crates) before adopting it.
 
 ## ADR-012: Review of the graphviz-pure diagrams (ADR-009 acceptance)
 Status: accepted (2026-12-10); the re-recording it allows happens when the ER renderer is wired

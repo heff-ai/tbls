@@ -1,0 +1,29 @@
+name: "2020-02-30"
+desc: "2020-02-30"
+labels: ["2020-02-30", "x"]
+viewpoints:
+  - name: "2020-02-30"
+    desc: "2020-02-30"
+    tables: [users]
+    groups:
+      - name: "2020-02-30"
+        desc: "2020-02-30"
+        tables: [users]
+        color: "2020-02-30"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "2020-02-30"
+comments:
+  - table: users
+    tableComment: "2020-02-30"
+    columnComments:
+      "2020-02-30": "2020-02-30"
+      id: "2020-02-30"
+    columnLabels:
+      "2020-02-30": ["2020-02-30"]
+    indexComments:
+      "2020-02-30": "2020-02-30"
+    labels: ["2020-02-30"]

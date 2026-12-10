@@ -1,0 +1,44 @@
+name: "1% b|<"
+desc: "1% b|<"
+labels: ["1% b|<", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["1% b|<"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["1% b|<"]
+    excludeTables: ["1% b|<"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "1% b|<"
+    desc: "1% b|<"
+    tables: [users]
+    groups:
+      - name: "1% b|<"
+        desc: "1% b|<"
+        tables: [users]
+        color: "1% b|<"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "1% b|<"
+comments:
+  - table: users
+    tableComment: "1% b|<"
+    columnComments:
+      "1% b|<": "1% b|<"
+      id: "1% b|<"
+    columnLabels:
+      "1% b|<": ["1% b|<"]
+    indexComments:
+      "1% b|<": "1% b|<"
+    labels: ["1% b|<"]
+baseUrl: "1% b|<"

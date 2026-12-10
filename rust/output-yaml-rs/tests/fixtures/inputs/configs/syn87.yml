@@ -1,0 +1,35 @@
+name: ".Inf"
+desc: ".Inf"
+labels: [".Inf", "x"]
+format:
+  adjust: true
+  number: true
+include:
+  - "users"
+  - ".Inf"
+viewpoints:
+  - name: ".Inf"
+    desc: ".Inf"
+    tables: [users]
+    groups:
+      - name: ".Inf"
+        desc: ".Inf"
+        tables: [users]
+        color: ".Inf"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: ".Inf"
+comments:
+  - table: users
+    tableComment: ".Inf"
+    columnComments:
+      ".Inf": ".Inf"
+      id: ".Inf"
+    columnLabels:
+      ".Inf": [".Inf"]
+    indexComments:
+      ".Inf": ".Inf"
+    labels: [".Inf"]

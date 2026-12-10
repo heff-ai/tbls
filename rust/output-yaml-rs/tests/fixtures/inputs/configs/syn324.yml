@@ -1,0 +1,44 @@
+name: " \n\r,\"<a?"
+desc: " \n\r,\"<a?"
+labels: [" \n\r,\"<a?", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: [" \n\r,\"<a?"]
+  requireColumnComment:
+    enabled: false
+    exclude: [" \n\r,\"<a?"]
+    excludeTables: [" \n\r,\"<a?"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: " \n\r,\"<a?"
+    desc: " \n\r,\"<a?"
+    tables: [users]
+    groups:
+      - name: " \n\r,\"<a?"
+        desc: " \n\r,\"<a?"
+        tables: [users]
+        color: " \n\r,\"<a?"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: " \n\r,\"<a?"
+comments:
+  - table: users
+    tableComment: " \n\r,\"<a?"
+    columnComments:
+      " \n\r,\"<a?": " \n\r,\"<a?"
+      id: " \n\r,\"<a?"
+    columnLabels:
+      " \n\r,\"<a?": [" \n\r,\"<a?"]
+    indexComments:
+      " \n\r,\"<a?": " \n\r,\"<a?"
+    labels: [" \n\r,\"<a?"]
+baseUrl: " \n\r,\"<a?"

@@ -1,0 +1,32 @@
+name: "99999999999999999999x"
+desc: "99999999999999999999x"
+labels: ["99999999999999999999x", "x"]
+viewpoints:
+  - name: "99999999999999999999x"
+    desc: "99999999999999999999x"
+    tables: [users]
+    groups:
+      - name: "99999999999999999999x"
+        desc: "99999999999999999999x"
+        tables: [users]
+        color: "99999999999999999999x"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "99999999999999999999x"
+comments:
+  - table: users
+    tableComment: "99999999999999999999x"
+    columnComments:
+      "99999999999999999999x": "99999999999999999999x"
+      id: "99999999999999999999x"
+    columnLabels:
+      "99999999999999999999x": ["99999999999999999999x"]
+    indexComments:
+      "99999999999999999999x": "99999999999999999999x"
+    labels: ["99999999999999999999x"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

@@ -1,0 +1,40 @@
+name: "True"
+desc: "True"
+labels: ["True", "x"]
+format:
+  adjust: true
+  number: true
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "True"
+viewpoints:
+  - name: "True"
+    desc: "True"
+    tables: [users]
+    groups:
+      - name: "True"
+        desc: "True"
+        tables: [users]
+        color: "True"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "True"
+comments:
+  - table: users
+    tableComment: "True"
+    columnComments:
+      "True": "True"
+      id: "True"
+    columnLabels:
+      "True": ["True"]
+    indexComments:
+      "True": "True"
+    labels: ["True"]

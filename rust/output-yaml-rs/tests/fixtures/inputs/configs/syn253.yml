@@ -1,0 +1,37 @@
+name: "\n*&bé<0}\\-"
+desc: "\n*&bé<0}\\-"
+labels: ["\n*&bé<0}\\-", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "\n*&bé<0}\\-"
+viewpoints:
+  - name: "\n*&bé<0}\\-"
+    desc: "\n*&bé<0}\\-"
+    tables: [users]
+    groups:
+      - name: "\n*&bé<0}\\-"
+        desc: "\n*&bé<0}\\-"
+        tables: [users]
+        color: "\n*&bé<0}\\-"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\n*&bé<0}\\-"
+comments:
+  - table: users
+    tableComment: "\n*&bé<0}\\-"
+    columnComments:
+      "\n*&bé<0}\\-": "\n*&bé<0}\\-"
+      id: "\n*&bé<0}\\-"
+    columnLabels:
+      "\n*&bé<0}\\-": ["\n*&bé<0}\\-"]
+    indexComments:
+      "\n*&bé<0}\\-": "\n*&bé<0}\\-"
+    labels: ["\n*&bé<0}\\-"]

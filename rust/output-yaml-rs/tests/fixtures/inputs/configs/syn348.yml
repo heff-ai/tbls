@@ -1,0 +1,44 @@
+name: ".#!'1,:"
+desc: ".#!'1,:"
+labels: [".#!'1,:", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: [".#!'1,:"]
+  requireColumnComment:
+    enabled: false
+    exclude: [".#!'1,:"]
+    excludeTables: [".#!'1,:"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: ".#!'1,:"
+    desc: ".#!'1,:"
+    tables: [users]
+    groups:
+      - name: ".#!'1,:"
+        desc: ".#!'1,:"
+        tables: [users]
+        color: ".#!'1,:"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: ".#!'1,:"
+comments:
+  - table: users
+    tableComment: ".#!'1,:"
+    columnComments:
+      ".#!'1,:": ".#!'1,:"
+      id: ".#!'1,:"
+    columnLabels:
+      ".#!'1,:": [".#!'1,:"]
+    indexComments:
+      ".#!'1,:": ".#!'1,:"
+    labels: [".#!'1,:"]
+baseUrl: ".#!'1,:"

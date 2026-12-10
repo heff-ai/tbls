@@ -138,7 +138,6 @@ pub struct RequireViewpoints {
 // The rule checks (`Check` methods of `config/lint.go`) and the report of `cmd/lint.go`.
 // ---------------------------------------------------------------------------------------
 
-
 /// Go `config.RuleWarn`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RuleWarn {
@@ -404,7 +403,10 @@ impl UnrelatedTable {
             let us: Vec<String> = ut.iter().map(|n| n.to_string()).collect();
             warns.push(RuleWarn::new(
                 s.name.clone(),
-                format!("unrelated (isolated) table exists. {}", go_string_slice(&us)),
+                format!(
+                    "unrelated (isolated) table exists. {}",
+                    go_string_slice(&us)
+                ),
             ));
         }
         Ok(warns)
@@ -480,8 +482,11 @@ impl DuplicateRelations {
             if matches(exclude, tname) || matches(exclude, pname) {
                 continue;
             }
-            let mut columns: Vec<String> =
-                r.columns.iter().map(|&c| s.column(c).name.clone()).collect();
+            let mut columns: Vec<String> = r
+                .columns
+                .iter()
+                .map(|&c| s.column(c).name.clone())
+                .collect();
             columns.sort();
             let mut parent_columns: Vec<String> = r
                 .parent_columns
@@ -633,11 +638,7 @@ impl RequireViewpoints {
             if matches(exclude, &t.name) || matches(&self.exclude, &t.name) {
                 continue;
             }
-            let included = s
-                .viewpoints
-                .0
-                .iter()
-                .any(|v| v.tables.iter().any(|vt| *vt == t.name));
+            let included = s.viewpoints.0.iter().any(|v| v.tables.contains(&t.name));
             if included {
                 continue;
             }

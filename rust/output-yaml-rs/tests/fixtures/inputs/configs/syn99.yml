@@ -1,0 +1,32 @@
+name: "23:59"
+desc: "23:59"
+labels: ["23:59", "x"]
+format:
+  adjust: true
+  number: true
+viewpoints:
+  - name: "23:59"
+    desc: "23:59"
+    tables: [users]
+    groups:
+      - name: "23:59"
+        desc: "23:59"
+        tables: [users]
+        color: "23:59"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "23:59"
+comments:
+  - table: users
+    tableComment: "23:59"
+    columnComments:
+      "23:59": "23:59"
+      id: "23:59"
+    columnLabels:
+      "23:59": ["23:59"]
+    indexComments:
+      "23:59": "23:59"
+    labels: ["23:59"]

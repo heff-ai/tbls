@@ -1,0 +1,40 @@
+name: "\"<'\n-=b-"
+desc: "\"<'\n-=b-"
+labels: ["\"<'\n-=b-", "x"]
+format:
+  adjust: true
+  number: true
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "\"<'\n-=b-"
+viewpoints:
+  - name: "\"<'\n-=b-"
+    desc: "\"<'\n-=b-"
+    tables: [users]
+    groups:
+      - name: "\"<'\n-=b-"
+        desc: "\"<'\n-=b-"
+        tables: [users]
+        color: "\"<'\n-=b-"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\"<'\n-=b-"
+comments:
+  - table: users
+    tableComment: "\"<'\n-=b-"
+    columnComments:
+      "\"<'\n-=b-": "\"<'\n-=b-"
+      id: "\"<'\n-=b-"
+    columnLabels:
+      "\"<'\n-=b-": ["\"<'\n-=b-"]
+    indexComments:
+      "\"<'\n-=b-": "\"<'\n-=b-"
+    labels: ["\"<'\n-=b-"]

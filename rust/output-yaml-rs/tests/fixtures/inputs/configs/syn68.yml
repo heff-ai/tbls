@@ -1,0 +1,40 @@
+name: "0o17"
+desc: "0o17"
+labels: ["0o17", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["0o17"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["0o17"]
+    excludeTables: ["0o17"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "0o17"
+    desc: "0o17"
+    tables: [users]
+    groups:
+      - name: "0o17"
+        desc: "0o17"
+        tables: [users]
+        color: "0o17"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "0o17"
+comments:
+  - table: users
+    tableComment: "0o17"
+    columnComments:
+      "0o17": "0o17"
+      id: "0o17"
+    columnLabels:
+      "0o17": ["0o17"]
+    indexComments:
+      "0o17": "0o17"
+    labels: ["0o17"]

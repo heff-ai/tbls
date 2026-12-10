@@ -1,0 +1,47 @@
+name: "a\u0001b"
+desc: "a\u0001b"
+labels: ["a\u0001b", "x"]
+format:
+  adjust: true
+  number: true
+include:
+  - "users"
+  - "a\u0001b"
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["a\u0001b"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["a\u0001b"]
+    excludeTables: ["a\u0001b"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "a\u0001b"
+    desc: "a\u0001b"
+    tables: [users]
+    groups:
+      - name: "a\u0001b"
+        desc: "a\u0001b"
+        tables: [users]
+        color: "a\u0001b"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "a\u0001b"
+comments:
+  - table: users
+    tableComment: "a\u0001b"
+    columnComments:
+      "a\u0001b": "a\u0001b"
+      id: "a\u0001b"
+    columnLabels:
+      "a\u0001b": ["a\u0001b"]
+    indexComments:
+      "a\u0001b": "a\u0001b"
+    labels: ["a\u0001b"]
+baseUrl: "a\u0001b"

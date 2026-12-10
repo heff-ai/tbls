@@ -1,0 +1,43 @@
+name: "24:00"
+desc: "24:00"
+labels: ["24:00", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["24:00"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["24:00"]
+    excludeTables: ["24:00"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "24:00"
+    desc: "24:00"
+    tables: [users]
+    groups:
+      - name: "24:00"
+        desc: "24:00"
+        tables: [users]
+        color: "24:00"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "24:00"
+comments:
+  - table: users
+    tableComment: "24:00"
+    columnComments:
+      "24:00": "24:00"
+      id: "24:00"
+    columnLabels:
+      "24:00": ["24:00"]
+    indexComments:
+      "24:00": "24:00"
+    labels: ["24:00"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

@@ -102,13 +102,64 @@ impl MultiLineState {
     }
 }
 
+/// A Go `[]rune` used as a buffer: truncating keeps the backing array, and Go code
+/// reslices it beyond its length (`c.buf[:c.notSpaceCharPos]` after `c.buf = c.buf[:0]`),
+/// reading the runes still stored there.
+#[derive(Default)]
+struct GoBuf {
+    data: Vec<char>,
+    len: usize,
+}
+
+impl GoBuf {
+    fn push(&mut self, r: char) {
+        if self.len < self.data.len() {
+            self.data[self.len] = r;
+        } else {
+            self.data.push(r);
+        }
+        self.len += 1;
+    }
+    fn clear(&mut self) {
+        self.len = 0;
+    }
+    fn pop(&mut self) {
+        self.len = self.len.saturating_sub(1);
+    }
+    fn prefix(&self, n: usize) -> Result<&[char]> {
+        self.data
+            .get(..n)
+            .ok_or_else(|| bad("buffer resliced beyond what was ever written (Go's capacity)"))
+    }
+    fn reslice(&mut self, n: usize) -> Result<()> {
+        if n > self.data.len() {
+            return Err(bad("buffer resliced beyond what was ever written (Go's capacity)"));
+        }
+        self.len = n;
+        Ok(())
+    }
+}
+
+impl std::ops::Deref for GoBuf {
+    type Target = [char];
+    fn deref(&self) -> &[char] {
+        &self.data[..self.len]
+    }
+}
+
+impl std::ops::DerefMut for GoBuf {
+    fn deref_mut(&mut self) -> &mut [char] {
+        &mut self.data[..self.len]
+    }
+}
+
 struct Context {
     idx: usize,
     size: usize,
     not_space_char_pos: usize,
     not_space_org_char_pos: usize,
     src: Vec<char>,
-    buf: Vec<char>,
+    buf: GoBuf,
     obuf: Vec<char>,
     tokens: Vec<TokId>,
     mstate: Option<MultiLineState>,
@@ -144,7 +195,7 @@ impl Context {
             not_space_char_pos: 0,
             not_space_org_char_pos: 0,
             src,
-            buf: Vec::new(),
+            buf: GoBuf::default(),
             obuf: Vec::new(),
             tokens: Vec::new(),
             mstate: None,
@@ -232,7 +283,11 @@ impl Context {
         let diff = self.obuf.len() - buflen;
         if diff > 0 {
             self.obuf.truncate(buflen);
-            self.buf = self.buffered_src()?;
+            if self.is_multi_line() {
+                return Err(bad("multi-line buffer reassigned from a trimmed copy"));
+            }
+            // `c.buf = c.bufferedSrc()`: the same backing array, resliced.
+            self.buf.reslice(self.not_space_char_pos)?;
         }
         Ok(())
     }
@@ -290,10 +345,8 @@ impl Context {
         self.mstate.is_some()
     }
     fn buffered_src(&self) -> Result<Vec<char>> {
-        if self.not_space_char_pos > self.buf.len() {
-            return Err(bad("buffer slice beyond its length"));
-        }
-        let mut src: Vec<char> = self.buf[..self.not_space_char_pos].to_vec();
+        // `c.buf[:c.notSpaceCharPos]` may read past `len` into the backing array.
+        let mut src: Vec<char> = self.buf.prefix(self.not_space_char_pos)?.to_vec();
         if let Some(m) = &self.mstate {
             if m.has_trim_all_end_newline_opt() {
                 while src.last() == Some(&'\n') {

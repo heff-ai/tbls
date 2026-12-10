@@ -1,0 +1,32 @@
+name: "\n a"
+desc: "\n a"
+labels: ["\n a", "x"]
+format:
+  adjust: true
+  number: true
+viewpoints:
+  - name: "\n a"
+    desc: "\n a"
+    tables: [users]
+    groups:
+      - name: "\n a"
+        desc: "\n a"
+        tables: [users]
+        color: "\n a"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\n a"
+comments:
+  - table: users
+    tableComment: "\n a"
+    columnComments:
+      "\n a": "\n a"
+      id: "\n a"
+    columnLabels:
+      "\n a": ["\n a"]
+    indexComments:
+      "\n a": "\n a"
+    labels: ["\n a"]

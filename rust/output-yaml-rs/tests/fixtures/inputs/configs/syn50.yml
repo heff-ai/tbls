@@ -1,0 +1,40 @@
+name: "off"
+desc: "off"
+labels: ["off", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["off"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["off"]
+    excludeTables: ["off"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "off"
+    desc: "off"
+    tables: [users]
+    groups:
+      - name: "off"
+        desc: "off"
+        tables: [users]
+        color: "off"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "off"
+comments:
+  - table: users
+    tableComment: "off"
+    columnComments:
+      "off": "off"
+      id: "off"
+    columnLabels:
+      "off": ["off"]
+    indexComments:
+      "off": "off"
+    labels: ["off"]

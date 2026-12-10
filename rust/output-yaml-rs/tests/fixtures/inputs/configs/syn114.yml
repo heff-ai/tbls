@@ -1,0 +1,44 @@
+name: "2020-1-01"
+desc: "2020-1-01"
+labels: ["2020-1-01", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["2020-1-01"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["2020-1-01"]
+    excludeTables: ["2020-1-01"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "2020-1-01"
+    desc: "2020-1-01"
+    tables: [users]
+    groups:
+      - name: "2020-1-01"
+        desc: "2020-1-01"
+        tables: [users]
+        color: "2020-1-01"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "2020-1-01"
+comments:
+  - table: users
+    tableComment: "2020-1-01"
+    columnComments:
+      "2020-1-01": "2020-1-01"
+      id: "2020-1-01"
+    columnLabels:
+      "2020-1-01": ["2020-1-01"]
+    indexComments:
+      "2020-1-01": "2020-1-01"
+    labels: ["2020-1-01"]
+baseUrl: "2020-1-01"

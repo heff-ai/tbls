@@ -1,0 +1,29 @@
+name: "0X1.8P3"
+desc: "0X1.8P3"
+labels: ["0X1.8P3", "x"]
+viewpoints:
+  - name: "0X1.8P3"
+    desc: "0X1.8P3"
+    tables: [users]
+    groups:
+      - name: "0X1.8P3"
+        desc: "0X1.8P3"
+        tables: [users]
+        color: "0X1.8P3"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "0X1.8P3"
+comments:
+  - table: users
+    tableComment: "0X1.8P3"
+    columnComments:
+      "0X1.8P3": "0X1.8P3"
+      id: "0X1.8P3"
+    columnLabels:
+      "0X1.8P3": ["0X1.8P3"]
+    indexComments:
+      "0X1.8P3": "0X1.8P3"
+    labels: ["0X1.8P3"]

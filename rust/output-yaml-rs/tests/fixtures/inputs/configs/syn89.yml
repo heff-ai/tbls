@@ -1,0 +1,37 @@
+name: "NaN"
+desc: "NaN"
+labels: ["NaN", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "NaN"
+viewpoints:
+  - name: "NaN"
+    desc: "NaN"
+    tables: [users]
+    groups:
+      - name: "NaN"
+        desc: "NaN"
+        tables: [users]
+        color: "NaN"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "NaN"
+comments:
+  - table: users
+    tableComment: "NaN"
+    columnComments:
+      "NaN": "NaN"
+      id: "NaN"
+    columnLabels:
+      "NaN": ["NaN"]
+    indexComments:
+      "NaN": "NaN"
+    labels: ["NaN"]

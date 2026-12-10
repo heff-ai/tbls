@@ -1,0 +1,32 @@
+name: "\n?\t\r{`{1 "
+desc: "\n?\t\r{`{1 "
+labels: ["\n?\t\r{`{1 ", "x"]
+format:
+  adjust: true
+  number: true
+viewpoints:
+  - name: "\n?\t\r{`{1 "
+    desc: "\n?\t\r{`{1 "
+    tables: [users]
+    groups:
+      - name: "\n?\t\r{`{1 "
+        desc: "\n?\t\r{`{1 "
+        tables: [users]
+        color: "\n?\t\r{`{1 "
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\n?\t\r{`{1 "
+comments:
+  - table: users
+    tableComment: "\n?\t\r{`{1 "
+    columnComments:
+      "\n?\t\r{`{1 ": "\n?\t\r{`{1 "
+      id: "\n?\t\r{`{1 "
+    columnLabels:
+      "\n?\t\r{`{1 ": ["\n?\t\r{`{1 "]
+    indexComments:
+      "\n?\t\r{`{1 ": "\n?\t\r{`{1 "
+    labels: ["\n?\t\r{`{1 "]

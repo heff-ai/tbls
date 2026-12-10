@@ -1,0 +1,43 @@
+name: "2019-02-29"
+desc: "2019-02-29"
+labels: ["2019-02-29", "x"]
+format:
+  adjust: true
+  number: true
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "2019-02-29"
+viewpoints:
+  - name: "2019-02-29"
+    desc: "2019-02-29"
+    tables: [users]
+    groups:
+      - name: "2019-02-29"
+        desc: "2019-02-29"
+        tables: [users]
+        color: "2019-02-29"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "2019-02-29"
+comments:
+  - table: users
+    tableComment: "2019-02-29"
+    columnComments:
+      "2019-02-29": "2019-02-29"
+      id: "2019-02-29"
+    columnLabels:
+      "2019-02-29": ["2019-02-29"]
+    indexComments:
+      "2019-02-29": "2019-02-29"
+    labels: ["2019-02-29"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

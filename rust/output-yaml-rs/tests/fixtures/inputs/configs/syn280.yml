@@ -1,0 +1,46 @@
+name: ":a\"@\r["
+desc: ":a\"@\r["
+labels: [":a\"@\r[", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: [":a\"@\r["]
+  requireColumnComment:
+    enabled: false
+    exclude: [":a\"@\r["]
+    excludeTables: [":a\"@\r["]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: ":a\"@\r["
+    desc: ":a\"@\r["
+    tables: [users]
+    groups:
+      - name: ":a\"@\r["
+        desc: ":a\"@\r["
+        tables: [users]
+        color: ":a\"@\r["
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: ":a\"@\r["
+comments:
+  - table: users
+    tableComment: ":a\"@\r["
+    columnComments:
+      ":a\"@\r[": ":a\"@\r["
+      id: ":a\"@\r["
+    columnLabels:
+      ":a\"@\r[": [":a\"@\r["]
+    indexComments:
+      ":a\"@\r[": ":a\"@\r["
+    labels: [":a\"@\r["]
+detectVirtualRelations:
+  enabled: true
+  strategy: default
+templates:
+  md:
+    index: ":a\"@\r["

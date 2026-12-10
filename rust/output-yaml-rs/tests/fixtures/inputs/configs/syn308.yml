@@ -1,0 +1,43 @@
+name: "0!\t\\  ="
+desc: "0!\t\\  ="
+labels: ["0!\t\\  =", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["0!\t\\  ="]
+  requireColumnComment:
+    enabled: false
+    exclude: ["0!\t\\  ="]
+    excludeTables: ["0!\t\\  ="]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "0!\t\\  ="
+    desc: "0!\t\\  ="
+    tables: [users]
+    groups:
+      - name: "0!\t\\  ="
+        desc: "0!\t\\  ="
+        tables: [users]
+        color: "0!\t\\  ="
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "0!\t\\  ="
+comments:
+  - table: users
+    tableComment: "0!\t\\  ="
+    columnComments:
+      "0!\t\\  =": "0!\t\\  ="
+      id: "0!\t\\  ="
+    columnLabels:
+      "0!\t\\  =": ["0!\t\\  ="]
+    indexComments:
+      "0!\t\\  =": "0!\t\\  ="
+    labels: ["0!\t\\  ="]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

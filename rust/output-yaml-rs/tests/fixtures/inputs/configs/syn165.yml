@@ -1,0 +1,40 @@
+name: "\n"
+desc: "\n"
+labels: ["\n", "x"]
+format:
+  adjust: true
+  number: true
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "\n"
+viewpoints:
+  - name: "\n"
+    desc: "\n"
+    tables: [users]
+    groups:
+      - name: "\n"
+        desc: "\n"
+        tables: [users]
+        color: "\n"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\n"
+comments:
+  - table: users
+    tableComment: "\n"
+    columnComments:
+      "\n": "\n"
+      id: "\n"
+    columnLabels:
+      "\n": ["\n"]
+    indexComments:
+      "\n": "\n"
+    labels: ["\n"]

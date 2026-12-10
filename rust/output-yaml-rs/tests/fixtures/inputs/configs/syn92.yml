@@ -1,0 +1,43 @@
+name: "-9223372036854775809"
+desc: "-9223372036854775809"
+labels: ["-9223372036854775809", "x"]
+include:
+  - "users"
+  - "-9223372036854775809"
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["-9223372036854775809"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["-9223372036854775809"]
+    excludeTables: ["-9223372036854775809"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "-9223372036854775809"
+    desc: "-9223372036854775809"
+    tables: [users]
+    groups:
+      - name: "-9223372036854775809"
+        desc: "-9223372036854775809"
+        tables: [users]
+        color: "-9223372036854775809"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "-9223372036854775809"
+comments:
+  - table: users
+    tableComment: "-9223372036854775809"
+    columnComments:
+      "-9223372036854775809": "-9223372036854775809"
+      id: "-9223372036854775809"
+    columnLabels:
+      "-9223372036854775809": ["-9223372036854775809"]
+    indexComments:
+      "-9223372036854775809": "-9223372036854775809"
+    labels: ["-9223372036854775809"]

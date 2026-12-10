@@ -1,0 +1,40 @@
+name: "a\n&b"
+desc: "a\n&b"
+labels: ["a\n&b", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["a\n&b"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["a\n&b"]
+    excludeTables: ["a\n&b"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "a\n&b"
+    desc: "a\n&b"
+    tables: [users]
+    groups:
+      - name: "a\n&b"
+        desc: "a\n&b"
+        tables: [users]
+        color: "a\n&b"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "a\n&b"
+comments:
+  - table: users
+    tableComment: "a\n&b"
+    columnComments:
+      "a\n&b": "a\n&b"
+      id: "a\n&b"
+    columnLabels:
+      "a\n&b": ["a\n&b"]
+    indexComments:
+      "a\n&b": "a\n&b"
+    labels: ["a\n&b"]

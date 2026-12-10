@@ -1,0 +1,43 @@
+name: ">\r . 0 "
+desc: ">\r . 0 "
+labels: [">\r . 0 ", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: [">\r . 0 "]
+  requireColumnComment:
+    enabled: false
+    exclude: [">\r . 0 "]
+    excludeTables: [">\r . 0 "]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: ">\r . 0 "
+    desc: ">\r . 0 "
+    tables: [users]
+    groups:
+      - name: ">\r . 0 "
+        desc: ">\r . 0 "
+        tables: [users]
+        color: ">\r . 0 "
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: ">\r . 0 "
+comments:
+  - table: users
+    tableComment: ">\r . 0 "
+    columnComments:
+      ">\r . 0 ": ">\r . 0 "
+      id: ">\r . 0 "
+    columnLabels:
+      ">\r . 0 ": [">\r . 0 "]
+    indexComments:
+      ">\r . 0 ": ">\r . 0 "
+    labels: [">\r . 0 "]
+templates:
+  md:
+    index: ">\r . 0 "

@@ -1,0 +1,40 @@
+name: "b *\n"
+desc: "b *\n"
+labels: ["b *\n", "x"]
+format:
+  adjust: true
+  number: true
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "b *\n"
+viewpoints:
+  - name: "b *\n"
+    desc: "b *\n"
+    tables: [users]
+    groups:
+      - name: "b *\n"
+        desc: "b *\n"
+        tables: [users]
+        color: "b *\n"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "b *\n"
+comments:
+  - table: users
+    tableComment: "b *\n"
+    columnComments:
+      "b *\n": "b *\n"
+      id: "b *\n"
+    columnLabels:
+      "b *\n": ["b *\n"]
+    indexComments:
+      "b *\n": "b *\n"
+    labels: ["b *\n"]

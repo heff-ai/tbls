@@ -1,0 +1,47 @@
+name: "no"
+desc: "no"
+labels: ["no", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["no"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["no"]
+    excludeTables: ["no"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "no"
+    desc: "no"
+    tables: [users]
+    groups:
+      - name: "no"
+        desc: "no"
+        tables: [users]
+        color: "no"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "no"
+comments:
+  - table: users
+    tableComment: "no"
+    columnComments:
+      "no": "no"
+      id: "no"
+    columnLabels:
+      "no": ["no"]
+    indexComments:
+      "no": "no"
+    labels: ["no"]
+baseUrl: "no"
+templates:
+  md:
+    index: "no"

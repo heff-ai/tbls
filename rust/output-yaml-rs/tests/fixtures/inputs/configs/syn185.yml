@@ -1,0 +1,37 @@
+name: "a  \nb"
+desc: "a  \nb"
+labels: ["a  \nb", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "a  \nb"
+viewpoints:
+  - name: "a  \nb"
+    desc: "a  \nb"
+    tables: [users]
+    groups:
+      - name: "a  \nb"
+        desc: "a  \nb"
+        tables: [users]
+        color: "a  \nb"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "a  \nb"
+comments:
+  - table: users
+    tableComment: "a  \nb"
+    columnComments:
+      "a  \nb": "a  \nb"
+      id: "a  \nb"
+    columnLabels:
+      "a  \nb": ["a  \nb"]
+    indexComments:
+      "a  \nb": "a  \nb"
+    labels: ["a  \nb"]

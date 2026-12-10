@@ -1,0 +1,28 @@
+{
+ "tables": [
+  {
+   "name": "a",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  }
+ ],
+ "relations": [
+  {
+   "table": "nope",
+   "columns": [
+    "id"
+   ],
+   "parent_table": "a",
+   "parent_columns": [
+    "id"
+   ],
+   "def": "FOREIGN KEY"
+  }
+ ]
+}

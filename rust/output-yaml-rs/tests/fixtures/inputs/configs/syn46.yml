@@ -1,0 +1,40 @@
+name: "TRUE"
+desc: "TRUE"
+labels: ["TRUE", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["TRUE"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["TRUE"]
+    excludeTables: ["TRUE"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "TRUE"
+    desc: "TRUE"
+    tables: [users]
+    groups:
+      - name: "TRUE"
+        desc: "TRUE"
+        tables: [users]
+        color: "TRUE"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "TRUE"
+comments:
+  - table: users
+    tableComment: "TRUE"
+    columnComments:
+      "TRUE": "TRUE"
+      id: "TRUE"
+    columnLabels:
+      "TRUE": ["TRUE"]
+    indexComments:
+      "TRUE": "TRUE"
+    labels: ["TRUE"]

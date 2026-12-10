@@ -1,0 +1,47 @@
+name: "\"~\r\\!]`*"
+desc: "\"~\r\\!]`*"
+labels: ["\"~\r\\!]`*", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["\"~\r\\!]`*"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["\"~\r\\!]`*"]
+    excludeTables: ["\"~\r\\!]`*"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "\"~\r\\!]`*"
+    desc: "\"~\r\\!]`*"
+    tables: [users]
+    groups:
+      - name: "\"~\r\\!]`*"
+        desc: "\"~\r\\!]`*"
+        tables: [users]
+        color: "\"~\r\\!]`*"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\"~\r\\!]`*"
+comments:
+  - table: users
+    tableComment: "\"~\r\\!]`*"
+    columnComments:
+      "\"~\r\\!]`*": "\"~\r\\!]`*"
+      id: "\"~\r\\!]`*"
+    columnLabels:
+      "\"~\r\\!]`*": ["\"~\r\\!]`*"]
+    indexComments:
+      "\"~\r\\!]`*": "\"~\r\\!]`*"
+    labels: ["\"~\r\\!]`*"]
+baseUrl: "\"~\r\\!]`*"
+templates:
+  md:
+    index: "\"~\r\\!]`*"

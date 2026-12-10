@@ -1,0 +1,43 @@
+name: ".nan"
+desc: ".nan"
+labels: [".nan", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: [".nan"]
+  requireColumnComment:
+    enabled: false
+    exclude: [".nan"]
+    excludeTables: [".nan"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: ".nan"
+    desc: ".nan"
+    tables: [users]
+    groups:
+      - name: ".nan"
+        desc: ".nan"
+        tables: [users]
+        color: ".nan"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: ".nan"
+comments:
+  - table: users
+    tableComment: ".nan"
+    columnComments:
+      ".nan": ".nan"
+      id: ".nan"
+    columnLabels:
+      ".nan": [".nan"]
+    indexComments:
+      ".nan": ".nan"
+    labels: [".nan"]
+templates:
+  md:
+    index: ".nan"

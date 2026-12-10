@@ -1,0 +1,29 @@
+name: "1_000"
+desc: "1_000"
+labels: ["1_000", "x"]
+viewpoints:
+  - name: "1_000"
+    desc: "1_000"
+    tables: [users]
+    groups:
+      - name: "1_000"
+        desc: "1_000"
+        tables: [users]
+        color: "1_000"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "1_000"
+comments:
+  - table: users
+    tableComment: "1_000"
+    columnComments:
+      "1_000": "1_000"
+      id: "1_000"
+    columnLabels:
+      "1_000": ["1_000"]
+    indexComments:
+      "1_000": "1_000"
+    labels: ["1_000"]

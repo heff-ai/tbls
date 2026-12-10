@@ -1,0 +1,47 @@
+name: "12:30"
+desc: "12:30"
+labels: ["12:30", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["12:30"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["12:30"]
+    excludeTables: ["12:30"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "12:30"
+    desc: "12:30"
+    tables: [users]
+    groups:
+      - name: "12:30"
+        desc: "12:30"
+        tables: [users]
+        color: "12:30"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "12:30"
+comments:
+  - table: users
+    tableComment: "12:30"
+    columnComments:
+      "12:30": "12:30"
+      id: "12:30"
+    columnLabels:
+      "12:30": ["12:30"]
+    indexComments:
+      "12:30": "12:30"
+    labels: ["12:30"]
+baseUrl: "12:30"
+templates:
+  md:
+    index: "12:30"

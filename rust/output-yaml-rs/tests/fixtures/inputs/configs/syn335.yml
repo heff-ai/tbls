@@ -1,0 +1,29 @@
+name: "\n\r\\1''#1!<"
+desc: "\n\r\\1''#1!<"
+labels: ["\n\r\\1''#1!<", "x"]
+viewpoints:
+  - name: "\n\r\\1''#1!<"
+    desc: "\n\r\\1''#1!<"
+    tables: [users]
+    groups:
+      - name: "\n\r\\1''#1!<"
+        desc: "\n\r\\1''#1!<"
+        tables: [users]
+        color: "\n\r\\1''#1!<"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\n\r\\1''#1!<"
+comments:
+  - table: users
+    tableComment: "\n\r\\1''#1!<"
+    columnComments:
+      "\n\r\\1''#1!<": "\n\r\\1''#1!<"
+      id: "\n\r\\1''#1!<"
+    columnLabels:
+      "\n\r\\1''#1!<": ["\n\r\\1''#1!<"]
+    indexComments:
+      "\n\r\\1''#1!<": "\n\r\\1''#1!<"
+    labels: ["\n\r\\1''#1!<"]

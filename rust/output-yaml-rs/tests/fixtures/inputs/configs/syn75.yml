@@ -1,0 +1,32 @@
+name: "1E3"
+desc: "1E3"
+labels: ["1E3", "x"]
+format:
+  adjust: true
+  number: true
+viewpoints:
+  - name: "1E3"
+    desc: "1E3"
+    tables: [users]
+    groups:
+      - name: "1E3"
+        desc: "1E3"
+        tables: [users]
+        color: "1E3"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "1E3"
+comments:
+  - table: users
+    tableComment: "1E3"
+    columnComments:
+      "1E3": "1E3"
+      id: "1E3"
+    columnLabels:
+      "1E3": ["1E3"]
+    indexComments:
+      "1E3": "1E3"
+    labels: ["1E3"]

@@ -1,0 +1,37 @@
+name: "1_"
+desc: "1_"
+labels: ["1_", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "1_"
+viewpoints:
+  - name: "1_"
+    desc: "1_"
+    tables: [users]
+    groups:
+      - name: "1_"
+        desc: "1_"
+        tables: [users]
+        color: "1_"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "1_"
+comments:
+  - table: users
+    tableComment: "1_"
+    columnComments:
+      "1_": "1_"
+      id: "1_"
+    columnLabels:
+      "1_": ["1_"]
+    indexComments:
+      "1_": "1_"
+    labels: ["1_"]

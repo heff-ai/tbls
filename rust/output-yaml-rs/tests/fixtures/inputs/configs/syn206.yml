@@ -1,0 +1,40 @@
+name: "-1b, "
+desc: "-1b, "
+labels: ["-1b, ", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["-1b, "]
+  requireColumnComment:
+    enabled: false
+    exclude: ["-1b, "]
+    excludeTables: ["-1b, "]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "-1b, "
+    desc: "-1b, "
+    tables: [users]
+    groups:
+      - name: "-1b, "
+        desc: "-1b, "
+        tables: [users]
+        color: "-1b, "
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "-1b, "
+comments:
+  - table: users
+    tableComment: "-1b, "
+    columnComments:
+      "-1b, ": "-1b, "
+      id: "-1b, "
+    columnLabels:
+      "-1b, ": ["-1b, "]
+    indexComments:
+      "-1b, ": "-1b, "
+    labels: ["-1b, "]

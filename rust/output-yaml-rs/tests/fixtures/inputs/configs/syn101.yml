@@ -1,0 +1,37 @@
+name: "12:3x"
+desc: "12:3x"
+labels: ["12:3x", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "12:3x"
+viewpoints:
+  - name: "12:3x"
+    desc: "12:3x"
+    tables: [users]
+    groups:
+      - name: "12:3x"
+        desc: "12:3x"
+        tables: [users]
+        color: "12:3x"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "12:3x"
+comments:
+  - table: users
+    tableComment: "12:3x"
+    columnComments:
+      "12:3x": "12:3x"
+      id: "12:3x"
+    columnLabels:
+      "12:3x": ["12:3x"]
+    indexComments:
+      "12:3x": "12:3x"
+    labels: ["12:3x"]

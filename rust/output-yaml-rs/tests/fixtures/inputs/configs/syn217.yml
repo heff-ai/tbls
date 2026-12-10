@@ -1,0 +1,43 @@
+name: ",}]0\n -}<&"
+desc: ",}]0\n -}<&"
+labels: [",}]0\n -}<&", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: ",}]0\n -}<&"
+include:
+  - "users"
+  - ",}]0\n -}<&"
+viewpoints:
+  - name: ",}]0\n -}<&"
+    desc: ",}]0\n -}<&"
+    tables: [users]
+    groups:
+      - name: ",}]0\n -}<&"
+        desc: ",}]0\n -}<&"
+        tables: [users]
+        color: ",}]0\n -}<&"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: ",}]0\n -}<&"
+comments:
+  - table: users
+    tableComment: ",}]0\n -}<&"
+    columnComments:
+      ",}]0\n -}<&": ",}]0\n -}<&"
+      id: ",}]0\n -}<&"
+    columnLabels:
+      ",}]0\n -}<&": [",}]0\n -}<&"]
+    indexComments:
+      ",}]0\n -}<&": ",}]0\n -}<&"
+    labels: [",}]0\n -}<&"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

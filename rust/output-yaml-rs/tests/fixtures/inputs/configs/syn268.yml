@@ -1,0 +1,40 @@
+name: "-b0&\t%!`"
+desc: "-b0&\t%!`"
+labels: ["-b0&\t%!`", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["-b0&\t%!`"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["-b0&\t%!`"]
+    excludeTables: ["-b0&\t%!`"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "-b0&\t%!`"
+    desc: "-b0&\t%!`"
+    tables: [users]
+    groups:
+      - name: "-b0&\t%!`"
+        desc: "-b0&\t%!`"
+        tables: [users]
+        color: "-b0&\t%!`"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "-b0&\t%!`"
+comments:
+  - table: users
+    tableComment: "-b0&\t%!`"
+    columnComments:
+      "-b0&\t%!`": "-b0&\t%!`"
+      id: "-b0&\t%!`"
+    columnLabels:
+      "-b0&\t%!`": ["-b0&\t%!`"]
+    indexComments:
+      "-b0&\t%!`": "-b0&\t%!`"
+    labels: ["-b0&\t%!`"]

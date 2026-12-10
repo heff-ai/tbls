@@ -1,0 +1,32 @@
+name: "yes"
+desc: "yes"
+labels: ["yes", "x"]
+include:
+  - "users"
+  - "yes"
+viewpoints:
+  - name: "yes"
+    desc: "yes"
+    tables: [users]
+    groups:
+      - name: "yes"
+        desc: "yes"
+        tables: [users]
+        color: "yes"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "yes"
+comments:
+  - table: users
+    tableComment: "yes"
+    columnComments:
+      "yes": "yes"
+      id: "yes"
+    columnLabels:
+      "yes": ["yes"]
+    indexComments:
+      "yes": "yes"
+    labels: ["yes"]

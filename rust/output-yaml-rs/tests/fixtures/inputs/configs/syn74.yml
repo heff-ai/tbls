@@ -1,0 +1,40 @@
+name: "1e3"
+desc: "1e3"
+labels: ["1e3", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["1e3"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["1e3"]
+    excludeTables: ["1e3"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "1e3"
+    desc: "1e3"
+    tables: [users]
+    groups:
+      - name: "1e3"
+        desc: "1e3"
+        tables: [users]
+        color: "1e3"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "1e3"
+comments:
+  - table: users
+    tableComment: "1e3"
+    columnComments:
+      "1e3": "1e3"
+      id: "1e3"
+    columnLabels:
+      "1e3": ["1e3"]
+    indexComments:
+      "1e3": "1e3"
+    labels: ["1e3"]

@@ -1,0 +1,32 @@
+name: " \r ,! b%"
+desc: " \r ,! b%"
+labels: [" \r ,! b%", "x"]
+format:
+  adjust: true
+  number: true
+viewpoints:
+  - name: " \r ,! b%"
+    desc: " \r ,! b%"
+    tables: [users]
+    groups:
+      - name: " \r ,! b%"
+        desc: " \r ,! b%"
+        tables: [users]
+        color: " \r ,! b%"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: " \r ,! b%"
+comments:
+  - table: users
+    tableComment: " \r ,! b%"
+    columnComments:
+      " \r ,! b%": " \r ,! b%"
+      id: " \r ,! b%"
+    columnLabels:
+      " \r ,! b%": [" \r ,! b%"]
+    indexComments:
+      " \r ,! b%": " \r ,! b%"
+    labels: [" \r ,! b%"]

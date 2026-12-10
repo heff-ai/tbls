@@ -1,0 +1,37 @@
+name: ",@.b-"
+desc: ",@.b-"
+labels: [",@.b-", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: ",@.b-"
+viewpoints:
+  - name: ",@.b-"
+    desc: ",@.b-"
+    tables: [users]
+    groups:
+      - name: ",@.b-"
+        desc: ",@.b-"
+        tables: [users]
+        color: ",@.b-"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: ",@.b-"
+comments:
+  - table: users
+    tableComment: ",@.b-"
+    columnComments:
+      ",@.b-": ",@.b-"
+      id: ",@.b-"
+    columnLabels:
+      ",@.b-": [",@.b-"]
+    indexComments:
+      ",@.b-": ",@.b-"
+    labels: [",@.b-"]

@@ -1,0 +1,46 @@
+name: "?::\n 'é-"
+desc: "?::\n 'é-"
+labels: ["?::\n 'é-", "x"]
+include:
+  - "users"
+  - "?::\n 'é-"
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["?::\n 'é-"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["?::\n 'é-"]
+    excludeTables: ["?::\n 'é-"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "?::\n 'é-"
+    desc: "?::\n 'é-"
+    tables: [users]
+    groups:
+      - name: "?::\n 'é-"
+        desc: "?::\n 'é-"
+        tables: [users]
+        color: "?::\n 'é-"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "?::\n 'é-"
+comments:
+  - table: users
+    tableComment: "?::\n 'é-"
+    columnComments:
+      "?::\n 'é-": "?::\n 'é-"
+      id: "?::\n 'é-"
+    columnLabels:
+      "?::\n 'é-": ["?::\n 'é-"]
+    indexComments:
+      "?::\n 'é-": "?::\n 'é-"
+    labels: ["?::\n 'é-"]
+templates:
+  md:
+    index: "?::\n 'é-"

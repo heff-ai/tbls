@@ -1,0 +1,44 @@
+name: "N"
+desc: "N"
+labels: ["N", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["N"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["N"]
+    excludeTables: ["N"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "N"
+    desc: "N"
+    tables: [users]
+    groups:
+      - name: "N"
+        desc: "N"
+        tables: [users]
+        color: "N"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "N"
+comments:
+  - table: users
+    tableComment: "N"
+    columnComments:
+      "N": "N"
+      id: "N"
+    columnLabels:
+      "N": ["N"]
+    indexComments:
+      "N": "N"
+    labels: ["N"]
+baseUrl: "N"

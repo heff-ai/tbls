@@ -1,0 +1,40 @@
+name: "1:2"
+desc: "1:2"
+labels: ["1:2", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "1:2"
+include:
+  - "users"
+  - "1:2"
+viewpoints:
+  - name: "1:2"
+    desc: "1:2"
+    tables: [users]
+    groups:
+      - name: "1:2"
+        desc: "1:2"
+        tables: [users]
+        color: "1:2"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "1:2"
+comments:
+  - table: users
+    tableComment: "1:2"
+    columnComments:
+      "1:2": "1:2"
+      id: "1:2"
+    columnLabels:
+      "1:2": ["1:2"]
+    indexComments:
+      "1:2": "1:2"
+    labels: ["1:2"]

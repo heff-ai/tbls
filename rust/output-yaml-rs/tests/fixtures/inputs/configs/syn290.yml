@@ -1,0 +1,40 @@
+name: "\t-.\r "
+desc: "\t-.\r "
+labels: ["\t-.\r ", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["\t-.\r "]
+  requireColumnComment:
+    enabled: false
+    exclude: ["\t-.\r "]
+    excludeTables: ["\t-.\r "]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "\t-.\r "
+    desc: "\t-.\r "
+    tables: [users]
+    groups:
+      - name: "\t-.\r "
+        desc: "\t-.\r "
+        tables: [users]
+        color: "\t-.\r "
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\t-.\r "
+comments:
+  - table: users
+    tableComment: "\t-.\r "
+    columnComments:
+      "\t-.\r ": "\t-.\r "
+      id: "\t-.\r "
+    columnLabels:
+      "\t-.\r ": ["\t-.\r "]
+    indexComments:
+      "\t-.\r ": "\t-.\r "
+    labels: ["\t-.\r "]

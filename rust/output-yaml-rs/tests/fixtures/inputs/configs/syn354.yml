@@ -1,0 +1,44 @@
+name: "&[\n0a~,\r "
+desc: "&[\n0a~,\r "
+labels: ["&[\n0a~,\r ", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["&[\n0a~,\r "]
+  requireColumnComment:
+    enabled: false
+    exclude: ["&[\n0a~,\r "]
+    excludeTables: ["&[\n0a~,\r "]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "&[\n0a~,\r "
+    desc: "&[\n0a~,\r "
+    tables: [users]
+    groups:
+      - name: "&[\n0a~,\r "
+        desc: "&[\n0a~,\r "
+        tables: [users]
+        color: "&[\n0a~,\r "
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "&[\n0a~,\r "
+comments:
+  - table: users
+    tableComment: "&[\n0a~,\r "
+    columnComments:
+      "&[\n0a~,\r ": "&[\n0a~,\r "
+      id: "&[\n0a~,\r "
+    columnLabels:
+      "&[\n0a~,\r ": ["&[\n0a~,\r "]
+    indexComments:
+      "&[\n0a~,\r ": "&[\n0a~,\r "
+    labels: ["&[\n0a~,\r "]
+baseUrl: "&[\n0a~,\r "

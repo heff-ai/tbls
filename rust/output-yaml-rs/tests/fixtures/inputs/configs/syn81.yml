@@ -1,0 +1,40 @@
+name: "1.5e400"
+desc: "1.5e400"
+labels: ["1.5e400", "x"]
+format:
+  adjust: true
+  number: true
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "1.5e400"
+viewpoints:
+  - name: "1.5e400"
+    desc: "1.5e400"
+    tables: [users]
+    groups:
+      - name: "1.5e400"
+        desc: "1.5e400"
+        tables: [users]
+        color: "1.5e400"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "1.5e400"
+comments:
+  - table: users
+    tableComment: "1.5e400"
+    columnComments:
+      "1.5e400": "1.5e400"
+      id: "1.5e400"
+    columnLabels:
+      "1.5e400": ["1.5e400"]
+    indexComments:
+      "1.5e400": "1.5e400"
+    labels: ["1.5e400"]

@@ -1,0 +1,39 @@
+{
+ "name": "e",
+ "tables": [
+  {
+   "name": "a",
+   "type": "BASE TABLE",
+   "columns": [],
+   "indexes": [],
+   "constraints": [],
+   "triggers": [],
+   "labels": [],
+   "referenced_tables": []
+  },
+  {
+   "name": "b",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  }
+ ],
+ "relations": [
+  {
+   "table": "a",
+   "columns": [],
+   "parent_table": "b",
+   "parent_columns": [],
+   "def": "FOREIGN KEY"
+  }
+ ],
+ "functions": [],
+ "enums": [],
+ "labels": [],
+ "viewpoints": []
+}

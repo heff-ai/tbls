@@ -1,0 +1,43 @@
+name: "\ta"
+desc: "\ta"
+labels: ["\ta", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["\ta"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["\ta"]
+    excludeTables: ["\ta"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "\ta"
+    desc: "\ta"
+    tables: [users]
+    groups:
+      - name: "\ta"
+        desc: "\ta"
+        tables: [users]
+        color: "\ta"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\ta"
+comments:
+  - table: users
+    tableComment: "\ta"
+    columnComments:
+      "\ta": "\ta"
+      id: "\ta"
+    columnLabels:
+      "\ta": ["\ta"]
+    indexComments:
+      "\ta": "\ta"
+    labels: ["\ta"]
+templates:
+  md:
+    index: "\ta"

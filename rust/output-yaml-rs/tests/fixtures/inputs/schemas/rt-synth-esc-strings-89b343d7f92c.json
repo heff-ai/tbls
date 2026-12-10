@@ -1,0 +1,22 @@
+{
+ "name": "esc <db> &    \b\f\n\r\t \u0001\u001f  é 😀 \"q\" \\ /",
+ "desc": "<script>alert('x')</script> &amp;",
+ "tables": [
+  {
+   "name": "t<1>&",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "c ",
+     "type": "int",
+     "nullable": false,
+     "comment": "line1\nline2\ttab",
+     "default": "'a'::text",
+     "extra_def": "auto_increment <x>"
+    }
+   ],
+   "comment": "日本語のコメント",
+   "def_": "x"
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+name: "b\r"
+desc: "b\r"
+labels: ["b\r", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "b\r"
+include:
+  - "users"
+  - "b\r"
+viewpoints:
+  - name: "b\r"
+    desc: "b\r"
+    tables: [users]
+    groups:
+      - name: "b\r"
+        desc: "b\r"
+        tables: [users]
+        color: "b\r"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "b\r"
+comments:
+  - table: users
+    tableComment: "b\r"
+    columnComments:
+      "b\r": "b\r"
+      id: "b\r"
+    columnLabels:
+      "b\r": ["b\r"]
+    indexComments:
+      "b\r": "b\r"
+    labels: ["b\r"]

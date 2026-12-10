@@ -1,0 +1,178 @@
+[
+ {
+  "id": "lint-azuresql",
+  "schema": "raw_azuresql",
+  "config": "test_tbls_azuresql.yml",
+  "stdout": "",
+  "code": 0,
+  "schema_path": "lint/schemas/raw_azuresql.json"
+ },
+ {
+  "id": "lint-clickhouse",
+  "schema": "raw_clickhouse",
+  "config": "noconfig.yml",
+  "stdout": "",
+  "code": 0,
+  "schema_path": "lint/schemas/raw_clickhouse.json"
+ },
+ {
+  "id": "lint-detect-relations",
+  "schema": "raw_detect_relations",
+  "config": "test_tbls_detect_relations.yml",
+  "stdout": "comment_stars.user_id: column comment required.\ncomment_stars.comment_post_id: column comment required.\ncomment_stars.comment_user_id: column comment required.\ncomments.post_id: column comment required.\ncomments.user_id: column comment required.\nexternal_refs.ref_id: column comment required.\nhyphen-table.hyphen-column: column comment required.\nlogs.user_id: column comment required.\nlogs.post_id: column comment required.\nlogs.comment_id: column comment required.\nlogs.comment_star_id: column comment required.\nlogs.payload: column comment required.\nposts.user_id: column comment required.\nposts.title: column comment required.\nuser_options.user_id: column comment required.\nuser_options.show_email: column comment required.\nusers.username: column comment required.\nusers.password: column comment required.\ncomment_stars: too many columns. [6/5]\ncomments: too many columns. [6/5]\nlogs: too many columns. [7/5]\npost_comments: too many columns. [7/5]\nposts: too many columns. [7/5]\nusers: too many columns. [6/5]\n\n24 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_detect_relations.json"
+ },
+ {
+  "id": "lint-detect-relations-singular",
+  "schema": "raw_detect_relations_singular",
+  "config": "test_tbls_detect_relations_singular.yml",
+  "stdout": "comment.post_id: column comment required.\ncomment.user_id: column comment required.\ncomment_star.user_id: column comment required.\ncomment_star.comment_post_id: column comment required.\ncomment_star.comment_user_id: column comment required.\nhyphen-table.hyphen-column: column comment required.\nlog.user_id: column comment required.\nlog.post_id: column comment required.\nlog.comment_id: column comment required.\nlog.comment_star_id: column comment required.\nlog.payload: column comment required.\npost.user_id: column comment required.\npost.title: column comment required.\nuser.username: column comment required.\nuser.password: column comment required.\nuser_option.user_id: column comment required.\nuser_option.show_email: column comment required.\ncomment: too many columns. [6/5]\ncomment_star: too many columns. [6/5]\nlog: too many columns. [7/5]\npost: too many columns. [7/5]\npost_comment: too many columns. [7/5]\nuser: too many columns. [6/5]\n\n23 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_detect_relations_singular.json"
+ },
+ {
+  "id": "lint-dict",
+  "schema": "raw_mysql",
+  "config": "dict_test_tbls.yml",
+  "stdout": "",
+  "code": 0,
+  "schema_path": "lint/schemas/raw_mysql.json"
+ },
+ {
+  "id": "lint-dynamodb",
+  "schema": "raw_dynamodb",
+  "config": "test_tbls_dynamodb.yml",
+  "stdout": "",
+  "code": 0,
+  "schema_path": "lint/schemas/raw_dynamodb.json"
+ },
+ {
+  "id": "lint-exclude",
+  "schema": "raw_mysql",
+  "config": "exclude_test_tbls.yml",
+  "stdout": "comment_stars.user_id: column comment required.\ncomment_stars.comment_post_id: column comment required.\ncomment_stars.comment_user_id: column comment required.\ncomments.post_id: column comment required.\ncomments.user_id: column comment required.\ncomments.post_id_desc: column comment required.\nhyphen-table.hyphen-column: column comment required.\nposts.user_id: column comment required.\nposts.title: column comment required.\nuser_options.user_id: column comment required.\nuser_options.show_email: column comment required.\nusers.username: column comment required.\nusers.password: column comment required.\ncomment_stars: too many columns. [6/5]\ncomments: too many columns. [7/5]\npost_comments: too many columns. [7/5]\nposts: too many columns. [7/5]\nusers: too many columns. [6/5]\n\n18 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_mysql.json"
+ },
+ {
+  "id": "lint-font",
+  "schema": "raw_mysql",
+  "config": "font_test_tbls.yml",
+  "stdout": "",
+  "code": 0,
+  "schema_path": "lint/schemas/raw_mysql.json"
+ },
+ {
+  "id": "lint-hide-not-related-column",
+  "schema": "raw_mysql",
+  "config": "test_tbls_hide_not_related_column.yml",
+  "stdout": "comment_stars.user_id: column comment required.\ncomment_stars.comment_post_id: column comment required.\ncomment_stars.comment_user_id: column comment required.\ncomments.post_id: column comment required.\ncomments.user_id: column comment required.\ncomments.post_id_desc: column comment required.\nhyphen-table.hyphen-column: column comment required.\nlogs.user_id: column comment required.\nlogs.post_id: column comment required.\nlogs.comment_id: column comment required.\nlogs.comment_star_id: column comment required.\nlogs.payload: column comment required.\nposts.user_id: column comment required.\nposts.title: column comment required.\nuser_options.user_id: column comment required.\nuser_options.show_email: column comment required.\nusers.username: column comment required.\nusers.password: column comment required.\ncomment_stars: too many columns. [6/5]\ncomments: too many columns. [7/5]\nlogs: too many columns. [7/5]\npost_comments: too many columns. [7/5]\nposts: too many columns. [7/5]\nusers: too many columns. [6/5]\n\n24 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_mysql.json"
+ },
+ {
+  "id": "lint-hide",
+  "schema": "raw_mysql",
+  "config": "hide_test_tbls.yml",
+  "stdout": "",
+  "code": 0,
+  "schema_path": "lint/schemas/raw_mysql.json"
+ },
+ {
+  "id": "lint-mariadb",
+  "schema": "raw_mariadb",
+  "config": "test_tbls.yml",
+  "stdout": "comments.post_id: column comment required.\ncomments.user_id: column comment required.\ncomments.post_id_desc: column comment required.\ncomment_stars.user_id: column comment required.\ncomment_stars.comment_post_id: column comment required.\ncomment_stars.comment_user_id: column comment required.\nhyphen-table.hyphen-column: column comment required.\nlogs.user_id: column comment required.\nlogs.post_id: column comment required.\nlogs.comment_id: column comment required.\nlogs.comment_star_id: column comment required.\nlogs.payload: column comment required.\nposts.user_id: column comment required.\nposts.title: column comment required.\nsame_name_constraints.user_id: column comment required.\nusers.username: column comment required.\nusers.password: column comment required.\nuser_options.user_id: column comment required.\nuser_options.show_email: column comment required.\ncomments: too many columns. [7/5]\ncomment_stars: too many columns. [6/5]\nlogs: too many columns. [7/5]\nposts: too many columns. [7/5]\npost_comments: too many columns. [7/5]\nusers: too many columns. [6/5]\n\n25 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_mariadb.json"
+ },
+ {
+  "id": "lint-mongo",
+  "schema": "raw_mongo",
+  "config": "noconfig.yml",
+  "stdout": "",
+  "code": 0,
+  "schema_path": "lint/schemas/raw_mongo.json"
+ },
+ {
+  "id": "lint-mssql",
+  "schema": "raw_mssql",
+  "config": "test_tbls_mssql.yml",
+  "stdout": "tableWithOutClusterIndex.test1: column comment required.\ntableWithOutClusterIndex.testIndex: column comment required.\ntableWithOutClusterIndex.comments: column comment required.\nusers.username: column comment required.\nuser_options.user_id: column comment required.\nuser_options.show_email: column comment required.\nposts.user_id: column comment required.\nposts.title: column comment required.\ncomments.post_id: column comment required.\ncomments.user_id: column comment required.\ncomments.comment: column comment required.\ncomment_stars.user_id: column comment required.\ncomment_stars.comment_post_id: column comment required.\ncomment_stars.comment_user_id: column comment required.\nlogs.user_id: column comment required.\nlogs.post_id: column comment required.\nlogs.comment_id: column comment required.\nlogs.comment_star_id: column comment required.\nlogs.payload: column comment required.\npost_comments.comment: column comment required.\nhyphen-table.hyphen-column: column comment required.\nadministrator.blogs.user_id: column comment required.\nadministrator.blogs.name: column comment required.\nadministrator.blogs.description: column comment required.\nname with spaces.title: column comment required.\nSales.Product.ProductID: column comment required.\nSales.Product.SalesPersonID: column comment required.\nRabbits.Running.LocationID: column comment required.\nRabbits.Running.ProductID: column comment required.\nRabbits.Running.EmployeeID: column comment required.\nusers: too many columns. [6/5]\nposts: too many columns. [6/5]\ncomments: too many columns. [6/5]\ncomment_stars: too many columns. [6/5]\nlogs: too many columns. [7/5]\npost_comments: too many columns. [7/5]\nadministrator.blogs: too many columns. [6/5]\n\n37 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_mssql.json"
+ },
+ {
+  "id": "lint-mysql",
+  "schema": "raw_mysql",
+  "config": "test_tbls.yml",
+  "stdout": "comment_stars.user_id: column comment required.\ncomment_stars.comment_post_id: column comment required.\ncomment_stars.comment_user_id: column comment required.\ncomments.post_id: column comment required.\ncomments.user_id: column comment required.\ncomments.post_id_desc: column comment required.\nhyphen-table.hyphen-column: column comment required.\nlogs.user_id: column comment required.\nlogs.post_id: column comment required.\nlogs.comment_id: column comment required.\nlogs.comment_star_id: column comment required.\nlogs.payload: column comment required.\nposts.user_id: column comment required.\nposts.title: column comment required.\nuser_options.user_id: column comment required.\nuser_options.show_email: column comment required.\nusers.username: column comment required.\nusers.password: column comment required.\ncomment_stars: too many columns. [6/5]\ncomments: too many columns. [7/5]\nlogs: too many columns. [7/5]\npost_comments: too many columns. [7/5]\nposts: too many columns. [7/5]\nusers: too many columns. [6/5]\n\n24 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_mysql.json"
+ },
+ {
+  "id": "lint-mysql56",
+  "schema": "raw_mysql56",
+  "config": "test_tbls.yml",
+  "stdout": "comment_stars.user_id: column comment required.\ncomment_stars.comment_post_id: column comment required.\ncomment_stars.comment_user_id: column comment required.\ncomments.post_id: column comment required.\ncomments.user_id: column comment required.\nhyphen-table.hyphen-column: column comment required.\nlogs.user_id: column comment required.\nlogs.post_id: column comment required.\nlogs.comment_id: column comment required.\nlogs.comment_star_id: column comment required.\nlogs.payload: column comment required.\nposts.user_id: column comment required.\nposts.title: column comment required.\nuser_options.user_id: column comment required.\nuser_options.show_email: column comment required.\nusers.username: column comment required.\nusers.password: column comment required.\ncomment_stars: too many columns. [6/5]\ncomments: too many columns. [6/5]\nlogs: too many columns. [7/5]\npost_comments: too many columns. [7/5]\nposts: too many columns. [7/5]\nusers: too many columns. [6/5]\n\n23 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_mysql56.json"
+ },
+ {
+  "id": "lint-number",
+  "schema": "raw_mysql",
+  "config": "number_test_tbls.yml",
+  "stdout": "",
+  "code": 0,
+  "schema_path": "lint/schemas/raw_mysql.json"
+ },
+ {
+  "id": "lint-postgres",
+  "schema": "raw_postgres",
+  "config": "test_tbls_postgres.yml",
+  "stdout": "public.users.username: column comment required.\npublic.users.password: column comment required.\npublic.user_options.user_id: column comment required.\npublic.user_options.show_email: column comment required.\npublic.posts.user_id: column comment required.\npublic.posts.title: column comment required.\npublic.posts.labels: column comment required.\npublic.comments.post_id: column comment required.\npublic.comments.user_id: column comment required.\npublic.comments.post_id_desc: column comment required.\npublic.comment_stars.user_id: column comment required.\npublic.comment_stars.comment_post_id: column comment required.\npublic.comment_stars.comment_user_id: column comment required.\npublic.logs.user_id: column comment required.\npublic.logs.post_id: column comment required.\npublic.logs.comment_id: column comment required.\npublic.logs.comment_star_id: column comment required.\npublic.logs.payload: column comment required.\npublic.post_comments.comment: column comment required.\npublic.post_comment_stars.comment_user: column comment required.\npublic.post_comment_stars.comment_star_user: column comment required.\npublic.hyphen-table.hyphen-column: column comment required.\npublic.hyphen-table.CamelizeTableId: column comment required.\nadministrator.blogs.user_id: column comment required.\nadministrator.blogs.name: column comment required.\nadministrator.blogs.description: column comment required.\nbackup.blogs.user_id: column comment required.\nbackup.blogs.dump: column comment required.\nbackup.blog_options.blog_id: column comment required.\nbackup.blog_options.label: column comment required.\ntime.referencing.bar_id: column comment required.\ntime.referencing.ht_id: column comment required.\npublic.users: too many columns. [6/5]\npublic.posts: too many columns. [8/5]\npublic.comments: too many columns. [7/5]\npublic.comment_stars: too many columns. [6/5]\npublic.logs: too many columns. [7/5]\npublic.post_comments: too many columns. [7/5]\nadministrator.blogs: too many columns. [6/5]\n\n39 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_postgres.json"
+ },
+ {
+  "id": "lint-postgres18",
+  "schema": "raw_postgres18",
+  "config": "noconfig.yml",
+  "stdout": "",
+  "code": 0,
+  "schema_path": "lint/schemas/raw_postgres18.json"
+ },
+ {
+  "id": "lint-postgres95",
+  "schema": "raw_postgres95",
+  "config": "test_tbls_postgres.yml",
+  "stdout": "public.users.username: column comment required.\npublic.users.password: column comment required.\npublic.user_options.user_id: column comment required.\npublic.user_options.show_email: column comment required.\npublic.posts.user_id: column comment required.\npublic.posts.title: column comment required.\npublic.posts.labels: column comment required.\npublic.comments.post_id: column comment required.\npublic.comments.user_id: column comment required.\npublic.comment_stars.user_id: column comment required.\npublic.comment_stars.comment_post_id: column comment required.\npublic.comment_stars.comment_user_id: column comment required.\npublic.logs.user_id: column comment required.\npublic.logs.post_id: column comment required.\npublic.logs.comment_id: column comment required.\npublic.logs.comment_star_id: column comment required.\npublic.logs.payload: column comment required.\npublic.post_comments.comment: column comment required.\npublic.post_comment_stars.comment_user: column comment required.\npublic.post_comment_stars.comment_star_user: column comment required.\npublic.hyphen-table.hyphen-column: column comment required.\npublic.hyphen-table.CamelizeTableId: column comment required.\nadministrator.blogs.user_id: column comment required.\nadministrator.blogs.name: column comment required.\nadministrator.blogs.description: column comment required.\nbackup.blogs.user_id: column comment required.\nbackup.blogs.dump: column comment required.\nbackup.blog_options.blog_id: column comment required.\nbackup.blog_options.label: column comment required.\ntime.referencing.bar_id: column comment required.\ntime.referencing.ht_id: column comment required.\npublic.users: too many columns. [6/5]\npublic.posts: too many columns. [8/5]\npublic.comments: too many columns. [6/5]\npublic.comment_stars: too many columns. [6/5]\npublic.logs: too many columns. [7/5]\npublic.post_comments: too many columns. [7/5]\nadministrator.blogs: too many columns. [6/5]\n\n38 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_postgres95.json"
+ },
+ {
+  "id": "lint-sqlite",
+  "schema": "raw_sqlite",
+  "config": "test_tbls.yml",
+  "stdout": "users.username: column comment required.\nusers.password: column comment required.\nusers.email: column comment required.\nuser_options.user_id: column comment required.\nuser_options.show_email: column comment required.\nposts.user_id: column comment required.\nposts.title: column comment required.\ncomments.post_id: column comment required.\ncomments.user_id: column comment required.\ncomments.comment: column comment required.\ncomment_stars.user_id: column comment required.\ncomment_stars.comment_post_id: column comment required.\ncomment_stars.comment_user_id: column comment required.\nlogs.user_id: column comment required.\nlogs.post_id: column comment required.\nlogs.comment_id: column comment required.\nlogs.comment_star_id: column comment required.\nlogs.payload: column comment required.\npost_comments.comment: column comment required.\nhyphen-table.hyphen-column: column comment required.\ncheck_constraints.col: column comment required.\ncheck_constraints.brackets: column comment required.\ncheck_constraints.checkcheck: column comment required.\ncheck_constraints.downcase: column comment required.\ncheck_constraints.nl: column comment required.\nsyslog.logs: column comment required.\naccess_log.logs: column comment required.\nsearch_posts.title: column comment required.\nsearch_posts.body: column comment required.\nsearch_comments.comment: column comment required.\nsearch_logs.payload: column comment required.\nsearch_users.username: column comment required.\nsearch_users.email: column comment required.\nusers: too many columns. [6/5]\nposts: too many columns. [6/5]\ncomments: too many columns. [6/5]\ncomment_stars: too many columns. [6/5]\nlogs: too many columns. [7/5]\npost_comments: too many columns. [7/5]\ncheck_constraints: too many columns. [6/5]\n\n40 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_sqlite.json"
+ },
+ {
+  "id": "lint-viewpoints",
+  "schema": "raw_mysql",
+  "config": "test_tbls_viewpoints.yml",
+  "stdout": "comment_stars.user_id: column comment required.\ncomment_stars.comment_post_id: column comment required.\ncomment_stars.comment_user_id: column comment required.\ncomments.post_id: column comment required.\ncomments.user_id: column comment required.\ncomments.post_id_desc: column comment required.\nhyphen-table.hyphen-column: column comment required.\nlogs.user_id: column comment required.\nlogs.post_id: column comment required.\nlogs.comment_id: column comment required.\nlogs.comment_star_id: column comment required.\nlogs.payload: column comment required.\nposts.user_id: column comment required.\nposts.title: column comment required.\nuser_options.user_id: column comment required.\nuser_options.show_email: column comment required.\nusers.username: column comment required.\nusers.password: column comment required.\ncomment_stars: too many columns. [6/5]\ncomments: too many columns. [7/5]\nlogs: too many columns. [7/5]\npost_comments: too many columns. [7/5]\nposts: too many columns. [7/5]\nusers: too many columns. [6/5]\n\n24 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_mysql.json"
+ },
+ {
+  "id": "lint-when-env-true",
+  "schema": "raw_sqlite",
+  "config": "test_tbls.yml",
+  "stdout": "users.username: column comment required.\nusers.password: column comment required.\nusers.email: column comment required.\nuser_options.user_id: column comment required.\nuser_options.show_email: column comment required.\nposts.user_id: column comment required.\nposts.title: column comment required.\ncomments.post_id: column comment required.\ncomments.user_id: column comment required.\ncomments.comment: column comment required.\ncomment_stars.user_id: column comment required.\ncomment_stars.comment_post_id: column comment required.\ncomment_stars.comment_user_id: column comment required.\nlogs.user_id: column comment required.\nlogs.post_id: column comment required.\nlogs.comment_id: column comment required.\nlogs.comment_star_id: column comment required.\nlogs.payload: column comment required.\npost_comments.comment: column comment required.\nhyphen-table.hyphen-column: column comment required.\ncheck_constraints.col: column comment required.\ncheck_constraints.brackets: column comment required.\ncheck_constraints.checkcheck: column comment required.\ncheck_constraints.downcase: column comment required.\ncheck_constraints.nl: column comment required.\nsyslog.logs: column comment required.\naccess_log.logs: column comment required.\nsearch_posts.title: column comment required.\nsearch_posts.body: column comment required.\nsearch_comments.comment: column comment required.\nsearch_logs.payload: column comment required.\nsearch_users.username: column comment required.\nsearch_users.email: column comment required.\nusers: too many columns. [6/5]\nposts: too many columns. [6/5]\ncomments: too many columns. [6/5]\ncomment_stars: too many columns. [6/5]\nlogs: too many columns. [7/5]\npost_comments: too many columns. [7/5]\ncheck_constraints: too many columns. [6/5]\n\n40 detected\n",
+  "code": 1,
+  "schema_path": "lint/schemas/raw_sqlite.json"
+ }
+]

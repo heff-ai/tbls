@@ -1,0 +1,50 @@
+name: "NULL"
+desc: "NULL"
+labels: ["NULL", "x"]
+format:
+  adjust: true
+  number: true
+include:
+  - "users"
+  - "NULL"
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["NULL"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["NULL"]
+    excludeTables: ["NULL"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "NULL"
+    desc: "NULL"
+    tables: [users]
+    groups:
+      - name: "NULL"
+        desc: "NULL"
+        tables: [users]
+        color: "NULL"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "NULL"
+comments:
+  - table: users
+    tableComment: "NULL"
+    columnComments:
+      "NULL": "NULL"
+      id: "NULL"
+    columnLabels:
+      "NULL": ["NULL"]
+    indexComments:
+      "NULL": "NULL"
+    labels: ["NULL"]
+baseUrl: "NULL"
+detectVirtualRelations:
+  enabled: true
+  strategy: default

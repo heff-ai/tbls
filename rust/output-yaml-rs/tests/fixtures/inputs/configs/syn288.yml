@@ -1,0 +1,47 @@
+name: "b#[a#a\n%\n"
+desc: "b#[a#a\n%\n"
+labels: ["b#[a#a\n%\n", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["b#[a#a\n%\n"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["b#[a#a\n%\n"]
+    excludeTables: ["b#[a#a\n%\n"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "b#[a#a\n%\n"
+    desc: "b#[a#a\n%\n"
+    tables: [users]
+    groups:
+      - name: "b#[a#a\n%\n"
+        desc: "b#[a#a\n%\n"
+        tables: [users]
+        color: "b#[a#a\n%\n"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "b#[a#a\n%\n"
+comments:
+  - table: users
+    tableComment: "b#[a#a\n%\n"
+    columnComments:
+      "b#[a#a\n%\n": "b#[a#a\n%\n"
+      id: "b#[a#a\n%\n"
+    columnLabels:
+      "b#[a#a\n%\n": ["b#[a#a\n%\n"]
+    indexComments:
+      "b#[a#a\n%\n": "b#[a#a\n%\n"
+    labels: ["b#[a#a\n%\n"]
+baseUrl: "b#[a#a\n%\n"
+templates:
+  md:
+    index: "b#[a#a\n%\n"

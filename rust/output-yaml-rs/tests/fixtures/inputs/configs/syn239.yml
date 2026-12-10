@@ -1,0 +1,29 @@
+name: "-\na'\"'\n  "
+desc: "-\na'\"'\n  "
+labels: ["-\na'\"'\n  ", "x"]
+viewpoints:
+  - name: "-\na'\"'\n  "
+    desc: "-\na'\"'\n  "
+    tables: [users]
+    groups:
+      - name: "-\na'\"'\n  "
+        desc: "-\na'\"'\n  "
+        tables: [users]
+        color: "-\na'\"'\n  "
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "-\na'\"'\n  "
+comments:
+  - table: users
+    tableComment: "-\na'\"'\n  "
+    columnComments:
+      "-\na'\"'\n  ": "-\na'\"'\n  "
+      id: "-\na'\"'\n  "
+    columnLabels:
+      "-\na'\"'\n  ": ["-\na'\"'\n  "]
+    indexComments:
+      "-\na'\"'\n  ": "-\na'\"'\n  "
+    labels: ["-\na'\"'\n  "]

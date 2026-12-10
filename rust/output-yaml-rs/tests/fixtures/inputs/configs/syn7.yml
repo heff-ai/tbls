@@ -1,0 +1,35 @@
+name: "a\tb"
+desc: "a\tb"
+labels: ["a\tb", "x"]
+include:
+  - "users"
+  - "a\tb"
+viewpoints:
+  - name: "a\tb"
+    desc: "a\tb"
+    tables: [users]
+    groups:
+      - name: "a\tb"
+        desc: "a\tb"
+        tables: [users]
+        color: "a\tb"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "a\tb"
+comments:
+  - table: users
+    tableComment: "a\tb"
+    columnComments:
+      "a\tb": "a\tb"
+      id: "a\tb"
+    columnLabels:
+      "a\tb": ["a\tb"]
+    indexComments:
+      "a\tb": "a\tb"
+    labels: ["a\tb"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

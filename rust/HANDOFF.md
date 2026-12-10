@@ -7,7 +7,10 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
 
 - Recording: 545 CLI cases in [app-cases/](app-cases/) (inputs from
   [app-inputs/gen.py](app-inputs/gen.py)); the original replays 545/545.
-- Front door: [app/](app/), replay 545/545, fallback rate 63.3% (200 cases in Rust).
+- Front door: [app/](app/), replay 545/545, fallback rate 63.3%.
+- Functional progress (`python3 rust/scripts/progress.py`, 2026-12-10): 16 rust-success (2.9%),
+  183 rust-error (33.6%, error paths such as invalid DSNs), 346 fallback (63.5%). Report this
+  split, not only the fallback rate.
 - Wired: `version`; `--when` (false/errors) for doc/lint/diff/coverage via `cmdutil-rs`; `out -t json`
   and `ls` for SQLite and `json://` via `cmd-rs` (on `schema-rs`, `config-rs`, `datasource-rs`,
   `drivers-sqlite-rs`). Other formats and data sources decline to the original.

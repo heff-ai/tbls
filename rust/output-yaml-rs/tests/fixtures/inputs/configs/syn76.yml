@@ -1,0 +1,40 @@
+name: "1.5"
+desc: "1.5"
+labels: ["1.5", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["1.5"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["1.5"]
+    excludeTables: ["1.5"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "1.5"
+    desc: "1.5"
+    tables: [users]
+    groups:
+      - name: "1.5"
+        desc: "1.5"
+        tables: [users]
+        color: "1.5"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "1.5"
+comments:
+  - table: users
+    tableComment: "1.5"
+    columnComments:
+      "1.5": "1.5"
+      id: "1.5"
+    columnLabels:
+      "1.5": ["1.5"]
+    indexComments:
+      "1.5": "1.5"
+    labels: ["1.5"]

@@ -1,0 +1,32 @@
+name: "\n{é\r!` a`"
+desc: "\n{é\r!` a`"
+labels: ["\n{é\r!` a`", "x"]
+viewpoints:
+  - name: "\n{é\r!` a`"
+    desc: "\n{é\r!` a`"
+    tables: [users]
+    groups:
+      - name: "\n{é\r!` a`"
+        desc: "\n{é\r!` a`"
+        tables: [users]
+        color: "\n{é\r!` a`"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\n{é\r!` a`"
+comments:
+  - table: users
+    tableComment: "\n{é\r!` a`"
+    columnComments:
+      "\n{é\r!` a`": "\n{é\r!` a`"
+      id: "\n{é\r!` a`"
+    columnLabels:
+      "\n{é\r!` a`": ["\n{é\r!` a`"]
+    indexComments:
+      "\n{é\r!` a`": "\n{é\r!` a`"
+    labels: ["\n{é\r!` a`"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

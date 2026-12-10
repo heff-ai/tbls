@@ -1,0 +1,37 @@
+name: "0x1F"
+desc: "0x1F"
+labels: ["0x1F", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "0x1F"
+viewpoints:
+  - name: "0x1F"
+    desc: "0x1F"
+    tables: [users]
+    groups:
+      - name: "0x1F"
+        desc: "0x1F"
+        tables: [users]
+        color: "0x1F"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "0x1F"
+comments:
+  - table: users
+    tableComment: "0x1F"
+    columnComments:
+      "0x1F": "0x1F"
+      id: "0x1F"
+    columnLabels:
+      "0x1F": ["0x1F"]
+    indexComments:
+      "0x1F": "0x1F"
+    labels: ["0x1F"]

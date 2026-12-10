@@ -1,0 +1,43 @@
+name: "é~,\r*,"
+desc: "é~,\r*,"
+labels: ["é~,\r*,", "x"]
+include:
+  - "users"
+  - "é~,\r*,"
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["é~,\r*,"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["é~,\r*,"]
+    excludeTables: ["é~,\r*,"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "é~,\r*,"
+    desc: "é~,\r*,"
+    tables: [users]
+    groups:
+      - name: "é~,\r*,"
+        desc: "é~,\r*,"
+        tables: [users]
+        color: "é~,\r*,"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "é~,\r*,"
+comments:
+  - table: users
+    tableComment: "é~,\r*,"
+    columnComments:
+      "é~,\r*,": "é~,\r*,"
+      id: "é~,\r*,"
+    columnLabels:
+      "é~,\r*,": ["é~,\r*,"]
+    indexComments:
+      "é~,\r*,": "é~,\r*,"
+    labels: ["é~,\r*,"]

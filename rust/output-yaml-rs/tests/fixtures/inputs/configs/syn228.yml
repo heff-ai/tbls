@@ -1,0 +1,44 @@
+name: "b \r ?|"
+desc: "b \r ?|"
+labels: ["b \r ?|", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["b \r ?|"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["b \r ?|"]
+    excludeTables: ["b \r ?|"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "b \r ?|"
+    desc: "b \r ?|"
+    tables: [users]
+    groups:
+      - name: "b \r ?|"
+        desc: "b \r ?|"
+        tables: [users]
+        color: "b \r ?|"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "b \r ?|"
+comments:
+  - table: users
+    tableComment: "b \r ?|"
+    columnComments:
+      "b \r ?|": "b \r ?|"
+      id: "b \r ?|"
+    columnLabels:
+      "b \r ?|": ["b \r ?|"]
+    indexComments:
+      "b \r ?|": "b \r ?|"
+    labels: ["b \r ?|"]
+baseUrl: "b \r ?|"

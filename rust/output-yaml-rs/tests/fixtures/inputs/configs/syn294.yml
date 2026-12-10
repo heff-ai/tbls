@@ -1,0 +1,47 @@
+name: "\\`\\%\n|#"
+desc: "\\`\\%\n|#"
+labels: ["\\`\\%\n|#", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["\\`\\%\n|#"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["\\`\\%\n|#"]
+    excludeTables: ["\\`\\%\n|#"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "\\`\\%\n|#"
+    desc: "\\`\\%\n|#"
+    tables: [users]
+    groups:
+      - name: "\\`\\%\n|#"
+        desc: "\\`\\%\n|#"
+        tables: [users]
+        color: "\\`\\%\n|#"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\\`\\%\n|#"
+comments:
+  - table: users
+    tableComment: "\\`\\%\n|#"
+    columnComments:
+      "\\`\\%\n|#": "\\`\\%\n|#"
+      id: "\\`\\%\n|#"
+    columnLabels:
+      "\\`\\%\n|#": ["\\`\\%\n|#"]
+    indexComments:
+      "\\`\\%\n|#": "\\`\\%\n|#"
+    labels: ["\\`\\%\n|#"]
+baseUrl: "\\`\\%\n|#"
+detectVirtualRelations:
+  enabled: true
+  strategy: default

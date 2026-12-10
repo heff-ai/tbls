@@ -1,0 +1,40 @@
+name: "on"
+desc: "on"
+labels: ["on", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "on"
+viewpoints:
+  - name: "on"
+    desc: "on"
+    tables: [users]
+    groups:
+      - name: "on"
+        desc: "on"
+        tables: [users]
+        color: "on"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "on"
+comments:
+  - table: users
+    tableComment: "on"
+    columnComments:
+      "on": "on"
+      id: "on"
+    columnLabels:
+      "on": ["on"]
+    indexComments:
+      "on": "on"
+    labels: ["on"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

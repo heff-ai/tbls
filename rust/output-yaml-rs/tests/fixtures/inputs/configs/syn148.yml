@@ -1,0 +1,40 @@
+name: "é"
+desc: "é"
+labels: ["é", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["é"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["é"]
+    excludeTables: ["é"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "é"
+    desc: "é"
+    tables: [users]
+    groups:
+      - name: "é"
+        desc: "é"
+        tables: [users]
+        color: "é"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "é"
+comments:
+  - table: users
+    tableComment: "é"
+    columnComments:
+      "é": "é"
+      id: "é"
+    columnLabels:
+      "é": ["é"]
+    indexComments:
+      "é": "é"
+    labels: ["é"]

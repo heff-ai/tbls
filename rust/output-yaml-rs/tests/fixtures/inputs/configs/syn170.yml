@@ -1,0 +1,40 @@
+name: "\na"
+desc: "\na"
+labels: ["\na", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["\na"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["\na"]
+    excludeTables: ["\na"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "\na"
+    desc: "\na"
+    tables: [users]
+    groups:
+      - name: "\na"
+        desc: "\na"
+        tables: [users]
+        color: "\na"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\na"
+comments:
+  - table: users
+    tableComment: "\na"
+    columnComments:
+      "\na": "\na"
+      id: "\na"
+    columnLabels:
+      "\na": ["\na"]
+    indexComments:
+      "\na": "\na"
+    labels: ["\na"]

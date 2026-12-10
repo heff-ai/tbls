@@ -1,0 +1,37 @@
+name: "\r ]&]`,\n~0"
+desc: "\r ]&]`,\n~0"
+labels: ["\r ]&]`,\n~0", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "\r ]&]`,\n~0"
+viewpoints:
+  - name: "\r ]&]`,\n~0"
+    desc: "\r ]&]`,\n~0"
+    tables: [users]
+    groups:
+      - name: "\r ]&]`,\n~0"
+        desc: "\r ]&]`,\n~0"
+        tables: [users]
+        color: "\r ]&]`,\n~0"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\r ]&]`,\n~0"
+comments:
+  - table: users
+    tableComment: "\r ]&]`,\n~0"
+    columnComments:
+      "\r ]&]`,\n~0": "\r ]&]`,\n~0"
+      id: "\r ]&]`,\n~0"
+    columnLabels:
+      "\r ]&]`,\n~0": ["\r ]&]`,\n~0"]
+    indexComments:
+      "\r ]&]`,\n~0": "\r ]&]`,\n~0"
+    labels: ["\r ]&]`,\n~0"]

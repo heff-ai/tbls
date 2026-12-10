@@ -1,0 +1,43 @@
+name: "0b2"
+desc: "0b2"
+labels: ["0b2", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["0b2"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["0b2"]
+    excludeTables: ["0b2"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "0b2"
+    desc: "0b2"
+    tables: [users]
+    groups:
+      - name: "0b2"
+        desc: "0b2"
+        tables: [users]
+        color: "0b2"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "0b2"
+comments:
+  - table: users
+    tableComment: "0b2"
+    columnComments:
+      "0b2": "0b2"
+      id: "0b2"
+    columnLabels:
+      "0b2": ["0b2"]
+    indexComments:
+      "0b2": "0b2"
+    labels: ["0b2"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

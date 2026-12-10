@@ -1,0 +1,29 @@
+name: "18446744073709551616"
+desc: "18446744073709551616"
+labels: ["18446744073709551616", "x"]
+viewpoints:
+  - name: "18446744073709551616"
+    desc: "18446744073709551616"
+    tables: [users]
+    groups:
+      - name: "18446744073709551616"
+        desc: "18446744073709551616"
+        tables: [users]
+        color: "18446744073709551616"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "18446744073709551616"
+comments:
+  - table: users
+    tableComment: "18446744073709551616"
+    columnComments:
+      "18446744073709551616": "18446744073709551616"
+      id: "18446744073709551616"
+    columnLabels:
+      "18446744073709551616": ["18446744073709551616"]
+    indexComments:
+      "18446744073709551616": "18446744073709551616"
+    labels: ["18446744073709551616"]

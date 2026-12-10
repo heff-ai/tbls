@@ -1,0 +1,37 @@
+name: "\\.!"
+desc: "\\.!"
+labels: ["\\.!", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "\\.!"
+viewpoints:
+  - name: "\\.!"
+    desc: "\\.!"
+    tables: [users]
+    groups:
+      - name: "\\.!"
+        desc: "\\.!"
+        tables: [users]
+        color: "\\.!"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\\.!"
+comments:
+  - table: users
+    tableComment: "\\.!"
+    columnComments:
+      "\\.!": "\\.!"
+      id: "\\.!"
+    columnLabels:
+      "\\.!": ["\\.!"]
+    indexComments:
+      "\\.!": "\\.!"
+    labels: ["\\.!"]

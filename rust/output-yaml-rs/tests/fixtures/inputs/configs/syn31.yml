@@ -1,0 +1,29 @@
+name: "---"
+desc: "---"
+labels: ["---", "x"]
+viewpoints:
+  - name: "---"
+    desc: "---"
+    tables: [users]
+    groups:
+      - name: "---"
+        desc: "---"
+        tables: [users]
+        color: "---"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "---"
+comments:
+  - table: users
+    tableComment: "---"
+    columnComments:
+      "---": "---"
+      id: "---"
+    columnLabels:
+      "---": ["---"]
+    indexComments:
+      "---": "---"
+    labels: ["---"]

@@ -1,0 +1,40 @@
+name: "-.inf"
+desc: "-.inf"
+labels: ["-.inf", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["-.inf"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["-.inf"]
+    excludeTables: ["-.inf"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "-.inf"
+    desc: "-.inf"
+    tables: [users]
+    groups:
+      - name: "-.inf"
+        desc: "-.inf"
+        tables: [users]
+        color: "-.inf"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "-.inf"
+comments:
+  - table: users
+    tableComment: "-.inf"
+    columnComments:
+      "-.inf": "-.inf"
+      id: "-.inf"
+    columnLabels:
+      "-.inf": ["-.inf"]
+    indexComments:
+      "-.inf": "-.inf"
+    labels: ["-.inf"]

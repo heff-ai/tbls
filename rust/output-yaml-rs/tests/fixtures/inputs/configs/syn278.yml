@@ -1,0 +1,40 @@
+name: "\n=<!#\t\n%-"
+desc: "\n=<!#\t\n%-"
+labels: ["\n=<!#\t\n%-", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["\n=<!#\t\n%-"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["\n=<!#\t\n%-"]
+    excludeTables: ["\n=<!#\t\n%-"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "\n=<!#\t\n%-"
+    desc: "\n=<!#\t\n%-"
+    tables: [users]
+    groups:
+      - name: "\n=<!#\t\n%-"
+        desc: "\n=<!#\t\n%-"
+        tables: [users]
+        color: "\n=<!#\t\n%-"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\n=<!#\t\n%-"
+comments:
+  - table: users
+    tableComment: "\n=<!#\t\n%-"
+    columnComments:
+      "\n=<!#\t\n%-": "\n=<!#\t\n%-"
+      id: "\n=<!#\t\n%-"
+    columnLabels:
+      "\n=<!#\t\n%-": ["\n=<!#\t\n%-"]
+    indexComments:
+      "\n=<!#\t\n%-": "\n=<!#\t\n%-"
+    labels: ["\n=<!#\t\n%-"]

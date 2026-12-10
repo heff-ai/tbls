@@ -1,0 +1,35 @@
+name: "0123"
+desc: "0123"
+labels: ["0123", "x"]
+format:
+  adjust: true
+  number: true
+viewpoints:
+  - name: "0123"
+    desc: "0123"
+    tables: [users]
+    groups:
+      - name: "0123"
+        desc: "0123"
+        tables: [users]
+        color: "0123"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "0123"
+comments:
+  - table: users
+    tableComment: "0123"
+    columnComments:
+      "0123": "0123"
+      id: "0123"
+    columnLabels:
+      "0123": ["0123"]
+    indexComments:
+      "0123": "0123"
+    labels: ["0123"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

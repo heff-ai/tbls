@@ -1,0 +1,40 @@
+name: "1:60"
+desc: "1:60"
+labels: ["1:60", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["1:60"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["1:60"]
+    excludeTables: ["1:60"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "1:60"
+    desc: "1:60"
+    tables: [users]
+    groups:
+      - name: "1:60"
+        desc: "1:60"
+        tables: [users]
+        color: "1:60"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "1:60"
+comments:
+  - table: users
+    tableComment: "1:60"
+    columnComments:
+      "1:60": "1:60"
+      id: "1:60"
+    columnLabels:
+      "1:60": ["1:60"]
+    indexComments:
+      "1:60": "1:60"
+    labels: ["1:60"]

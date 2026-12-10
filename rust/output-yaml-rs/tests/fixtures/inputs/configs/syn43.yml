@@ -1,0 +1,29 @@
+name: "true"
+desc: "true"
+labels: ["true", "x"]
+viewpoints:
+  - name: "true"
+    desc: "true"
+    tables: [users]
+    groups:
+      - name: "true"
+        desc: "true"
+        tables: [users]
+        color: "true"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "true"
+comments:
+  - table: users
+    tableComment: "true"
+    columnComments:
+      "true": "true"
+      id: "true"
+    columnLabels:
+      "true": ["true"]
+    indexComments:
+      "true": "true"
+    labels: ["true"]

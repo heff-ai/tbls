@@ -1,0 +1,43 @@
+name: "[==#\ra|"
+desc: "[==#\ra|"
+labels: ["[==#\ra|", "x"]
+format:
+  adjust: true
+  number: true
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "[==#\ra|"
+viewpoints:
+  - name: "[==#\ra|"
+    desc: "[==#\ra|"
+    tables: [users]
+    groups:
+      - name: "[==#\ra|"
+        desc: "[==#\ra|"
+        tables: [users]
+        color: "[==#\ra|"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "[==#\ra|"
+comments:
+  - table: users
+    tableComment: "[==#\ra|"
+    columnComments:
+      "[==#\ra|": "[==#\ra|"
+      id: "[==#\ra|"
+    columnLabels:
+      "[==#\ra|": ["[==#\ra|"]
+    indexComments:
+      "[==#\ra|": "[==#\ra|"
+    labels: ["[==#\ra|"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

@@ -1,0 +1,40 @@
+name: "aa*] {\n"
+desc: "aa*] {\n"
+labels: ["aa*] {\n", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "aa*] {\n"
+include:
+  - "users"
+  - "aa*] {\n"
+viewpoints:
+  - name: "aa*] {\n"
+    desc: "aa*] {\n"
+    tables: [users]
+    groups:
+      - name: "aa*] {\n"
+        desc: "aa*] {\n"
+        tables: [users]
+        color: "aa*] {\n"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "aa*] {\n"
+comments:
+  - table: users
+    tableComment: "aa*] {\n"
+    columnComments:
+      "aa*] {\n": "aa*] {\n"
+      id: "aa*] {\n"
+    columnLabels:
+      "aa*] {\n": ["aa*] {\n"]
+    indexComments:
+      "aa*] {\n": "aa*] {\n"
+    labels: ["aa*] {\n"]

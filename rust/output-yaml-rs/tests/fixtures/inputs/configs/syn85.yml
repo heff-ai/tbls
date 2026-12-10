@@ -1,0 +1,37 @@
+name: ".inf"
+desc: ".inf"
+labels: [".inf", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: ".inf"
+viewpoints:
+  - name: ".inf"
+    desc: ".inf"
+    tables: [users]
+    groups:
+      - name: ".inf"
+        desc: ".inf"
+        tables: [users]
+        color: ".inf"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: ".inf"
+comments:
+  - table: users
+    tableComment: ".inf"
+    columnComments:
+      ".inf": ".inf"
+      id: ".inf"
+    columnLabels:
+      ".inf": [".inf"]
+    indexComments:
+      ".inf": ".inf"
+    labels: [".inf"]

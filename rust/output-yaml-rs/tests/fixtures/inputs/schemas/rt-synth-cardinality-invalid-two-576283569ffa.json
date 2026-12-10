@@ -1,0 +1,63 @@
+{
+ "tables": [
+  {
+   "name": "p",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  },
+  {
+   "name": "c00",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "p_id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  },
+  {
+   "name": "c01",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "p_id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  }
+ ],
+ "relations": [
+  {
+   "table": "c00",
+   "columns": [
+    "p_id"
+   ],
+   "parent_table": "p",
+   "parent_columns": [
+    "id"
+   ],
+   "def": "FOREIGN KEY",
+   "cardinality": "bad1"
+  },
+  {
+   "table": "c01",
+   "columns": [
+    "p_id"
+   ],
+   "parent_table": "p",
+   "parent_columns": [
+    "id"
+   ],
+   "def": "FOREIGN KEY",
+   "cardinality": "bad2"
+  }
+ ]
+}

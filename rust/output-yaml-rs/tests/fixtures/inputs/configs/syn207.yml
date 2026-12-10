@@ -1,0 +1,35 @@
+name: ".é'\"b:-"
+desc: ".é'\"b:-"
+labels: [".é'\"b:-", "x"]
+format:
+  adjust: true
+  number: true
+include:
+  - "users"
+  - ".é'\"b:-"
+viewpoints:
+  - name: ".é'\"b:-"
+    desc: ".é'\"b:-"
+    tables: [users]
+    groups:
+      - name: ".é'\"b:-"
+        desc: ".é'\"b:-"
+        tables: [users]
+        color: ".é'\"b:-"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: ".é'\"b:-"
+comments:
+  - table: users
+    tableComment: ".é'\"b:-"
+    columnComments:
+      ".é'\"b:-": ".é'\"b:-"
+      id: ".é'\"b:-"
+    columnLabels:
+      ".é'\"b:-": [".é'\"b:-"]
+    indexComments:
+      ".é'\"b:-": ".é'\"b:-"
+    labels: [".é'\"b:-"]

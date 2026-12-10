@@ -1,0 +1,29 @@
+name: "é'a[& \\@b"
+desc: "é'a[& \\@b"
+labels: ["é'a[& \\@b", "x"]
+viewpoints:
+  - name: "é'a[& \\@b"
+    desc: "é'a[& \\@b"
+    tables: [users]
+    groups:
+      - name: "é'a[& \\@b"
+        desc: "é'a[& \\@b"
+        tables: [users]
+        color: "é'a[& \\@b"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "é'a[& \\@b"
+comments:
+  - table: users
+    tableComment: "é'a[& \\@b"
+    columnComments:
+      "é'a[& \\@b": "é'a[& \\@b"
+      id: "é'a[& \\@b"
+    columnLabels:
+      "é'a[& \\@b": ["é'a[& \\@b"]
+    indexComments:
+      "é'a[& \\@b": "é'a[& \\@b"
+    labels: ["é'a[& \\@b"]

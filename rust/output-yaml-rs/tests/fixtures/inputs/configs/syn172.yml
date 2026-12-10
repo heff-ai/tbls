@@ -1,0 +1,43 @@
+name: "\n  indented"
+desc: "\n  indented"
+labels: ["\n  indented", "x"]
+include:
+  - "users"
+  - "\n  indented"
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["\n  indented"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["\n  indented"]
+    excludeTables: ["\n  indented"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "\n  indented"
+    desc: "\n  indented"
+    tables: [users]
+    groups:
+      - name: "\n  indented"
+        desc: "\n  indented"
+        tables: [users]
+        color: "\n  indented"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\n  indented"
+comments:
+  - table: users
+    tableComment: "\n  indented"
+    columnComments:
+      "\n  indented": "\n  indented"
+      id: "\n  indented"
+    columnLabels:
+      "\n  indented": ["\n  indented"]
+    indexComments:
+      "\n  indented": "\n  indented"
+    labels: ["\n  indented"]

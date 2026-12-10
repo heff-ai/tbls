@@ -1,0 +1,40 @@
+name: "=\n0{\t%?*#"
+desc: "=\n0{\t%?*#"
+labels: ["=\n0{\t%?*#", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "=\n0{\t%?*#"
+viewpoints:
+  - name: "=\n0{\t%?*#"
+    desc: "=\n0{\t%?*#"
+    tables: [users]
+    groups:
+      - name: "=\n0{\t%?*#"
+        desc: "=\n0{\t%?*#"
+        tables: [users]
+        color: "=\n0{\t%?*#"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "=\n0{\t%?*#"
+comments:
+  - table: users
+    tableComment: "=\n0{\t%?*#"
+    columnComments:
+      "=\n0{\t%?*#": "=\n0{\t%?*#"
+      id: "=\n0{\t%?*#"
+    columnLabels:
+      "=\n0{\t%?*#": ["=\n0{\t%?*#"]
+    indexComments:
+      "=\n0{\t%?*#": "=\n0{\t%?*#"
+    labels: ["=\n0{\t%?*#"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

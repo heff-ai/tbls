@@ -1,0 +1,44 @@
+name: "\ré"
+desc: "\ré"
+labels: ["\ré", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["\ré"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["\ré"]
+    excludeTables: ["\ré"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "\ré"
+    desc: "\ré"
+    tables: [users]
+    groups:
+      - name: "\ré"
+        desc: "\ré"
+        tables: [users]
+        color: "\ré"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\ré"
+comments:
+  - table: users
+    tableComment: "\ré"
+    columnComments:
+      "\ré": "\ré"
+      id: "\ré"
+    columnLabels:
+      "\ré": ["\ré"]
+    indexComments:
+      "\ré": "\ré"
+    labels: ["\ré"]
+baseUrl: "\ré"

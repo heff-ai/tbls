@@ -1,0 +1,47 @@
+name: "a 1[\n= \t"
+desc: "a 1[\n= \t"
+labels: ["a 1[\n= \t", "x"]
+format:
+  adjust: true
+  number: true
+include:
+  - "users"
+  - "a 1[\n= \t"
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["a 1[\n= \t"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["a 1[\n= \t"]
+    excludeTables: ["a 1[\n= \t"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "a 1[\n= \t"
+    desc: "a 1[\n= \t"
+    tables: [users]
+    groups:
+      - name: "a 1[\n= \t"
+        desc: "a 1[\n= \t"
+        tables: [users]
+        color: "a 1[\n= \t"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "a 1[\n= \t"
+comments:
+  - table: users
+    tableComment: "a 1[\n= \t"
+    columnComments:
+      "a 1[\n= \t": "a 1[\n= \t"
+      id: "a 1[\n= \t"
+    columnLabels:
+      "a 1[\n= \t": ["a 1[\n= \t"]
+    indexComments:
+      "a 1[\n= \t": "a 1[\n= \t"
+    labels: ["a 1[\n= \t"]
+baseUrl: "a 1[\n= \t"

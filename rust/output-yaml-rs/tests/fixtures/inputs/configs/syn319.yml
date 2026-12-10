@@ -1,0 +1,29 @@
+name: "#éé"
+desc: "#éé"
+labels: ["#éé", "x"]
+viewpoints:
+  - name: "#éé"
+    desc: "#éé"
+    tables: [users]
+    groups:
+      - name: "#éé"
+        desc: "#éé"
+        tables: [users]
+        color: "#éé"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "#éé"
+comments:
+  - table: users
+    tableComment: "#éé"
+    columnComments:
+      "#éé": "#éé"
+      id: "#éé"
+    columnLabels:
+      "#éé": ["#éé"]
+    indexComments:
+      "#éé": "#éé"
+    labels: ["#éé"]

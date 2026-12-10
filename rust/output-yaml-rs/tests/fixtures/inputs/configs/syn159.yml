@@ -1,0 +1,32 @@
+name: "a\u0000b"
+desc: "a\u0000b"
+labels: ["a\u0000b", "x"]
+format:
+  adjust: true
+  number: true
+viewpoints:
+  - name: "a\u0000b"
+    desc: "a\u0000b"
+    tables: [users]
+    groups:
+      - name: "a\u0000b"
+        desc: "a\u0000b"
+        tables: [users]
+        color: "a\u0000b"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "a\u0000b"
+comments:
+  - table: users
+    tableComment: "a\u0000b"
+    columnComments:
+      "a\u0000b": "a\u0000b"
+      id: "a\u0000b"
+    columnLabels:
+      "a\u0000b": ["a\u0000b"]
+    indexComments:
+      "a\u0000b": "a\u0000b"
+    labels: ["a\u0000b"]

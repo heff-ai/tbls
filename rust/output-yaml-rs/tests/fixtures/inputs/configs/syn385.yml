@@ -1,0 +1,40 @@
+name: "101\n]'-"
+desc: "101\n]'-"
+labels: ["101\n]'-", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "101\n]'-"
+viewpoints:
+  - name: "101\n]'-"
+    desc: "101\n]'-"
+    tables: [users]
+    groups:
+      - name: "101\n]'-"
+        desc: "101\n]'-"
+        tables: [users]
+        color: "101\n]'-"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "101\n]'-"
+comments:
+  - table: users
+    tableComment: "101\n]'-"
+    columnComments:
+      "101\n]'-": "101\n]'-"
+      id: "101\n]'-"
+    columnLabels:
+      "101\n]'-": ["101\n]'-"]
+    indexComments:
+      "101\n]'-": "101\n]'-"
+    labels: ["101\n]'-"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

@@ -1,0 +1,50 @@
+name: "a\n\n"
+desc: "a\n\n"
+labels: ["a\n\n", "x"]
+format:
+  adjust: true
+  number: true
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["a\n\n"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["a\n\n"]
+    excludeTables: ["a\n\n"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "a\n\n"
+    desc: "a\n\n"
+    tables: [users]
+    groups:
+      - name: "a\n\n"
+        desc: "a\n\n"
+        tables: [users]
+        color: "a\n\n"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "a\n\n"
+comments:
+  - table: users
+    tableComment: "a\n\n"
+    columnComments:
+      "a\n\n": "a\n\n"
+      id: "a\n\n"
+    columnLabels:
+      "a\n\n": ["a\n\n"]
+    indexComments:
+      "a\n\n": "a\n\n"
+    labels: ["a\n\n"]
+baseUrl: "a\n\n"
+detectVirtualRelations:
+  enabled: true
+  strategy: default
+templates:
+  md:
+    index: "a\n\n"

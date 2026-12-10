@@ -1,0 +1,35 @@
+name: "{é\t#\\"
+desc: "{é\t#\\"
+labels: ["{é\t#\\", "x"]
+format:
+  adjust: true
+  number: true
+include:
+  - "users"
+  - "{é\t#\\"
+viewpoints:
+  - name: "{é\t#\\"
+    desc: "{é\t#\\"
+    tables: [users]
+    groups:
+      - name: "{é\t#\\"
+        desc: "{é\t#\\"
+        tables: [users]
+        color: "{é\t#\\"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "{é\t#\\"
+comments:
+  - table: users
+    tableComment: "{é\t#\\"
+    columnComments:
+      "{é\t#\\": "{é\t#\\"
+      id: "{é\t#\\"
+    columnLabels:
+      "{é\t#\\": ["{é\t#\\"]
+    indexComments:
+      "{é\t#\\": "{é\t#\\"
+    labels: ["{é\t#\\"]

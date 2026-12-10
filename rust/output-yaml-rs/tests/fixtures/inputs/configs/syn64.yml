@@ -1,0 +1,43 @@
+name: "08"
+desc: "08"
+labels: ["08", "x"]
+lint:
+  requireTableComment:
+    enabled: true
+    exclude: ["08"]
+  requireColumnComment:
+    enabled: false
+    exclude: ["08"]
+    excludeTables: ["08"]
+  columnCount:
+    enabled: true
+    max: 3
+viewpoints:
+  - name: "08"
+    desc: "08"
+    tables: [users]
+    groups:
+      - name: "08"
+        desc: "08"
+        tables: [users]
+        color: "08"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "08"
+comments:
+  - table: users
+    tableComment: "08"
+    columnComments:
+      "08": "08"
+      id: "08"
+    columnLabels:
+      "08": ["08"]
+    indexComments:
+      "08": "08"
+    labels: ["08"]
+templates:
+  md:
+    index: "08"

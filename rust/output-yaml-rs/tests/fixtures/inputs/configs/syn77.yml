@@ -1,0 +1,43 @@
+name: ".5"
+desc: ".5"
+labels: [".5", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: ".5"
+include:
+  - "users"
+  - ".5"
+viewpoints:
+  - name: ".5"
+    desc: ".5"
+    tables: [users]
+    groups:
+      - name: ".5"
+        desc: ".5"
+        tables: [users]
+        color: ".5"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: ".5"
+comments:
+  - table: users
+    tableComment: ".5"
+    columnComments:
+      ".5": ".5"
+      id: ".5"
+    columnLabels:
+      ".5": [".5"]
+    indexComments:
+      ".5": ".5"
+    labels: [".5"]
+detectVirtualRelations:
+  enabled: true
+  strategy: default

@@ -1,0 +1,32 @@
+name: "y"
+desc: "y"
+labels: ["y", "x"]
+format:
+  adjust: true
+  number: true
+viewpoints:
+  - name: "y"
+    desc: "y"
+    tables: [users]
+    groups:
+      - name: "y"
+        desc: "y"
+        tables: [users]
+        color: "y"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "y"
+comments:
+  - table: users
+    tableComment: "y"
+    columnComments:
+      "y": "y"
+      id: "y"
+    columnLabels:
+      "y": ["y"]
+    indexComments:
+      "y": "y"
+    labels: ["y"]

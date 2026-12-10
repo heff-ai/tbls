@@ -1,0 +1,32 @@
+name: "0xZZ"
+desc: "0xZZ"
+labels: ["0xZZ", "x"]
+include:
+  - "users"
+  - "0xZZ"
+viewpoints:
+  - name: "0xZZ"
+    desc: "0xZZ"
+    tables: [users]
+    groups:
+      - name: "0xZZ"
+        desc: "0xZZ"
+        tables: [users]
+        color: "0xZZ"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "0xZZ"
+comments:
+  - table: users
+    tableComment: "0xZZ"
+    columnComments:
+      "0xZZ": "0xZZ"
+      id: "0xZZ"
+    columnLabels:
+      "0xZZ": ["0xZZ"]
+    indexComments:
+      "0xZZ": "0xZZ"
+    labels: ["0xZZ"]

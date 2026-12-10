@@ -1,0 +1,37 @@
+name: "日本語"
+desc: "日本語"
+labels: ["日本語", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "日本語"
+viewpoints:
+  - name: "日本語"
+    desc: "日本語"
+    tables: [users]
+    groups:
+      - name: "日本語"
+        desc: "日本語"
+        tables: [users]
+        color: "日本語"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "日本語"
+comments:
+  - table: users
+    tableComment: "日本語"
+    columnComments:
+      "日本語": "日本語"
+      id: "日本語"
+    columnLabels:
+      "日本語": ["日本語"]
+    indexComments:
+      "日本語": "日本語"
+    labels: ["日本語"]

@@ -1,0 +1,37 @@
+name: "2020-01-01T12:00:00"
+desc: "2020-01-01T12:00:00"
+labels: ["2020-01-01T12:00:00", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "2020-01-01T12:00:00"
+viewpoints:
+  - name: "2020-01-01T12:00:00"
+    desc: "2020-01-01T12:00:00"
+    tables: [users]
+    groups:
+      - name: "2020-01-01T12:00:00"
+        desc: "2020-01-01T12:00:00"
+        tables: [users]
+        color: "2020-01-01T12:00:00"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "2020-01-01T12:00:00"
+comments:
+  - table: users
+    tableComment: "2020-01-01T12:00:00"
+    columnComments:
+      "2020-01-01T12:00:00": "2020-01-01T12:00:00"
+      id: "2020-01-01T12:00:00"
+    columnLabels:
+      "2020-01-01T12:00:00": ["2020-01-01T12:00:00"]
+    indexComments:
+      "2020-01-01T12:00:00": "2020-01-01T12:00:00"
+    labels: ["2020-01-01T12:00:00"]

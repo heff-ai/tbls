@@ -1,0 +1,57 @@
+{
+ "name": "u",
+ "extra": {
+  "deep": [
+   1,
+   25000000000.0,
+   -0.0,
+   true,
+   null,
+   {
+    "x": [
+     [
+      []
+     ]
+    ]
+   }
+  ]
+ },
+ "tables": [
+  {
+   "name": "a",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false,
+     "unknown": 123456789012345678901234567890
+    }
+   ],
+   "unknown_t": {
+    "a": 1
+   },
+   "indexes": [
+    {
+     "name": "i",
+     "def": "d",
+     "table": "a",
+     "columns": [
+      "id"
+     ],
+     "zzz": 1
+    }
+   ]
+  }
+ ],
+ "relations": [],
+ "functions": [
+  {
+   "name": "f",
+   "return_type": "int",
+   "arguments": "",
+   "type": "FUNCTION",
+   "q": null
+  }
+ ]
+}

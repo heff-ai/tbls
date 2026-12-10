@@ -1,0 +1,60 @@
+{
+ "tables": [
+  {
+   "name": "a",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  },
+  {
+   "name": "a",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  },
+  {
+   "name": "b",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "a_id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  }
+ ],
+ "relations": [
+  {
+   "table": "b",
+   "columns": [
+    "a_id"
+   ],
+   "parent_table": "a",
+   "parent_columns": [
+    "id"
+   ],
+   "def": "FOREIGN KEY"
+  }
+ ],
+ "viewpoints": [
+  {
+   "name": "v",
+   "desc": "",
+   "tables": [
+    "b"
+   ],
+   "distance": 1
+  }
+ ]
+}

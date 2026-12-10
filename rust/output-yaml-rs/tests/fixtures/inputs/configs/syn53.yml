@@ -1,0 +1,37 @@
+name: "Y"
+desc: "Y"
+labels: ["Y", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "Y"
+viewpoints:
+  - name: "Y"
+    desc: "Y"
+    tables: [users]
+    groups:
+      - name: "Y"
+        desc: "Y"
+        tables: [users]
+        color: "Y"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "Y"
+comments:
+  - table: users
+    tableComment: "Y"
+    columnComments:
+      "Y": "Y"
+      id: "Y"
+    columnLabels:
+      "Y": ["Y"]
+    indexComments:
+      "Y": "Y"
+    labels: ["Y"]

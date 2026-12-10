@@ -1,0 +1,29 @@
+name: "? 0'&&a\r"
+desc: "? 0'&&a\r"
+labels: ["? 0'&&a\r", "x"]
+viewpoints:
+  - name: "? 0'&&a\r"
+    desc: "? 0'&&a\r"
+    tables: [users]
+    groups:
+      - name: "? 0'&&a\r"
+        desc: "? 0'&&a\r"
+        tables: [users]
+        color: "? 0'&&a\r"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "? 0'&&a\r"
+comments:
+  - table: users
+    tableComment: "? 0'&&a\r"
+    columnComments:
+      "? 0'&&a\r": "? 0'&&a\r"
+      id: "? 0'&&a\r"
+    columnLabels:
+      "? 0'&&a\r": ["? 0'&&a\r"]
+    indexComments:
+      "? 0'&&a\r": "? 0'&&a\r"
+    labels: ["? 0'&&a\r"]

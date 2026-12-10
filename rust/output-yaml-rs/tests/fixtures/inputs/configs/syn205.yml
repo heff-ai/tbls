@@ -1,0 +1,37 @@
+name: "['\t >%\r"
+desc: "['\t >%\r"
+labels: ["['\t >%\r", "x"]
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "['\t >%\r"
+viewpoints:
+  - name: "['\t >%\r"
+    desc: "['\t >%\r"
+    tables: [users]
+    groups:
+      - name: "['\t >%\r"
+        desc: "['\t >%\r"
+        tables: [users]
+        color: "['\t >%\r"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "['\t >%\r"
+comments:
+  - table: users
+    tableComment: "['\t >%\r"
+    columnComments:
+      "['\t >%\r": "['\t >%\r"
+      id: "['\t >%\r"
+    columnLabels:
+      "['\t >%\r": ["['\t >%\r"]
+    indexComments:
+      "['\t >%\r": "['\t >%\r"
+    labels: ["['\t >%\r"]

@@ -1,0 +1,40 @@
+name: "\t*{1&"
+desc: "\t*{1&"
+labels: ["\t*{1&", "x"]
+format:
+  adjust: true
+  number: true
+er:
+  format: png
+  comment: true
+  hideDef: true
+  showColumnTypes:
+    related: true
+  distance: 2
+  font: "\t*{1&"
+viewpoints:
+  - name: "\t*{1&"
+    desc: "\t*{1&"
+    tables: [users]
+    groups:
+      - name: "\t*{1&"
+        desc: "\t*{1&"
+        tables: [users]
+        color: "\t*{1&"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\t*{1&"
+comments:
+  - table: users
+    tableComment: "\t*{1&"
+    columnComments:
+      "\t*{1&": "\t*{1&"
+      id: "\t*{1&"
+    columnLabels:
+      "\t*{1&": ["\t*{1&"]
+    indexComments:
+      "\t*{1&": "\t*{1&"
+    labels: ["\t*{1&"]

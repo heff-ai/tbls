@@ -1,0 +1,29 @@
+name: "\\<!\n<[\t"
+desc: "\\<!\n<[\t"
+labels: ["\\<!\n<[\t", "x"]
+viewpoints:
+  - name: "\\<!\n<[\t"
+    desc: "\\<!\n<[\t"
+    tables: [users]
+    groups:
+      - name: "\\<!\n<[\t"
+        desc: "\\<!\n<[\t"
+        tables: [users]
+        color: "\\<!\n<[\t"
+relations:
+  - table: user_view
+    columns: [uid]
+    parentTable: users
+    parentColumns: [id]
+    def: "\\<!\n<[\t"
+comments:
+  - table: users
+    tableComment: "\\<!\n<[\t"
+    columnComments:
+      "\\<!\n<[\t": "\\<!\n<[\t"
+      id: "\\<!\n<[\t"
+    columnLabels:
+      "\\<!\n<[\t": ["\\<!\n<[\t"]
+    indexComments:
+      "\\<!\n<[\t": "\\<!\n<[\t"
+    labels: ["\\<!\n<[\t"]
