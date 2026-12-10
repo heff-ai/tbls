@@ -1076,6 +1076,11 @@ pub enum CredSpec {
         cfg: Box<ClientCfg>,
         sources: Vec<&'static str>,
     },
+    /// `logincreds.New` (AWS sign-in `login_session`): the cached token file.
+    Login {
+        path: String,
+        sources: Vec<&'static str>,
+    },
     /// Wrapped in `aws.NewCredentialsCache` (expiry window in seconds).
     Cached {
         inner: Box<CredSpec>,

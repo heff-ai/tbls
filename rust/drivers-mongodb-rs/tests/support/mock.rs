@@ -67,6 +67,9 @@ pub struct Server {
 /// One recorded application message: (connection number on its server, normalized command).
 pub type Record = (u16, usize, String);
 
+/// MONGODB-AWS final payloads (raw BSON) and the server nonces sent.
+pub type AwsLog = Arc<Mutex<Vec<(Vec<u8>, Vec<u8>)>>>;
+
 pub fn s(v: &str) -> Bson {
     Bson::String(v.as_bytes().to_vec())
 }
@@ -159,7 +162,7 @@ fn normalize(cmd: &Document) -> Document {
 pub struct Mock {
     pub records: Arc<Mutex<Vec<Record>>>,
     /// AWS final payloads (raw BSON) and the server nonces sent.
-    pub aws: Arc<Mutex<Vec<(Vec<u8>, Vec<u8>)>>>,
+    pub aws: AwsLog,
     stop: Arc<AtomicBool>,
 }
 
@@ -444,7 +447,7 @@ fn serve_conn(
     srv: Server,
     conn_no: usize,
     records: Arc<Mutex<Vec<Record>>>,
-    aws: Arc<Mutex<Vec<(Vec<u8>, Vec<u8>)>>>,
+    aws: AwsLog,
 ) {
     let _ = sock.set_read_timeout(Some(Duration::from_secs(60)));
     let mut st = ConnState {
@@ -510,11 +513,12 @@ fn serve_conn(
         }
         pending.push(line);
         // Monitors only ever send hellos; application connections are recorded.
-        if app && !(is_hello && op == 2013) {
-            if let Ok(mut r) = records.lock() {
-                for l in pending.drain(..) {
-                    r.push((srv.port, conn_no, l));
-                }
+        if app
+            && !(is_hello && op == 2013)
+            && let Ok(mut r) = records.lock()
+        {
+            for l in pending.drain(..) {
+                r.push((srv.port, conn_no, l));
             }
         }
         if !is_hello {
@@ -524,9 +528,9 @@ fn serve_conn(
             std::thread::sleep(Duration::from_millis(15));
         }
         let mut reply = answer(&srv, &cmd, &mut st, &aws);
-        if !is_hello {
-            reply.push("$clusterTime", cluster_time());
-        } else if srv.hello.get("setName").is_some() || srv.hello.get("msg").is_some() {
+        // Replica set members and mongos routers gossip the cluster time in every reply,
+        // standalones only in command replies here (as the scripted auth steps need).
+        if !is_hello || srv.hello.get("setName").is_some() || srv.hello.get("msg").is_some() {
             reply.push("$clusterTime", cluster_time());
         }
         let r = if op == 2004 {

@@ -42,6 +42,10 @@ enum Kind {
     Sso(Box<crate::sso::SsoProvider>),
     Http(Box<crate::endpointcreds::HttpProvider>),
     Imds(Box<crate::imds::ImdsProvider>),
+    Login {
+        path: String,
+        sources: Vec<&'static str>,
+    },
 }
 
 impl Provider {
@@ -93,6 +97,10 @@ impl Provider {
                 crate::endpointcreds::HttpProvider::new(spec)?,
             )),
             CredSpec::Imds { .. } => Kind::Imds(Box::new(crate::imds::ImdsProvider::new(spec)?)),
+            CredSpec::Login { path, sources } => Kind::Login {
+                path: path.clone(),
+                sources: sources.clone(),
+            },
         };
         Ok(Provider { kind })
     }
@@ -111,6 +119,7 @@ impl Provider {
             Kind::Sso(p) => p.sources(),
             Kind::Http(p) => p.sources(),
             Kind::Imds(p) => p.sources(),
+            Kind::Login { sources, .. } => sources.clone(),
         }
     }
 
@@ -189,8 +198,136 @@ impl Provider {
             Kind::Sso(p) => p.retrieve(rt),
             Kind::Http(p) => p.retrieve(rt),
             Kind::Imds(p) => p.retrieve(rt),
+            Kind::Login { path, .. } => login_retrieve(rt, path),
         }
     }
+}
+
+/// `logincreds.Provider.Retrieve` while the cached access token is valid; a refresh
+/// (`signin:CreateOAuth2Token` with a DPoP proof) is declined.
+fn login_retrieve(rt: &Runtime, path: &str) -> OpResult<Credentials> {
+    use gcpauth::gojson::{self, FieldDef, Kind as JKind, StructDef, Ty};
+    let fail = |t: String| Err(OpError::Go(GoError::text(t)));
+    let b = match std::fs::File::open(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return fail("load login token: token file not found, please reauthenticate".into());
+        }
+        Err(e) => match crate::awscfg::path_error("open", path, &e) {
+            schema_rs::Error::Go(t) => return fail(format!("load login token: {t}")),
+            schema_rs::Error::Unsupported(u) => return Err(OpError::Unsupported(u)),
+        },
+        Ok(mut f) => {
+            let mut b = Vec::new();
+            if let Err(e) = std::io::Read::read_to_end(&mut f, &mut b) {
+                return match crate::awscfg::path_error("read", path, &e) {
+                    schema_rs::Error::Go(t) => fail(format!("load login token: {t}")),
+                    schema_rs::Error::Unsupported(u) => Err(OpError::Unsupported(u)),
+                };
+            }
+            b
+        }
+    };
+    const fn f(name: &'static str, ty: Ty) -> FieldDef {
+        FieldDef {
+            name,
+            ty,
+            embedded_in: None,
+        }
+    }
+    static ACCESS: StructDef = StructDef {
+        name: "loginTokenAccessToken",
+        type_string: "logincreds.loginTokenAccessToken",
+        fields: &[
+            f("accessKeyId", Ty::Str),
+            f("secretAccessKey", Ty::Str),
+            f("sessionToken", Ty::Str),
+            f("accountId", Ty::Str),
+            f("expiresAt", Ty::Raw),
+        ],
+    };
+    static TOKEN: StructDef = StructDef {
+        name: "loginToken",
+        type_string: "logincreds.loginToken",
+        fields: &[
+            f("accessToken", Ty::PtrStruct(&ACCESS)),
+            f("tokenType", Ty::Str),
+            f("refreshToken", Ty::Str),
+            f("identityToken", Ty::Str),
+            f("clientId", Ty::Str),
+            f("dpopKey", Ty::Str),
+        ],
+    };
+    if let Err(t) = gojson::check_valid(&b) {
+        if t == gojson::UNSUPPORTED_SYNTAX {
+            return Err(OpError::Unsupported("a JSON syntax error text that is not reproduced".into()));
+        }
+        return fail(format!("load login token: {t}"));
+    }
+    if matches!(gojson::parse_valid(&b).kind, JKind::Null) {
+        return Err(OpError::Unsupported("a null login token (Go dereferences nil)".into()));
+    }
+    let rec = match gojson::unmarshal_struct_ptr(&b, &TOKEN) {
+        Ok(r) => r,
+        Err(gojson::DecodeError::Go(t)) => return fail(format!("load login token: {t}")),
+        Err(gojson::DecodeError::Unsupported(u)) => return Err(OpError::Unsupported(u)),
+    };
+    let invalid = |m: &str| fail(format!("validate login token: {m}"));
+    let Some(at) = rec.rec("accessToken") else {
+        return invalid("missing accessToken");
+    };
+    let expires = match at.raw("expiresAt") {
+        None => None,
+        Some(raw) => match gojson::parse_valid(&raw).kind {
+            JKind::Null => None,
+            JKind::String(s) => match crate::endpointcreds::parse_rfc3339(&s) {
+                Some(n) => Some(n),
+                None => {
+                    return Err(OpError::Unsupported(format!(
+                        "a login expiresAt Go's time.Time may reject ({s})"
+                    )));
+                }
+            },
+            _ => {
+                return Err(OpError::Unsupported(
+                    "a non-string login expiresAt (time.Time.UnmarshalJSON)".into(),
+                ));
+            }
+        },
+    };
+    for (k, m) in [
+        ("accessKeyId", "missing accessToken.accessKeyId"),
+        ("secretAccessKey", "missing accessToken.secretAccessKey"),
+        ("sessionToken", "missing accessToken.sessionToken"),
+        ("accountId", "missing accessToken.accountId"),
+    ] {
+        if at.str(k).is_empty() {
+            return invalid(m);
+        }
+    }
+    let Some(expires) = expires.filter(|e| *e != crate::rt::civil_zero()) else {
+        return invalid("missing accessToken.expiresAt");
+    };
+    for (k, m) in [
+        ("clientId", "missing clientId"),
+        ("refreshToken", "missing refreshToken"),
+        ("dpopKey", "missing dpopKey"),
+    ] {
+        if rec.str(k).is_empty() {
+            return invalid(m);
+        }
+    }
+    if rt.now() >= expires {
+        return Err(OpError::Unsupported(
+            "an expired login session token: the refresh (signin CreateOAuth2Token with a DPoP proof) is not ported".into(),
+        ));
+    }
+    Ok(Credentials {
+        access_key_id: at.str("accessKeyId"),
+        secret_access_key: at.str("secretAccessKey"),
+        session_token: at.str("sessionToken"),
+        account_id: at.str("accountId"),
+        expires: Some(expires),
+    })
 }
 
 /// `Credentials.Expired()`.

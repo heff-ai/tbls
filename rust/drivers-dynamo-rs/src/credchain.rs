@@ -113,9 +113,9 @@ fn resolve_from_profile(
         }
         resolve_sso(cfg, shared, sources.clone())?
     } else if !shared.login_session.is_empty() {
-        return Err(unsupported(
-            "login_session credentials (AWS sign-in with DPoP-bound tokens are not ported)",
-        ));
+        sources.push(src::PROFILE_LOGIN);
+        sources.push(src::LOGIN);
+        login_provider(cfg, &shared.login_session, sources.clone())?
     } else if !shared.credential_process.is_empty() {
         return Err(unsupported(
             "credential_process: the SDK runs an external program; built-in functionality must not run executables without the user's approval (ADR-011)",
@@ -354,6 +354,36 @@ fn local_http_provider(
         }
     }
     Ok(http_provider(cfg, endpoint.to_string(), sources))
+}
+
+/// `resolveLoginCredentials`: `logincreds.StandardCachedTokenFilepath(session, dir)`.
+fn login_provider(
+    cfg: &ClientCfg,
+    session: &str,
+    sources: Vec<&'static str>,
+) -> Result<CredSpec> {
+    use sha2::Digest as _;
+    let session = crate::ini::go_trim_space(session);
+    let mut dir = cfg.sources_env.get("AWS_LOGIN_CACHE_DIRECTORY");
+    if dir.is_empty() {
+        let home = crate::awscfg::user_home_dir(&cfg.sources_env)
+            .map_err(|_| go("user home dir is blank"))?;
+        dir = std::path::Path::new(&home)
+            .join(".aws")
+            .join("login")
+            .join("cache")
+            .to_string_lossy()
+            .into_owned();
+    }
+    let h: String = sha2::Sha256::digest(session.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let path = std::path::Path::new(&dir)
+        .join(format!("{h}.json"))
+        .to_string_lossy()
+        .into_owned();
+    Ok(cached(CredSpec::Login { path, sources }, 0))
 }
 
 fn imds_provider(cfg: &ClientCfg, sources: Vec<&'static str>) -> CredSpec {
