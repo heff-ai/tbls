@@ -1,0 +1,466 @@
+//! gviz-review harness (pure Rust): renders the DOT that tbls fed to go-graphviz with
+//! graphviz-pure 1.2.0 and compares the drawings visually.
+//!
+//!   gviz-review render  <manifest.json>            -> writes <dot>.rs.svg (+ .rs.png for PNG cases)
+//!   gviz-review visual  <manifest.json> <imgdir> <out.json> <fonts-dir> <cjk-font.ttf>
+//!
+//! `render`: SVG via `graphviz_pure::render_dot(dot, "dot", "svg")`; PNG/JPG exactly as the
+//! graphviz-pure CLI does it (`render_raster_svg_as` + `graphviz_pure_raster::rasterize`).
+//! For cases with `er.font` it also writes `.rs.customfont.png`: the same raster SVG drawn by
+//! resvg with the custom TTF as the only font (graphviz-pure-raster itself cannot load one).
+//!
+//! `visual`: rasterizes old and new SVG with the same resvg + the same font database,
+//! aligned on the graph origin, and reports pixel and SSIM metrics; PNG fixtures are compared
+//! as decoded pixels. Writes side-by-side + diff PNGs.
+
+use resvg::{tiny_skia, usvg};
+use serde_json::{Value, json};
+use std::path::Path;
+use std::sync::Arc;
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    match args[1].as_str() {
+        "render" => render(&args[2]),
+        "shrink" => shrink(&args[2], &args[3], args[4].parse().unwrap()),
+        "visual" => visual(&args[2], &args[3], &args[4], &args[5], &args[6]),
+        m => panic!("unknown mode {m}"),
+    }
+}
+
+fn manifest(path: &str) -> Vec<Value> {
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+// ---------------------------------------------------------------- render
+
+fn raster_svg(dot: &str, format: &str) -> (String, bool) {
+    use graphviz_pure_core::charset::Decoded;
+    use graphviz_pure_render::decoded::{self, GraphJobs, LayoutJobs};
+    let mut g = decoded::parse_dot(&Decoded::from_text(dot)).expect("parse");
+    let mut lj = LayoutJobs::new(
+        graphviz_pure_layout::LayoutEngine::Dot,
+        graphviz_pure_layout::LayoutOptions::default(),
+    );
+    lj.layout(&mut g).expect("layout");
+    let explicit_dpi = graphviz_pure_core::cnum::drawing_dpi(&g.graph_attrs) > 0.0;
+    let mut jobs = GraphJobs::new(&g);
+    let svg = jobs.render_raster_svg_as(0, format).expect("raster svg");
+    (svg, explicit_dpi)
+}
+
+fn render(manifest_path: &str) {
+    let m = manifest(manifest_path);
+    for r in &m {
+        let Some(dotp) = r["dot"].as_str() else { continue };
+        let dot = std::fs::read_to_string(dotp).unwrap();
+        let fmt = r["format"].as_str().unwrap();
+        let svg = graphviz_pure::render_dot(&dot, "dot", "svg")
+            .expect("render svg")
+            .into_output();
+        std::fs::write(format!("{dotp}.rs.svg"), svg).unwrap();
+        if fmt != "svg" {
+            let rf = graphviz_pure_raster::RasterFormat::parse(fmt).unwrap();
+            let (rsvg, dpi) = raster_svg(&dot, fmt);
+            std::fs::write(format!("{dotp}.rs.raster.svg"), &rsvg).unwrap();
+            let bytes = graphviz_pure_raster::rasterize(&rsvg, rf, dpi)
+                .expect("rasterize")
+                .into_output();
+            std::fs::write(format!("{dotp}.rs.{fmt}"), bytes).unwrap();
+            if let Some(font) = r["font"].as_str().filter(|f| !f.is_empty()) {
+                // custom font: tbls resolves er.font relative to the case's working dir
+                let wd = format!(
+                    "{}/work/{}",
+                    Path::new(manifest_path).parent().unwrap().display(),
+                    r["case"].as_str().unwrap()
+                );
+                let data = std::fs::read(Path::new(&wd).join(font)).expect("font");
+                let mut db = usvg::fontdb::Database::new();
+                db.load_font_data(data);
+                let fam = db.faces().next().unwrap().families[0].0.clone();
+                for f in ["serif", "sans-serif", "monospace", "cursive", "fantasy"] {
+                    let _ = f;
+                }
+                db.set_serif_family(&fam);
+                db.set_sans_serif_family(&fam);
+                // every family name in the SVG resolves to the custom font (as tbls' Go
+                // font loader does: it ignores the requested face)
+                let alias = rsvg
+                    .replace("font-family=\"Arial Bold\"", &format!("font-family=\"{fam}\""))
+                    .replace("font-family=\"Arial\"", &format!("font-family=\"{fam}\""));
+                let pm = draw(&alias, Arc::new(db), &fam, 1.0, None);
+                std::fs::write(format!("{dotp}.rs.customfont.png"), pm.encode_png().unwrap())
+                    .unwrap();
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- drawing helpers
+
+fn draw(
+    svg: &str,
+    db: Arc<usvg::fontdb::Database>,
+    default_family: &str,
+    _scale: f32,
+    canvas: Option<(u32, u32, f32, f32)>,
+) -> tiny_skia::Pixmap {
+    let opt = usvg::Options {
+        fontdb: db,
+        font_family: default_family.to_string(),
+        ..usvg::Options::default()
+    };
+    let tree = usvg::Tree::from_str(svg, &opt).expect("usvg");
+    let (w, h, dx, dy) = canvas.unwrap_or((
+        tree.size().width().round().max(1.0) as u32,
+        tree.size().height().round().max(1.0) as u32,
+        0.0,
+        0.0,
+    ));
+    let mut pm = tiny_skia::Pixmap::new(w, h).unwrap();
+    pm.fill(tiny_skia::Color::WHITE);
+    resvg::render(&tree, tiny_skia::Transform::from_translate(dx, dy), &mut pm.as_mut());
+    pm
+}
+
+/// Same fonts for old and new: graphviz-pure-raster's bundled Arimo/Tinos/Cousine with
+/// Graphviz names (plus "Arial Bold", the face tbls asks for) and M+ 1p for CJK fallback.
+fn compare_fontdb(fonts_dir: &str, cjk: &str) -> Arc<usvg::fontdb::Database> {
+    let mut db = usvg::fontdb::Database::new();
+    let sets: &[(&str, &[&str])] = &[
+        ("Arimo[wght].ttf", &["Arial", "Arial Bold", "Helvetica"]),
+        ("Arimo-Italic[wght].ttf", &["Arial", "Arial Bold", "Helvetica"]),
+        ("Tinos-Regular.ttf", &["Times", "Times-Roman", "Times New Roman"]),
+        ("Tinos-Bold.ttf", &["Times", "Times-Roman", "Times New Roman"]),
+        ("Cousine-Regular.ttf", &["Courier", "Courier New"]),
+    ];
+    for (file, aliases) in sets {
+        let data = std::fs::read(Path::new(fonts_dir).join(file)).unwrap();
+        for id in db.load_font_source(usvg::fontdb::Source::Binary(Arc::new(data))) {
+            let mut info = db.face(id).cloned().unwrap();
+            db.remove_face(id);
+            let lang = info.families[0].1;
+            for a in *aliases {
+                info.families.push(((*a).to_string(), lang));
+            }
+            db.push_face_info(info);
+        }
+    }
+    db.load_font_data(std::fs::read(cjk).unwrap());
+    db.set_serif_family("Tinos");
+    db.set_sans_serif_family("Arimo");
+    db.set_monospace_family("Cousine");
+    Arc::new(db)
+}
+
+struct Geo {
+    vw: f32,
+    vh: f32,
+    tx: f32,
+    ty: f32,
+}
+
+fn attr<'a>(s: &'a str, tag_start: &str, name: &str) -> Option<&'a str> {
+    let i = s.find(tag_start)?;
+    let end = i + s[i..].find('>')?;
+    let tag = &s[i..end];
+    let k = tag.find(&format!(" {name}=\""))? + name.len() + 3;
+    let v = &tag[k..];
+    Some(&v[..v.find('"')?])
+}
+
+fn geo(svg: &str) -> Geo {
+    let vb: Vec<f32> = attr(svg, "<svg", "viewBox")
+        .unwrap()
+        .split_whitespace()
+        .map(|x| x.parse().unwrap())
+        .collect();
+    let tr = attr(svg, "<g id=\"graph0\"", "transform").unwrap_or("");
+    let t = tr.find("translate(").map(|i| &tr[i + 10..]).unwrap_or("0 0)");
+    let t: Vec<f32> = t[..t.find(')').unwrap()]
+        .split_whitespace()
+        .map(|x| x.parse().unwrap())
+        .collect();
+    Geo { vw: vb[2], vh: vb[3], tx: t[0], ty: t[1] }
+}
+
+/// The SVG with width/height set to its viewBox (1 user unit = 1pt = 4/3 px), so both
+/// drawings are at the same scale whatever their viewBox rounding.
+fn native(svg: &str, g: &Geo) -> String {
+    let i = svg.find("<svg").unwrap();
+    let end = i + svg[i..].find('>').unwrap();
+    let mut tag = svg[i..end].to_string();
+    for (name, v) in [("width", g.vw), ("height", g.vh)] {
+        if let Some(k) = tag.find(&format!(" {name}=\"")) {
+            let s = k + name.len() + 3;
+            let e = s + tag[s..].find('"').unwrap();
+            tag.replace_range(s..e, &format!("{v}pt"));
+        }
+    }
+    format!("{}{}{}", &svg[..i], tag, &svg[end..])
+}
+
+// ---------------------------------------------------------------- metrics
+
+struct Img {
+    w: u32,
+    h: u32,
+    rgb: Vec<[u8; 3]>,
+}
+
+fn from_pixmap(p: &tiny_skia::Pixmap) -> Img {
+    let rgb = p
+        .pixels()
+        .iter()
+        .map(|c| {
+            let c = c.demultiply();
+            let a = c.alpha() as u32;
+            let over = |v: u8| ((v as u32 * a + 255 * (255 - a) + 127) / 255) as u8;
+            [over(c.red()), over(c.green()), over(c.blue())]
+        })
+        .collect();
+    Img { w: p.width(), h: p.height(), rgb }
+}
+
+fn decode_png(path: &str) -> Img {
+    let mut dec = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(path).unwrap()));
+    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut r = dec.read_info().unwrap();
+    let mut buf = vec![0; r.output_buffer_size().unwrap()];
+    let info = r.next_frame(&mut buf).unwrap();
+    let (w, h) = (info.width, info.height);
+    let ch = info.color_type.samples();
+    let mut rgb = Vec::with_capacity((w * h) as usize);
+    for px in buf[..info.buffer_size()].chunks(ch) {
+        let (r, g, b, a) = match ch {
+            1 => (px[0], px[0], px[0], 255),
+            2 => (px[0], px[0], px[0], px[1]),
+            3 => (px[0], px[1], px[2], 255),
+            _ => (px[0], px[1], px[2], px[3]),
+        };
+        let a = a as u32;
+        let over = |v: u8| ((v as u32 * a + 255 * (255 - a) + 127) / 255) as u8;
+        rgb.push([over(r), over(g), over(b)]);
+    }
+    Img { w, h, rgb }
+}
+
+/// Pads to (w, h) with white, top-left aligned.
+fn pad(i: &Img, w: u32, h: u32) -> Img {
+    let mut rgb = vec![[255u8; 3]; (w * h) as usize];
+    for y in 0..i.h.min(h) {
+        for x in 0..i.w.min(w) {
+            rgb[(y * w + x) as usize] = i.rgb[(y * i.w + x) as usize];
+        }
+    }
+    Img { w, h, rgb }
+}
+
+fn luma(p: [u8; 3]) -> f64 {
+    0.299 * p[0] as f64 + 0.587 * p[1] as f64 + 0.114 * p[2] as f64
+}
+
+/// Mean SSIM on luma, 8x8 windows with stride 4 (Wang et al. 2004 constants).
+fn ssim(a: &Img, b: &Img) -> f64 {
+    let (w, h) = (a.w as usize, a.h as usize);
+    let la: Vec<f64> = a.rgb.iter().map(|&p| luma(p)).collect();
+    let lb: Vec<f64> = b.rgb.iter().map(|&p| luma(p)).collect();
+    let (c1, c2) = ((0.01f64 * 255.0).powi(2), (0.03f64 * 255.0).powi(2));
+    let (win, step) = (8usize, 4usize);
+    if w < win || h < win {
+        return 1.0;
+    }
+    let (mut sum, mut n) = (0.0, 0usize);
+    let mut y = 0;
+    while y + win <= h {
+        let mut x = 0;
+        while x + win <= w {
+            let (mut sa, mut sb, mut saa, mut sbb, mut sab) = (0.0, 0.0, 0.0, 0.0, 0.0);
+            for yy in y..y + win {
+                for xx in x..x + win {
+                    let (p, q) = (la[yy * w + xx], lb[yy * w + xx]);
+                    sa += p;
+                    sb += q;
+                    saa += p * p;
+                    sbb += q * q;
+                    sab += p * q;
+                }
+            }
+            let nn = (win * win) as f64;
+            let (ma, mb) = (sa / nn, sb / nn);
+            let va = saa / nn - ma * ma;
+            let vb = sbb / nn - mb * mb;
+            let cov = sab / nn - ma * mb;
+            sum += ((2.0 * ma * mb + c1) * (2.0 * cov + c2))
+                / ((ma * ma + mb * mb + c1) * (va + vb + c2));
+            n += 1;
+            x += step;
+        }
+        y += step;
+    }
+    sum / n as f64
+}
+
+fn metrics(a: &Img, b: &Img) -> Value {
+    let n = a.rgb.len();
+    let (mut diff, mut diff32, mut ink) = (0usize, 0usize, 0usize);
+    let (mut maxd, mut sumd) = (0u8, 0u64);
+    for (p, q) in a.rgb.iter().zip(&b.rgb) {
+        let d = (0..3).map(|c| p[c].abs_diff(q[c])).max().unwrap();
+        let s: u64 = (0..3).map(|c| p[c].abs_diff(q[c]) as u64).sum();
+        sumd += s;
+        maxd = maxd.max(d);
+        if d > 0 {
+            diff += 1;
+        }
+        if d > 32 {
+            diff32 += 1;
+        }
+        if *p != [255; 3] || *q != [255; 3] {
+            ink += 1;
+        }
+    }
+    json!({
+        "w": a.w, "h": a.h,
+        "pct_diff_pixels": 100.0 * diff as f64 / n as f64,
+        "pct_diff_pixels_gt32": 100.0 * diff32 as f64 / n as f64,
+        "pct_diff_of_ink": if ink > 0 { 100.0 * diff as f64 / ink as f64 } else { 0.0 },
+        "max_channel_delta": maxd,
+        "mean_channel_delta": sumd as f64 / (3 * n) as f64,
+        "ssim": ssim(a, b),
+    })
+}
+
+/// old | new | diff (old faded; red = changed pixel, intensity by delta).
+fn side_by_side(a: &Img, b: &Img, path: &str) {
+    let gap = 12u32;
+    let (w, h) = (a.w, a.h);
+    let tw = 3 * w + 2 * gap;
+    let mut out = vec![[200u8, 200, 200]; (tw * h) as usize];
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) as usize;
+            let (p, q) = (a.rgb[i], b.rgb[i]);
+            out[(y * tw + x) as usize] = p;
+            out[(y * tw + w + gap + x) as usize] = q;
+            let d = (0..3).map(|c| p[c].abs_diff(q[c])).max().unwrap();
+            let l = luma(p);
+            let faded = (255.0 - (255.0 - l) * 0.25) as u8;
+            out[(y * tw + 2 * (w + gap) + x) as usize] = if d > 0 {
+                let k = (d as f64 / 255.0).max(0.35);
+                [255, (255.0 * (1.0 - k)) as u8, (255.0 * (1.0 - k)) as u8]
+            } else {
+                [faded; 3]
+            };
+        }
+    }
+    write_png(path, tw, h, &out);
+}
+
+fn write_png(path: &str, w: u32, h: u32, px: &[[u8; 3]]) {
+    let f = std::io::BufWriter::new(std::fs::File::create(path).unwrap());
+    let mut e = png::Encoder::new(f, w, h);
+    e.set_color(png::ColorType::Rgb);
+    e.set_depth(png::BitDepth::Eight);
+    e.set_compression(png::Compression::High);
+    let mut wr = e.write_header().unwrap();
+    let flat: Vec<u8> = px.iter().flatten().copied().collect();
+    wr.write_image_data(&flat).unwrap();
+}
+
+fn aligned_pair(old: &str, new: &str, db: &Arc<usvg::fontdb::Database>) -> (Img, Img, Value) {
+    let (go, gn) = (geo(old), geo(new));
+    let s = 4.0f32 / 3.0;
+    let ox = go.tx.max(gn.tx) * s;
+    let oy = go.ty.max(gn.ty) * s;
+    let right = ((go.vw - go.tx).max(gn.vw - gn.tx)) * s;
+    let bottom = ((go.vh - go.ty).max(gn.vh - gn.ty)) * s;
+    let (w, h) = ((ox + right).ceil() as u32, (oy + bottom).ceil() as u32);
+    let a = draw(&native(old, &go), db.clone(), "Arimo", 1.0, Some((w, h, ox - go.tx * s, oy - go.ty * s)));
+    let b = draw(&native(new, &gn), db.clone(), "Arimo", 1.0, Some((w, h, ox - gn.tx * s, oy - gn.ty * s)));
+    let info = json!({"old_viewbox": [go.vw, go.vh], "new_viewbox": [gn.vw, gn.vh],
+        "old_translate": [go.tx, go.ty], "new_translate": [gn.tx, gn.ty]});
+    (from_pixmap(&a), from_pixmap(&b), info)
+}
+
+fn as_viewed_pair(old: &str, new: &str, db: &Arc<usvg::fontdb::Database>) -> (Img, Img) {
+    let a = from_pixmap(&draw(old, db.clone(), "Arimo", 1.0, None));
+    let b = from_pixmap(&draw(new, db.clone(), "Arimo", 1.0, None));
+    let (w, h) = (a.w.max(b.w), a.h.max(b.h));
+    (pad(&a, w, h), pad(&b, w, h))
+}
+
+fn visual(manifest_path: &str, imgdir: &str, out: &str, fonts_dir: &str, cjk: &str) {
+    let db = compare_fontdb(fonts_dir, cjk);
+    std::fs::create_dir_all(imgdir).unwrap();
+    let mut results = vec![];
+    for r in manifest(manifest_path) {
+        let Some(dotp) = r["dot"].as_str() else { continue };
+        let fmt = r["format"].as_str().unwrap();
+        let case = r["case"].as_str().unwrap();
+        let stem = Path::new(dotp).file_name().unwrap().to_string_lossy().replace(".dot", "");
+        let tag = format!("{case}__{stem}");
+        let new_svg = std::fs::read_to_string(format!("{dotp}.rs.svg")).unwrap();
+        // the old SVG: the fixture itself (SVG cases) or go-graphviz's SVG of the same DOT
+        let old_svg_path = if fmt == "svg" { r["fixture"].as_str().unwrap().to_string() } else { r["go_svg"].as_str().unwrap().to_string() };
+        let old_svg = std::fs::read_to_string(&old_svg_path).unwrap();
+        let (a, b, info) = aligned_pair(&old_svg, &new_svg, &db);
+        let m_aligned = metrics(&a, &b);
+        let sbs = format!("{imgdir}/{tag}.svg-aligned.png");
+        side_by_side(&a, &b, &sbs);
+        // old SVG with xml:space="preserve" on every <text> (what 16.1.0 adds): isolates
+        // layout/drawing changes from the whitespace-handling change
+        let old_norm = old_svg.replace("<text ", "<text xml:space=\"preserve\" ");
+        let (na, nb, _) = aligned_pair(&old_norm, &new_svg, &db);
+        let m_norm = metrics(&na, &nb);
+        let sbs_norm = format!("{imgdir}/{tag}.svg-aligned-xmlspace.png");
+        side_by_side(&na, &nb, &sbs_norm);
+        let (va, vb) = as_viewed_pair(&old_svg, &new_svg, &db);
+        let m_viewed = metrics(&va, &vb);
+        let mut res = json!({"case": case, "fixture": r["fixture"], "format": fmt,
+            "svg_aligned": m_aligned, "svg_aligned_xmlspace": m_norm, "sbs_xmlspace": sbs_norm, "svg_as_viewed": m_viewed, "geom": info, "sbs": sbs});
+        if fmt != "svg" {
+            let old = decode_png(r["fixture"].as_str().unwrap());
+            let new = decode_png(&format!("{dotp}.rs.{fmt}"));
+            let (w, h) = (old.w.max(new.w), old.h.max(new.h));
+            let (po, pn) = (pad(&old, w, h), pad(&new, w, h));
+            let p = format!("{imgdir}/{tag}.png-pixels.png");
+            side_by_side(&po, &pn, &p);
+            res["png"] = json!({"old_size": [old.w, old.h], "new_size": [new.w, new.h],
+                "metrics": metrics(&po, &pn), "sbs": p});
+            let cf = format!("{dotp}.rs.customfont.png");
+            if Path::new(&cf).exists() {
+                let new = decode_png(&cf);
+                let (w, h) = (old.w.max(new.w), old.h.max(new.h));
+                let (po, pn) = (pad(&old, w, h), pad(&new, w, h));
+                let p = format!("{imgdir}/{tag}.png-customfont.png");
+                side_by_side(&po, &pn, &p);
+                res["png_customfont"] = json!({"new_size": [new.w, new.h], "metrics": metrics(&po, &pn), "sbs": p});
+            }
+        }
+        eprintln!("{tag}: ssim aligned {:.4}", res["svg_aligned"]["ssim"].as_f64().unwrap());
+        results.push(res);
+    }
+    std::fs::write(out, serde_json::to_string_pretty(&results).unwrap()).unwrap();
+}
+
+/// Box-filter downscale by an integer factor (for the copies kept in research/).
+fn shrink(inp: &str, out: &str, f: u32) {
+    let i = decode_png(inp);
+    let (w, h) = (i.w / f, i.h / f);
+    let mut px = vec![[0u8; 3]; (w * h) as usize];
+    for y in 0..h {
+        for x in 0..w {
+            let mut acc = [0u32; 3];
+            for yy in 0..f {
+                for xx in 0..f {
+                    let p = i.rgb[((y * f + yy) * i.w + x * f + xx) as usize];
+                    for c in 0..3 { acc[c] += p[c] as u32; }
+                }
+            }
+            let n = f * f;
+            px[(y * w + x) as usize] = [(acc[0] / n) as u8, (acc[1] / n) as u8, (acc[2] / n) as u8];
+        }
+    }
+    write_png(out, w, h, &px);
+}

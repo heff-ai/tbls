@@ -1,0 +1,81 @@
+"""Joins manifest.json, semantic.json, visual.json, png_ink.json into verdicts.json and
+the per-case markdown tables of the review."""
+import json, sys, pathlib, collections
+rd = pathlib.Path(sys.argv[1])
+man = {r["fixture"]: r for r in json.loads((rd / "manifest.json").read_text())}
+sem = {r["fixture"]: r for r in json.loads((rd / "semantic.json").read_text())}
+vis = {r["fixture"]: r for r in json.loads((rd / "visual.json").read_text())}
+ink = json.loads((rd / "png_ink.json").read_text())
+CJK = {"comments", "posts", "schema", "users"}
+out, rows = [], collections.defaultdict(list)
+for fx, m in man.items():
+    s, v = sem[fx], vis[fx]
+    rel = fx.split("app-cases/")[1]
+    name = pathlib.Path(fx).name
+    reasons, verdict = [], "EQUIVALENT"
+    if s["diffs"]:
+        verdict = "DIFFERENT"; reasons += s["diffs"]
+    moved = s["edge_label"].get("over_1_5") or []
+    if s["node_bbox"]["max"] or s["cluster_bbox"]["max"] or s["edge_path"]["max"]:
+        verdict = "REVIEW"; reasons.append("node/cluster/edge geometry moved")
+    if moved:
+        if verdict == "EQUIVALENT": verdict = "REVIEW"
+        reasons += [f"tail label moved: {x}" for x in moved]
+    xs = v["svg_aligned"]["pct_diff_pixels"] != v["svg_aligned_xmlspace"]["pct_diff_pixels"]
+    if m["format"] != "svg":
+        verdict = "DIFFERENT"
+        o = ink[fx]["dark_pct"]; n = ink[m["dot"] + ".rs.png"]["dark_pct"]
+        reasons.insert(0, f"recorded go-graphviz PNG is a broken render ({'blank gray boxes, no text/strokes' if o == 0 else 'edges filled as black areas, cell strokes and the focused table missing'}; near-black pixels {o:.2f}% -> {n:.2f}%); graphviz-pure draws the full diagram")
+        reasons.append("header text (font 'Arial Bold') drawn with Tinos (serif) by graphviz-pure-raster")
+        if m["font"]:
+            reasons.append("er.font ignored by graphviz-pure-raster" + (" -> Japanese comment text drawn as tofu boxes" if pathlib.Path(name).stem in CJK else ""))
+    rec = {"image": rel, "case": m["case"], "format": m["format"], "verdict": verdict, "reasons": reasons,
+           "xml_space_visible": xs, "semantic": {k: s[k] for k in ("n_groups", "canvas_old", "canvas_new", "canvas_delta")},
+           "node_bbox_max": s["node_bbox"]["max"], "edge_path_max": s["edge_path"]["max"],
+           "edge_label_max": s["edge_label"]["max"], "edge_label_n_moved": s["edge_label"]["n_gt_0_5"],
+           "edge_label_n": s["edge_label"]["n"], "visual": {k: v[k] for k in ("svg_aligned", "svg_aligned_xmlspace", "svg_as_viewed")},
+           "png": v.get("png"), "png_customfont": v.get("png_customfont")}
+    out.append(rec); rows[m["case"]].append(rec)
+(rd / "verdicts.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
+
+def f(x, d=3): return f"{x:.{d}f}"
+md = []
+for case in sorted(rows):
+    rs = rows[case]; m0 = man[next(r for r in man if man[r]["case"] == case)]
+    env = " ".join(f"{k}={v}" for k, v in m0["env"].items())
+    md.append(f"#### {case}\n\n`tbls {' '.join(m0['args'])}`" + (f" (env {env})" if env else "") + "\n")
+    md.append("| image | verdict | groups n/e/c | canvas Δ (viewBox) | node Δ | edge path Δ | edge labels shifted (max Δ) | xml:space visible | aligned: diff px % / SSIM | aligned+xml:space: diff px % / SSIM | as viewed: SSIM |" + (" PNG old→new size, diff px %, SSIM |" if m0["format"] != "svg" else ""))
+    md.append("|---|---|---|---|---|---|---|---|---|---|---|" + ("---|" if m0["format"] != "svg" else ""))
+    for r in rs:
+        g = r["semantic"]["n_groups"]; cd = r["semantic"]["canvas_delta"]
+        va, vx, vv = r["visual"]["svg_aligned"], r["visual"]["svg_aligned_xmlspace"], r["visual"]["svg_as_viewed"]
+        row = (f"| {pathlib.Path(r['image']).name} | **{r['verdict']}** | {g.get('node',0)}/{g.get('edge',0)}/{g.get('cluster',0)} | "
+               f"{cd[0]:+.2f}, {cd[1]:+.2f} | {r['node_bbox_max']:g} | {r['edge_path_max']:g} | {r['edge_label_n_moved']}/{r['edge_label_n']} ({r['edge_label_max']:.2f}) | "
+               f"{'yes' if r['xml_space_visible'] else 'no'} | {f(va['pct_diff_pixels'])} / {f(va['ssim'],4)} | {f(vx['pct_diff_pixels'])} / {f(vx['ssim'],4)} | {f(vv['ssim'],4)} |")
+        if r["png"]:
+            p = r["png"]
+            row += f" {p['old_size'][0]}x{p['old_size'][1]}→{p['new_size'][0]}x{p['new_size'][1]}, {f(p['metrics']['pct_diff_pixels'],1)}, {f(p['metrics']['ssim'],3)} |"
+        md.append(row)
+    md.append("")
+(rd / "tables.md").write_text("\n".join(md))
+c = collections.Counter(r["verdict"] for r in out)
+print(dict(c), "xml:space visible:", sum(r["xml_space_visible"] for r in out), "of", len(out))
+for r in out:
+    if r["verdict"] != "EQUIVALENT" and r["format"] == "svg": print(r["image"], r["reasons"])
+# summary numbers
+svg = [r for r in out if r["format"] == "svg"]
+import statistics
+for k in ("svg_aligned", "svg_aligned_xmlspace", "svg_as_viewed"):
+    xs = [r["visual"][k] for r in out]
+    print(k, "min ssim", min(x["ssim"] for x in xs), "median ssim", statistics.median(x["ssim"] for x in xs),
+          "max diff%", max(x["pct_diff_pixels"] for x in xs), "mean diff%", statistics.mean(x["pct_diff_pixels"] for x in xs),
+          "identical", sum(1 for x in xs if x["pct_diff_pixels"] == 0), "mean ch", statistics.mean(x["mean_channel_delta"] for x in xs))
+pn = [r for r in out if r["png"]]
+print("png ssim range", min(r["png"]["metrics"]["ssim"] for r in pn), max(r["png"]["metrics"]["ssim"] for r in pn),
+      "diff% range", min(r["png"]["metrics"]["pct_diff_pixels"] for r in pn), max(r["png"]["metrics"]["pct_diff_pixels"] for r in pn))
+sizes = collections.Counter((r["png"]["new_size"][0]-r["png"]["old_size"][0], r["png"]["new_size"][1]-r["png"]["old_size"][1]) for r in pn)
+print("png size deltas", sizes)
+lbl = collections.Counter(round(r["edge_label_max"], 2) for r in out); print("edge label max", lbl)
+print("edge labels shifted total", sum(r["edge_label_n_moved"] for r in out), "of", sum(r["edge_label_n"] for r in out))
+cd = [abs(x) for r in out for x in r["semantic"]["canvas_delta"]]; print("canvas viewBox delta max", max(cd), "mean", statistics.mean(cd))
+print("groups total", sum(sum(r["semantic"]["n_groups"].values()) for r in out), collections.Counter({k: sum(r["semantic"]["n_groups"].get(k,0) for r in out) for k in ("graph","node","edge","cluster")}))

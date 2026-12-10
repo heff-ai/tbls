@@ -140,3 +140,33 @@ bridged units, ADR-002) is not an exception.
 3. To be flagged when reached: TLS for database connections (rustls needs a crypto provider;
    `ring` and `aws-lc-rs` contain C and assembly, `rustls-rustcrypto` is pure Rust) and the cloud
    SDKs (AWS, Google, Databricks, Snowflake).
+
+## ADR-012: Review of the graphviz-pure diagrams (ADR-009 acceptance)
+Status: accepted (2026-12-10); the re-recording it allows happens when the ER renderer is wired
+Context: [research/graphviz-pure-review.md](research/graphviz-pure-review.md) compared all 306
+recorded ER images (284 SVG, 22 PNG from 28 cases) after proving the DOT inputs (the Go probe
+reproduces every recorded image byte for byte). Reviewed by the porting agent on 2026-12-10,
+including the side-by-side images in `research/graphviz-pure-review/`.
+Findings and decisions:
+- SVG, 282 equivalent: same graphs, nodes, edges, texts, colours, styles, arrowheads, cells and
+  links; node boxes and edge paths unchanged. Accepted as Graphviz 12.1.2 to 16.1.0 upgrade
+  changes: version banner, `xml:space="preserve"`, `viewBox` rounding (at most 0.5 pt), edge
+  labels 1 pt lower, focused-table border drawn before its cells. `xml:space="preserve"` makes a
+  leading space in a column comment visible (`[bigint] comments.id`), which Go's SVG dropped:
+  accepted, the SVG now shows the label text as written.
+- SVG, 2 with a moved tail label (`doc-dynamodb` `schema.svg`, `doc-hide-not-related-column`
+  `comment_stars.svg`, and the same move in `doc-font` `users.png`): content is the same, but in
+  `comment_stars.svg` the label now overprints `comment_star_id`. Accepted provisionally as a
+  layout change; NOT yet shown to be Graphviz 16.1.0's own behavior rather than a graphviz-pure
+  difference (C Graphviz 16.1.0 was not available as an oracle). Open item: check against C
+  Graphviz 16.1.0 (as a test oracle only, never shipped) and report to graphviz-pure if it is
+  theirs.
+- PNG, 22: the recorded go-graphviz PNGs are broken renders (empty grey boxes, edges filled black,
+  no cell borders); graphviz-pure draws the whole diagram. Accepted as a correction. Two defects of
+  graphviz-pure-raster 1.2.0 must be fixed in the port before PNGs are re-recorded, both in pure
+  Rust (resvg + fontdb): bold table names fall back to a serif face (no Arial Bold metric-compatible
+  font mapped), and `er.font` is ignored (Japanese text becomes boxes). Render the raster SVG with
+  `render_raster_svg_as` and draw it with resvg using a font database that holds the `er.font` file
+  and metric-compatible bundled faces.
+Consequences: when the gviz unit is wired, the affected `doc-*` cases are re-recorded from the Rust
+build, and replay is checked to differ from the old recording only in ER image files.

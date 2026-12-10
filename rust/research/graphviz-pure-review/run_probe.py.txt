@@ -1,0 +1,61 @@
+"""Run the Go probe for every recorded case whose .out dir holds ER images.
+
+For each case: copy rust/app-cases/files to a fresh working dir, apply the case's
+env.add, run `probe <case> <outdir> <args without "doc">` there, and compare the
+go-graphviz render with the recorded fixture byte for byte.
+Writes manifest.json (one entry per image) into the review dir.
+"""
+import json, os, shutil, subprocess, sys, tomllib, pathlib, hashlib
+
+CASES = pathlib.Path("/home/user/tbls/rust/app-cases")
+REVIEW = pathlib.Path(sys.argv[1])          # .../scratchpad/gviz-review
+PROBE = sys.argv[2]                          # Go probe binary
+work_root = REVIEW / "work"; dots = REVIEW / "dots"
+shutil.rmtree(work_root, ignore_errors=True); work_root.mkdir(parents=True)
+dots.mkdir(exist_ok=True)
+
+IMG = {".svg", ".png", ".jpg", ".jpeg"}
+cases = []
+for out in sorted(CASES.glob("*.out")):
+    imgs = [p for p in out.rglob("*") if p.suffix in IMG]
+    if imgs:
+        cases.append((out.name[:-4], out, sorted(imgs)))
+
+manifest = []
+for name, outdir, imgs in cases:
+    spec = tomllib.loads((CASES / f"{name}.toml").read_text())
+    args = spec["args"]
+    assert args[0] == "doc", (name, args)
+    wd = work_root / name
+    shutil.copytree(CASES / "files", wd, symlinks=True)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("TBLS_", "AWS_"))}
+    env.update(spec.get("env", {}).get("add", {}))
+    p = subprocess.run([PROBE, name, str(dots)] + args[1:], cwd=wd, env=env, capture_output=True, text=True)
+    if p.returncode != 0:
+        print(f"!! {name}: probe failed: {p.stderr}", file=sys.stderr)
+        continue
+    recs = [json.loads(l) for l in p.stdout.splitlines() if l.strip()]
+    seen = set()
+    for r in recs:
+        fix = outdir / r["file"]
+        r["fixture"] = str(fix)
+        r["args"] = args
+        r["env"] = spec.get("env", {}).get("add", {})
+        r["fixture_exists"] = fix.exists()
+        if fix.exists() and r.get("go") and os.path.exists(r["go"]):
+            a = fix.read_bytes(); b = pathlib.Path(r["go"]).read_bytes()
+            r["go_equals_fixture"] = a == b
+            r["fixture_sha256"] = hashlib.sha256(a).hexdigest()
+            r["go_sha256"] = hashlib.sha256(b).hexdigest()
+        else:
+            r["go_equals_fixture"] = False
+        seen.add(fix.resolve())
+        manifest.append(r)
+    for i in imgs:
+        if i.resolve() not in seen:
+            print(f"!! {name}: fixture image not produced by probe: {i}", file=sys.stderr)
+            manifest.append({"case": name, "fixture": str(i), "orphan": True, "args": args})
+    ok = sum(1 for r in recs if r.get("go_equals_fixture"))
+    print(f"{name}: {len(recs)} images, go==fixture {ok}/{len(recs)}, fixtures in dir {len(imgs)}")
+
+(REVIEW / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))

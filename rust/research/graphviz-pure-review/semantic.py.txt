@@ -1,0 +1,233 @@
+"""Semantic comparison of old (go-graphviz 12.1.2) and new (graphviz-pure 1.2.0) SVGs.
+
+Usage: python3 -I semantic.py <review-dir>   (reads manifest.json, writes semantic.json)
+
+For every image: the old SVG is the recorded fixture (SVG cases) or go-graphviz's SVG of the
+same DOT (PNG cases); the new SVG is graphviz-pure's render_dot(dot, "dot", "svg").
+
+Compared per graph/cluster/node/edge group (keyed by class + <title> + occurrence):
+text contents in order (and as a multiset), text font family/size/weight/style/fill/anchor,
+shape multiset (tag, fill, stroke, dasharray, stroke-width, opacities), element counts
+per tag (arrowhead polygons/ellipses, table cell polygons), links (href/title/target) and
+group ids. Ignored by design: comments (version banner), xml:space, viewBox/width/height,
+element order (reported separately as order-only), coordinates (quantified separately).
+"""
+import json, re, sys, pathlib, collections
+import xml.etree.ElementTree as ET
+
+SVG = "{http://www.w3.org/2000/svg}"
+XL = "{http://www.w3.org/1999/xlink}"
+SHAPES = {"polygon", "ellipse", "path", "polyline", "rect", "circle", "line"}
+GROUP_CLASSES = {"graph", "cluster", "node", "edge"}
+NUM = re.compile(r"-?\d+(?:\.\d+)?(?:e-?\d+)?")
+
+
+COLOR = {"black": "#000000", "white": "#ffffff", None: None}
+
+
+def local(tag):
+    return tag.split("}", 1)[-1]
+
+
+def walk(el, skip_groups):
+    """Descendants of el in document order, not entering nested class groups."""
+    for ch in el:
+        if skip_groups and local(ch.tag) == "g" and ch.get("class") in GROUP_CLASSES:
+            continue
+        yield ch
+        yield from walk(ch, skip_groups)
+
+
+def points_of(el):
+    t = local(el.tag)
+    pts = []
+    if t in ("polygon", "polyline"):
+        v = [float(x) for x in NUM.findall(el.get("points", ""))]
+        pts = list(zip(v[0::2], v[1::2]))
+    elif t == "path":
+        v = [float(x) for x in NUM.findall(el.get("d", ""))]
+        pts = list(zip(v[0::2], v[1::2]))
+    elif t in ("ellipse", "circle"):
+        cx, cy = float(el.get("cx", 0)), float(el.get("cy", 0))
+        rx = float(el.get("rx", el.get("r", 0))); ry = float(el.get("ry", el.get("r", 0)))
+        pts = [(cx - rx, cy - ry), (cx + rx, cy + ry)]
+    elif t == "rect":
+        x, y = float(el.get("x", 0)), float(el.get("y", 0))
+        pts = [(x, y), (x + float(el.get("width", 0)), y + float(el.get("height", 0)))]
+    elif t == "text":
+        pts = [(float(el.get("x", 0)), float(el.get("y", 0)))]
+    return pts
+
+
+def group_sig(g, is_graph):
+    title_el = g.find(SVG + "title")
+    texts, text_pos, shapes, counts, links, paths, shape_pts = [], [], [], collections.Counter(), [], [], []
+    unstroked_width = []
+    for el in walk(g, skip_groups=True):
+        t = local(el.tag)
+        if t == "title":
+            continue
+        counts[t] += 1
+        if t == "text":
+            texts.append((
+                "".join(el.itertext()), el.get("font-family"), el.get("font-size"),
+                el.get("font-weight"), el.get("font-style"), el.get("fill"), el.get("text-anchor"),
+                el.get("text-decoration"),
+            ))
+            text_pos.append((float(el.get("x", 0)), float(el.get("y", 0))))
+        elif t in SHAPES:
+            stroked = el.get("stroke") != "none"
+            # stroke-width/dasharray/stroke-opacity on an unstroked shape draw nothing
+            shapes.append((t, el.get("fill"), el.get("stroke"),
+                           el.get("stroke-dasharray") if stroked else None,
+                           el.get("stroke-width") if stroked else None,
+                           el.get("fill-opacity"), el.get("stroke-opacity") if stroked else None))
+            if not stroked and el.get("stroke-width"):
+                unstroked_width.append(el.get("stroke-width"))
+            shape_pts.extend(points_of(el))
+            if t == "path":
+                paths.append(points_of(el))
+        elif t == "a":
+            links.append((el.get(XL + "href"), el.get(XL + "title"), el.get("target")))
+        elif t == "g" and el.get("id", "").startswith("a_"):
+            pass
+    allpts = shape_pts + text_pos
+    bbox = None
+    if allpts:
+        xs, ys = [p[0] for p in allpts], [p[1] for p in allpts]
+        bbox = (min(xs), min(ys), max(xs), max(ys))
+    sbox = None
+    if shape_pts:
+        xs, ys = [p[0] for p in shape_pts], [p[1] for p in shape_pts]
+        sbox = (min(xs), min(ys), max(xs), max(ys))
+    return {
+        "class": g.get("class"), "id": g.get("id"),
+        "title": "".join(title_el.itertext()) if title_el is not None else None,
+        "texts": texts, "text_pos": text_pos, "shapes": shapes, "counts": counts,
+        "links": links, "unstroked_width": unstroked_width, "bbox": bbox, "shape_bbox": sbox, "paths": paths,
+    }
+
+
+def groups(root):
+    out = collections.OrderedDict()
+    occ = collections.Counter()
+    for g in root.iter(SVG + "g"):
+        c = g.get("class")
+        if c not in GROUP_CLASSES:
+            continue
+        s = group_sig(g, c == "graph")
+        k0 = (c, s["title"])
+        occ[k0] += 1
+        out[(c, s["title"], occ[k0])] = s
+    return out
+
+
+def root_attrs(root):
+    return {k: v for k, v in root.attrib.items() if k not in ("width", "height", "viewBox")}
+
+
+def compare(old_path, new_path):
+    o_root = ET.parse(old_path).getroot()
+    n_root = ET.parse(new_path).getroot()
+    diffs, cosmetic = [], []
+    if root_attrs(o_root) != root_attrs(n_root):
+        diffs.append(f"svg root attributes: {root_attrs(o_root)} -> {root_attrs(n_root)}")
+    o, n = groups(o_root), groups(n_root)
+    for k in o.keys() - n.keys():
+        diffs.append(f"group only in old: {k}")
+    for k in n.keys() - o.keys():
+        diffs.append(f"group only in new: {k}")
+    node_d, edge_lbl_d, edge_path_d, cluster_d, node_text_d, ws_texts = [], [], [], [], [], []
+    for k in [k for k in o if k in n]:
+        a, b = o[k], n[k]
+        name = f"{k[0]} {k[1]!r}" + (f"#{k[2]}" if k[2] > 1 else "")
+        if a["id"] != b["id"]:
+            cosmetic.append(f"{name}: id {a['id']} -> {b['id']}")
+        if a["texts"] != b["texts"]:
+            if sorted(a["texts"], key=repr) == sorted(b["texts"], key=repr):
+                cosmetic.append(f"{name}: text order only")
+            else:
+                ta = collections.Counter(a["texts"]); tb = collections.Counter(b["texts"])
+                diffs.append(f"{name}: texts differ: old-only {list((ta - tb).elements())} new-only {list((tb - ta).elements())}")
+        if collections.Counter(a["shapes"]) != collections.Counter(b["shapes"]):
+            sa = collections.Counter(a["shapes"]); sb = collections.Counter(b["shapes"])
+            diffs.append(f"{name}: shapes differ: old-only {list((sa - sb).elements())} new-only {list((sb - sa).elements())}")
+        elif a["shapes"] != b["shapes"]:
+            cosmetic.append(f"{name}: shape draw order only")
+        if a["unstroked_width"] != b["unstroked_width"]:
+            cosmetic.append(f"{name}: stroke-width on a stroke=none shape {a['unstroked_width']} -> {b['unstroked_width']}")
+        if a["counts"] != b["counts"]:
+            diffs.append(f"{name}: element counts {dict(a['counts'])} -> {dict(b['counts'])}")
+        if collections.Counter(a["links"]) != collections.Counter(b["links"]):
+            diffs.append(f"{name}: links {a['links']} -> {b['links']}")
+        # geometry
+        if a["bbox"] and b["bbox"]:
+            d = max(abs(x - y) for x, y in zip(a["bbox"], b["bbox"]))
+            if k[0] == "node":
+                sd = max(abs(x - y) for x, y in zip(a["shape_bbox"], b["shape_bbox"])) if a["shape_bbox"] and b["shape_bbox"] else d
+                node_d.append((sd, name))
+            elif k[0] == "cluster":
+                cluster_d.append((d, name))
+        if k[0] in ("node", "cluster", "graph"):
+            for (pa, pb, t) in zip(a["text_pos"], b["text_pos"], a["texts"]):
+                node_text_d.append((max(abs(pa[0] - pb[0]), abs(pa[1] - pb[1])), f"{name} text {t[0]!r}"))
+        # text whose rendering depends on xml:space (leading/trailing/repeated ASCII spaces)
+        ws_texts.extend(t[0] for t in a["texts"] if re.search(r"^[ \t\n]|[ \t\n]$|[ \t\n]{2}", t[0]))
+        if k[0] == "edge":
+            for (pa, pb, t) in zip(a["text_pos"], b["text_pos"], a["texts"]):
+                edge_lbl_d.append((max(abs(pa[0] - pb[0]), abs(pa[1] - pb[1])), f"{name} label {t[0]!r} ({pa[0]},{pa[1]})->({pb[0]},{pb[1]})"))
+            for pa, pb in zip(a["paths"], b["paths"]):
+                if len(pa) != len(pb):
+                    edge_path_d.append((float("inf"), f"{name}: path point count {len(pa)} -> {len(pb)}"))
+                else:
+                    dd = max([max(abs(p[0] - q[0]), abs(p[1] - q[1])) for p, q in zip(pa, pb)] or [0])
+                    edge_path_d.append((dd, name))
+
+    def stats(lst):
+        if not lst:
+            return {"n": 0, "max": 0, "mean": 0, "worst": None, "n_gt_0_5": 0}
+        mx = max(lst)
+        return {"n": len(lst), "max": mx[0], "mean": sum(x[0] for x in lst) / len(lst),
+                "worst": mx[1] if mx[0] > 0 else None, "n_gt_0_5": sum(1 for x in lst if x[0] > 0.5),
+                "over_1_5": [x[1] for x in lst if x[0] > 1.5]}
+
+    def dims(r):
+        vb = [float(x) for x in r.get("viewBox").split()]
+        return {"width": r.get("width"), "height": r.get("height"), "viewBox": vb[2:]}
+    od, nd = dims(o_root), dims(n_root)
+    return {
+        "diffs": diffs, "cosmetic": cosmetic,
+        "n_groups": collections.Counter(k[0] for k in o),
+        "canvas_old": od, "canvas_new": nd,
+        "canvas_delta": [nd["viewBox"][0] - od["viewBox"][0], nd["viewBox"][1] - od["viewBox"][1]],
+        "node_bbox": stats(node_d), "cluster_bbox": stats(cluster_d),
+        "edge_label": stats(edge_lbl_d), "node_text": stats(node_text_d),
+        "xml_space_sensitive_texts": len(ws_texts), "xml_space_examples": sorted(set(ws_texts))[:5], "edge_path": stats(edge_path_d),
+    }
+
+
+def main():
+    rd = pathlib.Path(sys.argv[1])
+    m = json.loads((rd / "manifest.json").read_text())
+    out = []
+    for r in m:
+        if not r.get("dot"):
+            continue
+        old = r["fixture"] if r["format"] == "svg" else r["go_svg"]
+        new = r["dot"] + ".rs.svg"
+        res = compare(old, new)
+        res.update({"case": r["case"], "fixture": r["fixture"], "format": r["format"], "kind": r["kind"],
+                    "old_svg": old, "new_svg": new})
+        if r["format"] != "svg":
+            # PNG cases: the raster SVG graphviz-pure-raster draws vs the plain SVG (same layout?)
+            res["raster_svg_vs_svg"] = compare(new, r["dot"] + ".rs.raster.svg")["diffs"]
+        out.append(res)
+    (rd / "semantic.json").write_text(json.dumps(out, indent=1, ensure_ascii=False, default=list))
+    tot = collections.Counter()
+    for x in out:
+        tot["diff" if x["diffs"] else "same"] += 1
+    print(dict(tot))
+
+
+if __name__ == "__main__":
+    main()
