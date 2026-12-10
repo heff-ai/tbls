@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""Adversarial random views for rust/crates/sqlite-catalog (corpus `views5`): the grammar of
+views3.py plus the constructs added after it (eponymous table-valued functions, parenthesized
+joins kept as nested FROM terms, multi-row VALUES, row-value IN lists, compound ORDER BY
+expressions, more than five result columns of one name, deep nesting).
+
+usage: views5.py <out sql dir> [N] [seed]
+One statement per line (built with `gen buildlines`: statements SQLite rejects are skipped).
+The grammar covers what view-column resolution depends on: name lookup (qualified, schema-
+qualified, aliases, rowid, double-quoted strings, true/false), joins (comma, INNER, LEFT,
+CROSS, NATURAL, USING, ON, RIGHT, FULL, parenthesized), subqueries in FROM and in expressions
+(correlated), CTEs (column lists, recursive), compounds with ORDER BY, VALUES, aggregates and
+window functions in every clause, functions of the Go build (unknown, wrong arity, DIRECTONLY,
+likelihood), CAST/COLLATE/CASE and duplicate result names, views of views and broken views.
+"""
+import os, random, sys
+
+OUT = sys.argv[1]
+N = int(sys.argv[2]) if len(sys.argv) > 2 else 300
+r = random.Random(int(sys.argv[3]) if len(sys.argv) > 3 else 31337)
+os.makedirs(OUT, exist_ok=True)
+
+TYPES = ['INTEGER', 'INT', 'TEXT', 'REAL', 'NUMERIC', 'BLOB', '', 'VARCHAR(10)', 'DATE', 'BOOL',
+         'DECIMAL(6,2)', 'float', 'CHAR(2)', 'ANYTHING', 'integer']
+COLS = ['id', 'a', 'b', 'c', 'Name', 'x', 'y', 'rowid', 'oid', 'k', 'v', 'true', 'z z', 'Ü']
+FUNCS = ['abs({})', 'lower({})', 'upper({})', 'length({})', 'typeof({})', 'coalesce({}, 1)', 'ifnull({}, 2)',
+         'nullif({}, 0)', 'max({})', 'min({})', 'count({})', 'count(*)', 'sum({})', 'avg({})', 'total({})',
+         'group_concat({})', 'group_concat({}, \',\')', 'string_agg({}, \';\')', 'json_extract({}, \'$.a\')',
+         'json_group_array({})', 'max({}, 1)', 'min({}, 2)', 'round({})', 'substr({}, 1, 2)', 'hex({})',
+         'likely({})', 'unlikely({})', 'likelihood({}, 0.5)', 'likelihood({}, 2.0)', 'likelihood({}, x)',
+         'iif({}, 1, 2)', 'if({}, 1)', 'concat({}, 1)', 'concat_ws(\',\', {}, 1)', 'printf(\'%s\', {})',
+         'unixepoch()', 'date({})', 'datetime(\'now\')', 'random()', 'quote({})', 'instr({}, \'a\')',
+         'sqrt({})', 'soundex({})', 'nosuch({})', 'abs({}, 1)', 'load_extension({})', 'zeroblob({})',
+         'count(DISTINCT {})', 'sum({}) FILTER (WHERE {} > 0)', 'abs({}) FILTER (WHERE 1)',
+         'group_concat({} ORDER BY {})', 'abs({} ORDER BY {})', 'auth_enabled()', 'sqlite_version()',
+         '{} -> \'$.a\'', '{} ->> \'$.b\'', 'char(65)', 'unistr(\'a\')', 'format(\'%d\', {})']
+WINDOWS = ['row_number() OVER ()', 'rank() OVER (ORDER BY {})', 'sum({}) OVER (PARTITION BY {})',
+           'count(*) OVER w', 'avg({}) OVER (w ROWS 1 PRECEDING)', 'max({}) OVER nosuchwin',
+           'row_number()', 'lag({}) OVER (ORDER BY {})', 'first_value({}) OVER (w ORDER BY {})',
+           'sum({}) OVER (RANGE BETWEEN 1 PRECEDING AND CURRENT ROW)', 'abs({}) OVER ()',
+           'ntile(2) OVER (ORDER BY {}) ', 'row_number() FILTER (WHERE 1) OVER ()',
+           'sum({}) FILTER (WHERE {}) OVER (PARTITION BY {})']
+
+
+def qi(n):
+    return '"' + n.replace('"', '""') + '"'
+
+
+def nm(n):
+    k = r.random()
+    if k < 0.5 and n.replace('_', '').isalnum() and n.isascii():
+        return n
+    if k < 0.7:
+        return qi(n)
+    if k < 0.8:
+        return '[' + n + ']'
+    if k < 0.9:
+        return '`' + n + '`'
+    return qi(n.upper() if r.random() < 0.5 else n)
+
+
+class Ctx:
+    def __init__(self, tables):
+        self.tables = tables  # [(name, [cols])]
+
+
+def col_ref(srcs):
+    if not srcs or r.random() < 0.05:
+        return nm(r.choice(COLS + ['nosuch', 'NAME', 'x2']))
+    alias, cols = r.choice(srcs)
+    c = r.choice(cols + ['rowid'] if r.random() < 0.9 else ['nosuch'])
+    k = r.random()
+    if k < 0.5 or alias is None:
+        return nm(c)
+    if k < 0.9:
+        return f'{nm(alias)}.{nm(c)}'
+    if k < 0.95:
+        return f'main.{nm(alias)}.{nm(c)}'
+    return f'{nm("zz")}.{nm(c)}'
+
+
+def expr(ctx, srcs, depth=0):
+    k = r.random()
+    if depth > 2 or k < 0.3:
+        return col_ref(srcs)
+    if k < 0.36:
+        return r.choice(['1', '2.5', "'s'", 'NULL', "X'0A'", 'TRUE', 'false', 'CURRENT_DATE', '"dq"', '-1', '+3', '1_000', '0x10'])
+    if k < 0.42:
+        return f'CAST({expr(ctx, srcs, depth + 1)} AS {r.choice(["INT", "TEXT", "REAL", "NUMERIC", "BLOB", "VARCHAR(3)", "FLOAT", "DATE", ""])})'
+    if k < 0.46:
+        return f'{expr(ctx, srcs, depth + 1)} COLLATE {r.choice(["NOCASE", "binary", "rtrim", "nosuchcoll"])}'
+    if k < 0.5:
+        return r.choice(['+', '-', '~', 'NOT ']) + expr(ctx, srcs, depth + 1)
+    if k < 0.58:
+        op = r.choice(['+', '-', '*', '/', '%', '||', '=', '<>', '<', '>=', 'AND', 'OR', 'IS', 'IS NOT', 'IS NOT DISTINCT FROM', '&', '<<'])
+        return f'{expr(ctx, srcs, depth + 1)} {op} {expr(ctx, srcs, depth + 1)}'
+    if k < 0.62:
+        op = r.choice(['LIKE', 'NOT LIKE', 'GLOB', 'REGEXP', 'MATCH', 'NOT GLOB'])
+        esc = " ESCAPE '!'" if op.endswith('LIKE') and r.random() < 0.3 else ''
+        return f'{expr(ctx, srcs, depth + 1)} {op} {expr(ctx, srcs, depth + 1)}{esc}'
+    if k < 0.65:
+        return f'{expr(ctx, srcs, depth + 1)} {r.choice(["", "NOT "])}BETWEEN {expr(ctx, srcs, depth + 1)} AND {expr(ctx, srcs, depth + 1)}'
+    if k < 0.69:
+        if r.random() < 0.5:
+            return f'{expr(ctx, srcs, depth + 1)} {r.choice(["IN", "NOT IN"])} ({", ".join(expr(ctx, srcs, depth + 1) for _ in range(r.randint(0, 3)))})'
+        return f'{expr(ctx, srcs, depth + 1)} IN ({select(ctx, depth + 1, outer=srcs, ncols=1)})'
+    if k < 0.72:
+        return f'{expr(ctx, srcs, depth + 1)} {r.choice(["ISNULL", "NOTNULL", "NOT NULL", "IS NULL", "IS TRUE", "IS NOT FALSE"])}'
+    if k < 0.76:
+        base = expr(ctx, srcs, depth + 1) + ' ' if r.random() < 0.4 else ''
+        whens = ' '.join(f'WHEN {expr(ctx, srcs, depth + 1)} THEN {expr(ctx, srcs, depth + 1)}' for _ in range(r.randint(1, 2)))
+        els = f' ELSE {expr(ctx, srcs, depth + 1)}' if r.random() < 0.6 else ''
+        return f'CASE {base}{whens}{els} END'
+    if k < 0.8:
+        return f'({select(ctx, depth + 1, outer=srcs, ncols=1)})'
+    if k < 0.82:
+        return f'EXISTS ({select(ctx, depth + 1, outer=srcs)})'
+    if k < 0.84:
+        kk = r.random()
+        if kk < 0.3:
+            return f'({expr(ctx, srcs, depth + 1)}, {expr(ctx, srcs, depth + 1)}) = (1, 2)'
+        n = r.choice([2, 2, 3])
+        lhs = '(' + ', '.join(expr(ctx, srcs, depth + 1) for _ in range(n)) + ')'
+        rows = []
+        for _ in range(r.randint(1, 3)):
+            m = n if r.random() < 0.9 else r.choice([1, n + 1])
+            rows.append('(' + ', '.join(r.choice(['1', "'a'", 'NULL', col_ref(srcs), '(SELECT 1)', 'count(*)']) for _ in range(m)) + ')' if m > 1 else r.choice(['1', 'NULL', col_ref(srcs)]))
+        if r.random() < 0.15:
+            return f'{lhs} {r.choice(["IN", "NOT IN"])} ({values_rows(n, r.randint(1, 3))})'
+        return f'{lhs} {r.choice(["IN", "NOT IN"])} ({", ".join(rows)})'
+    if k < 0.94:
+        f = r.choice(FUNCS)
+        return f.format(*[expr(ctx, srcs, depth + 1) for _ in range(f.count('{}'))])
+    w = r.choice(WINDOWS)
+    return w.format(*[expr(ctx, srcs, depth + 1) for _ in range(w.count('{}'))])
+
+
+EPONYMOUS = ["json_each('[1,2]')", "json_tree('{\"a\":1}')", "jsonb_each('[3]')", "jsonb_tree('[4]', '$')",
+             "pragma_table_info('t0')", "pragma_table_xinfo('u1', 'main')", "pragma_index_list('t0')",
+             "pragma_foreign_key_list('w2')", "pragma_function_list", "pragma_compile_options",
+             "pragma_compile_options()", "pragma_table_info", "pragma_nosuch('x')", "pragma_page_size",
+             "pragma_busy_timeout", "pragma_user_version(1)", "pragma_shrink_memory", "pragma_case_sensitive_like",
+             "PRAGMA_TABLE_INFO('t0')", "pragma_index_xinfo('i')", "pragma_database_list", "pragma_collation_list",
+             "pragma_module_list", "pragma_pragma_list", "pragma_table_list", "pragma_quick_check",
+             "pragma_integrity_check(1)", "pragma_journal_mode", "pragma_encoding", "fts3tokenize",
+             "fts3tokenize('simple')", "fts4aux", "fts5vocab", "generate_series(1, 3)", "nosuchtab",
+             "json_each", "json_each('[1]', '$', 3)", "carray", "pragma_table_info('t0', 'main', 3)",
+             "sqlite_master", "sqlite_schema AS m", "dbstat"]
+
+
+def nested_join(ctx, depth):
+    """A parenthesized join of two or three terms: (sql, srcs)."""
+    items = []
+    srcs = []
+    for i in range(r.choice([2, 2, 3])):
+        k = r.random()
+        if k < 0.15 and depth < 1:
+            inner, isrcs = nested_join(ctx, depth + 1)
+            text = inner
+            if r.random() < 0.5:
+                text += ' AS q' + str(i)
+                isrcs = [('q' + str(i), [c for _, cs in isrcs for c in cs])] + isrcs
+            srcs.extend(isrcs)
+        elif k < 0.25:
+            sub = select(ctx, depth + 2)
+            text = f'({sub}) AS s{i}'
+            srcs.append(('s' + str(i), ['a', 'x', 'id', 'column1']))
+        elif k < 0.3:
+            text = r.choice(EPONYMOUS[:8])
+            srcs.append((None, ['key', 'value', 'name', 'cid']))
+        else:
+            t, cols = r.choice(ctx.tables)
+            alias = r.choice([None, None, 'a' + str(i), 'B' + str(i)])
+            text = nm(t) + (f' AS {nm(alias)}' if alias else '')
+            srcs.append((alias or t, cols))
+        if i == 0:
+            items.append(text)
+        else:
+            j = r.choice([', ', ' JOIN ', ' LEFT JOIN ', ' CROSS JOIN ', ' NATURAL JOIN ', ' RIGHT JOIN ', ' FULL JOIN ', ' NATURAL FULL JOIN '])
+            cons = ''
+            if 'NATURAL' not in j and j.strip() != ',' and r.random() < 0.75:
+                if r.random() < 0.5:
+                    cons = f' ON {expr(ctx, srcs, depth + 2)}'
+                else:
+                    cons = f' USING ({", ".join(nm(c) for c in r.sample(COLS, r.choice([1, 1, 2])))})'
+            items.append(j + text + cons)
+    return '(' + ''.join(items) + ')', srcs
+
+
+def values_rows(ncols=None, nrows=None):
+    n = ncols or r.randint(1, 3)
+    rows = []
+    for _ in range(nrows or r.randint(1, 4)):
+        m = n if r.random() < 0.93 else n + r.choice([-1, 1])
+        rows.append('(' + ', '.join(r.choice(['1', "'a'", 'NULL', '2.5', 'x', 'abs(-1)', 'count(*)', '(SELECT 1)', 'CAST(1 AS TEXT)', "'b' COLLATE nocase", 'X\'00\'']) for _ in range(max(m, 1))) + ')')
+    return 'VALUES ' + ', '.join(rows)
+
+
+def from_clause(ctx, depth):
+    """Returns (sql, srcs)."""
+    items = []
+    srcs = []
+    n = r.choices([1, 2, 3], [6, 3, 1])[0]
+    for i in range(n):
+        k = r.random()
+        if k < 0.6 or depth > 1:
+            t, cols = r.choice(ctx.tables)
+            alias = r.choice([None, None, 't' + str(i), 'T' + str(i)])
+            text = nm(t) + (f' AS {nm(alias)}' if alias else '')
+            srcs.append((alias or t, cols))
+        elif k < 0.75:
+            sub = select(ctx, depth + 1)
+            alias = r.choice([None, 's' + str(i)])
+            text = f'({sub})' + (f' AS {alias}' if alias else '')
+            srcs.append((alias, ['a', 'x', 'id', 'col', 'column1']))
+        elif k < 0.82:
+            text = r.choice(EPONYMOUS)
+            alias = None
+            if r.random() < 0.4:
+                alias = r.choice(['j', 'p', 'J'])
+                text += ' AS ' + alias
+            srcs.append((alias, ['key', 'value', 'name', 'type', 'sql', 'arg', 'schema', 'json', 'root', 'cid', 'pk', 'seq', 'token', 'notnull', 'compile_options']))
+        elif k < 0.86 and depth < 2:
+            inner, isrcs = nested_join(ctx, depth)
+            alias = r.choice([None, None, 'n' + str(i)])
+            text = inner + (f' AS {alias}' if alias else '')
+            srcs.extend(isrcs if alias is None else [(alias, [c for _, cs in isrcs for c in cs])] + isrcs)
+        elif k < 0.9 and ctx.views:
+            v = r.choice(ctx.views)
+            text = nm(v)
+            srcs.append((v, ['a', 'x', 'id']))
+        else:
+            text = 'cte' + str(r.randint(0, 1))
+            srcs.append((text, ['k', 'v', 'n']))
+        if i == 0:
+            items.append(text)
+        else:
+            j = r.choice([', ', ' JOIN ', ' LEFT JOIN ', ' CROSS JOIN ', ' NATURAL JOIN ', ' INNER JOIN ', ' RIGHT JOIN ', ' FULL JOIN ', ' NATURAL LEFT JOIN '])
+            cons = ''
+            if 'NATURAL' not in j and j.strip() != ',' and r.random() < 0.7:
+                if r.random() < 0.5:
+                    cons = f' ON {expr(ctx, srcs, depth + 1)}'
+                else:
+                    cons = f' USING ({nm(r.choice(COLS))})'
+            items.append(j + text + cons)
+    s = ''.join(items)
+    if n > 1 and r.random() < 0.08:
+        s = '(' + s + ')'
+    return s, srcs
+
+
+def select(ctx, depth=0, outer=None, ncols=None):
+    if r.random() < 0.08:
+        return values_rows(ncols)
+    frm, srcs = from_clause(ctx, depth) if r.random() < 0.92 else ('', [])
+    vis = srcs + (outer or [])
+    n = ncols or r.randint(1, 5)
+    items = []
+    for _ in range(n):
+        k = r.random()
+        if k < 0.08 and not ncols:
+            items.append('*')
+        elif k < 0.12 and srcs and not ncols:
+            items.append(f'{nm(srcs[0][0] or "x")}.*')
+        else:
+            e = expr(ctx, vis, depth)
+            if r.random() < 0.35:
+                e += ' AS ' + nm(r.choice(['a', 'x', 'col', 'A', 'true', 'x:1', 'n', 'v']))
+            elif r.random() < 0.05:
+                e += ' ' + r.choice(['alias', 'key', 'replace', '"q"'])
+            items.append(e)
+    s = 'SELECT ' + ('DISTINCT ' if r.random() < 0.1 else '') + ', '.join(items)
+    if frm:
+        s += ' FROM ' + frm
+    if r.random() < 0.25:
+        s += ' WHERE ' + expr(ctx, vis, depth + 1)
+    if r.random() < 0.15:
+        s += ' GROUP BY ' + r.choice(['1', '2', '0', 'a', 'x', expr(ctx, vis, depth + 1)])
+        if r.random() < 0.5:
+            s += ' HAVING ' + expr(ctx, vis, depth + 1)
+    elif r.random() < 0.03:
+        s += ' HAVING 1'
+    if r.random() < 0.08:
+        s += ' WINDOW w AS (' + r.choice(['', 'ORDER BY 1', 'PARTITION BY 1 ORDER BY 2 ROWS UNBOUNDED PRECEDING']) + ')'
+    if depth == 0 and r.random() < 0.3:
+        op = r.choice([' UNION ', ' UNION ALL ', ' INTERSECT ', ' EXCEPT '])
+        s += op + select(ctx, depth + 1, ncols=n if r.random() < 0.8 else None)
+    if r.random() < 0.15 or (' UNION' in s or ' INTERSECT ' in s or ' EXCEPT ' in s) and r.random() < 0.5:
+        s += ' ORDER BY ' + ', '.join(r.choice(['1', '2', '9', 'a', 'x', 'id', 'a COLLATE nocase', '1 DESC', expr(ctx, vis, depth + 1), items[0], items[-1] + ' DESC', 'lower(' + items[0] + ')', items[0] + ' COLLATE rtrim', 'count(*)', 'a + 1', 'x IS TRUE', 'abs(x)', '+a', "'s'", '1.5', 'NULL', '-1', '0x1', 'CAST(a AS INT)', 'cast(a as int)']) for _ in range(r.randint(1, 2)))
+    if r.random() < 0.06:
+        s += ' LIMIT ' + r.choice(['1', '1 OFFSET 2', 'a', 'max(1)', '(SELECT 1)'])
+    return s
+
+
+def with_clause(ctx):
+    if r.random() < 0.25:
+        k = r.random()
+        if k < 0.3:
+            return 'WITH RECURSIVE cte0(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM cte0 WHERE n < 3) '
+        if k < 0.4:
+            return 'WITH RECURSIVE cte0(n, v) AS (SELECT 1, \'a\' UNION SELECT n + 1, v || \'b\' FROM cte0 LIMIT 3), cte1 AS (SELECT * FROM cte0) '
+        t, cols = r.choice(ctx.tables)
+        cl = r.choice(['', '(k)', '(k, v)', '(k, v, n)'])
+        return f'WITH cte0{cl} AS (SELECT {", ".join(nm(c) for c in cols[:r.randint(1, len(cols))])} FROM {nm(t)}), cte1 AS (SELECT 1 AS k, 2 AS v) '
+    return ''
+
+
+for i in range(N):
+    lines = []
+    tables = []
+    for k in range(r.randint(1, 3)):
+        name = r.choice(['t', 'u', 'w', 'Items', 'ord ers']) + str(k)
+        cols = r.sample(COLS, r.randint(1, 5))
+        defs = []
+        for j, c in enumerate(cols):
+            d = f'{nm(c)} {r.choice(TYPES)}'.rstrip()
+            if j == 0 and r.random() < 0.4:
+                d += ' PRIMARY KEY'
+            defs.append(d)
+        opt = ' WITHOUT ROWID' if r.random() < 0.1 and 'PRIMARY KEY' in defs[0] else ''
+        if r.random() < 0.1:
+            defs.append(f'g AS ({nm(cols[0])} || \'x\')')
+            cols = cols + ['g']
+        lines.append(f'CREATE TABLE {nm(name)} ({", ".join(defs)}){opt};')
+        tables.append((name, cols))
+    if r.random() < 0.2:
+        lines.append('CREATE VIRTUAL TABLE ft USING fts5(a, b);')
+        tables.append(('ft', ['a', 'b', 'ft', 'rank']))
+    ctx = Ctx(tables)
+    ctx.views = []
+    for v in range(r.randint(2, 6)):
+        cl = ''
+        if r.random() < 0.1:
+            cl = '(' + ', '.join(f'c{j}' for j in range(r.randint(1, 4))) + ')'
+        body = with_clause(ctx) + select(ctx)
+        name = 'v' + str(v)
+        lines.append(f'CREATE VIEW {nm(name)}{cl} AS {body};')
+        ctx.views.append(name)
+    if r.random() < 0.1:
+        lines.append(f'DROP TABLE {nm(tables[0][0])};')
+    if r.random() < 0.05:
+        lines.append('CREATE VIEW dup AS SELECT 1 AS a, 2 AS a, 3 AS a, 4 AS a, 5 AS a;')
+    if r.random() < 0.08:
+        n = r.randint(6, 8)
+        body = ', '.join(r.choice(['1 AS a', 'x AS a', 'a', '2 AS "a:1"', '3 AS A']) for _ in range(n))
+        lines.append(f'CREATE VIEW dup6 AS SELECT {body};')
+        k = r.random()
+        if k < 0.4:
+            lines.append('CREATE VIEW dup6b AS SELECT a, "a:1" FROM dup6;')
+        elif k < 0.7:
+            lines.append(f'CREATE VIEW dup6c AS SELECT * FROM (SELECT {body}) WHERE nosuch;')
+        else:
+            lines.append(f'CREATE VIEW dup6d AS SELECT count(*) FROM (SELECT {body});')
+    if r.random() < 0.06:
+        # deep nesting: long expression chains, nested subqueries, views of views
+        k = r.random()
+        if k < 0.25:
+            n = r.choice([50, 300, 900, 999, 1000, 1001, 1200])
+            op = r.choice(['+', ' AND ', ' || '])
+            e = '1'
+            for _ in range(n):
+                e = '(' + e + op + '1)' if r.random() < 0.5 else e + op + '1'
+            lines.append(f'CREATE VIEW deep_l AS SELECT {e} AS d;')
+        elif k < 0.5:
+            n = r.choice([50, 300, 700, 800, 830, 840, 900, 1200])
+            e = '1'
+            for _ in range(n):
+                e = '1 + (' + e + ')'
+            lines.append(f'CREATE VIEW deep_r AS SELECT {e} AS d;')
+        elif k < 0.7:
+            n = r.choice([20, 60, 100, 150, 250])
+            e = 'SELECT 1 AS a'
+            for _ in range(n):
+                e = f'SELECT a FROM ({e})'
+            lines.append(f'CREATE VIEW deep_s AS {e};')
+        elif k < 0.85:
+            n = r.choice([30, 61, 100, 200])
+            lines.append('CREATE VIEW vv0 AS SELECT 1 AS a;')
+            for j in range(1, n):
+                lines.append(f'CREATE VIEW vv{j} AS SELECT a FROM vv{j - 1};')
+        else:
+            n = r.choice([100, 500, 1000, 1500, 2600])
+            lines.append('CREATE VIEW deep_p AS SELECT ' + '(' * n + '1' + ')' * n + ' AS d;')
+    open(os.path.join(OUT, f'v3_{i:03d}.sql'), 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+print('written', N)

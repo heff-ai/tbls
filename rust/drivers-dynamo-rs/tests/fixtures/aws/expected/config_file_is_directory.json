@@ -1,0 +1,6 @@
+{
+ "error": "failed to load shared config file, $TMP/home, read all: read $TMP/home: is a directory",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

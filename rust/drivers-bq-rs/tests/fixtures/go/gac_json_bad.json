@@ -1,0 +1,6 @@
+{
+ "code": 1,
+ "docs": {},
+ "requests": [],
+ "stdout": "google: expected credential type \"service_account\", found \"authorized_user\"\n"
+}

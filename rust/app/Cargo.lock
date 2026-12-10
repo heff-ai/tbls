@@ -287,12 +287,14 @@ dependencies = [
  "config-rs",
  "coverage-rs",
  "datasource-rs",
+ "drivers-bq-rs",
  "drivers-clickhouse-rs",
  "drivers-dynamo-rs",
  "drivers-mongodb-rs",
  "drivers-mssql-rs",
  "drivers-mysql-rs",
  "drivers-postgres-rs",
+ "drivers-spanner-rs",
  "drivers-sqlite-rs",
  "output-gviz-rs",
  "output-md-rs",
@@ -542,6 +544,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "drivers-bq-rs"
+version = "0.1.0"
+dependencies = [
+ "gcpauth",
+ "gohttp",
+ "schema-rs",
+]
+
+[[package]]
 name = "drivers-clickhouse-rs"
 version = "0.1.0"
 dependencies = [
@@ -555,9 +566,13 @@ name = "drivers-dynamo-rs"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "gcpauth",
+ "gohttp",
+ "gonet",
  "hmac 0.12.1",
  "schema-rs",
  "serde_json",
+ "sha1",
  "sha2 0.10.9",
 ]
 
@@ -567,9 +582,12 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.2.17",
+ "gohttp",
+ "gonet",
  "hmac 0.12.1",
  "md-5 0.10.6",
  "schema-rs",
+ "serde_json",
  "sha1",
  "sha2 0.10.9",
 ]
@@ -609,6 +627,17 @@ dependencies = [
  "regex",
  "schema-rs",
  "stringprep",
+]
+
+[[package]]
+name = "drivers-spanner-rs"
+version = "0.1.0"
+dependencies = [
+ "gcpauth",
+ "getrandom 0.2.17",
+ "gohttp",
+ "gonet",
+ "schema-rs",
 ]
 
 [[package]]
@@ -766,6 +795,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "gcpauth"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "gohttp",
+ "gonet",
+ "rand_core 0.6.4",
+ "rsa 0.9.10",
+ "schema-rs",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -805,6 +847,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2eecf2d5dc9b66b732b97707a0210906b1d30523eb773193ab777c0c84b3e8d5"
 dependencies = [
  "polyval",
+]
+
+[[package]]
+name = "gohttp"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "gonet",
+ "miniz_oxide 0.8.9",
+ "rustls",
+ "rustls-pki-types",
+ "rustls-rustcrypto",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -1920,9 +1975,6 @@ dependencies = [
 [[package]]
 name = "tbls-expr"
 version = "0.1.0"
-dependencies = [
- "regex",
-]
 
 [[package]]
 name = "tiny-skia"

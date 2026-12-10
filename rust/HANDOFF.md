@@ -20,7 +20,12 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   `drivers-sqlite-rs/src/lib.rs`): two bridge crates in one binary clash on their FFI symbols.
 - SQLite is read by the pure-Rust `crates/sqlite-catalog` (ADR-016); no C anywhere in the build.
 - Connection errors: `crates/gonet` ports Go's resolver and dialer texts (pure Go resolver path).
-- Remaining before `app lift`: cloud drivers (BigQuery, Spanner, Snowflake, Databricks; user to decide how to prove them) and the obligation registry (189 items for the user to bind/waive/attest).
+- BigQuery (`drivers-bq-rs`) and Spanner (`drivers-spanner-rs`) are wired (2026-12-10), over
+  `crates/gohttp` (pure-Rust TLS/HTTP/1.1/HTTP/2) and `crates/gcpauth` (Google credentials).
+  Proved against the Go driver on scripted servers and the local emulators; live-account checks
+  are listed in each crate's README.
+- Remaining before `app lift`: Snowflake and Databricks (in progress), MongoDB TLS and production
+  DynamoDB (in progress), fallback closures, and the obligation registry (189 items, user review).
 - Old note, done: output formats (`output/yaml`, `output/config`, `output/dot`, `output/mermaid`,
   `output/plantuml`, `output/md`), then `lint` (config/lint.go), then the other drivers.
   Debug a decline with `cargo run --example why -- <command> <args>` in `rust/cmd-rs`, from a
@@ -52,6 +57,10 @@ not single runs). Write results to `research/benchmarks.md` with the raw data an
 1. DBs up and loaded: `scripts/cloud-dbs.sh` (cloud sessions run it at start). DynamoDB needs
    the `aws` CLI (`pip install awscli`) and `AWS_ACCESS_KEY_ID=dummy AWS_SECRET_ACCESS_KEY=dummy
    AWS_DEFAULT_REGION=ap-northeast-1 ./testdata/ddl/dynamodb.sh`.
+   After the database containers restart, DynamoDB Local is empty (rerun the script above) and
+   MySQL 5.6 forgets AUTO_INCREMENT counters (cases then lack `AUTO_INCREMENT=`): reload it with
+   `docker exec -i tbls-mysql56-1 mysql --default-character-set=utf8mb4 -uroot -pmypass testdb
+   < testdata/ddl/mysql56.sql` (without the charset flag the Japanese comments are garbled).
 2. Reference binary: `go build -tags "timetzdata sqlite_fts5 sqlite_json1 minicore_disabled" -o tbls .`
 3. `rust-anything app replay .` must say 545/545. Since ADR-013 the recording's `run` is the front
    door (`rust/app/target/debug/tbls`): build it first (`cargo build --manifest-path

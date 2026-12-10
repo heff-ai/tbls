@@ -1,0 +1,6 @@
+{
+ "error": "operation error DynamoDB: ListTables, failed to bind endpoint params, invalid input region bad_region",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

@@ -1,0 +1,84 @@
+{
+ "code": 0,
+ "docs": {},
+ "requests": [
+  {
+   "body": "client_id=cid&client_secret=csec&grant_type=refresh_token&refresh_token=rtok",
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Content-Length": [
+     "76"
+    ],
+    "Content-Type": [
+     "application/x-www-form-urlencoded"
+    ],
+    "User-Agent": [
+     "Go-http-client/1.1"
+    ]
+   },
+   "host": "oauth2.googleapis.com",
+   "method": "POST",
+   "uri": "/token"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t?alt=json&prettyPrint=false"
+  }
+ ],
+ "stdout": "{\n  \"name\": \"proj:ds\",\n  \"desc\": \"Line1\\nLine2 | pipe \\u003cb\\u003ehtml\\u003c/b\\u003e \\u0026 \\\"q\\\"\",\n  \"tables\": [\n    {\n      \"name\": \"t\",\n      \"type\": \"TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"id\",\n          \"type\": \"INTEGER\",\n          \"nullable\": false\n        }\n      ],\n      \"labels\": [\n        {\n          \"name\": \"a:\"\n        },\n        {\n          \"name\": \"b:x y\"\n        },\n        {\n          \"name\": \"k:x:v:w\"\n        },\n        {\n          \"name\": \"z:1\"\n        },\n        {\n          \"name\": \"\u00fc:\u00f1\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"bigquery\",\n    \"meta\": {\n      \"dict\": {\n        \"Comment\": \"Description\"\n      }\n    }\n  },\n  \"labels\": [\n    {\n      \"name\": \"a:\"\n    },\n    {\n      \"name\": \"env:prod\"\n    },\n    {\n      \"name\": \"team:data\"\n    },\n    {\n      \"name\": \"x:y:z\"\n    }\n  ]\n}\n"
+}

@@ -1,0 +1,11 @@
+{
+ "now": 1765000000,
+ "dsn": "dynamodb://",
+ "env": {
+  "AWS_ACCESS_KEY_ID": "AKIDEXAMPLE",
+  "AWS_SECRET_ACCESS_KEY": "SECRETKEYEXAMPLE",
+  "AWS_CA_BUNDLE": "$FIXTURES/certs/ca.pem"
+ },
+ "servers": [],
+ "files": {}
+}

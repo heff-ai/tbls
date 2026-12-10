@@ -1,0 +1,6 @@
+{
+ "error": "error fetching config from profile, default, failed to load max_attempts from shared config, invalid value max_attempts=lots, expect integer",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

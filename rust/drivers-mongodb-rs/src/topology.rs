@@ -46,7 +46,10 @@ impl ServerKind {
     fn data_bearing(self) -> bool {
         matches!(
             self,
-            ServerKind::RsPrimary | ServerKind::RsSecondary | ServerKind::Mongos | ServerKind::Standalone
+            ServerKind::RsPrimary
+                | ServerKind::RsSecondary
+                | ServerKind::Mongos
+                | ServerKind::Standalone
         )
     }
 }
@@ -220,9 +223,9 @@ impl ServerDesc {
                     },
                     _ => false,
                 },
-                "logicalSessionTimeoutMinutes" => {
-                    as_i64(v).map(|x| d.session_timeout_minutes = Some(x)).is_some()
-                }
+                "logicalSessionTimeoutMinutes" => as_i64(v)
+                    .map(|x| d.session_timeout_minutes = Some(x))
+                    .is_some(),
                 "me" => s(v).map(|x| d.canonical_addr = canonicalize(&x)).is_some(),
                 "maxWireVersion" => as_i64(v)
                     .and_then(|x| i32::try_from(x).ok())
@@ -372,7 +375,8 @@ impl TopologyDesc {
     }
 
     fn add(&mut self, addr: &str) {
-        self.servers.push(ServerDesc::unknown(&canonicalize(addr), None));
+        self.servers
+            .push(ServerDesc::unknown(&canonicalize(addr), None));
     }
 
     fn check_if_has_primary(&mut self) {
@@ -625,9 +629,7 @@ fn by_tag_sets<'a>(c: Vec<&'a ServerDesc>, sets: &[Vec<(String, String)>]) -> Ve
         let r: Vec<&ServerDesc> = c
             .iter()
             .copied()
-            .filter(|s| {
-                !s.tags.is_empty() && ts.iter().all(|t| s.tags.iter().any(|x| x == t))
-            })
+            .filter(|s| !s.tags.is_empty() && ts.iter().all(|t| s.tags.iter().any(|x| x == t)))
             .collect();
         if !r.is_empty() {
             return r;
@@ -639,7 +641,10 @@ fn by_tag_sets<'a>(c: Vec<&'a ServerDesc>, sets: &[Vec<(String, String)>]) -> Ve
 impl Selector {
     /// `selectServerFromDescription` without the random pick: the suitable servers, or the
     /// selector's error text.
-    pub fn suitable<'a>(&self, t: &'a TopologyDesc) -> std::result::Result<Vec<&'a ServerDesc>, String> {
+    pub fn suitable<'a>(
+        &self,
+        t: &'a TopologyDesc,
+    ) -> std::result::Result<Vec<&'a ServerDesc>, String> {
         let allowed: Vec<&ServerDesc> = t
             .servers
             .iter()
@@ -768,6 +773,8 @@ impl Selector {
 /// What a monitor needs to check a server.
 #[derive(Debug, Clone)]
 pub struct CheckOptions {
+    /// Resolver inputs for dialing (the system's unless a test gives others).
+    pub dialer: gonet::Dialer,
     pub connect_timeout: Duration,
     pub heartbeat_interval: Duration,
     pub tls: Option<Tls>,
@@ -781,7 +788,7 @@ type CheckResult = (ServerDesc, Option<Bson>);
 /// One check (`Server.check` on a new connection: dial, TLS, handshake hello).
 pub fn check(addr: &str, o: &CheckOptions) -> CheckResult {
     let fail = |e: Error| (ServerDesc::unknown(addr, Some(e.into())), None);
-    let stream = match wire::dial(addr, o.connect_timeout, o.tls.as_ref()) {
+    let stream = match wire::dial(&o.dialer, addr, o.connect_timeout, o.tls.as_ref()) {
         Ok(s) => s,
         Err(e) => return fail(e),
     };
@@ -951,16 +958,29 @@ impl Topology {
             if let Some(e) = &self.desc.compatibility_err {
                 return Err(Error::Go(e.clone()));
             }
-            let suitable = sel.suitable(&self.desc).map_err(|e| {
-                match self.desc.text() {
+            let suitable = sel
+                .suitable(&self.desc)
+                .map_err(|e| match self.desc.text() {
                     Ok(t) => Error::Go(format!(
                         "server selection error: {e}, current topology: {{ {t} }}"
                     )),
                     Err(u) => u,
-                }
-            })?;
+                })?;
             if !suitable.is_empty() {
                 return Ok(pick(&suitable).clone());
+            }
+            // Every server's last check failed in a way whose Go text is not reproduced:
+            // whatever Go prints at the timeout is not reproduced either, so decline now
+            // instead of waiting for it.
+            if !self.desc.servers.is_empty()
+                && self.desc.servers.iter().all(|s| {
+                    matches!(s.last_error, Some(LastError::Unsupported(_)))
+                        && !self.in_flight.contains_key(&s.addr)
+                })
+                && let Some(Some(LastError::Unsupported(u))) =
+                    self.desc.servers.first().map(|s| s.last_error.clone())
+            {
+                return Err(Error::Unsupported(u));
             }
             // No suitable server: ask the monitors for an immediate check, then wait for
             // the next description or the timeout.
@@ -1093,7 +1113,10 @@ mod tests {
         t.apply(sec);
         assert_eq!(t.kind, TopologyKind::ReplicaSetNoPrimary);
         let addrs: Vec<_> = t.servers.iter().map(|s| s.addr.as_str()).collect();
-        assert_eq!(addrs, vec!["localhost:27042", "localhost:27041", "localhost:27043"]);
+        assert_eq!(
+            addrs,
+            vec!["localhost:27042", "localhost:27041", "localhost:27043"]
+        );
         assert_eq!(
             t.text().unwrap(),
             "Type: ReplicaSetNoPrimary, Servers: [{ Addr: localhost:27042, Type: RSSecondary }, { Addr: localhost:27041, Type: Unknown }, { Addr: localhost:27043, Type: Unknown }, ]"

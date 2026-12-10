@@ -1,0 +1,6 @@
+{
+ "error": "profile \"s\" is configured to use SSO but is missing required configuration: sso_account_id, sso_role_name",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

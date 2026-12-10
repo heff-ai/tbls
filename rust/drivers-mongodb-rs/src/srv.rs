@@ -12,7 +12,7 @@ pub enum Resolver {
     /// The running system (`/etc/resolv.conf`, read at lookup time).
     System,
     /// Given resolver files and a transport (tests: a local scripted server).
-    Custom(System, Transport),
+    Custom(Box<(System, Transport)>),
     /// No DNS at all (unit tests): any lookup is Unsupported.
     None,
 }
@@ -32,10 +32,23 @@ impl Resolver {
         Resolver::None
     }
 
+    /// The `net.Dialer` connections use: the same resolver inputs (`None` and `System`: the
+    /// running system's).
+    pub fn dialer(&self) -> gonet::Dialer {
+        match self {
+            Resolver::Custom(c) => gonet::Dialer {
+                system: Some(c.0.clone()),
+                transport: c.1.clone(),
+                ..gonet::Dialer::default()
+            },
+            _ => gonet::Dialer::default(),
+        }
+    }
+
     fn sys(&self) -> Result<(System, Transport)> {
         match self {
             Resolver::System => Ok((System::load(), Transport::default())),
-            Resolver::Custom(s, t) => Ok((s.clone(), t.clone())),
+            Resolver::Custom(c) => Ok((c.0.clone(), c.1.clone())),
             Resolver::None => Err(Error::Unsupported("DNS lookups disabled".into())),
         }
     }

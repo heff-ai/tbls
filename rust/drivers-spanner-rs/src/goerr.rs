@@ -5,8 +5,7 @@ use crate::{Error, Result};
 
 /// Go `strconv.Quote` over the bytes of a Go string.
 ///
-/// ASCII, invalid UTF-8 and Latin-1 runes are reproduced exactly; other non-ASCII runes need
-/// Go's `unicode.IsPrint` tables and decline.
+/// Non-printable runes (Go 1.27.3's `strconv.IsPrint`) are escaped as `\u`/`\U`.
 pub fn quote(s: &[u8]) -> Result<String> {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
@@ -45,15 +44,15 @@ pub fn quote(s: &[u8]) -> Result<String> {
                 rest = rest.get(1..).unwrap_or_default();
             }
             Some(c) => {
-                let cp = c as u32;
-                if (0x80..=0xa0).contains(&cp) || cp == 0xad {
-                    out.push_str(&format!("\\u{cp:04x}"));
-                } else if cp < 0x100 {
+                if crate::isprint::is_print(c) {
                     out.push(c);
                 } else {
-                    return Err(Error::Unsupported(
-                        "quoting a non-Latin-1 rune needs Go's unicode.IsPrint tables".into(),
-                    ));
+                    let cp = c as u32;
+                    if cp < 0x10000 {
+                        out.push_str(&format!("\\u{cp:04x}"));
+                    } else {
+                        out.push_str(&format!("\\U{cp:08x}"));
+                    }
                 }
                 rest = rest.get(n..).unwrap_or_default();
             }
@@ -111,7 +110,10 @@ impl SpannerError {
             quote(&self.desc)?
         );
         if !self.request_id.is_empty() {
-            s.push_str(&format!(", requestID = {}", quote(self.request_id.as_bytes())?));
+            s.push_str(&format!(
+                ", requestID = {}",
+                quote(self.request_id.as_bytes())?
+            ));
         }
         Ok(s)
     }
@@ -138,8 +140,14 @@ mod tests {
     fn quote_matches_go() {
         assert_eq!(quote(b"a\"b\\c\n").unwrap_or_default(), r#""a\"b\\c\n""#);
         assert_eq!(quote(b"\xff\x01").unwrap_or_default(), r#""\xff\x01""#);
-        assert_eq!(quote("é\u{85}".as_bytes()).unwrap_or_default(), "\"é\\u0085\"");
-        assert!(quote("日".as_bytes()).is_err());
+        assert_eq!(
+            quote("é\u{85}".as_bytes()).unwrap_or_default(),
+            "\"é\\u0085\""
+        );
+        assert_eq!(
+            quote("日\u{2028}\u{1f600}\u{e0001}".as_bytes()).unwrap_or_default(),
+            "\"日\\u2028😀\\U000e0001\""
+        );
     }
 
     #[test]

@@ -1,0 +1,11 @@
+{
+ "now": 1765000000,
+ "dsn": "dynamodb://ap-northeast-1",
+ "env": {
+  "AWS_CA_BUNDLE": "$FIXTURES/certs/ca.pem",
+  "AWS_CONTAINER_CREDENTIALS_FULL_URI": "http://192.0.2.10/creds",
+  "AWS_ENDPOINT_URL": "https://localhost:21860"
+ },
+ "servers": [],
+ "files": {}
+}

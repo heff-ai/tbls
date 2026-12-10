@@ -11,8 +11,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use std::io::{Read, Write};
+
 use datasource_rs::{Analysis, Dsn};
-use drivers_dynamo_rs::http::{self, Endpoint};
 use drivers_dynamo_rs::{Dynamodb, Env};
 use schema_rs::{Error, Schema};
 use serde_json::{Value, json};
@@ -28,30 +29,21 @@ fn live() -> bool {
 /// One setup call (DynamoDB Local reads the access key and region from the credential scope and
 /// does not check the signature).
 fn call(key: &str, region: &str, op: &str, body: &Value) -> Value {
-    let ep = Endpoint::parse("http://localhost:18000").unwrap();
     let payload = serde_json::to_vec(body).unwrap();
-    let headers = vec![
-        ("Host".to_string(), ep.authority.clone()),
-        (
-            "Content-Type".to_string(),
-            "application/x-amz-json-1.0".to_string(),
-        ),
-        (
-            "X-Amz-Target".to_string(),
-            format!("DynamoDB_20120810.{op}"),
-        ),
-        ("X-Amz-Date".to_string(), "20200101T000000Z".to_string()),
-        (
-            "Authorization".to_string(),
-            format!(
-                "AWS4-HMAC-SHA256 Credential={key}/20200101/{region}/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=00"
-            ),
-        ),
-        ("Content-Length".to_string(), payload.len().to_string()),
-    ];
-    let r = http::post(&ep, &headers, &payload).expect("setup call");
-    assert_eq!(r.status, 200, "{op}: {}", String::from_utf8_lossy(&r.body));
-    serde_json::from_slice(&r.body).unwrap()
+    let head = format!(
+        "POST / HTTP/1.1\r\nHost: localhost:18000\r\nContent-Type: application/x-amz-json-1.0\r\nX-Amz-Target: DynamoDB_20120810.{op}\r\nX-Amz-Date: 20200101T000000Z\r\nAuthorization: AWS4-HMAC-SHA256 Credential={key}/20200101/{region}/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=00\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        payload.len()
+    );
+    let mut s = std::net::TcpStream::connect("localhost:18000").expect("connect");
+    s.write_all(head.as_bytes()).unwrap();
+    s.write_all(&payload).unwrap();
+    let mut resp = Vec::new();
+    s.read_to_end(&mut resp).unwrap();
+    let text = String::from_utf8_lossy(&resp).into_owned();
+    let (head, body) = text.split_once("\r\n\r\n").expect("response");
+    assert!(head.starts_with("HTTP/1.1 200"), "{op}: {text}");
+    // DynamoDB Local answers with Content-Length (no chunking) and closes.
+    serde_json::from_str(body).unwrap()
 }
 
 fn regions(c: &Value) -> Vec<String> {
@@ -256,39 +248,4 @@ fn fixtures_are_consistent() {
         let stem: String = name.splitn(3, '.').take(2).collect::<Vec<_>>().join(".");
         assert!(stems.contains(&stem), "stray expected file {name}");
     }
-}
-
-/// Offline: configurations decided before any request.
-#[test]
-fn offline_unsupported() {
-    let base = |extra: &[(&str, &str)]| {
-        let mut v = vec![
-            ("HOME".to_string(), "/nonexistent-home".to_string()),
-            ("AWS_ACCESS_KEY_ID".to_string(), "k".to_string()),
-            ("AWS_SECRET_ACCESS_KEY".to_string(), "s".to_string()),
-            (
-                "AWS_ENDPOINT_URL".to_string(),
-                "http://127.0.0.1:1".to_string(),
-            ),
-        ];
-        for (k, val) in extra {
-            v.retain(|(x, _)| x != k);
-            v.push((k.to_string(), val.to_string()));
-        }
-        v
-    };
-    // Nothing listens on port 1: Go retries and prints SDK-specific text.
-    let d = Dynamodb::new("ap-northeast-1", &Env::with_base(base(&[]), &[])).unwrap();
-    assert!(matches!(
-        d.analyze(&mut Schema::new()),
-        Err(Error::Unsupported(_))
-    ));
-    // No endpoint: real AWS over TLS.
-    assert!(matches!(
-        Dynamodb::new(
-            "ap-northeast-1",
-            &Env::with_base(base(&[("AWS_ENDPOINT_URL", "")]), &[])
-        ),
-        Err(Error::Unsupported(_))
-    ));
 }

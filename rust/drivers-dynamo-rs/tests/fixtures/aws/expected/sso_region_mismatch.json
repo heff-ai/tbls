@@ -1,0 +1,6 @@
+{
+ "error": "sso_region in profile \"s\" must match sso_region in sso-session ",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

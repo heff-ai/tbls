@@ -6,7 +6,6 @@ publish = false
 description = "Byte-exact reimplementation of how tbls evaluates `--when` with github.com/expr-lang/expr v1.17.8"
 
 [dependencies]
-regex = "1"
 
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }

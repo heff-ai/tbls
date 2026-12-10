@@ -1,0 +1,21 @@
+{
+ "args": [
+  "out",
+  "bq://proj/ds?creds={{W}}/home/creds.json"
+ ],
+ "env": {},
+ "files": {
+  "home/creds.json": "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\"}"
+ },
+ "name": "dataset_404",
+ "scenario": {
+  "routes": [
+   {
+    "body": "{\"error\": {\"code\": 404, \"message\": \"Not found: Dataset proj:ds\", \"errors\": [{\"message\": \"Not found: Dataset proj:ds\", \"domain\": \"global\", \"reason\": \"notFound\"}], \"status\": \"NOT_FOUND\"}}",
+    "status": 404,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+   }
+  ]
+ },
+ "timeout": 90
+}

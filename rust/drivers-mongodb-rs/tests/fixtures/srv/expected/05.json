@@ -1,0 +1,8 @@
+{
+ "dsn": "mongodb+srv://rs.mock.test/mockdb?tls=false&srvMaxHosts=1",
+ "error": "error validating uri: srvMaxHosts cannot be a positive value if a replica set name is specified",
+ "extra": null,
+ "json": null,
+ "random": false,
+ "requests": ""
+}

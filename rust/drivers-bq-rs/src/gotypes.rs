@@ -15,369 +15,2922 @@ pub(crate) const ROOT_ERRORREPLY: usize = 76;
 
 pub(crate) static TYPES: &[TypeDef] = &[
     // 0
-    TypeDef { string: "*bigquery.AggregationThresholdPolicy", unmarshaler: false, kind: Kind::Ptr(97) },
+    TypeDef {
+        string: "*bigquery.AggregationThresholdPolicy",
+        unmarshaler: false,
+        kind: Kind::Ptr(97),
+    },
     // 1
-    TypeDef { string: "*bigquery.AvroOptions", unmarshaler: false, kind: Kind::Ptr(98) },
+    TypeDef {
+        string: "*bigquery.AvroOptions",
+        unmarshaler: false,
+        kind: Kind::Ptr(98),
+    },
     // 2
-    TypeDef { string: "*bigquery.BigLakeConfiguration", unmarshaler: false, kind: Kind::Ptr(99) },
+    TypeDef {
+        string: "*bigquery.BigLakeConfiguration",
+        unmarshaler: false,
+        kind: Kind::Ptr(99),
+    },
     // 3
-    TypeDef { string: "*bigquery.BigtableColumn", unmarshaler: false, kind: Kind::Ptr(100) },
+    TypeDef {
+        string: "*bigquery.BigtableColumn",
+        unmarshaler: false,
+        kind: Kind::Ptr(100),
+    },
     // 4
-    TypeDef { string: "*bigquery.BigtableColumnFamily", unmarshaler: false, kind: Kind::Ptr(101) },
+    TypeDef {
+        string: "*bigquery.BigtableColumnFamily",
+        unmarshaler: false,
+        kind: Kind::Ptr(101),
+    },
     // 5
-    TypeDef { string: "*bigquery.BigtableOptions", unmarshaler: false, kind: Kind::Ptr(102) },
+    TypeDef {
+        string: "*bigquery.BigtableOptions",
+        unmarshaler: false,
+        kind: Kind::Ptr(102),
+    },
     // 6
-    TypeDef { string: "*bigquery.BigtableProtoConfig", unmarshaler: false, kind: Kind::Ptr(103) },
+    TypeDef {
+        string: "*bigquery.BigtableProtoConfig",
+        unmarshaler: false,
+        kind: Kind::Ptr(103),
+    },
     // 7
-    TypeDef { string: "*bigquery.BqmlIterationResult", unmarshaler: true, kind: Kind::Ptr(104) },
+    TypeDef {
+        string: "*bigquery.BqmlIterationResult",
+        unmarshaler: true,
+        kind: Kind::Ptr(104),
+    },
     // 8
-    TypeDef { string: "*bigquery.BqmlTrainingRun", unmarshaler: false, kind: Kind::Ptr(105) },
+    TypeDef {
+        string: "*bigquery.BqmlTrainingRun",
+        unmarshaler: false,
+        kind: Kind::Ptr(105),
+    },
     // 9
-    TypeDef { string: "*bigquery.BqmlTrainingRunTrainingOptions", unmarshaler: true, kind: Kind::Ptr(106) },
+    TypeDef {
+        string: "*bigquery.BqmlTrainingRunTrainingOptions",
+        unmarshaler: true,
+        kind: Kind::Ptr(106),
+    },
     // 10
-    TypeDef { string: "*bigquery.CloneDefinition", unmarshaler: false, kind: Kind::Ptr(107) },
+    TypeDef {
+        string: "*bigquery.CloneDefinition",
+        unmarshaler: false,
+        kind: Kind::Ptr(107),
+    },
     // 11
-    TypeDef { string: "*bigquery.Clustering", unmarshaler: false, kind: Kind::Ptr(108) },
+    TypeDef {
+        string: "*bigquery.Clustering",
+        unmarshaler: false,
+        kind: Kind::Ptr(108),
+    },
     // 12
-    TypeDef { string: "*bigquery.CsvOptions", unmarshaler: false, kind: Kind::Ptr(109) },
+    TypeDef {
+        string: "*bigquery.CsvOptions",
+        unmarshaler: false,
+        kind: Kind::Ptr(109),
+    },
     // 13
-    TypeDef { string: "*bigquery.DataPolicyList", unmarshaler: false, kind: Kind::Ptr(110) },
+    TypeDef {
+        string: "*bigquery.DataPolicyList",
+        unmarshaler: false,
+        kind: Kind::Ptr(110),
+    },
     // 14
-    TypeDef { string: "*bigquery.DataPolicyOption", unmarshaler: false, kind: Kind::Ptr(111) },
+    TypeDef {
+        string: "*bigquery.DataPolicyOption",
+        unmarshaler: false,
+        kind: Kind::Ptr(111),
+    },
     // 15
-    TypeDef { string: "*bigquery.Dataset", unmarshaler: false, kind: Kind::Ptr(112) },
+    TypeDef {
+        string: "*bigquery.Dataset",
+        unmarshaler: false,
+        kind: Kind::Ptr(112),
+    },
     // 16
-    TypeDef { string: "*bigquery.DatasetAccess", unmarshaler: false, kind: Kind::Ptr(113) },
+    TypeDef {
+        string: "*bigquery.DatasetAccess",
+        unmarshaler: false,
+        kind: Kind::Ptr(113),
+    },
     // 17
-    TypeDef { string: "*bigquery.DatasetAccessEntry", unmarshaler: false, kind: Kind::Ptr(114) },
+    TypeDef {
+        string: "*bigquery.DatasetAccessEntry",
+        unmarshaler: false,
+        kind: Kind::Ptr(114),
+    },
     // 18
-    TypeDef { string: "*bigquery.DatasetReference", unmarshaler: false, kind: Kind::Ptr(115) },
+    TypeDef {
+        string: "*bigquery.DatasetReference",
+        unmarshaler: false,
+        kind: Kind::Ptr(115),
+    },
     // 19
-    TypeDef { string: "*bigquery.DatasetTags", unmarshaler: false, kind: Kind::Ptr(116) },
+    TypeDef {
+        string: "*bigquery.DatasetTags",
+        unmarshaler: false,
+        kind: Kind::Ptr(116),
+    },
     // 20
-    TypeDef { string: "*bigquery.DifferentialPrivacyPolicy", unmarshaler: true, kind: Kind::Ptr(117) },
+    TypeDef {
+        string: "*bigquery.DifferentialPrivacyPolicy",
+        unmarshaler: true,
+        kind: Kind::Ptr(117),
+    },
     // 21
-    TypeDef { string: "*bigquery.EncryptionConfiguration", unmarshaler: false, kind: Kind::Ptr(118) },
+    TypeDef {
+        string: "*bigquery.EncryptionConfiguration",
+        unmarshaler: false,
+        kind: Kind::Ptr(118),
+    },
     // 22
-    TypeDef { string: "*bigquery.ErrorProto", unmarshaler: false, kind: Kind::Ptr(119) },
+    TypeDef {
+        string: "*bigquery.ErrorProto",
+        unmarshaler: false,
+        kind: Kind::Ptr(119),
+    },
     // 23
-    TypeDef { string: "*bigquery.Expr", unmarshaler: false, kind: Kind::Ptr(120) },
+    TypeDef {
+        string: "*bigquery.Expr",
+        unmarshaler: false,
+        kind: Kind::Ptr(120),
+    },
     // 24
-    TypeDef { string: "*bigquery.ExternalCatalogDatasetOptions", unmarshaler: false, kind: Kind::Ptr(121) },
+    TypeDef {
+        string: "*bigquery.ExternalCatalogDatasetOptions",
+        unmarshaler: false,
+        kind: Kind::Ptr(121),
+    },
     // 25
-    TypeDef { string: "*bigquery.ExternalCatalogTableOptions", unmarshaler: false, kind: Kind::Ptr(122) },
+    TypeDef {
+        string: "*bigquery.ExternalCatalogTableOptions",
+        unmarshaler: false,
+        kind: Kind::Ptr(122),
+    },
     // 26
-    TypeDef { string: "*bigquery.ExternalDataConfiguration", unmarshaler: false, kind: Kind::Ptr(123) },
+    TypeDef {
+        string: "*bigquery.ExternalDataConfiguration",
+        unmarshaler: false,
+        kind: Kind::Ptr(123),
+    },
     // 27
-    TypeDef { string: "*bigquery.ExternalDatasetReference", unmarshaler: false, kind: Kind::Ptr(124) },
+    TypeDef {
+        string: "*bigquery.ExternalDatasetReference",
+        unmarshaler: false,
+        kind: Kind::Ptr(124),
+    },
     // 28
-    TypeDef { string: "*bigquery.ForeignTypeInfo", unmarshaler: false, kind: Kind::Ptr(125) },
+    TypeDef {
+        string: "*bigquery.ForeignTypeInfo",
+        unmarshaler: false,
+        kind: Kind::Ptr(125),
+    },
     // 29
-    TypeDef { string: "*bigquery.ForeignViewDefinition", unmarshaler: false, kind: Kind::Ptr(126) },
+    TypeDef {
+        string: "*bigquery.ForeignViewDefinition",
+        unmarshaler: false,
+        kind: Kind::Ptr(126),
+    },
     // 30
-    TypeDef { string: "*bigquery.GeneratedColumn", unmarshaler: false, kind: Kind::Ptr(127) },
+    TypeDef {
+        string: "*bigquery.GeneratedColumn",
+        unmarshaler: false,
+        kind: Kind::Ptr(127),
+    },
     // 31
-    TypeDef { string: "*bigquery.GeneratedExpressionInfo", unmarshaler: false, kind: Kind::Ptr(128) },
+    TypeDef {
+        string: "*bigquery.GeneratedExpressionInfo",
+        unmarshaler: false,
+        kind: Kind::Ptr(128),
+    },
     // 32
-    TypeDef { string: "*bigquery.GoogleSheetsOptions", unmarshaler: false, kind: Kind::Ptr(129) },
+    TypeDef {
+        string: "*bigquery.GoogleSheetsOptions",
+        unmarshaler: false,
+        kind: Kind::Ptr(129),
+    },
     // 33
-    TypeDef { string: "*bigquery.HivePartitioningOptions", unmarshaler: false, kind: Kind::Ptr(130) },
+    TypeDef {
+        string: "*bigquery.HivePartitioningOptions",
+        unmarshaler: false,
+        kind: Kind::Ptr(130),
+    },
     // 34
-    TypeDef { string: "*bigquery.JoinRestrictionPolicy", unmarshaler: false, kind: Kind::Ptr(131) },
+    TypeDef {
+        string: "*bigquery.JoinRestrictionPolicy",
+        unmarshaler: false,
+        kind: Kind::Ptr(131),
+    },
     // 35
-    TypeDef { string: "*bigquery.JsonOptions", unmarshaler: false, kind: Kind::Ptr(132) },
+    TypeDef {
+        string: "*bigquery.JsonOptions",
+        unmarshaler: false,
+        kind: Kind::Ptr(132),
+    },
     // 36
-    TypeDef { string: "*bigquery.LinkedDatasetMetadata", unmarshaler: false, kind: Kind::Ptr(133) },
+    TypeDef {
+        string: "*bigquery.LinkedDatasetMetadata",
+        unmarshaler: false,
+        kind: Kind::Ptr(133),
+    },
     // 37
-    TypeDef { string: "*bigquery.LinkedDatasetSource", unmarshaler: false, kind: Kind::Ptr(134) },
+    TypeDef {
+        string: "*bigquery.LinkedDatasetSource",
+        unmarshaler: false,
+        kind: Kind::Ptr(134),
+    },
     // 38
-    TypeDef { string: "*bigquery.MaterializedViewDefinition", unmarshaler: false, kind: Kind::Ptr(135) },
+    TypeDef {
+        string: "*bigquery.MaterializedViewDefinition",
+        unmarshaler: false,
+        kind: Kind::Ptr(135),
+    },
     // 39
-    TypeDef { string: "*bigquery.MaterializedViewStatus", unmarshaler: false, kind: Kind::Ptr(136) },
+    TypeDef {
+        string: "*bigquery.MaterializedViewStatus",
+        unmarshaler: false,
+        kind: Kind::Ptr(136),
+    },
     // 40
-    TypeDef { string: "*bigquery.ModelDefinition", unmarshaler: false, kind: Kind::Ptr(137) },
+    TypeDef {
+        string: "*bigquery.ModelDefinition",
+        unmarshaler: false,
+        kind: Kind::Ptr(137),
+    },
     // 41
-    TypeDef { string: "*bigquery.ModelDefinitionModelOptions", unmarshaler: false, kind: Kind::Ptr(138) },
+    TypeDef {
+        string: "*bigquery.ModelDefinitionModelOptions",
+        unmarshaler: false,
+        kind: Kind::Ptr(138),
+    },
     // 42
-    TypeDef { string: "*bigquery.ParquetOptions", unmarshaler: false, kind: Kind::Ptr(139) },
+    TypeDef {
+        string: "*bigquery.ParquetOptions",
+        unmarshaler: false,
+        kind: Kind::Ptr(139),
+    },
     // 43
-    TypeDef { string: "*bigquery.PartitionedColumn", unmarshaler: false, kind: Kind::Ptr(140) },
+    TypeDef {
+        string: "*bigquery.PartitionedColumn",
+        unmarshaler: false,
+        kind: Kind::Ptr(140),
+    },
     // 44
-    TypeDef { string: "*bigquery.PartitioningDefinition", unmarshaler: false, kind: Kind::Ptr(141) },
+    TypeDef {
+        string: "*bigquery.PartitioningDefinition",
+        unmarshaler: false,
+        kind: Kind::Ptr(141),
+    },
     // 45
-    TypeDef { string: "*bigquery.PrivacyPolicy", unmarshaler: false, kind: Kind::Ptr(142) },
+    TypeDef {
+        string: "*bigquery.PrivacyPolicy",
+        unmarshaler: false,
+        kind: Kind::Ptr(142),
+    },
     // 46
-    TypeDef { string: "*bigquery.RangePartitioning", unmarshaler: false, kind: Kind::Ptr(143) },
+    TypeDef {
+        string: "*bigquery.RangePartitioning",
+        unmarshaler: false,
+        kind: Kind::Ptr(143),
+    },
     // 47
-    TypeDef { string: "*bigquery.RangePartitioningRange", unmarshaler: false, kind: Kind::Ptr(144) },
+    TypeDef {
+        string: "*bigquery.RangePartitioningRange",
+        unmarshaler: false,
+        kind: Kind::Ptr(144),
+    },
     // 48
-    TypeDef { string: "*bigquery.RestrictionConfig", unmarshaler: false, kind: Kind::Ptr(145) },
+    TypeDef {
+        string: "*bigquery.RestrictionConfig",
+        unmarshaler: false,
+        kind: Kind::Ptr(145),
+    },
     // 49
-    TypeDef { string: "*bigquery.RoutineReference", unmarshaler: false, kind: Kind::Ptr(146) },
+    TypeDef {
+        string: "*bigquery.RoutineReference",
+        unmarshaler: false,
+        kind: Kind::Ptr(146),
+    },
     // 50
-    TypeDef { string: "*bigquery.SerDeInfo", unmarshaler: false, kind: Kind::Ptr(147) },
+    TypeDef {
+        string: "*bigquery.SerDeInfo",
+        unmarshaler: false,
+        kind: Kind::Ptr(147),
+    },
     // 51
-    TypeDef { string: "*bigquery.SnapshotDefinition", unmarshaler: false, kind: Kind::Ptr(148) },
+    TypeDef {
+        string: "*bigquery.SnapshotDefinition",
+        unmarshaler: false,
+        kind: Kind::Ptr(148),
+    },
     // 52
-    TypeDef { string: "*bigquery.StorageDescriptor", unmarshaler: false, kind: Kind::Ptr(149) },
+    TypeDef {
+        string: "*bigquery.StorageDescriptor",
+        unmarshaler: false,
+        kind: Kind::Ptr(149),
+    },
     // 53
-    TypeDef { string: "*bigquery.Streamingbuffer", unmarshaler: false, kind: Kind::Ptr(150) },
+    TypeDef {
+        string: "*bigquery.Streamingbuffer",
+        unmarshaler: false,
+        kind: Kind::Ptr(150),
+    },
     // 54
-    TypeDef { string: "*bigquery.Table", unmarshaler: false, kind: Kind::Ptr(151) },
+    TypeDef {
+        string: "*bigquery.Table",
+        unmarshaler: false,
+        kind: Kind::Ptr(151),
+    },
     // 55
-    TypeDef { string: "*bigquery.TableConstraints", unmarshaler: false, kind: Kind::Ptr(152) },
+    TypeDef {
+        string: "*bigquery.TableConstraints",
+        unmarshaler: false,
+        kind: Kind::Ptr(152),
+    },
     // 56
-    TypeDef { string: "*bigquery.TableConstraintsForeignKeys", unmarshaler: false, kind: Kind::Ptr(153) },
+    TypeDef {
+        string: "*bigquery.TableConstraintsForeignKeys",
+        unmarshaler: false,
+        kind: Kind::Ptr(153),
+    },
     // 57
-    TypeDef { string: "*bigquery.TableConstraintsForeignKeysColumnReferences", unmarshaler: false, kind: Kind::Ptr(154) },
+    TypeDef {
+        string: "*bigquery.TableConstraintsForeignKeysColumnReferences",
+        unmarshaler: false,
+        kind: Kind::Ptr(154),
+    },
     // 58
-    TypeDef { string: "*bigquery.TableConstraintsForeignKeysReferencedTable", unmarshaler: false, kind: Kind::Ptr(155) },
+    TypeDef {
+        string: "*bigquery.TableConstraintsForeignKeysReferencedTable",
+        unmarshaler: false,
+        kind: Kind::Ptr(155),
+    },
     // 59
-    TypeDef { string: "*bigquery.TableConstraintsPrimaryKey", unmarshaler: false, kind: Kind::Ptr(156) },
+    TypeDef {
+        string: "*bigquery.TableConstraintsPrimaryKey",
+        unmarshaler: false,
+        kind: Kind::Ptr(156),
+    },
     // 60
-    TypeDef { string: "*bigquery.TableFieldSchema", unmarshaler: false, kind: Kind::Ptr(157) },
+    TypeDef {
+        string: "*bigquery.TableFieldSchema",
+        unmarshaler: false,
+        kind: Kind::Ptr(157),
+    },
     // 61
-    TypeDef { string: "*bigquery.TableFieldSchemaCategories", unmarshaler: false, kind: Kind::Ptr(158) },
+    TypeDef {
+        string: "*bigquery.TableFieldSchemaCategories",
+        unmarshaler: false,
+        kind: Kind::Ptr(158),
+    },
     // 62
-    TypeDef { string: "*bigquery.TableFieldSchemaDataGovernanceTagsInfo", unmarshaler: false, kind: Kind::Ptr(159) },
+    TypeDef {
+        string: "*bigquery.TableFieldSchemaDataGovernanceTagsInfo",
+        unmarshaler: false,
+        kind: Kind::Ptr(159),
+    },
     // 63
-    TypeDef { string: "*bigquery.TableFieldSchemaPolicyTags", unmarshaler: false, kind: Kind::Ptr(160) },
+    TypeDef {
+        string: "*bigquery.TableFieldSchemaPolicyTags",
+        unmarshaler: false,
+        kind: Kind::Ptr(160),
+    },
     // 64
-    TypeDef { string: "*bigquery.TableFieldSchemaRangeElementType", unmarshaler: false, kind: Kind::Ptr(161) },
+    TypeDef {
+        string: "*bigquery.TableFieldSchemaRangeElementType",
+        unmarshaler: false,
+        kind: Kind::Ptr(161),
+    },
     // 65
-    TypeDef { string: "*bigquery.TableList", unmarshaler: false, kind: Kind::Ptr(162) },
+    TypeDef {
+        string: "*bigquery.TableList",
+        unmarshaler: false,
+        kind: Kind::Ptr(162),
+    },
     // 66
-    TypeDef { string: "*bigquery.TableListTables", unmarshaler: false, kind: Kind::Ptr(163) },
+    TypeDef {
+        string: "*bigquery.TableListTables",
+        unmarshaler: false,
+        kind: Kind::Ptr(163),
+    },
     // 67
-    TypeDef { string: "*bigquery.TableListTablesView", unmarshaler: false, kind: Kind::Ptr(164) },
+    TypeDef {
+        string: "*bigquery.TableListTablesView",
+        unmarshaler: false,
+        kind: Kind::Ptr(164),
+    },
     // 68
-    TypeDef { string: "*bigquery.TableReference", unmarshaler: false, kind: Kind::Ptr(165) },
+    TypeDef {
+        string: "*bigquery.TableReference",
+        unmarshaler: false,
+        kind: Kind::Ptr(165),
+    },
     // 69
-    TypeDef { string: "*bigquery.TableReplicationInfo", unmarshaler: false, kind: Kind::Ptr(166) },
+    TypeDef {
+        string: "*bigquery.TableReplicationInfo",
+        unmarshaler: false,
+        kind: Kind::Ptr(166),
+    },
     // 70
-    TypeDef { string: "*bigquery.TableSchema", unmarshaler: false, kind: Kind::Ptr(167) },
+    TypeDef {
+        string: "*bigquery.TableSchema",
+        unmarshaler: false,
+        kind: Kind::Ptr(167),
+    },
     // 71
-    TypeDef { string: "*bigquery.TimePartitioning", unmarshaler: false, kind: Kind::Ptr(168) },
+    TypeDef {
+        string: "*bigquery.TimePartitioning",
+        unmarshaler: false,
+        kind: Kind::Ptr(168),
+    },
     // 72
-    TypeDef { string: "*bigquery.UserDefinedFunctionResource", unmarshaler: false, kind: Kind::Ptr(169) },
+    TypeDef {
+        string: "*bigquery.UserDefinedFunctionResource",
+        unmarshaler: false,
+        kind: Kind::Ptr(169),
+    },
     // 73
-    TypeDef { string: "*bigquery.ViewDefinition", unmarshaler: false, kind: Kind::Ptr(170) },
+    TypeDef {
+        string: "*bigquery.ViewDefinition",
+        unmarshaler: false,
+        kind: Kind::Ptr(170),
+    },
     // 74
-    TypeDef { string: "*googleapi.Error", unmarshaler: false, kind: Kind::Ptr(173) },
+    TypeDef {
+        string: "*googleapi.Error",
+        unmarshaler: false,
+        kind: Kind::Ptr(173),
+    },
     // 75
-    TypeDef { string: "*int64", unmarshaler: false, kind: Kind::Ptr(177) },
+    TypeDef {
+        string: "*int64",
+        unmarshaler: false,
+        kind: Kind::Ptr(177),
+    },
     // 76
-    TypeDef { string: "*main.errorReply", unmarshaler: false, kind: Kind::Ptr(179) },
+    TypeDef {
+        string: "*main.errorReply",
+        unmarshaler: false,
+        kind: Kind::Ptr(179),
+    },
     // 77
-    TypeDef { string: "*string", unmarshaler: false, kind: Kind::Ptr(181) },
+    TypeDef {
+        string: "*string",
+        unmarshaler: false,
+        kind: Kind::Ptr(181),
+    },
     // 78
-    TypeDef { string: "[]*bigquery.BigtableColumn", unmarshaler: false, kind: Kind::Slice(3) },
+    TypeDef {
+        string: "[]*bigquery.BigtableColumn",
+        unmarshaler: false,
+        kind: Kind::Slice(3),
+    },
     // 79
-    TypeDef { string: "[]*bigquery.BigtableColumnFamily", unmarshaler: false, kind: Kind::Slice(4) },
+    TypeDef {
+        string: "[]*bigquery.BigtableColumnFamily",
+        unmarshaler: false,
+        kind: Kind::Slice(4),
+    },
     // 80
-    TypeDef { string: "[]*bigquery.BqmlIterationResult", unmarshaler: false, kind: Kind::Slice(7) },
+    TypeDef {
+        string: "[]*bigquery.BqmlIterationResult",
+        unmarshaler: false,
+        kind: Kind::Slice(7),
+    },
     // 81
-    TypeDef { string: "[]*bigquery.BqmlTrainingRun", unmarshaler: false, kind: Kind::Slice(8) },
+    TypeDef {
+        string: "[]*bigquery.BqmlTrainingRun",
+        unmarshaler: false,
+        kind: Kind::Slice(8),
+    },
     // 82
-    TypeDef { string: "[]*bigquery.DataPolicyOption", unmarshaler: false, kind: Kind::Slice(14) },
+    TypeDef {
+        string: "[]*bigquery.DataPolicyOption",
+        unmarshaler: false,
+        kind: Kind::Slice(14),
+    },
     // 83
-    TypeDef { string: "[]*bigquery.DatasetAccess", unmarshaler: false, kind: Kind::Slice(16) },
+    TypeDef {
+        string: "[]*bigquery.DatasetAccess",
+        unmarshaler: false,
+        kind: Kind::Slice(16),
+    },
     // 84
-    TypeDef { string: "[]*bigquery.DatasetTags", unmarshaler: false, kind: Kind::Slice(19) },
+    TypeDef {
+        string: "[]*bigquery.DatasetTags",
+        unmarshaler: false,
+        kind: Kind::Slice(19),
+    },
     // 85
-    TypeDef { string: "[]*bigquery.ForeignViewDefinition", unmarshaler: false, kind: Kind::Slice(29) },
+    TypeDef {
+        string: "[]*bigquery.ForeignViewDefinition",
+        unmarshaler: false,
+        kind: Kind::Slice(29),
+    },
     // 86
-    TypeDef { string: "[]*bigquery.PartitionedColumn", unmarshaler: false, kind: Kind::Slice(43) },
+    TypeDef {
+        string: "[]*bigquery.PartitionedColumn",
+        unmarshaler: false,
+        kind: Kind::Slice(43),
+    },
     // 87
-    TypeDef { string: "[]*bigquery.TableConstraintsForeignKeys", unmarshaler: false, kind: Kind::Slice(56) },
+    TypeDef {
+        string: "[]*bigquery.TableConstraintsForeignKeys",
+        unmarshaler: false,
+        kind: Kind::Slice(56),
+    },
     // 88
-    TypeDef { string: "[]*bigquery.TableConstraintsForeignKeysColumnReferences", unmarshaler: false, kind: Kind::Slice(57) },
+    TypeDef {
+        string: "[]*bigquery.TableConstraintsForeignKeysColumnReferences",
+        unmarshaler: false,
+        kind: Kind::Slice(57),
+    },
     // 89
-    TypeDef { string: "[]*bigquery.TableFieldSchema", unmarshaler: false, kind: Kind::Slice(60) },
+    TypeDef {
+        string: "[]*bigquery.TableFieldSchema",
+        unmarshaler: false,
+        kind: Kind::Slice(60),
+    },
     // 90
-    TypeDef { string: "[]*bigquery.TableListTables", unmarshaler: false, kind: Kind::Slice(66) },
+    TypeDef {
+        string: "[]*bigquery.TableListTables",
+        unmarshaler: false,
+        kind: Kind::Slice(66),
+    },
     // 91
-    TypeDef { string: "[]*bigquery.TableReference", unmarshaler: false, kind: Kind::Slice(68) },
+    TypeDef {
+        string: "[]*bigquery.TableReference",
+        unmarshaler: false,
+        kind: Kind::Slice(68),
+    },
     // 92
-    TypeDef { string: "[]*bigquery.UserDefinedFunctionResource", unmarshaler: false, kind: Kind::Slice(72) },
+    TypeDef {
+        string: "[]*bigquery.UserDefinedFunctionResource",
+        unmarshaler: false,
+        kind: Kind::Slice(72),
+    },
     // 93
-    TypeDef { string: "[]googleapi.ErrorItem", unmarshaler: false, kind: Kind::Slice(174) },
+    TypeDef {
+        string: "[]googleapi.ErrorItem",
+        unmarshaler: false,
+        kind: Kind::Slice(174),
+    },
     // 94
-    TypeDef { string: "[]int64", unmarshaler: false, kind: Kind::Slice(177) },
+    TypeDef {
+        string: "[]int64",
+        unmarshaler: false,
+        kind: Kind::Slice(177),
+    },
     // 95
-    TypeDef { string: "[]interface {}", unmarshaler: false, kind: Kind::Slice(178) },
+    TypeDef {
+        string: "[]interface {}",
+        unmarshaler: false,
+        kind: Kind::Slice(178),
+    },
     // 96
-    TypeDef { string: "[]string", unmarshaler: false, kind: Kind::Slice(181) },
+    TypeDef {
+        string: "[]string",
+        unmarshaler: false,
+        kind: Kind::Slice(181),
+    },
     // 97
-    TypeDef { string: "bigquery.AggregationThresholdPolicy", unmarshaler: false, kind: Kind::Struct(&[Field { json: "privacyUnitColumns", ty: 96, quoted: false }, Field { json: "threshold", ty: 177, quoted: true }]) },
+    TypeDef {
+        string: "bigquery.AggregationThresholdPolicy",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "privacyUnitColumns",
+                ty: 96,
+                quoted: false,
+            },
+            Field {
+                json: "threshold",
+                ty: 177,
+                quoted: true,
+            },
+        ]),
+    },
     // 98
-    TypeDef { string: "bigquery.AvroOptions", unmarshaler: false, kind: Kind::Struct(&[Field { json: "useAvroLogicalTypes", ty: 171, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.AvroOptions",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "useAvroLogicalTypes",
+            ty: 171,
+            quoted: false,
+        }]),
+    },
     // 99
-    TypeDef { string: "bigquery.BigLakeConfiguration", unmarshaler: false, kind: Kind::Struct(&[Field { json: "connectionId", ty: 181, quoted: false }, Field { json: "fileFormat", ty: 181, quoted: false }, Field { json: "storageUri", ty: 181, quoted: false }, Field { json: "tableFormat", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.BigLakeConfiguration",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "connectionId",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "fileFormat",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "storageUri",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "tableFormat",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 100
-    TypeDef { string: "bigquery.BigtableColumn", unmarshaler: false, kind: Kind::Struct(&[Field { json: "encoding", ty: 181, quoted: false }, Field { json: "fieldName", ty: 181, quoted: false }, Field { json: "onlyReadLatest", ty: 171, quoted: false }, Field { json: "protoConfig", ty: 6, quoted: false }, Field { json: "qualifierEncoded", ty: 181, quoted: false }, Field { json: "qualifierString", ty: 181, quoted: false }, Field { json: "type", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.BigtableColumn",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "encoding",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "fieldName",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "onlyReadLatest",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "protoConfig",
+                ty: 6,
+                quoted: false,
+            },
+            Field {
+                json: "qualifierEncoded",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "qualifierString",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "type",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 101
-    TypeDef { string: "bigquery.BigtableColumnFamily", unmarshaler: false, kind: Kind::Struct(&[Field { json: "columns", ty: 78, quoted: false }, Field { json: "encoding", ty: 181, quoted: false }, Field { json: "familyId", ty: 181, quoted: false }, Field { json: "onlyReadLatest", ty: 171, quoted: false }, Field { json: "protoConfig", ty: 6, quoted: false }, Field { json: "type", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.BigtableColumnFamily",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "columns",
+                ty: 78,
+                quoted: false,
+            },
+            Field {
+                json: "encoding",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "familyId",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "onlyReadLatest",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "protoConfig",
+                ty: 6,
+                quoted: false,
+            },
+            Field {
+                json: "type",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 102
-    TypeDef { string: "bigquery.BigtableOptions", unmarshaler: false, kind: Kind::Struct(&[Field { json: "columnFamilies", ty: 79, quoted: false }, Field { json: "ignoreUnspecifiedColumnFamilies", ty: 171, quoted: false }, Field { json: "outputColumnFamiliesAsJson", ty: 171, quoted: false }, Field { json: "readRowkeyAsString", ty: 171, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.BigtableOptions",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "columnFamilies",
+                ty: 79,
+                quoted: false,
+            },
+            Field {
+                json: "ignoreUnspecifiedColumnFamilies",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "outputColumnFamiliesAsJson",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "readRowkeyAsString",
+                ty: 171,
+                quoted: false,
+            },
+        ]),
+    },
     // 103
-    TypeDef { string: "bigquery.BigtableProtoConfig", unmarshaler: false, kind: Kind::Struct(&[Field { json: "protoMessageName", ty: 181, quoted: false }, Field { json: "schemaBundleId", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.BigtableProtoConfig",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "protoMessageName",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "schemaBundleId",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 104
-    TypeDef { string: "bigquery.BqmlIterationResult", unmarshaler: true, kind: Kind::Struct(&[Field { json: "durationMs", ty: 177, quoted: true }, Field { json: "evalLoss", ty: 172, quoted: false }, Field { json: "index", ty: 177, quoted: false }, Field { json: "learnRate", ty: 172, quoted: false }, Field { json: "trainingLoss", ty: 172, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.BqmlIterationResult",
+        unmarshaler: true,
+        kind: Kind::Struct(&[
+            Field {
+                json: "durationMs",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "evalLoss",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "index",
+                ty: 177,
+                quoted: false,
+            },
+            Field {
+                json: "learnRate",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "trainingLoss",
+                ty: 172,
+                quoted: false,
+            },
+        ]),
+    },
     // 105
-    TypeDef { string: "bigquery.BqmlTrainingRun", unmarshaler: false, kind: Kind::Struct(&[Field { json: "iterationResults", ty: 80, quoted: false }, Field { json: "startTime", ty: 181, quoted: false }, Field { json: "state", ty: 181, quoted: false }, Field { json: "trainingOptions", ty: 9, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.BqmlTrainingRun",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "iterationResults",
+                ty: 80,
+                quoted: false,
+            },
+            Field {
+                json: "startTime",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "state",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "trainingOptions",
+                ty: 9,
+                quoted: false,
+            },
+        ]),
+    },
     // 106
-    TypeDef { string: "bigquery.BqmlTrainingRunTrainingOptions", unmarshaler: true, kind: Kind::Struct(&[Field { json: "earlyStop", ty: 171, quoted: false }, Field { json: "l1Reg", ty: 172, quoted: false }, Field { json: "l2Reg", ty: 172, quoted: false }, Field { json: "learnRate", ty: 172, quoted: false }, Field { json: "learnRateStrategy", ty: 181, quoted: false }, Field { json: "lineSearchInitLearnRate", ty: 172, quoted: false }, Field { json: "maxIteration", ty: 177, quoted: true }, Field { json: "minRelProgress", ty: 172, quoted: false }, Field { json: "warmStart", ty: 171, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.BqmlTrainingRunTrainingOptions",
+        unmarshaler: true,
+        kind: Kind::Struct(&[
+            Field {
+                json: "earlyStop",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "l1Reg",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "l2Reg",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "learnRate",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "learnRateStrategy",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "lineSearchInitLearnRate",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "maxIteration",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "minRelProgress",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "warmStart",
+                ty: 171,
+                quoted: false,
+            },
+        ]),
+    },
     // 107
-    TypeDef { string: "bigquery.CloneDefinition", unmarshaler: false, kind: Kind::Struct(&[Field { json: "baseTableReference", ty: 68, quoted: false }, Field { json: "cloneTime", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.CloneDefinition",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "baseTableReference",
+                ty: 68,
+                quoted: false,
+            },
+            Field {
+                json: "cloneTime",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 108
-    TypeDef { string: "bigquery.Clustering", unmarshaler: false, kind: Kind::Struct(&[Field { json: "fields", ty: 96, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.Clustering",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "fields",
+            ty: 96,
+            quoted: false,
+        }]),
+    },
     // 109
-    TypeDef { string: "bigquery.CsvOptions", unmarshaler: false, kind: Kind::Struct(&[Field { json: "allowJaggedRows", ty: 171, quoted: false }, Field { json: "allowQuotedNewlines", ty: 171, quoted: false }, Field { json: "encoding", ty: 181, quoted: false }, Field { json: "fieldDelimiter", ty: 181, quoted: false }, Field { json: "nullMarker", ty: 181, quoted: false }, Field { json: "nullMarkers", ty: 96, quoted: false }, Field { json: "preserveAsciiControlCharacters", ty: 171, quoted: false }, Field { json: "quote", ty: 77, quoted: false }, Field { json: "skipLeadingRows", ty: 177, quoted: true }, Field { json: "sourceColumnMatch", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.CsvOptions",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "allowJaggedRows",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "allowQuotedNewlines",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "encoding",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "fieldDelimiter",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "nullMarker",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "nullMarkers",
+                ty: 96,
+                quoted: false,
+            },
+            Field {
+                json: "preserveAsciiControlCharacters",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "quote",
+                ty: 77,
+                quoted: false,
+            },
+            Field {
+                json: "skipLeadingRows",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "sourceColumnMatch",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 110
-    TypeDef { string: "bigquery.DataPolicyList", unmarshaler: false, kind: Kind::Struct(&[Field { json: "dataPolicies", ty: 82, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.DataPolicyList",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "dataPolicies",
+            ty: 82,
+            quoted: false,
+        }]),
+    },
     // 111
-    TypeDef { string: "bigquery.DataPolicyOption", unmarshaler: false, kind: Kind::Struct(&[Field { json: "name", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.DataPolicyOption",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "name",
+            ty: 181,
+            quoted: false,
+        }]),
+    },
     // 112
-    TypeDef { string: "bigquery.Dataset", unmarshaler: false, kind: Kind::Struct(&[Field { json: "access", ty: 83, quoted: false }, Field { json: "catalogSource", ty: 181, quoted: false }, Field { json: "creationTime", ty: 177, quoted: true }, Field { json: "datasetReference", ty: 18, quoted: false }, Field { json: "defaultCollation", ty: 181, quoted: false }, Field { json: "defaultEncryptionConfiguration", ty: 21, quoted: false }, Field { json: "defaultPartitionExpirationMs", ty: 177, quoted: true }, Field { json: "defaultRoundingMode", ty: 181, quoted: false }, Field { json: "defaultTableExpirationMs", ty: 177, quoted: true }, Field { json: "description", ty: 181, quoted: false }, Field { json: "etag", ty: 181, quoted: false }, Field { json: "externalCatalogDatasetOptions", ty: 24, quoted: false }, Field { json: "externalDatasetReference", ty: 27, quoted: false }, Field { json: "friendlyName", ty: 181, quoted: false }, Field { json: "id", ty: 181, quoted: false }, Field { json: "isCaseInsensitive", ty: 171, quoted: false }, Field { json: "kind", ty: 181, quoted: false }, Field { json: "labels", ty: 180, quoted: false }, Field { json: "lastModifiedTime", ty: 177, quoted: true }, Field { json: "linkedDatasetMetadata", ty: 36, quoted: false }, Field { json: "linkedDatasetSource", ty: 37, quoted: false }, Field { json: "location", ty: 181, quoted: false }, Field { json: "maxTimeTravelHours", ty: 177, quoted: true }, Field { json: "resourceTags", ty: 180, quoted: false }, Field { json: "restrictions", ty: 48, quoted: false }, Field { json: "satisfiesPzi", ty: 171, quoted: false }, Field { json: "satisfiesPzs", ty: 171, quoted: false }, Field { json: "selfLink", ty: 181, quoted: false }, Field { json: "storageBillingModel", ty: 181, quoted: false }, Field { json: "tags", ty: 84, quoted: false }, Field { json: "type", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.Dataset",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "access",
+                ty: 83,
+                quoted: false,
+            },
+            Field {
+                json: "catalogSource",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "creationTime",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "datasetReference",
+                ty: 18,
+                quoted: false,
+            },
+            Field {
+                json: "defaultCollation",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "defaultEncryptionConfiguration",
+                ty: 21,
+                quoted: false,
+            },
+            Field {
+                json: "defaultPartitionExpirationMs",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "defaultRoundingMode",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "defaultTableExpirationMs",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "description",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "etag",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "externalCatalogDatasetOptions",
+                ty: 24,
+                quoted: false,
+            },
+            Field {
+                json: "externalDatasetReference",
+                ty: 27,
+                quoted: false,
+            },
+            Field {
+                json: "friendlyName",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "id",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "isCaseInsensitive",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "kind",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "labels",
+                ty: 180,
+                quoted: false,
+            },
+            Field {
+                json: "lastModifiedTime",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "linkedDatasetMetadata",
+                ty: 36,
+                quoted: false,
+            },
+            Field {
+                json: "linkedDatasetSource",
+                ty: 37,
+                quoted: false,
+            },
+            Field {
+                json: "location",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "maxTimeTravelHours",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "resourceTags",
+                ty: 180,
+                quoted: false,
+            },
+            Field {
+                json: "restrictions",
+                ty: 48,
+                quoted: false,
+            },
+            Field {
+                json: "satisfiesPzi",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "satisfiesPzs",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "selfLink",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "storageBillingModel",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "tags",
+                ty: 84,
+                quoted: false,
+            },
+            Field {
+                json: "type",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 113
-    TypeDef { string: "bigquery.DatasetAccess", unmarshaler: false, kind: Kind::Struct(&[Field { json: "condition", ty: 23, quoted: false }, Field { json: "dataset", ty: 17, quoted: false }, Field { json: "domain", ty: 181, quoted: false }, Field { json: "groupByEmail", ty: 181, quoted: false }, Field { json: "iamMember", ty: 181, quoted: false }, Field { json: "role", ty: 181, quoted: false }, Field { json: "routine", ty: 49, quoted: false }, Field { json: "specialGroup", ty: 181, quoted: false }, Field { json: "userByEmail", ty: 181, quoted: false }, Field { json: "view", ty: 68, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.DatasetAccess",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "condition",
+                ty: 23,
+                quoted: false,
+            },
+            Field {
+                json: "dataset",
+                ty: 17,
+                quoted: false,
+            },
+            Field {
+                json: "domain",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "groupByEmail",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "iamMember",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "role",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "routine",
+                ty: 49,
+                quoted: false,
+            },
+            Field {
+                json: "specialGroup",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "userByEmail",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "view",
+                ty: 68,
+                quoted: false,
+            },
+        ]),
+    },
     // 114
-    TypeDef { string: "bigquery.DatasetAccessEntry", unmarshaler: false, kind: Kind::Struct(&[Field { json: "dataset", ty: 18, quoted: false }, Field { json: "targetTypes", ty: 96, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.DatasetAccessEntry",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "dataset",
+                ty: 18,
+                quoted: false,
+            },
+            Field {
+                json: "targetTypes",
+                ty: 96,
+                quoted: false,
+            },
+        ]),
+    },
     // 115
-    TypeDef { string: "bigquery.DatasetReference", unmarshaler: false, kind: Kind::Struct(&[Field { json: "datasetId", ty: 181, quoted: false }, Field { json: "projectId", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.DatasetReference",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "datasetId",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "projectId",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 116
-    TypeDef { string: "bigquery.DatasetTags", unmarshaler: false, kind: Kind::Struct(&[Field { json: "tagKey", ty: 181, quoted: false }, Field { json: "tagValue", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.DatasetTags",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "tagKey",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "tagValue",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 117
-    TypeDef { string: "bigquery.DifferentialPrivacyPolicy", unmarshaler: true, kind: Kind::Struct(&[Field { json: "deltaBudget", ty: 172, quoted: false }, Field { json: "deltaBudgetRemaining", ty: 172, quoted: false }, Field { json: "deltaPerQuery", ty: 172, quoted: false }, Field { json: "epsilonBudget", ty: 172, quoted: false }, Field { json: "epsilonBudgetRemaining", ty: 172, quoted: false }, Field { json: "maxEpsilonPerQuery", ty: 172, quoted: false }, Field { json: "maxGroupsContributed", ty: 177, quoted: true }, Field { json: "privacyUnitColumn", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.DifferentialPrivacyPolicy",
+        unmarshaler: true,
+        kind: Kind::Struct(&[
+            Field {
+                json: "deltaBudget",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "deltaBudgetRemaining",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "deltaPerQuery",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "epsilonBudget",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "epsilonBudgetRemaining",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "maxEpsilonPerQuery",
+                ty: 172,
+                quoted: false,
+            },
+            Field {
+                json: "maxGroupsContributed",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "privacyUnitColumn",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 118
-    TypeDef { string: "bigquery.EncryptionConfiguration", unmarshaler: false, kind: Kind::Struct(&[Field { json: "kmsKeyName", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.EncryptionConfiguration",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "kmsKeyName",
+            ty: 181,
+            quoted: false,
+        }]),
+    },
     // 119
-    TypeDef { string: "bigquery.ErrorProto", unmarshaler: false, kind: Kind::Struct(&[Field { json: "debugInfo", ty: 181, quoted: false }, Field { json: "location", ty: 181, quoted: false }, Field { json: "message", ty: 181, quoted: false }, Field { json: "reason", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.ErrorProto",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "debugInfo",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "location",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "message",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "reason",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 120
-    TypeDef { string: "bigquery.Expr", unmarshaler: false, kind: Kind::Struct(&[Field { json: "description", ty: 181, quoted: false }, Field { json: "expression", ty: 181, quoted: false }, Field { json: "location", ty: 181, quoted: false }, Field { json: "title", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.Expr",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "description",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "expression",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "location",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "title",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 121
-    TypeDef { string: "bigquery.ExternalCatalogDatasetOptions", unmarshaler: false, kind: Kind::Struct(&[Field { json: "defaultStorageLocationUri", ty: 181, quoted: false }, Field { json: "parameters", ty: 180, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.ExternalCatalogDatasetOptions",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "defaultStorageLocationUri",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "parameters",
+                ty: 180,
+                quoted: false,
+            },
+        ]),
+    },
     // 122
-    TypeDef { string: "bigquery.ExternalCatalogTableOptions", unmarshaler: false, kind: Kind::Struct(&[Field { json: "connectionId", ty: 181, quoted: false }, Field { json: "parameters", ty: 180, quoted: false }, Field { json: "storageDescriptor", ty: 52, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.ExternalCatalogTableOptions",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "connectionId",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "parameters",
+                ty: 180,
+                quoted: false,
+            },
+            Field {
+                json: "storageDescriptor",
+                ty: 52,
+                quoted: false,
+            },
+        ]),
+    },
     // 123
-    TypeDef { string: "bigquery.ExternalDataConfiguration", unmarshaler: false, kind: Kind::Struct(&[Field { json: "autodetect", ty: 171, quoted: false }, Field { json: "avroOptions", ty: 1, quoted: false }, Field { json: "bigtableOptions", ty: 5, quoted: false }, Field { json: "compression", ty: 181, quoted: false }, Field { json: "connectionId", ty: 181, quoted: false }, Field { json: "csvOptions", ty: 12, quoted: false }, Field { json: "dateFormat", ty: 181, quoted: false }, Field { json: "datetimeFormat", ty: 181, quoted: false }, Field { json: "decimalTargetTypes", ty: 96, quoted: false }, Field { json: "fileSetSpecType", ty: 181, quoted: false }, Field { json: "googleSheetsOptions", ty: 32, quoted: false }, Field { json: "hivePartitioningOptions", ty: 33, quoted: false }, Field { json: "ignoreUnknownValues", ty: 171, quoted: false }, Field { json: "jsonExtension", ty: 181, quoted: false }, Field { json: "jsonOptions", ty: 35, quoted: false }, Field { json: "maxBadRecords", ty: 177, quoted: false }, Field { json: "metadataCacheMode", ty: 181, quoted: false }, Field { json: "objectMetadata", ty: 181, quoted: false }, Field { json: "parquetOptions", ty: 42, quoted: false }, Field { json: "referenceFileSchemaUri", ty: 181, quoted: false }, Field { json: "schema", ty: 70, quoted: false }, Field { json: "sourceFormat", ty: 181, quoted: false }, Field { json: "sourceUris", ty: 96, quoted: false }, Field { json: "timeFormat", ty: 181, quoted: false }, Field { json: "timeZone", ty: 181, quoted: false }, Field { json: "timestampFormat", ty: 181, quoted: false }, Field { json: "timestampTargetPrecision", ty: 94, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.ExternalDataConfiguration",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "autodetect",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "avroOptions",
+                ty: 1,
+                quoted: false,
+            },
+            Field {
+                json: "bigtableOptions",
+                ty: 5,
+                quoted: false,
+            },
+            Field {
+                json: "compression",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "connectionId",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "csvOptions",
+                ty: 12,
+                quoted: false,
+            },
+            Field {
+                json: "dateFormat",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "datetimeFormat",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "decimalTargetTypes",
+                ty: 96,
+                quoted: false,
+            },
+            Field {
+                json: "fileSetSpecType",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "googleSheetsOptions",
+                ty: 32,
+                quoted: false,
+            },
+            Field {
+                json: "hivePartitioningOptions",
+                ty: 33,
+                quoted: false,
+            },
+            Field {
+                json: "ignoreUnknownValues",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "jsonExtension",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "jsonOptions",
+                ty: 35,
+                quoted: false,
+            },
+            Field {
+                json: "maxBadRecords",
+                ty: 177,
+                quoted: false,
+            },
+            Field {
+                json: "metadataCacheMode",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "objectMetadata",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "parquetOptions",
+                ty: 42,
+                quoted: false,
+            },
+            Field {
+                json: "referenceFileSchemaUri",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "schema",
+                ty: 70,
+                quoted: false,
+            },
+            Field {
+                json: "sourceFormat",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "sourceUris",
+                ty: 96,
+                quoted: false,
+            },
+            Field {
+                json: "timeFormat",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "timeZone",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "timestampFormat",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "timestampTargetPrecision",
+                ty: 94,
+                quoted: false,
+            },
+        ]),
+    },
     // 124
-    TypeDef { string: "bigquery.ExternalDatasetReference", unmarshaler: false, kind: Kind::Struct(&[Field { json: "connection", ty: 181, quoted: false }, Field { json: "externalSource", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.ExternalDatasetReference",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "connection",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "externalSource",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 125
-    TypeDef { string: "bigquery.ForeignTypeInfo", unmarshaler: false, kind: Kind::Struct(&[Field { json: "typeSystem", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.ForeignTypeInfo",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "typeSystem",
+            ty: 181,
+            quoted: false,
+        }]),
+    },
     // 126
-    TypeDef { string: "bigquery.ForeignViewDefinition", unmarshaler: false, kind: Kind::Struct(&[Field { json: "dialect", ty: 181, quoted: false }, Field { json: "query", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.ForeignViewDefinition",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "dialect",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "query",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 127
-    TypeDef { string: "bigquery.GeneratedColumn", unmarshaler: false, kind: Kind::Struct(&[Field { json: "generatedExpressionInfo", ty: 31, quoted: false }, Field { json: "generatedMode", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.GeneratedColumn",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "generatedExpressionInfo",
+                ty: 31,
+                quoted: false,
+            },
+            Field {
+                json: "generatedMode",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 128
-    TypeDef { string: "bigquery.GeneratedExpressionInfo", unmarshaler: false, kind: Kind::Struct(&[Field { json: "asynchronous", ty: 171, quoted: false }, Field { json: "generationExpression", ty: 181, quoted: false }, Field { json: "stored", ty: 171, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.GeneratedExpressionInfo",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "asynchronous",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "generationExpression",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "stored",
+                ty: 171,
+                quoted: false,
+            },
+        ]),
+    },
     // 129
-    TypeDef { string: "bigquery.GoogleSheetsOptions", unmarshaler: false, kind: Kind::Struct(&[Field { json: "range", ty: 181, quoted: false }, Field { json: "skipLeadingRows", ty: 177, quoted: true }]) },
+    TypeDef {
+        string: "bigquery.GoogleSheetsOptions",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "range",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "skipLeadingRows",
+                ty: 177,
+                quoted: true,
+            },
+        ]),
+    },
     // 130
-    TypeDef { string: "bigquery.HivePartitioningOptions", unmarshaler: false, kind: Kind::Struct(&[Field { json: "fields", ty: 96, quoted: false }, Field { json: "mode", ty: 181, quoted: false }, Field { json: "requirePartitionFilter", ty: 171, quoted: false }, Field { json: "sourceUriPrefix", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.HivePartitioningOptions",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "fields",
+                ty: 96,
+                quoted: false,
+            },
+            Field {
+                json: "mode",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "requirePartitionFilter",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "sourceUriPrefix",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 131
-    TypeDef { string: "bigquery.JoinRestrictionPolicy", unmarshaler: false, kind: Kind::Struct(&[Field { json: "joinAllowedColumns", ty: 96, quoted: false }, Field { json: "joinCondition", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.JoinRestrictionPolicy",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "joinAllowedColumns",
+                ty: 96,
+                quoted: false,
+            },
+            Field {
+                json: "joinCondition",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 132
-    TypeDef { string: "bigquery.JsonOptions", unmarshaler: false, kind: Kind::Struct(&[Field { json: "encoding", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.JsonOptions",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "encoding",
+            ty: 181,
+            quoted: false,
+        }]),
+    },
     // 133
-    TypeDef { string: "bigquery.LinkedDatasetMetadata", unmarshaler: false, kind: Kind::Struct(&[Field { json: "linkState", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.LinkedDatasetMetadata",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "linkState",
+            ty: 181,
+            quoted: false,
+        }]),
+    },
     // 134
-    TypeDef { string: "bigquery.LinkedDatasetSource", unmarshaler: false, kind: Kind::Struct(&[Field { json: "sourceDataset", ty: 18, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.LinkedDatasetSource",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "sourceDataset",
+            ty: 18,
+            quoted: false,
+        }]),
+    },
     // 135
-    TypeDef { string: "bigquery.MaterializedViewDefinition", unmarshaler: false, kind: Kind::Struct(&[Field { json: "allowNonIncrementalDefinition", ty: 171, quoted: false }, Field { json: "enableRefresh", ty: 171, quoted: false }, Field { json: "lastRefreshTime", ty: 177, quoted: true }, Field { json: "maxStaleness", ty: 181, quoted: false }, Field { json: "query", ty: 181, quoted: false }, Field { json: "refreshIntervalMs", ty: 177, quoted: true }]) },
+    TypeDef {
+        string: "bigquery.MaterializedViewDefinition",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "allowNonIncrementalDefinition",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "enableRefresh",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "lastRefreshTime",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "maxStaleness",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "query",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "refreshIntervalMs",
+                ty: 177,
+                quoted: true,
+            },
+        ]),
+    },
     // 136
-    TypeDef { string: "bigquery.MaterializedViewStatus", unmarshaler: false, kind: Kind::Struct(&[Field { json: "lastRefreshStatus", ty: 22, quoted: false }, Field { json: "refreshWatermark", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.MaterializedViewStatus",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "lastRefreshStatus",
+                ty: 22,
+                quoted: false,
+            },
+            Field {
+                json: "refreshWatermark",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 137
-    TypeDef { string: "bigquery.ModelDefinition", unmarshaler: false, kind: Kind::Struct(&[Field { json: "modelOptions", ty: 41, quoted: false }, Field { json: "trainingRuns", ty: 81, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.ModelDefinition",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "modelOptions",
+                ty: 41,
+                quoted: false,
+            },
+            Field {
+                json: "trainingRuns",
+                ty: 81,
+                quoted: false,
+            },
+        ]),
+    },
     // 138
-    TypeDef { string: "bigquery.ModelDefinitionModelOptions", unmarshaler: false, kind: Kind::Struct(&[Field { json: "labels", ty: 96, quoted: false }, Field { json: "lossType", ty: 181, quoted: false }, Field { json: "modelType", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.ModelDefinitionModelOptions",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "labels",
+                ty: 96,
+                quoted: false,
+            },
+            Field {
+                json: "lossType",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "modelType",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 139
-    TypeDef { string: "bigquery.ParquetOptions", unmarshaler: false, kind: Kind::Struct(&[Field { json: "enableListInference", ty: 171, quoted: false }, Field { json: "enumAsString", ty: 171, quoted: false }, Field { json: "mapTargetType", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.ParquetOptions",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "enableListInference",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "enumAsString",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "mapTargetType",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 140
-    TypeDef { string: "bigquery.PartitionedColumn", unmarshaler: false, kind: Kind::Struct(&[Field { json: "field", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.PartitionedColumn",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "field",
+            ty: 181,
+            quoted: false,
+        }]),
+    },
     // 141
-    TypeDef { string: "bigquery.PartitioningDefinition", unmarshaler: false, kind: Kind::Struct(&[Field { json: "partitionedColumn", ty: 86, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.PartitioningDefinition",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "partitionedColumn",
+            ty: 86,
+            quoted: false,
+        }]),
+    },
     // 142
-    TypeDef { string: "bigquery.PrivacyPolicy", unmarshaler: false, kind: Kind::Struct(&[Field { json: "aggregationThresholdPolicy", ty: 0, quoted: false }, Field { json: "differentialPrivacyPolicy", ty: 20, quoted: false }, Field { json: "joinRestrictionPolicy", ty: 34, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.PrivacyPolicy",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "aggregationThresholdPolicy",
+                ty: 0,
+                quoted: false,
+            },
+            Field {
+                json: "differentialPrivacyPolicy",
+                ty: 20,
+                quoted: false,
+            },
+            Field {
+                json: "joinRestrictionPolicy",
+                ty: 34,
+                quoted: false,
+            },
+        ]),
+    },
     // 143
-    TypeDef { string: "bigquery.RangePartitioning", unmarshaler: false, kind: Kind::Struct(&[Field { json: "field", ty: 181, quoted: false }, Field { json: "range", ty: 47, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.RangePartitioning",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "field",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "range",
+                ty: 47,
+                quoted: false,
+            },
+        ]),
+    },
     // 144
-    TypeDef { string: "bigquery.RangePartitioningRange", unmarshaler: false, kind: Kind::Struct(&[Field { json: "end", ty: 177, quoted: true }, Field { json: "interval", ty: 177, quoted: true }, Field { json: "start", ty: 177, quoted: true }]) },
+    TypeDef {
+        string: "bigquery.RangePartitioningRange",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "end",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "interval",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "start",
+                ty: 177,
+                quoted: true,
+            },
+        ]),
+    },
     // 145
-    TypeDef { string: "bigquery.RestrictionConfig", unmarshaler: false, kind: Kind::Struct(&[Field { json: "type", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.RestrictionConfig",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "type",
+            ty: 181,
+            quoted: false,
+        }]),
+    },
     // 146
-    TypeDef { string: "bigquery.RoutineReference", unmarshaler: false, kind: Kind::Struct(&[Field { json: "datasetId", ty: 181, quoted: false }, Field { json: "projectId", ty: 181, quoted: false }, Field { json: "routineId", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.RoutineReference",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "datasetId",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "projectId",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "routineId",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 147
-    TypeDef { string: "bigquery.SerDeInfo", unmarshaler: false, kind: Kind::Struct(&[Field { json: "name", ty: 181, quoted: false }, Field { json: "parameters", ty: 180, quoted: false }, Field { json: "serializationLibrary", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.SerDeInfo",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "name",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "parameters",
+                ty: 180,
+                quoted: false,
+            },
+            Field {
+                json: "serializationLibrary",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 148
-    TypeDef { string: "bigquery.SnapshotDefinition", unmarshaler: false, kind: Kind::Struct(&[Field { json: "baseTableReference", ty: 68, quoted: false }, Field { json: "snapshotTime", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.SnapshotDefinition",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "baseTableReference",
+                ty: 68,
+                quoted: false,
+            },
+            Field {
+                json: "snapshotTime",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 149
-    TypeDef { string: "bigquery.StorageDescriptor", unmarshaler: false, kind: Kind::Struct(&[Field { json: "inputFormat", ty: 181, quoted: false }, Field { json: "locationUri", ty: 181, quoted: false }, Field { json: "outputFormat", ty: 181, quoted: false }, Field { json: "serdeInfo", ty: 50, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.StorageDescriptor",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "inputFormat",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "locationUri",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "outputFormat",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "serdeInfo",
+                ty: 50,
+                quoted: false,
+            },
+        ]),
+    },
     // 150
-    TypeDef { string: "bigquery.Streamingbuffer", unmarshaler: false, kind: Kind::Struct(&[Field { json: "estimatedBytes", ty: 182, quoted: true }, Field { json: "estimatedRows", ty: 182, quoted: true }, Field { json: "oldestEntryTime", ty: 182, quoted: true }]) },
+    TypeDef {
+        string: "bigquery.Streamingbuffer",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "estimatedBytes",
+                ty: 182,
+                quoted: true,
+            },
+            Field {
+                json: "estimatedRows",
+                ty: 182,
+                quoted: true,
+            },
+            Field {
+                json: "oldestEntryTime",
+                ty: 182,
+                quoted: true,
+            },
+        ]),
+    },
     // 151
-    TypeDef { string: "bigquery.Table", unmarshaler: false, kind: Kind::Struct(&[Field { json: "biglakeConfiguration", ty: 2, quoted: false }, Field { json: "cloneDefinition", ty: 10, quoted: false }, Field { json: "clustering", ty: 11, quoted: false }, Field { json: "creationTime", ty: 177, quoted: true }, Field { json: "defaultCollation", ty: 181, quoted: false }, Field { json: "defaultRoundingMode", ty: 181, quoted: false }, Field { json: "description", ty: 181, quoted: false }, Field { json: "encryptionConfiguration", ty: 21, quoted: false }, Field { json: "etag", ty: 181, quoted: false }, Field { json: "expirationTime", ty: 177, quoted: true }, Field { json: "externalCatalogTableOptions", ty: 25, quoted: false }, Field { json: "externalDataConfiguration", ty: 26, quoted: false }, Field { json: "friendlyName", ty: 181, quoted: false }, Field { json: "id", ty: 181, quoted: false }, Field { json: "kind", ty: 181, quoted: false }, Field { json: "labels", ty: 180, quoted: false }, Field { json: "lastModifiedTime", ty: 182, quoted: true }, Field { json: "location", ty: 181, quoted: false }, Field { json: "managedTableType", ty: 181, quoted: false }, Field { json: "materializedView", ty: 38, quoted: false }, Field { json: "materializedViewStatus", ty: 39, quoted: false }, Field { json: "maxStaleness", ty: 181, quoted: false }, Field { json: "model", ty: 40, quoted: false }, Field { json: "numActiveLogicalBytes", ty: 177, quoted: true }, Field { json: "numActivePhysicalBytes", ty: 177, quoted: true }, Field { json: "numBytes", ty: 177, quoted: true }, Field { json: "numCurrentPhysicalBytes", ty: 177, quoted: true }, Field { json: "numLongTermBytes", ty: 177, quoted: true }, Field { json: "numLongTermLogicalBytes", ty: 177, quoted: true }, Field { json: "numLongTermPhysicalBytes", ty: 177, quoted: true }, Field { json: "numPartitions", ty: 177, quoted: true }, Field { json: "numPhysicalBytes", ty: 177, quoted: true }, Field { json: "numRows", ty: 182, quoted: true }, Field { json: "numTimeTravelPhysicalBytes", ty: 177, quoted: true }, Field { json: "numTotalLogicalBytes", ty: 177, quoted: true }, Field { json: "numTotalPhysicalBytes", ty: 177, quoted: true }, Field { json: "partitionDefinition", ty: 44, quoted: false }, Field { json: "rangePartitioning", ty: 46, quoted: false }, Field { json: "replicas", ty: 91, quoted: false }, Field { json: "requirePartitionFilter", ty: 171, quoted: false }, Field { json: "resourceTags", ty: 180, quoted: false }, Field { json: "restrictions", ty: 48, quoted: false }, Field { json: "schema", ty: 70, quoted: false }, Field { json: "selfLink", ty: 181, quoted: false }, Field { json: "snapshotDefinition", ty: 51, quoted: false }, Field { json: "streamingBuffer", ty: 53, quoted: false }, Field { json: "tableConstraints", ty: 55, quoted: false }, Field { json: "tableReference", ty: 68, quoted: false }, Field { json: "tableReplicationInfo", ty: 69, quoted: false }, Field { json: "timePartitioning", ty: 71, quoted: false }, Field { json: "type", ty: 181, quoted: false }, Field { json: "view", ty: 73, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.Table",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "biglakeConfiguration",
+                ty: 2,
+                quoted: false,
+            },
+            Field {
+                json: "cloneDefinition",
+                ty: 10,
+                quoted: false,
+            },
+            Field {
+                json: "clustering",
+                ty: 11,
+                quoted: false,
+            },
+            Field {
+                json: "creationTime",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "defaultCollation",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "defaultRoundingMode",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "description",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "encryptionConfiguration",
+                ty: 21,
+                quoted: false,
+            },
+            Field {
+                json: "etag",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "expirationTime",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "externalCatalogTableOptions",
+                ty: 25,
+                quoted: false,
+            },
+            Field {
+                json: "externalDataConfiguration",
+                ty: 26,
+                quoted: false,
+            },
+            Field {
+                json: "friendlyName",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "id",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "kind",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "labels",
+                ty: 180,
+                quoted: false,
+            },
+            Field {
+                json: "lastModifiedTime",
+                ty: 182,
+                quoted: true,
+            },
+            Field {
+                json: "location",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "managedTableType",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "materializedView",
+                ty: 38,
+                quoted: false,
+            },
+            Field {
+                json: "materializedViewStatus",
+                ty: 39,
+                quoted: false,
+            },
+            Field {
+                json: "maxStaleness",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "model",
+                ty: 40,
+                quoted: false,
+            },
+            Field {
+                json: "numActiveLogicalBytes",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "numActivePhysicalBytes",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "numBytes",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "numCurrentPhysicalBytes",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "numLongTermBytes",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "numLongTermLogicalBytes",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "numLongTermPhysicalBytes",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "numPartitions",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "numPhysicalBytes",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "numRows",
+                ty: 182,
+                quoted: true,
+            },
+            Field {
+                json: "numTimeTravelPhysicalBytes",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "numTotalLogicalBytes",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "numTotalPhysicalBytes",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "partitionDefinition",
+                ty: 44,
+                quoted: false,
+            },
+            Field {
+                json: "rangePartitioning",
+                ty: 46,
+                quoted: false,
+            },
+            Field {
+                json: "replicas",
+                ty: 91,
+                quoted: false,
+            },
+            Field {
+                json: "requirePartitionFilter",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "resourceTags",
+                ty: 180,
+                quoted: false,
+            },
+            Field {
+                json: "restrictions",
+                ty: 48,
+                quoted: false,
+            },
+            Field {
+                json: "schema",
+                ty: 70,
+                quoted: false,
+            },
+            Field {
+                json: "selfLink",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "snapshotDefinition",
+                ty: 51,
+                quoted: false,
+            },
+            Field {
+                json: "streamingBuffer",
+                ty: 53,
+                quoted: false,
+            },
+            Field {
+                json: "tableConstraints",
+                ty: 55,
+                quoted: false,
+            },
+            Field {
+                json: "tableReference",
+                ty: 68,
+                quoted: false,
+            },
+            Field {
+                json: "tableReplicationInfo",
+                ty: 69,
+                quoted: false,
+            },
+            Field {
+                json: "timePartitioning",
+                ty: 71,
+                quoted: false,
+            },
+            Field {
+                json: "type",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "view",
+                ty: 73,
+                quoted: false,
+            },
+        ]),
+    },
     // 152
-    TypeDef { string: "bigquery.TableConstraints", unmarshaler: false, kind: Kind::Struct(&[Field { json: "foreignKeys", ty: 87, quoted: false }, Field { json: "primaryKey", ty: 59, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableConstraints",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "foreignKeys",
+                ty: 87,
+                quoted: false,
+            },
+            Field {
+                json: "primaryKey",
+                ty: 59,
+                quoted: false,
+            },
+        ]),
+    },
     // 153
-    TypeDef { string: "bigquery.TableConstraintsForeignKeys", unmarshaler: false, kind: Kind::Struct(&[Field { json: "columnReferences", ty: 88, quoted: false }, Field { json: "name", ty: 181, quoted: false }, Field { json: "referencedTable", ty: 58, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableConstraintsForeignKeys",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "columnReferences",
+                ty: 88,
+                quoted: false,
+            },
+            Field {
+                json: "name",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "referencedTable",
+                ty: 58,
+                quoted: false,
+            },
+        ]),
+    },
     // 154
-    TypeDef { string: "bigquery.TableConstraintsForeignKeysColumnReferences", unmarshaler: false, kind: Kind::Struct(&[Field { json: "referencedColumn", ty: 181, quoted: false }, Field { json: "referencingColumn", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableConstraintsForeignKeysColumnReferences",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "referencedColumn",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "referencingColumn",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 155
-    TypeDef { string: "bigquery.TableConstraintsForeignKeysReferencedTable", unmarshaler: false, kind: Kind::Struct(&[Field { json: "datasetId", ty: 181, quoted: false }, Field { json: "projectId", ty: 181, quoted: false }, Field { json: "tableId", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableConstraintsForeignKeysReferencedTable",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "datasetId",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "projectId",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "tableId",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 156
-    TypeDef { string: "bigquery.TableConstraintsPrimaryKey", unmarshaler: false, kind: Kind::Struct(&[Field { json: "columns", ty: 96, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableConstraintsPrimaryKey",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "columns",
+            ty: 96,
+            quoted: false,
+        }]),
+    },
     // 157
-    TypeDef { string: "bigquery.TableFieldSchema", unmarshaler: false, kind: Kind::Struct(&[Field { json: "categories", ty: 61, quoted: false }, Field { json: "collation", ty: 181, quoted: false }, Field { json: "dataGovernanceTagsInfo", ty: 62, quoted: false }, Field { json: "dataPolicies", ty: 82, quoted: false }, Field { json: "dataPolicyList", ty: 13, quoted: false }, Field { json: "defaultValueExpression", ty: 181, quoted: false }, Field { json: "description", ty: 181, quoted: false }, Field { json: "fields", ty: 89, quoted: false }, Field { json: "foreignTypeDefinition", ty: 181, quoted: false }, Field { json: "generatedColumn", ty: 30, quoted: false }, Field { json: "maxLength", ty: 177, quoted: true }, Field { json: "mode", ty: 181, quoted: false }, Field { json: "name", ty: 181, quoted: false }, Field { json: "policyTags", ty: 63, quoted: false }, Field { json: "precision", ty: 177, quoted: true }, Field { json: "rangeElementType", ty: 64, quoted: false }, Field { json: "roundingMode", ty: 181, quoted: false }, Field { json: "scale", ty: 177, quoted: true }, Field { json: "timestampPrecision", ty: 75, quoted: true }, Field { json: "type", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableFieldSchema",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "categories",
+                ty: 61,
+                quoted: false,
+            },
+            Field {
+                json: "collation",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "dataGovernanceTagsInfo",
+                ty: 62,
+                quoted: false,
+            },
+            Field {
+                json: "dataPolicies",
+                ty: 82,
+                quoted: false,
+            },
+            Field {
+                json: "dataPolicyList",
+                ty: 13,
+                quoted: false,
+            },
+            Field {
+                json: "defaultValueExpression",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "description",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "fields",
+                ty: 89,
+                quoted: false,
+            },
+            Field {
+                json: "foreignTypeDefinition",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "generatedColumn",
+                ty: 30,
+                quoted: false,
+            },
+            Field {
+                json: "maxLength",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "mode",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "name",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "policyTags",
+                ty: 63,
+                quoted: false,
+            },
+            Field {
+                json: "precision",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "rangeElementType",
+                ty: 64,
+                quoted: false,
+            },
+            Field {
+                json: "roundingMode",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "scale",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "timestampPrecision",
+                ty: 75,
+                quoted: true,
+            },
+            Field {
+                json: "type",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 158
-    TypeDef { string: "bigquery.TableFieldSchemaCategories", unmarshaler: false, kind: Kind::Struct(&[Field { json: "names", ty: 96, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableFieldSchemaCategories",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "names",
+            ty: 96,
+            quoted: false,
+        }]),
+    },
     // 159
-    TypeDef { string: "bigquery.TableFieldSchemaDataGovernanceTagsInfo", unmarshaler: false, kind: Kind::Struct(&[Field { json: "dataGovernanceTags", ty: 180, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableFieldSchemaDataGovernanceTagsInfo",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "dataGovernanceTags",
+            ty: 180,
+            quoted: false,
+        }]),
+    },
     // 160
-    TypeDef { string: "bigquery.TableFieldSchemaPolicyTags", unmarshaler: false, kind: Kind::Struct(&[Field { json: "names", ty: 96, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableFieldSchemaPolicyTags",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "names",
+            ty: 96,
+            quoted: false,
+        }]),
+    },
     // 161
-    TypeDef { string: "bigquery.TableFieldSchemaRangeElementType", unmarshaler: false, kind: Kind::Struct(&[Field { json: "type", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableFieldSchemaRangeElementType",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "type",
+            ty: 181,
+            quoted: false,
+        }]),
+    },
     // 162
-    TypeDef { string: "bigquery.TableList", unmarshaler: false, kind: Kind::Struct(&[Field { json: "etag", ty: 181, quoted: false }, Field { json: "kind", ty: 181, quoted: false }, Field { json: "nextPageToken", ty: 181, quoted: false }, Field { json: "tables", ty: 90, quoted: false }, Field { json: "totalItems", ty: 177, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableList",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "etag",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "kind",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "nextPageToken",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "tables",
+                ty: 90,
+                quoted: false,
+            },
+            Field {
+                json: "totalItems",
+                ty: 177,
+                quoted: false,
+            },
+        ]),
+    },
     // 163
-    TypeDef { string: "bigquery.TableListTables", unmarshaler: false, kind: Kind::Struct(&[Field { json: "clustering", ty: 11, quoted: false }, Field { json: "creationTime", ty: 177, quoted: true }, Field { json: "expirationTime", ty: 177, quoted: true }, Field { json: "friendlyName", ty: 181, quoted: false }, Field { json: "id", ty: 181, quoted: false }, Field { json: "kind", ty: 181, quoted: false }, Field { json: "labels", ty: 180, quoted: false }, Field { json: "rangePartitioning", ty: 46, quoted: false }, Field { json: "requirePartitionFilter", ty: 171, quoted: false }, Field { json: "tableReference", ty: 68, quoted: false }, Field { json: "timePartitioning", ty: 71, quoted: false }, Field { json: "type", ty: 181, quoted: false }, Field { json: "view", ty: 67, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableListTables",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "clustering",
+                ty: 11,
+                quoted: false,
+            },
+            Field {
+                json: "creationTime",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "expirationTime",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "friendlyName",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "id",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "kind",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "labels",
+                ty: 180,
+                quoted: false,
+            },
+            Field {
+                json: "rangePartitioning",
+                ty: 46,
+                quoted: false,
+            },
+            Field {
+                json: "requirePartitionFilter",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "tableReference",
+                ty: 68,
+                quoted: false,
+            },
+            Field {
+                json: "timePartitioning",
+                ty: 71,
+                quoted: false,
+            },
+            Field {
+                json: "type",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "view",
+                ty: 67,
+                quoted: false,
+            },
+        ]),
+    },
     // 164
-    TypeDef { string: "bigquery.TableListTablesView", unmarshaler: false, kind: Kind::Struct(&[Field { json: "privacyPolicy", ty: 45, quoted: false }, Field { json: "useLegacySql", ty: 171, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableListTablesView",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "privacyPolicy",
+                ty: 45,
+                quoted: false,
+            },
+            Field {
+                json: "useLegacySql",
+                ty: 171,
+                quoted: false,
+            },
+        ]),
+    },
     // 165
-    TypeDef { string: "bigquery.TableReference", unmarshaler: false, kind: Kind::Struct(&[Field { json: "datasetId", ty: 181, quoted: false }, Field { json: "projectId", ty: 181, quoted: false }, Field { json: "tableId", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableReference",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "datasetId",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "projectId",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "tableId",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 166
-    TypeDef { string: "bigquery.TableReplicationInfo", unmarshaler: false, kind: Kind::Struct(&[Field { json: "replicatedSourceLastRefreshTime", ty: 177, quoted: true }, Field { json: "replicationError", ty: 22, quoted: false }, Field { json: "replicationIntervalMs", ty: 177, quoted: true }, Field { json: "replicationStatus", ty: 181, quoted: false }, Field { json: "sourceTable", ty: 68, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableReplicationInfo",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "replicatedSourceLastRefreshTime",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "replicationError",
+                ty: 22,
+                quoted: false,
+            },
+            Field {
+                json: "replicationIntervalMs",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "replicationStatus",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "sourceTable",
+                ty: 68,
+                quoted: false,
+            },
+        ]),
+    },
     // 167
-    TypeDef { string: "bigquery.TableSchema", unmarshaler: false, kind: Kind::Struct(&[Field { json: "fields", ty: 89, quoted: false }, Field { json: "foreignTypeInfo", ty: 28, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TableSchema",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "fields",
+                ty: 89,
+                quoted: false,
+            },
+            Field {
+                json: "foreignTypeInfo",
+                ty: 28,
+                quoted: false,
+            },
+        ]),
+    },
     // 168
-    TypeDef { string: "bigquery.TimePartitioning", unmarshaler: false, kind: Kind::Struct(&[Field { json: "expirationMs", ty: 177, quoted: true }, Field { json: "field", ty: 181, quoted: false }, Field { json: "requirePartitionFilter", ty: 171, quoted: false }, Field { json: "type", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.TimePartitioning",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "expirationMs",
+                ty: 177,
+                quoted: true,
+            },
+            Field {
+                json: "field",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "requirePartitionFilter",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "type",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 169
-    TypeDef { string: "bigquery.UserDefinedFunctionResource", unmarshaler: false, kind: Kind::Struct(&[Field { json: "inlineCode", ty: 181, quoted: false }, Field { json: "resourceUri", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.UserDefinedFunctionResource",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "inlineCode",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "resourceUri",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 170
-    TypeDef { string: "bigquery.ViewDefinition", unmarshaler: false, kind: Kind::Struct(&[Field { json: "foreignDefinitions", ty: 85, quoted: false }, Field { json: "privacyPolicy", ty: 45, quoted: false }, Field { json: "query", ty: 181, quoted: false }, Field { json: "useExplicitColumnNames", ty: 171, quoted: false }, Field { json: "useLegacySql", ty: 171, quoted: false }, Field { json: "userDefinedFunctionResources", ty: 92, quoted: false }]) },
+    TypeDef {
+        string: "bigquery.ViewDefinition",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "foreignDefinitions",
+                ty: 85,
+                quoted: false,
+            },
+            Field {
+                json: "privacyPolicy",
+                ty: 45,
+                quoted: false,
+            },
+            Field {
+                json: "query",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "useExplicitColumnNames",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "useLegacySql",
+                ty: 171,
+                quoted: false,
+            },
+            Field {
+                json: "userDefinedFunctionResources",
+                ty: 92,
+                quoted: false,
+            },
+        ]),
+    },
     // 171
-    TypeDef { string: "bool", unmarshaler: false, kind: Kind::Bool },
+    TypeDef {
+        string: "bool",
+        unmarshaler: false,
+        kind: Kind::Bool,
+    },
     // 172
-    TypeDef { string: "float64", unmarshaler: false, kind: Kind::Float64 },
+    TypeDef {
+        string: "float64",
+        unmarshaler: false,
+        kind: Kind::Float64,
+    },
     // 173
-    TypeDef { string: "googleapi.Error", unmarshaler: false, kind: Kind::Struct(&[Field { json: "code", ty: 176, quoted: false }, Field { json: "message", ty: 181, quoted: false }, Field { json: "details", ty: 95, quoted: false }, Field { json: "Body", ty: 181, quoted: false }, Field { json: "Header", ty: 175, quoted: false }, Field { json: "Errors", ty: 93, quoted: false }]) },
+    TypeDef {
+        string: "googleapi.Error",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "code",
+                ty: 176,
+                quoted: false,
+            },
+            Field {
+                json: "message",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "details",
+                ty: 95,
+                quoted: false,
+            },
+            Field {
+                json: "Body",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "Header",
+                ty: 175,
+                quoted: false,
+            },
+            Field {
+                json: "Errors",
+                ty: 93,
+                quoted: false,
+            },
+        ]),
+    },
     // 174
-    TypeDef { string: "googleapi.ErrorItem", unmarshaler: false, kind: Kind::Struct(&[Field { json: "reason", ty: 181, quoted: false }, Field { json: "message", ty: 181, quoted: false }]) },
+    TypeDef {
+        string: "googleapi.ErrorItem",
+        unmarshaler: false,
+        kind: Kind::Struct(&[
+            Field {
+                json: "reason",
+                ty: 181,
+                quoted: false,
+            },
+            Field {
+                json: "message",
+                ty: 181,
+                quoted: false,
+            },
+        ]),
+    },
     // 175
-    TypeDef { string: "http.Header", unmarshaler: false, kind: Kind::Map(96) },
+    TypeDef {
+        string: "http.Header",
+        unmarshaler: false,
+        kind: Kind::Map(96),
+    },
     // 176
-    TypeDef { string: "int", unmarshaler: false, kind: Kind::Int },
+    TypeDef {
+        string: "int",
+        unmarshaler: false,
+        kind: Kind::Int,
+    },
     // 177
-    TypeDef { string: "int64", unmarshaler: false, kind: Kind::Int64 },
+    TypeDef {
+        string: "int64",
+        unmarshaler: false,
+        kind: Kind::Int64,
+    },
     // 178
-    TypeDef { string: "interface {}", unmarshaler: false, kind: Kind::Interface },
+    TypeDef {
+        string: "interface {}",
+        unmarshaler: false,
+        kind: Kind::Interface,
+    },
     // 179
-    TypeDef { string: "main.errorReply", unmarshaler: false, kind: Kind::Struct(&[Field { json: "error", ty: 74, quoted: false }]) },
+    TypeDef {
+        string: "main.errorReply",
+        unmarshaler: false,
+        kind: Kind::Struct(&[Field {
+            json: "error",
+            ty: 74,
+            quoted: false,
+        }]),
+    },
     // 180
-    TypeDef { string: "map[string]string", unmarshaler: false, kind: Kind::Map(181) },
+    TypeDef {
+        string: "map[string]string",
+        unmarshaler: false,
+        kind: Kind::Map(181),
+    },
     // 181
-    TypeDef { string: "string", unmarshaler: false, kind: Kind::Str },
+    TypeDef {
+        string: "string",
+        unmarshaler: false,
+        kind: Kind::Str,
+    },
     // 182
-    TypeDef { string: "uint64", unmarshaler: false, kind: Kind::Uint64 },
+    TypeDef {
+        string: "uint64",
+        unmarshaler: false,
+        kind: Kind::Uint64,
+    },
 ];

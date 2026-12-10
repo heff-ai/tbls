@@ -36,12 +36,11 @@ pub fn quote(s: &str) -> Result<String> {
 
 /// `strconv.Atoi` (64-bit `int`): the value, or the `*NumError` text.
 pub fn atoi(s: &str) -> std::result::Result<i64, String> {
-    let fail = |what: &str| -> Result<String> { Ok(format!("strconv.Atoi: parsing {}: {what}", quote(s)?)) };
+    // An empty text means Go's quoting of `s` is not reproduced.
     let bad = |what: &str| -> String {
-        match fail(what) {
-            Ok(t) => t,
-            Err(_) => String::new(),
-        }
+        quote(s)
+            .map(|q| format!("strconv.Atoi: parsing {q}: {what}"))
+            .unwrap_or_default()
     };
     let b = s.as_bytes();
     if b.is_empty() {
@@ -64,11 +63,6 @@ pub fn atoi(s: &str) -> std::result::Result<i64, String> {
     }
     let v = if neg { -v } else { v };
     i64::try_from(v).map_err(|_| bad("value out of range"))
-}
-
-/// True when [`atoi`]'s error text could not be built exactly (a quoting it declines).
-pub fn atoi_text_ok(e: &str) -> bool {
-    !e.is_empty()
 }
 
 fn unhex(c: u8) -> Option<u8> {

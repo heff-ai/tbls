@@ -1,0 +1,40 @@
+// analyze <dsn>...: datasource.Analyze then output/json (not inline, inline); JSON array.
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	jsonout "github.com/k1LoW/tbls/output/json"
+)
+
+func main() {
+	out := []map[string]any{}
+	for _, dsn := range os.Args[1:] {
+		res := map[string]any{"dsn": dsn, "error": nil}
+		s, err := datasource.Analyze(config.DSN{URL: dsn})
+		if err != nil {
+			res["error"] = err.Error()
+		} else {
+			for _, inline := range []bool{false, true} {
+				buf := &bytes.Buffer{}
+				if err := jsonout.New(inline).OutputSchema(buf, s); err != nil {
+					res["error"] = "OUTPUT: " + err.Error()
+				}
+				if inline {
+					res["json_inline"] = buf.String()
+				} else {
+					res["json"] = buf.String()
+				}
+			}
+		}
+		out = append(out, res)
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", " ")
+	_ = enc.Encode(out)
+}

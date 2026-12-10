@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37121/mockdb",
+ "error": "server at localhost:37121 reports wire version 5, but this version of the Go driver requires at least 6 (MongoDB 3.6)",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "standalones"
+}

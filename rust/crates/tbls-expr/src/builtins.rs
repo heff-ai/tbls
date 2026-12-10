@@ -11,9 +11,7 @@ pub struct Builtin {
     pub name: &'static str,
     pub index: usize,
     pub fast: bool,
-    pub func: bool,
     pub safe: bool,
-    pub predicate: bool,
     pub types: Vec<Type>,
     pub validate: Option<Validate>,
     /// `Deref(i, argType)`; `None` means "always dereference".
@@ -253,6 +251,8 @@ fn deref_date(_: usize, t: &Type) -> bool {
     !t.assignable_to(&loc_ptr())
 }
 
+/// Mirrors `builtin.Function` (`func`/`predicate` document the Go kind).
+#[allow(dead_code)]
 struct Spec {
     name: &'static str,
     fast: bool,
@@ -329,20 +329,13 @@ fn table() -> Vec<Spec> {
         pred("sum", f(vec![any_s(), bool_pred()], i())),
         pred(
             "groupBy",
-            f(
-                vec![any_s(), any_pred()],
-                Type::map(Type::Any, any_s()),
-            ),
+            f(vec![any_s(), any_pred()], Type::map(Type::Any, any_s())),
         ),
         pred("sortBy", f(vec![any_s(), bool_pred(), s()], any_s())),
         pred(
             "reduce",
             f(
-                vec![
-                    any_s(),
-                    f(vec![Type::Any, Type::Any], Type::Any),
-                    Type::Any,
-                ],
+                vec![any_s(), f(vec![Type::Any, Type::Any], Type::Any), Type::Any],
                 Type::Any,
             ),
         ),
@@ -356,8 +349,14 @@ fn table() -> Vec<Spec> {
         fast_v("float", |a| v_conv("float", Type::Float64, a)),
         fast_t("string", vec![f(vec![Type::Any], s())]),
         func_t("trim", vec![f(vec![s()], s()), f(vec![s(), s()], s())]),
-        func_t("trimPrefix", vec![f(vec![s(), s()], s()), f(vec![s()], s())]),
-        func_t("trimSuffix", vec![f(vec![s(), s()], s()), f(vec![s()], s())]),
+        func_t(
+            "trimPrefix",
+            vec![f(vec![s(), s()], s()), f(vec![s()], s())],
+        ),
+        func_t(
+            "trimSuffix",
+            vec![f(vec![s(), s()], s()), f(vec![s()], s())],
+        ),
         fast_t("upper", vec![f(vec![s()], s())]),
         fast_t("lower", vec![f(vec![s()], s())]),
         func_t(
@@ -376,7 +375,10 @@ fn table() -> Vec<Spec> {
         ),
         func_t(
             "replace",
-            vec![f(vec![s(), s(), s(), i()], s()), f(vec![s(), s(), s()], s())],
+            vec![
+                f(vec![s(), s(), s(), i()], s()),
+                f(vec![s(), s(), s()], s()),
+            ],
         ),
         Spec {
             safe: true,
@@ -411,7 +413,11 @@ fn table() -> Vec<Spec> {
         },
         func_t(
             "duration",
-            vec![Type::func(vec![s()], vec![Type::Duration, Type::Error], false)],
+            vec![Type::func(
+                vec![s()],
+                vec![Type::Duration, Type::Error],
+                false,
+            )],
         ),
         Spec {
             deref: Some(deref_date),
@@ -428,7 +434,9 @@ fn table() -> Vec<Spec> {
             ..spec("get")
         },
         func_v("take", v_take),
-        func_v("keys", |a| v_map_fn(|t| format!("cannot get keys from {t}"), a)),
+        func_v("keys", |a| {
+            v_map_fn(|t| format!("cannot get keys from {t}"), a)
+        }),
         func_v("values", |a| {
             v_map_fn(|t| format!("cannot get values from {t}"), a)
         }),
@@ -445,7 +453,9 @@ fn table() -> Vec<Spec> {
         safe_v("reverse", |a| {
             v_array_fn(|t| format!("cannot reverse {t}"), any_s(), a)
         }),
-        func_v("uniq", |a| v_array_fn(|t| format!("cannot uniq {t}"), any_s(), a)),
+        func_v("uniq", |a| {
+            v_array_fn(|t| format!("cannot uniq {t}"), any_s(), a)
+        }),
         safe_v("concat", v_concat),
         safe_v("flatten", v_flatten),
         Spec {
@@ -483,9 +493,7 @@ pub fn builtins() -> &'static [Builtin] {
                 name: s.name,
                 index,
                 fast: s.fast,
-                func: s.func,
                 safe: s.safe,
-                predicate: s.predicate,
                 types: s.types,
                 validate: s.validate,
                 deref: s.deref,

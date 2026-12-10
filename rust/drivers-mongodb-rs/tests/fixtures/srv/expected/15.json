@@ -1,0 +1,8 @@
+{
+ "dsn": "mongodb+srv://rs.mock.test/mockdb?tls=false&directConnection=true",
+ "error": "error validating uri: a direct connection cannot be made if multiple hosts are specified",
+ "extra": null,
+ "json": null,
+ "random": false,
+ "requests": ""
+}

@@ -41,8 +41,7 @@ sends (`sqlite_version()`, the `sqlite_master` queries, `PRAGMA table_xinfo` /
 `sqlite_fts5 sqlite_json1`): `driver.database_version` is `3.54.1`, a view using
 `soundex()` fails with `no such function: soundex`, a `dbstat` table with
 `no such module: dbstat`, and so on. Where that crate cannot be sure to answer like SQLite
-(a view using a construct whose name-resolution rules it does not port, a corrupt file, a
-hot rollback journal) it answers `Unsupported`, which this driver passes on. See
+it answers `Unsupported`, which this driver passes on. See
 `rust/crates/sqlite-catalog/src/lib.rs` and `rust/research/pure-rust-sqlite.md`.
 
 ## Faithfulness notes (all kept from Go)
@@ -70,15 +69,23 @@ hot rollback journal) it answers `Unsupported`, which this driver passes on. See
 
 ## Unsupported
 
-- Table or index names containing a backtick or NUL (Go splices them into
-  ``PRAGMA ...(`name`)`` and go-sqlite3 would run every statement the result contains).
-- Text that is not valid UTF-8 (names, SQL, defaults).
+- Text that is not valid UTF-8 (names, SQL, defaults): Go passes the bytes on (its JSON output
+  replaces each with U+FFFD, the other formats write them raw); `schema_rs` holds Rust strings.
 - Scans Go would do differently from this port: a REAL into a Go `string`
   (`strconv.FormatFloat`), a non-integer into `int`.
 - Every open error and every read error (go-sqlite3 appends the OS errno to those
   messages), a DSN that is a directory, `file:` URIs and go-sqlite3 DSN parameters
   (`?_foreign_keys=1`, ...).
-- What `sqlite-catalog` answers `Unsupported` (see above).
+- What `sqlite-catalog` answers `Unsupported` (see its crate documentation).
+
+Table and index names containing a backtick or NUL are answered: Go splices them into
+``PRAGMA ...(`name`)`` and go-sqlite3 runs whatever text that makes (cut at the NUL, one
+statement after the other); `sqlite-catalog` reproduces that (syntax errors such as
+`near "b": syntax error`, `unrecognized token: "`a"`, `incomplete input`, comments, other
+pragmas). A name that makes a statement other than a PRAGMA (which could write) is
+`Unsupported`. Corrupt files, hot rollback journals, `pragma_*` table-valued functions in
+views, nested joins, multi-row VALUES and the other view constructs are answered as SQLite
+answers them.
 
 ## Proof
 

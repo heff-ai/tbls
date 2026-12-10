@@ -1,0 +1,8 @@
+{
+ "dsn": "mongodb+srv://rs.mock.test/mockdb?connectTimeoutMS=300&serverSelectionTimeoutMS=900",
+ "error": "server selection error: server selection timeout, current topology: { Type: ReplicaSetNoPrimary, Servers: [{ Addr: s1.mock.test:37102, Type: Unknown, Last error: context deadline exceeded }, { Addr: s2.mock.test:37101, Type: Unknown, Last error: context deadline exceeded }, ] }",
+ "extra": null,
+ "json": null,
+ "random": false,
+ "requests": ""
+}

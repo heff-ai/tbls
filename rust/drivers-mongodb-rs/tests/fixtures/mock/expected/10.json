@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37102/mockdb?directConnection=true&replicaSet=other&serverSelectionTimeoutMS=700",
+ "error": "server selection error: server selection timeout, current topology: { Type: Single, Servers: [{ Addr: localhost:37102, Type: Unknown }, ] }",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "rs"
+}

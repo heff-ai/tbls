@@ -4,7 +4,9 @@
 //! code in Go (and fuse multiply-adds), so a fractional exponent there is
 //! reported as not reproduced.
 
-use crate::value::{VResult, unsup};
+use crate::value::VResult;
+#[cfg(not(target_arch = "x86_64"))]
+use crate::value::unsup;
 
 const SHIFT: u32 = 52;
 const MASK: u64 = 0x7FF;
@@ -190,20 +192,20 @@ fn cvtsd2sl(x: f64) -> i32 {
 /// `math.archExp` (exp_amd64.s).
 #[cfg(target_arch = "x86_64")]
 pub fn exp(x: f64) -> VResult<f64> {
-    const LOG2E: f64 = 1.442_695_040_888_963_4;
-    const LN2U: f64 = 0.693_147_180_559_662_956_511_601_805_686_950_683_593_75;
-    const LN2L: f64 = 0.282_352_905_630_315_771_225_884_481_750_134_360_255_254_120_68e-12;
-    const OVERFLOW: f64 = 7.097_827_128_933_84e2;
+    const LOG2E: f64 = f64::from_bits(0x3FF71547652B82FE); // 1.4426950408889634073599246810018920
+    const LN2U: f64 = f64::from_bits(0x3FE62E42FEFA3000); // 0.69314718055966295651160180568695068359375
+    const LN2L: f64 = f64::from_bits(0x3D53DE6AF278ECE6); // 0.28235290563031577122588448175013436025525412068e-12
+    const OVERFLOW: f64 = f64::from_bits(0x40862E42FEFA39EF); // 7.09782712893384e+02
     const D: [f64; 9] = [
-        0.5,
-        1.0,
-        2.0,
-        1.666_666_666_666_666_666_7e-1,
-        4.166_666_666_666_666_666_7e-2,
-        8.333_333_333_333_333_333_3e-3,
-        1.388_888_888_888_888_888_9e-3,
-        1.984_126_984_126_984_127e-4,
-        2.480_158_730_158_730_158_7e-5,
+        f64::from_bits(0x3FE0000000000000), // 0.5
+        f64::from_bits(0x3FF0000000000000), // 1.0
+        f64::from_bits(0x4000000000000000), // 2.0
+        f64::from_bits(0x3FC5555555555555), // 1.6666666666666666667e-1
+        f64::from_bits(0x3FA5555555555555), // 4.1666666666666666667e-2
+        f64::from_bits(0x3F81111111111111), // 8.3333333333333333333e-3
+        f64::from_bits(0x3F56C16C16C16C17), // 1.3888888888888888889e-3
+        f64::from_bits(0x3F2A01A01A01A01A), // 1.9841269841269841270e-4
+        f64::from_bits(0x3EFA01A01A01A01A), // 2.4801587301587301587e-5
     ];
     let bits = x.to_bits();
     if bits & !(1u64 << 63) >= 0x7FF0_0000_0000_0000 {
@@ -259,7 +261,7 @@ pub fn exp(x: f64) -> VResult<f64> {
             return Ok(0.0);
         }
         let b2 = bx.wrapping_add(0x3FE) as u32;
-        x0 *= f64::from_bits((u64::from(b2) << 52) & !0u64);
+        x0 *= f64::from_bits(u64::from(b2) << 52);
         return Ok(x0 * f64::from_bits(1u64 << 52));
     }
     if bx >= 0x7FF {
@@ -271,16 +273,16 @@ pub fn exp(x: f64) -> VResult<f64> {
 /// `math.archLog` (log_amd64.s).
 #[cfg(target_arch = "x86_64")]
 pub fn log(x: f64) -> VResult<f64> {
-    const HSQRT2: f64 = 7.071_067_811_865_475_244_01e-01;
-    const LN2HI: f64 = 6.931_471_803_691_238_164_90e-01;
-    const LN2LO: f64 = 1.908_214_929_270_587_700_02e-10;
-    const L1: f64 = 6.666_666_666_666_735_130e-01;
-    const L2: f64 = 3.999_999_999_940_941_908e-01;
-    const L3: f64 = 2.857_142_874_366_239_149e-01;
-    const L4: f64 = 2.222_219_843_214_978_396e-01;
-    const L5: f64 = 1.818_357_216_161_805_012e-01;
-    const L6: f64 = 1.531_383_769_920_937_332e-01;
-    const L7: f64 = 1.479_819_860_511_658_591e-01;
+    const HSQRT2: f64 = f64::from_bits(0x3FE6A09E667F3BCD); // 7.07106781186547524401e-01
+    const LN2HI: f64 = f64::from_bits(0x3FE62E42FEE00000); // 6.93147180369123816490e-01
+    const LN2LO: f64 = f64::from_bits(0x3DEA39EF35793C76); // 1.90821492927058770002e-10
+    const L1: f64 = f64::from_bits(0x3FE5555555555593); // 6.666666666666735130e-01
+    const L2: f64 = f64::from_bits(0x3FD999999997FA04); // 3.999999999940941908e-01
+    const L3: f64 = f64::from_bits(0x3FD2492494229359); // 2.857142874366239149e-01
+    const L4: f64 = f64::from_bits(0x3FCC71C51D8E78AF); // 2.222219843214978396e-01
+    const L5: f64 = f64::from_bits(0x3FC7466496CB03DE); // 1.818357216161805012e-01
+    const L6: f64 = f64::from_bits(0x3FC39A09D078C69F); // 1.531383769920937332e-01
+    const L7: f64 = f64::from_bits(0x3FC2F112DF3E5244); // 1.479819860511658591e-01
     let bx = x.to_bits();
     if bx & !(1u64 << 63) == 0 {
         return Ok(f64::NEG_INFINITY);

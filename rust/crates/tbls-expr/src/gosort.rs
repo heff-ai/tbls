@@ -125,7 +125,12 @@ fn pdqsort<D: SortData>(data: &mut D, a: usize, b: usize, limit: usize) -> Resul
     }
 }
 
-fn partition<D: SortData>(data: &mut D, a: usize, b: usize, pivot: usize) -> Result<(usize, bool), D::E> {
+fn partition<D: SortData>(
+    data: &mut D,
+    a: usize,
+    b: usize,
+    pivot: usize,
+) -> Result<(usize, bool), D::E> {
     data.swap(a, pivot);
     let (mut i, mut j) = (a as isize + 1, b as isize - 1);
     while i <= j && data.less(i as usize, a)? {
@@ -159,7 +164,12 @@ fn partition<D: SortData>(data: &mut D, a: usize, b: usize, pivot: usize) -> Res
     Ok((j as usize, false))
 }
 
-fn partition_equal<D: SortData>(data: &mut D, a: usize, b: usize, pivot: usize) -> Result<usize, D::E> {
+fn partition_equal<D: SortData>(
+    data: &mut D,
+    a: usize,
+    b: usize,
+    pivot: usize,
+) -> Result<usize, D::E> {
     data.swap(a, pivot);
     let (mut i, mut j) = (a as isize + 1, b as isize - 1);
     loop {
@@ -260,7 +270,12 @@ fn choose_pivot<D: SortData>(data: &mut D, a: usize, b: usize) -> Result<(usize,
     })
 }
 
-fn order2<D: SortData>(data: &mut D, a: usize, b: usize, swaps: &mut usize) -> Result<(usize, usize), D::E> {
+fn order2<D: SortData>(
+    data: &mut D,
+    a: usize,
+    b: usize,
+    swaps: &mut usize,
+) -> Result<(usize, usize), D::E> {
     if data.less(b, a)? {
         *swaps += 1;
         return Ok((b, a));
@@ -268,7 +283,13 @@ fn order2<D: SortData>(data: &mut D, a: usize, b: usize, swaps: &mut usize) -> R
     Ok((a, b))
 }
 
-fn median<D: SortData>(data: &mut D, a: usize, b: usize, c: usize, swaps: &mut usize) -> Result<usize, D::E> {
+fn median<D: SortData>(
+    data: &mut D,
+    a: usize,
+    b: usize,
+    c: usize,
+    swaps: &mut usize,
+) -> Result<usize, D::E> {
     let (a, b) = order2(data, a, b, swaps)?;
     let (b, c) = order2(data, b, c, swaps)?;
     let _ = c;

@@ -1,0 +1,160 @@
+{
+ "code": 0,
+ "docs": {},
+ "requests": [
+  {
+   "body": "client_id=cid&client_secret=csec&grant_type=refresh_token&refresh_token=rtok",
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Content-Length": [
+     "76"
+    ],
+    "Content-Type": [
+     "application/x-www-form-urlencoded"
+    ],
+    "User-Agent": [
+     "Go-http-client/1.1"
+    ]
+   },
+   "host": "oauth2.googleapis.com",
+   "method": "POST",
+   "uri": "/token"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/crypto_zcash?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/crypto_zcash/tables?alt=json&pageToken=&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/crypto_zcash/tables/blocks?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/crypto_zcash/tables/inputs?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/crypto_zcash/tables?alt=json&pageToken=page2token%3D%3D&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/crypto_zcash/tables/outputs?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/crypto_zcash/tables/transactions?alt=json&prettyPrint=false"
+  }
+ ],
+ "stdout": "{\n  \"name\": \"bigquery-public-data:crypto_zcash\",\n  \"desc\": \"Data Updated On : 2022-05-16\\n\",\n  \"tables\": [\n    {\n      \"name\": \"blocks\",\n      \"type\": \"TABLE\",\n      \"comment\": \"All blocks.\\nData is exported using https://github.com/blockchain-etl/bitcoin-etl\",\n      \"columns\": [\n        {\n          \"name\": \"hash\",\n          \"type\": \"STRING\",\n          \"nullable\": false,\n          \"comment\": \"Hash of this block\"\n        },\n        {\n          \"name\": \"size\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"The size of block data in bytes\"\n        },\n        {\n          \"name\": \"stripped_size\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"The size of block data in bytes excluding witness data\"\n        },\n        {\n          \"name\": \"weight\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Three times the base size plus the total size. https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki\"\n        },\n        {\n          \"name\": \"number\",\n          \"type\": \"INTEGER\",\n          \"nullable\": false,\n          \"comment\": \"The number of the block\"\n        },\n        {\n          \"name\": \"version\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Protocol version specified in block header\"\n        },\n        {\n          \"name\": \"merkle_root\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"The root node of a Merkle tree, where leaves are transaction hashes\"\n        },\n        {\n          \"name\": \"timestamp\",\n          \"type\": \"TIMESTAMP\",\n          \"nullable\": false,\n          \"comment\": \"Block creation timestamp specified in block header\"\n        },\n        {\n          \"name\": \"timestamp_month\",\n          \"type\": \"DATE\",\n          \"nullable\": false,\n          \"comment\": \"Month of the block creation timestamp specified in block header\"\n        },\n        {\n          \"name\": \"nonce\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Difficulty solution specified in block header\"\n        },\n        {\n          \"name\": \"bits\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Difficulty threshold specified in block header\"\n        },\n        {\n          \"name\": \"coinbase_param\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Data specified in the coinbase transaction of this block\"\n        },\n        {\n          \"name\": \"transaction_count\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Number of transactions included in this block\"\n        }\n      ]\n    },\n    {\n      \"name\": \"inputs\",\n      \"type\": \"VIEW\",\n      \"comment\": \"Inputs from all transactions.\\nData is exported using https://github.com/blockchain-etl/bitcoin-etl\",\n      \"columns\": [\n        {\n          \"name\": \"transaction_hash\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"block_hash\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"block_number\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"block_timestamp\",\n          \"type\": \"TIMESTAMP\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"index\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"spent_transaction_hash\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"spent_output_index\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"script_asm\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"script_hex\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"sequence\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"required_signatures\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"type\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"addresses\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"value\",\n          \"type\": \"NUMERIC\",\n          \"nullable\": true\n        }\n      ],\n      \"def\": \"SELECT\\n    transactions.hash as transaction_hash,\\n    transactions.block_hash,\\n    transactions.block_number,\\n    transactions.block_timestamp,\\n    inputs.index,\\n    inputs.spent_transaction_hash,\\n    inputs.spent_output_index,\\n    inputs.script_asm,\\n    inputs.script_hex,\\n    inputs.sequence,\\n    inputs.required_signatures,\\n    inputs.type,\\n    inputs.addresses,\\n    inputs.value\\nFROM `bigquery-public-data.crypto_zcash.transactions` as transactions,\\n    transactions.inputs as inputs\",\n      \"referenced_tables\": [\n        \"transactions\"\n      ]\n    },\n    {\n      \"name\": \"outputs\",\n      \"type\": \"VIEW\",\n      \"comment\": \"Outputs from all transactions.\\nData is exported using https://github.com/blockchain-etl/bitcoin-etl\",\n      \"columns\": [\n        {\n          \"name\": \"transaction_hash\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"block_hash\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"block_number\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"block_timestamp\",\n          \"type\": \"TIMESTAMP\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"index\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"script_asm\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"script_hex\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"required_signatures\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"type\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"addresses\",\n          \"type\": \"STRING\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"value\",\n          \"type\": \"NUMERIC\",\n          \"nullable\": true\n        }\n      ],\n      \"def\": \"SELECT\\n    transactions.hash as transaction_hash,\\n    transactions.block_hash,\\n    transactions.block_number,\\n    transactions.block_timestamp,\\n    outputs.index,\\n    outputs.script_asm,\\n    outputs.script_hex,\\n    outputs.required_signatures,\\n    outputs.type,\\n    outputs.addresses,\\n    outputs.value\\nFROM `bigquery-public-data.crypto_zcash.transactions` as transactions,\\n    transactions.outputs as outputs\",\n      \"referenced_tables\": [\n        \"transactions\"\n      ]\n    },\n    {\n      \"name\": \"transactions\",\n      \"type\": \"TABLE\",\n      \"comment\": \"All transactions.\\nData is exported using https://github.com/blockchain-etl/bitcoin-etl\\n\",\n      \"columns\": [\n        {\n          \"name\": \"hash\",\n          \"type\": \"STRING\",\n          \"nullable\": false,\n          \"comment\": \"The hash of this transaction\"\n        },\n        {\n          \"name\": \"size\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"The size of this transaction in bytes\"\n        },\n        {\n          \"name\": \"virtual_size\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"The virtual transaction size (differs from size for witness transactions)\"\n        },\n        {\n          \"name\": \"version\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Protocol version specified in block which contained this transaction\"\n        },\n        {\n          \"name\": \"lock_time\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Earliest time that miners can include the transaction in their hashing of the Merkle root to attach it in the latest block of the blockchain\"\n        },\n        {\n          \"name\": \"block_hash\",\n          \"type\": \"STRING\",\n          \"nullable\": false,\n          \"comment\": \"Hash of the block which contains this transaction\"\n        },\n        {\n          \"name\": \"block_number\",\n          \"type\": \"INTEGER\",\n          \"nullable\": false,\n          \"comment\": \"Number of the block which contains this transaction\"\n        },\n        {\n          \"name\": \"block_timestamp\",\n          \"type\": \"TIMESTAMP\",\n          \"nullable\": false,\n          \"comment\": \"Timestamp of the block which contains this transaction\"\n        },\n        {\n          \"name\": \"block_timestamp_month\",\n          \"type\": \"DATE\",\n          \"nullable\": false,\n          \"comment\": \"Month of the block which contains this transaction\"\n        },\n        {\n          \"name\": \"input_count\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"The number of inputs in the transaction\"\n        },\n        {\n          \"name\": \"output_count\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"The number of outputs in the transaction\"\n        },\n        {\n          \"name\": \"input_value\",\n          \"type\": \"NUMERIC\",\n          \"nullable\": true,\n          \"comment\": \"Total value of inputs in the transaction\"\n        },\n        {\n          \"name\": \"output_value\",\n          \"type\": \"NUMERIC\",\n          \"nullable\": true,\n          \"comment\": \"Total value of outputs in the transaction\"\n        },\n        {\n          \"name\": \"is_coinbase\",\n          \"type\": \"BOOLEAN\",\n          \"nullable\": true,\n          \"comment\": \"true if this transaction is a coinbase transaction\"\n        },\n        {\n          \"name\": \"fee\",\n          \"type\": \"NUMERIC\",\n          \"nullable\": true,\n          \"comment\": \"The fee paid by this transaction\"\n        },\n        {\n          \"name\": \"inputs\",\n          \"type\": \"RECORD\",\n          \"nullable\": true,\n          \"comment\": \"Transaction inputs\"\n        },\n        {\n          \"name\": \"inputs.index\",\n          \"type\": \"INTEGER\",\n          \"nullable\": false,\n          \"comment\": \"0-indexed number of an input within a transaction\"\n        },\n        {\n          \"name\": \"inputs.spent_transaction_hash\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"The hash of the transaction which contains the output that this input spends\"\n        },\n        {\n          \"name\": \"inputs.spent_output_index\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"The index of the output this input spends\"\n        },\n        {\n          \"name\": \"inputs.script_asm\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Symbolic representation of the bitcoin's script language op-codes\"\n        },\n        {\n          \"name\": \"inputs.script_hex\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Hexadecimal representation of the bitcoin's script language op-codes\"\n        },\n        {\n          \"name\": \"inputs.sequence\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"A number intended to allow unconfirmed time-locked transactions to be updated before being finalized; not currently used except to disable locktime in a transaction\"\n        },\n        {\n          \"name\": \"inputs.required_signatures\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"The number of signatures required to authorize the spent output\"\n        },\n        {\n          \"name\": \"inputs.type\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"The address type of the spent output\"\n        },\n        {\n          \"name\": \"inputs.addresses\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Addresses which own the spent output\"\n        },\n        {\n          \"name\": \"inputs.value\",\n          \"type\": \"NUMERIC\",\n          \"nullable\": true,\n          \"comment\": \"The value in base currency attached to the spent output\"\n        },\n        {\n          \"name\": \"outputs\",\n          \"type\": \"RECORD\",\n          \"nullable\": true,\n          \"comment\": \"Transaction outputs\"\n        },\n        {\n          \"name\": \"outputs.index\",\n          \"type\": \"INTEGER\",\n          \"nullable\": false,\n          \"comment\": \"0-indexed number of an output within a transaction used by a later transaction to refer to that specific output\"\n        },\n        {\n          \"name\": \"outputs.script_asm\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Symbolic representation of the bitcoin's script language op-codes\"\n        },\n        {\n          \"name\": \"outputs.script_hex\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Hexadecimal representation of the bitcoin's script language op-codes\"\n        },\n        {\n          \"name\": \"outputs.required_signatures\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"The number of signatures required to authorize spending of this output\"\n        },\n        {\n          \"name\": \"outputs.type\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"The address type of the output\"\n        },\n        {\n          \"name\": \"outputs.addresses\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Addresses which own this output\"\n        },\n        {\n          \"name\": \"outputs.value\",\n          \"type\": \"NUMERIC\",\n          \"nullable\": true,\n          \"comment\": \"The value in base currency attached to this output\"\n        }\n      ]\n    }\n  ],\n  \"relations\": [\n    {\n      \"table\": \"transactions\",\n      \"columns\": [\n        \"block_hash\"\n      ],\n      \"cardinality\": \"zero_or_more\",\n      \"parent_table\": \"blocks\",\n      \"parent_columns\": [\n        \"hash\"\n      ],\n      \"parent_cardinality\": \"exactly_one\",\n      \"def\": \"transactions-\\u003eblocks\",\n      \"virtual\": true\n    },\n    {\n      \"table\": \"inputs\",\n      \"columns\": [\n        \"transaction_hash\"\n      ],\n      \"cardinality\": \"zero_or_more\",\n      \"parent_table\": \"transactions\",\n      \"parent_columns\": [\n        \"hash\"\n      ],\n      \"parent_cardinality\": \"zero_or_one\",\n      \"def\": \"inputs-\\u003etransactions\",\n      \"virtual\": true\n    },\n    {\n      \"table\": \"inputs\",\n      \"columns\": [\n        \"spent_transaction_hash\"\n      ],\n      \"cardinality\": \"zero_or_more\",\n      \"parent_table\": \"transactions\",\n      \"parent_columns\": [\n        \"hash\"\n      ],\n      \"parent_cardinality\": \"zero_or_one\",\n      \"def\": \"inputs-\\u003etransactions\",\n      \"virtual\": true\n    },\n    {\n      \"table\": \"inputs\",\n      \"columns\": [\n        \"block_hash\"\n      ],\n      \"cardinality\": \"zero_or_more\",\n      \"parent_table\": \"blocks\",\n      \"parent_columns\": [\n        \"hash\"\n      ],\n      \"parent_cardinality\": \"zero_or_one\",\n      \"def\": \"inputs-\\u003eblocks\",\n      \"virtual\": true\n    },\n    {\n      \"table\": \"outputs\",\n      \"columns\": [\n        \"transaction_hash\"\n      ],\n      \"cardinality\": \"zero_or_more\",\n      \"parent_table\": \"transactions\",\n      \"parent_columns\": [\n        \"hash\"\n      ],\n      \"parent_cardinality\": \"zero_or_one\",\n      \"def\": \"outputs-\\u003etransactions\",\n      \"virtual\": true\n    },\n    {\n      \"table\": \"outputs\",\n      \"columns\": [\n        \"block_hash\"\n      ],\n      \"cardinality\": \"zero_or_more\",\n      \"parent_table\": \"blocks\",\n      \"parent_columns\": [\n        \"hash\"\n      ],\n      \"parent_cardinality\": \"zero_or_one\",\n      \"def\": \"outputs-\\u003eblocks\",\n      \"virtual\": true\n    }\n  ],\n  \"driver\": {\n    \"name\": \"bigquery\",\n    \"meta\": {\n      \"dict\": {\n        \"Comment\": \"Description\"\n      }\n    }\n  },\n  \"labels\": [\n    {\n      \"name\": \"dg_data_confidentiality:public\"\n    },\n    {\n      \"name\": \"dg_data_context:metadata\"\n    },\n    {\n      \"name\": \"dg_data_source:public\"\n    }\n  ]\n}\n"
+}

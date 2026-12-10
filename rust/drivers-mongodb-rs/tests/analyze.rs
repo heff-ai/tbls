@@ -325,19 +325,14 @@ fn offline_errors() {
         go("mongo://mongoadmin:secret@localhost:27017/test?authSource=admin"),
         r#"error parsing uri: scheme must be "mongodb" or "mongodb+srv""#
     );
-    // Nothing listens on port 1: Go waits 30 s and prints its topology description.
-    assert!(matches!(
-        drivers_mongodb_rs::analyze_mongodb("mongodb://127.0.0.1:1/test", "test", 1000, false),
-        Err(Error::Unsupported(_))
-    ));
-    // TLS is not ported.
-    assert!(matches!(
-        drivers_mongodb_rs::analyze_mongodb(
-            "mongodb://127.0.0.1:1/test?tls=true",
-            "test",
-            1000,
-            false
-        ),
-        Err(Error::Unsupported(_))
-    ));
+    // Nothing listens on port 1 (Go 1.27.3 / mongo-go-driver v1.17.10 printed this).
+    assert_eq!(
+        go("mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=300"),
+        "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+    );
+    // TLS to a server that is not there: the same dial error first.
+    assert_eq!(
+        go("mongodb://127.0.0.1:1/test?tls=true&serverSelectionTimeoutMS=300"),
+        "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+    );
 }

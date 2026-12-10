@@ -20,6 +20,8 @@ drivers-mssql-rs = { path = "../drivers-mssql-rs" }
 drivers-clickhouse-rs = { path = "../drivers-clickhouse-rs" }
 drivers-mongodb-rs = { path = "../drivers-mongodb-rs" }
 drivers-dynamo-rs = { path = "../drivers-dynamo-rs" }
+drivers-bq-rs = { path = "../drivers-bq-rs" }
+drivers-spanner-rs = { path = "../drivers-spanner-rs" }
 schema-rs = { path = "../schema-rs" }
 output-rs = { path = "../output-rs" }
 output-md-rs = { path = "../output-md-rs" }

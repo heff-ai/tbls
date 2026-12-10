@@ -1,0 +1,6 @@
+{
+ "code": 1,
+ "docs": {},
+ "requests": [],
+ "stdout": "bigquery: constructing client: open {{W}}/home/nope.json: no such file or directory\n"
+}

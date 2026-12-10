@@ -1,0 +1,74 @@
+{
+ "args": [
+  "doc",
+  "bq://proj/ds?creds={{W}}/home/creds.json",
+  "out",
+  "-c",
+  "{{W}}/cfg.yml"
+ ],
+ "env": {},
+ "files": {
+  "cfg.yml": "er:\n  format: mermaid\n",
+  "home/creds.json": "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\"}"
+ },
+ "name": "emu_doc_ds",
+ "recordedFrom": "goccy/bigquery-emulator (ghcr.io/goccy/bigquery-emulator:latest, sha256:f4e428d265a93dc5ce36c294e1c584c7c9b384117d47ab8ddbb63d8d50b7f393): responses frozen from the live run",
+ "scenario": {
+  "routes": [
+   {
+    "body": "{\"datasetReference\":{\"datasetId\":\"ds\",\"projectId\":\"proj\"}}",
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "status": 200,
+    "times": 1,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"tables\":[{\"creationTime\":\"1796927275\",\"id\":\"proj:ds.users\",\"kind\":\"bigquery#table\",\"tableReference\":{\"datasetId\":\"ds\",\"projectId\":\"proj\",\"tableId\":\"users\"},\"type\":\"TABLE\"},{\"creationTime\":\"1796927275\",\"id\":\"proj:ds.orders\",\"kind\":\"bigquery#table\",\"tableReference\":{\"datasetId\":\"ds\",\"projectId\":\"proj\",\"tableId\":\"orders\"},\"type\":\"TABLE\"},{\"creationTime\":\"1796927284\",\"id\":\"proj:ds.user_names\",\"kind\":\"bigquery#table\",\"tableReference\":{\"datasetId\":\"ds\",\"projectId\":\"proj\",\"tableId\":\"user_names\"},\"type\":\"VIEW\"},{\"creationTime\":\"1796927285\",\"id\":\"proj:ds.described\",\"kind\":\"bigquery#table\",\"labels\":{\"env\":\"dev\",\"team\":\"data\"},\"tableReference\":{\"datasetId\":\"ds\",\"projectId\":\"proj\",\"tableId\":\"described\"},\"type\":\"TABLE\"}],\"totalItems\":4}",
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "status": 200,
+    "times": 1,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=&prettyPrint=false"
+   },
+   {
+    "body": "{\"creationTime\":\"1796927275\",\"id\":\"proj:ds.users\",\"kind\":\"bigquery#table\",\"lastModifiedTime\":\"1796927275\",\"numRows\":\"1\",\"schema\":{\"fields\":[{\"name\":\"id\",\"type\":\"INTEGER\"},{\"name\":\"name\",\"type\":\"STRING\"},{\"name\":\"tags\",\"type\":\"STRING\"},{\"fields\":[{\"name\":\"city\",\"type\":\"STRING\"},{\"fields\":[{\"name\":\"lat\",\"type\":\"FLOAT\"},{\"name\":\"lng\",\"type\":\"FLOAT\"}],\"name\":\"geo\",\"type\":\"RECORD\"}],\"name\":\"address\",\"type\":\"RECORD\"},{\"name\":\"created\",\"type\":\"TIMESTAMP\"}]},\"tableReference\":{\"datasetId\":\"ds\",\"projectId\":\"proj\",\"tableId\":\"users\"},\"type\":\"TABLE\"}",
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "status": 200,
+    "times": 1,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/users?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"creationTime\":\"1796927275\",\"id\":\"proj:ds.orders\",\"kind\":\"bigquery#table\",\"lastModifiedTime\":\"1796927275\",\"schema\":{\"fields\":[{\"name\":\"id\",\"type\":\"INTEGER\"},{\"name\":\"user_id\",\"type\":\"INTEGER\"},{\"name\":\"amount\",\"type\":\"NUMERIC\"},{\"name\":\"at\",\"type\":\"DATETIME\"},{\"name\":\"payload\",\"type\":\"JSON\"}]},\"tableReference\":{\"datasetId\":\"ds\",\"projectId\":\"proj\",\"tableId\":\"orders\"},\"type\":\"TABLE\"}",
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "status": 200,
+    "times": 1,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/orders?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"creationTime\":\"1796927284\",\"id\":\"proj:ds.user_names\",\"kind\":\"bigquery#table\",\"lastModifiedTime\":\"1796927284\",\"schema\":{\"fields\":[{\"mode\":\"NULLABLE\",\"name\":\"id\",\"type\":\"INTEGER\"},{\"mode\":\"NULLABLE\",\"name\":\"name\",\"type\":\"STRING\"}]},\"selfLink\":\"http://0.0.0.0:9050/bigquery/v2/projects/proj/datasets/ds/tables/user_names\",\"tableReference\":{\"datasetId\":\"ds\",\"projectId\":\"proj\",\"tableId\":\"user_names\"},\"type\":\"VIEW\",\"view\":{\"query\":\"SELECT `id#1` AS `id`,`name#2` AS `name` FROM (SELECT `id#1`,`name#2` FROM (SELECT `id` AS `id#1`,`name` AS `name#2`,`tags` AS `tags#3`,`address` AS `address#4`,`created` AS `created#5` FROM `proj_ds_users`) JOIN (SELECT `id` AS `id#6`,`user_id` AS `user_id#7`,`amount` AS `amount#8`,`at` AS `at#9`,`payload` AS `payload#10` FROM `proj_ds_orders`) ON googlesqlite_equal(`user_id#7`,`id#1`))\"}}",
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "status": 200,
+    "times": 1,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/user_names?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"creationTime\":\"1796927285\",\"description\":\"a described table\\nline 2\",\"id\":\"proj:ds.described\",\"kind\":\"bigquery#table\",\"labels\":{\"env\":\"dev\",\"team\":\"data\"},\"lastModifiedTime\":\"1796927285\",\"schema\":{\"fields\":[{\"description\":\"col A\",\"name\":\"a\",\"type\":\"STRING\"},{\"mode\":\"REQUIRED\",\"name\":\"b\",\"type\":\"INTEGER\"}]},\"selfLink\":\"http://0.0.0.0:9050/bigquery/v2/projects/proj/datasets/ds/tables/described\",\"tableReference\":{\"datasetId\":\"ds\",\"projectId\":\"proj\",\"tableId\":\"described\"},\"type\":\"TABLE\"}",
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "status": 200,
+    "times": 1,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/described?alt=json&prettyPrint=false"
+   }
+  ]
+ }
+}

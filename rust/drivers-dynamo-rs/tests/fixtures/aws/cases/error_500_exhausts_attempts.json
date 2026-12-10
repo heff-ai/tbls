@@ -1,0 +1,43 @@
+{
+ "now": 1765000000,
+ "dsn": "dynamodb://ap-northeast-1",
+ "env": {
+  "AWS_ACCESS_KEY_ID": "AKIDEXAMPLE",
+  "AWS_SECRET_ACCESS_KEY": "SECRETKEYEXAMPLE",
+  "AWS_CA_BUNDLE": "$FIXTURES/certs/ca.pem",
+  "AWS_ENDPOINT_URL": "https://localhost:21140"
+ },
+ "servers": [
+  {
+   "name": "ddb",
+   "port": 21140,
+   "tls": true,
+   "routes": [
+    {
+     "target": "ListTables",
+     "replies": [
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "E500"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2971048199"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"Internal server error\"}"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

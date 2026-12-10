@@ -1,9 +1,9 @@
 //! Rows out of `PartialResultSet`s (`partialResultSetDecoder`) and `Row.Columns` decoding into
 //! `string`, `spanner.NullString` and `bool`, with the Go client's error texts.
 
+use crate::Error;
 use crate::goerr::SpannerError;
 use crate::pb::{Field, Kind, PartialResultSet};
-use crate::Error;
 
 const INVALID_ARGUMENT: u32 = 3;
 const FAILED_PRECONDITION: u32 = 9;
@@ -240,7 +240,11 @@ fn decode(v: &Kind, field: &Field, dst: Dst) -> std::result::Result<Val, DecodeE
         Dst::NullStr => "*spanner.NullString",
         Dst::Bool => "*bool",
     };
-    let want = if dst == Dst::Bool { TYPE_BOOL } else { TYPE_STRING };
+    let want = if dst == Dst::Bool {
+        TYPE_BOOL
+    } else {
+        TYPE_STRING
+    };
     if t.code != want {
         let mut s = type_code_name(t.code);
         if t.code == TYPE_ARRAY {

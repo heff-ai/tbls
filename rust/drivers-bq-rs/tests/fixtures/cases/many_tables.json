@@ -1,0 +1,636 @@
+{
+ "args": [
+  "out",
+  "bq://proj/ds?creds={{W}}/home/creds.json"
+ ],
+ "env": {},
+ "files": {
+  "home/creds.json": "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\"}"
+ },
+ "name": "many_tables",
+ "scenario": {
+  "routes": [
+   {
+    "body": "{\"kind\": \"bigquery#dataset\", \"id\": \"proj:ds\", \"datasetReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\"}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"tables\": [{\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0000\"}, \"id\": \"proj:ds.t0000\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0001\"}, \"id\": \"proj:ds.t0001\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0002\"}, \"id\": \"proj:ds.t0002\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0003\"}, \"id\": \"proj:ds.t0003\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0004\"}, \"id\": \"proj:ds.t0004\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0005\"}, \"id\": \"proj:ds.t0005\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0006\"}, \"id\": \"proj:ds.t0006\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0007\"}, \"id\": \"proj:ds.t0007\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0008\"}, \"id\": \"proj:ds.t0008\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0009\"}, \"id\": \"proj:ds.t0009\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0010\"}, \"id\": \"proj:ds.t0010\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0011\"}, \"id\": \"proj:ds.t0011\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0012\"}, \"id\": \"proj:ds.t0012\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0013\"}, \"id\": \"proj:ds.t0013\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0014\"}, \"id\": \"proj:ds.t0014\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0015\"}, \"id\": \"proj:ds.t0015\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0016\"}, \"id\": \"proj:ds.t0016\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0017\"}, \"id\": \"proj:ds.t0017\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0018\"}, \"id\": \"proj:ds.t0018\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0019\"}, \"id\": \"proj:ds.t0019\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0020\"}, \"id\": \"proj:ds.t0020\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0021\"}, \"id\": \"proj:ds.t0021\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0022\"}, \"id\": \"proj:ds.t0022\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0023\"}, \"id\": \"proj:ds.t0023\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0024\"}, \"id\": \"proj:ds.t0024\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0025\"}, \"id\": \"proj:ds.t0025\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0026\"}, \"id\": \"proj:ds.t0026\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0027\"}, \"id\": \"proj:ds.t0027\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0028\"}, \"id\": \"proj:ds.t0028\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0029\"}, \"id\": \"proj:ds.t0029\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0030\"}, \"id\": \"proj:ds.t0030\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0031\"}, \"id\": \"proj:ds.t0031\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0032\"}, \"id\": \"proj:ds.t0032\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0033\"}, \"id\": \"proj:ds.t0033\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0034\"}, \"id\": \"proj:ds.t0034\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0035\"}, \"id\": \"proj:ds.t0035\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0036\"}, \"id\": \"proj:ds.t0036\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0037\"}, \"id\": \"proj:ds.t0037\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0038\"}, \"id\": \"proj:ds.t0038\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0039\"}, \"id\": \"proj:ds.t0039\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0040\"}, \"id\": \"proj:ds.t0040\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0041\"}, \"id\": \"proj:ds.t0041\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0042\"}, \"id\": \"proj:ds.t0042\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0043\"}, \"id\": \"proj:ds.t0043\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0044\"}, \"id\": \"proj:ds.t0044\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0045\"}, \"id\": \"proj:ds.t0045\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0046\"}, \"id\": \"proj:ds.t0046\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0047\"}, \"id\": \"proj:ds.t0047\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0048\"}, \"id\": \"proj:ds.t0048\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0049\"}, \"id\": \"proj:ds.t0049\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}], \"nextPageToken\": \"tok1\"}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=&prettyPrint=false"
+   },
+   {
+    "body": "{\"tables\": [{\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0050\"}, \"id\": \"proj:ds.t0050\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0051\"}, \"id\": \"proj:ds.t0051\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0052\"}, \"id\": \"proj:ds.t0052\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0053\"}, \"id\": \"proj:ds.t0053\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0054\"}, \"id\": \"proj:ds.t0054\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0055\"}, \"id\": \"proj:ds.t0055\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0056\"}, \"id\": \"proj:ds.t0056\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0057\"}, \"id\": \"proj:ds.t0057\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0058\"}, \"id\": \"proj:ds.t0058\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0059\"}, \"id\": \"proj:ds.t0059\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0060\"}, \"id\": \"proj:ds.t0060\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0061\"}, \"id\": \"proj:ds.t0061\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0062\"}, \"id\": \"proj:ds.t0062\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0063\"}, \"id\": \"proj:ds.t0063\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0064\"}, \"id\": \"proj:ds.t0064\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0065\"}, \"id\": \"proj:ds.t0065\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0066\"}, \"id\": \"proj:ds.t0066\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0067\"}, \"id\": \"proj:ds.t0067\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0068\"}, \"id\": \"proj:ds.t0068\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0069\"}, \"id\": \"proj:ds.t0069\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0070\"}, \"id\": \"proj:ds.t0070\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0071\"}, \"id\": \"proj:ds.t0071\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0072\"}, \"id\": \"proj:ds.t0072\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0073\"}, \"id\": \"proj:ds.t0073\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0074\"}, \"id\": \"proj:ds.t0074\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0075\"}, \"id\": \"proj:ds.t0075\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0076\"}, \"id\": \"proj:ds.t0076\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0077\"}, \"id\": \"proj:ds.t0077\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0078\"}, \"id\": \"proj:ds.t0078\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0079\"}, \"id\": \"proj:ds.t0079\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0080\"}, \"id\": \"proj:ds.t0080\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0081\"}, \"id\": \"proj:ds.t0081\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0082\"}, \"id\": \"proj:ds.t0082\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0083\"}, \"id\": \"proj:ds.t0083\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0084\"}, \"id\": \"proj:ds.t0084\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0085\"}, \"id\": \"proj:ds.t0085\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0086\"}, \"id\": \"proj:ds.t0086\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0087\"}, \"id\": \"proj:ds.t0087\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0088\"}, \"id\": \"proj:ds.t0088\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0089\"}, \"id\": \"proj:ds.t0089\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0090\"}, \"id\": \"proj:ds.t0090\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0091\"}, \"id\": \"proj:ds.t0091\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0092\"}, \"id\": \"proj:ds.t0092\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0093\"}, \"id\": \"proj:ds.t0093\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0094\"}, \"id\": \"proj:ds.t0094\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0095\"}, \"id\": \"proj:ds.t0095\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0096\"}, \"id\": \"proj:ds.t0096\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0097\"}, \"id\": \"proj:ds.t0097\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0098\"}, \"id\": \"proj:ds.t0098\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0099\"}, \"id\": \"proj:ds.t0099\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}], \"nextPageToken\": \"tok2\"}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=tok1&prettyPrint=false"
+   },
+   {
+    "body": "{\"tables\": [{\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0100\"}, \"id\": \"proj:ds.t0100\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0101\"}, \"id\": \"proj:ds.t0101\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0102\"}, \"id\": \"proj:ds.t0102\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0103\"}, \"id\": \"proj:ds.t0103\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0104\"}, \"id\": \"proj:ds.t0104\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0105\"}, \"id\": \"proj:ds.t0105\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0106\"}, \"id\": \"proj:ds.t0106\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0107\"}, \"id\": \"proj:ds.t0107\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0108\"}, \"id\": \"proj:ds.t0108\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0109\"}, \"id\": \"proj:ds.t0109\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0110\"}, \"id\": \"proj:ds.t0110\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0111\"}, \"id\": \"proj:ds.t0111\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0112\"}, \"id\": \"proj:ds.t0112\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0113\"}, \"id\": \"proj:ds.t0113\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0114\"}, \"id\": \"proj:ds.t0114\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0115\"}, \"id\": \"proj:ds.t0115\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0116\"}, \"id\": \"proj:ds.t0116\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0117\"}, \"id\": \"proj:ds.t0117\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0118\"}, \"id\": \"proj:ds.t0118\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0119\"}, \"id\": \"proj:ds.t0119\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}]}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=tok2&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0000\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0000\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0000?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0001\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0001\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0001?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0002\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0002\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0002?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0003\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0003\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0003?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0004\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0004\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0004?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0005\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0005\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0005?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0006\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0006\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0006?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0007\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0007\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0007?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0008\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0008\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0008?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0009\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0009\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0009?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0010\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0010\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0010?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0011\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0011\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0011?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0012\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0012\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0012?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0013\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0013\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0013?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0014\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0014\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0014?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0015\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0015\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0015?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0016\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0016\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0016?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0017\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0017\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0017?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0018\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0018\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0018?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0019\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0019\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0019?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0020\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0020\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0020?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0021\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0021\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0021?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0022\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0022\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0022?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0023\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0023\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0023?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0024\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0024\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0024?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0025\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0025\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0025?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0026\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0026\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0026?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0027\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0027\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0027?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0028\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0028\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0028?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0029\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0029\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0029?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0030\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0030\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0030?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0031\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0031\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0031?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0032\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0032\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0032?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0033\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0033\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0033?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0034\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0034\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0034?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0035\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0035\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0035?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0036\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0036\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0036?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0037\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0037\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0037?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0038\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0038\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0038?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0039\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0039\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0039?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0040\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0040\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0040?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0041\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0041\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0041?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0042\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0042\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0042?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0043\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0043\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0043?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0044\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0044\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0044?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0045\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0045\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0045?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0046\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0046\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0046?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0047\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0047\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0047?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0048\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0048\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0048?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0049\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0049\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0049?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0050\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0050\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0050?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0051\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0051\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0051?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0052\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0052\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0052?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0053\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0053\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0053?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0054\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0054\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0054?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0055\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0055\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0055?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0056\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0056\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0056?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0057\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0057\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0057?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0058\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0058\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0058?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0059\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0059\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0059?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0060\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0060\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0060?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0061\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0061\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0061?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0062\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0062\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0062?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0063\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0063\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0063?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0064\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0064\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0064?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0065\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0065\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0065?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0066\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0066\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0066?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0067\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0067\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0067?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0068\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0068\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0068?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0069\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0069\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0069?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0070\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0070\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0070?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0071\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0071\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0071?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0072\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0072\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0072?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0073\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0073\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0073?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0074\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0074\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0074?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0075\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0075\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0075?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0076\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0076\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0076?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0077\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0077\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0077?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0078\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0078\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0078?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0079\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0079\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0079?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0080\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0080\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0080?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0081\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0081\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0081?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0082\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0082\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0082?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0083\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0083\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0083?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0084\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0084\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0084?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0085\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0085\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0085?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0086\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0086\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0086?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0087\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0087\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0087?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0088\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0088\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0088?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0089\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0089\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0089?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0090\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0090\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0090?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0091\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0091\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0091?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0092\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0092\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0092?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0093\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0093\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0093?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0094\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0094\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0094?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0095\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0095\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0095?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0096\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0096\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0096?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0097\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0097\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0097?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0098\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0098\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0098?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0099\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0099\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0099?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0100\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0100\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0100?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0101\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0101\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0101?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0102\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0102\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0102?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0103\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0103\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0103?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0104\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0104\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0104?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0105\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0105\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0105?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0106\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0106\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0106?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0107\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0107\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0107?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0108\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0108\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0108?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0109\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0109\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0109?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0110\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0110\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0110?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0111\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0111\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0111?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0112\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0112\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0112?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0113\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0113\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0113?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0114\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0114\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0114?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0115\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0115\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0115?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0116\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0116\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0116?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0117\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0117\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0117?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0118\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0118\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0118?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t0119\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t0119\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t0119?alt=json&prettyPrint=false"
+   }
+  ]
+ },
+ "timeout": 90
+}

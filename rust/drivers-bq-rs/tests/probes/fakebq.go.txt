@@ -1,0 +1,315 @@
+// fakebq: a scripted fake BigQuery REST server (and OAuth token endpoint) behind a MITM
+// HTTPS proxy, so that an unmodified tbls (HTTPS_PROXY + SSL_CERT_FILE) talks to it.
+// It also serves the same handler on a plain-HTTP port (for direct endpoint tests), and can
+// forward unmatched API requests to an upstream (the goccy/bigquery-emulator).
+//
+// usage: fakebq -scenario s.json -rec rec.jsonl -ca ca.pem -addr addr.txt
+package main
+
+import (
+	"bufio"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+type route struct {
+	Method  string            `json:"method"`
+	URI     string            `json:"uri"`
+	Status  int               `json:"status"`
+	Headers map[string]string `json:"headers"`
+	Body    string            `json:"body"`
+	// Action: "" (respond), "close" (close the connection without a response),
+	// "truncate" (declare Content-Length len(body)+10, send body, close).
+	Action string `json:"action"`
+	Times  int    `json:"times"` // 0 = unlimited
+}
+
+type scenario struct {
+	Routes   []route `json:"routes"`
+	Upstream string  `json:"upstream"`
+	// Token: the OAuth token endpoint's response (default: a fixed bearer token).
+	Token *route `json:"token"`
+	// EchoTables: an unmatched GET of .../tables/<id> returns a table whose id is the
+	// decoded path segment and whose only column is named after the raw RequestURI.
+	EchoTables bool `json:"echoTables"`
+}
+
+type recReq struct {
+	Host    string              `json:"host"`
+	Method  string              `json:"method"`
+	URI     string              `json:"uri"`
+	Headers map[string][]string `json:"headers"`
+	Body    string              `json:"body,omitempty"`
+}
+
+var (
+	mu     sync.Mutex
+	sc     scenario
+	used   = map[int]int{}
+	recOut *os.File
+	tokN   int
+)
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func main() {
+	scen := flag.String("scenario", "", "")
+	rec := flag.String("rec", "", "")
+	caFile := flag.String("ca", "", "")
+	addrFile := flag.String("addr", "", "")
+	flag.Parse()
+	b, err := os.ReadFile(*scen)
+	must(err)
+	must(json.Unmarshal(b, &sc))
+	recOut, err = os.Create(*rec)
+	must(err)
+	ca, caKey := newCA()
+	must(os.WriteFile(*caFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw}), 0o600))
+	proxyL, err := net.Listen("tcp", "127.0.0.1:0")
+	must(err)
+	plainL, err := net.Listen("tcp", "127.0.0.1:0")
+	must(err)
+	h := http.HandlerFunc(serve)
+	go (&http.Server{Handler: h}).Serve(plainL)
+	go serveProxy(proxyL, ca, caKey, h)
+	must(os.WriteFile(*addrFile+".tmp", []byte(fmt.Sprintf("proxy=%s\nplain=%s\n", proxyL.Addr(), plainL.Addr())), 0o600))
+	must(os.Rename(*addrFile+".tmp", *addrFile))
+	select {}
+}
+
+func serve(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	host := r.Host
+	if r.TLS != nil && r.TLS.ServerName != "" {
+		host = r.TLS.ServerName
+	}
+	hdr := map[string][]string{}
+	for k, v := range r.Header {
+		hdr[k] = v
+	}
+	rq := recReq{Host: host, Method: r.Method, URI: r.RequestURI, Headers: hdr, Body: string(body)}
+	mu.Lock()
+	line, _ := json.Marshal(rq)
+	recOut.Write(append(line, '\n'))
+	recOut.Sync()
+	mu.Unlock()
+
+	if strings.HasPrefix(host, "oauth2.googleapis.com") && r.URL.Path == "/token" {
+		mu.Lock()
+		tokN++
+		mu.Unlock()
+		if sc.Token != nil {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.WriteHeader(sc.Token.Status)
+			w.Write([]byte(sc.Token.Body))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Write([]byte(`{"access_token":"fake-access-token","expires_in":3599,"scope":"https://www.googleapis.com/auth/bigquery","token_type":"Bearer"}`))
+		return
+	}
+	mu.Lock()
+	idx := -1
+	for i, rt := range sc.Routes {
+		m := rt.Method
+		if m == "" {
+			m = "GET"
+		}
+		if m == r.Method && rt.URI == r.RequestURI && (rt.Times == 0 || used[i] < rt.Times) {
+			idx = i
+			break
+		}
+	}
+	if idx >= 0 {
+		used[idx]++
+	}
+	mu.Unlock()
+	if idx < 0 && sc.EchoTables && r.Method == "GET" && strings.Contains(r.URL.Path, "/tables/") {
+		parts := strings.SplitN(r.URL.Path, "/tables/", 2)
+		pre := strings.Split(parts[0], "/")
+		ds := pre[len(pre)-1]
+		proj := ""
+		if len(pre) >= 3 {
+			proj = pre[len(pre)-3]
+		}
+		b, _ := json.Marshal(map[string]any{"id": proj + ":" + ds + "." + parts[1], "type": "TABLE",
+			"schema": map[string]any{"fields": []any{map[string]any{"name": r.RequestURI, "type": "STRING"}}}})
+		w.Header().Set("Content-Type", "application/json; charset=UTF-8")
+		w.Write(b)
+		return
+	}
+	if idx < 0 {
+		if sc.Upstream != "" {
+			forward(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=UTF-8")
+		w.WriteHeader(404)
+		msg := "Not found: URI " + r.RequestURI
+		b, _ := json.Marshal(map[string]any{"error": map[string]any{"code": 404, "message": msg,
+			"errors": []any{map[string]any{"message": msg, "domain": "global", "reason": "notFound"}}, "status": "NOT_FOUND"}})
+		w.Write(b)
+		return
+	}
+	rt := sc.Routes[idx]
+	switch rt.Action {
+	case "close":
+		hj, _ := w.(http.Hijacker)
+		c, _, _ := hj.Hijack()
+		c.Close()
+		return
+	case "truncate":
+		hj, _ := w.(http.Hijacker)
+		c, bw, _ := hj.Hijack()
+		fmt.Fprintf(bw, "HTTP/1.1 %d %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s", rt.Status, http.StatusText(rt.Status), len(rt.Body)+10, rt.Body)
+		bw.Flush()
+		c.Close()
+		return
+	}
+	keys := make([]string, 0, len(rt.Headers))
+	for k := range rt.Headers {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		w.Header().Set(k, rt.Headers[k])
+	}
+	if _, ok := rt.Headers["Content-Type"]; !ok {
+		w.Header().Set("Content-Type", "application/json; charset=UTF-8")
+	}
+	st := rt.Status
+	if st == 0 {
+		st = 200
+	}
+	w.WriteHeader(st)
+	w.Write([]byte(rt.Body))
+}
+
+func forward(w http.ResponseWriter, r *http.Request) {
+	req, err := http.NewRequest(r.Method, "http://"+sc.Upstream+r.RequestURI, r.Body)
+	must(err)
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		http.Error(w, err.Error(), 502)
+		return
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	for k, v := range resp.Header {
+		if k == "Content-Length" {
+			continue
+		}
+		w.Header()[k] = v
+	}
+	w.WriteHeader(resp.StatusCode)
+	w.Write(b)
+}
+
+func serveProxy(l net.Listener, ca *x509.Certificate, caKey *ecdsa.PrivateKey, h http.Handler) {
+	for {
+		c, err := l.Accept()
+		if err != nil {
+			return
+		}
+		go func(c net.Conn) {
+			br := bufio.NewReader(c)
+			req, err := http.ReadRequest(br)
+			if err != nil || req.Method != "CONNECT" {
+				c.Close()
+				return
+			}
+			host := strings.Split(req.Host, ":")[0]
+			c.Write([]byte("HTTP/1.1 200 Connection established\r\n\r\n"))
+			tc := tls.Server(c, &tls.Config{Certificates: []tls.Certificate{leaf(ca, caKey, host)}})
+			srv := &http.Server{Handler: h}
+			srv.Serve(&oneConnListener{c: tc})
+		}(c)
+	}
+}
+
+type oneConnListener struct {
+	c    net.Conn
+	done bool
+	mu   sync.Mutex
+	ch   chan struct{}
+}
+
+func (l *oneConnListener) Accept() (net.Conn, error) {
+	l.mu.Lock()
+	if !l.done {
+		l.done = true
+		l.mu.Unlock()
+		return l.c, nil
+	}
+	if l.ch == nil {
+		l.ch = make(chan struct{})
+	}
+	ch := l.ch
+	l.mu.Unlock()
+	<-ch
+	return nil, errors.New("closed")
+}
+func (l *oneConnListener) Close() error   { return nil }
+func (l *oneConnListener) Addr() net.Addr { return l.c.LocalAddr() }
+
+func newCA() (*x509.Certificate, *ecdsa.PrivateKey) {
+	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	t := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "fakebq CA"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(24 * time.Hour),
+		IsCA:                  true,
+		KeyUsage:              x509.KeyUsageCertSign,
+		BasicConstraintsValid: true,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, t, t, &k.PublicKey, k)
+	must(err)
+	c, _ := x509.ParseCertificate(der)
+	return c, k
+}
+
+var leafCache sync.Map
+
+func leaf(ca *x509.Certificate, caKey *ecdsa.PrivateKey, host string) tls.Certificate {
+	if c, ok := leafCache.Load(host); ok {
+		return c.(tls.Certificate)
+	}
+	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	t := &x509.Certificate{
+		SerialNumber: big.NewInt(time.Now().UnixNano()),
+		Subject:      pkix.Name{CommonName: host},
+		DNSNames:     []string{host},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, t, ca, &k.PublicKey, caKey)
+	must(err)
+	c := tls.Certificate{Certificate: [][]byte{der}, PrivateKey: k}
+	leafCache.Store(host, c)
+	return c
+}

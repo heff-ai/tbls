@@ -1,0 +1,35 @@
+{
+ "args": [
+  "out",
+  "bigquery://proj/empty_ds?creds={{W}}/home/creds.json"
+ ],
+ "env": {},
+ "files": {
+  "cfg.yml": "er:\n  format: mermaid\n",
+  "home/creds.json": "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\"}"
+ },
+ "name": "emu_out_empty",
+ "recordedFrom": "goccy/bigquery-emulator (ghcr.io/goccy/bigquery-emulator:latest, sha256:f4e428d265a93dc5ce36c294e1c584c7c9b384117d47ab8ddbb63d8d50b7f393): responses frozen from the live run",
+ "scenario": {
+  "routes": [
+   {
+    "body": "{\"datasetReference\":{\"datasetId\":\"empty_ds\",\"projectId\":\"proj\"}}",
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "status": 200,
+    "times": 1,
+    "uri": "/bigquery/v2/projects/proj/datasets/empty_ds?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{}",
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "status": 200,
+    "times": 1,
+    "uri": "/bigquery/v2/projects/proj/datasets/empty_ds/tables?alt=json&pageToken=&prettyPrint=false"
+   }
+  ]
+ }
+}

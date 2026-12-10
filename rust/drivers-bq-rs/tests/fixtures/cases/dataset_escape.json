@@ -1,0 +1,22 @@
+{
+ "args": [
+  "out",
+  "bq://proj/d%20s?creds={{W}}/home/creds.json"
+ ],
+ "env": {},
+ "files": {
+  "home/creds.json": "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\"}"
+ },
+ "name": "dataset_escape",
+ "scenario": {
+  "echoTables": true,
+  "routes": [
+   {
+    "body": "{\"tables\": []}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/d%20s/tables?alt=json&pageToken=&prettyPrint=false"
+   }
+  ]
+ },
+ "timeout": 90
+}

@@ -1,0 +1,6 @@
+{
+ "error": "operation error DynamoDB: ListTables, failed to resolve service endpoint, endpoint rule error, Invalid Configuration: FIPS and custom endpoint are not supported",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

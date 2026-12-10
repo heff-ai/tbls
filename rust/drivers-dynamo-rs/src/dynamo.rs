@@ -1,22 +1,28 @@
 //! Port of `drivers/dynamo/dynamo.go` and `datasource/aws.go` (`AnalyzeDynamodb` after the URL
 //! handling datasource-rs already did), over DynamoDB's JSON 1.0 HTTP API.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::rc::Rc;
 
 use schema_rs::{
     Column, Constraint, Dict, Driver, DriverMeta, Error, Index, Result, Schema, Table,
 };
-use serde_json::{Map, Value};
 
-use crate::config::{self, Config, Env};
-use crate::http;
-use crate::sigv4;
+use crate::awscfg::{self, ClientCfg};
+use crate::client::{Client, OpError, OpRequest, OpResponse, Svc};
+use crate::creds::Provider;
+use crate::env::Env;
+use crate::proto;
+use crate::rt::Runtime;
+use crate::schema::{self as smodel, Model};
+use crate::sjson::{self, Val};
 
 const TABLE_TYPE: &str = "BASIC TABLE";
 
 /// Go `dynamo.Dynamodb`: a configured client.
 pub struct Dynamodb {
-    cfg: Config,
+    client: Client,
+    model: &'static Model,
+    rt: Runtime,
 }
 
 /// What `datasource.AnalyzeDynamodb` does once datasource-rs has parsed the URL
@@ -28,7 +34,18 @@ pub fn analyze_dynamodb(
     schema_name: &str,
     env: &[(String, String)],
 ) -> Result<Schema> {
-    let d = Dynamodb::new(region, &Env::process(env))?;
+    analyze_dynamodb_with(region, schema_name, &Env::process(env), Runtime::system())
+}
+
+/// [`analyze_dynamodb`] with an explicit environment and runtime (tests: a fixed clock and
+/// random source, as the Go probe).
+pub fn analyze_dynamodb_with(
+    region: &str,
+    schema_name: &str,
+    env: &Env,
+    rt: Runtime,
+) -> Result<Schema> {
+    let d = Dynamodb::with_runtime(region, env, rt)?;
     let mut s = Schema::new();
     s.name = schema_name.to_string();
     d.analyze(&mut s)?;
@@ -43,79 +60,64 @@ impl Dynamodb {
     /// `config.LoadDefaultConfig(ctx, config.WithRegion(region))` + `AWS_ENDPOINT_URL` as
     /// `BaseEndpoint` + `dynamodb.NewFromConfig` + `dynamo.New`.
     pub fn new(region: &str, env: &Env) -> Result<Dynamodb> {
-        Ok(Dynamodb {
-            cfg: config::load(region, env)?,
-        })
+        Dynamodb::with_runtime(region, env, Runtime::system())
     }
 
-    /// A client for an explicit configuration.
-    pub fn with_config(cfg: Config) -> Dynamodb {
-        Dynamodb { cfg }
+    /// [`Dynamodb::new`] with an explicit runtime.
+    pub fn with_runtime(region: &str, env: &Env, rt: Runtime) -> Result<Dynamodb> {
+        let cfg = awscfg::load_default_config(region, env, &rt)?;
+        Dynamodb::with_config(&cfg, rt)
     }
 
-    /// One DynamoDB API call (`DynamoDB_20120810.<op>`). Any failure is Unsupported: Go's
-    /// error text holds the response's random request id (`RequestID: ...`) or retry details.
-    fn call(&self, op: &str, body: &Value) -> Result<Map<String, Value>> {
-        let payload = serde_json::to_vec(body)
-            .map_err(|e| unsupported(format!("encoding the {op} request: {e}")))?;
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|_| unsupported("system clock before 1970"))?
-            .as_secs();
-        let amz_date = sigv4::amz_date(now);
-        let mut headers = vec![
-            ("Content-Length".to_string(), payload.len().to_string()),
-            (
-                "Content-Type".to_string(),
-                "application/x-amz-json-1.0".to_string(),
-            ),
-            ("Host".to_string(), self.cfg.endpoint.authority.clone()),
-            ("X-Amz-Date".to_string(), amz_date.clone()),
-            (
-                "X-Amz-Target".to_string(),
-                format!("DynamoDB_20120810.{op}"),
-            ),
-        ];
-        if let Some(t) = &self.cfg.credentials.session_token {
-            headers.push(("X-Amz-Security-Token".to_string(), t.clone()));
-        }
-        let auth = sigv4::authorization(
-            &self.cfg.credentials,
-            &self.cfg.region,
-            "dynamodb",
-            &amz_date,
-            "POST",
-            "/",
-            "",
-            &headers,
-            &sigv4::payload_hash(&payload),
-        );
-        headers.push(("Authorization".to_string(), auth));
-        headers.push(("Accept-Encoding".to_string(), "identity".to_string()));
-        headers.push((
-            "User-Agent".to_string(),
-            "tbls-rs drivers-dynamo-rs".to_string(),
-        ));
-        let resp = http::post(&self.cfg.endpoint, &headers, &payload)?;
-        if resp.status != 200 {
-            return Err(unsupported(format!(
-                "DynamoDB {op} answered HTTP {} ({}); Go's error text holds the random request id",
-                resp.status,
-                String::from_utf8_lossy(&resp.body)
-            )));
-        }
-        if let Some(crc) = resp.header("X-Amz-Crc32") {
-            // The dynamodb client validates the checksum (a mismatch is retried, then fails).
-            if crc.parse::<u32>().ok() != Some(http::crc32(&resp.body)) {
-                return Err(unsupported(format!("DynamoDB {op}: CRC32 mismatch")));
+    /// A client for a resolved configuration.
+    pub fn with_config(cfg: &ClientCfg, rt: Runtime) -> Result<Dynamodb> {
+        let model = smodel::model().ok_or_else(|| unsupported("the embedded schemas"))?;
+        let creds = match &cfg.credentials {
+            Some(spec) => Some(Rc::new(
+                Provider::from_spec(spec, rt.now()).map_err(Error::from)?,
+            )),
+            None => None,
+        };
+        let client = Client::new(Svc::DynamoDB, cfg, creds, rt.now()).map_err(Error::from)?;
+        Ok(Dynamodb { client, model, rt })
+    }
+
+    /// The runtime (tests read its log lines).
+    pub fn runtime(&self) -> &Runtime {
+        &self.rt
+    }
+
+    /// One DynamoDB API call (`DynamoDB_20120810.<op>`).
+    fn call(&self, op: &'static str, body: String, resource_arn: Option<String>) -> Result<Val> {
+        let req = OpRequest {
+            op,
+            method: "POST",
+            path: "/".into(),
+            query: Vec::new(),
+            headers: vec![
+                ("X-Amz-Target".into(), format!("DynamoDB_20120810.{op}")),
+                (
+                    "Content-Type".into(),
+                    "application/x-amz-json-1.0".into(),
+                ),
+                ("Accept-Encoding".into(), "identity".into()),
+            ],
+            body: body.into_bytes(),
+            anonymous: false,
+            resource_arn,
+            retry_codes: Vec::new(),
+        };
+        let model = self.model;
+        let output = format!("com.amazonaws.dynamodb#{op}Output");
+        let de = |r: &OpResponse<'_>| {
+            if !(200..300).contains(&r.status) {
+                return Err(proto::json_error(model, "dynamodb", r, false));
             }
-        }
-        match serde_json::from_slice(&resp.body) {
-            Ok(Value::Object(m)) => Ok(m),
-            _ => Err(unsupported(format!(
-                "DynamoDB {op}: response is not a JSON object"
-            ))),
-        }
+            proto::json_output(model, &output, r.body, false)
+        };
+        self.client
+            .invoke(&self.rt, &req, &de)
+            .map_err(|e: OpError| Error::from(e))
     }
 
     /// Go `Analyze`.
@@ -124,26 +126,23 @@ impl Dynamodb {
         let mut start: Option<String> = None;
         let mut tables = Vec::new();
         loop {
-            let mut input = Map::new();
-            if let Some(t) = &start {
-                input.insert(
-                    "ExclusiveStartTableName".to_string(),
-                    Value::String(t.clone()),
-                );
-            }
-            let list = self.call("ListTables", &Value::Object(input))?;
-            for name in string_list(&list, "TableNames")? {
-                let mut req = Map::new();
-                req.insert("TableName".to_string(), Value::String(name));
-                let desc = self.call("DescribeTable", &Value::Object(req))?;
-                let Some(td) = object(&desc, "Table")? else {
+            let body = match &start {
+                Some(t) => sjson::struct_of_strings(&[("ExclusiveStartTableName", t)]),
+                None => "{}".to_string(),
+            };
+            let list = self.call("ListTables", body, None)?;
+            for name in string_list(&list, "TableNames") {
+                let name = name.unwrap_or_default();
+                let body = sjson::struct_of_strings(&[("TableName", &name)]);
+                let desc = self.call("DescribeTable", body, Some(name))?;
+                let Some(td) = desc.get("Table") else {
                     return Err(unsupported(
                         "DescribeTable without Table (Go dereferences nil)",
                     ));
                 };
                 tables.push(describe(td)?);
             }
-            start = opt_string(&list, "LastEvaluatedTableName")?;
+            start = list.str("LastEvaluatedTableName").map(str::to_string);
             if start.is_none() {
                 break;
             }
@@ -183,75 +182,36 @@ pub fn info() -> Driver {
     }
 }
 
-fn type_mismatch(field: &str) -> Error {
-    unsupported(format!(
-        "DynamoDB response field {field} has an unexpected JSON type (the Go SDK fails to deserialize)"
-    ))
-}
-
-/// A string member (JSON null or absent: `None`, like a nil `*string`).
-fn opt_string(m: &Map<String, Value>, field: &str) -> Result<Option<String>> {
-    match m.get(field) {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::String(s)) => Ok(Some(s.clone())),
-        Some(_) => Err(type_mismatch(field)),
-    }
+/// A list of strings (`None`: a null element, Go's zero value "").
+fn string_list(v: &Val, field: &str) -> Vec<Option<String>> {
+    v.list(field)
+        .unwrap_or_default()
+        .iter()
+        .map(|x| match x {
+            Val::Str(s) => Some(s.clone()),
+            _ => None,
+        })
+        .collect()
 }
 
 /// A string member Go dereferences (`*x.Field`): absent panics in Go.
-fn req_string(m: &Map<String, Value>, field: &str) -> Result<String> {
-    opt_string(m, field)?
+fn req_string(m: &Val, field: &str) -> Result<String> {
+    m.str(field)
+        .map(str::to_string)
         .ok_or_else(|| unsupported(format!("{field} missing (Go dereferences a nil pointer)")))
 }
 
 /// An enum member: `string(x.Field)`, "" when absent.
-fn enum_string(m: &Map<String, Value>, field: &str) -> Result<String> {
-    Ok(opt_string(m, field)?.unwrap_or_default())
-}
-
-fn object<'a>(m: &'a Map<String, Value>, field: &str) -> Result<Option<&'a Map<String, Value>>> {
-    match m.get(field) {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::Object(o)) => Ok(Some(o)),
-        Some(_) => Err(type_mismatch(field)),
-    }
-}
-
-fn objects<'a>(m: &'a Map<String, Value>, field: &str) -> Result<Vec<&'a Map<String, Value>>> {
-    match m.get(field) {
-        None | Some(Value::Null) => Ok(Vec::new()),
-        Some(Value::Array(a)) => a
-            .iter()
-            .map(|v| match v {
-                Value::Object(o) => Ok(o),
-                _ => Err(type_mismatch(field)),
-            })
-            .collect(),
-        Some(_) => Err(type_mismatch(field)),
-    }
-}
-
-fn string_list(m: &Map<String, Value>, field: &str) -> Result<Vec<String>> {
-    match m.get(field) {
-        None | Some(Value::Null) => Ok(Vec::new()),
-        Some(Value::Array(a)) => a
-            .iter()
-            .map(|v| match v {
-                Value::String(s) => Ok(s.clone()),
-                // A null list element becomes "" in Go's []string; Go then sends an empty
-                // TableName and fails with a request-id error.
-                _ => Err(type_mismatch(field)),
-            })
-            .collect(),
-        Some(_) => Err(type_mismatch(field)),
-    }
+fn enum_string(m: &Val, field: &str) -> String {
+    m.str(field).unwrap_or_default().to_string()
 }
 
 /// `types.KeySchemaElement` list.
-fn key_schema(m: &Map<String, Value>) -> Result<Vec<(String, String)>> {
-    objects(m, "KeySchema")?
-        .into_iter()
-        .map(|k| Ok((req_string(k, "AttributeName")?, enum_string(k, "KeyType")?)))
+fn key_schema(m: &Val) -> Result<Vec<(String, String)>> {
+    m.list("KeySchema")
+        .unwrap_or_default()
+        .iter()
+        .map(|k| Ok((req_string(k, "AttributeName")?, enum_string(k, "KeyType"))))
         .collect()
 }
 
@@ -276,13 +236,13 @@ pub fn format_projection(projection_type: Option<&str>) -> String {
 }
 
 /// One `DescribeTable` result: `listColumns`, `listConstraints`, `listIndexes`.
-fn describe(td: &Map<String, Value>) -> Result<(Table, Vec<Column>)> {
+fn describe(td: &Val) -> Result<(Table, Vec<Column>)> {
     let name = req_string(td, "TableName")?;
     let mut columns = Vec::new();
-    for ad in objects(td, "AttributeDefinitions")? {
+    for ad in td.list("AttributeDefinitions").unwrap_or_default() {
         columns.push(Column {
             name: req_string(ad, "AttributeName")?,
-            r#type: enum_string(ad, "AttributeType")?,
+            r#type: enum_string(ad, "AttributeType"),
             nullable: false,
             ..Column::default()
         });
@@ -308,12 +268,9 @@ fn describe(td: &Map<String, Value>) -> Result<(Table, Vec<Column>)> {
         ("LocalSecondaryIndexes", "LocalSecondaryIndex"),
         ("GlobalSecondaryIndexes", "GlobalSecondaryIndex"),
     ] {
-        for idx in objects(td, field)? {
+        for idx in td.list(field).unwrap_or_default() {
             let ks = key_schema(idx)?;
-            let projection = match object(idx, "Projection")? {
-                None => None,
-                Some(p) => Some(enum_string(p, "ProjectionType")?),
-            };
+            let projection = idx.get("Projection").map(|p| enum_string(p, "ProjectionType"));
             let def = format!(
                 "{kind} {{ {}, {} }}",
                 format_key_schema(&ks),
@@ -359,17 +316,23 @@ mod tests {
         );
     }
 
+    fn td(json: &str) -> Val {
+        let m = crate::schema::model().expect("model");
+        let s = m.shape("com.amazonaws.dynamodb#TableDescription").expect("shape");
+        sjson::Deser::new(m, json.as_bytes(), false)
+            .read_struct(s)
+            .expect("deserialize")
+    }
+
     #[test]
     fn describe_table() {
-        let v: Value = serde_json::from_str(
+        let v = td(
             r#"{"TableName":"T","AttributeDefinitions":[{"AttributeName":"a","AttributeType":"S"},{"AttributeName":"b"}],
                "KeySchema":[{"AttributeName":"a","KeyType":"HASH"}],
                "GlobalSecondaryIndexes":[{"IndexName":"g","KeySchema":[{"AttributeName":"b","KeyType":"HASH"}]}],
                "LocalSecondaryIndexes":null}"#,
-        )
-        .unwrap();
-        let Value::Object(m) = v else { panic!() };
-        let (t, cols) = describe(&m).unwrap();
+        );
+        let (t, cols) = describe(&v).expect("describe");
         assert_eq!(t.name, "T");
         assert_eq!(cols[1].r#type, "");
         assert_eq!(t.constraints[0].r#type, "Partition key");
@@ -378,15 +341,14 @@ mod tests {
             "GlobalSecondaryIndex { [{ AttributeName: \"b\", KeyType: \"HASH\" }], { ProjectionType: \"\" } }"
         );
         // A key schema of three elements gives no constraint (Go's switch has no default).
-        let v: Value = serde_json::from_str(
+        let v = td(
             r#"{"TableName":"T","KeySchema":[{"AttributeName":"a"},{"AttributeName":"b"},{"AttributeName":"c"}]}"#,
-        )
-        .unwrap();
-        let Value::Object(m) = v else { panic!() };
-        assert!(describe(&m).unwrap().0.constraints.is_empty());
+        );
+        assert!(describe(&v).expect("describe").0.constraints.is_empty());
         // Missing names are nil dereferences in Go.
-        let v: Value = serde_json::from_str(r#"{"AttributeDefinitions":[]}"#).unwrap();
-        let Value::Object(m) = v else { panic!() };
-        assert!(matches!(describe(&m), Err(Error::Unsupported(_))));
+        let v = td(r#"{"AttributeDefinitions":[]}"#);
+        assert!(matches!(describe(&v), Err(Error::Unsupported(_))));
+        let v = td(r#"{"TableName":"T","AttributeDefinitions":[null]}"#);
+        assert!(matches!(describe(&v), Err(Error::Unsupported(_))));
     }
 }

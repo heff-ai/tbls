@@ -6,8 +6,9 @@
 use std::sync::{Arc, OnceLock};
 
 /// `reflect.Kind` (only the kinds that occur).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Kind {
+    #[default]
     Invalid,
     Bool,
     Int,
@@ -253,15 +254,6 @@ impl Type {
         }
     }
 
-    /// `reflect.Type.Comparable`.
-    pub fn comparable(&self) -> bool {
-        match self {
-            Type::Slice(_) | Type::Map(..) | Type::Func(_) => false,
-            Type::Array(_, e) => e.comparable(),
-            _ => true,
-        }
-    }
-
     pub fn num_method(&self) -> usize {
         self.methods().len()
     }
@@ -383,8 +375,16 @@ method_table!(
 );
 
 method_table!(month_methods, Type::Month, [("String", [], [Type::String])]);
-method_table!(weekday_methods, Type::Weekday, [("String", [], [Type::String])]);
-method_table!(location_methods, loc_ptr(), [("String", [], [Type::String])]);
+method_table!(
+    weekday_methods,
+    Type::Weekday,
+    [("String", [], [Type::String])]
+);
+method_table!(
+    location_methods,
+    loc_ptr(),
+    [("String", [], [Type::String])]
+);
 
 /// Interface methods have no receiver in `reflect`.
 fn error_methods() -> &'static [Method] {

@@ -473,11 +473,7 @@ impl Checker {
                     if !l.is_unknown() && !l.assignable_to(&key) {
                         return Ok(self.error(
                             loc,
-                            format!(
-                                "cannot use {} as type {} in map key",
-                                l.name(),
-                                key.name()
-                            ),
+                            format!("cannot use {} as type {} in map key", l.name(), key.name()),
                         ));
                     }
                     return Ok(b());
@@ -690,7 +686,11 @@ impl Checker {
 
     /// Shared opening of the predicate builtins: visit and check the
     /// collection; `Err(nature)` is an early return.
-    fn collection(&mut self, name: &str, args: &mut [Node]) -> Result<Result<Nature, Nature>, Unsup> {
+    fn collection(
+        &mut self,
+        name: &str,
+        args: &mut [Node],
+    ) -> Result<Result<Nature, Nature>, Unsup> {
         let Some(a0) = args.first_mut() else {
             return Ok(Err(Nature::unknown()));
         };

@@ -6,10 +6,10 @@ use crate::compiler::{Const, Op, Program};
 use crate::funcs;
 use crate::gotime;
 use crate::methods;
-use crate::types::{Kind, Type};
+use crate::types::Type;
 use crate::value::{
-    Env, Fail, FuncV, MapV, V, VResult, arith, as_bool, as_str, assert_fail, compare, equal,
-    fmt_v_string, go_eq, hashable, negate, panic, to_int, unsup,
+    Env, Fail, MapV, V, VResult, arith, as_bool, as_str, assert_fail, compare, equal, fmt_v_string,
+    go_eq, hashable, negate, panic, to_int, unsup,
 };
 use std::sync::Arc;
 
@@ -17,7 +17,10 @@ pub const MEMORY_BUDGET: u64 = 1_000_000;
 
 pub enum Fault {
     /// A Go panic recovered by the VM, attributed to a node location.
-    Panic { loc: usize, msg: String },
+    Panic {
+        loc: usize,
+        msg: String,
+    },
     Unsup(String),
 }
 
@@ -127,7 +130,9 @@ impl Vm<'_> {
     fn scope(&mut self) -> VResult<&mut Scope> {
         match self.scopes.last_mut() {
             Some(s) => Ok(s),
-            None => panic("runtime error: invalid memory address or nil pointer dereference".into()),
+            None => {
+                panic("runtime error: invalid memory address or nil pointer dereference".into())
+            }
         }
     }
 
@@ -200,10 +205,7 @@ impl Vm<'_> {
                     };
                     let a = self.pop()?;
                     let v = methods::bind(&a, name).ok_or_else(|| {
-                        Fail::Panic(format!(
-                            "cannot fetch {name} from {}",
-                            a.type_name()
-                        ))
+                        Fail::Panic(format!("cannot fetch {name} from {}", a.type_name()))
                     })?;
                     self.push(v);
                 }
@@ -380,8 +382,11 @@ impl Vm<'_> {
                 }
                 Op::CallTyped => {
                     let f = self.pop()?;
-                    let n = arg as usize;
-                    let r = self.op_call_typed(f, n)?;
+                    let sig = match self.konst(arg)? {
+                        Const::Sig(t) => t.clone(),
+                        _ => return unsup("unexpected constant"),
+                    };
+                    let r = self.op_call_typed(f, &sig)?;
                     self.push(r);
                 }
                 Op::CallBuiltin1 => {
@@ -614,7 +619,6 @@ impl Vm<'_> {
         fetch(from, i, self.env)
     }
 
-
     /// `runtime.Slice`
     fn slice(&self, node: &V, from: &V, to: &V) -> VResult<V> {
         let length = match node {
@@ -668,7 +672,7 @@ impl Vm<'_> {
             V::Slice(_) | V::Pair(_) => Ok(array
                 .items()
                 .is_some_and(|items| items.iter().any(|v| equal(v, needle)))),
-            V::Map(m) => Ok(!matches!(map_index_opt(m, needle)?, None)),
+            V::Map(m) => Ok(map_index_opt(m, needle)?.is_some()),
             V::EnvMap => match needle {
                 V::Nil => Ok(self.env.contains_key("")),
                 V::Str(k) => Ok(std::str::from_utf8(k).is_ok_and(|k| self.env.contains_key(k))),
@@ -736,23 +740,26 @@ impl Vm<'_> {
         methods::call(&fv, args)
     }
 
-    fn op_call_typed(&mut self, f: V, n: usize) -> VResult<V> {
-        let V::Func(fv) = f else {
-            return unsup("typed call of a non-function");
+    /// `vm.call(fn, kind)`: pop and assert the typed parameters (last
+    /// first), then assert the function's type.
+    fn op_call_typed(&mut self, f: V, sig: &Type) -> VResult<V> {
+        let Some(st) = sig.func_type() else {
+            return unsup("typed call without signature");
         };
-        let Some(ft) = fv.ty.func_type() else {
-            return unsup("func value without func type");
-        };
+        let n = st.ins.len();
         let mut args = vec![V::Nil; n];
         for i in (0..n).rev() {
             let a = self.pop()?;
-            let t = ft.ins.get(i).cloned().unwrap_or(Type::Any);
-            let ok = a.type_of().is_some_and(|at| at == t);
-            if !ok {
+            let t = &st.ins[i];
+            if a.type_of().as_ref() != Some(t) {
                 return Err(assert_fail(&a, &t.name()));
             }
             args[i] = a;
         }
+        let fv = match &f {
+            V::Func(fv) if fv.ty == *sig => fv.clone(),
+            other => return Err(assert_fail(other, &sig.name())),
+        };
         methods::call(&fv, args)
     }
 }
@@ -912,14 +919,6 @@ pub fn kind_name(v: &V) -> &'static str {
     v.type_of().map_or("invalid", |t| t.kind().name())
 }
 
-pub fn func_value(recv: V, method: &'static str, ty: Type) -> V {
-    V::Func(Arc::new(FuncV { recv, method, ty }))
-}
-
-pub fn is_kind(v: &V, k: Kind) -> bool {
-    v.type_of().is_some_and(|t| t.kind() == k)
-}
-
 /// `runtime.Fetch`
 pub fn fetch(from: &V, i: &V, env: &Env) -> VResult<V> {
     let cannot = || -> VResult<V> {
@@ -929,62 +928,62 @@ pub fn fetch(from: &V, i: &V, env: &Env) -> VResult<V> {
             from.type_name()
         ))
     };
-        if matches!(from, V::Nil) {
-            return cannot();
-        }
-        if let V::Str(name) = i
-            && let Ok(name) = std::str::from_utf8(name)
-            && let Some(m) = methods::bind(from, name)
-        {
-            return Ok(m);
-        }
-        let d = from.clone().deref();
-        match &d {
-            V::Slice(_) | V::Pair(_) | V::Str(_) => {
-                let index = to_int(i)?;
-                let l = match &d {
-                    V::Str(s) => s.len() as i64,
-                    _ => d.items().map_or(0, |x| x.len() as i64),
-                };
-                let mut index = index;
-                if index < 0 {
-                    index = l.wrapping_add(index);
-                }
-                if index < 0 || index >= l {
-                    return panic(format!(
-                        "index out of range: {index} (array length is {l})"
-                    ));
-                }
-                let u = index as usize;
-                match &d {
-                    V::Str(s) => Ok(V::U8(s[u])),
-                    _ => Ok(d.items().and_then(|x| x.get(u)).cloned().unwrap_or(V::Nil)),
-                }
-            }
-            V::Map(m) => map_index(m, i, true),
-            V::EnvMap => {
-                let key: &[u8] = match i {
-                    V::Nil => b"",
-                    V::Str(k) => k,
-                    other => return Err(mapindex_panic(other, "string")),
-                };
-                match std::str::from_utf8(key) {
-                    Ok(k) => Ok(env.get(k).map_or(V::s(""), |v| V::s(v))),
-                    Err(_) => Ok(V::s("")),
-                }
-            }
-            V::EnvStruct => match i {
-                // FieldByNameFunc matches the untagged field when the name is
-                // empty (`Tag.Get("expr") == fieldName`).
-                V::Str(k) if &k[..] == b"Env" || k.is_empty() => Ok(V::EnvMap),
-                V::Str(_) => cannot(),
-                other => Err(assert_fail(other, "string")),
-            },
-            V::Time(_) | V::LocStruct(_) => match i {
-                V::Str(k) if k.is_empty() => unsup("FieldByNameFunc with an empty name on a time struct"),
-                V::Str(_) => cannot(),
-                other => Err(assert_fail(other, "string")),
-            },
-            _ => cannot(),
-        }
+    if matches!(from, V::Nil) {
+        return cannot();
     }
+    if let V::Str(name) = i
+        && let Ok(name) = std::str::from_utf8(name)
+        && let Some(m) = methods::bind(from, name)
+    {
+        return Ok(m);
+    }
+    let d = from.clone().deref();
+    match &d {
+        V::Slice(_) | V::Pair(_) | V::Str(_) => {
+            let index = to_int(i)?;
+            let l = match &d {
+                V::Str(s) => s.len() as i64,
+                _ => d.items().map_or(0, |x| x.len() as i64),
+            };
+            let mut index = index;
+            if index < 0 {
+                index = l.wrapping_add(index);
+            }
+            if index < 0 || index >= l {
+                return panic(format!("index out of range: {index} (array length is {l})"));
+            }
+            let u = index as usize;
+            match &d {
+                V::Str(s) => Ok(V::U8(s[u])),
+                _ => Ok(d.items().and_then(|x| x.get(u)).cloned().unwrap_or(V::Nil)),
+            }
+        }
+        V::Map(m) => map_index(m, i, true),
+        V::EnvMap => {
+            let key: &[u8] = match i {
+                V::Nil => b"",
+                V::Str(k) => k,
+                other => return Err(mapindex_panic(other, "string")),
+            };
+            match std::str::from_utf8(key) {
+                Ok(k) => Ok(env.get(k).map_or(V::s(""), |v| V::s(v))),
+                Err(_) => Ok(V::s("")),
+            }
+        }
+        V::EnvStruct => match i {
+            // FieldByNameFunc matches the untagged field when the name is
+            // empty (`Tag.Get("expr") == fieldName`).
+            V::Str(k) if &k[..] == b"Env" || k.is_empty() => Ok(V::EnvMap),
+            V::Str(_) => cannot(),
+            other => Err(assert_fail(other, "string")),
+        },
+        V::Time(_) | V::LocStruct(_) => match i {
+            V::Str(k) if k.is_empty() => {
+                unsup("FieldByNameFunc with an empty name on a time struct")
+            }
+            V::Str(_) => cannot(),
+            other => Err(assert_fail(other, "string")),
+        },
+        _ => cannot(),
+    }
+}

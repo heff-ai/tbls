@@ -1,0 +1,12 @@
+{
+ "now": 1765000000,
+ "dsn": "dynamodb://ap-northeast-1",
+ "env": {
+  "AWS_ACCESS_KEY_ID": "AKIDEXAMPLE",
+  "AWS_SECRET_ACCESS_KEY": "SECRETKEYEXAMPLE",
+  "AWS_CA_BUNDLE": "$TMP/nope.pem",
+  "AWS_ENDPOINT_URL": "https://localhost:1"
+ },
+ "servers": [],
+ "files": {}
+}

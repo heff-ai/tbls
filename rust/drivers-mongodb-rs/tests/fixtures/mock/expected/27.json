@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37126/mockdb?serverSelectionTimeoutMS=700",
+ "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:37126, Type: Unknown, Last error:  connection(localhost:37126[-3]) incomplete read of message header: read tcp 127.0.0.1:58656->127.0.0.1:37126: read: connection reset by peer: connection(localhost:37126[-3]) incomplete read of message header: read tcp 127.0.0.1:58656->127.0.0.1:37126: read: connection reset by peer }, ] }",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "standalones"
+}

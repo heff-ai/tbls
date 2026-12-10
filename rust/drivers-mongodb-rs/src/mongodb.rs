@@ -6,8 +6,9 @@ use std::sync::Mutex;
 use schema_rs::{Column, Dict, Driver, DriverMeta, Error, Index, Result, Schema, Table};
 
 use crate::bson::{Bson, Document, go_document_string, go_type_name, utf8};
-use crate::uri;
-use crate::wire::{CommandError, Conn};
+use crate::client::{Client, Op};
+use crate::readpref::ReadPref;
+use crate::wire::CommandError;
 
 /// `columnTypeSeparator`.
 const COLUMN_TYPE_SEPARATOR: &str = ",";
@@ -16,7 +17,7 @@ const NAMESPACE_NOT_FOUND: i32 = 26;
 
 /// Go `mongodb.Mongodb`: a connected client, the database name and the sampling options.
 pub struct Mongodb {
-    conn: Mutex<Conn>,
+    client: Mutex<Client>,
     db_name: String,
     sample_size: i64,
     multiple_field_type: bool,
@@ -24,7 +25,8 @@ pub struct Mongodb {
 
 /// What `datasource.AnalyzeMongodb` does once datasource-rs has parsed the URL
 /// (`Analysis::Mongodb { uri, db_name, sample_size, multiple_field_type }`): connect, ping,
-/// analyze. The schema keeps Go's empty name.
+/// analyze, and disconnect (Go's deferred `client.Disconnect`, which ends the implicit
+/// session). The schema keeps Go's empty name.
 pub fn analyze_mongodb(
     uri: &str,
     db_name: &str,
@@ -33,19 +35,9 @@ pub fn analyze_mongodb(
 ) -> Result<Schema> {
     let m = Mongodb::open(uri, db_name, sample_size, multiple_field_type)?;
     let mut s = Schema::new();
-    m.analyze(&mut s)?;
-    Ok(s)
-}
-
-/// Text of a server error as Go prints it, or Unsupported when it echoes the command (the
-/// echo holds the random implicit session id, so Go's text is never the same twice).
-fn command_error(e: &CommandError, lsid: &str) -> Error {
-    if e.message.contains(lsid) {
-        return Error::Unsupported(format!(
-            "the server error echoes the command with its random session id: {e}"
-        ));
-    }
-    Error::Go(e.to_string())
+    let r = m.analyze(&mut s);
+    m.close();
+    r.map(|()| s)
 }
 
 impl Mongodb {
@@ -57,21 +49,42 @@ impl Mongodb {
         sample_size: i64,
         multiple_field_type: bool,
     ) -> Result<Mongodb> {
-        let cs = uri::parse(uri)?;
-        let conn = Conn::open(&cs)?;
+        Mongodb::open_client(
+            Client::connect(uri)?,
+            db_name,
+            sample_size,
+            multiple_field_type,
+        )
+    }
+
+    /// [`Mongodb::open`] on a client made by the caller (e.g. with a test DNS resolver).
+    pub fn open_client(
+        mut client: Client,
+        db_name: &str,
+        sample_size: i64,
+        multiple_field_type: bool,
+    ) -> Result<Mongodb> {
+        client.ping()?;
         Ok(Mongodb {
-            conn: Mutex::new(conn),
+            client: Mutex::new(client),
             db_name: db_name.to_string(),
             sample_size,
             multiple_field_type,
         })
     }
 
-    fn with_conn<T>(&self, f: impl FnOnce(&mut Conn) -> Result<T>) -> Result<T> {
+    /// `client.Disconnect(ctx)`.
+    pub fn close(&self) {
+        if let Ok(mut c) = self.client.lock() {
+            c.disconnect();
+        }
+    }
+
+    fn with_client<T>(&self, f: impl FnOnce(&mut Client) -> Result<T>) -> Result<T> {
         let mut c = self
-            .conn
+            .client
             .lock()
-            .map_err(|_| Error::Unsupported("poisoned MongoDB connection".to_string()))?;
+            .map_err(|_| Error::Unsupported("poisoned MongoDB client".to_string()))?;
         f(&mut c)
     }
 
@@ -82,14 +95,20 @@ impl Mongodb {
             // Operation.Execute validates the database name before sending anything.
             return Err(Error::Go("database name cannot be empty".to_string()));
         }
-        let colls = self.with_conn(|c| {
-            let lsid = c.lsid_text();
+        let colls = self.with_client(|c| {
+            let rp = c.read_preference().clone();
             let cmd = Document::new()
                 .with("listCollections", Bson::Int32(1))
                 .with("filter", Bson::Document(Document::new()))
                 .with("cursor", Bson::Document(Document::new()));
-            c.cursor(&self.db_name, cmd)?
-                .map_err(|e| command_error(&e, &lsid))
+            let op = Op {
+                db: &self.db_name,
+                cmd,
+                select: ReadPref::primary(),
+                wire_read_pref: Some(rp),
+                read_concern: false,
+            };
+            c.cursor(op)?.map_err(|e| c.command_error(&e, true))
         })?;
         // cursor.All decodes every specification before the loop starts.
         let specs = colls
@@ -125,12 +144,16 @@ impl Mongodb {
     }
 
     fn estimated_document_count(&self, coll: &str) -> Result<i64> {
-        self.with_conn(|c| {
-            let lsid = c.lsid_text();
-            let cmd = Document::new().with("count", Bson::String(coll.as_bytes().to_vec()));
-            let reply = c
-                .command(&self.db_name, cmd, true)?
-                .map_err(|e| command_error(&e, &lsid))?;
+        self.with_client(|c| {
+            let rp = c.read_preference().clone();
+            let op = Op {
+                db: &self.db_name,
+                cmd: Document::new().with("count", Bson::String(coll.as_bytes().to_vec())),
+                select: rp.clone(),
+                wire_read_pref: Some(rp),
+                read_concern: true,
+            };
+            let reply = c.run(op)?.0.map_err(|e| c.command_error(&e, true))?;
             // buildCountResult: "n" through AsInt64OK (int32, int64 or double).
             match reply.get("n") {
                 Some(Bson::Int32(i)) => Ok(i64::from(*i)),
@@ -145,8 +168,8 @@ impl Mongodb {
 
     /// Go `listFields`: `$sample` documents and infer the columns.
     fn list_fields(&self, coll: &str) -> Result<Vec<Column>> {
-        let docs = self.with_conn(|c| {
-            let lsid = c.lsid_text();
+        let docs = self.with_client(|c| {
+            let rp = c.read_preference().clone();
             let sample = Document::new().with(
                 "$sample",
                 Bson::Document(Document::new().with("size", Bson::Int64(self.sample_size))),
@@ -158,23 +181,38 @@ impl Mongodb {
                     Bson::Array(Document::new().with("0", Bson::Document(sample))),
                 )
                 .with("cursor", Bson::Document(Document::new()));
-            c.cursor(&self.db_name, cmd)?
-                .map_err(|e| command_error(&e, &lsid))
+            let op = Op {
+                db: &self.db_name,
+                cmd,
+                select: rp.clone(),
+                wire_read_pref: Some(rp),
+                read_concern: true,
+            };
+            c.cursor(op)?.map_err(|e| c.command_error(&e, true))
         })?;
         infer_columns(&docs, self.multiple_field_type)
     }
 
     /// Go `listIndexes` (`collection.Indexes().ListSpecifications`).
     fn list_indexes(&self, coll: &str) -> Result<Vec<Index>> {
-        let specs = self.with_conn(|c| {
-            let lsid = c.lsid_text();
+        let specs = self.with_client(|c| {
             let cmd = Document::new()
                 .with("listIndexes", Bson::String(coll.as_bytes().to_vec()))
                 .with("cursor", Bson::Document(Document::new()));
-            match c.cursor(&self.db_name, cmd)? {
+            let op = Op {
+                db: &self.db_name,
+                cmd,
+                select: ReadPref::primary(),
+                wire_read_pref: None,
+                read_concern: false,
+            };
+            match c.cursor(op)? {
                 Ok(d) => Ok(d),
-                Err(e) if e.code == NAMESPACE_NOT_FOUND => Ok(Vec::new()),
-                Err(e) => Err(command_error(&e, &lsid)),
+                Err(CommandError {
+                    code: NAMESPACE_NOT_FOUND,
+                    ..
+                }) => Ok(Vec::new()),
+                Err(e) => Err(c.command_error(&e, true)),
             }
         })?;
         let mut indexes = Vec::new();

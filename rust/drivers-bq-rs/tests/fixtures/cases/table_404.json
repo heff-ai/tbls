@@ -1,0 +1,31 @@
+{
+ "args": [
+  "out",
+  "bq://proj/ds?creds={{W}}/home/creds.json"
+ ],
+ "env": {},
+ "files": {
+  "home/creds.json": "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\"}"
+ },
+ "name": "table_404",
+ "scenario": {
+  "routes": [
+   {
+    "body": "{\"kind\": \"bigquery#dataset\", \"id\": \"proj:ds\", \"datasetReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\"}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"tables\": [{\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"gone\"}, \"id\": \"proj:ds.gone\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}]}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=&prettyPrint=false"
+   },
+   {
+    "body": "{\"error\": {\"code\": 404, \"message\": \"Not found: Dataset proj:ds\", \"errors\": [{\"message\": \"Not found: Dataset proj:ds\", \"domain\": \"global\", \"reason\": \"notFound\"}], \"status\": \"NOT_FOUND\"}}",
+    "status": 404,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/gone?alt=json&prettyPrint=false"
+   }
+  ]
+ },
+ "timeout": 90
+}

@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://ldapuser:wrong@localhost:37122/mockdb?authMechanism=PLAIN&authSource=$external",
+ "error": "connection() error occurred during connection handshake: auth error: unable to authenticate using mechanism \"PLAIN\": (AuthenticationFailed) Authentication failed.",
+ "extra": null,
+ "json": null,
+ "requests": "== server 37122\nQUERY {isMaster: 1, helloOk: true, compression: [], client: {driver: {name: \"mongo-go-driver\", version: \"1.17.10\"}, os: {type: \"linux\", architecture: \"amd64\"}, platform: \"go1.27.3\"}}\nMSG {saslStart: 1, mechanism: \"PLAIN\", payload: Binary(0, 006c646170757365720077726f6e67), $db: \"$external\"}\n",
+ "scenario": "standalones"
+}

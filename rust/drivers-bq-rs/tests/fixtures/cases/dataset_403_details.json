@@ -1,0 +1,21 @@
+{
+ "args": [
+  "out",
+  "bq://proj/ds?creds={{W}}/home/creds.json"
+ ],
+ "env": {},
+ "files": {
+  "home/creds.json": "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\"}"
+ },
+ "name": "dataset_403_details",
+ "scenario": {
+  "routes": [
+   {
+    "body": "{\"error\": {\"code\": 403, \"message\": \"Access Denied: Dataset proj:ds: Permission bigquery.datasets.get denied\", \"errors\": [{\"message\": \"Access Denied\", \"domain\": \"global\", \"reason\": \"accessDenied\"}], \"status\": \"PERMISSION_DENIED\", \"details\": [{\"@type\": \"type.googleapis.com/google.rpc.ErrorInfo\", \"reason\": \"ACCESS_DENIED\", \"metadata\": {\"permission\": \"bigquery.datasets.get\", \"z\": \"<&>\"}}, {\"n\": [1.5, 1e-09, 100, true, null]}]}}",
+    "status": 403,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+   }
+  ]
+ },
+ "timeout": 90
+}

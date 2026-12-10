@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37131/mockdb?tls=true&tlsCAFile=tests/fixtures/tls/ca.pem&tlsCertificateKeyFile=tests/fixtures/tls/client-enc.pem",
+ "error": "no password provided to decrypt private key",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "tls"
+}

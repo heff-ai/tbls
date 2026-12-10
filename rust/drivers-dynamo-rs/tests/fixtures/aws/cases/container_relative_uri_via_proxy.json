@@ -1,0 +1,87 @@
+{
+ "now": 1765000000,
+ "dsn": "dynamodb://ap-northeast-1",
+ "env": {
+  "AWS_CA_BUNDLE": "$FIXTURES/certs/ca.pem",
+  "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "/v2/credentials/rel",
+  "AWS_ENDPOINT_URL": "https://localhost:21880",
+  "HTTP_PROXY": "http://127.0.0.1:21881"
+ },
+ "servers": [
+  {
+   "name": "ddb",
+   "port": 21880,
+   "tls": true,
+   "routes": [
+    {
+     "target": "ListTables",
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "L1"
+        ],
+        [
+         "X-Amz-Crc32",
+         "3022090326"
+        ]
+       ],
+       "body": "{\"TableNames\":[\"Alpha\"]}"
+      }
+     ]
+    },
+    {
+     "target": "DescribeTable",
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "D1"
+        ],
+        [
+         "X-Amz-Crc32",
+         "3502606272"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"Alpha\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/Alpha\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"},{\"AttributeName\":\"Sort\",\"AttributeType\":\"N\"},{\"AttributeName\":\"G\",\"AttributeType\":\"B\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"},{\"AttributeName\":\"Sort\",\"KeyType\":\"RANGE\"}],\"LocalSecondaryIndexes\":[{\"IndexName\":\"lsi\",\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"},{\"AttributeName\":\"G\",\"KeyType\":\"RANGE\"}],\"Projection\":{\"ProjectionType\":\"KEYS_ONLY\"},\"IndexSizeBytes\":0,\"ItemCount\":0}],\"GlobalSecondaryIndexes\":[{\"IndexName\":\"gsi\",\"KeySchema\":[{\"AttributeName\":\"G\",\"KeyType\":\"HASH\"}],\"Projection\":{\"ProjectionType\":\"INCLUDE\",\"NonKeyAttributes\":[\"x\"]},\"IndexStatus\":\"ACTIVE\",\"ProvisionedThroughput\":{\"ReadCapacityUnits\":1,\"WriteCapacityUnits\":1}}],\"StreamSpecification\":{\"StreamEnabled\":true,\"StreamViewType\":\"NEW_IMAGE\"},\"SSEDescription\":{\"Status\":\"ENABLED\",\"SSEType\":\"KMS\"}}}"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "httpproxy",
+   "port": 21881,
+   "tls": false,
+   "routes": [
+    {
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"AccessKeyId\": \"ASIACONTAINER\", \"SecretAccessKey\": \"containersecret\", \"Token\": \"containertoken\", \"Expiration\": \"2025-12-06T07:46:40Z\"}"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

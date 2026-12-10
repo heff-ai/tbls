@@ -1,0 +1,21 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	_ "unsafe"
+
+	_ "cloud.google.com/go/bigquery"
+	bq "google.golang.org/api/bigquery/v2"
+)
+
+//go:linkname retryableError cloud.google.com/go/bigquery.retryableError
+func retryableError(err error, allowedReasons []string) bool
+
+func main() {
+	for _, d := range []string{`[1`, `{"a":`, `{"description":1}`, `x`, ``, `{"numRows":"x"}`, `{} x`, `{"creationTime":"1.5"}`} {
+		var ret *bq.Table = &bq.Table{}
+		err := json.Unmarshal([]byte(d), &ret)
+		fmt.Printf("%q -> %v retry=%v\n", d, err, retryableError(err, []string{"backendError", "rateLimitExceeded"}))
+	}
+}

@@ -1,0 +1,170 @@
+# drivers-spanner-rs
+
+Pure-Rust port of tbls `drivers/spanner` (`spanner.go`) and the Spanner part of
+`datasource/gcp.go` (`AnalyzeSpanner`, `NewSpannerClient`), including what tbls uses of
+`cloud.google.com/go/spanner` v1.96.1 (grpc-go v1.84.0, gax v2.27.0, Go 1.27.3):
+
+- a multiplexed session (`CreateSession`, gax retry on Unavailable/ResourceExhausted with the
+  30 s timeout and jittered backoff) on a 4-channel pool, with Go's channel and request-id
+  numbering (`x-goog-spanner-request-id: 1.<randIDForProcess>.<client>.<channel>.<n>.<attempt>`);
+- five `Single().Query` calls (`ExecuteStreamingSql`, single-use strong read-only) with the
+  `resumableStreamDecoder` (queue until a new resume token, 128 MiB rule, restart from the last
+  token on Unavailable / some Internal / ResourceExhausted-with-RetryInfo, forever as in Go),
+  `partialResultSetDecoder` (chunked string/list merging) and `Row.Columns` decoding into
+  `string`, `spanner.NullString`, `bool`;
+- `*spanner.Error` texts (`spanner: code = "…", desc = "…", requestID = "…"`, the Unknown and
+  DeadlineExceeded special cases, decode-error decoration), `validDatabaseName`;
+- gRPC over HTTP/2 from `crates/gohttp` (h2c for `SPANNER_EMULATOR_HOST`, TLS + ALPN h2 for
+  `spanner.googleapis.com:443`), HTTP CONNECT tunnels through `HTTPS_PROXY` like grpc-go,
+  per-RPC credentials from `crates/gcpauth`.
+
+Protobuf is hand-written (`src/proto.rs`, `src/pb.rs`): no protoc, no build script. Requests
+are byte-identical to the Go client's (checked against recordings).
+
+Errors are `schema_rs::Error`: `Go(text)` is exactly Go's `err.Error()`; `Unsupported(why)`
+means "fall back to the Go original". The 16 hex digits of `randIDForProcess` in a requestID
+are random per process (crypto/rand), as in Go.
+
+## API
+
+```rust
+// datasource-rs: Analysis::Spanner { project_id, instance_id, database_id, db, env }
+pub fn drivers_spanner_rs::analyze_spanner(db: &str, env: &[(String, String)])
+    -> schema_rs::Result<schema_rs::Schema>;
+// with an explicit gcpauth context (env, HTTP transport for token endpoints, clock):
+pub fn drivers_spanner_rs::analyze_spanner_ctx(db: &str, ctx: &gcpauth::Ctx)
+    -> schema_rs::Result<schema_rs::Schema>;
+// the seam the tests use (transport, per-RPC auth, request-id process part injected):
+pub fn drivers_spanner_rs::analyze_with(db: &str, config: client::Config,
+    transport: &mut dyn grpc::Transport, auth: Option<&dyn client::PerRpcAuth>,
+    rand_id: String) -> schema_rs::Result<schema_rs::Schema>;
+pub fn drivers_spanner_rs::spanner::analyze(client: &mut client::Client, s: &mut Schema)
+    -> schema_rs::Result<()>;   // Spanner.Analyze
+pub fn drivers_spanner_rs::spanner::info() -> schema_rs::Driver; // Spanner.Info
+```
+
+`analyze_spanner` sets `s.name = db` first, as `AnalyzeSpanner` does.
+
+### Glue for cmd-rs / datasource
+
+In `cmd-rs/src/source.rs`:
+
+```rust
+Analysis::Spanner { db, env, .. } => {
+    return Ok(drivers_spanner_rs::analyze_spanner(&db, &spanner_env(&env))?);
+}
+```
+
+`env` is what gcp.go `os.Setenv`s from the DSN (`GOOGLE_APPLICATION_CREDENTIALS` from
+`creds=`/`credentials=`/`google_application_credentials=`). Go's `Setenv` persists for the
+rest of the process, so with two Google DSNs in one run (`tbls diff`) the second still sees the
+first one's variable: keep a process-wide overlay of every `env` pair seen so far (the same one
+for BigQuery) and pass it whole (`spanner_env` above). Values are overlaid on the process
+environment (`gcpauth::ProcessEnv`). Nothing else is needed: the endpoint, emulator, proxy and
+credentials are resolved inside, in Go's order (GOOGLE_APPLICATION_CREDENTIALS_JSON and
+impersonation before `validDatabaseName`, credential detection after it).
+
+## Proof (ADR-008): 0 mismatches
+
+Go oracle: tbls itself (`datasource.Analyze` + `output/json`, probe `tests/fixtures/probes/
+analyze.go.txt`, module with `replace github.com/k1LoW/tbls => /home/user/tbls`), outside
+the repository.
+
+| Compared with Go | Identical | Declined |
+|---|---|---|
+| Cloud Spanner emulator (gcr.io/cloud-spanner-emulator/emulator:latest): 6 databases (`main`, `types` with every column type incl. UUID, TOKENLIST, vectors, PROTO/ENUM, generated/hidden/default columns, check constraints, TTL, sequences, identity, reserved names; `rel` with interleaving (`INTERLEAVE IN` and `IN PARENT … CASCADE/NO ACTION`), multi-column/self/unique-index FKs, NULL_FILTERED/UNIQUE/STORING/interleaved indexes, search and vector indexes, named schemas, views (invoker/definer), change streams, roles, property graph, model; `big` with 300 tables × 41 columns → chunked results; `empty`; `pgdb` PostgreSQL dialect) + 5 error DSNs (missing database/instance/project, escaped name, `span://`) | 11 | 0 |
+| ...same, wire level: every RPC's method, metadata and protobuf bytes (recording gRPC proxy `probes/proxy.go.txt`), replayed offline | 45 RPCs | 0 |
+| Scripted gRPC server (`probes/fakespanner.go.txt`, scenarios `probes/gen_scenarios.py`): every status code incl. Unknown and Code(99), status-message quoting (`\t`, `\r\n`, `%`, Latin-1, CJK, C1 controls), CreateSession retries (incl. the 30 s deadline), per-query errors at each of the 5 positions, request-id ordinals after multi-message/token/last-flag/empty/retried streams, resume tokens, stream restarts (Unavailable, Internal RST_STREAM, ResourceExhausted with RetryInfo), chunk merges and merge errors, NULL/type-mismatch/nil-type/column-count decode errors, early stream end, missing/late metadata, analysis errors (missing parent table, missing PK/FK columns, duplicate tables, empty names) | 77 scenarios, 298 RPCs | 1 |
+| Credential and validation paths before any network use (missing/empty/directory credential files, `creds=` DSN parameters, GOOGLE_APPLICATION_CREDENTIALS_JSON errors and precedence, impersonation lifetime errors, invalid database names with each) | 18 | 0 |
+| `strconv.Quote` (with Go 1.27.3's `IsPrint` tables), `url.QueryEscape`, `validDBPattern` corpus | 6,337 strings | 0 |
+| Live only (not in the offline suite): connection refused, silent server (preface timeout), HTTP/1 server, unresolvable host (each `context deadline exceeded` after 30 s); HTTP CONNECT proxy (2 DSNs, CONNECT request bytes identical incl. Basic auth; a 407 proxy → deadline); real `spanner.googleapis.com` through the agent proxy (2) and directly (1) (`Unauthenticated` / per-RPC credential error); `SPANNER_OPTIMIZER_*`, end-to-end-tracing and AFE headers (wire-identical, 2 DSNs) | 12 | 0 |
+
+Offline tests (`cargo test`, no Go, no network): `tests/replay.rs` — `emulator_replay`,
+`scripted_server` (requests compared with Go's too), `credentials_before_network`,
+`go_text_corpus`. Live tests (`tests/live.rs`), skipped unless set:
+
+```sh
+docker run -d -p 9010:9010 -p 9020:9020 gcr.io/cloud-spanner-emulator/emulator:latest
+python3 tests/fixtures/emulator/setup.py http://localhost:9020
+SPANNER_RS_LIVE_EMULATOR=localhost:9010 cargo test --test live -- --nocapture
+# scripted server: build probes/fakespanner.go.txt as a Go module, run
+#   fakespanner 127.0.0.1:19030 tests/fixtures/fake/scenarios.json /tmp/log.jsonl
+SPANNER_RS_LIVE_SCRIPTED=localhost:19030 cargo test --test live -- --nocapture
+SPANNER_RS_LIVE_GOOGLE=1 cargo test --test live -- --nocapture   # real spanner.googleapis.com
+```
+
+Re-recording: copy `tests/fixtures/probes/*.go.txt` to `cmd/<name>/main.go` of a scratch module
+(`go.mod` = tbls' with `module probe` + the replace), build, start an emulator, run
+`setup.py`, then run `analyze` through `proxy` for `emulator/dsns.txt` (expected +
+`go_wire.jsonl`, gzip them), `fakespanner` for `fake/` (run `gen_scenarios.py` first),
+`record_creds.py` for `creds.json`, `units > units.json` (gzip). `compare.py`, `wirecmp.py`,
+`credcases.sh` are the live Go-vs-Rust comparators used during development.
+
+## Unsupported (declines, never a silent difference)
+
+- A result Value whose kind does not match its column type, or an ARRAY type without element
+  type: Go prints the protobuf with `%v` (protobuf-go's deliberately unstable text format).
+- `ResultSetMetadata` without `RowType` (Go panics: nil pointer).
+- Malformed protobuf in responses (truncation, wire-type mismatches, invalid UTF-8 strings),
+  CreateSession OK without a message.
+- gRPC/HTTP/2 transport anomalies: non-200 HTTP status, missing `grpc-status`, non-gRPC
+  content type, compressed messages other than gzip, stream reset / GOAWAY / broken
+  connection mid-RPC, non-HTTP/2 data on a TLS connection (on the emulator's plain connection
+  it is reproduced as grpc-go's connection failure), TLS servers not negotiating h2.
+- TLS certificate signed by an unknown authority (Go fails at once with grpc-go's
+  `connection error: desc = "transport: authentication handshake failed: …"` text; other TLS
+  failures are retried until the 30 s deadline, which is reproduced).
+- Environment: `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS=true` (DirectPath/ALTS),
+  `GOOGLE_SPANNER_EXPERIMENTAL_LOCATION_API=true`, client-options logging
+  (`GOOGLE_CLOUD_SPANNER_ENABLE_LOG_CLIENT_OPTIONS=true` / `…DISABLE…=false`),
+  `SPANNER_ENABLE_AUTO_TAGGING=true`, `GRPC_GO_LOG_SEVERITY_LEVEL`,
+  `GRPC_GO_LOG_VERBOSITY_LEVEL`, `GOOGLE_SDK_GO_LOGGING_LEVEL`, a non-default
+  `GOOGLE_CLOUD_UNIVERSE_DOMAIN`, non-UTF-8 values, `SPANNER_EMULATOR_HOST` with only a
+  scheme, proxies that are not `http://host:port` (SOCKS, `https://`, no port) or a proxy
+  configuration error (CGI rule).
+- Everything `crates/gcpauth` declines (mTLS/S2A, gdch, AWS/executable/X.509 external
+  accounts, EC keys, …) and the DSNs datasource-rs declines (no instance/database: Go panics).
+
+Supported from the environment: `SPANNER_EMULATOR_HOST` (with `http://`, `https://`,
+`passthrough:///` prefixes), `SPANNER_OPTIMIZER_VERSION`,
+`SPANNER_OPTIMIZER_STATISTICS_PACKAGE`, `SPANNER_ENABLE_END_TO_END_TRACING`,
+`SPANNER_DISABLE_AFE_SERVER_TIMING=false`, `HTTPS_PROXY`/`NO_PROXY` (CONNECT, Basic auth), and
+all of gcp.go's credential variables (via gcpauth).
+
+## Deliberately not reproduced (no output effect; for the user's review)
+
+- **Built-in client metrics.** Outside the emulator, and unless
+  `SPANNER_DISABLE_BUILTIN_METRICS=true`, the Go client detects the GCP resource and exports
+  client-side metrics (OpenTelemetry) to `monitoring.googleapis.com` in the background and at
+  `Close`; failures are not printed (verified: no stderr with a rejected key). The Rust port
+  sends no telemetry. Credential errors the exporter's construction would raise first are the
+  same texts as the Spanner client's (verified for every offline credential case).
+- Transport details: HTTP/2 SETTINGS/window sizes, keepalive pings (120 s), the exact
+  `grpc-timeout` value (computed from the remaining deadline the same way), session creation
+  started at the first query instead of asynchronously at `NewClient` (no visible effect: tbls
+  queries immediately).
+
+## Requires live-account verification
+
+Not provable offline or with the emulator (Go and Rust were compared live only for the
+`Unauthenticated` path on real Spanner):
+
+- A successful analysis of a real Cloud Spanner database (GoogleSQL and PostgreSQL dialect)
+  with real credentials: production `INFORMATION_SCHEMA` contents for features the emulator
+  may model differently (change streams, search/vector indexes, named schemas, property
+  graphs, models, placements/locality groups), real resume tokens and chunk sizes (resume-token
+  queueing and stream restarts are covered by the scripted server only).
+- Real token sources end to end (service-account self-signed JWT accepted by Spanner,
+  authorized_user, GCE metadata, impersonation, external accounts — gcpauth's scope) and the
+  `x-goog-user-project` quota-project header.
+- Real IAM failures (PermissionDenied texts pass through from the server unchanged).
+- The built-in metrics export above (absent in Rust).
+
+## Pure Rust
+
+`cargo tree -e normal,build --target all`: 112 crates, no `*-sys`, no `cc`/`bindgen`/`cmake`,
+no `links =`, no ring/aws-lc/openssl/native-tls, no WASM. Build scripts (cpufeatures,
+curve25519-dalek, generic-array, getrandom, libc, libm, num-bigint-dig, num-traits, paste,
+proc-macro2, quote, rustls, zerocopy) only probe `rustc --version`/cfgs. TLS is rustls with
+rustls-rustcrypto (via gohttp); randomness is getrandom (OS, via libc); `wasi`/`r-efi` appear
+only as getrandom's target-specific Rust crates for wasm/UEFI targets.

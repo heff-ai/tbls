@@ -24,7 +24,7 @@ mod bq;
 /// The `ddl/` port (`rust/ddl-rs/src/port.rs`), compiled here rather than linked through the
 /// ddl-rs bridge crate, whose generated FFI symbols would clash with other bridges in one binary.
 #[path = "../../ddl-rs/src/port.rs"]
-#[allow(dead_code)]
+#[allow(dead_code, clippy::unwrap_used)]
 mod ddl;
 pub mod gojson;
 mod gotypes;

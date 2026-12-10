@@ -254,3 +254,27 @@ Consequences: the dependency tree of `rust/app` has no C, FFI or WASM (only the 
 `libc`/`windows-sys`; `ring` appears in Cargo.lock as a disabled optional dependency of
 rustls-webpki and is never built). Test databases are written by the Go original's go-sqlite3,
 outside the Rust tree.
+
+## ADR-017 (proposed, awaiting the user's approval): deterministic names for SQLite's random column-name suffix
+Context: `sqlite3ColumnsFromExprList` names the 2nd..5th result columns of one name `a:1`..`a:4`,
+then draws the suffix from `sqlite3_randomness`, a ChaCha20 stream seeded once per process from
+`/dev/urandom` (`unixRandomness`). Three runs of the same go-sqlite3 probe named the 6th column
+`a:1201448407`, `a:714301139`, `a:456915085`: the Go original's output for such a view is not
+reproducible, so no fixed answer can match it. `sqlite-catalog` models each draw with a number SQLite
+can never print (so collisions, `:digits` stripping and propagation stay exact; a view whose error or
+outer query hides the suffix answers exactly) and answers `Unsupported` when a view's own columns
+carry one (12 + 9 statements of the views5 / views6 corpora).
+Proposal: when the Go fallback is gone, answer such views with the draw replaced by the counter
+(`a:5`, `a:6`, ...; one of the outputs SQLite can produce, the same on every run). Implemented behind
+`Database::set_deterministic_suffixes(true)` (off by default; tested by `random_suffix_views`
+against the views5 answers: identical except the random digits). Not enabled in `drivers-sqlite-rs`
+until approved.
+
+## ADR-018 (open question for the user): text that is not valid in the database encoding
+Context: SQLite passes such bytes through `sqlite3_column_text`, and go-sqlite3 into Go strings; tbls
+then writes them raw (Markdown, DOT, ...) or replaced by U+FFFD per byte (JSON). The Rust port's
+values (`sqlite-catalog`, `schema-rs`, every output crate) are Rust strings. In the corrupted
+corpora this is now the main remaining `Unsupported` cause (134 of 1,500 mutated2 databases).
+Options: (a) keep declining (current); (b) carry byte strings from the reader through `schema-rs`
+to every output, reproducing Go's per-format behavior. (b) changes shared crates outside the
+SQLite driver and needs the user's decision.

@@ -27,6 +27,10 @@ pub enum Layer {
     ClockSkew,
     /// `aws.RequestCanceledError` (`CanceledError() == true`): `request canceled, `.
     RequestCanceled,
+    /// A wrapper with `RetryableError() == true` and the wrapped text (imds `retryableError`).
+    Retryable,
+    /// A wrapper with `RetryableError() == false` and the wrapped text.
+    NotRetryable,
 }
 
 /// The innermost error.
@@ -49,6 +53,13 @@ pub enum Leaf {
     },
     /// `errors.Join(a, b)`.
     Join(Box<GoError>, Box<GoError>),
+    /// endpointcreds' `*client.EndpointError` (`<code>: <message>`, with its own
+    /// `HTTPStatusCode()`; a modeled API error).
+    Endpoint {
+        code: String,
+        message: String,
+        status: u16,
+    },
 }
 
 /// A `*net.DNSError`'s `IsNotFound` and `Temporary()`.
@@ -117,7 +128,8 @@ impl GoError {
     /// The first `RetryableError()` in the chain.
     pub fn retryable_error(&self) -> Option<bool> {
         self.visit(&mut |i| match i {
-            Item::Layer(Layer::ClockSkew) => Some(true),
+            Item::Layer(Layer::ClockSkew) | Item::Layer(Layer::Retryable) => Some(true),
+            Item::Layer(Layer::NotRetryable) => Some(false),
             _ => None,
         })
     }
@@ -160,7 +172,8 @@ impl GoError {
     pub fn http_status(&self) -> Option<u16> {
         self.visit(&mut |i| match i {
             Item::Layer(Layer::AwsResponse { status, .. })
-            | Item::Layer(Layer::SmithyResponse { status }) => Some(*status),
+            | Item::Layer(Layer::SmithyResponse { status })
+            | Item::Leaf(Leaf::Endpoint { status, .. }) => Some(*status),
             _ => None,
         })
     }
@@ -169,6 +182,7 @@ impl GoError {
     pub fn error_code(&self) -> Option<(String, bool)> {
         self.visit(&mut |i| match i {
             Item::Leaf(Leaf::Api { code, modeled, .. }) => Some((code.clone(), *modeled)),
+            Item::Leaf(Leaf::Endpoint { code, .. }) => Some((code.clone(), true)),
             _ => None,
         })
     }
@@ -196,6 +210,7 @@ impl fmt::Display for GoError {
                 Layer::Deserialization => f.write_str("deserialization failed, ")?,
                 Layer::ClockSkew => f.write_str("Probable clock skew error: ")?,
                 Layer::RequestCanceled => f.write_str("request canceled, ")?,
+                Layer::Retryable | Layer::NotRetryable => {}
             }
         }
         match &self.leaf {
@@ -208,6 +223,7 @@ impl fmt::Display for GoError {
             Leaf::Api { code, message, .. } => write!(f, "{code}: {message}"),
             Leaf::Url { text, .. } => f.write_str(text),
             Leaf::Join(a, b) => write!(f, "{a}\n{b}"),
+            Leaf::Endpoint { code, message, .. } => write!(f, "{code}: {message}"),
         }
     }
 }

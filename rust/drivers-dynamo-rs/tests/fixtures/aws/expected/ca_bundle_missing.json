@@ -1,0 +1,6 @@
+{
+ "error": "open $TMP/nope.pem: no such file or directory",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

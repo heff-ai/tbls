@@ -114,7 +114,9 @@ pub fn prepare(z: &[u8]) -> Result<(Stmt, usize)> {
     if tok.0 == 0 {
         return Ok((Stmt::Empty, z.len()));
     }
-    let text = |t: (u8, usize, usize)| String::from_utf8_lossy(z.get(t.1..t.2).unwrap_or_default()).into_owned();
+    let text = |t: (u8, usize, usize)| {
+        String::from_utf8_lossy(z.get(t.1..t.2).unwrap_or_default()).into_owned()
+    };
     if tok.0 != tk::PRAGMA {
         if !STATEMENT_START.contains(&tok.0) {
             // No statement begins with this token (an identifier, a fallback keyword ...).
@@ -125,7 +127,13 @@ pub fn prepare(z: &[u8]) -> Result<(Stmt, usize)> {
         let t = next(&mut i, &mut last)?;
         let complete_alone = matches!(
             tok.0,
-            tk::BEGIN | tk::COMMIT | tk::END | tk::ROLLBACK | tk::VACUUM | tk::REINDEX | tk::ANALYZE
+            tk::BEGIN
+                | tk::COMMIT
+                | tk::END
+                | tk::ROLLBACK
+                | tk::VACUUM
+                | tk::REINDEX
+                | tk::ANALYZE
         );
         if t.0 == 0 && !complete_alone {
             return Err(Error::Sqlite("incomplete input".into()));
@@ -164,7 +172,10 @@ pub fn prepare(z: &[u8]) -> Result<(Stmt, usize)> {
                 return Err(syntax_error(z, v.1, v.2));
             }
         } else if !(is_nm(v.0)
-            || matches!(v.0, tk::INTEGER | tk::FLOAT | tk::ON | tk::DELETE | tk::DEFAULT))
+            || matches!(
+                v.0,
+                tk::INTEGER | tk::FLOAT | tk::ON | tk::DELETE | tk::DEFAULT
+            ))
         {
             return Err(syntax_error(z, v.1, v.2));
         }
@@ -188,10 +199,7 @@ pub fn prepare(z: &[u8]) -> Result<(Stmt, usize)> {
         0 => z.len(),
         _ => return Err(syntax_error(z, t.1, t.2)),
     };
-    Ok((
-        Stmt::Pragma { schema, name, arg },
-        tail,
-    ))
+    Ok((Stmt::Pragma { schema, name, arg }, tail))
 }
 
 /// Go's `strings.TrimSpace` (Unicode white space).
@@ -233,7 +241,10 @@ mod tests {
     #[test]
     fn spliced_names() {
         assert_eq!(err("PRAGMA table_xinfo(`a`b`)"), "near \"b\": syntax error");
-        assert_eq!(err("PRAGMA table_xinfo(`a\0b`)"), "unrecognized token: \"`a\"");
+        assert_eq!(
+            err("PRAGMA table_xinfo(`a\0b`)"),
+            "unrecognized token: \"`a\""
+        );
         assert_eq!(err("PRAGMA table_xinfo(`a`"), "incomplete input");
         let a = Stmt::Pragma {
             schema: None,
@@ -241,10 +252,15 @@ mod tests {
             arg: Some("a".into()),
         };
         // A comment after the statement is part of it (the tail is empty) ...
-        assert_eq!(statements("PRAGMA table_xinfo(`a`)--`)").ok(), Some(vec![a]));
+        assert_eq!(
+            statements("PRAGMA table_xinfo(`a`)--`)").ok(),
+            Some(vec![a])
+        );
         // ... but after a semicolon it is an empty statement of its own.
         assert_eq!(
-            statements("PRAGMA table_xinfo(`a`); --`)").ok().map(|v| v.len()),
+            statements("PRAGMA table_xinfo(`a`); --`)")
+                .ok()
+                .map(|v| v.len()),
             Some(2)
         );
         assert!(matches!(

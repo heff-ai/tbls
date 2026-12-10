@@ -19,7 +19,7 @@ pub enum Mode {
 
 impl Mode {
     /// `ModeFromString`.
-    pub fn from_str(s: &str) -> Result<Mode> {
+    pub fn parse(s: &str) -> Result<Mode> {
         if !s.is_ascii() {
             return Err(Error::Unsupported(
                 "a non-ASCII read preference (Unicode lower-casing)".into(),

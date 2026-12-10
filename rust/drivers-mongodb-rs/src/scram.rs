@@ -29,6 +29,20 @@ impl Mechanism {
 
 const MIN_ITERATIONS: u32 = 4096;
 
+/// Characters SASLprep (RFC 4013, xdg-go/stringprep: B.1 and C.1.2 mappings, NFKC, the C.*
+/// and A.1 prohibitions, bidi rules) leaves as they are: printable ASCII, and the letters of
+/// Latin-1 Supplement and Latin Extended-A that are assigned in Unicode 3.2 and have no
+/// compatibility decomposition (their NFKC form is themselves). A password made of these is
+/// its own SASLprep output; any other password is declined.
+pub fn saslprep_identity(c: char) -> bool {
+    match c as u32 {
+        0x20..=0x7e => true,
+        0xc0..=0xff => c != '\u{d7}' && c != '\u{f7}',
+        0x100..=0x17e => !matches!(c as u32, 0x132 | 0x133 | 0x13f | 0x140 | 0x149),
+        _ => false,
+    }
+}
+
 fn b64() -> base64::engine::GeneralPurpose {
     base64::engine::general_purpose::STANDARD
 }
@@ -64,9 +78,9 @@ impl Client {
                     .into_bytes()
             }
             Mechanism::Sha256 => {
-                if !password.bytes().all(|b| (0x20..0x7f).contains(&b)) {
+                if !password.chars().all(saslprep_identity) {
                     return Err(unsupported(
-                        "SASLprep of a password that is not printable ASCII",
+                        "SASLprep of a password with characters outside printable ASCII and Latin-1/Latin Extended-A letters",
                     ));
                 }
                 password.as_bytes().to_vec()

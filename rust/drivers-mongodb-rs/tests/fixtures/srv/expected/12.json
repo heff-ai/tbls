@@ -1,0 +1,8 @@
+{
+ "dsn": "mongodb+srv://oddtxt.mock.test/mockdb?tls=false",
+ "error": "error parsing uri: Invalid TXT record",
+ "extra": null,
+ "json": null,
+ "random": false,
+ "requests": ""
+}

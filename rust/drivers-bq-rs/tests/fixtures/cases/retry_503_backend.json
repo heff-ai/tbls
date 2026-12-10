@@ -1,0 +1,32 @@
+{
+ "args": [
+  "out",
+  "bq://proj/ds?creds={{W}}/home/creds.json"
+ ],
+ "env": {},
+ "files": {
+  "home/creds.json": "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\"}"
+ },
+ "name": "retry_503_backend",
+ "scenario": {
+  "routes": [
+   {
+    "body": "{\"error\": {\"code\": 503, \"message\": \"backend\", \"errors\": [{\"reason\": \"backendError\", \"message\": \"backend\"}]}}",
+    "status": 503,
+    "times": 2,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#dataset\", \"id\": \"proj:ds\", \"datasetReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\"}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"tables\": []}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=&prettyPrint=false"
+   }
+  ]
+ },
+ "timeout": 90
+}

@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Adversarial object names for rust/crates/sqlite-catalog (corpus `names`): tables, indexes
+and views whose names contain a backtick or a NUL, so that the driver's
+fmt.Sprintf("PRAGMA table_xinfo(`%s`)", name) becomes other SQL text (syntax errors,
+illegal tokens, several statements, comments, other pragmas). NULs are written with
+PRAGMA writable_schema (SQLite compares the schema names as C strings, so the schema loads).
+No name injects a statement that writes: go-sqlite3 would run it on the database.
+
+usage: names.py <out sql dir>
+One statement per line (built with `gen buildlines`)."""
+import os, sys
+
+OUT = sys.argv[1]
+os.makedirs(OUT, exist_ok=True)
+
+NAMES = [
+    'a`b', '`', '``', 'a`', '`a', 'a``b', 'x`)', 'x`) ', 'x`)--', 'x`); ', 'x`);', 'x`) ;',
+    'x`);PRAGMA table_xinfo(`y', 'x`);PRAGMA index_list(`y', 'x`);PRAGMA nosuch(`y',
+    'x`) ;', 'x`)/*', 'x`)/* */', 'x`);;', 'x` ', ' `x', 'x`.`y', 'main`.`x', 'x`=`y',
+    'x`)=`y', '`) --', 'x`);PRAGMA main.table_info(`y', 'x`);PRAGMA nosuchdb.table_info(`y',
+    'x`);PRAGMA table_info=`y', 'x`);PRAGMA table_info(-1);--', 'x`);PRAGMA table_info(+1);--',
+    'x`);PRAGMA table_info(ON);--', 'x`);PRAGMA table_info;--', 'x`);PRAGMA table_info=y;--',
+    'x`)$', 'x`)#', 'x`)\x01', 'x`)　', 'x`);　PRAGMA table_xinfo(`y', 'x`);\t\n',
+    'x`);--\n', 'x`) -- c\n;', 'x`);PRAGMA "table_info"(\'y\');--', 'x`);PRAGMA table_info(`',
+    'x`);PRAGMA table_info(x', 'x`);PRAGMA', 'x`);PRAGMA table_info(1.5);--',
+    'x`);PRAGMA index_info(`y', 'x`);PRAGMA foreign_key_list(`y', 'x`);PRAGMA TABLE_XINFO(`y',
+    'x`);EXPLAIN PRAGMA x;--', 'x`);PRAGMA table_info(DEFAULT);--', 'x`);PRAGMA temp.x;--',
+    'x`);PRAGMA "main".table_info(y);--', 'x`);PRAGMA table_info(y) x;--', 'x`) x', 'x`(',
+    'x`);/*', "x`);PRAGMA table_info('y');--", 'x`);select', 'y`', 'x`);PRAGMA table_info(y);;;',
+    'x`);   ;   ;', 'x`);PRAGMA journal_mode;--',
+]
+
+
+def q(n):
+    return '"' + n.replace('"', '""') + '"'
+
+
+def hexs(b):
+    return "CAST(X'" + b.hex() + "' AS TEXT)"
+
+
+scripts = []
+# Each database: a few named tables (with an index each), a referenced table y, a view.
+chunk = 6
+for k in range(0, len(NAMES), chunk):
+    names = NAMES[k:k + chunk]
+    lines = ['CREATE TABLE y (id INTEGER PRIMARY KEY, v TEXT);', 'CREATE INDEX "y`i" ON y (v);']
+    fix = []
+    for j, n in enumerate(names):
+        if '\n' in n:
+            # One statement per line: create with a placeholder, then rename in the schema.
+            ph = f'nlph{j}'
+            fix.append((ph, n))
+            n = ph
+        lines.append(f'CREATE TABLE {q(n)} (id INTEGER PRIMARY KEY, a TEXT UNIQUE, b REFERENCES y);')
+        lines.append(f'CREATE INDEX {q(n + "_i" + str(j))} ON {q(n)} (b);')
+    lines.append(f'CREATE VIEW {q(names[0] + "_v")} AS SELECT 1 AS a;')
+    if fix:
+        lines.append('PRAGMA writable_schema = ON;')
+        for ph, n in fix:
+            e = hexs(n.replace('"', '""').encode())
+            for col in ['sql', 'name', 'tbl_name']:
+                lines.append(f"UPDATE sqlite_master SET {col} = replace({col}, '{ph}', {e});")
+        lines.append('PRAGMA writable_schema = OFF;')
+    scripts.append((f'n{k // chunk:02d}', lines))
+
+# NUL in names (sqlite_master.name and tbl_name) via writable_schema. SQLite reads the schema
+# rows as C strings: the part before the NUL must be the name in the SQL (z0x load; the
+# index of z1x keeps its NUL in the wrong place, so its schema is malformed).
+nul = [b'a\x00b', b'\x00', b'x\x00`', b'q\x00);', b'`\x00`', b'n\x00)--']
+for broken in (False, True):
+    for k, raw in enumerate(nul):
+        base = raw.split(b'\x00')[0].decode()
+        rest = raw[len(base):]
+        iraw = raw + b'i' if broken else base.encode() + b'i' + rest
+        lines = ['CREATE TABLE y (id INTEGER PRIMARY KEY, v TEXT);']
+        lines.append(f'CREATE TABLE {q(base)} (id INTEGER PRIMARY KEY, a TEXT UNIQUE);')
+        lines.append(f'CREATE INDEX {q(base + "i")} ON {q(base)} (a);')
+        lines.append('PRAGMA writable_schema = ON;')
+        lit = lambda t: "'" + t.replace("'", "''") + "'"
+        lines.append(f"UPDATE sqlite_master SET name = {hexs(iraw)} WHERE name = {lit(base + 'i')};")
+        lines.append(f"UPDATE sqlite_master SET tbl_name = {hexs(raw)} WHERE tbl_name = {lit(base)};")
+        lines.append(f"UPDATE sqlite_master SET name = {hexs(raw)} WHERE name = {lit(base)};")
+        lines.append('PRAGMA writable_schema = OFF;')
+        scripts.append((f'z{int(broken)}{k}', lines))
+
+for name, lines in scripts:
+    with open(os.path.join(OUT, name + '.sql'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(l.replace('\n', ' ') if False else l for l in lines) + '\n')
+print('written', len(scripts))

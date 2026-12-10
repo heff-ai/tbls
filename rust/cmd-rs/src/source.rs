@@ -76,13 +76,44 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
             schema_name,
             env,
         } => {
+            let env = setenv(env);
             return Ok(drivers_dynamo_rs::analyze_dynamodb(
                 &region,
                 &schema_name,
                 &env,
             )?);
         }
+        Analysis::Bigquery {
+            project_id,
+            dataset_id,
+            schema_name,
+            env,
+        } => {
+            let env = setenv(env);
+            return Ok(drivers_bq_rs::analyze_bigquery(
+                &project_id,
+                &dataset_id,
+                &schema_name,
+                &env,
+            )?);
+        }
+        Analysis::Spanner { db, env, .. } => {
+            let env = setenv(env);
+            return Ok(drivers_spanner_rs::analyze_spanner(&db, &env)?);
+        }
         _ => return decline("data source not ported yet"),
     }
     Ok(s)
+}
+
+/// Go's `os.Setenv` calls in `datasource` last for the whole process: the second DSN of
+/// `tbls diff` still sees what the first one set. Keeps that overlay and returns all of it.
+fn setenv(env: Vec<(String, String)>) -> Vec<(String, String)> {
+    static ENV: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+    let mut all = ENV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    for (k, v) in env {
+        all.retain(|(key, _)| *key != k);
+        all.push((k, v));
+    }
+    all.clone()
 }

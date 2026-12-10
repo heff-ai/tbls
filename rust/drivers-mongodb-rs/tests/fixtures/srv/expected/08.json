@@ -1,0 +1,8 @@
+{
+ "dsn": "mongodb+srv://empty.mock.test/mockdb?tls=false",
+ "error": "error parsing uri: lookup _mongodb._tcp.empty.mock.test on 127.0.0.1:53: no such host",
+ "extra": null,
+ "json": null,
+ "random": false,
+ "requests": ""
+}

@@ -21,7 +21,6 @@ pub(crate) struct V<'a> {
     pub ty: usize,
 }
 
-
 impl<'a> V<'a> {
     pub fn new(v: &'a Val, ty: usize) -> Self {
         V { v, ty }
@@ -89,7 +88,9 @@ pub fn dataset_metadata(root: &Val) -> Result<DatasetMetadata> {
         let ds = a.f("dataset");
         if !ds.is_nil() {
             if ds.f("dataset").is_nil() {
-                return Err(panic_decline("an access entry's dataset without a dataset reference"));
+                return Err(panic_decline(
+                    "an access entry's dataset without a dataset reference",
+                ));
             }
             continue;
         }
@@ -288,9 +289,15 @@ mod tests {
 
     #[test]
     fn base64_errors() {
-        assert_eq!(raw_std_base64_check("YQ="), Err("illegal base64 data at input byte 2".into()));
+        assert_eq!(
+            raw_std_base64_check("YQ="),
+            Err("illegal base64 data at input byte 2".into())
+        );
         assert_eq!(raw_std_base64_check("Y\nQ"), Ok(()));
-        assert_eq!(raw_std_base64_check("Y"), Err("illegal base64 data at input byte 0".into()));
+        assert_eq!(
+            raw_std_base64_check("Y"),
+            Err("illegal base64 data at input byte 0".into())
+        );
         assert_eq!(raw_std_base64_check(""), Ok(()));
     }
 }

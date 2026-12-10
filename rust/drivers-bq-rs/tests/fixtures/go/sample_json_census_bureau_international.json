@@ -1,0 +1,236 @@
+{
+ "code": 0,
+ "docs": {},
+ "requests": [
+  {
+   "body": "client_id=cid&client_secret=csec&grant_type=refresh_token&refresh_token=rtok",
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Content-Length": [
+     "76"
+    ],
+    "Content-Type": [
+     "application/x-www-form-urlencoded"
+    ],
+    "User-Agent": [
+     "Go-http-client/1.1"
+    ]
+   },
+   "host": "oauth2.googleapis.com",
+   "method": "POST",
+   "uri": "/token"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/census_bureau_international?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/census_bureau_international/tables?alt=json&pageToken=&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/census_bureau_international/tables/age_specific_fertility_rates?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/census_bureau_international/tables/birth_death_growth_rates?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/census_bureau_international/tables/country_names_area?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/census_bureau_international/tables/midyear_population?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/census_bureau_international/tables?alt=json&pageToken=page2token%3D%3D&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/census_bureau_international/tables/midyear_population_5yr_age_sex?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/census_bureau_international/tables/midyear_population_age_sex?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/census_bureau_international/tables/midyear_population_agespecific?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/bigquery-public-data/datasets/census_bureau_international/tables/mortality_life_expectancy?alt=json&prettyPrint=false"
+  }
+ ],
+ "stdout": "{\n  \"name\": \"bigquery-public-data:census_bureau_international\",\n  \"desc\": \"Data Updated On : 2022-08-08\\nOverview: The United States Census Bureau\u2019s international dataset provides estimates of country populations since 1950 and projections through 2050. Specifically, the dataset includes midyear population figures broken down by age and gender assignment at birth. Additionally, time-series data is provided for attributes including fertility rates, birth rates, death rates, and migration rates.\\n\\nUpdate frequency: Historic (none)\\n\\nDataset source: United States Census Bureau\\n\\nTerms of use: This dataset is publicly available for anyone to use under the following terms provided by the Dataset Source -\u00a0http://www.data.gov/privacy-policy#data_policy\u00a0- and is provided \\\"AS IS\\\" without any warranty, express or implied, from Google. Google disclaims all liability for any damages, direct or indirect, resulting from the use of the dataset.\\n\\nSee the GCP Marketplace listing for more details and sample queries: https://console.cloud.google.com/marketplace/details/united-states-census-bureau/international-census-data\",\n  \"tables\": [\n    {\n      \"name\": \"age_specific_fertility_rates\",\n      \"type\": \"TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"country_code\",\n          \"type\": \"STRING\",\n          \"nullable\": false,\n          \"comment\": \"Federal Information Processing Standard (FIPS) country/area code\"\n        },\n        {\n          \"name\": \"country_name\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Country or area name\"\n        },\n        {\n          \"name\": \"year\",\n          \"type\": \"INTEGER\",\n          \"nullable\": false,\n          \"comment\": \"Year\"\n        },\n        {\n          \"name\": \"fertility_rate_15_19\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Age specific fertility rate for age 15-19 (births per 1,000 population)\"\n        },\n        {\n          \"name\": \"fertility_rate_20_24\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Age specific fertility rate for age 20-24 (births per 1,000 population)\"\n        },\n        {\n          \"name\": \"fertility_rate_25_29\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Age specific fertility rate for age 25-29 (births per 1,000 population)\"\n        },\n        {\n          \"name\": \"fertility_rate_30_34\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Age specific fertility rate for age 30-34 (births per 1,000 population)\"\n        },\n        {\n          \"name\": \"fertility_rate_35_39\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Age specific fertility rate for age 35-39 (births per 1,000 population)\"\n        },\n        {\n          \"name\": \"fertility_rate_40_44\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Age specific fertility rate for age 40-44 (births per 1,000 population)\"\n        },\n        {\n          \"name\": \"fertility_rate_45_49\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Age specific fertility rate for age 45-49 (births per 1,000 population)\"\n        },\n        {\n          \"name\": \"total_fertility_rate\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Total fertility rate (lifetime births per woman)\"\n        },\n        {\n          \"name\": \"gross_reproduction_rate\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Gross reproduction rate (lifetime female births per woman)\"\n        },\n        {\n          \"name\": \"sex_ratio_at_birth\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Sex ratio at birth (male births per female birth)\"\n        }\n      ],\n      \"labels\": [\n        {\n          \"name\": \"freebqcovid:\"\n        }\n      ]\n    },\n    {\n      \"name\": \"birth_death_growth_rates\",\n      \"type\": \"TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"country_code\",\n          \"type\": \"STRING\",\n          \"nullable\": false,\n          \"comment\": \"Federal Information Processing Standard (FIPS) country/area code\"\n        },\n        {\n          \"name\": \"country_name\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Country or area name\"\n        },\n        {\n          \"name\": \"year\",\n          \"type\": \"INTEGER\",\n          \"nullable\": false,\n          \"comment\": \"Year\"\n        },\n        {\n          \"name\": \"crude_birth_rate\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Crude birth rate (births per 1,000 population)\"\n        },\n        {\n          \"name\": \"crude_death_rate\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Crude death rate (deaths per 1,000 population)\"\n        },\n        {\n          \"name\": \"net_migration\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Net migration rate (net number of migrants per 1,000 population)\"\n        },\n        {\n          \"name\": \"rate_natural_increase\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Rate of natural increase (percent)\"\n        },\n        {\n          \"name\": \"growth_rate\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Growth rate (percent)\"\n        }\n      ],\n      \"labels\": [\n        {\n          \"name\": \"freebqcovid:\"\n        }\n      ]\n    },\n    {\n      \"name\": \"country_names_area\",\n      \"type\": \"TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"country_code\",\n          \"type\": \"STRING\",\n          \"nullable\": false,\n          \"comment\": \"Federal Information Processing Standard (FIPS) country/area code\"\n        },\n        {\n          \"name\": \"country_name\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Country or area name\"\n        },\n        {\n          \"name\": \"country_area\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Area in square kilometers\"\n        }\n      ],\n      \"labels\": [\n        {\n          \"name\": \"freebqcovid:\"\n        }\n      ]\n    },\n    {\n      \"name\": \"midyear_population\",\n      \"type\": \"TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"country_code\",\n          \"type\": \"STRING\",\n          \"nullable\": false,\n          \"comment\": \"Federal Information Processing Standard (FIPS) country/area code\"\n        },\n        {\n          \"name\": \"country_name\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Country or area name\"\n        },\n        {\n          \"name\": \"year\",\n          \"type\": \"INTEGER\",\n          \"nullable\": false,\n          \"comment\": \"Year\"\n        },\n        {\n          \"name\": \"midyear_population\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Both sexes midyear population\"\n        }\n      ],\n      \"labels\": [\n        {\n          \"name\": \"freebqcovid:\"\n        }\n      ]\n    },\n    {\n      \"name\": \"midyear_population_5yr_age_sex\",\n      \"type\": \"TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"country_code\",\n          \"type\": \"STRING\",\n          \"nullable\": false,\n          \"comment\": \"Federal Information Processing Standard (FIPS) country/area code\"\n        },\n        {\n          \"name\": \"country_name\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Country or area name\"\n        },\n        {\n          \"name\": \"year\",\n          \"type\": \"INTEGER\",\n          \"nullable\": false,\n          \"comment\": \"Year\"\n        },\n        {\n          \"name\": \"total_flag\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Total flag: \\\"*\\\"=Total, all ages; \\\"A\\\"=Individual age group\"\n        },\n        {\n          \"name\": \"starting_age\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Starting age (0 to 100)\"\n        },\n        {\n          \"name\": \"age_group_indicator\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Age group indicator: \\\"-\\\"=5-year age group; \\\"+\\\"=open-ended age group\"\n        },\n        {\n          \"name\": \"ending_age\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Ending age (4 to 99; set to 0 if G=\\\"+\\\")\"\n        },\n        {\n          \"name\": \"midyear_population\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Both sexes midyear population in the age group\"\n        },\n        {\n          \"name\": \"midyear_population_male\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Male midyear population in the age group\"\n        },\n        {\n          \"name\": \"midyear_population_female\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Female midyear population in the age group\"\n        }\n      ],\n      \"labels\": [\n        {\n          \"name\": \"freebqcovid:\"\n        }\n      ]\n    },\n    {\n      \"name\": \"midyear_population_age_sex\",\n      \"type\": \"TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"country_code\",\n          \"type\": \"STRING\",\n          \"nullable\": false,\n          \"comment\": \"Federal Information Processing Standard (FIPS) country/area code\"\n        },\n        {\n          \"name\": \"country_name\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Country or area name\"\n        },\n        {\n          \"name\": \"year\",\n          \"type\": \"INTEGER\",\n          \"nullable\": false,\n          \"comment\": \"Year\"\n        },\n        {\n          \"name\": \"sex\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Gender\"\n        },\n        {\n          \"name\": \"max_age\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"The last age in the distribution with a value greater than zero\"\n        },\n        {\n          \"name\": \"population_age_0\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 0\"\n        },\n        {\n          \"name\": \"population_age_1\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 1\"\n        },\n        {\n          \"name\": \"population_age_2\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 2\"\n        },\n        {\n          \"name\": \"population_age_3\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 3\"\n        },\n        {\n          \"name\": \"population_age_4\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 4\"\n        },\n        {\n          \"name\": \"population_age_5\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 5\"\n        },\n        {\n          \"name\": \"population_age_6\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 6\"\n        },\n        {\n          \"name\": \"population_age_7\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 7\"\n        },\n        {\n          \"name\": \"population_age_8\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 8\"\n        },\n        {\n          \"name\": \"population_age_9\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 9\"\n        },\n        {\n          \"name\": \"population_age_10\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 10\"\n        },\n        {\n          \"name\": \"population_age_11\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 11\"\n        },\n        {\n          \"name\": \"population_age_12\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 12\"\n        },\n        {\n          \"name\": \"population_age_13\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 13\"\n        },\n        {\n          \"name\": \"population_age_14\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 14\"\n        },\n        {\n          \"name\": \"population_age_15\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 15\"\n        },\n        {\n          \"name\": \"population_age_16\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 16\"\n        },\n        {\n          \"name\": \"population_age_17\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 17\"\n        },\n        {\n          \"name\": \"population_age_18\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 18\"\n        },\n        {\n          \"name\": \"population_age_19\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 19\"\n        },\n        {\n          \"name\": \"population_age_20\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 20\"\n        },\n        {\n          \"name\": \"population_age_21\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 21\"\n        },\n        {\n          \"name\": \"population_age_22\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 22\"\n        },\n        {\n          \"name\": \"population_age_23\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 23\"\n        },\n        {\n          \"name\": \"population_age_24\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 24\"\n        },\n        {\n          \"name\": \"population_age_25\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 25\"\n        },\n        {\n          \"name\": \"population_age_26\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 26\"\n        },\n        {\n          \"name\": \"population_age_27\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 27\"\n        },\n        {\n          \"name\": \"population_age_28\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 28\"\n        },\n        {\n          \"name\": \"population_age_29\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 29\"\n        },\n        {\n          \"name\": \"population_age_30\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 30\"\n        },\n        {\n          \"name\": \"population_age_31\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 31\"\n        },\n        {\n          \"name\": \"population_age_32\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 32\"\n        },\n        {\n          \"name\": \"population_age_33\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 33\"\n        },\n        {\n          \"name\": \"population_age_34\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 34\"\n        },\n        {\n          \"name\": \"population_age_35\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 35\"\n        },\n        {\n          \"name\": \"population_age_36\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 36\"\n        },\n        {\n          \"name\": \"population_age_37\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 37\"\n        },\n        {\n          \"name\": \"population_age_38\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 38\"\n        },\n        {\n          \"name\": \"population_age_39\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 39\"\n        },\n        {\n          \"name\": \"population_age_40\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 40\"\n        },\n        {\n          \"name\": \"population_age_41\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 41\"\n        },\n        {\n          \"name\": \"population_age_42\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 42\"\n        },\n        {\n          \"name\": \"population_age_43\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 43\"\n        },\n        {\n          \"name\": \"population_age_44\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 44\"\n        },\n        {\n          \"name\": \"population_age_45\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 45\"\n        },\n        {\n          \"name\": \"population_age_46\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 46\"\n        },\n        {\n          \"name\": \"population_age_47\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 47\"\n        },\n        {\n          \"name\": \"population_age_48\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 48\"\n        },\n        {\n          \"name\": \"population_age_49\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 49\"\n        },\n        {\n          \"name\": \"population_age_50\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 50\"\n        },\n        {\n          \"name\": \"population_age_51\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 51\"\n        },\n        {\n          \"name\": \"population_age_52\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 52\"\n        },\n        {\n          \"name\": \"population_age_53\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 53\"\n        },\n        {\n          \"name\": \"population_age_54\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 54\"\n        },\n        {\n          \"name\": \"population_age_55\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 55\"\n        },\n        {\n          \"name\": \"population_age_56\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 56\"\n        },\n        {\n          \"name\": \"population_age_57\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 57\"\n        },\n        {\n          \"name\": \"population_age_58\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 58\"\n        },\n        {\n          \"name\": \"population_age_59\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 59\"\n        },\n        {\n          \"name\": \"population_age_60\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 60\"\n        },\n        {\n          \"name\": \"population_age_61\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 61\"\n        },\n        {\n          \"name\": \"population_age_62\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 62\"\n        },\n        {\n          \"name\": \"population_age_63\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 63\"\n        },\n        {\n          \"name\": \"population_age_64\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 64\"\n        },\n        {\n          \"name\": \"population_age_65\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 65\"\n        },\n        {\n          \"name\": \"population_age_66\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 66\"\n        },\n        {\n          \"name\": \"population_age_67\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 67\"\n        },\n        {\n          \"name\": \"population_age_68\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 68\"\n        },\n        {\n          \"name\": \"population_age_69\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 69\"\n        },\n        {\n          \"name\": \"population_age_70\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 70\"\n        },\n        {\n          \"name\": \"population_age_71\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 71\"\n        },\n        {\n          \"name\": \"population_age_72\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 72\"\n        },\n        {\n          \"name\": \"population_age_73\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 73\"\n        },\n        {\n          \"name\": \"population_age_74\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 74\"\n        },\n        {\n          \"name\": \"population_age_75\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 75\"\n        },\n        {\n          \"name\": \"population_age_76\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 76\"\n        },\n        {\n          \"name\": \"population_age_77\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 77\"\n        },\n        {\n          \"name\": \"population_age_78\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 78\"\n        },\n        {\n          \"name\": \"population_age_79\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 79\"\n        },\n        {\n          \"name\": \"population_age_80\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 80\"\n        },\n        {\n          \"name\": \"population_age_81\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 81\"\n        },\n        {\n          \"name\": \"population_age_82\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 82\"\n        },\n        {\n          \"name\": \"population_age_83\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 83\"\n        },\n        {\n          \"name\": \"population_age_84\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 84\"\n        },\n        {\n          \"name\": \"population_age_85\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 85\"\n        },\n        {\n          \"name\": \"population_age_86\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 86\"\n        },\n        {\n          \"name\": \"population_age_87\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 87\"\n        },\n        {\n          \"name\": \"population_age_88\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 88\"\n        },\n        {\n          \"name\": \"population_age_89\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 89\"\n        },\n        {\n          \"name\": \"population_age_90\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 90\"\n        },\n        {\n          \"name\": \"population_age_91\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 91\"\n        },\n        {\n          \"name\": \"population_age_92\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 92\"\n        },\n        {\n          \"name\": \"population_age_93\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 93\"\n        },\n        {\n          \"name\": \"population_age_94\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 94\"\n        },\n        {\n          \"name\": \"population_age_95\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 95\"\n        },\n        {\n          \"name\": \"population_age_96\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 96\"\n        },\n        {\n          \"name\": \"population_age_97\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 97\"\n        },\n        {\n          \"name\": \"population_age_98\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 98\"\n        },\n        {\n          \"name\": \"population_age_99\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 99\"\n        },\n        {\n          \"name\": \"population_age_100\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Population at Age 100\"\n        }\n      ],\n      \"labels\": [\n        {\n          \"name\": \"freebqcovid:\"\n        }\n      ]\n    },\n    {\n      \"name\": \"midyear_population_agespecific\",\n      \"type\": \"TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"country_code\",\n          \"type\": \"STRING\",\n          \"nullable\": false,\n          \"comment\": \"Federal Information Processing Standard (FIPS) country/area code\"\n        },\n        {\n          \"name\": \"country_name\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Country or area name\"\n        },\n        {\n          \"name\": \"year\",\n          \"type\": \"INTEGER\",\n          \"nullable\": false,\n          \"comment\": \"Year\"\n        },\n        {\n          \"name\": \"sex\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Gender\"\n        },\n        {\n          \"name\": \"population\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Total count of individuals\"\n        },\n        {\n          \"name\": \"age\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true,\n          \"comment\": \"Age in years\"\n        }\n      ],\n      \"labels\": [\n        {\n          \"name\": \"freebqcovid:\"\n        }\n      ]\n    },\n    {\n      \"name\": \"mortality_life_expectancy\",\n      \"type\": \"TABLE\",\n      \"columns\": [\n        {\n          \"name\": \"country_code\",\n          \"type\": \"STRING\",\n          \"nullable\": false,\n          \"comment\": \"Federal Information Processing Standard (FIPS) country/area code\"\n        },\n        {\n          \"name\": \"country_name\",\n          \"type\": \"STRING\",\n          \"nullable\": true,\n          \"comment\": \"Country or area name\"\n        },\n        {\n          \"name\": \"year\",\n          \"type\": \"INTEGER\",\n          \"nullable\": false,\n          \"comment\": \"Year\"\n        },\n        {\n          \"name\": \"infant_mortality\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Both sexes infant mortality rate (infant deaths per 1,000 population)\"\n        },\n        {\n          \"name\": \"infant_mortality_male\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Male infant mortality rate (infant deaths per 1,000 population)\"\n        },\n        {\n          \"name\": \"infant_mortality_female\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Female infant mortality rate (infant deaths per 1,000 population)\"\n        },\n        {\n          \"name\": \"life_expectancy\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Both sexes life expectancy at birth (years)\"\n        },\n        {\n          \"name\": \"life_expectancy_male\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Male life expectancy at birth (years)\"\n        },\n        {\n          \"name\": \"life_expectancy_female\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Female life expectancy at birth (years)\"\n        },\n        {\n          \"name\": \"mortality_rate_under5\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Both sexes under-5 mortality rate (probability of dying between ages 0 and 5)\"\n        },\n        {\n          \"name\": \"mortality_rate_under5_male\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Male sexes under-5 mortality rate (probability of dying between ages 0 and 5)\"\n        },\n        {\n          \"name\": \"mortality_rate_under5_female\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Female sexes under-5 mortality rate (probability of dying between ages 0 and 5)\"\n        },\n        {\n          \"name\": \"mortality_rate_1to4\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Both sexes child mortality rate (probability of dying between ages 1 and 4)\"\n        },\n        {\n          \"name\": \"mortality_rate_1to4_male\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Male sexes child mortality rate (probability of dying between ages 1 and 4)\"\n        },\n        {\n          \"name\": \"mortality_rate_1to4_female\",\n          \"type\": \"FLOAT\",\n          \"nullable\": true,\n          \"comment\": \"Female sexes child mortality rate (probability of dying between ages 1 and 4)\"\n        }\n      ],\n      \"labels\": [\n        {\n          \"name\": \"freebqcovid:\"\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"bigquery\",\n    \"meta\": {\n      \"dict\": {\n        \"Comment\": \"Description\"\n      }\n    }\n  },\n  \"labels\": [\n    {\n      \"name\": \"dg_data_confidentiality:public\"\n    },\n    {\n      \"name\": \"dg_data_context:metadata\"\n    },\n    {\n      \"name\": \"dg_data_source:public\"\n    },\n    {\n      \"name\": \"freebqcovid:freebqcovid\"\n    }\n  ]\n}\n"
+}

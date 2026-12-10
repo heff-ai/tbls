@@ -1,0 +1,6 @@
+{
+ "code": 1,
+ "docs": {},
+ "requests": [],
+ "stdout": "strconv.ParseFloat: parsing \"\": invalid syntax\n"
+}

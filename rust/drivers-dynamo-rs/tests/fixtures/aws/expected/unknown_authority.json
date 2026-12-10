@@ -1,0 +1,6 @@
+{
+ "error": "operation error DynamoDB: ListTables, exceeded maximum number of attempts, 4, https response error StatusCode: 0, RequestID: , request send failed, Post \"https://localhost:21190/\": tls: failed to verify certificate: x509: certificate signed by unknown authority",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

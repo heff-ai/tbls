@@ -1,0 +1,6 @@
+{
+ "error": "operation error DynamoDB: ListTables, invalid accountID set: accountID is required but not set",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

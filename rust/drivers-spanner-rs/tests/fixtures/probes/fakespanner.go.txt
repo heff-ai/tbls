@@ -1,0 +1,223 @@
+// fakespanner <listen> <scenarios.json> <log>: a scripted Spanner gRPC server (h2c). The
+// scenario is the database id; CreateSession and each of tbls' five queries answer from the
+// script per attempt (attempts counted per client process, keyed by the request id's
+// process part). Every call is logged like cmd/proxy.
+package main
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"log"
+	"net"
+	"os"
+	"strings"
+	"sync"
+
+	spb "google.golang.org/genproto/googleapis/rpc/status"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/encoding"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
+)
+
+type frame struct{ b []byte }
+
+type rawCodec struct{}
+
+func (rawCodec) Marshal(v any) ([]byte, error)      { return v.(*frame).b, nil }
+func (rawCodec) Unmarshal(data []byte, v any) error { v.(*frame).b = append([]byte(nil), data...); return nil }
+func (rawCodec) Name() string                       { return "proto" }
+
+type Step struct {
+	Messages []string `json:"messages"`
+	Code     int      `json:"code"`
+	Message  string   `json:"message"`
+	Details  []struct {
+		TypeURL string `json:"type_url"`
+		Value   string `json:"value"`
+	} `json:"details"`
+}
+
+type Scenario struct {
+	CreateSession []Step            `json:"create_session"`
+	Queries       map[string][]Step `json:"queries"`
+}
+
+var (
+	mu        sync.Mutex
+	out       *os.File
+	scenarios map[string]Scenario
+	attempts  = map[string]int{}
+)
+
+var queryKeys = []struct{ key, marker string }{
+	{"tables", "INFORMATION_SCHEMA.TABLES"},
+	{"columns", "INFORMATION_SCHEMA.COLUMNS\n"},
+	{"options", "INFORMATION_SCHEMA.COLUMN_OPTIONS"},
+	{"indexes", "INFORMATION_SCHEMA.INDEX_COLUMNS AS c"},
+	{"fks", "REFERENTIAL_CONSTRAINTS"},
+}
+
+// field 1 (string) and field 3 (sql) of the request, decoded by hand.
+func fields(b []byte) map[int][]byte {
+	m := map[int][]byte{}
+	for len(b) > 0 {
+		k, n := uvarint(b)
+		b = b[n:]
+		f, wt := int(k>>3), k&7
+		switch wt {
+		case 0:
+			_, n := uvarint(b)
+			b = b[n:]
+		case 2:
+			l, n := uvarint(b)
+			b = b[n:]
+			if _, ok := m[f]; !ok {
+				m[f] = b[:l]
+			}
+			b = b[l:]
+		case 1:
+			b = b[8:]
+		case 5:
+			b = b[4:]
+		}
+	}
+	return m
+}
+
+func uvarint(b []byte) (uint64, int) {
+	var x uint64
+	var s uint
+	for i, c := range b {
+		x |= uint64(c&0x7f) << s
+		if c < 0x80 {
+			return x, i + 1
+		}
+		s += 7
+	}
+	return 0, len(b)
+}
+
+func pick(steps []Step, i int) (Step, bool) {
+	if len(steps) == 0 {
+		return Step{}, false
+	}
+	if i >= len(steps) {
+		i = len(steps) - 1
+	}
+	return steps[i], true
+}
+
+func stErr(s Step) error {
+	p := &spb.Status{Code: int32(s.Code), Message: s.Message}
+	for _, d := range s.Details {
+		v, _ := base64.StdEncoding.DecodeString(d.Value)
+		p.Details = append(p.Details, &anypb.Any{TypeUrl: d.TypeURL, Value: v})
+	}
+	return status.FromProto(p).Err()
+}
+
+func main() {
+	encoding.RegisterCodec(rawCodec{})
+	b, err := os.ReadFile(os.Args[2])
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &scenarios); err != nil {
+		log.Fatal(err)
+	}
+	lis, err := net.Listen("tcp", os.Args[1])
+	if err != nil {
+		log.Fatal(err)
+	}
+	out, err = os.OpenFile(os.Args[3], os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		log.Fatal(err)
+	}
+	_ = proto.Marshal
+	srv := grpc.NewServer(grpc.ForceServerCodec(rawCodec{}), grpc.UnknownServiceHandler(func(_ any, ss grpc.ServerStream) error {
+		method, _ := grpc.MethodFromServerStream(ss)
+		md, _ := metadata.FromIncomingContext(ss.Context())
+		rec := map[string]any{"method": method, "md": md}
+		if _, ok := ss.Context().Deadline(); ok {
+			rec["has_deadline"] = true
+		}
+		f := &frame{}
+		if err := ss.RecvMsg(f); err != nil && err != io.EOF {
+			return err
+		}
+		rec["requests"] = []string{base64.StdEncoding.EncodeToString(f.b)}
+		proc := ""
+		if ids := md.Get("x-goog-spanner-request-id"); len(ids) > 0 {
+			parts := strings.Split(ids[0], ".")
+			if len(parts) > 1 {
+				proc = parts[1]
+			}
+		}
+		req := fields(f.b)
+		var step Step
+		var ok bool
+		var scenario string
+		var resp [][]byte
+		mu.Lock()
+		switch {
+		case strings.HasSuffix(method, "/CreateSession"):
+			db := string(req[1])
+			scenario = db[strings.LastIndex(db, "/")+1:]
+			k := proc + "|" + scenario + "|cs"
+			step, ok = pick(scenarios[scenario].CreateSession, attempts[k])
+			attempts[k]++
+			if !ok || step.Code == 0 {
+				name := db + "/sessions/s1"
+				sess := append([]byte{0x0a, byte(len(name))}, name...)
+				resp = append(resp, sess)
+				step = Step{}
+			}
+		case strings.HasSuffix(method, "/ExecuteStreamingSql"):
+			sess := string(req[1])
+			parts := strings.Split(sess, "/")
+			scenario = parts[len(parts)-3]
+			sql := string(req[3])
+			q := "?"
+			for _, qk := range queryKeys {
+				if strings.Contains(sql, qk.marker) {
+					q = qk.key
+					break
+				}
+			}
+			k := proc + "|" + scenario + "|" + q
+			step, ok = pick(scenarios[scenario].Queries[q], attempts[k])
+			attempts[k]++
+			if !ok {
+				step = scenarios["_default"].Queries[q][0]
+			}
+			for _, m := range step.Messages {
+				v, _ := base64.StdEncoding.DecodeString(m)
+				resp = append(resp, v)
+			}
+		}
+		mu.Unlock()
+		var rs []string
+		for _, r := range resp {
+			rs = append(rs, base64.StdEncoding.EncodeToString(r))
+			if err := ss.SendMsg(&frame{r}); err != nil {
+				break
+			}
+		}
+		rec["responses"] = rs
+		rec["code"] = step.Code
+		rec["message"] = step.Message
+		mu.Lock()
+		lb, _ := json.Marshal(rec)
+		out.Write(append(lb, '\n'))
+		mu.Unlock()
+		if step.Code != 0 {
+			return stErr(step)
+		}
+		return nil
+	}))
+	log.Fatal(srv.Serve(lis))
+}

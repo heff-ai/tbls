@@ -1,0 +1,11 @@
+spanner://test-project/test-instance/main
+spanner://test-project/test-instance/types
+spanner://test-project/test-instance/rel
+spanner://test-project/test-instance/big
+spanner://test-project/test-instance/empty
+spanner://test-project/test-instance/pgdb
+spanner://test-project/test-instance/nodb
+spanner://test-project/noinst/main
+spanner://other/test-instance/main
+spanner://test-project/test-instance/ma%20in
+span://test-project/test-instance/main

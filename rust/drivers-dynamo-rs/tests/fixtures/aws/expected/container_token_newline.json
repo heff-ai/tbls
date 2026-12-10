@@ -1,0 +1,6 @@
+{
+ "error": "operation error DynamoDB: ListTables, get identity: get credentials: failed to refresh cached credentials, failed to load credentials, resolve auth token: authorization token contains invalid newline sequence",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

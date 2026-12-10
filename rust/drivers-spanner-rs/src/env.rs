@@ -139,6 +139,7 @@ impl Settings {
             Endpoint::Tls {
                 addr: "spanner.googleapis.com:443".into(),
                 server_name: "spanner.googleapis.com".into(),
+                proxy: None,
             }
         } else {
             let h = &self.emulator_host;
@@ -151,20 +152,46 @@ impl Settings {
             }
             Endpoint::Plain {
                 addr: addr.to_string(),
+                proxy: None,
             }
         };
-        let addr = match &ep {
-            Endpoint::Plain { addr } | Endpoint::Tls { addr, .. } => addr,
-        };
+        let mut ep = ep;
+        let (Endpoint::Plain { addr, proxy } | Endpoint::Tls { addr, proxy, .. }) = &mut ep;
         // grpc-go dials through `http.ProxyFromEnvironment` for `https://<addr>` (also for
         // passthrough targets) with an HTTP CONNECT tunnel.
-        match self.proxy.proxy_for("https", addr) {
-            Ok(None) => Ok(ep),
-            Ok(Some(p)) => Err(unsupported(format!(
-                "gRPC through the proxy {p} (HTTPS_PROXY) is not reproduced"
-            ))),
-            Err(e) => Err(unsupported(format!("proxy configuration: {e}"))),
+        let u = gohttp::url::Url {
+            scheme: "https".into(),
+            host: addr.clone(),
+            ..gohttp::url::Url::default()
+        };
+        let p = match self.proxy.proxy_func().proxy_for_url(&u) {
+            Ok(p) => p,
+            Err(e) => return Err(unsupported(format!("proxy configuration: {e:?}"))),
+        };
+        if let Some(p) = p {
+            if p.scheme != "http" {
+                return Err(unsupported(format!(
+                    "gRPC through a {} proxy is not reproduced",
+                    p.scheme
+                )));
+            }
+            if gonet::dial::split_host_port(&p.host).is_err() {
+                return Err(unsupported(
+                    "HTTPS_PROXY without a port: grpc-go's default not reproduced",
+                ));
+            }
+            let authorization = p.user.as_ref().map(|u| {
+                format!(
+                    "Basic {}",
+                    crate::grpc::base64_encode(format!("{}:{}", u.username, u.password).as_bytes())
+                )
+            });
+            *proxy = Some(crate::grpc::Proxy {
+                addr: p.host.clone(),
+                authorization,
+            });
         }
+        Ok(ep)
     }
 }
 

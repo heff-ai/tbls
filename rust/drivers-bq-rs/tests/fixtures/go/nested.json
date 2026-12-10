@@ -1,0 +1,84 @@
+{
+ "code": 0,
+ "docs": {},
+ "requests": [
+  {
+   "body": "client_id=cid&client_secret=csec&grant_type=refresh_token&refresh_token=rtok",
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Content-Length": [
+     "76"
+    ],
+    "Content-Type": [
+     "application/x-www-form-urlencoded"
+    ],
+    "User-Agent": [
+     "Go-http-client/1.1"
+    ]
+   },
+   "host": "oauth2.googleapis.com",
+   "method": "POST",
+   "uri": "/token"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=&prettyPrint=false"
+  },
+  {
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Authorization": [
+     "Bearer fake-access-token"
+    ],
+    "User-Agent": [
+     "gcloud-golang-bigquery/1.86.2"
+    ],
+    "X-Goog-Api-Client": [
+     "gl-go/1.27.3 gccl/1.86.2"
+    ]
+   },
+   "host": "bigquery.googleapis.com",
+   "method": "GET",
+   "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t?alt=json&prettyPrint=false"
+  }
+ ],
+ "stdout": "{\n  \"name\": \"proj:ds\",\n  \"tables\": [\n    {\n      \"name\": \"t\",\n      \"type\": \"TABLE\",\n      \"comment\": \"table desc\",\n      \"columns\": [\n        {\n          \"name\": \"a\",\n          \"type\": \"STRING\",\n          \"nullable\": false,\n          \"comment\": \"A\\ncol\"\n        },\n        {\n          \"name\": \"r\",\n          \"type\": \"RECORD\",\n          \"nullable\": true,\n          \"comment\": \"rec\"\n        },\n        {\n          \"name\": \"r.x\",\n          \"type\": \"INTEGER\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"r.y\",\n          \"type\": \"RECORD\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"r.y.z\",\n          \"type\": \"TIMESTAMP\",\n          \"nullable\": false\n        },\n        {\n          \"name\": \"r.y.w\",\n          \"type\": \"GEOGRAPHY\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"r.e\",\n          \"type\": \"RECORD\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"n\",\n          \"type\": \"NUMERIC\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"j\",\n          \"type\": \"JSON\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"rg\",\n          \"type\": \"RANGE\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"\",\n          \"type\": \"\",\n          \"nullable\": true\n        },\n        {\n          \"name\": \"u\",\n          \"type\": \"BIGNUMERIC\",\n          \"nullable\": true\n        }\n      ]\n    }\n  ],\n  \"driver\": {\n    \"name\": \"bigquery\",\n    \"meta\": {\n      \"dict\": {\n        \"Comment\": \"Description\"\n      }\n    }\n  }\n}\n"
+}

@@ -1,0 +1,26 @@
+{
+ "args": [
+  "out",
+  "bq://proj/nope?creds={{W}}/home/creds.json"
+ ],
+ "env": {},
+ "files": {
+  "cfg.yml": "er:\n  format: mermaid\n",
+  "home/creds.json": "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\"}"
+ },
+ "name": "emu_out_missing",
+ "recordedFrom": "goccy/bigquery-emulator (ghcr.io/goccy/bigquery-emulator:latest, sha256:f4e428d265a93dc5ce36c294e1c584c7c9b384117d47ab8ddbb63d8d50b7f393): responses frozen from the live run",
+ "scenario": {
+  "routes": [
+   {
+    "body": "{\"error\":{\"errors\":[{\"reason\":\"notFound\",\"location\":\"\",\"debugInfo\":\"\",\"message\":\"dataset nope is not found\"}],\"code\":404,\"message\":\"dataset nope is not found\"}}",
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "status": 404,
+    "times": 1,
+    "uri": "/bigquery/v2/projects/proj/datasets/nope?alt=json&prettyPrint=false"
+   }
+  ]
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37131/mockdb?tls=true&tlsCAFile=tests/fixtures/tls/ca.pem&tlsCertificateKeyFile=tests/fixtures/tls/mismatch.pem",
+ "error": "tls: private key does not match public key",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "tls"
+}

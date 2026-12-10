@@ -1,0 +1,6 @@
+{
+ "error": "operation error DynamoDB: ListTables, get identity: get credentials: failed to refresh cached credentials, failed to read cached SSO token file, open $TMP/home/.aws/sso/cache/0ad374308c5a4e22f723adf10145eafad7c4031c.json: no such file or directory",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

@@ -1,0 +1,23 @@
+# mongodb+srv:// DSNs analyzed with datasource.AnalyzeMongodb's body (the slim Go probe,
+# tests/fixtures/generator/srv_main.go.txt) where /etc/resolv.conf names the scripted DNS
+# server of tests/support/dns.rs (127.0.0.1:53), against the "srv" servers of
+# tests/support/mock.rs. "random" marks a case whose requests go to a random server.
+mongodb+srv://rs.mock.test/mockdb?tls=false
+mongodb+srv://rs.mock.test/mockdb?tls=false&readPreference=secondary
+mongodb+srv://rs.mock.test/mockdb?tls=false&srvServiceName=custom
+mongodb+srv://sh.mock.test/mockdb?tls=false random
+mongodb+srv://sh.mock.test/mockdb?ssl=false&srvMaxHosts=1 random
+mongodb+srv://rs.mock.test/mockdb?tls=false&srvMaxHosts=1
+mongodb+srv://rs.mock.test/mockdb?tls=false&replicaSet=other&serverSelectionTimeoutMS=500
+mongodb+srv://nx.mock.test/mockdb?tls=false
+mongodb+srv://empty.mock.test/mockdb?tls=false
+mongodb+srv://evil.mock.test/mockdb?tls=false
+mongodb+srv://badtxt.mock.test/mockdb?tls=false
+mongodb+srv://twotxt.mock.test/mockdb?tls=false
+mongodb+srv://oddtxt.mock.test/mockdb?tls=false
+mongodb+srv://rs.mock.test:27017/mockdb?tls=false
+mongodb+srv://a.mock.test,b.mock.test/mockdb?tls=false
+mongodb+srv://rs.mock.test/mockdb?tls=false&directConnection=true
+mongodb+srv://rs.mock.test/mockdb?tls=false&loadBalanced=true
+mongodb+srv://rs.mock.test/mockdb?connectTimeoutMS=300&serverSelectionTimeoutMS=900
+mongodb+srv://rs.mock.test/mockdb?srvServiceName=a234567890123456789012345678901234567890123456789012345678901234

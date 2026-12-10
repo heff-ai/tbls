@@ -1,0 +1,160 @@
+[
+ {
+  "name": "missing-file",
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS": "/nonexistent/x.json"
+  },
+  "dsn": "spanner://p/i/d",
+  "error": "open /nonexistent/x.json: no such file or directory"
+ },
+ {
+  "name": "dsn-creds",
+  "env": {},
+  "dsn": "spanner://p/i/d?creds=/nonexistent/y.json",
+  "error": "open /nonexistent/y.json: no such file or directory"
+ },
+ {
+  "name": "dsn-creds",
+  "env": {},
+  "dsn": "spanner://p/i/d?credentials=/no/z.json",
+  "error": "open /no/z.json: no such file or directory"
+ },
+ {
+  "name": "dsn-creds",
+  "env": {},
+  "dsn": "spanner://p/i/d?google_application_credentials=/no/w.json",
+  "error": "open /no/w.json: no such file or directory"
+ },
+ {
+  "name": "dsn-creds-over-env",
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS": "/tmp"
+  },
+  "dsn": "spanner://p/i/d?creds=/nonexistent/q.json",
+  "error": "open /nonexistent/q.json: no such file or directory"
+ },
+ {
+  "name": "gacjson-authorized-user",
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS_JSON": "{\"type\":\"authorized_user\"}"
+  },
+  "dsn": "spanner://p/i/d",
+  "error": "google: expected credential type \"service_account\", found \"authorized_user\""
+ },
+ {
+  "name": "gacjson-garbage",
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS_JSON": "nope"
+  },
+  "dsn": "spanner://p/i/d",
+  "error": "invalid character 'o' in literal null (expecting 'u')"
+ },
+ {
+  "name": "gacjson-empty-sa",
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS_JSON": "{\"type\":\"service_account\"}"
+  },
+  "dsn": "spanner://p/i/d",
+  "error": "spanner: code = \"Unauthenticated\", desc = \"transport: per-RPC creds failed due to error: private key should be a PEM or plain PKCS1 or PKCS8; parse error: asn1: syntax error: sequence truncated\", requestID = \"1.717d4d93528e5867.1.1.1.1\""
+ },
+ {
+  "name": "gacjson-invalid-db",
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS_JSON": "nope"
+  },
+  "dsn": "spanner://p/i/",
+  "error": "invalid character 'o' in literal null (expecting 'u')"
+ },
+ {
+  "name": "gacjson-invalid-db",
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS_JSON": "nope"
+  },
+  "dsn": "spanner:///i/d",
+  "error": "invalid character 'o' in literal null (expecting 'u')"
+ },
+ {
+  "name": "gacjson-ignored-when-gac",
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS": "/nonexistent/x.json",
+   "GOOGLE_APPLICATION_CREDENTIALS_JSON": "nope"
+  },
+  "dsn": "spanner://p/i/d",
+  "error": "open /nonexistent/x.json: no such file or directory"
+ },
+ {
+  "name": "missing-file-invalid-db",
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS": "/nonexistent/x.json"
+  },
+  "dsn": "spanner://p/i/",
+  "error": "database name \"projects/p/instances/i/databases/\" should conform to pattern \"^projects/(?P<project>[^/]+)/instances/(?P<instance>[^/]+)/databases/(?P<database>[^/]+)$\""
+ },
+ {
+  "name": "missing-file-invalid-db",
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS": "/nonexistent/x.json"
+  },
+  "dsn": "spanner://p//d",
+  "error": "database name \"projects/p/instances//databases/d\" should conform to pattern \"^projects/(?P<project>[^/]+)/instances/(?P<instance>[^/]+)/databases/(?P<database>[^/]+)$\""
+ },
+ {
+  "name": "imp-bad-lifetime",
+  "env": {
+   "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT": "sa@p.iam.gserviceaccount.com",
+   "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT_LIFETIME": "xyz"
+  },
+  "dsn": "spanner://p/i/d",
+  "error": "strconv.ParseFloat: parsing \"\": invalid syntax"
+ },
+ {
+  "name": "imp-bad-lifetime",
+  "env": {
+   "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT": "sa@p.iam.gserviceaccount.com",
+   "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT_LIFETIME": "xyz"
+  },
+  "dsn": "spanner://p/i/",
+  "error": "strconv.ParseFloat: parsing \"\": invalid syntax"
+ },
+ {
+  "name": "imp-too-long",
+  "env": {
+   "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT": "sa@p.iam.gserviceaccount.com",
+   "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT_LIFETIME": "13h"
+  },
+  "dsn": "spanner://p/i/d",
+  "error": "impersonate: max lifetime is 12 hours"
+ },
+ {
+  "name": "empty-file",
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS": "/dev/null"
+  },
+  "dsn": "spanner://p/i/d",
+  "error": "unexpected end of JSON input"
+ },
+ {
+  "name": "dir",
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS": "/tmp"
+  },
+  "dsn": "spanner://p/i/d",
+  "error": "read /tmp: is a directory"
+ },
+ {
+  "name": "emulator-invalid-db",
+  "env": {
+   "SPANNER_EMULATOR_HOST": "localhost:1"
+  },
+  "dsn": "spanner://p/i/",
+  "error": "database name \"projects/p/instances/i/databases/\" should conform to pattern \"^projects/(?P<project>[^/]+)/instances/(?P<instance>[^/]+)/databases/(?P<database>[^/]+)$\""
+ },
+ {
+  "name": "emulator-invalid-db",
+  "env": {
+   "SPANNER_EMULATOR_HOST": "localhost:1"
+  },
+  "dsn": "spanner://p/i/d/",
+  "error": "spanner: code = \"DeadlineExceeded\", desc = \"context deadline exceeded\""
+ }
+]

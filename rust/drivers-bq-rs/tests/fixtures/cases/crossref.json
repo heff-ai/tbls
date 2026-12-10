@@ -1,0 +1,36 @@
+{
+ "args": [
+  "out",
+  "bq://proj/ds?creds={{W}}/home/creds.json"
+ ],
+ "env": {},
+ "files": {
+  "home/creds.json": "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\"}"
+ },
+ "name": "crossref",
+ "scenario": {
+  "routes": [
+   {
+    "body": "{\"kind\": \"bigquery#dataset\", \"id\": \"proj:ds\", \"datasetReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\"}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"tables\": [{\"tableReference\": {\"projectId\": \"p2\", \"datasetId\": \"d2\", \"tableId\": \"a\"}, \"id\": \"p2:d2.a\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}, {\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"b\"}, \"id\": \"proj:ds.b\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}]}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"p2:d2.a\", \"tableReference\": {\"projectId\": \"p2\", \"datasetId\": \"d2\", \"tableId\": \"a\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/p2/datasets/d2/tables/a?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.b\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"b\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/b?alt=json&prettyPrint=false"
+   }
+  ]
+ },
+ "timeout": 90
+}

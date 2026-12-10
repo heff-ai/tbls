@@ -269,7 +269,7 @@ pub fn parse(text: &str, path: &str) -> Option<Sections> {
     let mut sections = Sections::default();
     let mut csection = String::new();
     let mut ckey = String::new();
-    let mut handle_property = |sections: &mut Sections, csection: &str, ckey: &mut String, k: String, v: String| {
+    let handle_property = |sections: &mut Sections, csection: &str, ckey: &mut String, k: String, v: String| {
         if csection.is_empty() {
             return;
         }

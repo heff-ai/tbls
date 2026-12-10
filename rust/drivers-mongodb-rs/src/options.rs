@@ -94,9 +94,7 @@ fn add_ca_cert_from_file(cfg: &mut gohttp::tls::Config, file: &str) -> Result<()
             ));
         }
     }
-    let pool = cfg
-        .root_cas
-        .get_or_insert_with(gohttp::x509::CertPool::new);
+    let pool = cfg.root_cas.get_or_insert_with(gohttp::x509::CertPool::new);
     if !pool.append_certs_from_pem(&data) {
         return Err(Error::Go(
             "the specified CA file does not contain any valid certificates".into(),
@@ -153,8 +151,8 @@ fn add_client_cert_from_bytes(
             }
             start += b.len();
         } else if block.type_.ends_with("PRIVATE KEY") {
-            let encrypted =
-                block.headers.contains_key("DEK-Info") || block.type_.contains("ENCRYPTED PRIVATE KEY");
+            let encrypted = block.headers.contains_key("DEK-Info")
+                || block.type_.contains("ENCRYPTED PRIVATE KEY");
             if encrypted {
                 if password.is_empty() {
                     return Err(Error::Go(
@@ -264,7 +262,7 @@ pub fn apply_uri(uri_text: &str, dns: &srv::Resolver) -> (Option<ClientOptions>,
         || !cs.read_preference_tag_sets.is_empty()
         || cs.max_staleness.is_some()
     {
-        let mode = match Mode::from_str(&cs.read_preference) {
+        let mode = match Mode::parse(&cs.read_preference) {
             Ok(m) => m,
             Err(e) => return (Some(o), Some(e)),
         };
@@ -436,6 +434,15 @@ pub enum Mechanism {
 /// in `error creating authenticator: `.
 pub fn create_authenticator(cred: &Credential) -> Result<Mechanism> {
     let wrap = |m: String| Error::Go(format!("error creating authenticator: {m}"));
+    // newScramSHA256Authenticator (also inside the default authenticator) SASLprep's the
+    // password here; only passwords SASLprep keeps as they are are ported.
+    if matches!(cred.mechanism.as_str(), "" | "SCRAM-SHA-256")
+        && !cred.password.chars().all(crate::scram::saslprep_identity)
+    {
+        return Err(unsupported(
+            "SASLprep of a password with characters outside printable ASCII and Latin letters",
+        ));
+    }
     match cred.mechanism.as_str() {
         "" => Ok(Mechanism::Default),
         "SCRAM-SHA-1" => Ok(Mechanism::ScramSha1),
@@ -454,7 +461,9 @@ pub fn create_authenticator(cred: &Credential) -> Result<Mechanism> {
         }
         "MONGODB-OIDC" => {
             if !cred.source.is_empty() && cred.source != "$external" {
-                return Err(wrap("MONGODB-OIDC source must be empty or $external".into()));
+                return Err(wrap(
+                    "MONGODB-OIDC source must be empty or $external".into(),
+                ));
             }
             if !cred.password.is_empty() {
                 return Err(wrap(
@@ -478,7 +487,10 @@ pub fn create_authenticator(cred: &Credential) -> Result<Mechanism> {
 
 /// What `mongo.NewClient` decides before any I/O: the options and the authenticator, or the
 /// error `mongo.Connect` returns.
-pub fn new_client(uri_text: &str, dns: &srv::Resolver) -> Result<(ClientOptions, Option<Mechanism>)> {
+pub fn new_client(
+    uri_text: &str,
+    dns: &srv::Resolver,
+) -> Result<(ClientOptions, Option<Mechanism>)> {
     let (opts, err) = apply_uri(uri_text, dns);
     let mut mech = None;
     if let Some(o) = &opts

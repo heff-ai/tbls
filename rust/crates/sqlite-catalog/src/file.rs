@@ -220,7 +220,8 @@ fn super_journal_name(j: &[u8]) -> Option<Vec<u8>> {
     let ok_name = n >= 12
         && z.get(n - 12..n - 9) == Some(b"-mj".as_slice())
         && z.get(n - 3) == Some(&b'9')
-        && z.get(n - 9..).is_some_and(|t| t.iter().all(u8::is_ascii_hexdigit));
+        && z.get(n - 9..)
+            .is_some_and(|t| t.iter().all(u8::is_ascii_hexdigit));
     if !ok_name || cksum != 0 || magic != JOURNAL_MAGIC {
         return None;
     }
@@ -473,6 +474,8 @@ pub struct Pager {
     pub encoding: u32,
     /// Database size in pages (0: empty database).
     pub n_pages: u32,
+    /// The header's largest root page is not 0 (`pBt->autoVacuum`).
+    pub auto_vacuum: bool,
     cache: HashMap<u32, Rc<Vec<u8>>>,
     /// The header bytes 24..28 and the WAL length when the snapshot was taken.
     pub fingerprint: Fingerprint,
@@ -514,11 +517,7 @@ impl Pager {
         Pager::from_images(db, wal, None)
     }
 
-    fn new(
-        mut src: Source,
-        wal_data: Vec<u8>,
-        journal: Option<Vec<u8>>,
-    ) -> Result<Pager, Error> {
+    fn new(mut src: Source, wal_data: Vec<u8>, journal: Option<Vec<u8>>) -> Result<Pager, Error> {
         let wal_len = wal_data.len() as u64;
         let mut raw = vec![0u8; 28];
         src.read_at(0, &mut raw)?;
@@ -546,6 +545,7 @@ impl Pager {
             usable: 4096,
             encoding: 1,
             n_pages: 0,
+            auto_vacuum: false,
             cache: HashMap::new(),
             fingerprint,
         };
@@ -572,37 +572,40 @@ impl Pager {
             }
             None => p.src.read_at(0, &mut h)?,
         }
-        if h.get(..16) != Some(b"SQLite format 3\0".as_slice()) {
-            return Err(Error::Unsupported("file is not a database".into()));
-        }
+        // lockBtree: nPage from the header when it is valid, else the file size.
         let get = |k: usize| h.get(k).copied().unwrap_or(0);
-        if get(19) > 2 || h.get(21..24) != Some([64u8, 32, 32].as_slice()) {
-            return Err(Error::Unsupported("file is not a database".into()));
-        }
+        let notadb = || Error::Sqlite("file is not a database".into());
         let page_size = (u32::from(get(16)) << 8) | (u32::from(get(17)) << 16);
+        if h.get(..16) != Some(b"SQLite format 3\0".as_slice()) || get(19) > 2 {
+            return Err(notadb());
+        }
+        if h.get(21..24) != Some([64u8, 32, 32].as_slice()) {
+            return Err(notadb());
+        }
         if page_size & page_size.wrapping_sub(1) != 0 || page_size > 65536 || page_size <= 256 {
-            return Err(Error::Unsupported("file is not a database".into()));
+            return Err(notadb());
         }
         let usable = page_size - u32::from(get(20));
-        if usable < 480 {
-            return Err(Error::Unsupported("file is not a database".into()));
-        }
-        p.page_size = page_size as usize;
-        p.usable = usable as usize;
-        // pagerPagecount: the WAL's database size, else the file size.
         let n_page_file: u64 = match &p.wal {
             Some(w) if w.n_page > 0 => u64::from(w.n_page),
             _ => file_len.div_ceil(u64::from(page_size)),
         };
         let n_header = be32(&h, 28).unwrap_or(0);
-        let n_page = if n_header == 0 || h.get(24..28) != h.get(92..96) {
+        let n_page_hdr = if n_header == 0 || h.get(24..28) != h.get(92..96) {
             n_page_file
         } else {
             u64::from(n_header)
         };
-        if n_page > n_page_file {
-            return Err(malformed("database size in the header exceeds the file"));
+        if n_page_hdr > n_page_file {
+            return Err(Error::Sqlite("database disk image is malformed".into()));
         }
+        if usable < 480 {
+            return Err(notadb());
+        }
+        p.auto_vacuum = be32(&h, 52).unwrap_or(0) != 0;
+        p.page_size = page_size as usize;
+        p.usable = usable as usize;
+        let n_page = n_page_hdr;
         p.n_pages = u32::try_from(n_page).map_err(|_| malformed("too many pages"))?;
         if let Some(w) = &p.wal
             && p.page_size != w.data.get(8..12).and_then(|b| be32(b, 0)).unwrap_or(0) as usize
@@ -613,8 +616,9 @@ impl Pager {
         }
         // sqlite3InitOne: schema format and text encoding.
         let file_format = be32(&h, 44).unwrap_or(0);
-        if file_format > 4 {
-            return Err(Error::Unsupported("unsupported file format".into()));
+        // `(u8)meta[BTREE_FILE_FORMAT-1]`
+        if file_format & 0xff > 4 {
+            return Err(Error::Sqlite("unsupported file format".into()));
         }
         let enc = be32(&h, 56).unwrap_or(0) & 3;
         p.encoding = if enc == 0 { 1 } else { enc };
@@ -821,32 +825,37 @@ impl Pager {
         Ok(())
     }
 
-    /// Decode a record into values (text converted from the database encoding). When the
-    /// record has no more than `needed` fields, its body must end exactly at the end of the
-    /// payload (OP_Column's check).
-    pub fn record_n(&self, p: &[u8], needed: usize) -> Result<Vec<Value>, Error> {
-        let v = self.record(p)?;
-        if v.len() <= needed && self.record_len(p)? != p.len() {
-            return Err(malformed("record size"));
-        }
-        Ok(v)
-    }
-
-    fn record_len(&self, p: &[u8]) -> Result<usize, Error> {
-        let (hlen, mut i) = varint(p, 0).ok_or_else(|| malformed("record header"))?;
-        let mut d = usize::try_from(hlen).map_err(|_| malformed("record header"))?;
-        while i < usize::try_from(hlen).unwrap_or(0) {
-            let (t, n) = varint(p, i).ok_or_else(|| malformed("record header"))?;
-            i += n;
-            d += match t {
-                0 | 8 | 9 | 10 | 11 => 0,
-                1..=4 => usize::try_from(t).unwrap_or(0),
-                5 => 6,
-                6 | 7 => 8,
-                t => usize::try_from((t - 12) / 2).map_err(|_| malformed("record"))?,
+    /// The value of serial type `t` stored as `b` (`sqlite3VdbeSerialGet` as `OP_Column` does
+    /// it: serial types 10 and 11 and a NaN are NULL; text converted from the database
+    /// encoding).
+    pub fn serial_value(&self, t: u32, b: &[u8]) -> Result<Value, Error> {
+        let int = || -> i64 {
+            let mut v: i64 = if b.first().is_some_and(|c| c & 0x80 != 0) {
+                -1
+            } else {
+                0
             };
-        }
-        Ok(d)
+            for &c in b {
+                v = (v << 8) | i64::from(c);
+            }
+            v
+        };
+        Ok(match t {
+            0 | 10 | 11 => Value::Null,
+            1..=6 => Value::Integer(int()),
+            7 => {
+                let f = f64::from_bits(int() as u64);
+                if f.is_nan() {
+                    Value::Null
+                } else {
+                    Value::Real(f)
+                }
+            }
+            8 => Value::Integer(0),
+            9 => Value::Integer(1),
+            t if t % 2 == 0 => Value::Blob(b.to_vec()),
+            _ => Value::Text(self.text(b)?),
+        })
     }
 
     /// Decode a record into values (text converted from the database encoding).
@@ -949,28 +958,6 @@ impl Pager {
             _ => String::from_utf8(b.to_vec()).map_err(|_| invalid()),
         }
     }
-
-    /// The rows of `sqlite_schema` (page 1) in rowid order.
-    pub fn master(&mut self) -> Result<Vec<MasterRow>, Error> {
-        if self.n_pages == 0 {
-            return Ok(Vec::new());
-        }
-        let rows = self.table_rows(1)?;
-        let mut out = Vec::with_capacity(rows.len());
-        for (rowid, payload) in rows {
-            let mut v = self.record_n(&payload, 5)?.into_iter();
-            let mut next = || v.next().unwrap_or(Value::Null);
-            out.push(MasterRow {
-                rowid,
-                typ: next(),
-                name: next(),
-                tbl_name: next(),
-                rootpage: next(),
-                sql: next(),
-            });
-        }
-        Ok(out)
-    }
 }
 
 #[cfg(test)]
@@ -991,7 +978,7 @@ mod tests {
         assert!(p.is_ok_and(|p| p.n_pages == 0));
         assert!(matches!(
             Pager::from_bytes(b"hello".to_vec(), None),
-            Err(Error::Unsupported(_))
+            Err(Error::Sqlite(m)) if m == "file is not a database"
         ));
     }
 }

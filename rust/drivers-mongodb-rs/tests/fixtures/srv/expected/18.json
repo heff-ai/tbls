@@ -1,0 +1,8 @@
+{
+ "dsn": "mongodb+srv://rs.mock.test/mockdb?srvServiceName=a234567890123456789012345678901234567890123456789012345678901234",
+ "error": "error parsing uri: srvServiceName value must be between 1 and 62 characters",
+ "extra": null,
+ "json": null,
+ "random": false,
+ "requests": ""
+}

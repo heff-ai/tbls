@@ -41,6 +41,37 @@ pub fn quote(s: &str) -> String {
     out
 }
 
+/// `strconv.QuoteRune`.
+pub fn quote_rune(c: char) -> String {
+    let mut out = String::from("'");
+    match c {
+        '\'' | '\\' => {
+            out.push('\\');
+            out.push(c);
+        }
+        c if is_print(c) => out.push(c),
+        '\u{7}' => out.push_str("\\a"),
+        '\u{8}' => out.push_str("\\b"),
+        '\u{c}' => out.push_str("\\f"),
+        '\n' => out.push_str("\\n"),
+        '\r' => out.push_str("\\r"),
+        '\t' => out.push_str("\\t"),
+        '\u{b}' => out.push_str("\\v"),
+        c => {
+            let v = c as u32;
+            if v < 0x20 || v == 0x7f {
+                let _ = write!(out, "\\x{v:02x}");
+            } else if v < 0x10000 {
+                let _ = write!(out, "\\u{v:04x}");
+            } else {
+                let _ = write!(out, "\\U{v:08x}");
+            }
+        }
+    }
+    out.push('\'');
+    out
+}
+
 /// `strconv.Quote` of arbitrary bytes (invalid UTF-8 bytes become `\\xHH`).
 pub fn quote_bytes(b: &[u8]) -> String {
     let mut out = String::new();
@@ -79,15 +110,9 @@ pub fn format_float(f: f64) -> String {
         return if neg { "-0" } else { "0" }.to_string();
     }
     // Shortest round-trip digits, e.g. "1.234567e6".
-    let e = format!("{a:e}");
-    let (mant, exp) = match e.split_once('e') {
-        Some(p) => p,
-        None => (e.as_str(), "0"),
-    };
-    let digits: String = mant.chars().filter(|c| *c != '.').collect();
-    let exp10: i64 = exp.parse().unwrap_or(0);
+    let (dbytes, dp) = shortest_digits(a);
+    let digits: String = String::from_utf8_lossy(&dbytes).into_owned();
     let nd = digits.len() as i64;
-    let dp = exp10 + 1;
     let mut out = String::new();
     if neg {
         out.push('-');
@@ -410,15 +435,111 @@ pub fn parse_float(s: &str) -> FloatParse {
 
 /// Shortest round-trip decimal digits of a finite non-zero `a > 0` and the
 /// decimal point position (`strconv`'s `digs.d`, `digs.dp`).
+///
+/// Go 1.27's `shortFloat` returns the correctly rounded value (round half
+/// to even) at the shortest precision; Rust's shortest formatting breaks
+/// exact ties upwards, so ties are resolved here against the exact binary
+/// value.
 fn shortest_digits(a: f64) -> (Vec<u8>, i64) {
     let e = format!("{a:e}");
     let (mant, exp) = match e.split_once('e') {
         Some(p) => p,
         None => (e.as_str(), "0"),
     };
-    let digits: Vec<u8> = mant.bytes().filter(|c| *c != b'.').collect();
+    let mut digits: Vec<u8> = mant.bytes().filter(|c| *c != b'.').collect();
     let exp10: i64 = exp.parse().unwrap_or(0);
-    (digits, exp10 + 1)
+    let dp = exp10 + 1;
+    if let Some(alt) = half_even_alternative(a, &digits, dp) {
+        digits = alt;
+    }
+    (digits, dp)
+}
+
+/// Exact decimal digits and decimal point of a finite positive double.
+fn exact_decimal(a: f64) -> (Vec<u8>, i64) {
+    let bits = a.to_bits();
+    let exp_bits = ((bits >> 52) & 0x7FF) as i64;
+    let mut mant = bits & ((1u64 << 52) - 1);
+    let mut exp = exp_bits;
+    if exp_bits == 0 {
+        exp = 1;
+    } else {
+        mant |= 1u64 << 52;
+    }
+    exp -= 1075;
+    // value = mant * 2^exp; as a big integer in base 1e9 (little endian).
+    let mut big: Vec<u64> = vec![mant % 1_000_000_000, mant / 1_000_000_000];
+    let mul = |big: &mut Vec<u64>, m: u64| {
+        let mut carry = 0u64;
+        for limb in big.iter_mut() {
+            let v = *limb * m + carry;
+            *limb = v % 1_000_000_000;
+            carry = v / 1_000_000_000;
+        }
+        while carry > 0 {
+            big.push(carry % 1_000_000_000);
+            carry /= 1_000_000_000;
+        }
+    };
+    let mut frac_digits = 0i64;
+    if exp >= 0 {
+        for _ in 0..exp {
+            mul(&mut big, 2);
+        }
+    } else {
+        // mant / 2^k = mant * 5^k / 10^k
+        for _ in 0..(-exp) {
+            mul(&mut big, 5);
+        }
+        frac_digits = -exp;
+    }
+    let mut s = String::new();
+    let mut first = true;
+    for limb in big.iter().rev() {
+        if first {
+            if *limb == 0 && big.len() > 1 {
+                continue;
+            }
+            s.push_str(&limb.to_string());
+            first = false;
+        } else {
+            s.push_str(&format!("{limb:09}"));
+        }
+    }
+    let raw: Vec<u8> = s.into_bytes();
+    let int_len = raw.len() as i64 - frac_digits;
+    // strip leading zeros
+    let lead = raw.iter().take_while(|c| **c == b'0').count();
+    let digits: Vec<u8> = raw[lead..].to_vec();
+    let dp = int_len - lead as i64;
+    let end = digits.iter().rposition(|c| *c != b'0').map_or(0, |i| i + 1);
+    (digits[..end].to_vec(), dp)
+}
+
+/// When the exact value lies exactly halfway between two shortest
+/// candidates and Rust picked the odd one, the even one (if it still
+/// round-trips).
+fn half_even_alternative(a: f64, digits: &[u8], dp: i64) -> Option<Vec<u8>> {
+    let n = digits.len();
+    let last = *digits.last()?;
+    if (last - b'0').is_multiple_of(2) {
+        return None;
+    }
+    // The other candidate at this length is one unit lower (Rust rounds
+    // ties up); only if it also round-trips can there be a tie.
+    let mut lower = digits.to_vec();
+    lower[n - 1] -= 1;
+    let mut s = String::from("0.");
+    s.push_str(&String::from_utf8_lossy(&lower));
+    s.push_str(&format!("e{dp}"));
+    if s.parse::<f64>() != Ok(a) {
+        return None;
+    }
+    let (ex, edp) = exact_decimal(a);
+    if edp == dp && ex.len() == n + 1 && ex[n] == b'5' && ex[..n] == lower[..] {
+        return Some(lower);
+    }
+    None
 }
 
 fn special(f: f64) -> Option<String> {

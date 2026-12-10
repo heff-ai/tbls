@@ -55,7 +55,7 @@ def build_lines(scripts, out_dir, page_size=512):
 
 
 def base(corpus):
-    if corpus == 'views4':
+    if corpus in ('views4', 'views6', 'mutated2', 'journals2'):
         return os.environ['SQLITE_CATALOG_EXTRA_FIXTURES']
     return FIX
 
@@ -207,10 +207,10 @@ CREATE VIEW "ビュー" AS SELECT "名前" AS "😀", "𝔘" FROM "Ünïcødé �
     dump('formats', entries)
 
 
-def corpus_mutated(count=400, seed=20261213):
+def corpus_mutated(count=400, seed=20261213, corpus='mutated'):
     """Mutations of small databases. Each mutated file is kept with go-sqlite3's answers: the
     reader must answer Unsupported or exactly what SQLite answers, and never panic."""
-    d = fresh('mutated')
+    d = fresh(corpus)
     src_dirs = [os.path.join(FIX, c) for c in ['drivers', 'heldout1', 'formats']]
     pool = []
     for sd in src_dirs:
@@ -268,13 +268,13 @@ def corpus_mutated(count=400, seed=20261213):
         with open(os.path.join(d, name + '.db'), 'wb') as f:
             f.write(b)
         entries.append((name, name + '.db'))
-    dump('mutated', entries)
+    dump(corpus, entries)
 
 
-def corpus_views3(corpus='views3', n=400, seed=31337):
+def corpus_views3(corpus='views3', n=400, seed=31337, script='views3.py'):
     sd = os.path.join(WORK, corpus)
     shutil.rmtree(sd, ignore_errors=True)
-    subprocess.run([sys.executable, os.path.join(HERE, 'views3.py'), sd, str(n), str(seed)], check=True)
+    subprocess.run([sys.executable, os.path.join(HERE, script), sd, str(n), str(seed)], check=True)
     d = fresh(corpus)
     names = build_lines(scripts_in(sd), d)
     dump(corpus, [(n, n + '.db') for n in names])
@@ -286,6 +286,107 @@ if 'views4' in WANT:
     # Held out: another seed and size, generated once the resolver passed views3 (its first
     # run found 6 mismatches in 2 views, since fixed; see rust/research/pure-rust-sqlite.md).
     corpus_views3('views4', 1000, 4747)
+def corpus_journals(corpus='journals', seed=8080, n_random=15):
+    """Hot rollback journals: the reader must answer what SQLite answers after rolling the
+    journal back (the dump runs on a copy, which go-sqlite3 rolls back). Variants of real hot
+    journals: truncated, bad checksums, bad headers, nRec 0 / 0xffffffff, page size 0, other
+    sector sizes, database size changes, a super-journal that does not exist, zeroed journals."""
+    import struct
+    d = fresh(corpus)
+    sd = os.path.join(WORK, corpus)
+    shutil.rmtree(sd, ignore_errors=True)
+    os.makedirs(sd)
+
+    def script(name, body):
+        p = os.path.join(sd, name + '.sql')
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(body)
+        return p
+
+    bases = {
+        'grow': (SMALL + many(4), many(12, 'u') + 'DROP TABLE users;\n'),
+        'shrink': (SMALL + many(14), ''.join(f'DROP TABLE t{i:04d};\n' for i in range(3, 12))),
+        'alter': (SMALL + many(5), 'ALTER TABLE users ADD COLUMN z INT;\nCREATE INDEX zz ON posts (body);\n' + many(8, 'w')),
+    }
+    entries = []
+    base_files = {}
+    for name, (a, b) in bases.items():
+        gen('hot', script(name + '_a', a), script(name + '_b', b), os.path.join(d, name + '.db'))
+        entries.append((name, name + '.db'))
+        base_files[name] = (open(os.path.join(d, name + '.db'), 'rb').read(),
+                            open(os.path.join(d, name + '.db-journal'), 'rb').read())
+    r = random.Random(seed)
+
+    def put(name, db, j):
+        with open(os.path.join(d, name + '.db'), 'wb') as f:
+            f.write(db)
+        with open(os.path.join(d, name + '.db-journal'), 'wb') as f:
+            f.write(j)
+        entries.append((name, name + '.db'))
+
+    for bname, (db, j) in base_files.items():
+        ps = struct.unpack('>I', j[24:28])[0]
+        sec = struct.unpack('>I', j[20:24])[0]
+        nrec = struct.unpack('>I', j[8:12])[0]
+        rec = ps + 8
+        fixed = {
+            'zero_first': bytes(1) + j[1:],
+            'zero_header': bytes(28) + j[28:],
+            'bad_magic': j[:7] + bytes([j[7] ^ 1]) + j[8:],
+            'nrec_0': j[:8] + bytes(4) + j[12:],
+            'nrec_ff': j[:8] + b'\xff' * 4 + j[12:],
+            'nrec_1': j[:8] + struct.pack('>I', 1) + j[12:],
+            'pagesize_0': j[:24] + bytes(4) + j[28:],
+            'pagesize_bad': j[:24] + struct.pack('>I', 1000) + j[28:],
+            'sector_bad': j[:20] + struct.pack('>I', 16) + j[24:],
+            'sector_1024': j[:20] + struct.pack('>I', 1024) + j[24:],
+            'dbsize_0': j[:16] + bytes(4) + j[20:],
+            'dbsize_2': j[:16] + struct.pack('>I', 2) + j[20:],
+            'dbsize_big': j[:16] + struct.pack('>I', 400) + j[20:],
+            'header_only': j[:sec],
+            'short_header': j[:20],
+            'empty': b'',
+            'super_missing': j + b'nosuch-mjABCDEF9AB' + struct.pack('>I', 18) + struct.pack('>I', sum(b'nosuch-mjABCDEF9AB')) + j[:8],
+            'super_badck': j + b'nosuch-mjABCDEF9AB' + struct.pack('>I', 18) + struct.pack('>I', 7) + j[:8],
+            'super_badname': j + b'nosuch-mjABCDEF0AB' + struct.pack('>I', 18) + struct.pack('>I', sum(b'nosuch-mjABCDEF0AB')) + j[:8],
+        }
+        for k in range(min(nrec, 3)):
+            off = sec + k * rec
+            fixed[f'cksum_{k}'] = j[:off + 4 + ps] + bytes([j[off + 4 + ps] ^ 0x55]) + j[off + 5 + ps:]
+            fixed[f'pgno0_{k}'] = j[:off] + bytes(4) + j[off + 4:]
+            fixed[f'pgno_big_{k}'] = j[:off] + struct.pack('>I', 100000) + j[off + 4:]
+            fixed[f'trunc_rec_{k}'] = j[:off + 4 + ps // 2]
+            fixed[f'trunc_ck_{k}'] = j[:off + 4 + ps + 2]
+        for name, jj in fixed.items():
+            put(f'{bname}_{name}', db, jj)
+        for k in range(n_random):
+            jj = bytearray(j)
+            for _ in range(r.randint(1, 4)):
+                jj[r.randrange(len(jj))] = r.randrange(256)
+            if r.random() < 0.3:
+                jj = jj[:r.randrange(len(jj))]
+            put(f'{bname}_rnd{k:02d}', db, bytes(jj))
+    dump(corpus, entries)
+
+
+def corpus_names():
+    sd = os.path.join(WORK, 'names')
+    shutil.rmtree(sd, ignore_errors=True)
+    subprocess.run([sys.executable, os.path.join(HERE, 'names.py'), sd], check=True)
+    d = fresh('names')
+    names = build_lines(scripts_in(sd), d)
+    dump('names', [(n, n + '.db') for n in names])
+
+
+if 'journals' in WANT:
+    corpus_journals()
+if 'names' in WANT:
+    corpus_names()
+if 'views5' in WANT:
+    corpus_views3('views5', 500, 5555, 'views5.py')
+if 'views6' in WANT:
+    # Held out (not committed): another seed of the views5 grammar.
+    corpus_views3('views6', 1000, 6666, 'views5.py')
 if 'drivers' in WANT:
     corpus_drivers()
 if 'heldout1' in WANT:
@@ -296,6 +397,9 @@ if 'formats' in WANT:
     corpus_formats()
 if 'mutated' in WANT:
     corpus_mutated()
+if 'mutated2' in WANT:
+    # Held out (not committed): another seed, more databases.
+    corpus_mutated(1500, 77001, 'mutated2')
 for c in WANT:
     p = os.path.join(base(c), c)
     n = len([f for f in os.listdir(p) if not f.startswith('.')])

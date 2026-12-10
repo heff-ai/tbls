@@ -1,0 +1,159 @@
+// jsoncheck: decodes BigQuery REST bodies exactly as cloud.google.com/go/bigquery v1.86.2
+// does (gensupport.DecodeResponseBytes = json.Unmarshal into **bq.T, then the client's
+// bqTo* conversion) and prints what tbls' driver reads, the error text, or the panic.
+// Input: JSONL {"root": "Dataset|TableList|Table|Error", "doc": "...", "status": N}.
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"sort"
+	"strings"
+	_ "unsafe"
+
+	"cloud.google.com/go/bigquery"
+	bq "google.golang.org/api/bigquery/v2"
+	"google.golang.org/api/googleapi"
+)
+
+//go:linkname bqToDatasetMetadata cloud.google.com/go/bigquery.bqToDatasetMetadata
+func bqToDatasetMetadata(d *bq.Dataset, c *bigquery.Client) (*bigquery.DatasetMetadata, error)
+
+//go:linkname bqToTableMetadata cloud.google.com/go/bigquery.bqToTableMetadata
+func bqToTableMetadata(t *bq.Table, c *bigquery.Client) (*bigquery.TableMetadata, error)
+
+//go:linkname bqToTable cloud.google.com/go/bigquery.bqToTable
+func bqToTable(tr *bq.TableReference, c *bigquery.Client) *bigquery.Table
+
+type in struct {
+	Root   string `json:"root"`
+	Doc    string `json:"doc"`
+	DocB64 []byte `json:"doc_b64"`
+	Status int    `json:"status"`
+}
+
+type col struct {
+	Name     string `json:"name"`
+	Desc     string `json:"desc"`
+	Required bool   `json:"required"`
+	Type     string `json:"type"`
+	Fields   []col  `json:"fields,omitempty"`
+}
+
+func cols(s bigquery.Schema) []col {
+	var out []col
+	for _, f := range s {
+		out = append(out, col{Name: f.Name, Desc: f.Description, Required: f.Required, Type: string(f.Type), Fields: cols(f.Schema)})
+	}
+	return out
+}
+
+func labels(m map[string]string) []string {
+	out := []string{}
+	for k, v := range m {
+		out = append(out, k+"\x00"+v)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func run(x in) (res map[string]any) {
+	res = map[string]any{}
+	defer func() {
+		if r := recover(); r != nil {
+			res = map[string]any{"panic": fmt.Sprint(r)}
+		}
+	}()
+	c := &bigquery.Client{}
+	switch x.Root {
+	case "Dataset":
+		var ret *bq.Dataset = &bq.Dataset{}
+		if err := json.Unmarshal([]byte(x.Doc), &ret); err != nil {
+			res["err"] = err.Error()
+			return
+		}
+		md, err := bqToDatasetMetadata(ret, c)
+		if err != nil {
+			res["convErr"] = err.Error()
+			return
+		}
+		res["desc"] = md.Description
+		res["labels"] = labels(md.Labels)
+	case "TableList":
+		var ret *bq.TableList = &bq.TableList{}
+		if err := json.Unmarshal([]byte(x.Doc), &ret); err != nil {
+			res["err"] = err.Error()
+			return
+		}
+		res["next"] = ret.NextPageToken
+		refs := []any{}
+		for _, t := range ret.Tables {
+			tb := bqToTable(t.TableReference, c)
+			if tb == nil {
+				refs = append(refs, nil)
+				continue
+			}
+			refs = append(refs, []string{tb.ProjectID, tb.DatasetID, tb.TableID})
+		}
+		res["tables"] = refs
+	case "Table":
+		var ret *bq.Table = &bq.Table{}
+		if err := json.Unmarshal([]byte(x.Doc), &ret); err != nil {
+			res["err"] = err.Error()
+			return
+		}
+		md, err := bqToTableMetadata(ret, c)
+		if err != nil {
+			res["convErr"] = err.Error()
+			return
+		}
+		res["id"] = md.FullID
+		res["desc"] = md.Description
+		res["type"] = string(md.Type)
+		res["view"] = md.ViewQuery
+		res["labels"] = labels(md.Labels)
+		res["schema"] = cols(md.Schema)
+	case "Error":
+		h := http.Header{}
+		err := googleapi.CheckResponseWithBody(&http.Response{StatusCode: x.Status, Header: h}, []byte(x.Doc))
+		if err == nil {
+			res["err"] = "<nil>"
+			return
+		}
+		res["err"] = err.Error()
+		var reasons []string
+		if ge, ok := err.(*googleapi.Error); ok {
+			res["code"] = ge.Code
+			for _, e := range ge.Errors {
+				reasons = append(reasons, e.Reason)
+			}
+		}
+		res["reasons"] = reasons
+	}
+	return
+}
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 64<<20), 64<<20)
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		var x in
+		if err := json.Unmarshal([]byte(line), &x); err != nil {
+			panic(err)
+		}
+		if x.DocB64 != nil {
+			x.Doc = string(x.DocB64)
+		}
+		b, _ := json.Marshal(run(x))
+		w.Write(append(b, '\n'))
+	}
+}

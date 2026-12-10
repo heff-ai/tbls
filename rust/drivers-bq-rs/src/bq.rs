@@ -120,7 +120,10 @@ impl Bigquery {
         // ds.Metadata(ctx): bigquery.datasets.get
         let v = self.api.get(
             "projects/{+projectId}/datasets/{+datasetId}",
-            &[("projectId", &self.project_id), ("datasetId", &self.dataset_id)],
+            &[
+                ("projectId", &self.project_id),
+                ("datasetId", &self.dataset_id),
+            ],
             &[],
             gotypes::ROOT_DATASET,
         )?;
@@ -143,7 +146,10 @@ impl Bigquery {
             while buf.is_empty() && !at_end {
                 let v = self.api.get(
                     "projects/{+projectId}/datasets/{+datasetId}/tables",
-                    &[("projectId", &self.project_id), ("datasetId", &self.dataset_id)],
+                    &[
+                        ("projectId", &self.project_id),
+                        ("datasetId", &self.dataset_id),
+                    ],
                     &[("pageToken", &token)],
                     gotypes::ROOT_TABLELIST,
                 )?;
@@ -232,7 +238,12 @@ impl Bigquery {
 }
 
 /// Go `listColumns`.
-fn list_columns(s: &mut Schema, fields: &[FieldSchema], prefix: &str, out: &mut Vec<schema_rs::ColumnId>) {
+fn list_columns(
+    s: &mut Schema,
+    fields: &[FieldSchema],
+    prefix: &str,
+    out: &mut Vec<schema_rs::ColumnId>,
+) {
     for c in fields {
         let name = format!("{prefix}{}", c.name);
         out.push(s.alloc_column(Column {

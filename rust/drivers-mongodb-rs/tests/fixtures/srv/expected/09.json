@@ -1,0 +1,8 @@
+{
+ "dsn": "mongodb+srv://evil.mock.test/mockdb?tls=false",
+ "error": "error parsing uri: Domain suffix from SRV record not matched input domain",
+ "extra": null,
+ "json": null,
+ "random": false,
+ "requests": ""
+}

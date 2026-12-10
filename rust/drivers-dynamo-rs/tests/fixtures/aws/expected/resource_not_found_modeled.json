@@ -1,0 +1,9 @@
+{
+ "error": "operation error DynamoDB: DescribeTable, https response error StatusCode: 400, RequestID: NF, ResourceNotFoundException: Requested resource not found: Table: Gone not found",
+ "json": null,
+ "requests": [
+  "ddb\nPOST / HTTP/1.1\r\nHost: localhost:21220\r\nUser-Agent: aws-sdk-go-v2/1.48.0 ua/2.1 os/linux lang/go#1.27.3 md/GOOS#linux md/GOARCH#amd64 api/dynamodb#1.74.0 m/E,P,g\r\nContent-Length: 2\r\nAccept-Encoding: identity\r\nAmz-Sdk-Invocation-Id: 00010203-0405-4607-8809-0a0b0c0d0e0f\r\nAmz-Sdk-Request: attempt=1; max=4\r\nAuthorization: AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20251206/ap-northeast-1/dynamodb/aws4_request, SignedHeaders=accept-encoding;amz-sdk-invocation-id;amz-sdk-request;content-length;content-type;host;x-amz-date;x-amz-target, Signature=7c42433943e906a12583a43b5a08eaf31a4f34bae3d2b86d203bc6e1a9004b2a\r\nContent-Type: application/x-amz-json-1.0\r\nX-Amz-Date: 20251206T054640Z\r\nX-Amz-Target: DynamoDB_20120810.ListTables\r\n\r\n{}",
+  "ddb\nPOST / HTTP/1.1\r\nHost: localhost:21220\r\nUser-Agent: aws-sdk-go-v2/1.48.0 ua/2.1 os/linux lang/go#1.27.3 md/GOOS#linux md/GOARCH#amd64 api/dynamodb#1.74.0 m/E,P,g\r\nContent-Length: 20\r\nAccept-Encoding: identity\r\nAmz-Sdk-Invocation-Id: 10111213-1415-4617-9819-1a1b1c1d1e1f\r\nAmz-Sdk-Request: attempt=1; max=4\r\nAuthorization: AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20251206/ap-northeast-1/dynamodb/aws4_request, SignedHeaders=accept-encoding;amz-sdk-invocation-id;amz-sdk-request;content-length;content-type;host;x-amz-date;x-amz-target, Signature=b5f0c31fe4f61ce2da29630c8a3a18b725430ef398e8a4231397af26ae5d69cb\r\nContent-Type: application/x-amz-json-1.0\r\nX-Amz-Date: 20251206T054640Z\r\nX-Amz-Target: DynamoDB_20120810.DescribeTable\r\n\r\n{\"TableName\":\"Gone\"}"
+ ],
+ "warnings": []
+}

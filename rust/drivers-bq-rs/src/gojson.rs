@@ -76,8 +76,13 @@ impl Val {
     /// Field `name` of a struct value (or of the struct a pointer points to).
     pub fn field(&self, ty: usize, name: &str) -> &Val {
         let (v, ty) = self.deref(ty);
-        if let (Val::Struct(vals), Some(TypeDef { kind: Kind::Struct(fs), .. })) =
-            (v, crate::gotypes::TYPES.get(ty))
+        if let (
+            Val::Struct(vals),
+            Some(TypeDef {
+                kind: Kind::Struct(fs),
+                ..
+            }),
+        ) = (v, crate::gotypes::TYPES.get(ty))
             && let Some(i) = fs.iter().position(|f| f.json == name)
             && let Some(x) = vals.get(i)
         {
@@ -180,10 +185,23 @@ impl Ctx {
         }
     }
 
+    /// An error returned by a custom `UnmarshalJSON` (gensupport floats). Reproduced only when
+    /// no other error was recorded: how json/v2's legacy mode orders it against saved type
+    /// errors is not reproduced.
+    fn custom_error(&mut self, e: DecodeError) {
+        self.saved = Some(match self.saved.take() {
+            None => e,
+            Some(_) => DecodeError::Unsupported(
+                "a gensupport float error after another decoding error (error precedence)".into(),
+            ),
+        });
+    }
+
     fn type_error(&mut self, path: &[String], value: &str, type_string: &str) {
         if self.custom > 0 {
             self.save(DecodeError::Unsupported(
-                "a type error inside a value with a custom UnmarshalJSON (gensupport floats)".into(),
+                "a type error inside a value with a custom UnmarshalJSON (gensupport floats)"
+                    .into(),
             ));
             return;
         }
@@ -245,7 +263,11 @@ fn parse_int(s: &str) -> Option<i64> {
     let u = parse_uint(digits)?;
     if neg {
         if u <= 1u64 << 63 {
-            Some((u as i128).checked_neg().and_then(|v| i64::try_from(v).ok())?)
+            Some(
+                (u as i128)
+                    .checked_neg()
+                    .and_then(|v| i64::try_from(v).ok())?,
+            )
         } else {
             None
         }
@@ -394,15 +416,23 @@ fn decode(ctx: &mut Ctx, n: &Node, ty: usize, quoted: bool, cur: &mut Val, path:
                 JKind::Null => {}
                 JKind::Number(lit) => match parse_f64(lit) {
                     Some(f) => *cur = Val::F64(f),
-                    None => ctx.save(DecodeError::Unsupported(
-                        "a float out of range in a gensupport float field".into(),
+                    None => ctx.custom_error(DecodeError::Go(
+                        "google.golang.org/api/internal: data not float or string".into(),
                     )),
                 },
                 JKind::String(s) if s == "NaN" => *cur = Val::F64(f64::NAN),
                 JKind::String(s) if s == "Infinity" => *cur = Val::F64(f64::INFINITY),
                 JKind::String(s) if s == "-Infinity" => *cur = Val::F64(f64::NEG_INFINITY),
-                _ => ctx.save(DecodeError::Unsupported(
-                    "an invalid gensupport float value (google.golang.org/api/internal error)".into(),
+                JKind::String(s) => ctx.custom_error(match gohttp::url::goquote::go_quote(s) {
+                    Ok(q) => DecodeError::Go(format!(
+                        "google.golang.org/api/internal: bad float string {q}"
+                    )),
+                    Err(_) => DecodeError::Unsupported(
+                        "%q of a string Go quotes with Unicode tables".into(),
+                    ),
+                }),
+                _ => ctx.custom_error(DecodeError::Go(
+                    "google.golang.org/api/internal: data not float or string".into(),
                 )),
             }
         }
@@ -419,7 +449,10 @@ fn decode(ctx: &mut Ctx, n: &Node, ty: usize, quoted: bool, cur: &mut Val, path:
                 let mut out = Vec::with_capacity(items.len());
                 for (i, it) in items.iter().enumerate() {
                     // Elements of the existing backing array are decoded into in place.
-                    let mut v = old.get_mut(i).map(|x| std::mem::replace(x, Val::Zero)).unwrap_or(Val::Zero);
+                    let mut v = old
+                        .get_mut(i)
+                        .map(|x| std::mem::replace(x, Val::Zero))
+                        .unwrap_or(Val::Zero);
                     path.push(i.to_string());
                     decode(ctx, it, *elem, false, &mut v, path);
                     path.pop();
@@ -467,7 +500,9 @@ fn decode(ctx: &mut Ctx, n: &Node, ty: usize, quoted: bool, cur: &mut Val, path:
                         continue;
                     };
                     let Some(f) = fields.get(i) else { continue };
-                    let Some(cell) = vals.get_mut(i) else { continue };
+                    let Some(cell) = vals.get_mut(i) else {
+                        continue;
+                    };
                     path.push(k.clone());
                     decode(ctx, v, f.ty, f.quoted, cell, path);
                     path.pop();
@@ -549,7 +584,11 @@ pub fn unmarshal_into_array_first(data: &[u8], elem_ptr_ty: usize) -> Result<Val
 /// Go's float64 encoding (`encoding/json` floatEncoder, bits 64).
 pub fn format_float(f: f64) -> String {
     if f == 0.0 {
-        return if f.is_sign_negative() { "-0".into() } else { "0".into() };
+        return if f.is_sign_negative() {
+            "-0".into()
+        } else {
+            "0".into()
+        };
     }
     let abs = f.abs();
     // Shortest round-trip digits and decimal exponent from Rust's `{:e}`.

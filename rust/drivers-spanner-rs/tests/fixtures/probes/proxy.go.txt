@@ -1,0 +1,130 @@
+// proxy <listen> <upstream> <logfile>: transparent gRPC proxy (h2c both sides) that logs
+// every call as one JSON line: method, incoming metadata, request messages (base64 proto),
+// response headers, response messages, trailers, final status.
+package main
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"log"
+	"net"
+	"os"
+	"sync"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/encoding"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+)
+
+type frame struct{ b []byte }
+
+type rawCodec struct{}
+
+func (rawCodec) Marshal(v any) ([]byte, error)      { return v.(*frame).b, nil }
+func (rawCodec) Unmarshal(data []byte, v any) error { v.(*frame).b = append([]byte(nil), data...); return nil }
+func (rawCodec) Name() string                       { return "proto" }
+
+var (
+	mu  sync.Mutex
+	out *os.File
+)
+
+func main() {
+	encoding.RegisterCodec(rawCodec{})
+	lis, err := net.Listen("tcp", os.Args[1])
+	if err != nil {
+		log.Fatal(err)
+	}
+	out, err = os.OpenFile(os.Args[3], os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		log.Fatal(err)
+	}
+	up, err := grpc.NewClient(os.Args[2], grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithDefaultCallOptions(grpc.ForceCodec(rawCodec{})))
+	if err != nil {
+		log.Fatal(err)
+	}
+	srv := grpc.NewServer(grpc.ForceServerCodec(rawCodec{}), grpc.UnknownServiceHandler(func(_ any, ss grpc.ServerStream) error {
+		method, _ := grpc.MethodFromServerStream(ss)
+		md, _ := metadata.FromIncomingContext(ss.Context())
+		rec := map[string]any{"method": method, "md": md}
+		if dl, ok := ss.Context().Deadline(); ok {
+			rec["has_deadline"] = true
+			_ = dl
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		omd := metadata.MD{}
+		for k, v := range md {
+			switch k {
+			case "user-agent", ":authority", "content-type", "grpc-accept-encoding":
+				continue
+			}
+			omd[k] = v
+		}
+		ctx = metadata.NewOutgoingContext(ctx, omd)
+		cs, err := up.NewStream(ctx, &grpc.StreamDesc{ServerStreams: true, ClientStreams: true}, method)
+		if err != nil {
+			return err
+		}
+		var reqs []string
+		for {
+			f := &frame{}
+			if err := ss.RecvMsg(f); err == io.EOF {
+				break
+			} else if err != nil {
+				return err
+			}
+			reqs = append(reqs, base64.StdEncoding.EncodeToString(f.b))
+			if err := cs.SendMsg(f); err != nil {
+				break
+			}
+		}
+		_ = cs.CloseSend()
+		rec["requests"] = reqs
+		var resps []string
+		var rerr error
+		for {
+			f := &frame{}
+			if err := cs.RecvMsg(f); err == io.EOF {
+				break
+			} else if err != nil {
+				rerr = err
+				break
+			}
+			if len(resps) == 0 {
+				if h, err := cs.Header(); err == nil {
+					rec["resp_header"] = h
+					_ = ss.SendHeader(h)
+				}
+			}
+			resps = append(resps, base64.StdEncoding.EncodeToString(f.b))
+			if err := ss.SendMsg(f); err != nil {
+				return err
+			}
+		}
+		rec["responses"] = resps
+		tr := cs.Trailer()
+		rec["trailer"] = tr
+		ss.SetTrailer(tr)
+		st := status.Convert(rerr)
+		rec["code"] = int(st.Code())
+		rec["message"] = st.Message()
+		if len(st.Proto().GetDetails()) > 0 {
+			b, _ := json.Marshal(st.Proto().GetDetails())
+			rec["details"] = string(b)
+		}
+		mu.Lock()
+		b, _ := json.Marshal(rec)
+		out.Write(append(b, '\n'))
+		mu.Unlock()
+		if rerr != nil {
+			return st.Err()
+		}
+		return nil
+	}))
+	log.Fatal(srv.Serve(lis))
+}

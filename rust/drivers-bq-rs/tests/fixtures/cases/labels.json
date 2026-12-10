@@ -1,0 +1,31 @@
+{
+ "args": [
+  "out",
+  "bq://proj/ds?creds={{W}}/home/creds.json"
+ ],
+ "env": {},
+ "files": {
+  "home/creds.json": "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\"}"
+ },
+ "name": "labels",
+ "scenario": {
+  "routes": [
+   {
+    "body": "{\"kind\": \"bigquery#dataset\", \"id\": \"proj:ds\", \"datasetReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\"}, \"labels\": {\"env\": \"prod\", \"team\": \"data\", \"a\": \"\", \"x:y\": \"z\"}, \"description\": \"Line1\\nLine2 | pipe <b>html</b> & \\\"q\\\"\"}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"tables\": [{\"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t\"}, \"id\": \"proj:ds.t\", \"kind\": \"bigquery#table\", \"type\": \"TABLE\"}]}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=&prettyPrint=false"
+   },
+   {
+    "body": "{\"kind\": \"bigquery#table\", \"id\": \"proj:ds.t\", \"tableReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\", \"tableId\": \"t\"}, \"type\": \"TABLE\", \"schema\": {\"fields\": [{\"name\": \"id\", \"type\": \"INTEGER\", \"mode\": \"REQUIRED\"}]}, \"labels\": {\"z\": \"1\", \"a\": \"\", \"k:x\": \"v:w\", \"\\u00fc\": \"\\u00f1\", \"b\": \"x y\"}}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables/t?alt=json&prettyPrint=false"
+   }
+  ]
+ },
+ "timeout": 90
+}

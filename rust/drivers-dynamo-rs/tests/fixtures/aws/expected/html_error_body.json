@@ -1,0 +1,10 @@
+{
+ "error": "operation error DynamoDB: ListTables, https response error StatusCode: 403, RequestID: , deserialization failed, failed to decode response body, invalid character '<' looking for beginning of value",
+ "json": null,
+ "requests": [
+  "ddb\nPOST / HTTP/1.1\r\nHost: localhost:21240\r\nUser-Agent: aws-sdk-go-v2/1.48.0 ua/2.1 os/linux lang/go#1.27.3 md/GOOS#linux md/GOARCH#amd64 api/dynamodb#1.74.0 m/E,P,g\r\nContent-Length: 2\r\nAccept-Encoding: identity\r\nAmz-Sdk-Invocation-Id: 00010203-0405-4607-8809-0a0b0c0d0e0f\r\nAmz-Sdk-Request: attempt=1; max=4\r\nAuthorization: AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20251206/ap-northeast-1/dynamodb/aws4_request, SignedHeaders=accept-encoding;amz-sdk-invocation-id;amz-sdk-request;content-length;content-type;host;x-amz-date;x-amz-target, Signature=606be2bf9e47f97dcc82d911cc18a22fc5b70412e2e9c66f7a1df0d037345b78\r\nContent-Type: application/x-amz-json-1.0\r\nX-Amz-Date: 20251206T054640Z\r\nX-Amz-Target: DynamoDB_20120810.ListTables\r\n\r\n{}"
+ ],
+ "warnings": [
+  "WARN failed to close HTTP response body, this may affect connection reuse: response did not match expected checksum, 0, 2640344450"
+ ]
+}

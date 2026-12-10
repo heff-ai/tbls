@@ -21,10 +21,21 @@ md-5 = { version = "0.10", default-features = false }
 base64 = { version = "0.22", default-features = false, features = ["alloc"] }
 # Client nonce and session id (OS random source through std/libc syscalls; no C build).
 getrandom = { version = "0.2", default-features = false }
+# Go's resolver and dialer texts (DNS SRV/TXT for mongodb+srv) and Go's crypto/tls,
+# crypto/x509, net/http (pure Rust: rustls + RustCrypto, see their READMEs).
+gonet = { path = "../crates/gonet" }
+gohttp = { path = "../crates/gohttp" }
+# The Azure identity provider's JSON reply (MONGODB-OIDC).
+serde_json = { version = "1", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 datasource-rs = { path = "../datasource-rs" }
 serde_json = "1"
+# The TLS side of the scripted test servers (tests/support/mock.rs): the same pure-Rust rustls
+# and RustCrypto provider gohttp uses on the client side.
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
+rustls-rustcrypto = { version = "=0.1.0-pre.0", default-features = false, features = ["std", "tls12"] }
+rustls-pki-types = { version = "1", features = ["std"] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

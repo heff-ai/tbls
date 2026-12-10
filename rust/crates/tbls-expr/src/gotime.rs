@@ -19,16 +19,14 @@ const SECONDS_PER_DAY: i64 = 24 * SECONDS_PER_HOUR;
 const MARCH_THRU_DECEMBER: i64 = 31 + 30 + 31 + 30 + 31 + 31 + 30 + 31 + 30 + 31;
 const ABSOLUTE_YEARS: i64 = 292_277_022_400;
 // -(absoluteYears*365.2425 + marchThruDecember) * secondsPerDay
-const ABSOLUTE_TO_INTERNAL: i64 = -((ABSOLUTE_YEARS * 3_652_425 / 10_000) + MARCH_THRU_DECEMBER)
-    * SECONDS_PER_DAY;
+const ABSOLUTE_TO_INTERNAL: i64 =
+    -((ABSOLUTE_YEARS * 3_652_425 / 10_000) + MARCH_THRU_DECEMBER) * SECONDS_PER_DAY;
 const INTERNAL_TO_ABSOLUTE: i64 = -ABSOLUTE_TO_INTERNAL;
-const UNIX_TO_INTERNAL: i64 =
-    (1969 * 365 + 1969 / 4 - 1969 / 100 + 1969 / 400) * SECONDS_PER_DAY;
+const UNIX_TO_INTERNAL: i64 = (1969 * 365 + 1969 / 4 - 1969 / 100 + 1969 / 400) * SECONDS_PER_DAY;
 const INTERNAL_TO_UNIX: i64 = -UNIX_TO_INTERNAL;
 const ABSOLUTE_TO_UNIX: i64 = ABSOLUTE_TO_INTERNAL + INTERNAL_TO_UNIX;
 const WALL_TO_INTERNAL: i64 = (1884 * 365 + 1884 / 4 - 1884 / 100 + 1884 / 400) * SECONDS_PER_DAY;
 const MIN_WALL: i64 = WALL_TO_INTERNAL;
-const MAX_WALL: i64 = WALL_TO_INTERNAL + ((1i64 << 33) - 1);
 
 const ALPHA: i64 = i64::MIN;
 const OMEGA: i64 = i64::MAX;
@@ -247,7 +245,13 @@ fn tzset(s: &str, last_tx_sec: i64, sec: i64) -> Option<(String, i64, i64, i64, 
             std_is_dst,
         ))
     } else {
-        Some((dst_name, dst_offset, start_sec + ystart, end_sec + ystart, dst_is_dst))
+        Some((
+            dst_name,
+            dst_offset,
+            start_sec + ystart,
+            end_sec + ystart,
+            dst_is_dst,
+        ))
     }
 }
 
@@ -492,14 +496,16 @@ fn ayday_jan_feb(ayday: u32) -> u32 {
 }
 
 fn century_leap(century: u64, cyear: u32) -> i64 {
-    let y4 = i64::from(cyear % 4 == 0);
+    let y4 = i64::from(cyear.is_multiple_of(4));
     let y100 = i64::from(cyear != 0);
-    let y400 = i64::from(century % 4 == 0);
+    let y400 = i64::from(century.is_multiple_of(4));
     y4 & (y100 | y400)
 }
 
 fn century_year(century: u64, cyear: u32, jan_feb: u32) -> i64 {
-    (century.wrapping_mul(100).wrapping_sub(ABSOLUTE_YEARS as u64) as i64)
+    (century
+        .wrapping_mul(100)
+        .wrapping_sub(ABSOLUTE_YEARS as u64) as i64)
         + i64::from(cyear)
         + i64::from(jan_feb)
 }
@@ -987,7 +993,7 @@ impl Time {
     }
 
     pub fn append_binary(&self, mut b: Vec<u8>) -> Result<Vec<u8>, String> {
-        let mut offset_min: i16 = 0;
+        let offset_min: i16;
         let mut offset_sec: i8 = 0;
         let mut version = 1u8;
         if is_utc(&self.location()) {
@@ -1483,7 +1489,8 @@ pub fn fixed_zone(name: &str, offset: i64) -> Arc<Location> {
     static UNNAMED: OnceLock<Vec<Arc<Location>>> = OnceLock::new();
     let hour = offset / 60 / 60;
     if name.is_empty() && (-12..=14).contains(&hour) && hour * 60 * 60 == offset {
-        let zones = UNNAMED.get_or_init(|| (-12..=14).map(|h| make_fixed_zone("", h * 3600)).collect());
+        let zones =
+            UNNAMED.get_or_init(|| (-12..=14).map(|h| make_fixed_zone("", h * 3600)).collect());
         if let Some(z) = zones.get((hour + 12) as usize) {
             return z.clone();
         }
@@ -1875,22 +1882,20 @@ fn next_std_chunk(layout: &[u8]) -> (&[u8], i64, &[u8]) {
                     return (&l[..i], STD_ISO8601_SHORT_TZ, &l[i + 3..]);
                 }
             }
-            c @ (b'.' | b',') => {
-                if i + 1 < n && (l[i + 1] == b'0' || l[i + 1] == b'9') {
-                    let ch = l[i + 1];
-                    let mut j = i + 1;
-                    while j < n && l[j] == ch {
-                        j += 1;
-                    }
-                    if !is_digit_at(l, j) {
-                        let code = if l[i + 1] == b'9' {
-                            STD_FRAC_SECOND9
-                        } else {
-                            STD_FRAC_SECOND0
-                        };
-                        let std = std_frac_second(code, (j - (i + 1)) as i64, c);
-                        return (&l[..i], std, &l[j..]);
-                    }
+            c @ (b'.' | b',') if i + 1 < n && (l[i + 1] == b'0' || l[i + 1] == b'9') => {
+                let ch = l[i + 1];
+                let mut j = i + 1;
+                while j < n && l[j] == ch {
+                    j += 1;
+                }
+                if !is_digit_at(l, j) {
+                    let code = if l[i + 1] == b'9' {
+                        STD_FRAC_SECOND9
+                    } else {
+                        STD_FRAC_SECOND0
+                    };
+                    let std = std_frac_second(code, (j - (i + 1)) as i64, c);
+                    return (&l[..i], std, &l[j..]);
                 }
             }
             _ => {}
@@ -2021,6 +2026,9 @@ pub fn decode_rune(s: &[u8]) -> (u32, usize) {
 
 // ---- Parse ----
 
+/// (sign, hours, minutes, seconds, rest) of a numeric zone offset.
+type TzParts<'a> = (u8, &'a [u8], &'a [u8], &'a [u8], &'a [u8]);
+
 struct ParseError {
     layout: Vec<u8>,
     value: Vec<u8>,
@@ -2089,7 +2097,10 @@ fn getnum(s: &[u8], fixed: bool) -> Option<(i64, &[u8])> {
         }
         return Some((i64::from(s[0] - b'0'), &s[1..]));
     }
-    Some((i64::from(s[0] - b'0') * 10 + i64::from(s[1] - b'0'), &s[2..]))
+    Some((
+        i64::from(s[0] - b'0') * 10 + i64::from(s[1] - b'0'),
+        &s[2..],
+    ))
 }
 
 fn getnum3(s: &[u8], fixed: bool) -> Option<(i64, &[u8])> {
@@ -2602,50 +2613,50 @@ fn parse_impl(
                     value = &value[1..];
                     z = Some(utc_loc());
                 } else {
-                    let parts: Option<(u8, &[u8], &[u8], &[u8], &[u8])> =
-                        if std == STD_ISO8601_COLON_TZ || std == STD_NUM_COLON_TZ {
-                            if value.len() < 6 || value[3] != b':' {
-                                None
-                            } else {
-                                Some((value[0], &value[1..3], &value[4..6], b"00", &value[6..]))
-                            }
-                        } else if std == STD_NUM_SHORT_TZ || std == STD_ISO8601_SHORT_TZ {
-                            if value.len() < 3 {
-                                None
-                            } else {
-                                Some((value[0], &value[1..3], b"00", b"00", &value[3..]))
-                            }
-                        } else if std == STD_ISO8601_COLON_SECONDS_TZ
-                            || std == STD_NUM_COLON_SECONDS_TZ
-                        {
-                            if value.len() < 9 || value[3] != b':' || value[6] != b':' {
-                                None
-                            } else {
-                                Some((
-                                    value[0],
-                                    &value[1..3],
-                                    &value[4..6],
-                                    &value[7..9],
-                                    &value[9..],
-                                ))
-                            }
-                        } else if std == STD_ISO8601_SECONDS_TZ || std == STD_NUM_SECONDS_TZ {
-                            if value.len() < 7 {
-                                None
-                            } else {
-                                Some((
-                                    value[0],
-                                    &value[1..3],
-                                    &value[3..5],
-                                    &value[5..7],
-                                    &value[7..],
-                                ))
-                            }
-                        } else if value.len() < 5 {
+                    let parts: Option<TzParts> = if std == STD_ISO8601_COLON_TZ
+                        || std == STD_NUM_COLON_TZ
+                    {
+                        if value.len() < 6 || value[3] != b':' {
                             None
                         } else {
-                            Some((value[0], &value[1..3], &value[3..5], b"00", &value[5..]))
-                        };
+                            Some((value[0], &value[1..3], &value[4..6], b"00", &value[6..]))
+                        }
+                    } else if std == STD_NUM_SHORT_TZ || std == STD_ISO8601_SHORT_TZ {
+                        if value.len() < 3 {
+                            None
+                        } else {
+                            Some((value[0], &value[1..3], b"00", b"00", &value[3..]))
+                        }
+                    } else if std == STD_ISO8601_COLON_SECONDS_TZ || std == STD_NUM_COLON_SECONDS_TZ
+                    {
+                        if value.len() < 9 || value[3] != b':' || value[6] != b':' {
+                            None
+                        } else {
+                            Some((
+                                value[0],
+                                &value[1..3],
+                                &value[4..6],
+                                &value[7..9],
+                                &value[9..],
+                            ))
+                        }
+                    } else if std == STD_ISO8601_SECONDS_TZ || std == STD_NUM_SECONDS_TZ {
+                        if value.len() < 7 {
+                            None
+                        } else {
+                            Some((
+                                value[0],
+                                &value[1..3],
+                                &value[3..5],
+                                &value[5..7],
+                                &value[7..],
+                            ))
+                        }
+                    } else if value.len() < 5 {
+                        None
+                    } else {
+                        Some((value[0], &value[1..3], &value[3..5], b"00", &value[5..]))
+                    };
                     match parts {
                         None => bad = true,
                         Some((sign, h, m, s, rest)) => {
@@ -2720,7 +2731,8 @@ fn parse_impl(
                 }
             }
             STD_FRAC_SECOND9 => {
-                if value.len() < 2 || !matches!(value[0], b'.' | b',') || !value[1].is_ascii_digit() {
+                if value.len() < 2 || !matches!(value[0], b'.' | b',') || !value[1].is_ascii_digit()
+                {
                     // nothing
                 } else {
                     let mut i = 0;
@@ -2834,7 +2846,10 @@ fn parse_impl(
             t.set_loc(local.clone());
             return Ok(t);
         }
-        t.set_loc(fixed_zone(&String::from_utf8_lossy(&zone_name), zone_offset));
+        t.set_loc(fixed_zone(
+            &String::from_utf8_lossy(&zone_name),
+            zone_offset,
+        ));
         return Ok(t);
     }
     if !zone_name.is_empty() {
@@ -2852,7 +2867,16 @@ fn parse_impl(
         t.set_loc(fixed_zone(&zn, offset));
         return Ok(t);
     }
-    Ok(date(year, month, day, hour, min, sec, nsec, default_location))
+    Ok(date(
+        year,
+        month,
+        day,
+        hour,
+        min,
+        sec,
+        nsec,
+        default_location,
+    ))
 }
 
 // ---- ParseDuration ----
@@ -3315,7 +3339,10 @@ fn byte_string(p: &[u8]) -> String {
 /// `time.LoadLocationFromTZData`
 pub fn load_location_from_tzdata(name: &str, data: &[u8]) -> Result<Location, String> {
     let bad = || "malformed time zone information".to_string();
-    let mut d = DataIo { p: data, error: false };
+    let mut d = DataIo {
+        p: data,
+        error: false,
+    };
     if d.read(4) != b"TZif" {
         return Err(bad());
     }
@@ -3392,13 +3419,12 @@ pub fn load_location_from_tzdata(name: &str, data: &[u8]) -> Result<Location, St
         });
     }
     let mut tx = Vec::with_capacity(n[ntime]);
-    for i in 0..n[ntime] {
+    for (i, &idx) in txzones.iter().enumerate().take(n[ntime]) {
         let when = if !is64 {
             i64::from(txtimes.big4().ok_or_else(bad)? as i32)
         } else {
             txtimes.big8().ok_or_else(bad)? as i64
         };
-        let idx = txzones[i];
         if usize::from(idx) >= zones.len() {
             return Err(bad());
         }

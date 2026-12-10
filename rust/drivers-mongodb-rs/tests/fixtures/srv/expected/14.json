@@ -1,0 +1,8 @@
+{
+ "dsn": "mongodb+srv://a.mock.test,b.mock.test/mockdb?tls=false",
+ "error": "error parsing uri: URI with SRV must include one and only one hostname",
+ "extra": null,
+ "json": null,
+ "random": false,
+ "requests": ""
+}

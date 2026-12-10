@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37101/mockdb?readPreference=secondary&maxStalenessSeconds=15&heartbeatFrequencyMS=500",
+ "error": "server selection error: max staleness (15s) must be greater than or equal to 90s, current topology: { Type: ReplicaSetWithPrimary, Servers: [{ Addr: localhost:37101, Type: RSPrimary, Tag sets: dc=east, Average RTT: <rtt> }, { Addr: localhost:37102, Type: RSSecondary, Tag sets: dc=west, Average RTT: <rtt> }, { Addr: localhost:37103, Type: RSArbiter, Average RTT: <rtt> }, ] }",
+ "extra": null,
+ "json": null,
+ "requests": "== server 37101\nQUERY {isMaster: 1, helloOk: true, compression: [], client: {driver: {name: \"mongo-go-driver\", version: \"1.17.10\"}, os: {type: \"linux\", architecture: \"amd64\"}, platform: \"go1.27.3\"}}\nMSG {ping: 1, lsid: \"<lsid>\", $clusterTime: {clusterTime: Timestamp(1700000000, 1), signature: {hash: Binary(0, 0000000000000000000000000000000000000000), keyId: NumberLong(0)}}, $db: \"admin\"}\nMSG {listCollections: 1, filter: {}, cursor: {}, lsid: \"<lsid>\", $clusterTime: {clusterTime: Timestamp(1700000000, 1), signature: {hash: Binary(0, 0000000000000000000000000000000000000000), keyId: NumberLong(0)}}, $db: \"mockdb\", $readPreference: {mode: \"secondary\", maxStalenessSeconds: 15}}\nMSG {listIndexes: \"users\", cursor: {}, lsid: \"<lsid>\", $clusterTime: {clusterTime: Timestamp(1700000000, 1), signature: {hash: Binary(0, 0000000000000000000000000000000000000000), keyId: NumberLong(0)}}, $db: \"mockdb\"}\nMSG {endSessions: \"[<lsid>]\", $clusterTime: {clusterTime: Timestamp(1700000000, 1), signature: {hash: Binary(0, 0000000000000000000000000000000000000000), keyId: NumberLong(0)}}, $db: \"admin\"}\n",
+ "scenario": "rs"
+}

@@ -1,0 +1,6 @@
+{
+ "error": "operation error DynamoDB: ListTables, get identity: get credentials: failed to refresh cached credentials, the SSO session has expired or is invalid",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

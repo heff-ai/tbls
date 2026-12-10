@@ -1,0 +1,1102 @@
+{"tag": "misc", "when": "b\"abc\"", "err": "expected bool, but got []uint8"}
+{"tag": "misc", "when": "string(b\"abc\") == \"[97 98 99]\"", "ok": true}
+{"tag": "misc", "when": "len(b\"abc\")", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(len(b\"abc\")) == \"3\"", "ok": true}
+{"tag": "misc", "when": "string(b\"abc\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string(b\"abc\")) == \"[97 98 99]\"", "ok": true}
+{"tag": "misc", "when": "type(b\"abc\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(b\"abc\")) == \"array\"", "ok": true}
+{"tag": "misc", "when": "b\"abc\"[0]", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(b\"abc\"[0]) == \"97\"", "ok": true}
+{"tag": "misc", "when": "b\"abc\"[1:]", "err": "expected bool, but got []uint8"}
+{"tag": "misc", "when": "string(b\"abc\"[1:]) == \"[98 99]\"", "ok": true}
+{"tag": "misc", "when": "b\"abc\" matches \"a\"", "ok": true}
+{"tag": "misc", "when": "string(b\"abc\" matches \"a\") == \"true\"", "ok": true}
+{"tag": "misc", "when": "b\"abc\" == b\"abc\"", "ok": true}
+{"tag": "misc", "when": "string(b\"abc\" == b\"abc\") == \"true\"", "ok": true}
+{"tag": "misc", "when": "toJSON(b\"abc\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(toJSON(b\"abc\")) == \"\\\"YWJj\\\"\"", "ok": true}
+{"tag": "misc", "when": "all(b\"abc\", # > 0)", "ok": true}
+{"tag": "misc", "when": "string(all(b\"abc\", # > 0)) == \"true\"", "ok": true}
+{"tag": "misc", "when": "map(b\"abc\", #)", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(map(b\"abc\", #)) == \"[97 98 99]\"", "ok": true}
+{"tag": "misc", "when": "sort(b\"abc\")", "err": "cannot use []uint8 as argument (type []int) to call sort  (1:6)\n | sort(b\"abc\")\n | .....^"}
+{"tag": "misc", "when": "reverse(b\"abc\")", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(reverse(b\"abc\")) == \"[99 98 97]\"", "ok": true}
+{"tag": "misc", "when": "first(b\"abc\")", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(first(b\"abc\")) == \"97\"", "ok": true}
+{"tag": "misc", "when": "max(b\"abc\")", "err": "invalid operation: bool(uint8) (1:1)\n | max(b\"abc\")\n | ^"}
+{"tag": "misc", "when": "string(max(b\"abc\")) == \"99\"", "ok": true}
+{"tag": "misc", "when": "sum(b\"abc\")", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(sum(b\"abc\")) == \"294\"", "ok": true}
+{"tag": "misc", "when": "b\"abc\" contains \"a\"", "err": "invalid operation: contains (mismatched types []uint8 and string) (1:8)\n | b\"abc\" contains \"a\"\n | .......^"}
+{"tag": "misc", "when": "upper(b\"abc\")", "err": "cannot use []uint8 as argument (type string) to call upper  (1:7)\n | upper(b\"abc\")\n | ......^"}
+{"tag": "misc", "when": "b\"abc\" + \"x\"", "err": "invalid operation: + (mismatched types []uint8 and string) (1:8)\n | b\"abc\" + \"x\"\n | .......^"}
+{"tag": "misc", "when": "fromPairs(b\"abc\")", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "flatten([b\"abc\"])", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(flatten([b\"abc\"])) == \"[97 98 99]\"", "ok": true}
+{"tag": "misc", "when": "b\"\\xff\\x00\"", "err": "expected bool, but got []uint8"}
+{"tag": "misc", "when": "string(b\"\\xff\\x00\") == \"[255 0]\"", "ok": true}
+{"tag": "misc", "when": "len(b\"\\xff\\x00\")", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(len(b\"\\xff\\x00\")) == \"2\"", "ok": true}
+{"tag": "misc", "when": "string(b\"\\xff\\x00\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string(b\"\\xff\\x00\")) == \"[255 0]\"", "ok": true}
+{"tag": "misc", "when": "type(b\"\\xff\\x00\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(b\"\\xff\\x00\")) == \"array\"", "ok": true}
+{"tag": "misc", "when": "b\"\\xff\\x00\"[0]", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(b\"\\xff\\x00\"[0]) == \"255\"", "ok": true}
+{"tag": "misc", "when": "b\"\\xff\\x00\"[1:]", "err": "expected bool, but got []uint8"}
+{"tag": "misc", "when": "string(b\"\\xff\\x00\"[1:]) == \"[0]\"", "ok": true}
+{"tag": "misc", "when": "b\"\\xff\\x00\" matches \"a\"", "ok": false}
+{"tag": "misc", "when": "string(b\"\\xff\\x00\" matches \"a\") == \"false\"", "ok": true}
+{"tag": "misc", "when": "b\"\\xff\\x00\" == b\"\\xff\\x00\"", "ok": true}
+{"tag": "misc", "when": "string(b\"\\xff\\x00\" == b\"\\xff\\x00\") == \"true\"", "ok": true}
+{"tag": "misc", "when": "toJSON(b\"\\xff\\x00\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(toJSON(b\"\\xff\\x00\")) == \"\\\"/wA=\\\"\"", "ok": true}
+{"tag": "misc", "when": "all(b\"\\xff\\x00\", # > 0)", "ok": false}
+{"tag": "misc", "when": "string(all(b\"\\xff\\x00\", # > 0)) == \"false\"", "ok": true}
+{"tag": "misc", "when": "map(b\"\\xff\\x00\", #)", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(map(b\"\\xff\\x00\", #)) == \"[255 0]\"", "ok": true}
+{"tag": "misc", "when": "sort(b\"\\xff\\x00\")", "err": "cannot use []uint8 as argument (type []int) to call sort  (1:6)\n | sort(b\"\\xff\\x00\")\n | .....^"}
+{"tag": "misc", "when": "reverse(b\"\\xff\\x00\")", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(reverse(b\"\\xff\\x00\")) == \"[0 255]\"", "ok": true}
+{"tag": "misc", "when": "first(b\"\\xff\\x00\")", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(first(b\"\\xff\\x00\")) == \"255\"", "ok": true}
+{"tag": "misc", "when": "max(b\"\\xff\\x00\")", "err": "invalid operation: bool(uint8) (1:1)\n | max(b\"\\xff\\x00\")\n | ^"}
+{"tag": "misc", "when": "string(max(b\"\\xff\\x00\")) == \"255\"", "ok": true}
+{"tag": "misc", "when": "sum(b\"\\xff\\x00\")", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(sum(b\"\\xff\\x00\")) == \"255\"", "ok": true}
+{"tag": "misc", "when": "b\"\\xff\\x00\" contains \"a\"", "err": "invalid operation: contains (mismatched types []uint8 and string) (1:13)\n | b\"\\xff\\x00\" contains \"a\"\n | ............^"}
+{"tag": "misc", "when": "upper(b\"\\xff\\x00\")", "err": "cannot use []uint8 as argument (type string) to call upper  (1:7)\n | upper(b\"\\xff\\x00\")\n | ......^"}
+{"tag": "misc", "when": "b\"\\xff\\x00\" + \"x\"", "err": "invalid operation: + (mismatched types []uint8 and string) (1:13)\n | b\"\\xff\\x00\" + \"x\"\n | ............^"}
+{"tag": "misc", "when": "fromPairs(b\"\\xff\\x00\")", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "flatten([b\"\\xff\\x00\"])", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(flatten([b\"\\xff\\x00\"])) == \"[255 0]\"", "ok": true}
+{"tag": "misc", "when": "b\"\"", "err": "expected bool, but got []uint8"}
+{"tag": "misc", "when": "string(b\"\") == \"[]\"", "ok": true}
+{"tag": "misc", "when": "len(b\"\")", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(len(b\"\")) == \"0\"", "ok": true}
+{"tag": "misc", "when": "string(b\"\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string(b\"\")) == \"[]\"", "ok": true}
+{"tag": "misc", "when": "type(b\"\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(b\"\")) == \"array\"", "ok": true}
+{"tag": "misc", "when": "b\"\"[0]", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "b\"\"[1:]", "err": "expected bool, but got []uint8"}
+{"tag": "misc", "when": "string(b\"\"[1:]) == \"[]\"", "ok": true}
+{"tag": "misc", "when": "b\"\" matches \"a\"", "ok": false}
+{"tag": "misc", "when": "string(b\"\" matches \"a\") == \"false\"", "ok": true}
+{"tag": "misc", "when": "b\"\" == b\"\"", "ok": true}
+{"tag": "misc", "when": "string(b\"\" == b\"\") == \"true\"", "ok": true}
+{"tag": "misc", "when": "toJSON(b\"\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(toJSON(b\"\")) == \"\\\"\\\"\"", "ok": true}
+{"tag": "misc", "when": "all(b\"\", # > 0)", "ok": true}
+{"tag": "misc", "when": "string(all(b\"\", # > 0)) == \"true\"", "ok": true}
+{"tag": "misc", "when": "map(b\"\", #)", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(map(b\"\", #)) == \"[]\"", "ok": true}
+{"tag": "misc", "when": "sort(b\"\")", "err": "cannot use []uint8 as argument (type []int) to call sort  (1:6)\n | sort(b\"\")\n | .....^"}
+{"tag": "misc", "when": "reverse(b\"\")", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(reverse(b\"\")) == \"[]\"", "ok": true}
+{"tag": "misc", "when": "first(b\"\")", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(first(b\"\")) == \"<nil>\"", "ok": true}
+{"tag": "misc", "when": "max(b\"\")", "ok": false}
+{"tag": "misc", "when": "string(max(b\"\")) == \"<nil>\"", "ok": true}
+{"tag": "misc", "when": "sum(b\"\")", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(sum(b\"\")) == \"0\"", "ok": true}
+{"tag": "misc", "when": "b\"\" contains \"a\"", "err": "invalid operation: contains (mismatched types []uint8 and string) (1:5)\n | b\"\" contains \"a\"\n | ....^"}
+{"tag": "misc", "when": "upper(b\"\")", "err": "cannot use []uint8 as argument (type string) to call upper  (1:7)\n | upper(b\"\")\n | ......^"}
+{"tag": "misc", "when": "b\"\" + \"x\"", "err": "invalid operation: + (mismatched types []uint8 and string) (1:5)\n | b\"\" + \"x\"\n | ....^"}
+{"tag": "misc", "when": "fromPairs(b\"\")", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "string(fromPairs(b\"\")) == \"map[]\"", "ok": true}
+{"tag": "misc", "when": "flatten([b\"\"])", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(flatten([b\"\"])) == \"[]\"", "ok": true}
+{"tag": "misc", "when": "b'x'", "err": "expected bool, but got []uint8"}
+{"tag": "misc", "when": "string(b'x') == \"[120]\"", "ok": true}
+{"tag": "misc", "when": "len(b'x')", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(len(b'x')) == \"1\"", "ok": true}
+{"tag": "misc", "when": "string(b'x')", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string(b'x')) == \"[120]\"", "ok": true}
+{"tag": "misc", "when": "type(b'x')", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(b'x')) == \"array\"", "ok": true}
+{"tag": "misc", "when": "b'x'[0]", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(b'x'[0]) == \"120\"", "ok": true}
+{"tag": "misc", "when": "b'x'[1:]", "err": "expected bool, but got []uint8"}
+{"tag": "misc", "when": "string(b'x'[1:]) == \"[]\"", "ok": true}
+{"tag": "misc", "when": "b'x' matches \"a\"", "ok": false}
+{"tag": "misc", "when": "string(b'x' matches \"a\") == \"false\"", "ok": true}
+{"tag": "misc", "when": "b'x' == b'x'", "ok": true}
+{"tag": "misc", "when": "string(b'x' == b'x') == \"true\"", "ok": true}
+{"tag": "misc", "when": "toJSON(b'x')", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(toJSON(b'x')) == \"\\\"eA==\\\"\"", "ok": true}
+{"tag": "misc", "when": "all(b'x', # > 0)", "ok": true}
+{"tag": "misc", "when": "string(all(b'x', # > 0)) == \"true\"", "ok": true}
+{"tag": "misc", "when": "map(b'x', #)", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(map(b'x', #)) == \"[120]\"", "ok": true}
+{"tag": "misc", "when": "sort(b'x')", "err": "cannot use []uint8 as argument (type []int) to call sort  (1:6)\n | sort(b'x')\n | .....^"}
+{"tag": "misc", "when": "reverse(b'x')", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(reverse(b'x')) == \"[120]\"", "ok": true}
+{"tag": "misc", "when": "first(b'x')", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(first(b'x')) == \"120\"", "ok": true}
+{"tag": "misc", "when": "max(b'x')", "err": "invalid operation: bool(uint8) (1:1)\n | max(b'x')\n | ^"}
+{"tag": "misc", "when": "string(max(b'x')) == \"120\"", "ok": true}
+{"tag": "misc", "when": "sum(b'x')", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(sum(b'x')) == \"120\"", "ok": true}
+{"tag": "misc", "when": "b'x' contains \"a\"", "err": "invalid operation: contains (mismatched types []uint8 and string) (1:6)\n | b'x' contains \"a\"\n | .....^"}
+{"tag": "misc", "when": "upper(b'x')", "err": "cannot use []uint8 as argument (type string) to call upper  (1:7)\n | upper(b'x')\n | ......^"}
+{"tag": "misc", "when": "b'x' + \"x\"", "err": "invalid operation: + (mismatched types []uint8 and string) (1:6)\n | b'x' + \"x\"\n | .....^"}
+{"tag": "misc", "when": "fromPairs(b'x')", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "flatten([b'x'])", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(flatten([b'x'])) == \"[120]\"", "ok": true}
+{"tag": "misc", "when": "b\"\\u00e9\"", "err": "unable to unescape string (1:9)\n | b\"\\u00e9\"\n | ........^"}
+{"tag": "misc", "when": "len(b\"\\u00e9\")", "err": "unable to unescape string (1:13)\n | len(b\"\\u00e9\")\n | ............^"}
+{"tag": "misc", "when": "string(b\"\\u00e9\")", "err": "unable to unescape string (1:16)\n | string(b\"\\u00e9\")\n | ...............^"}
+{"tag": "misc", "when": "type(b\"\\u00e9\")", "err": "unable to unescape string (1:14)\n | type(b\"\\u00e9\")\n | .............^"}
+{"tag": "misc", "when": "b\"\\u00e9\"[0]", "err": "unable to unescape string (1:9)\n | b\"\\u00e9\"[0]\n | ........^"}
+{"tag": "misc", "when": "b\"\\u00e9\"[1:]", "err": "unable to unescape string (1:9)\n | b\"\\u00e9\"[1:]\n | ........^"}
+{"tag": "misc", "when": "b\"\\u00e9\" matches \"a\"", "err": "unable to unescape string (1:9)\n | b\"\\u00e9\" matches \"a\"\n | ........^"}
+{"tag": "misc", "when": "b\"\\u00e9\" == b\"\\u00e9\"", "err": "unable to unescape string (1:9)\n | b\"\\u00e9\" == b\"\\u00e9\"\n | ........^"}
+{"tag": "misc", "when": "toJSON(b\"\\u00e9\")", "err": "unable to unescape string (1:16)\n | toJSON(b\"\\u00e9\")\n | ...............^"}
+{"tag": "misc", "when": "all(b\"\\u00e9\", # > 0)", "err": "unable to unescape string (1:13)\n | all(b\"\\u00e9\", # > 0)\n | ............^"}
+{"tag": "misc", "when": "map(b\"\\u00e9\", #)", "err": "unable to unescape string (1:13)\n | map(b\"\\u00e9\", #)\n | ............^"}
+{"tag": "misc", "when": "sort(b\"\\u00e9\")", "err": "unable to unescape string (1:14)\n | sort(b\"\\u00e9\")\n | .............^"}
+{"tag": "misc", "when": "reverse(b\"\\u00e9\")", "err": "unable to unescape string (1:17)\n | reverse(b\"\\u00e9\")\n | ................^"}
+{"tag": "misc", "when": "first(b\"\\u00e9\")", "err": "unable to unescape string (1:15)\n | first(b\"\\u00e9\")\n | ..............^"}
+{"tag": "misc", "when": "max(b\"\\u00e9\")", "err": "unable to unescape string (1:13)\n | max(b\"\\u00e9\")\n | ............^"}
+{"tag": "misc", "when": "sum(b\"\\u00e9\")", "err": "unable to unescape string (1:13)\n | sum(b\"\\u00e9\")\n | ............^"}
+{"tag": "misc", "when": "b\"\\u00e9\" contains \"a\"", "err": "unable to unescape string (1:9)\n | b\"\\u00e9\" contains \"a\"\n | ........^"}
+{"tag": "misc", "when": "upper(b\"\\u00e9\")", "err": "unable to unescape string (1:15)\n | upper(b\"\\u00e9\")\n | ..............^"}
+{"tag": "misc", "when": "b\"\\u00e9\" + \"x\"", "err": "unable to unescape string (1:9)\n | b\"\\u00e9\" + \"x\"\n | ........^"}
+{"tag": "misc", "when": "fromPairs(b\"\\u00e9\")", "err": "unable to unescape string (1:19)\n | fromPairs(b\"\\u00e9\")\n | ..................^"}
+{"tag": "misc", "when": "flatten([b\"\\u00e9\"])", "err": "unable to unescape string (1:18)\n | flatten([b\"\\u00e9\"])\n | .................^"}
+{"tag": "misc", "when": "b\"é\"", "err": "expected bool, but got []uint8"}
+{"tag": "misc", "when": "string(b\"é\") == \"[195 169]\"", "ok": true}
+{"tag": "misc", "when": "len(b\"é\")", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(len(b\"é\")) == \"2\"", "ok": true}
+{"tag": "misc", "when": "string(b\"é\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string(b\"é\")) == \"[195 169]\"", "ok": true}
+{"tag": "misc", "when": "type(b\"é\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(b\"é\")) == \"array\"", "ok": true}
+{"tag": "misc", "when": "b\"é\"[0]", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(b\"é\"[0]) == \"195\"", "ok": true}
+{"tag": "misc", "when": "b\"é\"[1:]", "err": "expected bool, but got []uint8"}
+{"tag": "misc", "when": "string(b\"é\"[1:]) == \"[169]\"", "ok": true}
+{"tag": "misc", "when": "b\"é\" matches \"a\"", "ok": false}
+{"tag": "misc", "when": "string(b\"é\" matches \"a\") == \"false\"", "ok": true}
+{"tag": "misc", "when": "b\"é\" == b\"é\"", "ok": true}
+{"tag": "misc", "when": "string(b\"é\" == b\"é\") == \"true\"", "ok": true}
+{"tag": "misc", "when": "toJSON(b\"é\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(toJSON(b\"é\")) == \"\\\"w6k=\\\"\"", "ok": true}
+{"tag": "misc", "when": "all(b\"é\", # > 0)", "ok": true}
+{"tag": "misc", "when": "string(all(b\"é\", # > 0)) == \"true\"", "ok": true}
+{"tag": "misc", "when": "map(b\"é\", #)", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(map(b\"é\", #)) == \"[195 169]\"", "ok": true}
+{"tag": "misc", "when": "sort(b\"é\")", "err": "cannot use []uint8 as argument (type []int) to call sort  (1:6)\n | sort(b\"é\")\n | .....^"}
+{"tag": "misc", "when": "reverse(b\"é\")", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(reverse(b\"é\")) == \"[169 195]\"", "ok": true}
+{"tag": "misc", "when": "first(b\"é\")", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(first(b\"é\")) == \"195\"", "ok": true}
+{"tag": "misc", "when": "max(b\"é\")", "err": "invalid operation: bool(uint8) (1:1)\n | max(b\"é\")\n | ^"}
+{"tag": "misc", "when": "string(max(b\"é\")) == \"195\"", "ok": true}
+{"tag": "misc", "when": "sum(b\"é\")", "err": "expected bool, but got uint8"}
+{"tag": "misc", "when": "string(sum(b\"é\")) == \"364\"", "ok": true}
+{"tag": "misc", "when": "b\"é\" contains \"a\"", "err": "invalid operation: contains (mismatched types []uint8 and string) (1:6)\n | b\"é\" contains \"a\"\n | .....^"}
+{"tag": "misc", "when": "upper(b\"é\")", "err": "cannot use []uint8 as argument (type string) to call upper  (1:7)\n | upper(b\"é\")\n | ......^"}
+{"tag": "misc", "when": "b\"é\" + \"x\"", "err": "invalid operation: + (mismatched types []uint8 and string) (1:6)\n | b\"é\" + \"x\"\n | .....^"}
+{"tag": "misc", "when": "fromPairs(b\"é\")", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "flatten([b\"é\"])", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(flatten([b\"é\"])) == \"[195 169]\"", "ok": true}
+{"tag": "misc", "when": "len", "err": "expected bool, but got func(...interface {}) (interface {}, error)"}
+{"tag": "misc", "when": "let f = len; f(1)", "err": "invalid argument for len (type int) (1:14)\n | let f = len; f(1)\n | .............^"}
+{"tag": "misc", "when": "let f = len; f(\"a\")", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "let f = len; f()", "err": "invalid number of arguments (expected 1, got 0) (1:14)\n | let f = len; f()\n | .............^"}
+{"tag": "misc", "when": "let f = len; 1", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "[len]", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "len == nil", "err": "cannot fetch len from *cmdutil.WhenEnv (1:1)\n | len == nil\n | ^"}
+{"tag": "misc", "when": "type(len)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "upper", "err": "expected bool, but got func(string) string"}
+{"tag": "misc", "when": "let f = upper; f(1)", "err": "cannot use int as argument (type string) to call upper  (1:18)\n | let f = upper; f(1)\n | .................^"}
+{"tag": "misc", "when": "let f = upper; f(\"a\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "let f = upper; f()", "err": "not enough arguments to call upper (1:16)\n | let f = upper; f()\n | ...............^"}
+{"tag": "misc", "when": "let f = upper; 1", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "[upper]", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "upper == nil", "err": "cannot fetch upper from *cmdutil.WhenEnv (1:1)\n | upper == nil\n | ^"}
+{"tag": "misc", "when": "type(upper)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "now", "err": "expected bool, but got func(...interface {}) (interface {}, error)"}
+{"tag": "misc", "when": "let f = now; f(1)", "err": "invalid number of arguments (expected 0, got 1) (1:14)\n | let f = now; f(1)\n | .............^"}
+{"tag": "misc", "when": "let f = now; f(\"a\")", "err": "invalid number of arguments (expected 0, got 1) (1:14)\n | let f = now; f(\"a\")\n | .............^"}
+{"tag": "misc", "when": "let f = now; f()", "err": "expected bool, but got time.Time"}
+{"tag": "misc", "when": "let f = now; 1", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "[now]", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "now == nil", "err": "cannot fetch now from *cmdutil.WhenEnv (1:1)\n | now == nil\n | ^"}
+{"tag": "misc", "when": "type(now)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "date", "err": "expected bool, but got func(...interface {}) (interface {}, error)"}
+{"tag": "misc", "when": "let f = date; f(1)", "err": "expected bool, but got time.Time"}
+{"tag": "misc", "when": "let f = date; f(\"a\")", "err": "expected bool, but got time.Time"}
+{"tag": "misc", "when": "let f = date; f()", "err": "invalid number of arguments (expected at least 1, got 0) (1:15)\n | let f = date; f()\n | ..............^"}
+{"tag": "misc", "when": "let f = date; 1", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "[date]", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "date == nil", "err": "cannot fetch date from *cmdutil.WhenEnv (1:1)\n | date == nil\n | ^"}
+{"tag": "misc", "when": "type(date)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "get", "err": "expected bool, but got func(...interface {}) (interface {}, error)"}
+{"tag": "misc", "when": "let f = get; f(1)", "err": "cannot fetch get from *cmdutil.WhenEnv (1:9)\n | let f = get; f(1)\n | ........^"}
+{"tag": "misc", "when": "let f = get; f(\"a\")", "err": "cannot fetch get from *cmdutil.WhenEnv (1:9)\n | let f = get; f(\"a\")\n | ........^"}
+{"tag": "misc", "when": "let f = get; f()", "err": "cannot fetch get from *cmdutil.WhenEnv (1:9)\n | let f = get; f()\n | ........^"}
+{"tag": "misc", "when": "let f = get; 1", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "[get]", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "get == nil", "err": "cannot fetch get from *cmdutil.WhenEnv (1:1)\n | get == nil\n | ^"}
+{"tag": "misc", "when": "type(get)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "all", "err": "expected bool, but got func([]interface {}, func(interface {}) bool) bool"}
+{"tag": "misc", "when": "let f = all; f(1)", "err": "not enough arguments to call all (1:14)\n | let f = all; f(1)\n | .............^"}
+{"tag": "misc", "when": "let f = all; f(\"a\")", "err": "not enough arguments to call all (1:14)\n | let f = all; f(\"a\")\n | .............^"}
+{"tag": "misc", "when": "let f = all; f()", "err": "not enough arguments to call all (1:14)\n | let f = all; f()\n | .............^"}
+{"tag": "misc", "when": "let f = all; 1", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "[all]", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "all == nil", "err": "cannot fetch all from *cmdutil.WhenEnv (1:1)\n | all == nil\n | ^"}
+{"tag": "misc", "when": "type(all)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "map", "err": "expected bool, but got func([]interface {}, func(interface {}) interface {}) []interface {}"}
+{"tag": "misc", "when": "let f = map; f(1)", "err": "not enough arguments to call map (1:14)\n | let f = map; f(1)\n | .............^"}
+{"tag": "misc", "when": "let f = map; f(\"a\")", "err": "not enough arguments to call map (1:14)\n | let f = map; f(\"a\")\n | .............^"}
+{"tag": "misc", "when": "let f = map; f()", "err": "not enough arguments to call map (1:14)\n | let f = map; f()\n | .............^"}
+{"tag": "misc", "when": "let f = map; 1", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "[map]", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "map == nil", "err": "cannot fetch map from *cmdutil.WhenEnv (1:1)\n | map == nil\n | ^"}
+{"tag": "misc", "when": "type(map)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "toJSON", "err": "expected bool, but got func(interface {}) string"}
+{"tag": "misc", "when": "let f = toJSON; f(1)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "let f = toJSON; f(\"a\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "let f = toJSON; f()", "err": "not enough arguments to call toJSON (1:17)\n | let f = toJSON; f()\n | ................^"}
+{"tag": "misc", "when": "let f = toJSON; 1", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "[toJSON]", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "toJSON == nil", "err": "cannot fetch toJSON from *cmdutil.WhenEnv (1:1)\n | toJSON == nil\n | ^"}
+{"tag": "misc", "when": "type(toJSON)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "trim", "err": "expected bool, but got func(string) string"}
+{"tag": "misc", "when": "let f = trim; f(1)", "err": "not enough arguments to call trim (1:15)\n | let f = trim; f(1)\n | ..............^"}
+{"tag": "misc", "when": "let f = trim; f(\"a\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "let f = trim; f()", "err": "not enough arguments to call trim (1:15)\n | let f = trim; f()\n | ..............^"}
+{"tag": "misc", "when": "let f = trim; 1", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "[trim]", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "trim == nil", "err": "cannot fetch trim from *cmdutil.WhenEnv (1:1)\n | trim == nil\n | ^"}
+{"tag": "misc", "when": "type(trim)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "bitand", "err": "expected bool, but got func(int, int) int"}
+{"tag": "misc", "when": "let f = bitand; f(1)", "err": "not enough arguments to call bitand (1:17)\n | let f = bitand; f(1)\n | ................^"}
+{"tag": "misc", "when": "let f = bitand; f(\"a\")", "err": "not enough arguments to call bitand (1:17)\n | let f = bitand; f(\"a\")\n | ................^"}
+{"tag": "misc", "when": "let f = bitand; f()", "err": "not enough arguments to call bitand (1:17)\n | let f = bitand; f()\n | ................^"}
+{"tag": "misc", "when": "let f = bitand; 1", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "[bitand]", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "bitand == nil", "err": "cannot fetch bitand from *cmdutil.WhenEnv (1:1)\n | bitand == nil\n | ^"}
+{"tag": "misc", "when": "type(bitand)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "now().Year", "err": "expected bool, but got func(time.Time) int"}
+{"tag": "misc", "when": "string(now().Year) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = now().Year; f()", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(let f = now().Year; f()) == \"2026\"", "ok": true}
+{"tag": "misc", "when": "let f = now().Year; f(\"2006\")", "err": "too many arguments to call f (1:21)\n | let f = now().Year; f(\"2006\")\n | ....................^"}
+{"tag": "misc", "when": "let f = now().Year; f(duration(\"1s\"))", "err": "too many arguments to call f (1:21)\n | let f = now().Year; f(duration(\"1s\"))\n | ....................^"}
+{"tag": "misc", "when": "now().Year()", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(now().Year()) == \"2026\"", "ok": true}
+{"tag": "misc", "when": "now().Year(\"2006\")", "err": "too many arguments to call Year (1:7)\n | now().Year(\"2006\")\n | ......^"}
+{"tag": "misc", "when": "now().Year(nil)", "err": "too many arguments to call Year (1:7)\n | now().Year(nil)\n | ......^"}
+{"tag": "misc", "when": "now().Year(1)", "err": "too many arguments to call Year (1:7)\n | now().Year(1)\n | ......^"}
+{"tag": "misc", "when": "now().Year(fromJSON(\"1\"))", "err": "too many arguments to call Year (1:7)\n | now().Year(fromJSON(\"1\"))\n | ......^"}
+{"tag": "misc", "when": "now().Year(duration(\"1m\"))", "err": "too many arguments to call Year (1:7)\n | now().Year(duration(\"1m\"))\n | ......^"}
+{"tag": "misc", "when": "now()?.Year", "err": "expected bool, but got func(time.Time) int"}
+{"tag": "misc", "when": "string(now()?.Year) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(now().Year)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(now().Year)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "now().Year == nil", "ok": false}
+{"tag": "misc", "when": "string(now().Year == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "duration(\"1h\").Year", "err": "type time.Duration has no field Year (1:16)\n | duration(\"1h\").Year\n | ...............^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Year; f()", "err": "type time.Duration has no field Year (1:24)\n | let f = duration(\"1h\").Year; f()\n | .......................^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Year; f(\"2006\")", "err": "type time.Duration has no field Year (1:24)\n | let f = duration(\"1h\").Year; f(\"2006\")\n | .......................^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Year; f(duration(\"1s\"))", "err": "type time.Duration has no field Year (1:24)\n | let f = duration(\"1h\").Year; f(duration(\"1s\"))\n | .......................^"}
+{"tag": "misc", "when": "duration(\"1h\").Year()", "err": "type time.Duration has no method Year (1:16)\n | duration(\"1h\").Year()\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Year(\"2006\")", "err": "type time.Duration has no method Year (1:16)\n | duration(\"1h\").Year(\"2006\")\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Year(nil)", "err": "type time.Duration has no method Year (1:16)\n | duration(\"1h\").Year(nil)\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Year(1)", "err": "type time.Duration has no method Year (1:16)\n | duration(\"1h\").Year(1)\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Year(fromJSON(\"1\"))", "err": "type time.Duration has no method Year (1:16)\n | duration(\"1h\").Year(fromJSON(\"1\"))\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Year(duration(\"1m\"))", "err": "type time.Duration has no method Year (1:16)\n | duration(\"1h\").Year(duration(\"1m\"))\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\")?.Year", "err": "type time.Duration has no field Year (1:17)\n | duration(\"1h\")?.Year\n | ................^"}
+{"tag": "misc", "when": "type(duration(\"1h\").Year)", "err": "type time.Duration has no field Year (1:21)\n | type(duration(\"1h\").Year)\n | ....................^"}
+{"tag": "misc", "when": "duration(\"1h\").Year == nil", "err": "type time.Duration has no field Year (1:16)\n | duration(\"1h\").Year == nil\n | ...............^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Year", "err": "type time.Location has no field Year (1:17)\n | timezone(\"UTC\").Year\n | ................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Year; f()", "err": "type time.Location has no field Year (1:25)\n | let f = timezone(\"UTC\").Year; f()\n | ........................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Year; f(\"2006\")", "err": "type time.Location has no field Year (1:25)\n | let f = timezone(\"UTC\").Year; f(\"2006\")\n | ........................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Year; f(duration(\"1s\"))", "err": "type time.Location has no field Year (1:25)\n | let f = timezone(\"UTC\").Year; f(duration(\"1s\"))\n | ........................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Year()", "err": "type time.Location has no method Year (1:17)\n | timezone(\"UTC\").Year()\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Year(\"2006\")", "err": "type time.Location has no method Year (1:17)\n | timezone(\"UTC\").Year(\"2006\")\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Year(nil)", "err": "type time.Location has no method Year (1:17)\n | timezone(\"UTC\").Year(nil)\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Year(1)", "err": "type time.Location has no method Year (1:17)\n | timezone(\"UTC\").Year(1)\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Year(fromJSON(\"1\"))", "err": "type time.Location has no method Year (1:17)\n | timezone(\"UTC\").Year(fromJSON(\"1\"))\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Year(duration(\"1m\"))", "err": "type time.Location has no method Year (1:17)\n | timezone(\"UTC\").Year(duration(\"1m\"))\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\")?.Year", "err": "type time.Location has no field Year (1:18)\n | timezone(\"UTC\")?.Year\n | .................^"}
+{"tag": "misc", "when": "type(timezone(\"UTC\").Year)", "err": "type time.Location has no field Year (1:22)\n | type(timezone(\"UTC\").Year)\n | .....................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Year == nil", "err": "type time.Location has no field Year (1:17)\n | timezone(\"UTC\").Year == nil\n | ................^"}
+{"tag": "misc", "when": "[now()][0].Year", "err": "expected bool, but got func(time.Time) int"}
+{"tag": "misc", "when": "string([now()][0].Year) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = [now()][0].Year; f()", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(let f = [now()][0].Year; f()) == \"2026\"", "ok": true}
+{"tag": "misc", "when": "let f = [now()][0].Year; f(\"2006\")", "err": "too many arguments to call f (1:26)\n | let f = [now()][0].Year; f(\"2006\")\n | .........................^"}
+{"tag": "misc", "when": "let f = [now()][0].Year; f(duration(\"1s\"))", "err": "too many arguments to call f (1:26)\n | let f = [now()][0].Year; f(duration(\"1s\"))\n | .........................^"}
+{"tag": "misc", "when": "[now()][0].Year()", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string([now()][0].Year()) == \"2026\"", "ok": true}
+{"tag": "misc", "when": "[now()][0].Year(\"2006\")", "err": "too many arguments to call Year (1:12)\n | [now()][0].Year(\"2006\")\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Year(nil)", "err": "too many arguments to call Year (1:12)\n | [now()][0].Year(nil)\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Year(1)", "err": "too many arguments to call Year (1:12)\n | [now()][0].Year(1)\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Year(fromJSON(\"1\"))", "err": "too many arguments to call Year (1:12)\n | [now()][0].Year(fromJSON(\"1\"))\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Year(duration(\"1m\"))", "err": "too many arguments to call Year (1:12)\n | [now()][0].Year(duration(\"1m\"))\n | ...........^"}
+{"tag": "misc", "when": "[now()][0]?.Year", "err": "expected bool, but got func(time.Time) int"}
+{"tag": "misc", "when": "string([now()][0]?.Year) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type([now()][0].Year)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type([now()][0].Year)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "[now()][0].Year == nil", "ok": false}
+{"tag": "misc", "when": "string([now()][0].Year == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Year", "err": "type time.Duration has no field Year (1:21)\n | [duration(\"2h\")][0].Year\n | ....................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Year; f()", "err": "type time.Duration has no field Year (1:29)\n | let f = [duration(\"2h\")][0].Year; f()\n | ............................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Year; f(\"2006\")", "err": "type time.Duration has no field Year (1:29)\n | let f = [duration(\"2h\")][0].Year; f(\"2006\")\n | ............................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Year; f(duration(\"1s\"))", "err": "type time.Duration has no field Year (1:29)\n | let f = [duration(\"2h\")][0].Year; f(duration(\"1s\"))\n | ............................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Year()", "err": "type time.Duration has no method Year (1:21)\n | [duration(\"2h\")][0].Year()\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Year(\"2006\")", "err": "type time.Duration has no method Year (1:21)\n | [duration(\"2h\")][0].Year(\"2006\")\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Year(nil)", "err": "type time.Duration has no method Year (1:21)\n | [duration(\"2h\")][0].Year(nil)\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Year(1)", "err": "type time.Duration has no method Year (1:21)\n | [duration(\"2h\")][0].Year(1)\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Year(fromJSON(\"1\"))", "err": "type time.Duration has no method Year (1:21)\n | [duration(\"2h\")][0].Year(fromJSON(\"1\"))\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Year(duration(\"1m\"))", "err": "type time.Duration has no method Year (1:21)\n | [duration(\"2h\")][0].Year(duration(\"1m\"))\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0]?.Year", "err": "type time.Duration has no field Year (1:22)\n | [duration(\"2h\")][0]?.Year\n | .....................^"}
+{"tag": "misc", "when": "type([duration(\"2h\")][0].Year)", "err": "type time.Duration has no field Year (1:26)\n | type([duration(\"2h\")][0].Year)\n | .........................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Year == nil", "err": "type time.Duration has no field Year (1:21)\n | [duration(\"2h\")][0].Year == nil\n | ....................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Year", "err": "expected bool, but got func(time.Time) int"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").Year) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Year; f()", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(let f = date(\"2024-01-01\").Year; f()) == \"2024\"", "ok": true}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Year; f(\"2006\")", "err": "too many arguments to call f (1:34)\n | let f = date(\"2024-01-01\").Year; f(\"2006\")\n | .................................^"}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Year; f(duration(\"1s\"))", "err": "too many arguments to call f (1:34)\n | let f = date(\"2024-01-01\").Year; f(duration(\"1s\"))\n | .................................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Year()", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").Year()) == \"2024\"", "ok": true}
+{"tag": "misc", "when": "date(\"2024-01-01\").Year(\"2006\")", "err": "too many arguments to call Year (1:20)\n | date(\"2024-01-01\").Year(\"2006\")\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Year(nil)", "err": "too many arguments to call Year (1:20)\n | date(\"2024-01-01\").Year(nil)\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Year(1)", "err": "too many arguments to call Year (1:20)\n | date(\"2024-01-01\").Year(1)\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Year(fromJSON(\"1\"))", "err": "too many arguments to call Year (1:20)\n | date(\"2024-01-01\").Year(fromJSON(\"1\"))\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Year(duration(\"1m\"))", "err": "too many arguments to call Year (1:20)\n | date(\"2024-01-01\").Year(duration(\"1m\"))\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\")?.Year", "err": "expected bool, but got func(time.Time) int"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\")?.Year) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(date(\"2024-01-01\").Year)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(date(\"2024-01-01\").Year)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "date(\"2024-01-01\").Year == nil", "ok": false}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").Year == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "now().Format", "err": "expected bool, but got func(time.Time, string) string"}
+{"tag": "misc", "when": "string(now().Format) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = now().Format; f()", "err": "not enough arguments to call f (1:23)\n | let f = now().Format; f()\n | ......................^"}
+{"tag": "misc", "when": "let f = now().Format; f(\"2006\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(let f = now().Format; f(\"2006\")) == \"2026\"", "ok": true}
+{"tag": "misc", "when": "let f = now().Format; f(duration(\"1s\"))", "err": "cannot use time.Duration as argument (type string) to call f  (1:25)\n | let f = now().Format; f(duration(\"1s\"))\n | ........................^"}
+{"tag": "misc", "when": "now().Format()", "err": "not enough arguments to call Format (1:7)\n | now().Format()\n | ......^"}
+{"tag": "misc", "when": "now().Format(\"2006\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(now().Format(\"2006\")) == \"2026\"", "ok": true}
+{"tag": "misc", "when": "now().Format(nil)", "err": "cannot use nil as argument (type string) to call Format (1:14)\n | now().Format(nil)\n | .............^"}
+{"tag": "misc", "when": "now().Format(1)", "err": "cannot use int as argument (type string) to call Format  (1:14)\n | now().Format(1)\n | .............^"}
+{"tag": "misc", "when": "now().Format(fromJSON(\"1\"))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "now().Format(duration(\"1m\"))", "err": "cannot use time.Duration as argument (type string) to call Format  (1:14)\n | now().Format(duration(\"1m\"))\n | .............^"}
+{"tag": "misc", "when": "now()?.Format", "err": "expected bool, but got func(time.Time, string) string"}
+{"tag": "misc", "when": "string(now()?.Format) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(now().Format)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(now().Format)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "now().Format == nil", "ok": false}
+{"tag": "misc", "when": "string(now().Format == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "duration(\"1h\").Format", "err": "type time.Duration has no field Format (1:16)\n | duration(\"1h\").Format\n | ...............^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Format; f()", "err": "type time.Duration has no field Format (1:24)\n | let f = duration(\"1h\").Format; f()\n | .......................^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Format; f(\"2006\")", "err": "type time.Duration has no field Format (1:24)\n | let f = duration(\"1h\").Format; f(\"2006\")\n | .......................^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Format; f(duration(\"1s\"))", "err": "type time.Duration has no field Format (1:24)\n | let f = duration(\"1h\").Format; f(duration(\"1s\"))\n | .......................^"}
+{"tag": "misc", "when": "duration(\"1h\").Format()", "err": "type time.Duration has no method Format (1:16)\n | duration(\"1h\").Format()\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Format(\"2006\")", "err": "type time.Duration has no method Format (1:16)\n | duration(\"1h\").Format(\"2006\")\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Format(nil)", "err": "type time.Duration has no method Format (1:16)\n | duration(\"1h\").Format(nil)\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Format(1)", "err": "type time.Duration has no method Format (1:16)\n | duration(\"1h\").Format(1)\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Format(fromJSON(\"1\"))", "err": "type time.Duration has no method Format (1:16)\n | duration(\"1h\").Format(fromJSON(\"1\"))\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Format(duration(\"1m\"))", "err": "type time.Duration has no method Format (1:16)\n | duration(\"1h\").Format(duration(\"1m\"))\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\")?.Format", "err": "type time.Duration has no field Format (1:17)\n | duration(\"1h\")?.Format\n | ................^"}
+{"tag": "misc", "when": "type(duration(\"1h\").Format)", "err": "type time.Duration has no field Format (1:21)\n | type(duration(\"1h\").Format)\n | ....................^"}
+{"tag": "misc", "when": "duration(\"1h\").Format == nil", "err": "type time.Duration has no field Format (1:16)\n | duration(\"1h\").Format == nil\n | ...............^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Format", "err": "type time.Location has no field Format (1:17)\n | timezone(\"UTC\").Format\n | ................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Format; f()", "err": "type time.Location has no field Format (1:25)\n | let f = timezone(\"UTC\").Format; f()\n | ........................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Format; f(\"2006\")", "err": "type time.Location has no field Format (1:25)\n | let f = timezone(\"UTC\").Format; f(\"2006\")\n | ........................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Format; f(duration(\"1s\"))", "err": "type time.Location has no field Format (1:25)\n | let f = timezone(\"UTC\").Format; f(duration(\"1s\"))\n | ........................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Format()", "err": "type time.Location has no method Format (1:17)\n | timezone(\"UTC\").Format()\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Format(\"2006\")", "err": "type time.Location has no method Format (1:17)\n | timezone(\"UTC\").Format(\"2006\")\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Format(nil)", "err": "type time.Location has no method Format (1:17)\n | timezone(\"UTC\").Format(nil)\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Format(1)", "err": "type time.Location has no method Format (1:17)\n | timezone(\"UTC\").Format(1)\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Format(fromJSON(\"1\"))", "err": "type time.Location has no method Format (1:17)\n | timezone(\"UTC\").Format(fromJSON(\"1\"))\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Format(duration(\"1m\"))", "err": "type time.Location has no method Format (1:17)\n | timezone(\"UTC\").Format(duration(\"1m\"))\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\")?.Format", "err": "type time.Location has no field Format (1:18)\n | timezone(\"UTC\")?.Format\n | .................^"}
+{"tag": "misc", "when": "type(timezone(\"UTC\").Format)", "err": "type time.Location has no field Format (1:22)\n | type(timezone(\"UTC\").Format)\n | .....................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Format == nil", "err": "type time.Location has no field Format (1:17)\n | timezone(\"UTC\").Format == nil\n | ................^"}
+{"tag": "misc", "when": "[now()][0].Format", "err": "expected bool, but got func(time.Time, string) string"}
+{"tag": "misc", "when": "string([now()][0].Format) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = [now()][0].Format; f()", "err": "not enough arguments to call f (1:28)\n | let f = [now()][0].Format; f()\n | ...........................^"}
+{"tag": "misc", "when": "let f = [now()][0].Format; f(\"2006\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(let f = [now()][0].Format; f(\"2006\")) == \"2026\"", "ok": true}
+{"tag": "misc", "when": "let f = [now()][0].Format; f(duration(\"1s\"))", "err": "cannot use time.Duration as argument (type string) to call f  (1:30)\n | let f = [now()][0].Format; f(duration(\"1s\"))\n | .............................^"}
+{"tag": "misc", "when": "[now()][0].Format()", "err": "not enough arguments to call Format (1:12)\n | [now()][0].Format()\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Format(\"2006\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string([now()][0].Format(\"2006\")) == \"2026\"", "ok": true}
+{"tag": "misc", "when": "[now()][0].Format(nil)", "err": "cannot use nil as argument (type string) to call Format (1:19)\n | [now()][0].Format(nil)\n | ..................^"}
+{"tag": "misc", "when": "[now()][0].Format(1)", "err": "cannot use int as argument (type string) to call Format  (1:19)\n | [now()][0].Format(1)\n | ..................^"}
+{"tag": "misc", "when": "[now()][0].Format(fromJSON(\"1\"))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "[now()][0].Format(duration(\"1m\"))", "err": "cannot use time.Duration as argument (type string) to call Format  (1:19)\n | [now()][0].Format(duration(\"1m\"))\n | ..................^"}
+{"tag": "misc", "when": "[now()][0]?.Format", "err": "expected bool, but got func(time.Time, string) string"}
+{"tag": "misc", "when": "string([now()][0]?.Format) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type([now()][0].Format)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type([now()][0].Format)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "[now()][0].Format == nil", "ok": false}
+{"tag": "misc", "when": "string([now()][0].Format == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Format", "err": "type time.Duration has no field Format (1:21)\n | [duration(\"2h\")][0].Format\n | ....................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Format; f()", "err": "type time.Duration has no field Format (1:29)\n | let f = [duration(\"2h\")][0].Format; f()\n | ............................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Format; f(\"2006\")", "err": "type time.Duration has no field Format (1:29)\n | let f = [duration(\"2h\")][0].Format; f(\"2006\")\n | ............................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Format; f(duration(\"1s\"))", "err": "type time.Duration has no field Format (1:29)\n | let f = [duration(\"2h\")][0].Format; f(duration(\"1s\"))\n | ............................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Format()", "err": "type time.Duration has no method Format (1:21)\n | [duration(\"2h\")][0].Format()\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Format(\"2006\")", "err": "type time.Duration has no method Format (1:21)\n | [duration(\"2h\")][0].Format(\"2006\")\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Format(nil)", "err": "type time.Duration has no method Format (1:21)\n | [duration(\"2h\")][0].Format(nil)\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Format(1)", "err": "type time.Duration has no method Format (1:21)\n | [duration(\"2h\")][0].Format(1)\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Format(fromJSON(\"1\"))", "err": "type time.Duration has no method Format (1:21)\n | [duration(\"2h\")][0].Format(fromJSON(\"1\"))\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Format(duration(\"1m\"))", "err": "type time.Duration has no method Format (1:21)\n | [duration(\"2h\")][0].Format(duration(\"1m\"))\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0]?.Format", "err": "type time.Duration has no field Format (1:22)\n | [duration(\"2h\")][0]?.Format\n | .....................^"}
+{"tag": "misc", "when": "type([duration(\"2h\")][0].Format)", "err": "type time.Duration has no field Format (1:26)\n | type([duration(\"2h\")][0].Format)\n | .........................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Format == nil", "err": "type time.Duration has no field Format (1:21)\n | [duration(\"2h\")][0].Format == nil\n | ....................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Format", "err": "expected bool, but got func(time.Time, string) string"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").Format) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Format; f()", "err": "not enough arguments to call f (1:36)\n | let f = date(\"2024-01-01\").Format; f()\n | ...................................^"}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Format; f(\"2006\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(let f = date(\"2024-01-01\").Format; f(\"2006\")) == \"2024\"", "ok": true}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Format; f(duration(\"1s\"))", "err": "cannot use time.Duration as argument (type string) to call f  (1:38)\n | let f = date(\"2024-01-01\").Format; f(duration(\"1s\"))\n | .....................................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Format()", "err": "not enough arguments to call Format (1:20)\n | date(\"2024-01-01\").Format()\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Format(\"2006\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").Format(\"2006\")) == \"2024\"", "ok": true}
+{"tag": "misc", "when": "date(\"2024-01-01\").Format(nil)", "err": "cannot use nil as argument (type string) to call Format (1:27)\n | date(\"2024-01-01\").Format(nil)\n | ..........................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Format(1)", "err": "cannot use int as argument (type string) to call Format  (1:27)\n | date(\"2024-01-01\").Format(1)\n | ..........................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Format(fromJSON(\"1\"))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Format(duration(\"1m\"))", "err": "cannot use time.Duration as argument (type string) to call Format  (1:27)\n | date(\"2024-01-01\").Format(duration(\"1m\"))\n | ..........................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\")?.Format", "err": "expected bool, but got func(time.Time, string) string"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\")?.Format) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(date(\"2024-01-01\").Format)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(date(\"2024-01-01\").Format)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "date(\"2024-01-01\").Format == nil", "ok": false}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").Format == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "now().Add", "err": "expected bool, but got func(time.Time, time.Duration) time.Time"}
+{"tag": "misc", "when": "string(now().Add) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = now().Add; f()", "err": "not enough arguments to call f (1:20)\n | let f = now().Add; f()\n | ...................^"}
+{"tag": "misc", "when": "let f = now().Add; f(\"2006\")", "err": "cannot use string as argument (type time.Duration) to call f  (1:22)\n | let f = now().Add; f(\"2006\")\n | .....................^"}
+{"tag": "misc", "when": "let f = now().Add; f(duration(\"1s\"))", "err": "expected bool, but got time.Time"}
+{"tag": "misc", "when": "string(let f = now().Add; f(duration(\"1s\"))) == \"2026-03-08 03:00:00.123456789 -0400 EDT\"", "ok": true}
+{"tag": "misc", "when": "now().Add()", "err": "not enough arguments to call Add (1:7)\n | now().Add()\n | ......^"}
+{"tag": "misc", "when": "now().Add(\"2006\")", "err": "cannot use string as argument (type time.Duration) to call Add  (1:11)\n | now().Add(\"2006\")\n | ..........^"}
+{"tag": "misc", "when": "now().Add(nil)", "err": "cannot use nil as argument (type time.Duration) to call Add (1:11)\n | now().Add(nil)\n | ..........^"}
+{"tag": "misc", "when": "now().Add(1)", "err": "cannot use int as argument (type time.Duration) to call Add  (1:11)\n | now().Add(1)\n | ..........^"}
+{"tag": "misc", "when": "now().Add(fromJSON(\"1\"))", "err": "expected bool, but got time.Time"}
+{"tag": "misc", "when": "now().Add(duration(\"1m\"))", "err": "expected bool, but got time.Time"}
+{"tag": "misc", "when": "string(now().Add(duration(\"1m\"))) == \"2026-03-08 03:00:59.123456789 -0400 EDT\"", "ok": true}
+{"tag": "misc", "when": "now()?.Add", "err": "expected bool, but got func(time.Time, time.Duration) time.Time"}
+{"tag": "misc", "when": "string(now()?.Add) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(now().Add)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(now().Add)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "now().Add == nil", "ok": false}
+{"tag": "misc", "when": "string(now().Add == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "duration(\"1h\").Add", "err": "type time.Duration has no field Add (1:16)\n | duration(\"1h\").Add\n | ...............^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Add; f()", "err": "type time.Duration has no field Add (1:24)\n | let f = duration(\"1h\").Add; f()\n | .......................^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Add; f(\"2006\")", "err": "type time.Duration has no field Add (1:24)\n | let f = duration(\"1h\").Add; f(\"2006\")\n | .......................^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Add; f(duration(\"1s\"))", "err": "type time.Duration has no field Add (1:24)\n | let f = duration(\"1h\").Add; f(duration(\"1s\"))\n | .......................^"}
+{"tag": "misc", "when": "duration(\"1h\").Add()", "err": "type time.Duration has no method Add (1:16)\n | duration(\"1h\").Add()\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Add(\"2006\")", "err": "type time.Duration has no method Add (1:16)\n | duration(\"1h\").Add(\"2006\")\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Add(nil)", "err": "type time.Duration has no method Add (1:16)\n | duration(\"1h\").Add(nil)\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Add(1)", "err": "type time.Duration has no method Add (1:16)\n | duration(\"1h\").Add(1)\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Add(fromJSON(\"1\"))", "err": "type time.Duration has no method Add (1:16)\n | duration(\"1h\").Add(fromJSON(\"1\"))\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Add(duration(\"1m\"))", "err": "type time.Duration has no method Add (1:16)\n | duration(\"1h\").Add(duration(\"1m\"))\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\")?.Add", "err": "type time.Duration has no field Add (1:17)\n | duration(\"1h\")?.Add\n | ................^"}
+{"tag": "misc", "when": "type(duration(\"1h\").Add)", "err": "type time.Duration has no field Add (1:21)\n | type(duration(\"1h\").Add)\n | ....................^"}
+{"tag": "misc", "when": "duration(\"1h\").Add == nil", "err": "type time.Duration has no field Add (1:16)\n | duration(\"1h\").Add == nil\n | ...............^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Add", "err": "type time.Location has no field Add (1:17)\n | timezone(\"UTC\").Add\n | ................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Add; f()", "err": "type time.Location has no field Add (1:25)\n | let f = timezone(\"UTC\").Add; f()\n | ........................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Add; f(\"2006\")", "err": "type time.Location has no field Add (1:25)\n | let f = timezone(\"UTC\").Add; f(\"2006\")\n | ........................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Add; f(duration(\"1s\"))", "err": "type time.Location has no field Add (1:25)\n | let f = timezone(\"UTC\").Add; f(duration(\"1s\"))\n | ........................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Add()", "err": "type time.Location has no method Add (1:17)\n | timezone(\"UTC\").Add()\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Add(\"2006\")", "err": "type time.Location has no method Add (1:17)\n | timezone(\"UTC\").Add(\"2006\")\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Add(nil)", "err": "type time.Location has no method Add (1:17)\n | timezone(\"UTC\").Add(nil)\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Add(1)", "err": "type time.Location has no method Add (1:17)\n | timezone(\"UTC\").Add(1)\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Add(fromJSON(\"1\"))", "err": "type time.Location has no method Add (1:17)\n | timezone(\"UTC\").Add(fromJSON(\"1\"))\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Add(duration(\"1m\"))", "err": "type time.Location has no method Add (1:17)\n | timezone(\"UTC\").Add(duration(\"1m\"))\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\")?.Add", "err": "type time.Location has no field Add (1:18)\n | timezone(\"UTC\")?.Add\n | .................^"}
+{"tag": "misc", "when": "type(timezone(\"UTC\").Add)", "err": "type time.Location has no field Add (1:22)\n | type(timezone(\"UTC\").Add)\n | .....................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Add == nil", "err": "type time.Location has no field Add (1:17)\n | timezone(\"UTC\").Add == nil\n | ................^"}
+{"tag": "misc", "when": "[now()][0].Add", "err": "expected bool, but got func(time.Time, time.Duration) time.Time"}
+{"tag": "misc", "when": "string([now()][0].Add) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = [now()][0].Add; f()", "err": "not enough arguments to call f (1:25)\n | let f = [now()][0].Add; f()\n | ........................^"}
+{"tag": "misc", "when": "let f = [now()][0].Add; f(\"2006\")", "err": "cannot use string as argument (type time.Duration) to call f  (1:27)\n | let f = [now()][0].Add; f(\"2006\")\n | ..........................^"}
+{"tag": "misc", "when": "let f = [now()][0].Add; f(duration(\"1s\"))", "err": "expected bool, but got time.Time"}
+{"tag": "misc", "when": "string(let f = [now()][0].Add; f(duration(\"1s\"))) == \"2026-03-08 03:00:00.123456789 -0400 EDT\"", "ok": true}
+{"tag": "misc", "when": "[now()][0].Add()", "err": "not enough arguments to call Add (1:12)\n | [now()][0].Add()\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Add(\"2006\")", "err": "cannot use string as argument (type time.Duration) to call Add  (1:16)\n | [now()][0].Add(\"2006\")\n | ...............^"}
+{"tag": "misc", "when": "[now()][0].Add(nil)", "err": "cannot use nil as argument (type time.Duration) to call Add (1:16)\n | [now()][0].Add(nil)\n | ...............^"}
+{"tag": "misc", "when": "[now()][0].Add(1)", "err": "cannot use int as argument (type time.Duration) to call Add  (1:16)\n | [now()][0].Add(1)\n | ...............^"}
+{"tag": "misc", "when": "[now()][0].Add(fromJSON(\"1\"))", "err": "expected bool, but got time.Time"}
+{"tag": "misc", "when": "[now()][0].Add(duration(\"1m\"))", "err": "expected bool, but got time.Time"}
+{"tag": "misc", "when": "string([now()][0].Add(duration(\"1m\"))) == \"2026-03-08 03:00:59.123456789 -0400 EDT\"", "ok": true}
+{"tag": "misc", "when": "[now()][0]?.Add", "err": "expected bool, but got func(time.Time, time.Duration) time.Time"}
+{"tag": "misc", "when": "string([now()][0]?.Add) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type([now()][0].Add)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type([now()][0].Add)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "[now()][0].Add == nil", "ok": false}
+{"tag": "misc", "when": "string([now()][0].Add == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Add", "err": "type time.Duration has no field Add (1:21)\n | [duration(\"2h\")][0].Add\n | ....................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Add; f()", "err": "type time.Duration has no field Add (1:29)\n | let f = [duration(\"2h\")][0].Add; f()\n | ............................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Add; f(\"2006\")", "err": "type time.Duration has no field Add (1:29)\n | let f = [duration(\"2h\")][0].Add; f(\"2006\")\n | ............................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Add; f(duration(\"1s\"))", "err": "type time.Duration has no field Add (1:29)\n | let f = [duration(\"2h\")][0].Add; f(duration(\"1s\"))\n | ............................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Add()", "err": "type time.Duration has no method Add (1:21)\n | [duration(\"2h\")][0].Add()\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Add(\"2006\")", "err": "type time.Duration has no method Add (1:21)\n | [duration(\"2h\")][0].Add(\"2006\")\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Add(nil)", "err": "type time.Duration has no method Add (1:21)\n | [duration(\"2h\")][0].Add(nil)\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Add(1)", "err": "type time.Duration has no method Add (1:21)\n | [duration(\"2h\")][0].Add(1)\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Add(fromJSON(\"1\"))", "err": "type time.Duration has no method Add (1:21)\n | [duration(\"2h\")][0].Add(fromJSON(\"1\"))\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Add(duration(\"1m\"))", "err": "type time.Duration has no method Add (1:21)\n | [duration(\"2h\")][0].Add(duration(\"1m\"))\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0]?.Add", "err": "type time.Duration has no field Add (1:22)\n | [duration(\"2h\")][0]?.Add\n | .....................^"}
+{"tag": "misc", "when": "type([duration(\"2h\")][0].Add)", "err": "type time.Duration has no field Add (1:26)\n | type([duration(\"2h\")][0].Add)\n | .........................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Add == nil", "err": "type time.Duration has no field Add (1:21)\n | [duration(\"2h\")][0].Add == nil\n | ....................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Add", "err": "expected bool, but got func(time.Time, time.Duration) time.Time"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").Add) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Add; f()", "err": "not enough arguments to call f (1:33)\n | let f = date(\"2024-01-01\").Add; f()\n | ................................^"}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Add; f(\"2006\")", "err": "cannot use string as argument (type time.Duration) to call f  (1:35)\n | let f = date(\"2024-01-01\").Add; f(\"2006\")\n | ..................................^"}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Add; f(duration(\"1s\"))", "err": "expected bool, but got time.Time"}
+{"tag": "misc", "when": "string(let f = date(\"2024-01-01\").Add; f(duration(\"1s\"))) == \"2024-01-01 00:00:01 +0000 UTC\"", "ok": true}
+{"tag": "misc", "when": "date(\"2024-01-01\").Add()", "err": "not enough arguments to call Add (1:20)\n | date(\"2024-01-01\").Add()\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Add(\"2006\")", "err": "cannot use string as argument (type time.Duration) to call Add  (1:24)\n | date(\"2024-01-01\").Add(\"2006\")\n | .......................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Add(nil)", "err": "cannot use nil as argument (type time.Duration) to call Add (1:24)\n | date(\"2024-01-01\").Add(nil)\n | .......................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Add(1)", "err": "cannot use int as argument (type time.Duration) to call Add  (1:24)\n | date(\"2024-01-01\").Add(1)\n | .......................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Add(fromJSON(\"1\"))", "err": "expected bool, but got time.Time"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Add(duration(\"1m\"))", "err": "expected bool, but got time.Time"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").Add(duration(\"1m\"))) == \"2024-01-01 00:01:00 +0000 UTC\"", "ok": true}
+{"tag": "misc", "when": "date(\"2024-01-01\")?.Add", "err": "expected bool, but got func(time.Time, time.Duration) time.Time"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\")?.Add) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(date(\"2024-01-01\").Add)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(date(\"2024-01-01\").Add)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "date(\"2024-01-01\").Add == nil", "ok": false}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").Add == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "now().String", "err": "expected bool, but got func(time.Time) string"}
+{"tag": "misc", "when": "string(now().String) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = now().String; f()", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(let f = now().String; f()) == \"2026-03-08 01:59:59.123456789 -0500 EST\"", "ok": true}
+{"tag": "misc", "when": "let f = now().String; f(\"2006\")", "err": "too many arguments to call f (1:23)\n | let f = now().String; f(\"2006\")\n | ......................^"}
+{"tag": "misc", "when": "let f = now().String; f(duration(\"1s\"))", "err": "too many arguments to call f (1:23)\n | let f = now().String; f(duration(\"1s\"))\n | ......................^"}
+{"tag": "misc", "when": "now().String()", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(now().String()) == \"2026-03-08 01:59:59.123456789 -0500 EST\"", "ok": true}
+{"tag": "misc", "when": "now().String(\"2006\")", "err": "too many arguments to call String (1:7)\n | now().String(\"2006\")\n | ......^"}
+{"tag": "misc", "when": "now().String(nil)", "err": "too many arguments to call String (1:7)\n | now().String(nil)\n | ......^"}
+{"tag": "misc", "when": "now().String(1)", "err": "too many arguments to call String (1:7)\n | now().String(1)\n | ......^"}
+{"tag": "misc", "when": "now().String(fromJSON(\"1\"))", "err": "too many arguments to call String (1:7)\n | now().String(fromJSON(\"1\"))\n | ......^"}
+{"tag": "misc", "when": "now().String(duration(\"1m\"))", "err": "too many arguments to call String (1:7)\n | now().String(duration(\"1m\"))\n | ......^"}
+{"tag": "misc", "when": "now()?.String", "err": "expected bool, but got func(time.Time) string"}
+{"tag": "misc", "when": "string(now()?.String) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(now().String)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(now().String)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "now().String == nil", "ok": false}
+{"tag": "misc", "when": "string(now().String == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "duration(\"1h\").String", "err": "expected bool, but got func(time.Duration) string"}
+{"tag": "misc", "when": "string(duration(\"1h\").String) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = duration(\"1h\").String; f()", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(let f = duration(\"1h\").String; f()) == \"1h0m0s\"", "ok": true}
+{"tag": "misc", "when": "let f = duration(\"1h\").String; f(\"2006\")", "err": "too many arguments to call f (1:32)\n | let f = duration(\"1h\").String; f(\"2006\")\n | ...............................^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").String; f(duration(\"1s\"))", "err": "too many arguments to call f (1:32)\n | let f = duration(\"1h\").String; f(duration(\"1s\"))\n | ...............................^"}
+{"tag": "misc", "when": "duration(\"1h\").String()", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(duration(\"1h\").String()) == \"1h0m0s\"", "ok": true}
+{"tag": "misc", "when": "duration(\"1h\").String(\"2006\")", "err": "too many arguments to call String (1:16)\n | duration(\"1h\").String(\"2006\")\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").String(nil)", "err": "too many arguments to call String (1:16)\n | duration(\"1h\").String(nil)\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").String(1)", "err": "too many arguments to call String (1:16)\n | duration(\"1h\").String(1)\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").String(fromJSON(\"1\"))", "err": "too many arguments to call String (1:16)\n | duration(\"1h\").String(fromJSON(\"1\"))\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").String(duration(\"1m\"))", "err": "too many arguments to call String (1:16)\n | duration(\"1h\").String(duration(\"1m\"))\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\")?.String", "err": "expected bool, but got func(time.Duration) string"}
+{"tag": "misc", "when": "string(duration(\"1h\")?.String) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(duration(\"1h\").String)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(duration(\"1h\").String)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "duration(\"1h\").String == nil", "ok": false}
+{"tag": "misc", "when": "string(duration(\"1h\").String == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "timezone(\"UTC\").String", "err": "expected bool, but got func(*time.Location) string"}
+{"tag": "misc", "when": "string(timezone(\"UTC\").String) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").String; f()", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(let f = timezone(\"UTC\").String; f()) == \"UTC\"", "ok": true}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").String; f(\"2006\")", "err": "too many arguments to call f (1:33)\n | let f = timezone(\"UTC\").String; f(\"2006\")\n | ................................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").String; f(duration(\"1s\"))", "err": "too many arguments to call f (1:33)\n | let f = timezone(\"UTC\").String; f(duration(\"1s\"))\n | ................................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").String()", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(timezone(\"UTC\").String()) == \"UTC\"", "ok": true}
+{"tag": "misc", "when": "timezone(\"UTC\").String(\"2006\")", "err": "too many arguments to call String (1:17)\n | timezone(\"UTC\").String(\"2006\")\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").String(nil)", "err": "too many arguments to call String (1:17)\n | timezone(\"UTC\").String(nil)\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").String(1)", "err": "too many arguments to call String (1:17)\n | timezone(\"UTC\").String(1)\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").String(fromJSON(\"1\"))", "err": "too many arguments to call String (1:17)\n | timezone(\"UTC\").String(fromJSON(\"1\"))\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").String(duration(\"1m\"))", "err": "too many arguments to call String (1:17)\n | timezone(\"UTC\").String(duration(\"1m\"))\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\")?.String", "err": "expected bool, but got func(*time.Location) string"}
+{"tag": "misc", "when": "string(timezone(\"UTC\")?.String) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(timezone(\"UTC\").String)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(timezone(\"UTC\").String)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "timezone(\"UTC\").String == nil", "ok": false}
+{"tag": "misc", "when": "string(timezone(\"UTC\").String == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "[now()][0].String", "err": "expected bool, but got func(time.Time) string"}
+{"tag": "misc", "when": "string([now()][0].String) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = [now()][0].String; f()", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(let f = [now()][0].String; f()) == \"2026-03-08 01:59:59.123456789 -0500 EST\"", "ok": true}
+{"tag": "misc", "when": "let f = [now()][0].String; f(\"2006\")", "err": "too many arguments to call f (1:28)\n | let f = [now()][0].String; f(\"2006\")\n | ...........................^"}
+{"tag": "misc", "when": "let f = [now()][0].String; f(duration(\"1s\"))", "err": "too many arguments to call f (1:28)\n | let f = [now()][0].String; f(duration(\"1s\"))\n | ...........................^"}
+{"tag": "misc", "when": "[now()][0].String()", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string([now()][0].String()) == \"2026-03-08 01:59:59.123456789 -0500 EST\"", "ok": true}
+{"tag": "misc", "when": "[now()][0].String(\"2006\")", "err": "too many arguments to call String (1:12)\n | [now()][0].String(\"2006\")\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].String(nil)", "err": "too many arguments to call String (1:12)\n | [now()][0].String(nil)\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].String(1)", "err": "too many arguments to call String (1:12)\n | [now()][0].String(1)\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].String(fromJSON(\"1\"))", "err": "too many arguments to call String (1:12)\n | [now()][0].String(fromJSON(\"1\"))\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].String(duration(\"1m\"))", "err": "too many arguments to call String (1:12)\n | [now()][0].String(duration(\"1m\"))\n | ...........^"}
+{"tag": "misc", "when": "[now()][0]?.String", "err": "expected bool, but got func(time.Time) string"}
+{"tag": "misc", "when": "string([now()][0]?.String) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type([now()][0].String)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type([now()][0].String)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "[now()][0].String == nil", "ok": false}
+{"tag": "misc", "when": "string([now()][0].String == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "[duration(\"2h\")][0].String", "err": "expected bool, but got func(time.Duration) string"}
+{"tag": "misc", "when": "string([duration(\"2h\")][0].String) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].String; f()", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(let f = [duration(\"2h\")][0].String; f()) == \"2h0m0s\"", "ok": true}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].String; f(\"2006\")", "err": "too many arguments to call f (1:37)\n | let f = [duration(\"2h\")][0].String; f(\"2006\")\n | ....................................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].String; f(duration(\"1s\"))", "err": "too many arguments to call f (1:37)\n | let f = [duration(\"2h\")][0].String; f(duration(\"1s\"))\n | ....................................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].String()", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string([duration(\"2h\")][0].String()) == \"2h0m0s\"", "ok": true}
+{"tag": "misc", "when": "[duration(\"2h\")][0].String(\"2006\")", "err": "too many arguments to call String (1:21)\n | [duration(\"2h\")][0].String(\"2006\")\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].String(nil)", "err": "too many arguments to call String (1:21)\n | [duration(\"2h\")][0].String(nil)\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].String(1)", "err": "too many arguments to call String (1:21)\n | [duration(\"2h\")][0].String(1)\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].String(fromJSON(\"1\"))", "err": "too many arguments to call String (1:21)\n | [duration(\"2h\")][0].String(fromJSON(\"1\"))\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].String(duration(\"1m\"))", "err": "too many arguments to call String (1:21)\n | [duration(\"2h\")][0].String(duration(\"1m\"))\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0]?.String", "err": "expected bool, but got func(time.Duration) string"}
+{"tag": "misc", "when": "string([duration(\"2h\")][0]?.String) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type([duration(\"2h\")][0].String)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type([duration(\"2h\")][0].String)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "[duration(\"2h\")][0].String == nil", "ok": false}
+{"tag": "misc", "when": "string([duration(\"2h\")][0].String == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "date(\"2024-01-01\").String", "err": "expected bool, but got func(time.Time) string"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").String) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").String; f()", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(let f = date(\"2024-01-01\").String; f()) == \"2024-01-01 00:00:00 +0000 UTC\"", "ok": true}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").String; f(\"2006\")", "err": "too many arguments to call f (1:36)\n | let f = date(\"2024-01-01\").String; f(\"2006\")\n | ...................................^"}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").String; f(duration(\"1s\"))", "err": "too many arguments to call f (1:36)\n | let f = date(\"2024-01-01\").String; f(duration(\"1s\"))\n | ...................................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").String()", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").String()) == \"2024-01-01 00:00:00 +0000 UTC\"", "ok": true}
+{"tag": "misc", "when": "date(\"2024-01-01\").String(\"2006\")", "err": "too many arguments to call String (1:20)\n | date(\"2024-01-01\").String(\"2006\")\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").String(nil)", "err": "too many arguments to call String (1:20)\n | date(\"2024-01-01\").String(nil)\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").String(1)", "err": "too many arguments to call String (1:20)\n | date(\"2024-01-01\").String(1)\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").String(fromJSON(\"1\"))", "err": "too many arguments to call String (1:20)\n | date(\"2024-01-01\").String(fromJSON(\"1\"))\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").String(duration(\"1m\"))", "err": "too many arguments to call String (1:20)\n | date(\"2024-01-01\").String(duration(\"1m\"))\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\")?.String", "err": "expected bool, but got func(time.Time) string"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\")?.String) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(date(\"2024-01-01\").String)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(date(\"2024-01-01\").String)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "date(\"2024-01-01\").String == nil", "ok": false}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").String == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "now().Hours", "err": "type time.Time has no field Hours (1:7)\n | now().Hours\n | ......^"}
+{"tag": "misc", "when": "let f = now().Hours; f()", "err": "type time.Time has no field Hours (1:15)\n | let f = now().Hours; f()\n | ..............^"}
+{"tag": "misc", "when": "let f = now().Hours; f(\"2006\")", "err": "type time.Time has no field Hours (1:15)\n | let f = now().Hours; f(\"2006\")\n | ..............^"}
+{"tag": "misc", "when": "let f = now().Hours; f(duration(\"1s\"))", "err": "type time.Time has no field Hours (1:15)\n | let f = now().Hours; f(duration(\"1s\"))\n | ..............^"}
+{"tag": "misc", "when": "now().Hours()", "err": "type time.Time has no method Hours (1:7)\n | now().Hours()\n | ......^"}
+{"tag": "misc", "when": "now().Hours(\"2006\")", "err": "type time.Time has no method Hours (1:7)\n | now().Hours(\"2006\")\n | ......^"}
+{"tag": "misc", "when": "now().Hours(nil)", "err": "type time.Time has no method Hours (1:7)\n | now().Hours(nil)\n | ......^"}
+{"tag": "misc", "when": "now().Hours(1)", "err": "type time.Time has no method Hours (1:7)\n | now().Hours(1)\n | ......^"}
+{"tag": "misc", "when": "now().Hours(fromJSON(\"1\"))", "err": "type time.Time has no method Hours (1:7)\n | now().Hours(fromJSON(\"1\"))\n | ......^"}
+{"tag": "misc", "when": "now().Hours(duration(\"1m\"))", "err": "type time.Time has no method Hours (1:7)\n | now().Hours(duration(\"1m\"))\n | ......^"}
+{"tag": "misc", "when": "now()?.Hours", "err": "type time.Time has no field Hours (1:8)\n | now()?.Hours\n | .......^"}
+{"tag": "misc", "when": "type(now().Hours)", "err": "type time.Time has no field Hours (1:12)\n | type(now().Hours)\n | ...........^"}
+{"tag": "misc", "when": "now().Hours == nil", "err": "type time.Time has no field Hours (1:7)\n | now().Hours == nil\n | ......^"}
+{"tag": "misc", "when": "duration(\"1h\").Hours", "err": "expected bool, but got func(time.Duration) float64"}
+{"tag": "misc", "when": "string(duration(\"1h\").Hours) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = duration(\"1h\").Hours; f()", "err": "expected bool, but got float64"}
+{"tag": "misc", "when": "string(let f = duration(\"1h\").Hours; f()) == \"1\"", "ok": true}
+{"tag": "misc", "when": "let f = duration(\"1h\").Hours; f(\"2006\")", "err": "too many arguments to call f (1:31)\n | let f = duration(\"1h\").Hours; f(\"2006\")\n | ..............................^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Hours; f(duration(\"1s\"))", "err": "too many arguments to call f (1:31)\n | let f = duration(\"1h\").Hours; f(duration(\"1s\"))\n | ..............................^"}
+{"tag": "misc", "when": "duration(\"1h\").Hours()", "err": "expected bool, but got float64"}
+{"tag": "misc", "when": "string(duration(\"1h\").Hours()) == \"1\"", "ok": true}
+{"tag": "misc", "when": "duration(\"1h\").Hours(\"2006\")", "err": "too many arguments to call Hours (1:16)\n | duration(\"1h\").Hours(\"2006\")\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Hours(nil)", "err": "too many arguments to call Hours (1:16)\n | duration(\"1h\").Hours(nil)\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Hours(1)", "err": "too many arguments to call Hours (1:16)\n | duration(\"1h\").Hours(1)\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Hours(fromJSON(\"1\"))", "err": "too many arguments to call Hours (1:16)\n | duration(\"1h\").Hours(fromJSON(\"1\"))\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Hours(duration(\"1m\"))", "err": "too many arguments to call Hours (1:16)\n | duration(\"1h\").Hours(duration(\"1m\"))\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\")?.Hours", "err": "expected bool, but got func(time.Duration) float64"}
+{"tag": "misc", "when": "string(duration(\"1h\")?.Hours) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(duration(\"1h\").Hours)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(duration(\"1h\").Hours)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "duration(\"1h\").Hours == nil", "ok": false}
+{"tag": "misc", "when": "string(duration(\"1h\").Hours == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "timezone(\"UTC\").Hours", "err": "type time.Location has no field Hours (1:17)\n | timezone(\"UTC\").Hours\n | ................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Hours; f()", "err": "type time.Location has no field Hours (1:25)\n | let f = timezone(\"UTC\").Hours; f()\n | ........................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Hours; f(\"2006\")", "err": "type time.Location has no field Hours (1:25)\n | let f = timezone(\"UTC\").Hours; f(\"2006\")\n | ........................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Hours; f(duration(\"1s\"))", "err": "type time.Location has no field Hours (1:25)\n | let f = timezone(\"UTC\").Hours; f(duration(\"1s\"))\n | ........................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Hours()", "err": "type time.Location has no method Hours (1:17)\n | timezone(\"UTC\").Hours()\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Hours(\"2006\")", "err": "type time.Location has no method Hours (1:17)\n | timezone(\"UTC\").Hours(\"2006\")\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Hours(nil)", "err": "type time.Location has no method Hours (1:17)\n | timezone(\"UTC\").Hours(nil)\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Hours(1)", "err": "type time.Location has no method Hours (1:17)\n | timezone(\"UTC\").Hours(1)\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Hours(fromJSON(\"1\"))", "err": "type time.Location has no method Hours (1:17)\n | timezone(\"UTC\").Hours(fromJSON(\"1\"))\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Hours(duration(\"1m\"))", "err": "type time.Location has no method Hours (1:17)\n | timezone(\"UTC\").Hours(duration(\"1m\"))\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\")?.Hours", "err": "type time.Location has no field Hours (1:18)\n | timezone(\"UTC\")?.Hours\n | .................^"}
+{"tag": "misc", "when": "type(timezone(\"UTC\").Hours)", "err": "type time.Location has no field Hours (1:22)\n | type(timezone(\"UTC\").Hours)\n | .....................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Hours == nil", "err": "type time.Location has no field Hours (1:17)\n | timezone(\"UTC\").Hours == nil\n | ................^"}
+{"tag": "misc", "when": "[now()][0].Hours", "err": "type time.Time has no field Hours (1:12)\n | [now()][0].Hours\n | ...........^"}
+{"tag": "misc", "when": "let f = [now()][0].Hours; f()", "err": "type time.Time has no field Hours (1:20)\n | let f = [now()][0].Hours; f()\n | ...................^"}
+{"tag": "misc", "when": "let f = [now()][0].Hours; f(\"2006\")", "err": "type time.Time has no field Hours (1:20)\n | let f = [now()][0].Hours; f(\"2006\")\n | ...................^"}
+{"tag": "misc", "when": "let f = [now()][0].Hours; f(duration(\"1s\"))", "err": "type time.Time has no field Hours (1:20)\n | let f = [now()][0].Hours; f(duration(\"1s\"))\n | ...................^"}
+{"tag": "misc", "when": "[now()][0].Hours()", "err": "type time.Time has no method Hours (1:12)\n | [now()][0].Hours()\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Hours(\"2006\")", "err": "type time.Time has no method Hours (1:12)\n | [now()][0].Hours(\"2006\")\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Hours(nil)", "err": "type time.Time has no method Hours (1:12)\n | [now()][0].Hours(nil)\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Hours(1)", "err": "type time.Time has no method Hours (1:12)\n | [now()][0].Hours(1)\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Hours(fromJSON(\"1\"))", "err": "type time.Time has no method Hours (1:12)\n | [now()][0].Hours(fromJSON(\"1\"))\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Hours(duration(\"1m\"))", "err": "type time.Time has no method Hours (1:12)\n | [now()][0].Hours(duration(\"1m\"))\n | ...........^"}
+{"tag": "misc", "when": "[now()][0]?.Hours", "err": "type time.Time has no field Hours (1:13)\n | [now()][0]?.Hours\n | ............^"}
+{"tag": "misc", "when": "type([now()][0].Hours)", "err": "type time.Time has no field Hours (1:17)\n | type([now()][0].Hours)\n | ................^"}
+{"tag": "misc", "when": "[now()][0].Hours == nil", "err": "type time.Time has no field Hours (1:12)\n | [now()][0].Hours == nil\n | ...........^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Hours", "err": "expected bool, but got func(time.Duration) float64"}
+{"tag": "misc", "when": "string([duration(\"2h\")][0].Hours) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Hours; f()", "err": "expected bool, but got float64"}
+{"tag": "misc", "when": "string(let f = [duration(\"2h\")][0].Hours; f()) == \"2\"", "ok": true}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Hours; f(\"2006\")", "err": "too many arguments to call f (1:36)\n | let f = [duration(\"2h\")][0].Hours; f(\"2006\")\n | ...................................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Hours; f(duration(\"1s\"))", "err": "too many arguments to call f (1:36)\n | let f = [duration(\"2h\")][0].Hours; f(duration(\"1s\"))\n | ...................................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Hours()", "err": "expected bool, but got float64"}
+{"tag": "misc", "when": "string([duration(\"2h\")][0].Hours()) == \"2\"", "ok": true}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Hours(\"2006\")", "err": "too many arguments to call Hours (1:21)\n | [duration(\"2h\")][0].Hours(\"2006\")\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Hours(nil)", "err": "too many arguments to call Hours (1:21)\n | [duration(\"2h\")][0].Hours(nil)\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Hours(1)", "err": "too many arguments to call Hours (1:21)\n | [duration(\"2h\")][0].Hours(1)\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Hours(fromJSON(\"1\"))", "err": "too many arguments to call Hours (1:21)\n | [duration(\"2h\")][0].Hours(fromJSON(\"1\"))\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Hours(duration(\"1m\"))", "err": "too many arguments to call Hours (1:21)\n | [duration(\"2h\")][0].Hours(duration(\"1m\"))\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0]?.Hours", "err": "expected bool, but got func(time.Duration) float64"}
+{"tag": "misc", "when": "string([duration(\"2h\")][0]?.Hours) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type([duration(\"2h\")][0].Hours)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type([duration(\"2h\")][0].Hours)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Hours == nil", "ok": false}
+{"tag": "misc", "when": "string([duration(\"2h\")][0].Hours == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "date(\"2024-01-01\").Hours", "err": "type time.Time has no field Hours (1:20)\n | date(\"2024-01-01\").Hours\n | ...................^"}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Hours; f()", "err": "type time.Time has no field Hours (1:28)\n | let f = date(\"2024-01-01\").Hours; f()\n | ...........................^"}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Hours; f(\"2006\")", "err": "type time.Time has no field Hours (1:28)\n | let f = date(\"2024-01-01\").Hours; f(\"2006\")\n | ...........................^"}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Hours; f(duration(\"1s\"))", "err": "type time.Time has no field Hours (1:28)\n | let f = date(\"2024-01-01\").Hours; f(duration(\"1s\"))\n | ...........................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Hours()", "err": "type time.Time has no method Hours (1:20)\n | date(\"2024-01-01\").Hours()\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Hours(\"2006\")", "err": "type time.Time has no method Hours (1:20)\n | date(\"2024-01-01\").Hours(\"2006\")\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Hours(nil)", "err": "type time.Time has no method Hours (1:20)\n | date(\"2024-01-01\").Hours(nil)\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Hours(1)", "err": "type time.Time has no method Hours (1:20)\n | date(\"2024-01-01\").Hours(1)\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Hours(fromJSON(\"1\"))", "err": "type time.Time has no method Hours (1:20)\n | date(\"2024-01-01\").Hours(fromJSON(\"1\"))\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Hours(duration(\"1m\"))", "err": "type time.Time has no method Hours (1:20)\n | date(\"2024-01-01\").Hours(duration(\"1m\"))\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\")?.Hours", "err": "type time.Time has no field Hours (1:21)\n | date(\"2024-01-01\")?.Hours\n | ....................^"}
+{"tag": "misc", "when": "type(date(\"2024-01-01\").Hours)", "err": "type time.Time has no field Hours (1:25)\n | type(date(\"2024-01-01\").Hours)\n | ........................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Hours == nil", "err": "type time.Time has no field Hours (1:20)\n | date(\"2024-01-01\").Hours == nil\n | ...................^"}
+{"tag": "misc", "when": "now().Location", "err": "expected bool, but got func(time.Time) *time.Location"}
+{"tag": "misc", "when": "string(now().Location) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = now().Location; f()", "err": "expected bool, but got *time.Location"}
+{"tag": "misc", "when": "string(let f = now().Location; f()) == \"America/New_York\"", "ok": false}
+{"tag": "misc", "when": "let f = now().Location; f(\"2006\")", "err": "too many arguments to call f (1:25)\n | let f = now().Location; f(\"2006\")\n | ........................^"}
+{"tag": "misc", "when": "let f = now().Location; f(duration(\"1s\"))", "err": "too many arguments to call f (1:25)\n | let f = now().Location; f(duration(\"1s\"))\n | ........................^"}
+{"tag": "misc", "when": "now().Location()", "err": "expected bool, but got *time.Location"}
+{"tag": "misc", "when": "string(now().Location()) == \"America/New_York\"", "ok": false}
+{"tag": "misc", "when": "now().Location(\"2006\")", "err": "too many arguments to call Location (1:7)\n | now().Location(\"2006\")\n | ......^"}
+{"tag": "misc", "when": "now().Location(nil)", "err": "too many arguments to call Location (1:7)\n | now().Location(nil)\n | ......^"}
+{"tag": "misc", "when": "now().Location(1)", "err": "too many arguments to call Location (1:7)\n | now().Location(1)\n | ......^"}
+{"tag": "misc", "when": "now().Location(fromJSON(\"1\"))", "err": "too many arguments to call Location (1:7)\n | now().Location(fromJSON(\"1\"))\n | ......^"}
+{"tag": "misc", "when": "now().Location(duration(\"1m\"))", "err": "too many arguments to call Location (1:7)\n | now().Location(duration(\"1m\"))\n | ......^"}
+{"tag": "misc", "when": "now()?.Location", "err": "expected bool, but got func(time.Time) *time.Location"}
+{"tag": "misc", "when": "string(now()?.Location) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(now().Location)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(now().Location)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "now().Location == nil", "ok": false}
+{"tag": "misc", "when": "string(now().Location == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "duration(\"1h\").Location", "err": "type time.Duration has no field Location (1:16)\n | duration(\"1h\").Location\n | ...............^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Location; f()", "err": "type time.Duration has no field Location (1:24)\n | let f = duration(\"1h\").Location; f()\n | .......................^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Location; f(\"2006\")", "err": "type time.Duration has no field Location (1:24)\n | let f = duration(\"1h\").Location; f(\"2006\")\n | .......................^"}
+{"tag": "misc", "when": "let f = duration(\"1h\").Location; f(duration(\"1s\"))", "err": "type time.Duration has no field Location (1:24)\n | let f = duration(\"1h\").Location; f(duration(\"1s\"))\n | .......................^"}
+{"tag": "misc", "when": "duration(\"1h\").Location()", "err": "type time.Duration has no method Location (1:16)\n | duration(\"1h\").Location()\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Location(\"2006\")", "err": "type time.Duration has no method Location (1:16)\n | duration(\"1h\").Location(\"2006\")\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Location(nil)", "err": "type time.Duration has no method Location (1:16)\n | duration(\"1h\").Location(nil)\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Location(1)", "err": "type time.Duration has no method Location (1:16)\n | duration(\"1h\").Location(1)\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Location(fromJSON(\"1\"))", "err": "type time.Duration has no method Location (1:16)\n | duration(\"1h\").Location(fromJSON(\"1\"))\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\").Location(duration(\"1m\"))", "err": "type time.Duration has no method Location (1:16)\n | duration(\"1h\").Location(duration(\"1m\"))\n | ...............^"}
+{"tag": "misc", "when": "duration(\"1h\")?.Location", "err": "type time.Duration has no field Location (1:17)\n | duration(\"1h\")?.Location\n | ................^"}
+{"tag": "misc", "when": "type(duration(\"1h\").Location)", "err": "type time.Duration has no field Location (1:21)\n | type(duration(\"1h\").Location)\n | ....................^"}
+{"tag": "misc", "when": "duration(\"1h\").Location == nil", "err": "type time.Duration has no field Location (1:16)\n | duration(\"1h\").Location == nil\n | ...............^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Location", "err": "type time.Location has no field Location (1:17)\n | timezone(\"UTC\").Location\n | ................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Location; f()", "err": "type time.Location has no field Location (1:25)\n | let f = timezone(\"UTC\").Location; f()\n | ........................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Location; f(\"2006\")", "err": "type time.Location has no field Location (1:25)\n | let f = timezone(\"UTC\").Location; f(\"2006\")\n | ........................^"}
+{"tag": "misc", "when": "let f = timezone(\"UTC\").Location; f(duration(\"1s\"))", "err": "type time.Location has no field Location (1:25)\n | let f = timezone(\"UTC\").Location; f(duration(\"1s\"))\n | ........................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Location()", "err": "type time.Location has no method Location (1:17)\n | timezone(\"UTC\").Location()\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Location(\"2006\")", "err": "type time.Location has no method Location (1:17)\n | timezone(\"UTC\").Location(\"2006\")\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Location(nil)", "err": "type time.Location has no method Location (1:17)\n | timezone(\"UTC\").Location(nil)\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Location(1)", "err": "type time.Location has no method Location (1:17)\n | timezone(\"UTC\").Location(1)\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Location(fromJSON(\"1\"))", "err": "type time.Location has no method Location (1:17)\n | timezone(\"UTC\").Location(fromJSON(\"1\"))\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Location(duration(\"1m\"))", "err": "type time.Location has no method Location (1:17)\n | timezone(\"UTC\").Location(duration(\"1m\"))\n | ................^"}
+{"tag": "misc", "when": "timezone(\"UTC\")?.Location", "err": "type time.Location has no field Location (1:18)\n | timezone(\"UTC\")?.Location\n | .................^"}
+{"tag": "misc", "when": "type(timezone(\"UTC\").Location)", "err": "type time.Location has no field Location (1:22)\n | type(timezone(\"UTC\").Location)\n | .....................^"}
+{"tag": "misc", "when": "timezone(\"UTC\").Location == nil", "err": "type time.Location has no field Location (1:17)\n | timezone(\"UTC\").Location == nil\n | ................^"}
+{"tag": "misc", "when": "[now()][0].Location", "err": "expected bool, but got func(time.Time) *time.Location"}
+{"tag": "misc", "when": "string([now()][0].Location) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = [now()][0].Location; f()", "err": "expected bool, but got *time.Location"}
+{"tag": "misc", "when": "string(let f = [now()][0].Location; f()) == \"America/New_York\"", "ok": false}
+{"tag": "misc", "when": "let f = [now()][0].Location; f(\"2006\")", "err": "too many arguments to call f (1:30)\n | let f = [now()][0].Location; f(\"2006\")\n | .............................^"}
+{"tag": "misc", "when": "let f = [now()][0].Location; f(duration(\"1s\"))", "err": "too many arguments to call f (1:30)\n | let f = [now()][0].Location; f(duration(\"1s\"))\n | .............................^"}
+{"tag": "misc", "when": "[now()][0].Location()", "err": "expected bool, but got *time.Location"}
+{"tag": "misc", "when": "string([now()][0].Location()) == \"America/New_York\"", "ok": false}
+{"tag": "misc", "when": "[now()][0].Location(\"2006\")", "err": "too many arguments to call Location (1:12)\n | [now()][0].Location(\"2006\")\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Location(nil)", "err": "too many arguments to call Location (1:12)\n | [now()][0].Location(nil)\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Location(1)", "err": "too many arguments to call Location (1:12)\n | [now()][0].Location(1)\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Location(fromJSON(\"1\"))", "err": "too many arguments to call Location (1:12)\n | [now()][0].Location(fromJSON(\"1\"))\n | ...........^"}
+{"tag": "misc", "when": "[now()][0].Location(duration(\"1m\"))", "err": "too many arguments to call Location (1:12)\n | [now()][0].Location(duration(\"1m\"))\n | ...........^"}
+{"tag": "misc", "when": "[now()][0]?.Location", "err": "expected bool, but got func(time.Time) *time.Location"}
+{"tag": "misc", "when": "string([now()][0]?.Location) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type([now()][0].Location)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type([now()][0].Location)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "[now()][0].Location == nil", "ok": false}
+{"tag": "misc", "when": "string([now()][0].Location == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Location", "err": "type time.Duration has no field Location (1:21)\n | [duration(\"2h\")][0].Location\n | ....................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Location; f()", "err": "type time.Duration has no field Location (1:29)\n | let f = [duration(\"2h\")][0].Location; f()\n | ............................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Location; f(\"2006\")", "err": "type time.Duration has no field Location (1:29)\n | let f = [duration(\"2h\")][0].Location; f(\"2006\")\n | ............................^"}
+{"tag": "misc", "when": "let f = [duration(\"2h\")][0].Location; f(duration(\"1s\"))", "err": "type time.Duration has no field Location (1:29)\n | let f = [duration(\"2h\")][0].Location; f(duration(\"1s\"))\n | ............................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Location()", "err": "type time.Duration has no method Location (1:21)\n | [duration(\"2h\")][0].Location()\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Location(\"2006\")", "err": "type time.Duration has no method Location (1:21)\n | [duration(\"2h\")][0].Location(\"2006\")\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Location(nil)", "err": "type time.Duration has no method Location (1:21)\n | [duration(\"2h\")][0].Location(nil)\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Location(1)", "err": "type time.Duration has no method Location (1:21)\n | [duration(\"2h\")][0].Location(1)\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Location(fromJSON(\"1\"))", "err": "type time.Duration has no method Location (1:21)\n | [duration(\"2h\")][0].Location(fromJSON(\"1\"))\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Location(duration(\"1m\"))", "err": "type time.Duration has no method Location (1:21)\n | [duration(\"2h\")][0].Location(duration(\"1m\"))\n | ....................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0]?.Location", "err": "type time.Duration has no field Location (1:22)\n | [duration(\"2h\")][0]?.Location\n | .....................^"}
+{"tag": "misc", "when": "type([duration(\"2h\")][0].Location)", "err": "type time.Duration has no field Location (1:26)\n | type([duration(\"2h\")][0].Location)\n | .........................^"}
+{"tag": "misc", "when": "[duration(\"2h\")][0].Location == nil", "err": "type time.Duration has no field Location (1:21)\n | [duration(\"2h\")][0].Location == nil\n | ....................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Location", "err": "expected bool, but got func(time.Time) *time.Location"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").Location) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Location; f()", "err": "expected bool, but got *time.Location"}
+{"tag": "misc", "when": "string(let f = date(\"2024-01-01\").Location; f()) == \"UTC\"", "ok": false}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Location; f(\"2006\")", "err": "too many arguments to call f (1:38)\n | let f = date(\"2024-01-01\").Location; f(\"2006\")\n | .....................................^"}
+{"tag": "misc", "when": "let f = date(\"2024-01-01\").Location; f(duration(\"1s\"))", "err": "too many arguments to call f (1:38)\n | let f = date(\"2024-01-01\").Location; f(duration(\"1s\"))\n | .....................................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Location()", "err": "expected bool, but got *time.Location"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").Location()) == \"UTC\"", "ok": false}
+{"tag": "misc", "when": "date(\"2024-01-01\").Location(\"2006\")", "err": "too many arguments to call Location (1:20)\n | date(\"2024-01-01\").Location(\"2006\")\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Location(nil)", "err": "too many arguments to call Location (1:20)\n | date(\"2024-01-01\").Location(nil)\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Location(1)", "err": "too many arguments to call Location (1:20)\n | date(\"2024-01-01\").Location(1)\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Location(fromJSON(\"1\"))", "err": "too many arguments to call Location (1:20)\n | date(\"2024-01-01\").Location(fromJSON(\"1\"))\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\").Location(duration(\"1m\"))", "err": "too many arguments to call Location (1:20)\n | date(\"2024-01-01\").Location(duration(\"1m\"))\n | ...................^"}
+{"tag": "misc", "when": "date(\"2024-01-01\")?.Location", "err": "expected bool, but got func(time.Time) *time.Location"}
+{"tag": "misc", "when": "string(date(\"2024-01-01\")?.Location) == \"0x4cbe00\"", "ok": true}
+{"tag": "misc", "when": "type(date(\"2024-01-01\").Location)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(type(date(\"2024-01-01\").Location)) == \"func\"", "ok": true}
+{"tag": "misc", "when": "date(\"2024-01-01\").Location == nil", "ok": false}
+{"tag": "misc", "when": "string(date(\"2024-01-01\").Location == nil) == \"false\"", "ok": true}
+{"tag": "misc", "when": "Env?.A", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(Env?.A) == \"a\"", "ok": true}
+{"tag": "misc", "when": "Env?.[\"A\"]", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(Env?.[\"A\"]) == \"a\"", "ok": true}
+{"tag": "misc", "when": "$env?.Env", "err": "expected bool, but got map[string]string"}
+{"tag": "misc", "when": "string($env?.Env) == \"map[1:one A:a A$B:dollar BADRE:( BIG:99999999999999999999 BR:main CI:true CSV:a,b,,c E: F:1.5 FALSE:false HEX:0x10 INF:inf M:Hello World MY-VAR:dash N:10 NAN:NaN NEG:-3 NL:l1\\nl2 PLUS:+7 Q:it's RE:^a+$ SP: x  T:true TAB:a\\tb TEST_ENV1:a TEST_ENV2:$TEST_ENV1 U:é日本 Z:0 env:should not replace $env É:e-acute]\"", "ok": true}
+{"tag": "misc", "when": "$env.Env?.A", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string($env.Env?.A) == \"a\"", "ok": true}
+{"tag": "misc", "when": "nil?.a", "err": "unexpected token Operator(\"?.\") (1:4)\n | nil?.a\n | ...^"}
+{"tag": "misc", "when": "nil?.a ?? 1", "err": "unexpected token Operator(\"?.\") (1:4)\n | nil?.a ?? 1\n | ...^"}
+{"tag": "misc", "when": "{a: nil}?.a?.b", "ok": false}
+{"tag": "misc", "when": "string({a: nil}?.a?.b) == \"<nil>\"", "ok": true}
+{"tag": "misc", "when": "[nil][0]?.x", "err": "type nil has no field x (1:11)\n | [nil][0]?.x\n | ..........^"}
+{"tag": "misc", "when": "fromJSON(\"{}\")?.a?.b", "ok": false}
+{"tag": "misc", "when": "string(fromJSON(\"{}\")?.a?.b) == \"<nil>\"", "ok": true}
+{"tag": "misc", "when": "get($env, \"Env\")", "err": "expected bool, but got map[string]string"}
+{"tag": "misc", "when": "string(get($env, \"Env\")) == \"map[1:one A:a A$B:dollar BADRE:( BIG:99999999999999999999 BR:main CI:true CSV:a,b,,c E: F:1.5 FALSE:false HEX:0x10 INF:inf M:Hello World MY-VAR:dash N:10 NAN:NaN NEG:-3 NL:l1\\nl2 PLUS:+7 Q:it's RE:^a+$ SP: x  T:true TAB:a\\tb TEST_ENV1:a TEST_ENV2:$TEST_ENV1 U:é日本 Z:0 env:should not replace $env É:e-acute]\"", "ok": true}
+{"tag": "misc", "when": "get($env, \"Foo\")", "ok": false}
+{"tag": "misc", "when": "string(get($env, \"Foo\")) == \"<nil>\"", "ok": true}
+{"tag": "misc", "when": "get(Env, \"A\")", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(get(Env, \"A\")) == \"a\"", "ok": true}
+{"tag": "misc", "when": "get(Env, 1)", "err": "cannot use int to get an element from map[string]string (1:10)\n | get(Env, 1)\n | .........^"}
+{"tag": "misc", "when": "get([1,2], -1)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(get([1,2], -1)) == \"2\"", "ok": true}
+{"tag": "misc", "when": "get([1,2], 5)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(get([1,2], 5)) == \"<nil>\"", "ok": true}
+{"tag": "misc", "when": "get(\"abc\", 1)", "err": "type string does not support indexing (1:5)\n | get(\"abc\", 1)\n | ....^"}
+{"tag": "misc", "when": "get(nil, 1)", "err": "type unknown does not support indexing (1:5)\n | get(nil, 1)\n | ....^"}
+{"tag": "misc", "when": "get({a: 1}, \"b\")", "ok": false}
+{"tag": "misc", "when": "string(get({a: 1}, \"b\")) == \"<nil>\"", "ok": true}
+{"tag": "misc", "when": "get(groupBy([1, 2], #), 1)", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(get(groupBy([1, 2], #), 1)) == \"[1]\"", "ok": true}
+{"tag": "misc", "when": "get(now(), \"Year\")", "err": "type time.Time does not support indexing (1:5)\n | get(now(), \"Year\")\n | ....^"}
+{"tag": "misc", "when": "get(now(), 1)", "err": "type time.Time does not support indexing (1:5)\n | get(now(), 1)\n | ....^"}
+{"tag": "misc", "when": "get(1, 1)", "err": "type int does not support indexing (1:5)\n | get(1, 1)\n | ....^"}
+{"tag": "misc", "when": "get()", "err": "invalid number of arguments (expected 2, got 0) (1:1)\n | get()\n | ^"}
+{"tag": "misc", "when": "get(1)", "err": "invalid number of arguments (expected 2, got 1) (1:1)\n | get(1)\n | ^"}
+{"tag": "misc", "when": "get(1, 2, 3)", "err": "invalid number of arguments (expected 2, got 3) (1:1)\n | get(1, 2, 3)\n | ^"}
+{"tag": "misc", "when": "\"Env\" in $env", "ok": true}
+{"tag": "misc", "when": "string(\"Env\" in $env) == \"true\"", "ok": true}
+{"tag": "misc", "when": "\"A\" in $env", "ok": false}
+{"tag": "misc", "when": "string(\"A\" in $env) == \"false\"", "ok": true}
+{"tag": "misc", "when": "1 in $env", "err": "cannot use int as field name of cmdutil.WhenEnv (1:3)\n | 1 in $env\n | ..^"}
+{"tag": "misc", "when": "\"wall\" in now()", "ok": false}
+{"tag": "misc", "when": "string(\"wall\" in now()) == \"false\"", "ok": true}
+{"tag": "misc", "when": "\"x\" in timezone(\"UTC\")", "ok": false}
+{"tag": "misc", "when": "string(\"x\" in timezone(\"UTC\")) == \"false\"", "ok": true}
+{"tag": "misc", "when": "1 in now()", "err": "invalid operation: in (mismatched types int and time.Time) (1:3)\n | 1 in now()\n | ..^"}
+{"tag": "misc", "when": "now() in [now()]", "ok": true}
+{"tag": "misc", "when": "string(now() in [now()]) == \"true\"", "ok": true}
+{"tag": "misc", "when": "fromPairs([[1, \"a\"], [1.0, \"b\"]])", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "string(fromPairs([[1, \"a\"], [1.0, \"b\"]])) == \"map[1:a 1:b]\"", "ok": true}
+{"tag": "misc", "when": "fromPairs([[[1], 2]])", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "fromPairs([[1]])", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "fromPairs([1])", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "fromPairs([nil])", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "fromPairs(fromJSON(\"1\"))", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "fromPairs(fromJSON(\"\\\"ab\\\"\"))", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "fromPairs([[\"a\", 1], [\"a\", 2]])", "err": "expected bool, but got map[interface {}]interface {}"}
+{"tag": "misc", "when": "string(fromPairs([[\"a\", 1], [\"a\", 2]])) == \"map[a:2]\"", "ok": true}
+{"tag": "misc", "when": "groupBy([1, 1.0, \"1\"], #)", "err": "expected bool, but got map[interface {}][]interface {}"}
+{"tag": "misc", "when": "string(groupBy([1, 1.0, \"1\"], #)) == \"map[1:[1] 1:[1] 1:[1]]\"", "ok": true}
+{"tag": "misc", "when": "groupBy([[1]], #)", "err": "expected bool, but got map[interface {}][]interface {}"}
+{"tag": "misc", "when": "groupBy([0.0/0.0, 0.0/0.0], #)", "err": "expected bool, but got map[interface {}][]interface {}"}
+{"tag": "misc", "when": "string(groupBy([0.0/0.0, 0.0/0.0], #)) == \"map[NaN:[NaN] NaN:[NaN]]\"", "ok": true}
+{"tag": "misc", "when": "keys({a: 1})", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(keys({a: 1})) == \"[a]\"", "ok": true}
+{"tag": "misc", "when": "values({a: 1})", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(values({a: 1})) == \"[1]\"", "ok": true}
+{"tag": "misc", "when": "toPairs({a: 1})", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(toPairs({a: 1})) == \"[[a 1]]\"", "ok": true}
+{"tag": "misc", "when": "keys(Env)", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(keys(Env)) == \"[NAN E É MY-VAR N TAB Q 1 CSV BADRE T A NEG PLUS TEST_ENV1 BIG SP INF RE NL env CI M TEST_ENV2 A$B HEX BR F FALSE U Z]\"", "ok": false}
+{"tag": "misc", "when": "len(keys(Env))", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(len(keys(Env))) == \"31\"", "ok": true}
+{"tag": "misc", "when": "sort(keys({b: 1, a: 2}))", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(sort(keys({b: 1, a: 2}))) == \"[a b]\"", "ok": true}
+{"tag": "misc", "when": "keys(groupBy([1, 2, 3], # % 2))", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(keys(groupBy([1, 2, 3], # % 2))) == \"[1 0]\"", "alts": ["T", "F"], "ok": true}
+{"tag": "misc", "when": "take([1, 2, 3], 2)", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(take([1, 2, 3], 2)) == \"[1 2]\"", "ok": true}
+{"tag": "misc", "when": "take([1, 2, 3], -1)", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "take([1, 2, 3], 10)", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(take([1, 2, 3], 10)) == \"[1 2 3]\"", "ok": true}
+{"tag": "misc", "when": "take(toPairs({a: 1})[0], 1)", "err": "reflect.Value.Slice: slice of unaddressable array (1:1)\n | take(toPairs({a: 1})[0], 1)\n | ^"}
+{"tag": "misc", "when": "take([1], 1.5)", "err": "cannot take float64 elements (1:1)\n | take([1], 1.5)\n | ^"}
+{"tag": "misc", "when": "take([1], duration(\"1ns\"))", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(take([1], duration(\"1ns\"))) == \"[1]\"", "ok": true}
+{"tag": "misc", "when": "max(duration(\"1h\"), duration(\"2h\"))", "err": "expected bool, but got time.Duration"}
+{"tag": "misc", "when": "string(max(duration(\"1h\"), duration(\"2h\"))) == \"2h0m0s\"", "ok": true}
+{"tag": "misc", "when": "max(duration(\"1h\"), 1)", "err": "expected bool, but got time.Duration"}
+{"tag": "misc", "when": "min([duration(\"1h\")])", "err": "invalid argument for min (type time.Duration) (1:1)\n | min([duration(\"1h\")])\n | ^"}
+{"tag": "misc", "when": "mean(duration(\"1h\"))", "err": "expected bool, but got time.Duration"}
+{"tag": "misc", "when": "string(mean(duration(\"1h\"))) == \"3.6e+12\"", "ok": true}
+{"tag": "misc", "when": "median([3, 1, 2, 4])", "err": "invalid operation: bool(float64) (1:1)\n | median([3, 1, 2, 4])\n | ^"}
+{"tag": "misc", "when": "string(median([3, 1, 2, 4])) == \"2.5\"", "ok": true}
+{"tag": "misc", "when": "median([0.0/0.0, 1, 2])", "err": "invalid operation: bool(float64) (1:1)\n | median([0.0/0.0, 1, 2])\n | ^"}
+{"tag": "misc", "when": "string(median([0.0/0.0, 1, 2])) == \"1\"", "ok": true}
+{"tag": "misc", "when": "max(now())", "err": "invalid argument for max (type time.Time) (1:1)\n | max(now())\n | ^"}
+{"tag": "misc", "when": "max([now()])", "err": "invalid argument for max (type time.Time) (1:1)\n | max([now()])\n | ^"}
+{"tag": "misc", "when": "max(\"a\")", "err": "invalid argument for max (type string) (1:1)\n | max(\"a\")\n | ^"}
+{"tag": "misc", "when": "max(\"a\", \"b\")", "err": "invalid argument for max (type string) (1:1)\n | max(\"a\", \"b\")\n | ^"}
+{"tag": "misc", "when": "max([1, [2, [3]]])", "err": "invalid operation: bool(int) (1:1)\n | max([1, [2, [3]]])\n | ^"}
+{"tag": "misc", "when": "string(max([1, [2, [3]]])) == \"3\"", "ok": true}
+{"tag": "misc", "when": "min([[], [1]])", "err": "invalid operation: bool(int) (1:1)\n | min([[], [1]])\n | ^"}
+{"tag": "misc", "when": "string(min([[], [1]])) == \"1\"", "ok": true}
+{"tag": "misc", "when": "max([])", "ok": false}
+{"tag": "misc", "when": "string(max([])) == \"<nil>\"", "ok": true}
+{"tag": "misc", "when": "max([[]])", "ok": false}
+{"tag": "misc", "when": "string(max([[]])) == \"<nil>\"", "ok": true}
+{"tag": "misc", "when": "mean([])", "err": "invalid operation: bool(float64) (1:1)\n | mean([])\n | ^"}
+{"tag": "misc", "when": "string(mean([])) == \"0\"", "ok": true}
+{"tag": "misc", "when": "median([])", "err": "invalid operation: bool(float64) (1:1)\n | median([])\n | ^"}
+{"tag": "misc", "when": "string(median([])) == \"0\"", "ok": true}
+{"tag": "misc", "when": "mean([1, [2, 3]])", "err": "invalid operation: bool(float64) (1:1)\n | mean([1, [2, 3]])\n | ^"}
+{"tag": "misc", "when": "string(mean([1, [2, 3]])) == \"2\"", "ok": true}
+{"tag": "misc", "when": "max(1, 2.5, -3)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(max(1, 2.5, -3)) == \"2.5\"", "ok": true}
+{"tag": "misc", "when": "min(1, 2.5, -3)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(min(1, 2.5, -3)) == \"-3\"", "ok": true}
+{"tag": "misc", "when": "max([1, \"a\"])", "err": "invalid argument for max (type string) (1:1)\n | max([1, \"a\"])\n | ^"}
+{"tag": "misc", "when": "uniq([1, 1.0, \"1\", [1], [1]])", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(uniq([1, 1.0, \"1\", [1], [1]])) == \"[1 1 [1]]\"", "ok": true}
+{"tag": "misc", "when": "flatten([[1, [2, [nil]]], [], \"a\"])", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(flatten([[1, [2, [nil]]], [], \"a\"])) == \"[1 2 <nil> a]\"", "ok": true}
+{"tag": "misc", "when": "concat([1], [2], [])", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(concat([1], [2], [])) == \"[1 2]\"", "ok": true}
+{"tag": "misc", "when": "concat(1)", "err": "cannot concat int (1:1)\n | concat(1)\n | ^"}
+{"tag": "misc", "when": "concat(\"ab\")", "err": "cannot concat string (1:1)\n | concat(\"ab\")\n | ^"}
+{"tag": "misc", "when": "reverse(toPairs({a: 1})[0])", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(reverse(toPairs({a: 1})[0])) == \"[1 a]\"", "ok": true}
+{"tag": "misc", "when": "sort([3, \"a\"])", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "sort([2, 1], \"x\")", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "sort([2, 1], 1)", "err": "too many arguments to call sort (1:1)\n | sort([2, 1], 1)\n | ^"}
+{"tag": "misc", "when": "sort([\"b\", \"a\"], \"desc\")", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(sort([\"b\", \"a\"], \"desc\")) == \"[b a]\"", "ok": true}
+{"tag": "misc", "when": "sort([0.5, -1, 3])", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(sort([0.5, -1, 3])) == \"[-1 0.5 3]\"", "ok": true}
+{"tag": "misc", "when": "sort(1..3)", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(sort(1..3)) == \"[1 2 3]\"", "ok": true}
+{"tag": "misc", "when": "sort(b\"cba\")", "err": "cannot use []uint8 as argument (type []int) to call sort  (1:6)\n | sort(b\"cba\")\n | .....^"}
+{"tag": "misc", "when": "sort(fromJSON(\"[3,1,2]\"))", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(sort(fromJSON(\"[3,1,2]\"))) == \"[1 2 3]\"", "ok": true}
+{"tag": "misc", "when": "sort(toPairs({a: 1}))", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string(sort(toPairs({a: 1}))) == \"[]\"", "ok": true}
+{"tag": "misc", "when": "bitshl(1, 63)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(bitshl(1, 63)) == \"-9223372036854775808\"", "ok": true}
+{"tag": "misc", "when": "bitshl(1, 64)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(bitshl(1, 64)) == \"0\"", "ok": true}
+{"tag": "misc", "when": "bitshr(-8, 70)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(bitshr(-8, 70)) == \"-1\"", "ok": true}
+{"tag": "misc", "when": "bitushr(-1, 60)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(bitushr(-1, 60)) == \"15\"", "ok": true}
+{"tag": "misc", "when": "bitnot(0)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(bitnot(0)) == \"-1\"", "ok": true}
+{"tag": "misc", "when": "bitand(1.5, 1)", "err": "cannot use float64 as argument (type int) to call bitand  (1:8)\n | bitand(1.5, 1)\n | .......^"}
+{"tag": "misc", "when": "bitand(\"a\", 1)", "err": "cannot use string as argument (type int) to call bitand  (1:8)\n | bitand(\"a\", 1)\n | .......^"}
+{"tag": "misc", "when": "bitshl(1, -1)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "bitor(fromJSON(\"1\"), 1)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "abs(-9223372036854775807 - 1)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(abs(-9223372036854775807 - 1)) == \"-9223372036854775808\"", "ok": true}
+{"tag": "misc", "when": "abs(duration(\"-1h\"))", "err": "expected bool, but got time.Duration"}
+{"tag": "misc", "when": "int(duration(\"1h\"))", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(int(duration(\"1h\"))) == \"3600000000000\"", "ok": true}
+{"tag": "misc", "when": "int(date(\"2024-01-01\").Month())", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(int(date(\"2024-01-01\").Month())) == \"1\"", "ok": true}
+{"tag": "misc", "when": "float(duration(\"1s\"))", "err": "expected bool, but got float64"}
+{"tag": "misc", "when": "int(now())", "err": "invalid argument for int (type time.Time) (1:1)\n | int(now())\n | ^"}
+{"tag": "misc", "when": "int(true)", "err": "invalid argument for int (type bool) (1:1)\n | int(true)\n | ^"}
+{"tag": "misc", "when": "int(nil)", "err": "invalid argument for int (type %!s(<nil>)) (1:1)\n | int(nil)\n | ^"}
+{"tag": "misc", "when": "float(nil)", "err": "invalid argument for float (type %!s(<nil>)) (1:1)\n | float(nil)\n | ^"}
+{"tag": "misc", "when": "string(groupBy([1, 2, 3], # % 2))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string(groupBy([1, 2, 3], # % 2))) == \"map[0:[2] 1:[1 3]]\"", "ok": true}
+{"tag": "misc", "when": "string(groupBy([\"b\", \"a\"], #))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string(groupBy([\"b\", \"a\"], #))) == \"map[a:[a] b:[b]]\"", "ok": true}
+{"tag": "misc", "when": "string(groupBy([1, \"a\"], #))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string(groupBy([1, \"a\"], #))) == \"map[a:[a] 1:[1]]\"", "ok": true}
+{"tag": "misc", "when": "string(fromPairs([[true, 1], [false, 2]]))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string(fromPairs([[true, 1], [false, 2]]))) == \"map[false:2 true:1]\"", "ok": true}
+{"tag": "misc", "when": "string(toPairs({b: 1, a: 2}))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string(toPairs({b: 1, a: 2}))) == \"[[a 2] [b 1]]\"", "alts": ["T", "F"], "ok": true}
+{"tag": "misc", "when": "string([now().Year])", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string([now().Year])) == \"[0x4cbe00]\"", "ok": true}
+{"tag": "misc", "when": "string($env)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string($env)) == \"{map[1:one A:a A$B:dollar BADRE:( BIG:99999999999999999999 BR:main CI:true CSV:a,b,,c E: F:1.5 FALSE:false HEX:0x10 INF:inf M:Hello World MY-VAR:dash N:10 NAN:NaN NEG:-3 NL:l1\\nl2 PLUS:+7 Q:it's RE:^a+$ SP: x  T:true TAB:a\\tb TEST_ENV1:a TEST_ENV2:$TEST_ENV1 U:é日本 Z:0 env:should not replace $env É:e-acute]}\"", "ok": true}
+{"tag": "misc", "when": "string([$env])", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string([$env])) == \"[0x10df47748ac0]\"", "ok": false}
+{"tag": "misc", "when": "string(timezone(\"UTC\"))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string(timezone(\"UTC\"))) == \"{UTC [] []  0 0 <nil>}\"", "ok": true}
+{"tag": "misc", "when": "string([timezone(\"UTC\")])", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(string([timezone(\"UTC\")])) == \"[UTC]\"", "ok": true}
+{"tag": "misc", "when": "string(timezone(\"Europe/Berlin\"))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "toJSON($env) != \"\"", "ok": true}
+{"tag": "misc", "when": "string(toJSON($env) != \"\") == \"true\"", "ok": true}
+{"tag": "misc", "when": "toJSON(timezone(\"UTC\"))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(toJSON(timezone(\"UTC\"))) == \"{}\"", "ok": true}
+{"tag": "misc", "when": "toJSON(now().Year)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "toJSON(groupBy([1], #))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(toJSON(groupBy([1], #))) == \"{\\n  \\\"1\\\": [\\n    1\\n  ]\\n}\"", "ok": true}
+{"tag": "misc", "when": "toJSON(0.0/0.0)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "toJSON(fromPairs([[\"a\", 1]]))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(toJSON(fromPairs([[\"a\", 1]]))) == \"{\\n  \\\"a\\\": 1\\n}\"", "ok": true}
+{"tag": "misc", "when": "toJSON(date(\"10000-01-01\", \"2006-01-02\"))", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "[1,2,3][1:2]", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "string([1,2,3][1:2]) == \"[2]\"", "ok": true}
+{"tag": "misc", "when": "toPairs({a: 1})[0][0:1]", "err": "invalid operation: bool([]interface {}) (1:1)\n | toPairs({a: 1})[0][0:1]\n | ^"}
+{"tag": "misc", "when": "string(toPairs({a: 1})[0][0:1]) == \"[a]\"", "ok": true}
+{"tag": "misc", "when": "\"abc\"[1:]", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(\"abc\"[1:]) == \"bc\"", "ok": true}
+{"tag": "misc", "when": "b\"abc\"[0:2]", "err": "expected bool, but got []uint8"}
+{"tag": "misc", "when": "string(b\"abc\"[0:2]) == \"[97 98]\"", "ok": true}
+{"tag": "misc", "when": "nil[0:1]", "err": "unexpected token Bracket(\"[\") (1:4)\n | nil[0:1]\n | ...^"}
+{"tag": "misc", "when": "$env[0:1]", "err": "cannot slice 0 (1:5)\n | $env[0:1]\n | ....^"}
+{"tag": "misc", "when": "now()[0:1]", "err": "cannot slice time.Time (1:6)\n | now()[0:1]\n | .....^"}
+{"tag": "misc", "when": "1[0:1]", "err": "unexpected token Bracket(\"[\") (1:2)\n | 1[0:1]\n | .^"}
+{"tag": "misc", "when": "repeat(\"ab\", 400000)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "repeat(\"ab\", 600000)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "repeat(\"a\", 999999) | len()", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(repeat(\"a\", 999999) | len()) == \"999999\"", "ok": true}
+{"tag": "misc", "when": "repeat(\"a\", 1000001)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "repeat(\"\", 1000000)", "err": "expected bool, but got string"}
+{"tag": "misc", "when": "string(repeat(\"\", 1000000)) == \"\"", "ok": true}
+{"tag": "misc", "when": "1..1000000", "err": "expected bool, but got []interface {}"}
+{"tag": "misc", "when": "len(1..999998)", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(len(1..999998)) == \"999998\"", "ok": true}
+{"tag": "misc", "when": "map(1..400000, #) | len()", "err": "expected bool, but got int"}
+{"tag": "misc", "when": "string(map(1..400000, #) | len()) == \"400000\"", "ok": true}
+{"tag": "misc", "when": "concat(1..300000, 1..300000) | len()", "err": "expected bool, but got int"}

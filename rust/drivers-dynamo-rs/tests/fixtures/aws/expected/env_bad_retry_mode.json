@@ -1,0 +1,6 @@
+{
+ "error": "invalid AWS_RETRY_MODE value, unknown RetryMode, fast",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

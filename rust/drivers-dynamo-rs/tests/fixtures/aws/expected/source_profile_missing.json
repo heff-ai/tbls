@@ -1,0 +1,6 @@
+{
+ "error": "failed to load assume role arn:aws:iam::123456789012:role/demo, of profile nope, failed to get shared config profile, nope",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

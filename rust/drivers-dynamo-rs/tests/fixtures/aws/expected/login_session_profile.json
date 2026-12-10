@@ -1,0 +1,6 @@
+{
+ "error": "operation error DynamoDB: ListTables, get identity: get credentials: failed to refresh cached credentials, load login token: token file not found, please reauthenticate",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

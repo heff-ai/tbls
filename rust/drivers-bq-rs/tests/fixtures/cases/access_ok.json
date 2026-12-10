@@ -1,0 +1,26 @@
+{
+ "args": [
+  "out",
+  "bq://proj/ds?creds={{W}}/home/creds.json"
+ ],
+ "env": {},
+ "files": {
+  "home/creds.json": "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\"}"
+ },
+ "name": "access_ok",
+ "scenario": {
+  "routes": [
+   {
+    "body": "{\"kind\": \"bigquery#dataset\", \"id\": \"proj:ds\", \"datasetReference\": {\"projectId\": \"proj\", \"datasetId\": \"ds\"}, \"access\": [{\"role\": \"READER\", \"view\": {\"projectId\": \"p\", \"datasetId\": \"d\", \"tableId\": \"t\"}}, {\"iamMember\": \"x\"}, {\"routine\": {}}, {\"dataset\": {\"dataset\": {\"projectId\": \"p\", \"datasetId\": \"d\"}, \"targetTypes\": [\"VIEWS\"]}}, {\"domain\": \"example.com\"}, {\"groupByEmail\": \"g@x\"}]}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false"
+   },
+   {
+    "body": "{\"tables\": []}",
+    "status": 200,
+    "uri": "/bigquery/v2/projects/proj/datasets/ds/tables?alt=json&pageToken=&prettyPrint=false"
+   }
+  ]
+ },
+ "timeout": 90
+}

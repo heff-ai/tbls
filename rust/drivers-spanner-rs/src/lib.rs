@@ -24,6 +24,7 @@ pub mod client;
 pub mod env;
 pub mod goerr;
 pub mod grpc;
+pub mod isprint;
 pub mod pb;
 pub mod proto;
 pub mod rows;

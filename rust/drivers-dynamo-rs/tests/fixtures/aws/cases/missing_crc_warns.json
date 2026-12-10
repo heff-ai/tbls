@@ -1,0 +1,58 @@
+{
+ "now": 1765000000,
+ "dsn": "dynamodb://ap-northeast-1",
+ "env": {
+  "AWS_ACCESS_KEY_ID": "AKIDEXAMPLE",
+  "AWS_SECRET_ACCESS_KEY": "SECRETKEYEXAMPLE",
+  "AWS_CA_BUNDLE": "$FIXTURES/certs/ca.pem",
+  "AWS_ENDPOINT_URL": "https://localhost:21210"
+ },
+ "servers": [
+  {
+   "name": "ddb",
+   "port": 21210,
+   "tls": true,
+   "routes": [
+    {
+     "target": "ListTables",
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "C"
+        ]
+       ],
+       "body": "{\"TableNames\":[\"A\"]}"
+      }
+     ]
+    },
+    {
+     "target": "DescribeTable",
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "D"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"A\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/A\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

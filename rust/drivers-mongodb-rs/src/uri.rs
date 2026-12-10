@@ -206,8 +206,12 @@ pub fn parse_only(original: &str, dns: &srv::Resolver) -> Result<ConnString> {
                 Some(i) => (&r[..i], &r[i..]),
                 None => (r, ""),
             };
-            cs.database = unescape(db, true)
-                .map_err(|e| esc_err(&format!("invalid database {}: ", q(db).unwrap_or_default()), e))?;
+            cs.database = unescape(db, true).map_err(|e| {
+                esc_err(
+                    &format!("invalid database {}: ", q(db).unwrap_or_default()),
+                    e,
+                )
+            })?;
             query = qs;
         }
     }
@@ -233,12 +237,13 @@ pub fn parse_only(original: &str, dns: &srv::Resolver) -> Result<ConnString> {
 
     if cs.srv {
         let mut parsed = dns.parse_hosts(hosts, &cs.srv_service_name)?;
-        if cs.srv_max_hosts > 0 && usize::try_from(cs.srv_max_hosts).is_ok_and(|m| m < parsed.len())
+        if let Ok(max) = usize::try_from(cs.srv_max_hosts)
+            && max > 0
+            && max < parsed.len()
         {
-            // random.Shuffle then truncate: Go picks a random subset.
-            return Err(unsupported(
-                "srvMaxHosts below the SRV record count (Go picks a random subset)",
-            ));
+            // random.Shuffle then truncate: a random subset, as in Go.
+            shuffle(&mut parsed)?;
+            parsed.truncate(max);
         }
         let mut out = Vec::new();
         for h in parsed.drain(..) {
@@ -255,6 +260,18 @@ pub fn parse_only(original: &str, dns: &srv::Resolver) -> Result<ConnString> {
     let db = cs.database.clone();
     set_default_auth_params(&mut cs, &db).map_err(perr)?;
     Ok(cs)
+}
+
+/// Fisher-Yates shuffle (Go's `rand.Shuffle`, with the OS random source).
+fn shuffle(v: &mut [String]) -> Result<()> {
+    for i in (1..v.len()).rev() {
+        let mut b = [0u8; 8];
+        getrandom::getrandom(&mut b)
+            .map_err(|e| unsupported(format!("no OS random source: {e}")))?;
+        let j = usize::try_from(u64::from_le_bytes(b) % (i as u64 + 1)).unwrap_or(0);
+        v.swap(i, j);
+    }
+    Ok(())
 }
 
 /// `sanitizeHost`, with the caller's `invalid host %q: %w` wrapping (Go prints the
@@ -297,7 +314,11 @@ fn sanitize_host(host: &str) -> Result<String> {
 }
 
 fn invalid_value(key: &str, value: &str) -> Result<Error> {
-    Ok(perr(format!("invalid value for {}: {}", q(key)?, q(value)?)))
+    Ok(perr(format!(
+        "invalid value for {}: {}",
+        q(key)?,
+        q(value)?
+    )))
 }
 
 /// A non-negative `strconv.Atoi` option value.
@@ -334,10 +355,17 @@ fn add_options(cs: &mut ConnString, pairs: &[&str]) -> Result<()> {
         if k.is_empty() {
             return Err(perr("invalid option"));
         }
-        let key = unescape(k, true)
-            .map_err(|e| esc_err(&format!("invalid option key {}: ", q(k).unwrap_or_default()), e))?;
+        let key = unescape(k, true).map_err(|e| {
+            esc_err(
+                &format!("invalid option key {}: ", q(k).unwrap_or_default()),
+                e,
+            )
+        })?;
         let value = unescape(v, true).map_err(|e| {
-            esc_err(&format!("invalid option value {}: ", q(v).unwrap_or_default()), e)
+            esc_err(
+                &format!("invalid option value {}: ", q(v).unwrap_or_default()),
+                e,
+            )
         })?;
         if !key.is_ascii() {
             // strings.ToLower is Unicode-aware (e.g. U+212A KELVIN SIGN lowers to 'k').
@@ -433,9 +461,7 @@ fn add_options(cs: &mut ConnString, pairs: &[&str]) -> Result<()> {
             }
             "maxpoolsize" => cs.max_pool_size = Some(non_negative(&key, &value)?.unsigned_abs()),
             "minpoolsize" => cs.min_pool_size = Some(non_negative(&key, &value)?.unsigned_abs()),
-            "maxconnecting" => {
-                cs.max_connecting = Some(non_negative(&key, &value)?.unsigned_abs())
-            }
+            "maxconnecting" => cs.max_connecting = Some(non_negative(&key, &value)?.unsigned_abs()),
             "readconcernlevel" => cs.read_concern_level = value,
             "readpreference" => cs.read_preference = value,
             "readpreferencetags" => {
@@ -548,9 +574,7 @@ fn add_options(cs: &mut ConnString, pairs: &[&str]) -> Result<()> {
                     cs.w_number = None;
                 }
             },
-            "wtimeoutms" => {
-                cs.w_timeout = Some(duration(non_negative(&key, &value)?, 1_000_000)?)
-            }
+            "wtimeoutms" => cs.w_timeout = Some(duration(non_negative(&key, &value)?, 1_000_000)?),
             "wtimeout" => {
                 if cs.w_timeout.is_none() {
                     // Go parses it but never marks WTimeoutSet from this key.
@@ -636,7 +660,9 @@ pub fn validate(cs: &ConnString) -> std::result::Result<(), String> {
     }
     if cs.connect == Some(ConnectMode::Single) || cs.direct_connection == Some(true) {
         if cs.hosts.len() > 1 {
-            return Err("a direct connection cannot be made if multiple hosts are specified".into());
+            return Err(
+                "a direct connection cannot be made if multiple hosts are specified".into(),
+            );
         }
         if cs.srv {
             return Err("a direct connection cannot be made if an SRV URI is used".into());
@@ -650,7 +676,9 @@ pub fn validate(cs: &ConnString) -> std::result::Result<(), String> {
     }
     if cs.load_balanced == Some(true) {
         if cs.hosts.len() > 1 {
-            return Err("loadBalanced cannot be set to true if multiple hosts are specified".into());
+            return Err(
+                "loadBalanced cannot be set to true if multiple hosts are specified".into(),
+            );
         }
         if !cs.replica_set.is_empty() {
             return Err(
@@ -665,7 +693,9 @@ pub fn validate(cs: &ConnString) -> std::result::Result<(), String> {
             );
         }
         if cs.load_balanced == Some(true) {
-            return Err("srvMaxHosts cannot be a positive value if loadBalanced is set to true".into());
+            return Err(
+                "srvMaxHosts cannot be a positive value if loadBalanced is set to true".into(),
+            );
         }
     }
     if cs.auth_mechanism == "MONGODB-OIDC"
@@ -716,7 +746,9 @@ fn validate_auth(cs: &ConnString) -> std::result::Result<(), String> {
                 token = true;
             }
             if token && cs.username.is_empty() && cs.password.is_empty() {
-                return Err("token without username and password is invalid for MONGODB-AWS".into());
+                return Err(
+                    "token without username and password is invalid for MONGODB-AWS".into(),
+                );
             }
         }
         "gssapi" => {
@@ -817,7 +849,11 @@ mod tests {
             .unwrap();
         assert_eq!(c.hosts, vec!["localhost:27017"]);
         assert_eq!(
-            (c.username.as_str(), c.password.as_str(), c.auth_source.as_str()),
+            (
+                c.username.as_str(),
+                c.password.as_str(),
+                c.auth_source.as_str()
+            ),
             ("mongoadmin", "secret", "admin")
         );
         assert_eq!(c.auth_mechanism, "");
@@ -879,6 +915,9 @@ mod tests {
             e("mongodb://u@h/d?authMechanism=PLAIN"),
             "error validating uri: password required for PLAIN"
         );
-        assert_eq!(e("mongodb:///d"), "error parsing uri: must have at least 1 host");
+        assert_eq!(
+            e("mongodb:///d"),
+            "error parsing uri: must have at least 1 host"
+        );
     }
 }

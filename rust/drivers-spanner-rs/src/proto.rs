@@ -156,7 +156,8 @@ pub fn as_bytes<'a>(w: Wire<'a>) -> Result<&'a [u8]> {
 
 /// A proto3 `string` field (protobuf-go rejects invalid UTF-8).
 pub fn as_string(w: Wire<'_>) -> Result<String> {
-    String::from_utf8(as_bytes(w)?.to_vec()).map_err(|_| malformed("invalid UTF-8 in a string field"))
+    String::from_utf8(as_bytes(w)?.to_vec())
+        .map_err(|_| malformed("invalid UTF-8 in a string field"))
 }
 
 pub fn as_varint(w: Wire<'_>) -> Result<u64> {

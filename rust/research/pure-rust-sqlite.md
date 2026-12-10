@@ -404,6 +404,38 @@ terms that are expressions, more than five result columns with one name (SQLite 
 suffix), very deep nesting; table/index names with a backtick (driver); corrupt files, hot
 journals, text invalid in the database encoding.
 
+### Closing the remaining `Unsupported` paths (2026-12-10, second pass)
+
+| Path | Now |
+| --- | --- |
+| `pragma_*` in FROM | Ported: the 58 pragmas with result columns, their columns from `pragCName` plus hidden `arg` / `schema` (`pragmaVtabConnect`), checked against `PRAGMA table_xinfo(pragma_<name>)` for all 65 names of `pragma_pragma_list`; `json*_each/tree`, `fts3tokenize`, `fts4aux` (xConnect error) as eponymous tables too |
+| Parenthesized joins (SF_NestedFrom) | Ported (`selectExpander`'s nested `*` expansion, `sqlite3MatchEName`, USING terms, ENAME_ROWID, `(join-N)` names) |
+| Multi-row VALUES, row-value IN | Ported as the parser builds them while a schema loads (UNION ALL chains of SF_Values SELECTs; `IN(...) element has N terms - expected M`) |
+| Compound ORDER BY expressions | Ported (`resolveOrderByTermToExprList` without sub-selects, `sqlite3ExprCompare`) |
+| More than five columns of one name | SQLite's suffix is `sqlite3_randomness` (ChaCha20 seeded once per process from `/dev/urandom`): three runs of the same probe gave `a:1201448407`, `a:714301139`, `a:456915085`. Each draw is modelled by a number SQLite cannot print, so names still collide, strip and propagate exactly; a view whose own columns carry one is `Unsupported`, or, with `Database::set_deterministic_suffixes` (proposed in DECISIONS.md, off by default), gets the counter (`a:5`, `a:6`, ...) |
+| Deep nesting | The 60/200/400 recursion caps are gone: parsing and resolution run on a 512 MiB-stack thread; `VIEWs and/or subqueries nested too deep` (`nNestSel`) is ported and agrees with SQLite at the 999/1000 boundary (probe of a 1100-view chain). Not modelled: the parser-stack limit (`Recursion limit`, 2500 LALR entries) and `Expression tree is too large` (height 1000), which only a schema SQLite refused to create (written with `writable_schema`) can reach |
+| Hot rollback journals | Played back in memory (`hasHotJournal`, `readSuperJournal`, `readJournalHdr`, `pager_playback_one_page`, `pager_truncate`); nothing is written |
+| Backtick / NUL names | `gostmt.rs`: the text cut at the NUL, one statement at a time as go-sqlite3 runs it, the PRAGMA grammar and its syntax errors; another statement kind is `Unsupported` |
+| Corrupt files | `lockBtree` order and messages, `unsupported file format`, the init scan (`scan.rs`) with SQLite's cursor, cell, record and overflow checks, `sqlite3InitCallback` / `corruptSchema` / build.c messages (C-string argv) |
+| Invalid text | Still `Unsupported`: SQLite and Go pass the bytes through (Go's JSON output turns each invalid byte into U+FFFD, Markdown writes it raw); reproducing it needs byte strings from this crate through `schema-rs` to every output |
+
+| Corpus | Databases | Statements | Identical | Unsupported | Mismatches |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| drivers | 197 | 23,133 | 23,133 | 0 | 0 |
+| formats | 29 | 12,156 | 12,156 | 0 | 0 |
+| held-out 1 / 2 | 372 / 384 | 32,587 / 22,000 | all | 0 | 0 |
+| mutated | 400 | 7,363 | 7,216 | 147 (invalid text, 1 build error) | 0 |
+| mutated2 (held out, seed 77001) | 1,500 | 28,810 | 28,080 | 730 (invalid text in 134 databases, 4 past-the-page cells, 2 CHECKs) | 0 |
+| views3 | 400 | 20,003 | 20,003 | 0 | 0 |
+| views4 (held out) | 1,000 | 49,356 | 49,356 | 0 | 0 |
+| views5 | 500 | 28,505 | 28,493 | 12 (random suffix) | 0 |
+| views6 (held out, seed 6666) | 1,000 | 51,622 | 51,613 | 9 (random suffix) | 0 |
+| names | 23 | 1,048 | 1,033 | 15 (EXPLAIN, `journal_mode`, temp schema) | 0 |
+| journals | 125 | 9,195 | 8,861 | 334 (invalid text in torn pages) | 0 |
+
+`tests/fuzz.rs` also mutates hot journals; 60,000 mutated images (seed 97531) and 10,000
+mutated journals ran without a panic.
+
 ### Build configuration
 
 Nothing in the repository links `libsqlite3-sys` any more (`rust/app/Cargo.lock` and

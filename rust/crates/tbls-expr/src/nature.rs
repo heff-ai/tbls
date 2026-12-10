@@ -32,12 +32,6 @@ pub struct Nature {
     pub is_float: bool,
 }
 
-impl Default for Kind {
-    fn default() -> Kind {
-        Kind::Invalid
-    }
-}
-
 impl Nature {
     /// `Nature{}`
     pub fn unknown() -> Nature {
@@ -124,9 +118,7 @@ impl Nature {
 
     pub fn elem(&self) -> Nature {
         match self.kind {
-            Kind::Ptr | Kind::Map => {
-                Nature::of_opt(self.ty.as_ref().and_then(Type::elem).cloned())
-            }
+            Kind::Ptr | Kind::Map => Nature::of_opt(self.ty.as_ref().and_then(Type::elem).cloned()),
             Kind::Slice | Kind::Array => {
                 if let Some(r) = &self.ref_ {
                     return (**r).clone();

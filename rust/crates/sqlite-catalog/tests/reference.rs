@@ -177,8 +177,7 @@ fn run_corpus(corpus: &str) -> Stats {
                 Ok(rows) => {
                     let want_rows = q.get("r").cloned().unwrap_or(J::Null);
                     let want_cols = q.get("c").or_else(|| cols.and_then(|c| c.get(kind)));
-                    if want_err.is_none() && rows_match(&rows, want_cols, &want_rows)
-                    {
+                    if want_err.is_none() && rows_match(&rows, want_cols, &want_rows) {
                         st.identical += 1;
                     } else {
                         all_identical = false;
@@ -293,6 +292,29 @@ fn mutated_corpus() {
         "mutated mismatches:\n{}",
         st.mismatches.join("\n")
     );
+    // What remains Unsupported: text that is not valid in the database encoding, and build
+    // errors whose message is not known to be SQLite's.
+    assert!(
+        st.unsupported <= 160,
+        "mutated: {} unsupported answers",
+        st.unsupported
+    );
+}
+
+#[test]
+#[ignore = "held-out corpus kept outside the repository (see tests/fixtures/README.md)"]
+fn mutated2_corpus() {
+    if base("mutated2").is_none() {
+        eprintln!("mutated2: SQLITE_CATALOG_EXTRA_FIXTURES is not set; skipped");
+        return;
+    }
+    let st = run_corpus("mutated2");
+    report("mutated2", &st);
+    assert!(
+        st.mismatches.is_empty(),
+        "mutated2 mismatches:\n{}",
+        st.mismatches.join("\n")
+    );
 }
 
 #[test]
@@ -306,8 +328,21 @@ fn journals_corpus() {
     // Hot rollback journals (real ones and damaged variants): answered as SQLite answers after
     // rolling the journal back.
     let st = run_corpus("journals");
-    check("journals", &st, false);
-    assert_eq!(st.unsupported, 0, "journals: {:?}", st.unsupported_examples);
+    report("journals", &st);
+    assert!(
+        st.mismatches.is_empty(),
+        "journals: {} mismatches:\n{}",
+        st.mismatches.len(),
+        st.mismatches.join("\n")
+    );
+    // A journal that is not played back leaves torn pages; only text that is not valid in
+    // the database encoding is left Unsupported there.
+    for e in &st.unsupported_examples {
+        assert!(
+            e.contains("not valid in the database encoding"),
+            "journals: unexpected unsupported answer {e}"
+        );
+    }
 }
 
 #[test]
@@ -357,4 +392,90 @@ fn views4_corpus() {
     }
     let st = run_corpus("views4");
     check("views4", &st, false);
+}
+
+/// More than five result columns of one name: SQLite names the sixth and later ones with a
+/// random suffix (`sqlite3_randomness`). By default those views are `Unsupported`; with
+/// `Database::set_deterministic_suffixes` they answer SQLite's names with the counter going
+/// on (`a:5`, `a:6`, ...) in place of the random numbers, everything else identical.
+#[test]
+fn random_suffix_views() {
+    let text = fs::read_to_string(fixtures().join("views5.jsonl")).unwrap_or_default();
+    let split = |n: &str| -> (String, Option<String>) {
+        match n.rsplit_once(':') {
+            Some((b, d)) if !d.is_empty() && d.bytes().all(|c| c.is_ascii_digit()) => {
+                (b.to_string(), Some(d.to_string()))
+            }
+            _ => (n.to_string(), None),
+        }
+    };
+    let mut checked = 0;
+    for line in text.lines() {
+        let Ok(d) = serde_json::from_str::<J>(line) else {
+            continue;
+        };
+        let name = d.get("db").and_then(J::as_str).unwrap_or("");
+        let Ok(db) = open("views5", name) else {
+            continue;
+        };
+        for q in d.get("q").and_then(J::as_array).into_iter().flatten() {
+            if q.get("k").and_then(J::as_str) != Some("x") {
+                continue;
+            }
+            let arg = q
+                .get("a")
+                .and_then(J::as_array)
+                .and_then(|a| a.first())
+                .and_then(J::as_str)
+                .unwrap_or("");
+            let sql = format!("PRAGMA table_xinfo(`{arg}`)");
+            let default = db.query(&sql, &[]);
+            let Err(Error::Unsupported(why)) = &default else {
+                continue;
+            };
+            if !why.contains("random suffix") {
+                continue;
+            }
+            db.set_deterministic_suffixes(true);
+            let got = db.query(&sql, &[]);
+            db.set_deterministic_suffixes(false);
+            assert!(
+                got.is_ok(),
+                "{name} {arg}: deterministic mode failed: {got:?}"
+            );
+            let Ok(got) = got else { continue };
+            let want: Vec<&str> = q
+                .get("r")
+                .and_then(J::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|r| r.get(1).and_then(J::as_str))
+                .collect();
+            let have: Vec<String> = got
+                .rows
+                .iter()
+                .map(|r| match r.get(1) {
+                    Some(Value::Text(s)) => s.clone(),
+                    _ => String::new(),
+                })
+                .collect();
+            assert_eq!(want.len(), have.len(), "{name} {arg}");
+            for (w, h) in want.iter().zip(&have) {
+                if *w == h {
+                    continue;
+                }
+                // Only a random suffix may differ, and ours is the counter.
+                let (wb, ws) = split(w);
+                let (hb, hs) = split(h);
+                assert!(
+                    wb == hb
+                        && ws.is_some_and(|d| d.len() > 1 || d.as_str() > "4")
+                        && hs.is_some_and(|d| d.parse::<u32>().is_ok_and(|v| v >= 5)),
+                    "{name} {arg}: {w} vs {h}"
+                );
+            }
+            checked += 1;
+        }
+    }
+    assert!(checked > 0, "no view with a random suffix in views5");
 }

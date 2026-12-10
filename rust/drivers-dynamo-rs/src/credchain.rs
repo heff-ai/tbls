@@ -30,6 +30,7 @@ fn snapshot(cfg: &ClientCfg, creds: Option<CredSpec>) -> Box<ClientCfg> {
         auth_scheme_preference: Vec::new(),
         ca_bundle: cfg.ca_bundle.clone(),
         credentials: creds.map(Box::new),
+        runtime_env: cfg.runtime_env.clone(),
         env: cfg.env.clone(),
         shared: cfg.shared.clone(),
         sources_env: cfg.sources_env.clone(),

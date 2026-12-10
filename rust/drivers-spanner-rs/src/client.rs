@@ -69,21 +69,42 @@ fn jitter(max: Duration) -> Duration {
     Duration::from_nanos(1 + r)
 }
 
-/// gax `Backoff{Initial: 250ms, Max: 32s, Multiplier: 1.3}`.
+/// gax `Backoff{Initial, Max: 32s, Multiplier: 1.3}`.
 struct Backoff {
     cur: Duration,
 }
 
 impl Backoff {
+    /// The gapic CreateSession backoff (initial 250ms).
     fn new() -> Self {
-        Backoff {
-            cur: Duration::from_millis(250),
-        }
+        Self::with_initial(Duration::from_millis(250))
+    }
+    /// `DefaultRetryBackoff` of the stream decoder uses 20ms.
+    fn with_initial(cur: Duration) -> Self {
+        Backoff { cur }
     }
     fn pause(&mut self) -> Duration {
         let d = jitter(self.cur);
         self.cur = self.cur.mul_f64(1.3).min(Duration::from_secs(32));
         d
+    }
+}
+
+/// Time as the client sees it (deadlines and backoff pauses); tests use a virtual clock.
+pub trait Clock {
+    fn now(&self) -> Instant;
+    fn sleep(&self, d: Duration);
+}
+
+/// The real clock.
+pub struct RealClock;
+
+impl Clock for RealClock {
+    fn now(&self) -> Instant {
+        Instant::now()
+    }
+    fn sleep(&self, d: Duration) {
+        std::thread::sleep(d);
     }
 }
 
@@ -133,8 +154,9 @@ pub struct Client<'a> {
     /// `sessionManager.clientPool` (channel ids) and its round-robin counter.
     client_pool: Vec<u64>,
     rr: usize,
-    /// Deadline of `CreateSession` (gax `WithTimeout(30s)`), from client creation.
+    /// Deadline of `CreateSession` (gax `WithTimeout(30s)`).
     create_session_timeout: Duration,
+    clock: Box<dyn Clock>,
 }
 
 /// The outcome of one RPC attempt, as grpc-go reports it to the caller.
@@ -169,7 +191,13 @@ impl<'a> Client<'a> {
             client_pool: vec![2, 3, 4, 1],
             rr: 0,
             create_session_timeout: Duration::from_secs(30),
+            clock: Box::new(RealClock),
         }
+    }
+
+    /// Replaces the clock (tests).
+    pub fn set_clock(&mut self, clock: Box<dyn Clock>) {
+        self.clock = clock;
     }
 
     /// Overrides the CreateSession timeout (tests).
@@ -185,17 +213,31 @@ impl<'a> Client<'a> {
     }
 
     /// `sc.md` (+ route-to-leader) + gapic headers + request id.
-    fn metadata(&self, params: String, request_id: String, route_to_leader: bool) -> Vec<(String, String)> {
+    fn metadata(
+        &self,
+        params: String,
+        request_id: String,
+        route_to_leader: bool,
+    ) -> Vec<(String, String)> {
         let mut md = vec![
-            ("x-goog-api-client".to_string(), X_GOOG_API_CLIENT.to_string()),
+            (
+                "x-goog-api-client".to_string(),
+                X_GOOG_API_CLIENT.to_string(),
+            ),
             ("x-goog-request-params".to_string(), params),
-            ("google-cloud-resource-prefix".to_string(), self.database.clone()),
+            (
+                "google-cloud-resource-prefix".to_string(),
+                self.database.clone(),
+            ),
         ];
         if self.config.end_to_end_tracing {
             md.push(("x-goog-spanner-end-to-end-tracing".into(), "true".into()));
         }
         if self.config.afe_server_timing {
-            md.push(("x-goog-spanner-enable-afe-server-timing".into(), "true".into()));
+            md.push((
+                "x-goog-spanner-enable-afe-server-timing".into(),
+                "true".into(),
+            ));
         }
         if route_to_leader {
             md.push(("x-goog-spanner-route-to-leader".into(), "true".into()));
@@ -258,8 +300,7 @@ impl<'a> Client<'a> {
     /// `executeCreateMultiplexedSession`: `CreateSession` with gax's retry on
     /// Unavailable/ResourceExhausted within 30 seconds.
     fn create_session(&mut self) -> Result<std::result::Result<String, SpannerError>> {
-        let start = Instant::now();
-        let deadline = start + self.create_session_timeout;
+        let deadline = self.clock.now() + self.create_session_timeout;
         self.nth_request += 1;
         let nth = self.nth_request;
         let channel = 1;
@@ -296,22 +337,28 @@ impl<'a> Client<'a> {
                 return Ok(Err(self.status_error(&status, channel, nth, attempt)?));
             }
             let pause = backoff.pause();
-            let now = Instant::now();
+            let now = self.clock.now();
             if now + pause >= deadline {
-                std::thread::sleep(deadline.saturating_duration_since(now));
+                self.clock.sleep(deadline.saturating_duration_since(now));
                 // gax.Sleep returns ctx.Err(): `toSpannerError` of context.DeadlineExceeded.
                 return Ok(Err(SpannerError::new(
                     grpc::DEADLINE_EXCEEDED,
                     "context deadline exceeded",
                 )));
             }
-            std::thread::sleep(pause);
+            self.clock.sleep(pause);
             attempt += 1;
         }
     }
 
     /// A status error through `requestIDHeaderInjector` (`augmentErrorWithRequestID`).
-    fn status_error(&self, s: &Status, channel: u64, nth: u32, attempt: u32) -> Result<SpannerError> {
+    fn status_error(
+        &self,
+        s: &Status,
+        channel: u64,
+        nth: u32,
+        attempt: u32,
+    ) -> Result<SpannerError> {
         if s.code == grpc::OK {
             return Err(Error::Unsupported("OK status treated as an error".into()));
         }
@@ -320,7 +367,7 @@ impl<'a> Client<'a> {
             let mut d = b"rpc error: code = Unknown desc = ".to_vec();
             d.extend_from_slice(&s.message);
             SpannerError::new(grpc::UNKNOWN, d)
-        } else if s.code == grpc::DEADLINE_EXCEEDED || s.code == grpc::CANCELED {
+        } else if s.code == grpc::DEADLINE_EXCEEDED {
             // augmentErrorWithRequestID treats a DeadlineExceeded status as a potential
             // commit: toSpannerErrorWithCommitInfo(err, true) appends the outcome note.
             let mut d = s.message.clone();
@@ -350,6 +397,11 @@ impl<'a> Client<'a> {
 
     /// `client.Single().Query(ctx, stmt)` iterated to the end, calling `f` for each row as
     /// `RowIterator.Next` yields it. `f`'s error stops the iteration (Go returns it).
+    ///
+    /// The `resumableStreamDecoder` is reproduced: results are queued until a new resume
+    /// token arrives (or the stream ends, or 128 MiB pass without a token), and a stream that
+    /// fails with a retryable status is restarted from the last resume token after a backoff
+    /// (forever, as in Go, whose query context has no deadline).
     pub fn query(&mut self, sql: &str, mut f: impl FnMut(&Row) -> Result<()>) -> Result<()> {
         let session = self.session()?;
         let channel = self
@@ -358,119 +410,125 @@ impl<'a> Client<'a> {
             .copied()
             .unwrap_or(1);
         self.rr += 1;
-        // The query's request id ordinal, then one more ordinal used by the gapic layer.
+        // The query's request id ordinal (`reqIDInjectorOrNew` in the first `next()`).
         self.nth_request += 1;
         let nth = self.nth_request;
-        self.nth_request += 1;
-        let attempt = 1;
 
-        let req = pb::execute_sql_request(&pb::ExecuteSql {
-            session: &session,
-            sql,
-            seqno: 1,
-            optimizer_version: &self.config.optimizer_version,
-            optimizer_statistics_package: &self.config.optimizer_statistics_package,
-            resume_token: &[],
-        });
-        let call = Call {
-            method: METHOD_EXECUTE_STREAMING_SQL,
-            metadata: self.metadata(
-                format!("session={}", query_escape(&session)),
-                self.request_id(channel, nth, attempt),
-                false,
-            ),
-            message: req,
-            deadline: None,
-        };
-        let reply = match self.attempt(channel, call)? {
-            Attempt::Reply(r) => r,
-            Attempt::Status(s) => {
-                if stream_retryable(&s)? {
-                    return Err(Error::Unsupported(format!(
-                        "ExecuteStreamingSql could not start ({}): Go retries it with backoff",
-                        String::from_utf8_lossy(&s.message)
-                    )));
-                }
-                return Err(self.status_error(&s, channel, nth, attempt)?.into());
-            }
-        };
-
-        // resumableStreamDecoder: yield queued results when a new resume token arrives, or
-        // when the stream ends; drop the queue when it fails.
         let mut decoder = Decoder::default();
-        let mut queue: Vec<pb::PartialResultSet> = Vec::new();
         let mut resume_token: Vec<u8> = Vec::new();
-        let mut bytes_between = 0usize;
-        let mut unretryable = false;
-        let mut finished = false;
-        let mut yield_set = |prs: &pb::PartialResultSet,
-                             decoder: &mut Decoder|
-         -> Result<()> {
+        let mut attempt = 0u32;
+        let mut backoff = Backoff::with_initial(Duration::from_millis(20));
+        let mut yield_set = |prs: &pb::PartialResultSet, decoder: &mut Decoder| -> Result<()> {
             let rows = decoder.add(prs).map_err(Error::from)?;
             for r in &rows {
                 f(r)?;
             }
             Ok(())
         };
-        for m in &reply.messages {
-            let prs = pb::decode_partial_result_set(m)?;
-            let last = prs.last;
-            let token = prs.resume_token.clone();
-            let new_token = !prs.resume_token.is_empty() && prs.resume_token != resume_token;
-            if !unretryable && !new_token {
-                bytes_between += prs.size;
+        loop {
+            // unConnected: start (or restart) the stream.
+            attempt += 1;
+            let req = pb::execute_sql_request(&pb::ExecuteSql {
+                session: &session,
+                sql,
+                seqno: 1,
+                optimizer_version: &self.config.optimizer_version,
+                optimizer_statistics_package: &self.config.optimizer_statistics_package,
+                resume_token: &resume_token,
+            });
+            let call = Call {
+                method: METHOD_EXECUTE_STREAMING_SQL,
+                metadata: self.metadata(
+                    format!("session={}", query_escape(&session)),
+                    self.request_id(channel, nth, attempt),
+                    false,
+                ),
+                message: req,
+                deadline: None,
+            };
+            let reply = match self.attempt(channel, call)? {
+                Attempt::Reply(r) => r,
+                Attempt::Status(s) => match stream_retry_delay(&s, &mut backoff)? {
+                    Some(d) => {
+                        self.clock.sleep(d);
+                        continue;
+                    }
+                    None => return Err(self.status_error(&s, channel, nth, attempt)?.into()),
+                },
+            };
+
+            // queueingRetryable / queueingUnretryable.
+            let mut queue: Vec<pb::PartialResultSet> = Vec::new();
+            let mut bytes_between = 0usize;
+            let mut unretryable = false;
+            let mut finished = false;
+            for m in &reply.messages {
+                let prs = pb::decode_partial_result_set(m)?;
+                let last = prs.last;
+                let token = prs.resume_token.clone();
+                let new_token = !token.is_empty() && token != resume_token;
+                if !unretryable && !new_token {
+                    bytes_between += prs.size;
+                }
+                queue.push(prs);
+                if last {
+                    finished = true;
+                    break;
+                }
+                if new_token {
+                    // Everything queued up to the token-bearing result is yielded.
+                    for q in queue.drain(..) {
+                        yield_set(&q, &mut decoder)?;
+                    }
+                    backoff = Backoff::with_initial(Duration::from_millis(20));
+                    resume_token = token;
+                    bytes_between = 0;
+                    unretryable = false;
+                    continue;
+                }
+                if !unretryable && bytes_between >= MAX_BYTES_BETWEEN_RESUME_TOKENS {
+                    unretryable = true;
+                }
+                if unretryable {
+                    for q in queue.drain(..) {
+                        yield_set(&q, &mut decoder)?;
+                    }
+                    backoff = Backoff::with_initial(Duration::from_millis(20));
+                }
             }
-            queue.push(prs);
-            if last {
-                finished = true;
-                break;
-            }
-            if new_token {
-                // Pop everything up to and including the token-bearing result.
+            if finished || reply.status.code == grpc::OK {
+                // finished (last flag or EOF): the queue is drained, one `next()` per result
+                // plus a final one. In the finished state `next()` drops the request-id
+                // injector, so every `next()` after the one that reached it takes a new
+                // ordinal: one per result still queued.
+                self.nth_request += u32::try_from(queue.len()).unwrap_or(u32::MAX);
                 for q in queue.drain(..) {
                     yield_set(&q, &mut decoder)?;
                 }
-                resume_token = token;
-                bytes_between = 0;
-                unretryable = false;
+                if !decoder.done() {
+                    return Err(SpannerError::new(9, "read completed with active stream").into());
+                }
+                return Ok(());
+            }
+            // The stream failed: queued results without a resume token are dropped; Go
+            // restarts from the last token when the status is retryable.
+            if !unretryable && let Some(d) = stream_retry_delay(&reply.status, &mut backoff)? {
+                self.clock.sleep(d);
                 continue;
             }
-            if !unretryable && bytes_between >= MAX_BYTES_BETWEEN_RESUME_TOKENS {
-                unretryable = true;
-            }
-            if unretryable {
-                for q in queue.drain(..) {
-                    yield_set(&q, &mut decoder)?;
-                }
-            }
+            return Err(self
+                .status_error(&reply.status, channel, nth, attempt)?
+                .into());
         }
-        if finished || reply.status.code == grpc::OK {
-            // The stream ended (last flag or EOF): the queue is drained.
-            for q in queue.drain(..) {
-                yield_set(&q, &mut decoder)?;
-            }
-            if !decoder.done() {
-                return Err(SpannerError::new(9, "read completed with active stream").into());
-            }
-            return Ok(());
-        }
-        // The stream failed: retryable codes are retried (resumed) by Go.
-        if !unretryable && stream_retryable(&reply.status)? {
-            return Err(Error::Unsupported(format!(
-                "ExecuteStreamingSql failed with a retryable status ({}): Go resumes the stream",
-                String::from_utf8_lossy(&reply.status.message)
-            )));
-        }
-        Err(self.status_error(&reply.status, channel, nth, attempt)?.into())
     }
 }
 
 /// `spannerRetryer.Retry` with the stream decoder's codes (Unavailable, Internal,
-/// ResourceExhausted): true when Go would retry.
-fn stream_retryable(s: &Status) -> Result<bool> {
+/// ResourceExhausted): the pause before the retry when Go retries.
+fn stream_retry_delay(s: &Status, backoff: &mut Backoff) -> Result<Option<Duration>> {
     let msg = String::from_utf8_lossy(&s.message);
-    Ok(match s.code {
-        grpc::UNAVAILABLE => true,
+    let retry_code = match s.code {
+        grpc::UNAVAILABLE | grpc::RESOURCE_EXHAUSTED => true,
         grpc::INTERNAL => [
             "stream terminated by RST_STREAM",
             "HTTP/2 error code: INTERNAL_ERROR",
@@ -480,9 +538,18 @@ fn stream_retryable(s: &Status) -> Result<bool> {
         ]
         .iter()
         .any(|p| msg.contains(p)),
-        grpc::RESOURCE_EXHAUSTED => {
-            matches!(pb::retry_delay_nanos(&s.details)?, Some(d) if d > 0)
-        }
         _ => false,
-    })
+    };
+    if !retry_code {
+        return Ok(None);
+    }
+    let pause = backoff.pause();
+    let server = pb::retry_delay_nanos(&s.details)?;
+    if s.code == grpc::RESOURCE_EXHAUSTED && !matches!(server, Some(d) if d > 0) {
+        return Ok(None);
+    }
+    Ok(Some(match server {
+        Some(d) => Duration::from_nanos(u64::try_from(d.max(0)).unwrap_or(u64::MAX)),
+        None => pause,
+    }))
 }

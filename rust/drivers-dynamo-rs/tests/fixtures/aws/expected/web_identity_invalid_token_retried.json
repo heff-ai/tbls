@@ -1,0 +1,10 @@
+{
+ "error": "operation error DynamoDB: ListTables, get identity: get credentials: failed to refresh cached credentials, failed to retrieve credentials, operation error STS: AssumeRoleWithWebIdentity, exceeded maximum number of attempts, 3, https response error StatusCode: 400, RequestID: STSERR, InvalidIdentityToken: Couldn't retrieve verification key from your identity provider",
+ "json": null,
+ "requests": [
+  "sts\nPOST / HTTP/1.1\r\nHost: localhost:21701\r\nUser-Agent: aws-sdk-go-v2/1.48.0 ua/2.1 os/linux lang/go#1.27.3 md/GOOS#linux md/GOARCH#amd64 api/sts#1.52.0\r\nContent-Length: 145\r\nAmz-Sdk-Invocation-Id: 10111213-1415-4617-9819-1a1b1c1d1e1f\r\nAmz-Sdk-Request: attempt=1; max=3\r\nContent-Type: application/x-www-form-urlencoded\r\nAccept-Encoding: gzip\r\n\r\nAction=AssumeRoleWithWebIdentity&RoleArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Arole%2Fweb&RoleSessionName=s&Version=2011-06-15&WebIdentityToken=tok",
+  "sts\nPOST / HTTP/1.1\r\nHost: localhost:21701\r\nUser-Agent: aws-sdk-go-v2/1.48.0 ua/2.1 os/linux lang/go#1.27.3 md/GOOS#linux md/GOARCH#amd64 api/sts#1.52.0\r\nContent-Length: 145\r\nAmz-Sdk-Invocation-Id: 10111213-1415-4617-9819-1a1b1c1d1e1f\r\nAmz-Sdk-Request: attempt=2; max=3\r\nContent-Type: application/x-www-form-urlencoded\r\nAccept-Encoding: gzip\r\n\r\nAction=AssumeRoleWithWebIdentity&RoleArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Arole%2Fweb&RoleSessionName=s&Version=2011-06-15&WebIdentityToken=tok",
+  "sts\nPOST / HTTP/1.1\r\nHost: localhost:21701\r\nUser-Agent: aws-sdk-go-v2/1.48.0 ua/2.1 os/linux lang/go#1.27.3 md/GOOS#linux md/GOARCH#amd64 api/sts#1.52.0\r\nContent-Length: 145\r\nAmz-Sdk-Invocation-Id: 10111213-1415-4617-9819-1a1b1c1d1e1f\r\nAmz-Sdk-Request: attempt=3; max=3\r\nContent-Type: application/x-www-form-urlencoded\r\nAccept-Encoding: gzip\r\n\r\nAction=AssumeRoleWithWebIdentity&RoleArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Arole%2Fweb&RoleSessionName=s&Version=2011-06-15&WebIdentityToken=tok"
+ ],
+ "warnings": []
+}

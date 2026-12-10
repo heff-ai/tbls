@@ -29,8 +29,8 @@ fn predicate_args(name: &str) -> Option<&'static [(bool, bool)]> {
     const EPO: &[(bool, bool)] = &[(false, false), (true, true)];
     const EPEO: &[(bool, bool)] = &[(false, false), (true, false), (false, true)];
     Some(match name {
-        "all" | "none" | "any" | "one" | "filter" | "map" | "find" | "findIndex"
-        | "findLast" | "findLastIndex" | "groupBy" => EP,
+        "all" | "none" | "any" | "one" | "filter" | "map" | "find" | "findIndex" | "findLast"
+        | "findLastIndex" | "groupBy" => EP,
         "count" | "sum" => EPO,
         "sortBy" | "reduce" => EPEO,
         _ => return None,
@@ -768,11 +768,7 @@ impl<'a> Parser<'a> {
         }
         if BUILTINS.contains(&name.as_str()) && !is_overridden {
             let args = self.parse_arguments(arguments)?;
-            return Ok(self.make_with_args(
-                args,
-                |args| Node::builtin(&name, args),
-                token.from,
-            ));
+            return Ok(self.make_with_args(args, |args| Node::builtin(&name, args), token.from));
         }
         let callee = self.create(NodeKind::Ident(name.clone()), token.from);
         let Some(callee) = callee else {

@@ -614,7 +614,7 @@ fn merge_sections(dst: &mut Sections, src: Sections) {
             continue;
         };
         d.errors = s.errors.clone();
-        let mut merge_key = |d: &mut Section, k: &str| {
+        let merge_key = |d: &mut Section, k: &str| {
             if let Some(v) = s.values.get(k) {
                 d.values.insert(
                     k.to_string(),
@@ -1098,6 +1098,9 @@ pub struct ClientCfg {
     /// PEM bytes of the custom CA bundle (`None`: system roots).
     pub ca_bundle: Option<Vec<u8>>,
     pub credentials: Option<Box<CredSpec>>,
+    /// `cfg.RuntimeEnvironment` of the `auto` defaults mode: (execution environment id,
+    /// environment region, IMDS region).
+    pub runtime_env: Option<(String, String, String)>,
     /// The config sources (for `ResolveUseFIPSEndpoint`, service endpoints, IMDS settings).
     pub env: EnvConfig,
     pub shared: SharedConfig,
@@ -1105,6 +1108,31 @@ pub struct ClientCfg {
 }
 
 impl ClientCfg {
+    /// The client's resolved defaults mode (`setResolvedDefaultsMode`) for `region`.
+    pub fn resolved_defaults_mode(&self, region: &str) -> String {
+        if self.defaults_mode != "auto" {
+            return self.defaults_mode.clone();
+        }
+        let Some((exec, env_region, imds_region)) = &self.runtime_env else {
+            return "standard".into();
+        };
+        let goos = std::env::consts::OS;
+        if goos == "android" || goos == "ios" {
+            return "mobile".into();
+        }
+        let mut current = if exec.is_empty() { String::new() } else { env_region.clone() };
+        if current.is_empty() && !imds_region.is_empty() {
+            current = imds_region.clone();
+        }
+        if !region.is_empty() && !current.is_empty() {
+            if region.eq_ignore_ascii_case(&current) {
+                return "in-region".into();
+            }
+            return "cross-region".into();
+        }
+        "standard".into()
+    }
+
     /// `internalConfig.ResolveUseFIPSEndpoint` over [env, shared].
     pub fn use_fips(&self) -> Option<bool> {
         self.env
@@ -1177,7 +1205,7 @@ fn get_ca_bundle(ec: &EnvConfig, sc: &SharedConfig) -> Result<Option<Vec<u8>>> {
 
 /// `LoadDefaultConfig(ctx, WithRegion(region))` followed by tbls'
 /// `cfg.BaseEndpoint = AWS_ENDPOINT_URL`: the DynamoDB client's configuration.
-pub fn load_default_config(region: &str, env: &Env) -> Result<ClientCfg> {
+pub fn load_default_config(region: &str, env: &Env, rt: &crate::rt::Runtime) -> Result<ClientCfg> {
     let ec = new_env_config(env)?;
     let sc = load_shared_config(env, &ec)?;
     let mut cfg = ClientCfg {
@@ -1216,9 +1244,19 @@ pub fn load_default_config(region: &str, env: &Env) -> Result<ClientCfg> {
         "legacy".into()
     };
     if cfg.defaults_mode == "auto" {
-        return Err(unsupported(
-            "defaults_mode auto (Go probes IMDS for the runtime environment)",
-        ));
+        // resolveDefaultsModeRuntimeEnvironment: GetRegion through imds.NewFromConfig(cfg)
+        // (errors ignored).
+        let spec = CredSpec::Imds {
+            cfg: Box::new(cfg.clone()),
+            sources: Vec::new(),
+        };
+        let imds = crate::imds::ImdsProvider::new(&spec).map_err(Error::from)?;
+        let imds_region = match imds.get_region(rt) {
+            Ok(r) => r,
+            Err(crate::client::OpError::Unsupported(u)) => return Err(unsupported(u)),
+            Err(crate::client::OpError::Go(_)) => String::new(),
+        };
+        cfg.runtime_env = Some((env.get("AWS_EXECUTION_ENV"), ec.region.clone(), imds_region));
     }
     // resolveCredentials
     let creds = crate::credchain::resolve_credential_chain(&cfg)?;

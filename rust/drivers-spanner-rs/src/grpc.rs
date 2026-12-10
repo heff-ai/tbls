@@ -12,7 +12,6 @@ use crate::{Error, Result};
 /// grpc-go `codes.Code`.
 pub type Code = u32;
 pub const OK: Code = 0;
-pub const CANCELED: Code = 1;
 pub const UNKNOWN: Code = 2;
 pub const DEADLINE_EXCEEDED: Code = 4;
 pub const RESOURCE_EXHAUSTED: Code = 8;
@@ -101,7 +100,11 @@ pub enum CallError {
 pub trait Transport {
     /// Makes sure pool channel `channel` (1-based) is connected (grpc-go waits for a ready
     /// transport before it asks for per-RPC credentials).
-    fn connect(&mut self, channel: u64, deadline: Option<Instant>) -> std::result::Result<(), CallError>;
+    fn connect(
+        &mut self,
+        channel: u64,
+        deadline: Option<Instant>,
+    ) -> std::result::Result<(), CallError>;
 
     /// Sends one unary or server-streaming RPC on pool channel `channel` (1-based) and reads
     /// the whole response.
@@ -189,17 +192,19 @@ pub fn unframe(mut body: &[u8], encoding: Option<&str>) -> Result<Vec<Vec<u8>>> 
     let mut out = Vec::new();
     while !body.is_empty() {
         let (h, rest) = body
-            .split_at_checked(5)
+            .split_first_chunk::<5>()
             .ok_or_else(|| Error::Unsupported("grpc: truncated message header".into()))?;
-        let n = u32::from_be_bytes([h[1], h[2], h[3], h[4]]) as usize;
+        let [flag, a, b, c, d] = *h;
+        let n = u32::from_be_bytes([a, b, c, d]) as usize;
         let (m, rest) = rest
             .split_at_checked(n)
             .ok_or_else(|| Error::Unsupported("grpc: truncated message".into()))?;
-        match (h[0], encoding) {
+        match (flag, encoding) {
             (0, _) => out.push(m.to_vec()),
-            (1, Some("gzip")) => out.push(gohttp::http::gunzip_bytes(m).map_err(|e| {
-                Error::Unsupported(format!("grpc: bad gzip message: {e}"))
-            })?),
+            (1, Some("gzip")) => out.push(
+                gohttp::http::gunzip_bytes(m)
+                    .map_err(|e| Error::Unsupported(format!("grpc: bad gzip message: {e}")))?,
+            ),
             _ => {
                 return Err(Error::Unsupported(
                     "grpc: compressed message with an unsupported encoding".into(),
@@ -235,7 +240,9 @@ pub fn reply_of(resp: &h2::Response) -> Result<Reply> {
     let code: Code = get("grpc-status")
         .and_then(|s| s.parse::<u32>().ok())
         .ok_or_else(|| Error::Unsupported("gRPC response without a valid grpc-status".into()))?;
-    let message = get("grpc-message").map(decode_grpc_message).unwrap_or_default();
+    let message = get("grpc-message")
+        .map(decode_grpc_message)
+        .unwrap_or_default();
     let details = match get("grpc-status-details-bin") {
         Some(v) => base64_decode(v).ok_or_else(|| {
             Error::Unsupported("gRPC response with a malformed grpc-status-details-bin".into())
@@ -261,9 +268,140 @@ pub fn reply_of(resp: &h2::Response) -> Result<Reply> {
 #[derive(Debug, Clone)]
 pub enum Endpoint {
     /// `SPANNER_EMULATOR_HOST`: `passthrough:///<addr>`, insecure (h2c).
-    Plain { addr: String },
+    Plain { addr: String, proxy: Option<Proxy> },
     /// `spanner.googleapis.com:443` over TLS (ALPN h2).
-    Tls { addr: String, server_name: String },
+    Tls {
+        addr: String,
+        server_name: String,
+        proxy: Option<Proxy>,
+    },
+}
+
+/// An HTTP CONNECT proxy grpc-go tunnels through (`HTTPS_PROXY`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Proxy {
+    /// `host:port` of the proxy.
+    pub addr: String,
+    /// `Proxy-Authorization` value (`Basic ...`) when the proxy URL has user info.
+    pub authorization: Option<String>,
+}
+
+/// Standard base64 with padding.
+pub fn base64_encode(b: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(b.len().div_ceil(3) * 4);
+    for c in b.chunks(3) {
+        let n = c
+            .iter()
+            .enumerate()
+            .fold(0u32, |acc, (i, &x)| acc | u32::from(x) << (16 - 8 * i));
+        for i in 0..4 {
+            if i <= c.len() {
+                let idx = ((n >> (18 - 6 * i)) & 63) as usize;
+                out.push(char::from(*A.get(idx).unwrap_or(&b'=')));
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// grpc-go only uses a new connection once the server's preface (a SETTINGS frame) has
+/// arrived, within the connect timeout; otherwise the connection attempt fails (`Unavailable`,
+/// which `CreateSession` retries). The bytes are peeked, not consumed.
+fn await_server_preface(
+    s: &std::net::TcpStream,
+    timeout: Option<Duration>,
+) -> std::result::Result<(), CallError> {
+    let _ = s.set_read_timeout(timeout.map(|t| t.max(Duration::from_millis(1))));
+    let start = Instant::now();
+    let mut b = [0u8; 9];
+    let r = loop {
+        match s.peek(&mut b) {
+            Ok(0) => {
+                break Err(CallError::Connect(
+                    "error reading server preface: EOF".into(),
+                ));
+            }
+            Ok(n) if n >= 9 => {
+                break if b[3] == 0x4 && b[5..9] == [0, 0, 0, 0] {
+                    Ok(())
+                } else {
+                    Err(CallError::Connect(
+                        "error reading server preface: not a SETTINGS frame".into(),
+                    ))
+                };
+            }
+            Ok(_) => {
+                if timeout.is_some_and(|t| start.elapsed() >= t) {
+                    break Err(CallError::Connect(
+                        "error reading server preface: timeout".into(),
+                    ));
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(e) => {
+                break Err(CallError::Connect(format!(
+                    "error reading server preface: {e}"
+                )));
+            }
+        }
+    };
+    let _ = s.set_read_timeout(None);
+    r
+}
+
+/// grpc-go `doHTTPConnectHandshake`: `CONNECT addr HTTP/1.1` through `proxy`; the response
+/// head is read byte by byte so nothing of the tunnel is consumed.
+fn connect_tunnel(
+    proxy: &Proxy,
+    addr: &str,
+    timeout: Option<Duration>,
+) -> std::result::Result<tls::TcpConn, CallError> {
+    use std::io::{Read, Write};
+    let mut s = gonet::Dialer {
+        timeout,
+        ..gonet::Dialer::default()
+    }
+    .dial("tcp", &proxy.addr)
+    .map_err(|e| match e {
+        gonet::Error::Go(t) => CallError::Connect(t),
+        other => CallError::Other(Error::Unsupported(format!("{other:?}"))),
+    })?;
+    let _ = s.set_read_timeout(timeout);
+    let mut req = format!(
+        "CONNECT {addr} HTTP/1.1\r\nHost: {addr}\r\nUser-Agent: {} grpc-go/{}\r\n",
+        crate::client::USER_AGENT,
+        crate::client::GRPC_VERSION
+    );
+    if let Some(a) = &proxy.authorization {
+        req.push_str(&format!("Proxy-Authorization: {a}\r\n"));
+    }
+    req.push_str("\r\n");
+    let io_err = |e: std::io::Error| CallError::Connect(format!("proxy: {e}"));
+    s.write_all(req.as_bytes()).map_err(io_err)?;
+    let mut head = Vec::new();
+    let mut b = [0u8; 1];
+    while !head.ends_with(b"\r\n\r\n") {
+        if head.len() > 64 * 1024 {
+            return Err(CallError::Connect("proxy: response head too large".into()));
+        }
+        match s.read(&mut b).map_err(io_err)? {
+            0 => return Err(CallError::Connect("proxy: unexpected EOF".into())),
+            _ => head.extend_from_slice(&b),
+        }
+    }
+    let line = head.split(|&c| c == b'\n').next().unwrap_or_default();
+    let status = line.split(|&c| c == b' ').nth(1).unwrap_or_default();
+    if status != b"200" {
+        return Err(CallError::Connect(format!(
+            "failed to do connect handshake: {}",
+            String::from_utf8_lossy(line).trim_end()
+        )));
+    }
+    let _ = s.set_read_timeout(None);
+    Ok(tls::TcpConn::new(s))
 }
 
 enum Conn {
@@ -287,7 +425,7 @@ impl H2Transport {
 
     fn authority(&self) -> &str {
         match &self.endpoint {
-            Endpoint::Plain { addr } | Endpoint::Tls { addr, .. } => addr,
+            Endpoint::Plain { addr, .. } | Endpoint::Tls { addr, .. } => addr,
         }
     }
 
@@ -308,24 +446,53 @@ impl H2Transport {
             gohttp::Error::Unsupported(u) => CallError::Other(Error::Unsupported(u)),
         };
         match &self.endpoint {
-            Endpoint::Plain { addr } => h2::dial_h2c(addr, timeout)
-                .map(Conn::Plain)
-                .map_err(conn_err),
-            Endpoint::Tls { addr, server_name } => {
+            Endpoint::Plain { addr, proxy } => {
+                let c = match proxy {
+                    None => h2::dial_h2c(addr, timeout).map_err(conn_err)?,
+                    Some(p) => {
+                        let sock = connect_tunnel(p, addr, timeout)?;
+                        h2::Conn::handshake(sock).map_err(conn_err)?
+                    }
+                };
+                await_server_preface(c.get_ref().get_ref(), timeout)?;
+                Ok(Conn::Plain(c))
+            }
+            Endpoint::Tls {
+                addr,
+                server_name,
+                proxy,
+            } => {
                 let cfg = tls::Config {
                     server_name: server_name.clone(),
+                    next_protos: vec!["h2".into()],
                     ..tls::Config::default()
                 };
-                h2::dial_tls(addr, &cfg, timeout)
-                    .map(|c| Conn::Tls(Box::new(c)))
-                    .map_err(conn_err)
+                let c = match proxy {
+                    None => h2::dial_tls(addr, &cfg, timeout).map_err(conn_err)?,
+                    Some(p) => {
+                        let sock = connect_tunnel(p, addr, timeout)?;
+                        let t = tls::client(sock, &cfg).map_err(conn_err)?;
+                        if t.negotiated_protocol().as_deref() != Some("h2") {
+                            return Err(CallError::Other(Error::Unsupported(
+                                "server did not negotiate h2 (grpc-go's ALPN error not reproduced)"
+                                    .into(),
+                            )));
+                        }
+                        h2::Conn::handshake(t).map_err(conn_err)?
+                    }
+                };
+                Ok(Conn::Tls(Box::new(c)))
             }
         }
     }
 }
 
 impl Transport for H2Transport {
-    fn connect(&mut self, channel: u64, deadline: Option<Instant>) -> std::result::Result<(), CallError> {
+    fn connect(
+        &mut self,
+        channel: u64,
+        deadline: Option<Instant>,
+    ) -> std::result::Result<(), CallError> {
         if !self.conns.contains_key(&channel) {
             let c = self.dial(deadline)?;
             self.conns.insert(channel, c);
@@ -343,7 +510,11 @@ impl Transport for H2Transport {
             ("content-type".to_string(), "application/grpc".to_string()),
             (
                 "user-agent".to_string(),
-                format!("{} grpc-go/{}", crate::client::USER_AGENT, crate::client::GRPC_VERSION),
+                format!(
+                    "{} grpc-go/{}",
+                    crate::client::USER_AGENT,
+                    crate::client::GRPC_VERSION
+                ),
             ),
             ("te".to_string(), "trailers".to_string()),
         ];
@@ -364,9 +535,10 @@ impl Transport for H2Transport {
             headers,
             body: h2::grpc_frame(&call.message),
         };
-        let timeout = call
-            .deadline
-            .map(|d| d.saturating_duration_since(Instant::now()).max(Duration::from_millis(1)));
+        let timeout = call.deadline.map(|d| {
+            d.saturating_duration_since(Instant::now())
+                .max(Duration::from_millis(1))
+        });
         let resp = match self.conns.get_mut(&channel) {
             Some(Conn::Plain(c)) => {
                 let _ = c.get_ref().get_ref().set_read_timeout(timeout);

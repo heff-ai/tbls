@@ -156,13 +156,8 @@ fn go_space(c: char) -> bool {
     ) || (c as u32 >= 0x1680
         && matches!(
             c,
-            '\u{1680}'
-                | '\u{2000}'..='\u{200a}'
-                | '\u{2028}'
-                | '\u{2029}'
-                | '\u{202f}'
-                | '\u{205f}'
-                | '\u{3000}'
+            '\u{1680}' | '\u{2000}'
+                ..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
         ))
 }
 
@@ -176,6 +171,15 @@ pub fn check_response_with_body(status: u16, body: &[u8]) -> Result<GoogleApiErr
         body: body_s.clone(),
         errors: Vec::new(),
     };
+    // Any decoding error (its text is not used) gives the generic error.
+    if gcpauth::gojson::check_valid(body).is_err() {
+        if std::str::from_utf8(body).is_err() {
+            return Err(unsupported(
+                "an error response body that is not valid UTF-8 (Go prints the raw bytes)",
+            ));
+        }
+        return Ok(generic);
+    }
     let decoded = if body.first() == Some(&b'[') {
         gojson::unmarshal_into_array_first(body, gotypes::ROOT_ERRORREPLY)
     } else {
@@ -183,7 +187,14 @@ pub fn check_response_with_body(status: u16, body: &[u8]) -> Result<GoogleApiErr
     };
     let reply = match decoded {
         Ok(v) => v,
-        Err(DecodeError::Go(_)) => return Ok(generic),
+        Err(DecodeError::Go(_)) => {
+            if std::str::from_utf8(body).is_err() {
+                return Err(unsupported(
+                    "an error response body that is not valid UTF-8 (Go prints the raw bytes)",
+                ));
+            }
+            return Ok(generic);
+        }
         Err(DecodeError::Unsupported(u)) => return Err(Error::Unsupported(u)),
     };
     let ty = gotypes::ROOT_ERRORREPLY;
@@ -208,15 +219,14 @@ pub fn check_response_with_body(status: u16, body: &[u8]) -> Result<GoogleApiErr
             _ => JVal::Null,
         })
         .collect();
-    let ity = Val::field_ty(ety, "Errors");
-    let errors = e
-        .field(ety, "Errors")
+    let errors = crate::model::V::new(e, ety)
+        .f("Errors")
         .items()
         .iter()
         .map(|it| {
             (
-                it.field(ity, "reason").str().to_string(),
-                it.field(ity, "message").str().to_string(),
+                it.f("reason").str().to_string(),
+                it.f("message").str().to_string(),
             )
         })
         .collect();
@@ -368,8 +378,10 @@ impl Api {
             "X-Goog-Api-Client",
             &format!("gl-go/{GO_VERSION} gccl/{BIGQUERY_VERSION}"),
         );
-        req.header
-            .set("User-Agent", &format!("gcloud-golang-bigquery/{BIGQUERY_VERSION}"));
+        req.header.set(
+            "User-Agent",
+            &format!("gcloud-golang-bigquery/{BIGQUERY_VERSION}"),
+        );
         if let Some(qp) = self.auth.quota_project() {
             req.header.set("X-Goog-User-Project", qp);
         }
@@ -405,20 +417,35 @@ impl Api {
                 retryable: false,
             });
         }
-        let body = match resp.body.read_all() {
-            Ok(b) => b,
-            Err(gohttp::Error::Go(t)) => {
-                if !(200..=299).contains(&status) {
+        let (body, read_err) = read_all_partial(&mut resp.body);
+        if let Some(e) = read_err {
+            let t = match e {
+                gohttp::Error::Go(t) => t,
+                gohttp::Error::Unsupported(u) => return Err(CallError::Unsupported(u)),
+            };
+            if !(200..=299).contains(&status) {
+                // CheckResponse: &Error{Code: status, Body: string(partial)}.
+                if std::str::from_utf8(&body).is_err() {
                     return Err(CallError::Unsupported(
-                        "a failed body read of an error response (Go prints the partial body)"
-                            .into(),
+                        "a partial error body that is not valid UTF-8".into(),
                     ));
                 }
-                let retryable = t == "unexpected EOF";
-                return Err(CallError::Go { text: t, retryable });
+                let e = GoogleApiError {
+                    code: i64::from(status),
+                    message: String::new(),
+                    details: Vec::new(),
+                    body: go_string(&body),
+                    errors: Vec::new(),
+                };
+                return Err(CallError::Go {
+                    text: e.text(),
+                    retryable: e.retryable(),
+                });
             }
-            Err(gohttp::Error::Unsupported(u)) => return Err(CallError::Unsupported(u)),
-        };
+            // DecodeResponseBytes returns the io.ReadAll error; io.ErrUnexpectedEOF is retried.
+            let retryable = t == "unexpected EOF";
+            return Err(CallError::Go { text: t, retryable });
+        }
         if !(200..=299).contains(&status) {
             let e = check_response_with_body(status, &body).map_err(|e| match e {
                 Error::Go(t) => CallError::Go {
@@ -480,6 +507,20 @@ impl Api {
                 }
                 Err(e) => return Err(e.into()),
             }
+        }
+    }
+}
+
+/// `io.ReadAll(resp.Body)`: the bytes read before an error, and the error.
+fn read_all_partial(body: &mut gohttp::http::Body) -> (Vec<u8>, Option<gohttp::Error>) {
+    use std::io::Read;
+    let mut out = Vec::new();
+    let mut buf = [0u8; 8192];
+    loop {
+        match body.read(&mut buf) {
+            Ok(0) => return (out, None),
+            Ok(n) => out.extend_from_slice(buf.get(..n).unwrap_or_default()),
+            Err(e) => return (out, Some(gohttp::tls::go_error_of(&e))),
         }
     }
 }

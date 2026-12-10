@@ -93,6 +93,8 @@ pub enum Const {
     Error(&'static str),
     /// A `Safe` builtin (by index).
     SafeFn(usize),
+    /// The function type an `OpCallTyped` asserts (`vm.FuncTypes[i]`).
+    Sig(Type),
 }
 
 pub struct Program {
@@ -143,40 +145,41 @@ fn is_typed_func(ins: &[Type], outs: &[Type]) -> bool {
     }
     let out = &outs[0];
     match ins {
-        [] => matches!(
-            out,
-            Type::Duration
-                | Type::Month
-                | Type::Time
-                | Type::Weekday
-                | Type::Any
-                | Type::Bool
-                | Type::Uint8
-                | Type::Float64
-                | Type::Int
-                | Type::Int64
-                | Type::String
-        ) || *out == Type::any_slice()
-            || *out == Type::slice(Type::Uint8)
-            || *out == Type::map(Type::String, Type::Any),
+        [] => {
+            matches!(
+                out,
+                Type::Duration
+                    | Type::Month
+                    | Type::Time
+                    | Type::Weekday
+                    | Type::Any
+                    | Type::Bool
+                    | Type::Uint8
+                    | Type::Float64
+                    | Type::Int
+                    | Type::Int64
+                    | Type::String
+            ) || *out == Type::any_slice()
+                || *out == Type::slice(Type::Uint8)
+                || *out == Type::map(Type::String, Type::Any)
+        }
         [Type::Duration] => matches!(out, Type::Duration | Type::Time),
         [Type::Time] => matches!(out, Type::Duration | Type::Bool),
-        [Type::String] => matches!(
-            out,
-            Type::Bool | Type::Float64 | Type::Int | Type::String
-        ) || *out == Type::slice(Type::Uint8)
-            || *out == Type::slice(Type::String),
-        [Type::Any] => matches!(
-            out,
-            Type::Any | Type::Bool | Type::Float64 | Type::Int | Type::String
-        ) || *out == Type::any_slice()
-            || *out == Type::map(Type::String, Type::Any),
+        [Type::String] => {
+            matches!(out, Type::Bool | Type::Float64 | Type::Int | Type::String)
+                || *out == Type::slice(Type::Uint8)
+                || *out == Type::slice(Type::String)
+        }
+        [Type::Any] => {
+            matches!(
+                out,
+                Type::Any | Type::Bool | Type::Float64 | Type::Int | Type::String
+            ) || *out == Type::any_slice()
+                || *out == Type::map(Type::String, Type::Any)
+        }
         [Type::Int] => matches!(out, Type::Bool | Type::Float64 | Type::Int | Type::String),
         [Type::Bool] => matches!(out, Type::Bool | Type::Float64 | Type::Int | Type::String),
-        [Type::Float64] => matches!(
-            out,
-            Type::Bool | Type::Float64 | Type::Int | Type::String
-        ),
+        [Type::Float64] => matches!(out, Type::Bool | Type::Float64 | Type::Int | Type::String),
         [Type::Int, Type::Int] => matches!(out, Type::Bool | Type::Int | Type::String),
         [Type::String, Type::String] => matches!(out, Type::Bool | Type::String),
         [Type::String, Type::Int] => matches!(out, Type::Int),
@@ -188,7 +191,9 @@ fn is_typed_func(ins: &[Type], outs: &[Type]) -> bool {
         }
         [Type::Uint8] => matches!(out, Type::Uint8),
         [a] if *a == Type::any_slice() => {
-            matches!(out, Type::Any) || *out == Type::any_slice() || *out == Type::map(Type::String, Type::Any)
+            matches!(out, Type::Any)
+                || *out == Type::any_slice()
+                || *out == Type::map(Type::String, Type::Any)
         }
         [a, Type::String] if *a == Type::any_slice() || *a == Type::slice(Type::String) => {
             matches!(out, Type::String)
@@ -498,8 +503,7 @@ impl Compiler {
                 self.compile_d(right)?;
                 if l.kind() == r.kind() && l.kind() == Kind::Int && l_simple && r_simple {
                     self.emit0(Op::EqualInt);
-                } else if l.kind() == r.kind() && l.kind() == Kind::String && l_simple && r_simple
-                {
+                } else if l.kind() == r.kind() && l.kind() == Kind::String && l_simple && r_simple {
                     self.emit0(Op::EqualString);
                 } else {
                     self.emit0(Op::Equal);
@@ -578,7 +582,9 @@ impl Compiler {
         if let Type::Func(f) = &fty {
             let mut offset = 0usize;
             let mut num_in = f.ins.len();
-            if let NodeKind::Member { node: base, prop, .. } = &callee.kind
+            if let NodeKind::Member {
+                node: base, prop, ..
+            } = &callee.kind
                 && let NodeKind::Str(pname) = &prop.kind
             {
                 let bt = base.nat.node_type();
@@ -603,7 +609,8 @@ impl Compiler {
                 };
                 if !a.nat.nil {
                     let at = a.nat.node_type();
-                    if !at.assignable_to(&inn) && inn.kind() != Kind::Ptr && at.kind() == Kind::Ptr {
+                    if !at.assignable_to(&inn) && inn.kind() != Kind::Ptr && at.kind() == Kind::Ptr
+                    {
                         self.emit0(Op::Deref);
                     }
                 }
@@ -614,7 +621,9 @@ impl Compiler {
             }
         }
         self.compile(callee)?;
-        if let NodeKind::Member { node: base, prop, .. } = &callee.kind
+        if let NodeKind::Member {
+            node: base, prop, ..
+        } = &callee.kind
             && let NodeKind::Str(pname) = &prop.kind
         {
             let bt = base.nat.node_type();
@@ -634,7 +643,9 @@ impl Compiler {
                 &f.ins
             };
             if is_typed_func(ins, &f.outs) {
-                self.emit(Op::CallTyped, args.len() as i64);
+                let sig = Type::func(ins.to_vec(), f.outs.clone(), false);
+                let i = self.add_const(Const::Sig(sig));
+                self.emit(Op::CallTyped, i);
                 return Ok(());
             }
         }
@@ -642,7 +653,10 @@ impl Compiler {
         Ok(())
     }
 
-    fn emit_loop(&mut self, body: &mut dyn FnMut(&mut Self) -> Result<(), Unsup>) -> Result<(), Unsup> {
+    fn emit_loop(
+        &mut self,
+        body: &mut dyn FnMut(&mut Self) -> Result<(), Unsup>,
+    ) -> Result<(), Unsup> {
         let begin = self.p.ops.len();
         let end = self.emit(Op::JumpIfEnd, PLACEHOLDER);
         body(self)?;
@@ -674,7 +688,10 @@ impl Compiler {
         Ok(())
     }
 
-    fn emit_cond(&mut self, body: &mut dyn FnMut(&mut Self) -> Result<(), Unsup>) -> Result<(), Unsup> {
+    fn emit_cond(
+        &mut self,
+        body: &mut dyn FnMut(&mut Self) -> Result<(), Unsup>,
+    ) -> Result<(), Unsup> {
         let noop = self.emit(Op::JumpIfFalse, PLACEHOLDER);
         self.emit0(Op::Pop);
         body(self)?;
@@ -899,7 +916,8 @@ impl Compiler {
                     self.emit0(Op::SetAcc);
                     let past = self.emit(Op::Jump, PLACEHOLDER);
                     self.patch_jump(empty);
-                    let i = self.add_const(Const::Error("reduce of empty array with no initial value"));
+                    let i =
+                        self.add_const(Const::Error("reduce of empty array with no initial value"));
                     self.emit(Op::Push, i);
                     self.emit0(Op::Throw);
                     self.patch_jump(past);

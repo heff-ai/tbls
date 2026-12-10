@@ -1,0 +1,40 @@
+{
+ "now": 1765000000,
+ "dsn": "dynamodb://ap-northeast-1",
+ "env": {
+  "AWS_ACCESS_KEY_ID": "AKIDEXAMPLE",
+  "AWS_SECRET_ACCESS_KEY": "SECRETKEYEXAMPLE",
+  "AWS_CA_BUNDLE": "$FIXTURES/certs/ca.pem",
+  "AWS_ENDPOINT_URL": "https://localhost:21170",
+  "AWS_MAX_ATTEMPTS": "2"
+ },
+ "servers": [
+  {
+   "name": "ddb",
+   "port": 21170,
+   "tls": true,
+   "routes": [
+    {
+     "target": "ListTables",
+     "replies": [
+      {
+       "status": 503,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         ""
+        ]
+       ],
+       "body": "<html>busy</html>"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

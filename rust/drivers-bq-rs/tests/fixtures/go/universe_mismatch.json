@@ -1,0 +1,27 @@
+{
+ "code": 1,
+ "docs": {},
+ "requests": [
+  {
+   "body": "client_id=cid&client_secret=csec&grant_type=refresh_token&refresh_token=rtok",
+   "headers": {
+    "Accept-Encoding": [
+     "gzip"
+    ],
+    "Content-Length": [
+     "76"
+    ],
+    "Content-Type": [
+     "application/x-www-form-urlencoded"
+    ],
+    "User-Agent": [
+     "Go-http-client/1.1"
+    ]
+   },
+   "host": "oauth2.googleapis.com",
+   "method": "POST",
+   "uri": "/token"
+  }
+ ],
+ "stdout": "Get \"https://bigquery.example.com/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false\": the configured universe domain (\"example.com\") does not match the universe domain found in the credentials (\"googleapis.com\"). If you haven't configured the universe domain explicitly, \"googleapis.com\" is the default\n"
+}

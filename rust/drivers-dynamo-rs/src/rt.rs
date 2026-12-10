@@ -29,8 +29,17 @@ pub struct Runtime {
     clock: Clock,
     rand: RefCell<Rand>,
     sleep: bool,
-    /// Lines the standard logger wrote (tests); `None`: write to stderr.
-    log: Option<RefCell<Vec<String>>>,
+    /// Log to the thread's test sink ([`take_test_log`]) instead of stderr.
+    test_log: bool,
+}
+
+thread_local! {
+    static TEST_LOG: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The warnings fixed runtimes logged on this thread (drained).
+pub fn take_test_log() -> Vec<String> {
+    TEST_LOG.with(|l| std::mem::take(&mut *l.borrow_mut()))
 }
 
 impl Default for Runtime {
@@ -46,18 +55,18 @@ impl Runtime {
             clock: Clock::System,
             rand: RefCell::new(Rand::Os),
             sleep: true,
-            log: None,
+            test_log: false,
         }
     }
 
     /// The Go probe's runtime: a fixed clock, the counting random reader, and (with
-    /// `sleep == false`) no sleeping; log lines are collected.
+    /// `sleep == false`) no sleeping; log lines go to [`take_test_log`].
     pub fn fixed(unix_secs: i64, sleep: bool) -> Runtime {
         Runtime {
             clock: Clock::Fixed(unix_secs.saturating_mul(SECOND)),
             rand: RefCell::new(Rand::Counter(0)),
             sleep,
-            log: Some(RefCell::new(Vec::new())),
+            test_log: true,
         }
     }
 
@@ -123,21 +132,12 @@ impl Runtime {
 
     /// `logging.NewStandardLogger(os.Stderr).Logf(Warn, ...)`: `SDK <local date time> WARN <msg>`.
     pub fn warn(&self, msg: &str) {
-        match &self.log {
-            Some(lines) => lines.borrow_mut().push(format!("WARN {msg}")),
-            None => {
-                let stamp = log_stamp(system_now());
-                eprintln!("SDK {stamp} WARN {msg}");
-            }
+        if self.test_log {
+            TEST_LOG.with(|l| l.borrow_mut().push(format!("WARN {msg}")));
+        } else {
+            let stamp = log_stamp(system_now());
+            eprintln!("SDK {stamp} WARN {msg}");
         }
-    }
-
-    /// The collected log lines of a fixed runtime (without the `SDK <time> ` prefix).
-    pub fn log_lines(&self) -> Vec<String> {
-        self.log
-            .as_ref()
-            .map(|l| l.borrow().clone())
-            .unwrap_or_default()
     }
 }
 

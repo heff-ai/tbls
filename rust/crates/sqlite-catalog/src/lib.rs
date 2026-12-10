@@ -17,12 +17,20 @@
 //! | `SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;` | [`Database::triggers`] |
 //! | `SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;` | [`Database::pk_columns`] |
 //!
-//! [`Database::query`] accepts exactly those statement texts. Every answer is either the rows
-//! SQLite returns, the error message SQLite reports ([`Error::Sqlite`]), or
-//! [`Error::Unsupported`] when this crate cannot be sure to answer like SQLite: a corrupt or
-//! unexpected file, a hot rollback journal, a schema SQLite would refuse to load, or a view
-//! whose columns depend on name-resolution rules this port does not model. Callers fall back
-//! to real SQLite (for tbls: the Go original) on `Unsupported`.
+//! [`Database::query`] accepts exactly those statement texts, and any other text the way
+//! go-sqlite3 runs the driver's spliced ``PRAGMA ...(`name`)`` (a name with a backtick or NUL
+//! changes the SQL: syntax errors, several statements, other pragmas; see `gostmt.rs`). Every
+//! answer is either the rows SQLite returns, the error message SQLite reports
+//! ([`Error::Sqlite`]), or [`Error::Unsupported`] when this crate cannot be sure to answer like
+//! SQLite. Callers fall back to real SQLite (for tbls: the Go original) on `Unsupported`.
+//!
+//! What is still `Unsupported`: text that is not valid in the database encoding (SQLite and Go
+//! pass the bytes on; this crate's values are Rust strings), view columns whose name carries
+//! SQLite's random suffix (unless [`Database::set_deterministic_suffixes`]), a corrupt cell
+//! that makes SQLite read past the end of a page buffer, schema statements whose build errors
+//! are not known to be SQLite's text (CREATE TEMP, a CHECK constraint or generated column that
+//! does not resolve to plain columns and known functions, a trigger body that does not parse),
+//! statements a spliced name turns into other than PRAGMA (EXPLAIN, SELECT ...).
 //!
 //! # Compatibility target
 //!
@@ -37,11 +45,17 @@
 //! Page sizes 512..65536, reserved bytes, UTF-8 and UTF-16le/be databases, auto-vacuum
 //! (pointer-map pages are never part of the schema B-tree), overflow pages and multi-level
 //! B-trees are read. A `-wal` file is recovered the way `walIndexRecover` does (salt and
-//! checksum chain, frames up to the last commit frame); uncommitted frames are ignored. A
-//! `-journal` file whose first byte is not zero (a hot journal, or a writer in progress) is
-//! `Unsupported`: SQLite would roll it back before reading. The reader takes no file locks; it
-//! re-reads the header change counter and the WAL size after loading and answers
-//! `Unsupported` if a writer changed them meanwhile.
+//! checksum chain, frames up to the last commit frame); uncommitted frames are ignored. A hot
+//! `-journal` (`hasHotJournal`) is played back in memory as `pager_playback` would before
+//! reading (nothing is written). The schema is loaded the way `sqlite3InitOne` loads it:
+//! `lockBtree`'s header checks (`file is not a database`, `database disk image is
+//! malformed`), `unsupported file format`, the scan of `sqlite_schema` with SQLite's B-tree,
+//! cell and record checks (`scan.rs`) and `sqlite3InitCallback`'s `malformed database schema
+//! (...)` messages; when the schema cannot be loaded every statement fails with that message,
+//! as with SQLite. The reader takes no file locks; it re-reads the header change counter and
+//! the WAL and journal sizes after loading and answers `Unsupported` if a writer changed them
+//! meanwhile. Parsing and view resolution run on a thread with a large stack (nesting as deep
+//! as SQLite accepts never depends on the caller's stack).
 
 #![forbid(unsafe_code)]
 
@@ -51,6 +65,7 @@ mod functions;
 mod gostmt;
 mod parser;
 mod resolve;
+mod scan;
 mod schema;
 mod token;
 mod vtab;
@@ -240,8 +255,14 @@ impl Database {
     }
 
     fn load(pager: &mut Pager) -> Result<Database> {
-        let master = pager.master()?;
-        let schema = schema::load(&master, pager.n_pages)?;
+        // sqlite3InitOne: the scan of sqlite_schema feeds sqlite3InitCallback row by row; a
+        // malformed-schema message of an earlier row wins over a later read error.
+        let scanned = scan::schema_scan(pager);
+        let schema = schema::load(&scanned.rows, pager.n_pages)?;
+        if let Some(e) = scanned.error {
+            return Err(e);
+        }
+        let master = scanned.rows;
         let mut vtabs = HashMap::new();
         {
             let reader = PagerRows(std::cell::RefCell::new(pager));
@@ -273,7 +294,11 @@ impl Database {
     /// the answers SQLite could give, the same on every run. Proposed in DECISIONS.md, pending
     /// the user's approval; off by default.
     pub fn set_deterministic_suffixes(&self, on: bool) {
-        if let Ok(mut v) = self.views.lock() {
+        if let Ok(mut v) = self.views.lock()
+            && v.deterministic_suffixes != on
+        {
+            // Views computed under the other rule are computed again.
+            *v = resolve::ViewCache::default();
             v.deterministic_suffixes = on;
         }
     }
@@ -424,9 +449,8 @@ impl Database {
                     .lock()
                     .map_err(|_| Error::Unsupported("view cache lock poisoned".into()))?;
                 let cache = &mut *cache;
-                let cols = on_deep_stack(|| {
-                    resolve::view_columns(&self.schema, &self.vtabs, cache, t)
-                })?;
+                let cols =
+                    on_deep_stack(|| resolve::view_columns(&self.schema, &self.vtabs, cache, t))?;
                 Ok(cols
                     .into_iter()
                     .map(|(name, decl)| {
@@ -631,7 +655,15 @@ impl Database {
         }
         let lower = name.to_ascii_lowercase();
         let cols: &[&str] = match lower.as_str() {
-            "table_xinfo" => &["cid", "name", "type", "notnull", "dflt_value", "pk", "hidden"],
+            "table_xinfo" => &[
+                "cid",
+                "name",
+                "type",
+                "notnull",
+                "dflt_value",
+                "pk",
+                "hidden",
+            ],
             "table_info" => &["cid", "name", "type", "notnull", "dflt_value", "pk"],
             "foreign_key_list" => &[
                 "id",
@@ -721,4 +753,3 @@ fn action(a: u8) -> &'static str {
         _ => "NO ACTION",
     }
 }
-

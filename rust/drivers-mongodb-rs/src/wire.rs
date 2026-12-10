@@ -84,7 +84,12 @@ pub fn host_of(addr: &str) -> &str {
 
 /// Dial `addr` (`tcp`; Unix sockets are declined) within `connect_timeout` (zero: none) and
 /// run the TLS handshake (plus the OCSP rules of `configureTLS`). The error is Go's text.
-pub fn dial(addr: &str, connect_timeout: Duration, tls: Option<&Tls>) -> Result<Box<dyn Stream>> {
+pub fn dial(
+    dialer: &gonet::Dialer,
+    addr: &str,
+    connect_timeout: Duration,
+    tls: Option<&Tls>,
+) -> Result<Box<dyn Stream>> {
     if addr.ends_with("sock") {
         return Err(Error::Unsupported(
             "a Unix domain socket address (tbls' URL parsing never yields one)".into(),
@@ -94,7 +99,7 @@ pub fn dial(addr: &str, connect_timeout: Duration, tls: Option<&Tls>) -> Result<
     let deadline = timeout.map(|t| Instant::now() + t);
     let tcp = gonet::Dialer {
         timeout,
-        ..gonet::Dialer::default()
+        ..dialer.clone()
     }
     .dial("tcp", addr)
     .map_err(|e| match e {

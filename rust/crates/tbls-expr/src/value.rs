@@ -4,9 +4,8 @@
 
 use crate::gofmt::format_float;
 use crate::gotime::{self, Location, Time};
-use crate::types::{Kind, Type};
+use crate::types::Type;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write;
 use std::sync::Arc;
 
 /// A Go string (bytes, not necessarily UTF-8).
@@ -146,10 +145,6 @@ impl V {
         })
     }
 
-    pub fn kind(&self) -> Kind {
-        self.type_of().map_or(Kind::Invalid, |t| t.kind())
-    }
-
     /// `%T`
     pub fn type_name(&self) -> String {
         match self.type_of() {
@@ -207,13 +202,6 @@ impl V {
         match self {
             V::Slice(s) => Some(&s.items),
             V::Pair(p) => Some(&p[..]),
-            _ => None,
-        }
-    }
-
-    pub fn str_bytes(&self) -> Option<&[u8]> {
-        match self {
-            V::Str(s) => Some(s),
             _ => None,
         }
     }
@@ -388,7 +376,9 @@ pub fn fmtsort(entries: &[(V, V)]) -> VResult<Vec<(V, V)>> {
     // Keys of one dynamic type sort by value; mixed types sort by the
     // address of their type descriptors, which depends on the Go binary.
     let first = v.first().map(|(k, _)| k.type_of());
-    if v.iter().any(|(k, _)| k.type_of() != first.clone().flatten()) {
+    if v.iter()
+        .any(|(k, _)| k.type_of() != first.clone().flatten())
+    {
         let nils = v.iter().filter(|(k, _)| k.is_nil_iface()).count();
         if v.len() - nils > 0 {
             let types: BTreeSet<String> = v
@@ -457,7 +447,9 @@ fn fmt_compare(a: &V, b: &V) -> VResult<std::cmp::Ordering> {
             for i in 0..2 {
                 let (p, q) = (&x[i], &y[i]);
                 if p.type_of() != q.type_of() && !p.is_nil() && !q.is_nil() {
-                    return unsup("fmt orders interface values of different types by Go type addresses");
+                    return unsup(
+                        "fmt orders interface values of different types by Go type addresses",
+                    );
                 }
                 let c = fmt_compare(p, q)?;
                 if c != O::Equal {
@@ -544,7 +536,12 @@ pub fn equal(a: &V, b: &V) -> bool {
 
 /// The typed-slice pairs `runtime.Equal` compares element by element.
 fn array_equal_kinds(a: &Type, b: &Type) -> bool {
-    let simple = |t: &Type| matches!(t, Type::String | Type::Int | Type::Int64 | Type::Uint8 | Type::Float64);
+    let simple = |t: &Type| {
+        matches!(
+            t,
+            Type::String | Type::Int | Type::Int64 | Type::Uint8 | Type::Float64
+        )
+    };
     match (a, b) {
         (Type::Any, Type::Any) => true,
         (Type::Any, t) | (t, Type::Any) => simple(t),
@@ -764,19 +761,20 @@ pub fn to_float64(v: &V) -> VResult<f64> {
     }
 }
 
-/// Go `int(f)` on amd64 (`CVTTSD2SQ`): out-of-range values and NaN give
-/// the "integer indefinite" value `math.MinInt64`. Other architectures
-/// differ; tbls release builds for amd64 and arm64 share this crate, so
-/// the amd64 result is used everywhere.
+/// Go `int(f)`. In range it truncates; out-of-range values and NaN are
+/// implementation-specific in Go and follow the CPU instruction Go emits:
+/// amd64 (`CVTTSD2SQ`) gives the "integer indefinite" `math.MinInt64`,
+/// arm64 (`FCVTZS`) saturates and maps NaN to 0. tbls is released for
+/// these two architectures; the result matches Go on the platform this
+/// runs on.
 pub fn go_f64_to_int(f: f64) -> i64 {
     if f.is_finite() && f >= i64::MIN as f64 && f < -(i64::MIN as f64) {
-        f.trunc() as i64
-    } else {
-        i64::MIN
+        return f.trunc() as i64;
     }
-}
-
-/// Rendering helpers shared with the builtins.
-pub fn write_str(out: &mut String, s: &str) {
-    let _ = write!(out, "{s}");
+    if cfg!(target_arch = "x86_64") {
+        i64::MIN
+    } else {
+        // Rust's `as` saturates and maps NaN to 0, like arm64's FCVTZS.
+        f as i64
+    }
 }

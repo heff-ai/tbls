@@ -15,7 +15,8 @@ pub fn marshal(v: &V, indent: bool) -> Result<Vec<u8>, String> {
 
 pub fn marshal_env(v: &V, indent: bool, env: &Env) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
-    encode(&mut out, v, env)?;
+    let mut path: Vec<Vec<u8>> = Vec::new();
+    encode(&mut out, v, env, &mut path)?;
     if indent {
         return Ok(indent_json(&out));
     }
@@ -26,7 +27,93 @@ fn unsupported_type(v: &V) -> String {
     format!("json: unsupported type: {}", v.type_name())
 }
 
-fn encode(out: &mut Vec<u8>, v: &V, env: &Env) -> Result<(), String> {
+/// JSON pointer of the path (`/a~1b/0`), truncated like jsontext.
+fn pointer(path: &[Vec<u8>]) -> Vec<u8> {
+    let mut p = Vec::new();
+    for t in path {
+        p.push(b'/');
+        for &c in t {
+            match c {
+                b'~' => p.extend_from_slice(b"~0"),
+                b'/' => p.extend_from_slice(b"~1"),
+                c => p.push(c),
+            }
+        }
+    }
+    p
+}
+
+fn non_string_name(out: &[u8], path: &[Vec<u8>]) -> String {
+    let mut msg =
+        String::from("json: unsupported value: jsontext: object member name must be a string");
+    if !path.is_empty() {
+        let ptr = truncate_pointer(&pointer(path), 100);
+        msg.push_str(" within ");
+        msg.push_str(&crate::gofmt::quote_bytes(&ptr));
+    }
+    msg.push_str(&format!(" after offset {}", out.len() + 1));
+    msg
+}
+
+/// `jsonwire.TruncatePointer`
+fn truncate_pointer(s: &[u8], n: usize) -> Vec<u8> {
+    if s.len() <= n {
+        return s.to_vec();
+    }
+    let mut i = n / 2;
+    let mut j = s.len() - n / 2;
+    if let Some(k) = s[..i].iter().rposition(|c| *c == b'/')
+        && k > 0
+    {
+        i = k;
+    }
+    if let Some(k) = s[j..].iter().position(|c| *c == b'/') {
+        j += k + 1;
+    }
+    let invalid_last = |x: &[u8]| -> bool {
+        let r = std::str::from_utf8(x);
+        match r {
+            Ok(_) => false,
+            Err(e) => {
+                e.valid_up_to() + e.error_len().unwrap_or(x.len() - e.valid_up_to()) >= x.len()
+            }
+        }
+    };
+    while i > 0 && invalid_last(&s[..i]) {
+        i -= 1;
+    }
+    while j < s.len() && decode_rune(&s[j..]) == (0xFFFD, 1) {
+        j += 1;
+    }
+    let mid = &s[i..j];
+    let slashes = mid.iter().filter(|c| **c == b'/').count();
+    let mut middle = match slashes {
+        0 => "…".to_string(),
+        1 => "…/…".to_string(),
+        _ => "…/…/…".to_string(),
+    };
+    if mid.starts_with(b"/") && middle != "…" {
+        middle = middle.trim_start_matches('…').to_string();
+    }
+    if mid.ends_with(b"/") && middle != "…" {
+        middle = middle.trim_end_matches('…').to_string();
+    }
+    let mut r = s[..i].to_vec();
+    r.extend_from_slice(middle.as_bytes());
+    r.extend_from_slice(&s[j..]);
+    r
+}
+
+fn time_text(t: &crate::gotime::Time) -> Result<Vec<u8>, String> {
+    match t.append_text(Vec::new(), "") {
+        Ok(b) => Ok(b),
+        Err(e) => Err(format!(
+            "json: error calling MarshalJSON for type *time.Time: {e}"
+        )),
+    }
+}
+
+fn encode(out: &mut Vec<u8>, v: &V, env: &Env, path: &mut Vec<Vec<u8>>) -> Result<(), String> {
     match v {
         V::Nil => out.extend_from_slice(b"null"),
         V::Bool(b) => out.extend_from_slice(if *b { b"true" } else { b"false" }),
@@ -60,70 +147,106 @@ fn encode(out: &mut Vec<u8>, v: &V, env: &Env) -> Result<(), String> {
                 if i > 0 {
                     out.push(b',');
                 }
-                encode(out, it, env)?;
+                path.push(i.to_string().into_bytes());
+                let r = encode(out, it, env, path);
+                path.pop();
+                r?;
             }
             out.push(b']');
         }
         V::Pair(p) => {
             out.push(b'[');
-            encode(out, &p[0], env)?;
-            out.push(b',');
-            encode(out, &p[1], env)?;
+            for i in 0..2 {
+                if i > 0 {
+                    out.push(b',');
+                }
+                path.push(i.to_string().into_bytes());
+                let r = encode(out, &p[i], env, path);
+                path.pop();
+                r?;
+            }
             out.push(b']');
         }
-        V::Map(m) => match &**m {
-            MapV::StrAny(m) => {
-                out.push(b'{');
-                for (i, (k, val)) in m.iter().enumerate() {
-                    if i > 0 {
-                        out.push(b',');
+        V::Map(m) => {
+            let members: Vec<(Vec<u8>, V)> = match &**m {
+                MapV::StrAny(m) => m.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+                MapV::AnyKey { entries, .. } => {
+                    out.push(b'{');
+                    let mut ms: Vec<(Vec<u8>, V)> = Vec::with_capacity(entries.len());
+                    for (k, val) in entries {
+                        let name = match k {
+                            V::Str(s) => s.to_vec(),
+                            V::Int(i)
+                            | V::Int64(i)
+                            | V::Duration(i)
+                            | V::Month(i)
+                            | V::Weekday(i) => i.to_string().into_bytes(),
+                            V::U8(u) => u.to_string().into_bytes(),
+                            V::Time(t) => time_text(t)?,
+                            _ => return Err(non_string_name(out, path)),
+                        };
+                        ms.push((name, val.clone()));
                     }
-                    append_string(out, k);
-                    out.push(b':');
-                    encode(out, val, env)?;
+                    out.pop();
+                    ms.sort_by(|a, b| a.0.cmp(&b.0));
+                    ms
                 }
-                out.push(b'}');
-            }
-            MapV::AnyKey { .. } => return Err(unsupported_type(v)),
-            MapV::IntSet(s) => {
-                let mut keys: Vec<String> = s.iter().map(i64::to_string).collect();
-                keys.sort();
-                out.push(b'{');
-                for (i, k) in keys.iter().enumerate() {
-                    if i > 0 {
-                        out.push(b',');
+                MapV::IntSet(s) => {
+                    let mut ms: Vec<(Vec<u8>, V)> = s
+                        .iter()
+                        .map(|k| (k.to_string().into_bytes(), V::Nil))
+                        .collect();
+                    ms.sort_by(|a, b| a.0.cmp(&b.0));
+                    out.push(b'{');
+                    for (i, (k, _)) in ms.iter().enumerate() {
+                        if i > 0 {
+                            out.push(b',');
+                        }
+                        append_string(out, k);
+                        out.extend_from_slice(b":{}");
                     }
-                    append_string(out, k.as_bytes());
-                    out.extend_from_slice(b":{}");
+                    out.push(b'}');
+                    return Ok(());
                 }
-                out.push(b'}');
-            }
-            MapV::StrSet(s) => {
-                out.push(b'{');
-                for (i, k) in s.iter().enumerate() {
-                    if i > 0 {
-                        out.push(b',');
+                MapV::StrSet(s) => {
+                    out.push(b'{');
+                    for (i, k) in s.iter().enumerate() {
+                        if i > 0 {
+                            out.push(b',');
+                        }
+                        append_string(out, k);
+                        out.extend_from_slice(b":{}");
                     }
-                    append_string(out, k);
-                    out.extend_from_slice(b":{}");
+                    out.push(b'}');
+                    return Ok(());
                 }
-                out.push(b'}');
+            };
+            out.push(b'{');
+            for (i, (k, val)) in members.iter().enumerate() {
+                if i > 0 {
+                    out.push(b',');
+                }
+                append_string(out, k);
+                out.push(b':');
+                path.push(k.clone());
+                let r = encode(out, val, env, path);
+                path.pop();
+                r?;
             }
-        },
+            out.push(b'}');
+        }
         V::EnvMap => encode_env(out, env),
         V::EnvPtr | V::EnvStruct => {
             out.extend_from_slice(b"{\"Env\":");
             encode_env(out, env);
             out.push(b'}');
         }
-        V::Time(t) => match t.marshal_json() {
-            Ok(b) => out.extend_from_slice(&b),
-            Err(e) => {
-                return Err(format!(
-                    "json: error calling MarshalJSON for type time.Time: {e}"
-                ));
-            }
-        },
+        V::Time(t) => {
+            let b = time_text(t)?;
+            out.push(b'"');
+            out.extend_from_slice(&b);
+            out.push(b'"');
+        }
         V::Loc(_) | V::LocStruct(_) => out.extend_from_slice(b"{}"),
         V::Func(_) => return Err(unsupported_type(v)),
     }
@@ -182,7 +305,8 @@ pub fn append_string(dst: &mut Vec<u8>, src: &[u8]) {
     while i < src.len() {
         let b = src[i];
         if b < 0x80 {
-            let html_safe = b >= 0x20 && b != b'"' && b != b'\\' && b != b'<' && b != b'>' && b != b'&';
+            let html_safe =
+                b >= 0x20 && b != b'"' && b != b'\\' && b != b'<' && b != b'>' && b != b'&';
             if html_safe {
                 i += 1;
                 continue;
@@ -211,7 +335,7 @@ pub fn append_string(dst: &mut Vec<u8>, src: &[u8]) {
         let (c, size) = decode_rune(&src[i..]);
         if c == 0xFFFD && size == 1 {
             dst.extend_from_slice(&src[start..i]);
-            dst.extend_from_slice(b"\\ufffd");
+            dst.extend_from_slice("\u{FFFD}".as_bytes());
             i += size;
             start = i;
             continue;
@@ -293,407 +417,436 @@ fn indent_json(src: &[u8]) -> Vec<u8> {
 }
 
 // ---- Unmarshal ----
+//
+// Go 1.27 builds `encoding/json` on `encoding/json/v2` (GOEXPERIMENT
+// jsonv2 is on by default): `Unmarshal` first validates the whole value
+// with `jsontext` (legacy error semantics), then decodes it.
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Step {
-    BeginValueOrEmpty,
-    BeginValue,
-    BeginStringOrEmpty,
-    BeginString,
-    EndValue,
-    EndTop,
-    InString,
-    InStringEsc,
-    InStringEscU,
-    InStringEscU1,
-    InStringEscU12,
-    InStringEscU123,
-    Neg,
-    One,
-    Zero,
-    Dot,
-    Dot0,
-    E,
-    ESign,
-    E0,
-    T,
-    Tr,
-    Tru,
-    F,
-    Fa,
-    Fal,
-    Fals,
-    N,
-    Nu,
-    Nul,
-    Error,
+enum JErr {
+    Eof,
+    MaxDepth,
+    /// `jsonwire.InvalidTextError{label, what, where}`
+    Text(&'static str, Vec<u8>, String),
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Ps {
-    ObjectKey,
-    ObjectValue,
-    ArrayValue,
+/// `jsonwire.InvalidTextError.Error()` then `transformSyntacticError`.
+fn jerr_message(e: &JErr) -> String {
+    let msg = match e {
+        JErr::Eof => return "unexpected end of JSON input".into(),
+        JErr::MaxDepth => return "exceeded max depth".into(),
+        JErr::Text(label, what, where_) => {
+            let w = String::from_utf8_lossy(what).into_owned();
+            let need_escape = w.chars().any(|r| {
+                r == '`'
+                    || r == '\u{FFFD}'
+                    || crate::unicode::is_space(r)
+                    || !crate::unicode::is_print(r)
+            }) || std::str::from_utf8(what).is_err();
+            let shown = if rune_count_bytes(what) == 1 {
+                quote_rune_bytes(what)
+            } else if need_escape {
+                crate::gofmt::quote_bytes(what)
+            } else {
+                format!("`{w}`")
+            };
+            format!("invalid {label} {shown} {where_}")
+                .trim_end()
+                .to_string()
+        }
+    };
+    let mut msg = msg;
+    if let Some(i) = msg.find(" (expecting")
+        && !msg.contains(" in literal")
+    {
+        msg.truncate(i);
+    }
+    for (from, to) in [
+        ("object name", "object key"),
+        ("at start of value", "looking for beginning of value"),
+        (
+            "at start of string",
+            "looking for beginning of object key string",
+        ),
+        ("after object value", "after object key:value pair"),
+        ("in number", "in numeric literal"),
+    ] {
+        if msg.contains(from) {
+            msg = msg.replacen(from, to, usize::MAX);
+        }
+    }
+    msg
 }
 
-const SCAN_CONTINUE: u8 = 0;
-const SCAN_END: u8 = 10;
-const SCAN_ERROR: u8 = 11;
-
-struct Scanner {
-    step: Step,
-    end_top: bool,
-    parse_state: Vec<Ps>,
-    err: Option<String>,
+fn rune_count_bytes(b: &[u8]) -> usize {
+    let mut n = 0;
+    let mut i = 0;
+    while i < b.len() {
+        let (_, w) = decode_rune(&b[i..]);
+        i += w.max(1);
+        n += 1;
+    }
+    n
 }
 
-fn is_space(c: u8) -> bool {
-    c == b' ' || c == b'\t' || c == b'\r' || c == b'\n'
+/// `jsonwire.QuoteRune`
+fn quote_rune_bytes(b: &[u8]) -> String {
+    let (r, n) = decode_rune(b);
+    if r == 0xFFFD && n == 1 {
+        return format!("'\\x{:x}'", b[0]);
+    }
+    let c = char::from_u32(r).unwrap_or('\u{FFFD}');
+    crate::gofmt::quote_rune(c)
 }
 
-fn is_hex(c: u8) -> bool {
-    c.is_ascii_hexdigit()
+fn invalid_char(b: &[u8], where_: &str) -> JErr {
+    let (_, n) = decode_rune(b);
+    let n = n.max(1).min(b.len());
+    JErr::Text("character", b[..n].to_vec(), where_.to_string())
 }
 
-/// `quoteChar`
-fn quote_char(c: u8) -> String {
-    if c == b'\'' {
-        return "'\\''".into();
+fn invalid_escape(what: &[u8]) -> JErr {
+    if what.len() > 6 {
+        return JErr::Text("surrogate pair", what.to_vec(), "in string".into());
     }
-    if c == b'"' {
-        return "'\"'".into();
-    }
-    let s = crate::gofmt::quote(&char::from(c).to_string());
-    format!("'{}'", &s[1..s.len() - 1])
+    JErr::Text("escape sequence", what.to_vec(), "in string".into())
 }
 
-impl Scanner {
-    fn new() -> Scanner {
-        Scanner {
-            step: Step::BeginValue,
-            end_top: false,
-            parse_state: Vec::new(),
-            err: None,
+fn ws(b: &[u8], mut pos: usize) -> usize {
+    while pos < b.len() && matches!(b[pos], b' ' | b'\t' | b'\r' | b'\n') {
+        pos += 1;
+    }
+    pos
+}
+
+fn consume_literal(b: &[u8], lit: &str) -> Result<usize, JErr> {
+    let l = lit.as_bytes();
+    for i in 0..b.len().min(l.len()) {
+        if b[i] != l[i] {
+            return Err(invalid_char(
+                &b[i..],
+                &format!(
+                    "in literal {lit} (expecting {})",
+                    crate::gofmt::quote_rune(char::from(l[i]))
+                ),
+            ));
         }
     }
-
-    fn error(&mut self, c: u8, context: &str) -> u8 {
-        self.step = Step::Error;
-        self.err = Some(format!("invalid character {} {context}", quote_char(c)));
-        SCAN_ERROR
+    if b.len() < l.len() {
+        return Err(JErr::Eof);
     }
+    Ok(l.len())
+}
 
-    fn push(&mut self, c: u8, ps: Ps) -> u8 {
-        self.parse_state.push(ps);
-        if self.parse_state.len() <= 10000 {
-            return SCAN_CONTINUE;
-        }
-        self.error(c, "exceeded max depth")
+fn hex4(b: &[u8]) -> Option<u16> {
+    if b.len() != 4 {
+        return None;
     }
-
-    fn pop(&mut self) {
-        self.parse_state.pop();
-        if self.parse_state.is_empty() {
-            self.step = Step::EndTop;
-            self.end_top = true;
-        } else {
-            self.step = Step::EndValue;
-        }
+    let mut v: u16 = 0;
+    for &c in b {
+        let d = match c {
+            b'0'..=b'9' => c - b'0',
+            b'a'..=b'f' => c - b'a' + 10,
+            b'A'..=b'F' => c - b'A' + 10,
+            _ => return None,
+        };
+        v = v * 16 + u16::from(d);
     }
+    Some(v)
+}
 
-    fn eof(&mut self) -> u8 {
-        if self.err.is_some() {
-            return SCAN_ERROR;
+fn has_escaped_utf16_prefix(b: &[u8], lower: bool) -> bool {
+    for (i, &c) in b.iter().enumerate() {
+        if i == 0 && c != b'\\' {
+            return false;
         }
-        if self.end_top {
-            return SCAN_END;
+        if i == 1 && c != b'u' {
+            return false;
         }
-        self.feed(b' ');
-        if self.end_top {
-            return SCAN_END;
+        if i == 2 && lower && c != b'd' && c != b'D' {
+            return false;
         }
-        if self.err.is_none() {
-            self.err = Some("unexpected end of JSON input".into());
+        if i == 3 && lower && !(b'c'..=b'f').contains(&c) && !(b'C'..=b'F').contains(&c) {
+            return false;
         }
-        SCAN_ERROR
-    }
-
-    #[allow(clippy::too_many_lines)]
-    fn feed(&mut self, c: u8) -> u8 {
-        match self.step {
-            Step::BeginValueOrEmpty => {
-                if is_space(c) {
-                    return SCAN_CONTINUE;
-                }
-                if c == b']' {
-                    return self.end_value(c);
-                }
-                self.begin_value(c)
-            }
-            Step::BeginValue => self.begin_value(c),
-            Step::BeginStringOrEmpty => {
-                if is_space(c) {
-                    return SCAN_CONTINUE;
-                }
-                if c == b'}' {
-                    if let Some(last) = self.parse_state.last_mut() {
-                        *last = Ps::ObjectValue;
-                    }
-                    return self.end_value(c);
-                }
-                self.begin_string(c)
-            }
-            Step::BeginString => self.begin_string(c),
-            Step::EndValue => self.end_value(c),
-            Step::EndTop => {
-                if !is_space(c) {
-                    self.error(c, "after top-level value");
-                }
-                SCAN_END
-            }
-            Step::InString => {
-                if c == b'"' {
-                    self.step = Step::EndValue;
-                    return SCAN_CONTINUE;
-                }
-                if c == b'\\' {
-                    self.step = Step::InStringEsc;
-                    return SCAN_CONTINUE;
-                }
-                if c < 0x20 {
-                    return self.error(c, "in string literal");
-                }
-                SCAN_CONTINUE
-            }
-            Step::InStringEsc => match c {
-                b'b' | b'f' | b'n' | b'r' | b't' | b'\\' | b'/' | b'"' => {
-                    self.step = Step::InString;
-                    SCAN_CONTINUE
-                }
-                b'u' => {
-                    self.step = Step::InStringEscU;
-                    SCAN_CONTINUE
-                }
-                _ => self.error(c, "in string escape code"),
-            },
-            Step::InStringEscU | Step::InStringEscU1 | Step::InStringEscU12 | Step::InStringEscU123 => {
-                if is_hex(c) {
-                    self.step = match self.step {
-                        Step::InStringEscU => Step::InStringEscU1,
-                        Step::InStringEscU1 => Step::InStringEscU12,
-                        Step::InStringEscU12 => Step::InStringEscU123,
-                        _ => Step::InString,
-                    };
-                    return SCAN_CONTINUE;
-                }
-                self.error(c, "in \\u hexadecimal character escape")
-            }
-            Step::Neg => {
-                if c == b'0' {
-                    self.step = Step::Zero;
-                    return SCAN_CONTINUE;
-                }
-                if (b'1'..=b'9').contains(&c) {
-                    self.step = Step::One;
-                    return SCAN_CONTINUE;
-                }
-                self.error(c, "in numeric literal")
-            }
-            Step::One => {
-                if c.is_ascii_digit() {
-                    return SCAN_CONTINUE;
-                }
-                self.state0(c)
-            }
-            Step::Zero => self.state0(c),
-            Step::Dot => {
-                if c.is_ascii_digit() {
-                    self.step = Step::Dot0;
-                    return SCAN_CONTINUE;
-                }
-                self.error(c, "after decimal point in numeric literal")
-            }
-            Step::Dot0 => {
-                if c.is_ascii_digit() {
-                    return SCAN_CONTINUE;
-                }
-                if c == b'e' || c == b'E' {
-                    self.step = Step::E;
-                    return SCAN_CONTINUE;
-                }
-                self.end_value(c)
-            }
-            Step::E => {
-                if c == b'+' || c == b'-' {
-                    self.step = Step::ESign;
-                    return SCAN_CONTINUE;
-                }
-                self.e_sign(c)
-            }
-            Step::ESign => self.e_sign(c),
-            Step::E0 => {
-                if c.is_ascii_digit() {
-                    return SCAN_CONTINUE;
-                }
-                self.end_value(c)
-            }
-            Step::T => self.lit(c, b'r', Step::Tr, "in literal true (expecting 'r')"),
-            Step::Tr => self.lit(c, b'u', Step::Tru, "in literal true (expecting 'u')"),
-            Step::Tru => self.lit(c, b'e', Step::EndValue, "in literal true (expecting 'e')"),
-            Step::F => self.lit(c, b'a', Step::Fa, "in literal false (expecting 'a')"),
-            Step::Fa => self.lit(c, b'l', Step::Fal, "in literal false (expecting 'l')"),
-            Step::Fal => self.lit(c, b's', Step::Fals, "in literal false (expecting 's')"),
-            Step::Fals => self.lit(c, b'e', Step::EndValue, "in literal false (expecting 'e')"),
-            Step::N => self.lit(c, b'u', Step::Nu, "in literal null (expecting 'u')"),
-            Step::Nu => self.lit(c, b'l', Step::Nul, "in literal null (expecting 'l')"),
-            Step::Nul => self.lit(c, b'l', Step::EndValue, "in literal null (expecting 'l')"),
-            Step::Error => SCAN_ERROR,
+        if (2..6).contains(&i) && !c.is_ascii_hexdigit() {
+            return false;
         }
     }
+    true
+}
 
-    fn lit(&mut self, c: u8, want: u8, next: Step, msg: &str) -> u8 {
-        if c == want {
-            self.step = next;
-            return SCAN_CONTINUE;
-        }
-        self.error(c, msg)
+/// `jsonwire.ConsumeString` with `validateUTF8 == false` (v1 options).
+fn consume_string(b: &[u8]) -> Result<usize, JErr> {
+    if b.is_empty() {
+        return Err(JErr::Eof);
     }
-
-    fn e_sign(&mut self, c: u8) -> u8 {
-        if c.is_ascii_digit() {
-            self.step = Step::E0;
-            return SCAN_CONTINUE;
-        }
-        self.error(c, "in exponent of numeric literal")
+    if b[0] != b'"' {
+        return Err(invalid_char(b, "at start of string (expecting '\"')"));
     }
-
-    fn state0(&mut self, c: u8) -> u8 {
-        if c == b'.' {
-            self.step = Step::Dot;
-            return SCAN_CONTINUE;
-        }
-        if c == b'e' || c == b'E' {
-            self.step = Step::E;
-            return SCAN_CONTINUE;
-        }
-        self.end_value(c)
-    }
-
-    fn begin_value(&mut self, c: u8) -> u8 {
-        if is_space(c) {
-            return SCAN_CONTINUE;
-        }
-        match c {
-            b'{' => {
-                self.step = Step::BeginStringOrEmpty;
-                self.push(c, Ps::ObjectKey)
-            }
-            b'[' => {
-                self.step = Step::BeginValueOrEmpty;
-                self.push(c, Ps::ArrayValue)
-            }
-            b'"' => {
-                self.step = Step::InString;
-                SCAN_CONTINUE
-            }
-            b'-' => {
-                self.step = Step::Neg;
-                SCAN_CONTINUE
-            }
-            b'0' => {
-                self.step = Step::Zero;
-                SCAN_CONTINUE
-            }
-            b't' => {
-                self.step = Step::T;
-                SCAN_CONTINUE
-            }
-            b'f' => {
-                self.step = Step::F;
-                SCAN_CONTINUE
-            }
-            b'n' => {
-                self.step = Step::N;
-                SCAN_CONTINUE
-            }
-            b'1'..=b'9' => {
-                self.step = Step::One;
-                SCAN_CONTINUE
-            }
-            _ => self.error(c, "looking for beginning of value"),
-        }
-    }
-
-    fn begin_string(&mut self, c: u8) -> u8 {
-        if is_space(c) {
-            return SCAN_CONTINUE;
+    let mut n = 1usize;
+    while n < b.len() {
+        let c = b[n];
+        if (b' '..0x80).contains(&c) && c != b'\\' && c != b'"' {
+            n += 1;
+            continue;
         }
         if c == b'"' {
-            self.step = Step::InString;
-            return SCAN_CONTINUE;
+            return Ok(n + 1);
         }
-        self.error(c, "looking for beginning of object key string")
+        let (r, rn) = decode_rune(&b[n..]);
+        if rn > 1 {
+            n += rn;
+            continue;
+        }
+        if r == u32::from(b'\\') {
+            if b.len() < n + 2 {
+                return Err(JErr::Eof);
+            }
+            match b[n + 1] {
+                b'/' | b'"' | b'\\' | b'b' | b'f' | b'n' | b'r' | b't' => n += 2,
+                b'u' => {
+                    if b.len() < n + 6 {
+                        if has_escaped_utf16_prefix(&b[n..], false) {
+                            return Err(JErr::Eof);
+                        }
+                        return Err(invalid_escape(&b[n..]));
+                    }
+                    if hex4(&b[n + 2..n + 6]).is_none() {
+                        return Err(invalid_escape(&b[n..n + 6]));
+                    }
+                    n += 6;
+                }
+                _ => return Err(invalid_escape(&b[n..n + 2])),
+            }
+            continue;
+        }
+        if r == 0xFFFD {
+            // !utf8.FullRune: a truncated sequence at the end of input.
+            if !full_rune(&b[n..]) {
+                return Err(JErr::Eof);
+            }
+            n += 1;
+            continue;
+        }
+        // r < ' '
+        return Err(invalid_char(
+            &b[n..],
+            "in string (expecting non-control character)",
+        ));
     }
+    Err(JErr::Eof)
+}
 
-    fn end_value(&mut self, c: u8) -> u8 {
-        let n = self.parse_state.len();
-        if n == 0 {
-            self.step = Step::EndTop;
-            self.end_top = true;
-            if !is_space(c) {
-                self.error(c, "after top-level value");
+/// `utf8.FullRune`
+fn full_rune(p: &[u8]) -> bool {
+    let n = p.len();
+    if n == 0 {
+        return false;
+    }
+    let x = p[0];
+    let need = if x < 0xC2 {
+        1
+    } else if x < 0xE0 {
+        2
+    } else if x < 0xF0 {
+        3
+    } else if x < 0xF5 {
+        4
+    } else {
+        1
+    };
+    if n >= need {
+        return true;
+    }
+    // An invalid continuation makes the rune "full" (it decodes as an error).
+    let accept_lo_hi = |i: usize, c: u8| -> bool {
+        let (lo, hi) = if i == 1 {
+            match x {
+                0xE0 => (0xA0, 0xBF),
+                0xED => (0x80, 0x9F),
+                0xF0 => (0x90, 0xBF),
+                0xF4 => (0x80, 0x8F),
+                _ => (0x80, 0xBF),
             }
-            return SCAN_END;
+        } else {
+            (0x80, 0xBF)
+        };
+        c >= lo && c <= hi
+    };
+    for (i, &c) in p.iter().enumerate().skip(1) {
+        if !accept_lo_hi(i, c) {
+            return true;
         }
-        if is_space(c) {
-            self.step = Step::EndValue;
-            return SCAN_CONTINUE;
+    }
+    false
+}
+
+/// `jsonwire.ConsumeNumber`
+fn consume_number(b: &[u8]) -> Result<usize, JErr> {
+    let mut n = 0usize;
+    if b.first() == Some(&b'-') {
+        n += 1;
+    }
+    if n >= b.len() {
+        return Err(JErr::Eof);
+    }
+    if b[n] == b'0' {
+        n += 1;
+    } else if (b'1'..=b'9').contains(&b[n]) {
+        n += 1;
+        while n < b.len() && b[n].is_ascii_digit() {
+            n += 1;
         }
-        match self.parse_state[n - 1] {
-            Ps::ObjectKey => {
-                if c == b':' {
-                    self.parse_state[n - 1] = Ps::ObjectValue;
-                    self.step = Step::BeginValue;
-                    return SCAN_CONTINUE;
-                }
-                self.error(c, "after object key")
-            }
-            Ps::ObjectValue => {
-                if c == b',' {
-                    self.parse_state[n - 1] = Ps::ObjectKey;
-                    self.step = Step::BeginString;
-                    return SCAN_CONTINUE;
-                }
-                if c == b'}' {
-                    self.pop();
-                    return SCAN_CONTINUE;
-                }
-                self.error(c, "after object key:value pair")
-            }
-            Ps::ArrayValue => {
-                if c == b',' {
-                    self.step = Step::BeginValue;
-                    return SCAN_CONTINUE;
-                }
-                if c == b']' {
-                    self.pop();
-                    return SCAN_CONTINUE;
-                }
-                self.error(c, "after array element")
+    } else {
+        return Err(invalid_char(&b[n..], "in number (expecting digit)"));
+    }
+    if n < b.len() && b[n] == b'.' {
+        n += 1;
+        if n >= b.len() {
+            return Err(JErr::Eof);
+        }
+        if !b[n].is_ascii_digit() {
+            return Err(invalid_char(&b[n..], "in number (expecting digit)"));
+        }
+        while n < b.len() && b[n].is_ascii_digit() {
+            n += 1;
+        }
+    }
+    if n < b.len() && (b[n] == b'e' || b[n] == b'E') {
+        n += 1;
+        if n < b.len() && (b[n] == b'-' || b[n] == b'+') {
+            n += 1;
+        }
+        if n >= b.len() {
+            return Err(JErr::Eof);
+        }
+        if !b[n].is_ascii_digit() {
+            return Err(invalid_char(&b[n..], "in number (expecting digit)"));
+        }
+        while n < b.len() && b[n].is_ascii_digit() {
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+fn consume_value(b: &[u8], pos: usize, depth: usize) -> Result<usize, JErr> {
+    let Some(&c) = b.get(pos) else {
+        return Err(JErr::Eof);
+    };
+    match c {
+        b'n' => Ok(pos + consume_literal(&b[pos..], "null")?),
+        b'f' => Ok(pos + consume_literal(&b[pos..], "false")?),
+        b't' => Ok(pos + consume_literal(&b[pos..], "true")?),
+        b'"' => Ok(pos + consume_string(&b[pos..])?),
+        b'-' | b'0'..=b'9' => Ok(pos + consume_number(&b[pos..])?),
+        b'{' => consume_object(b, pos, depth),
+        b'[' => consume_array(b, pos, depth),
+        _ => Err(invalid_char(&b[pos..], "at start of value")),
+    }
+}
+
+fn consume_object(b: &[u8], pos: usize, depth: usize) -> Result<usize, JErr> {
+    if depth == 10001 {
+        return Err(JErr::MaxDepth);
+    }
+    let mut pos = ws(b, pos + 1);
+    if pos >= b.len() {
+        return Err(JErr::Eof);
+    }
+    if b[pos] == b'}' {
+        return Ok(pos + 1);
+    }
+    let depth = depth + 1;
+    loop {
+        pos = ws(b, pos);
+        if pos >= b.len() {
+            return Err(JErr::Eof);
+        }
+        pos += consume_string(&b[pos..])?;
+        pos = ws(b, pos);
+        if pos >= b.len() {
+            return Err(JErr::Eof);
+        }
+        if b[pos] != b':' {
+            return Err(invalid_char(&b[pos..], "after object name (expecting ':')"));
+        }
+        pos = ws(b, pos + 1);
+        if pos >= b.len() {
+            return Err(JErr::Eof);
+        }
+        pos = consume_value(b, pos, depth)?;
+        pos = ws(b, pos);
+        if pos >= b.len() {
+            return Err(JErr::Eof);
+        }
+        match b[pos] {
+            b',' => pos += 1,
+            b'}' => return Ok(pos + 1),
+            _ => {
+                return Err(invalid_char(
+                    &b[pos..],
+                    "after object value (expecting ',' or '}')",
+                ));
             }
         }
     }
 }
 
-fn check_valid(data: &[u8]) -> Result<(), String> {
-    let mut s = Scanner::new();
-    for &c in data {
-        if s.feed(c) == SCAN_ERROR {
-            return Err(s.err.unwrap_or_default());
+fn consume_array(b: &[u8], pos: usize, depth: usize) -> Result<usize, JErr> {
+    if depth == 10001 {
+        return Err(JErr::MaxDepth);
+    }
+    let mut pos = ws(b, pos + 1);
+    if pos >= b.len() {
+        return Err(JErr::Eof);
+    }
+    if b[pos] == b']' {
+        return Ok(pos + 1);
+    }
+    let depth = depth + 1;
+    loop {
+        pos = ws(b, pos);
+        if pos >= b.len() {
+            return Err(JErr::Eof);
+        }
+        pos = consume_value(b, pos, depth)?;
+        pos = ws(b, pos);
+        if pos >= b.len() {
+            return Err(JErr::Eof);
+        }
+        match b[pos] {
+            b',' => pos += 1,
+            b']' => return Ok(pos + 1),
+            _ => {
+                return Err(invalid_char(
+                    &b[pos..],
+                    "after array element (expecting ',' or ']')",
+                ));
+            }
         }
     }
-    if s.eof() == SCAN_ERROR {
-        return Err(s.err.unwrap_or_default());
+}
+
+/// `CheckNextValue(last=true)` at the top level.
+fn check_valid(data: &[u8]) -> Result<(), String> {
+    let pos = ws(data, 0);
+    if pos >= data.len() {
+        return Err("unexpected end of JSON input".into());
+    }
+    if data[pos] == b',' || data[pos] == b':' {
+        return Err(jerr_message(&invalid_char(
+            &data[pos..],
+            "at start of value",
+        )));
+    }
+    let end = consume_value(data, pos, 1).map_err(|e| jerr_message(&e))?;
+    let p = ws(data, end);
+    if p < data.len() {
+        return Err(jerr_message(&invalid_char(
+            &data[p..],
+            "after top-level value",
+        )));
     }
     Ok(())
 }
@@ -721,7 +874,9 @@ struct Decoder<'a> {
 
 impl Decoder<'_> {
     fn skip_space(&mut self) {
-        while self.off < self.data.len() && is_space(self.data[self.off]) {
+        while self.off < self.data.len()
+            && matches!(self.data[self.off], b' ' | b'\t' | b'\r' | b'\n')
+        {
             self.off += 1;
         }
     }
@@ -795,7 +950,10 @@ impl Decoder<'_> {
             _ => {
                 let start = self.off;
                 while self.off < self.data.len()
-                    && matches!(self.data[self.off], b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E')
+                    && matches!(
+                        self.data[self.off],
+                        b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E'
+                    )
                 {
                     self.off += 1;
                 }

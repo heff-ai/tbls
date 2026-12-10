@@ -1,0 +1,6 @@
+{
+ "error": "operation error DynamoDB: ListTables, exceeded maximum number of attempts, 4, get identity: get credentials: failed to refresh cached credentials, failed to load credentials, exceeded maximum number of attempts, 3, request send failed, Get \"https://localhost:21891/creds\": tls: failed to verify certificate: x509: certificate signed by unknown authority",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

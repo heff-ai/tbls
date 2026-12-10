@@ -1,0 +1,113 @@
+{
+ "now": 1765000000,
+ "dsn": "dynamodb://ap-northeast-1",
+ "env": {
+  "AWS_CA_BUNDLE": "$FIXTURES/certs/ca.pem",
+  "AWS_PROFILE": "s",
+  "AWS_CONFIG_FILE": "$TMP/config",
+  "AWS_SHARED_CREDENTIALS_FILE": "$TMP/credentials",
+  "AWS_ENDPOINT_URL": "https://localhost:22210",
+  "AWS_ENDPOINT_URL_SSO": "https://localhost:22211",
+  "AWS_ENDPOINT_URL_SSO_OIDC": "https://localhost:22212"
+ },
+ "servers": [
+  {
+   "name": "ddb",
+   "port": 22210,
+   "tls": true,
+   "routes": [
+    {
+     "target": "ListTables",
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "L1"
+        ],
+        [
+         "X-Amz-Crc32",
+         "3022090326"
+        ]
+       ],
+       "body": "{\"TableNames\":[\"Alpha\"]}"
+      }
+     ]
+    },
+    {
+     "target": "DescribeTable",
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "D1"
+        ],
+        [
+         "X-Amz-Crc32",
+         "3502606272"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"Alpha\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/Alpha\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"},{\"AttributeName\":\"Sort\",\"AttributeType\":\"N\"},{\"AttributeName\":\"G\",\"AttributeType\":\"B\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"},{\"AttributeName\":\"Sort\",\"KeyType\":\"RANGE\"}],\"LocalSecondaryIndexes\":[{\"IndexName\":\"lsi\",\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"},{\"AttributeName\":\"G\",\"KeyType\":\"RANGE\"}],\"Projection\":{\"ProjectionType\":\"KEYS_ONLY\"},\"IndexSizeBytes\":0,\"ItemCount\":0}],\"GlobalSecondaryIndexes\":[{\"IndexName\":\"gsi\",\"KeySchema\":[{\"AttributeName\":\"G\",\"KeyType\":\"HASH\"}],\"Projection\":{\"ProjectionType\":\"INCLUDE\",\"NonKeyAttributes\":[\"x\"]},\"IndexStatus\":\"ACTIVE\",\"ProvisionedThroughput\":{\"ReadCapacityUnits\":1,\"WriteCapacityUnits\":1}}],\"StreamSpecification\":{\"StreamEnabled\":true,\"StreamViewType\":\"NEW_IMAGE\"},\"SSEDescription\":{\"Status\":\"ENABLED\",\"SSEType\":\"KMS\"}}}"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "sso",
+   "port": 22211,
+   "tls": true,
+   "routes": [
+    {
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/json"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "SSO1"
+        ]
+       ],
+       "body": "{\"roleCredentials\": {\"accessKeyId\": \"ASIASSO\", \"secretAccessKey\": \"ssosecret\", \"sessionToken\": \"ssotoken\", \"expiration\": 1765004000000}}"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "oidc",
+   "port": 22212,
+   "tls": true,
+   "routes": [
+    {
+     "replies": [
+      {
+       "status": 500,
+       "body": "unused"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "files": {
+  "$TMP/config": "[profile s]\nsso_session = my-sso\nsso_account_id = 123456789012\nsso_role_name = ReadOnly\nsso_region = eu-west-1\nregion = eu-west-1\n[sso-session my-sso]\nsso_region = us-east-1\nsso_start_url = https://my-sso-portal.awsapps.com/start\n",
+  "$TMP/credentials": "",
+  "$TMP/home/.aws/sso/cache/0ad374308c5a4e22f723adf10145eafad7c4031c.json": "{\"accessToken\": \"cachedtoken\", \"expiresAt\": \"2025-12-06T08:00:00Z\", \"region\": \"us-east-1\", \"startUrl\": \"https://my-sso-portal.awsapps.com/start\"}"
+ }
+}

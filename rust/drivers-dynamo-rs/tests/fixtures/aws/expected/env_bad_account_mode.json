@@ -1,0 +1,6 @@
+{
+ "error": "invalid value for environment variable, AWS_ACCOUNT_ID_ENDPOINT_MODE=sometimes, must be preferred/required/disabled",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

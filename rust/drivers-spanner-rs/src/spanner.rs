@@ -119,7 +119,11 @@ pub fn analyze(client: &mut Client<'_>, s: &mut Schema) -> Result<()> {
     let mut interleaves: Vec<Interleave> = Vec::new();
     client.query(TABLE_QUERY, |row| {
         let v = row.columns(&[Dst::NullStr, Dst::NullStr, Dst::NullStr])?;
-        let (name, parent, on_delete) = (get(&v, 0).string(), get(&v, 1).string(), get(&v, 2).string());
+        let (name, parent, on_delete) = (
+            get(&v, 0).string(),
+            get(&v, 1).string(),
+            get(&v, 2).string(),
+        );
         let t = s.alloc_table(Table {
             name: name.clone(),
             r#type: "BASIC TABLE".to_string(),
@@ -154,7 +158,10 @@ pub fn analyze(client: &mut Client<'_>, s: &mut Schema) -> Result<()> {
                 ..Default::default()
             },
         );
-        column_map.entry(table_name).or_default().insert(column_name, c);
+        column_map
+            .entry(table_name)
+            .or_default()
+            .insert(column_name, c);
         Ok(())
     })?;
 
@@ -168,7 +175,12 @@ pub fn analyze(client: &mut Client<'_>, s: &mut Schema) -> Result<()> {
             return Ok(());
         };
         let col = s.column_mut(c);
-        col.r#type = format!("{} ({}={})", col.r#type, get(&v, 2).string(), get(&v, 3).string());
+        col.r#type = format!(
+            "{} ({}={})",
+            col.r#type,
+            get(&v, 2).string(),
+            get(&v, 3).string()
+        );
         Ok(())
     })?;
 
@@ -245,10 +257,16 @@ pub fn analyze(client: &mut Client<'_>, s: &mut Schema) -> Result<()> {
     let mut relations = Vec::new();
     client.query(FK_QUERY, |row| {
         let v = row.columns(&[Dst::Str, Dst::Str, Dst::Str, Dst::Str, Dst::Str, Dst::Str])?;
-        let (table_name, constraint_name, columns) =
-            (get(&v, 0).string(), get(&v, 1).string(), get(&v, 2).string());
-        let (referenced_table_name, referenced_columns, delete_rule) =
-            (get(&v, 3).string(), get(&v, 4).string(), get(&v, 5).string());
+        let (table_name, constraint_name, columns) = (
+            get(&v, 0).string(),
+            get(&v, 1).string(),
+            get(&v, 2).string(),
+        );
+        let (referenced_table_name, referenced_columns, delete_rule) = (
+            get(&v, 3).string(),
+            get(&v, 4).string(),
+            get(&v, 5).string(),
+        );
         let Some(&t) = table_map.get(&table_name) else {
             return Ok(());
         };
@@ -257,8 +275,9 @@ pub fn analyze(client: &mut Client<'_>, s: &mut Schema) -> Result<()> {
         };
         let column_list = split(&columns);
         let referenced_column_list = split(&referenced_columns);
-        let mut def =
-            format!("FOREIGN KEY ({columns}) REFERENCES {referenced_table_name} ({referenced_columns})");
+        let mut def = format!(
+            "FOREIGN KEY ({columns}) REFERENCES {referenced_table_name} ({referenced_columns})"
+        );
         if !delete_rule.is_empty() && delete_rule != "NO ACTION" {
             def = format!("{def} ON DELETE {delete_rule}");
         }

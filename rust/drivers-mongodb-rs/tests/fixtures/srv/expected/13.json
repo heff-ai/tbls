@@ -1,0 +1,8 @@
+{
+ "dsn": "mongodb+srv://rs.mock.test:27017/mockdb?tls=false",
+ "error": "error parsing uri: URI with srv must not include a port number",
+ "extra": null,
+ "json": null,
+ "random": false,
+ "requests": ""
+}

@@ -4,14 +4,6 @@
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 
-/// Static credentials (`aws.Credentials` from the environment).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Credentials {
-    pub access_key_id: String,
-    pub secret_access_key: String,
-    pub session_token: Option<String>,
-}
-
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
@@ -32,63 +24,147 @@ pub fn payload_hash(payload: &[u8]) -> String {
     hex(&Sha256::digest(payload))
 }
 
-/// `v4` header value normalization: trim, collapse runs of spaces.
-fn canonical_value(v: &str) -> String {
-    v.split_whitespace().collect::<Vec<_>>().join(" ")
+/// `v4Internal.StripExcessSpaces`.
+pub fn strip_excess_spaces(s: &str) -> String {
+    let t = s.trim_end_matches(' ');
+    let t = t.trim_start_matches(' ');
+    if !t.contains("  ") {
+        return t.to_string();
+    }
+    let mut out = String::with_capacity(t.len());
+    let mut spaces = 0;
+    for c in t.chars() {
+        if c == ' ' {
+            if spaces == 0 {
+                out.push(c);
+            }
+            spaces += 1;
+        } else {
+            spaces = 0;
+            out.push(c);
+        }
+    }
+    out
 }
 
-/// The `Authorization` header value for a request.
-///
-/// `headers` are the headers to sign (name, value); `amz_date` is `YYYYMMDD'T'HHMMSS'Z'`;
-/// `query` is the canonical query string (empty here).
-#[allow(clippy::too_many_arguments)]
-pub fn authorization(
-    creds: &Credentials,
-    region: &str,
-    service: &str,
-    amz_date: &str,
-    method: &str,
-    path: &str,
-    query: &str,
-    headers: &[(String, String)],
-    payload_hash: &str,
-) -> String {
-    let mut hs: Vec<(String, String)> = headers
-        .iter()
-        .map(|(k, v)| (k.to_ascii_lowercase(), canonical_value(v)))
-        .collect();
-    hs.sort();
-    let signed: Vec<&str> = hs.iter().map(|(k, _)| k.as_str()).collect();
-    let signed = signed.join(";");
-    let mut canonical = format!("{method}\n{path}\n{query}\n");
-    for (k, v) in &hs {
-        canonical.push_str(k);
-        canonical.push(':');
-        canonical.push_str(v);
-        canonical.push('\n');
+/// Headers `v4.Signer` never signs.
+const IGNORED: &[&str] = &[
+    "Authorization",
+    "User-Agent",
+    "X-Amzn-Trace-Id",
+    "Expect",
+    "Transfer-Encoding",
+];
+
+/// What the signer signs.
+pub struct SignInput<'a> {
+    pub access_key_id: &'a str,
+    pub secret_access_key: &'a str,
+    pub region: &'a str,
+    pub service: &'a str,
+    /// `YYYYMMDD'T'HHMMSS'Z'`.
+    pub amz_date: &'a str,
+    pub method: &'a str,
+    /// The escaped canonical URI.
+    pub uri: &'a str,
+    /// The canonical query string.
+    pub query: &'a str,
+    /// The request's headers (canonical keys, values) at signing time.
+    pub headers: &'a [(String, Vec<String>)],
+    pub host: &'a str,
+    pub content_length: i64,
+    pub payload_hash: &'a str,
+}
+
+/// `httpSigner.Build` for header signing: the `Authorization` header value.
+pub fn authorization(i: &SignInput<'_>) -> String {
+    let mut names: Vec<String> = vec!["host".into()];
+    let mut signed: Vec<(String, Vec<String>)> = vec![("host".into(), vec![i.host.into()])];
+    if i.content_length > 0 {
+        names.push("content-length".into());
+        signed.push(("content-length".into(), vec![i.content_length.to_string()]));
     }
-    canonical.push('\n');
-    canonical.push_str(&signed);
-    canonical.push('\n');
-    canonical.push_str(payload_hash);
-    let date = amz_date.get(..8).unwrap_or(amz_date);
-    let scope = format!("{date}/{region}/{service}/aws4_request");
+    for (k, v) in i.headers {
+        if IGNORED.contains(&k.as_str()) || k.eq_ignore_ascii_case("content-length") {
+            continue;
+        }
+        let lk = k.to_ascii_lowercase();
+        if let Some(e) = signed.iter_mut().find(|(n, _)| *n == lk) {
+            e.1.extend(v.iter().cloned());
+            continue;
+        }
+        names.push(lk.clone());
+        signed.push((lk, v.clone()));
+    }
+    names.sort();
+    let signed_headers = names.join(";");
+    let mut canonical_headers = String::new();
+    for n in &names {
+        canonical_headers.push_str(n);
+        canonical_headers.push(':');
+        if n == "host" {
+            canonical_headers.push_str(&strip_excess_spaces(i.host));
+        } else if let Some((_, vs)) = signed.iter().find(|(k, _)| k == n) {
+            let parts: Vec<String> = vs
+                .iter()
+                .map(|v| crate::ini::go_trim_space(&strip_excess_spaces(v)).to_string())
+                .collect();
+            canonical_headers.push_str(&parts.join(","));
+        }
+        canonical_headers.push('\n');
+    }
+    let canonical = [
+        i.method,
+        i.uri,
+        i.query,
+        &canonical_headers,
+        &signed_headers,
+        i.payload_hash,
+    ]
+    .join("\n");
+    let date = i.amz_date.get(..8).unwrap_or(i.amz_date);
+    let scope = format!("{date}/{}/{}/aws4_request", i.region, i.service);
     let to_sign = format!(
-        "AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}",
+        "AWS4-HMAC-SHA256\n{}\n{scope}\n{}",
+        i.amz_date,
         hex(&Sha256::digest(canonical.as_bytes()))
     );
     let k_date = hmac(
-        format!("AWS4{}", creds.secret_access_key).as_bytes(),
+        format!("AWS4{}", i.secret_access_key).as_bytes(),
         date.as_bytes(),
     );
-    let k_region = hmac(&k_date, region.as_bytes());
-    let k_service = hmac(&k_region, service.as_bytes());
+    let k_region = hmac(&k_date, i.region.as_bytes());
+    let k_service = hmac(&k_region, i.service.as_bytes());
     let k_signing = hmac(&k_service, b"aws4_request");
     let signature = hex(&hmac(&k_signing, to_sign.as_bytes()));
     format!(
-        "AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={signed}, Signature={signature}",
-        creds.access_key_id
+        "AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={signed_headers}, Signature={signature}",
+        i.access_key_id
     )
+}
+
+/// `httpbinding.EscapePath(path, false)`.
+pub fn escape_path(path: &str) -> String {
+    let mut out = String::new();
+    for &c in path.as_bytes() {
+        if c.is_ascii_alphanumeric() || matches!(c, b'-' | b'.' | b'_' | b'~' | b'/') {
+            out.push(char::from(c));
+        } else {
+            out.push_str(&format!("%{c:02X}"));
+        }
+    }
+    out
+}
+
+/// `v4Internal.EncodeQuery`: sorted `key=value` pairs, `url.QueryEscape` with `%20`.
+pub fn encode_query(params: &[(String, String)]) -> String {
+    let enc = |s: &str| gohttp::url::query_escape(s).replace('+', "%20");
+    let mut p: Vec<(String, String)> = params.iter().map(|(k, v)| (enc(k), enc(v))).collect();
+    p.sort();
+    p.iter()
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect::<Vec<_>>()
+        .join("&")
 }
 
 /// `YYYYMMDD'T'HHMMSS'Z'` for seconds since the Unix epoch (UTC).
@@ -133,59 +209,53 @@ mod tests {
     /// request (see tests/fixtures/generator/sigv4.go.txt).
     #[test]
     fn matches_go_signer() {
-        let creds = Credentials {
-            access_key_id: "AKIDEXAMPLE".to_string(),
-            secret_access_key: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY".to_string(),
-            session_token: None,
-        };
         let body = br#"{"TableName":"Forum"}"#;
         let h = |token: Option<&str>| {
             let mut v = vec![
-                ("Content-Length".to_string(), body.len().to_string()),
                 (
                     "Content-Type".to_string(),
-                    "application/x-amz-json-1.0".to_string(),
+                    vec!["application/x-amz-json-1.0".to_string()],
                 ),
-                ("Host".to_string(), "localhost:18000".to_string()),
-                ("X-Amz-Date".to_string(), "20150830T123600Z".to_string()),
+                ("X-Amz-Date".to_string(), vec!["20150830T123600Z".to_string()]),
                 (
                     "X-Amz-Target".to_string(),
-                    "DynamoDB_20120810.DescribeTable".to_string(),
+                    vec!["DynamoDB_20120810.DescribeTable".to_string()],
                 ),
             ];
             if let Some(t) = token {
-                v.push(("X-Amz-Security-Token".to_string(), t.to_string()));
+                v.push(("X-Amz-Security-Token".to_string(), vec![t.to_string()]));
             }
             v
         };
-        let got = authorization(
-            &creds,
-            "ap-northeast-1",
-            "dynamodb",
-            "20150830T123600Z",
-            "POST",
-            "/",
-            "",
-            &h(None),
-            &payload_hash(body),
-        );
-        assert_eq!(got, GO_SIGNATURE);
-        let creds = Credentials {
-            session_token: Some("session-token".to_string()),
-            ..creds
+        let hash = payload_hash(body);
+        let sign = |headers: &[(String, Vec<String>)]| {
+            authorization(&SignInput {
+                access_key_id: "AKIDEXAMPLE",
+                secret_access_key: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+                region: "ap-northeast-1",
+                service: "dynamodb",
+                amz_date: "20150830T123600Z",
+                method: "POST",
+                uri: "/",
+                query: "",
+                headers,
+                host: "localhost:18000",
+                content_length: body.len() as i64,
+                payload_hash: &hash,
+            })
         };
-        let got = authorization(
-            &creds,
-            "ap-northeast-1",
-            "dynamodb",
-            "20150830T123600Z",
-            "POST",
-            "/",
-            "",
-            &h(Some("session-token")),
-            &payload_hash(body),
+        assert_eq!(sign(&h(None)), GO_SIGNATURE);
+        assert_eq!(sign(&h(Some("session-token"))), GO_SIGNATURE_TOKEN);
+    }
+
+    #[test]
+    fn helpers() {
+        assert_eq!(strip_excess_spaces("  a  b   c "), "a b c");
+        assert_eq!(escape_path("/a b/é"), "/a%20b/%C3%A9");
+        assert_eq!(
+            encode_query(&[("role_name".into(), "a b+c".into()), ("account_id".into(), "1".into())]),
+            "account_id=1&role_name=a%20b%2Bc"
         );
-        assert_eq!(got, GO_SIGNATURE_TOKEN);
     }
 
     const GO_SIGNATURE: &str = "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/ap-northeast-1/dynamodb/aws4_request, SignedHeaders=content-length;content-type;host;x-amz-date;x-amz-target, Signature=22c31d1b1fbd3cb81ac47a68e23c7524d32d6164c269c4c937c3fa118d8dc6ed";

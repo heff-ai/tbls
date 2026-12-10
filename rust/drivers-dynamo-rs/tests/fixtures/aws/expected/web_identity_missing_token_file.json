@@ -1,0 +1,6 @@
+{
+ "error": "operation error DynamoDB: ListTables, get identity: get credentials: failed to refresh cached credentials, failed to retrieve jwt from provide source, unable to read file at $TMP/nope: open $TMP/nope: no such file or directory",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

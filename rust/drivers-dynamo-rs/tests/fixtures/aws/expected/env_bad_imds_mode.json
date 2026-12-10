@@ -1,0 +1,6 @@
+{
+ "error": "invalid value for environment variable, AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE=IPv5, unknown EC2 IMDS endpoint mode, must be either IPv6 or IPv4",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

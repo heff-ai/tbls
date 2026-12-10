@@ -1,0 +1,6 @@
+{
+ "error": "invalid endpoint host, \"192.0.2.10\", only loopback/ecs/eks hosts are allowed",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

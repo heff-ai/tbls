@@ -1,0 +1,213 @@
+# drivers-bq-rs
+
+Pure-Rust port of tbls `drivers/bq/bq.go` and the BigQuery half of `datasource/gcp.go`
+(`AnalyzeBigquery`, `NewBigqueryClient`), as built with `cloud.google.com/go/bigquery` v1.86.2,
+`google.golang.org/api` v0.304.0 (`bigquery/v2`), `cloud.google.com/go/auth` and Go 1.27.3.
+There is no Go runtime and no C, FFI or WASM. Errors are `schema_rs::Error::Go(exact text tbls
+prints)` or `Error::Unsupported(reason)`; an unsupported case is a decline, never a silent
+difference.
+
+## API
+
+```rust
+// What datasource.AnalyzeBigquery does after datasource-rs parsed the DSN:
+pub fn analyze_bigquery(project_id: &str, dataset_id: &str, schema_name: &str,
+                        env: &[(String, String)]) -> schema_rs::Result<Schema>;
+// The same, with test knobs (endpoint override, auth context, retry sleeper, attempt cap):
+pub fn analyze_bigquery_with(project_id, dataset_id, schema_name, env, opts: Options) -> Result<Schema>;
+pub struct Options { pub endpoint: Option<String>, pub ctx: Option<gcpauth::Ctx>,
+                     pub sleeper: Option<api::Sleeper>, pub max_attempts: Option<usize> }
+pub struct Bigquery;  // Bigquery::new(project, dataset, env, opts)?.analyze(&mut s)?, .info()
+pub fn info() -> schema_rs::Driver;              // name "bigquery", dict Comment -> Description
+pub fn process_ctx(env) -> gcpauth::Ctx;         // GoHttpTransport + process env + DSN overlay
+```
+
+`Options::default()` is exactly tbls. Tbls has no endpoint option, so `endpoint` is for tests
+only.
+
+### Glue (cmd-rs `source.rs`, datasource-rs)
+
+datasource-rs already returns `Analysis::Bigquery { project_id, dataset_id, schema_name, env }`
+for `bq://` and `bigquery://` DSNs. Here `env` holds what Go `os.Setenv`s from
+`creds=` / `credentials=` / `google_application_credentials=`. Add this arm next to the DynamoDB
+one:
+
+```rust
+Analysis::Bigquery { project_id, dataset_id, schema_name, env } => {
+    return Ok(drivers_bq_rs::analyze_bigquery(&project_id, &dataset_id, &schema_name, &env)?);
+}
+```
+
+Then `c.modify_schema(&mut s)` runs as for every other source. On `Error::Go(m)`, print `m`
+(`fmt.Println(err)`, exit 1). `Error::Unsupported` declines. Add
+`drivers-bq-rs = { path = "../drivers-bq-rs" }` to cmd-rs. `gcpauth` keeps its process state
+in `ProcessState::global()`, so one process means one auth state, as in Go.
+
+## What is reproduced
+
+- **Client construction.** gcpauth does credentials: ADC, credential files,
+  `GOOGLE_APPLICATION_CREDENTIALS_JSON`, impersonation, quota project, universe domain, with
+  `bigquery: constructing client: ` where Go adds it. The endpoint is
+  `https://bigquery.<GOOGLE_CLOUD_UNIVERSE_DOMAIN|googleapis.com>/bigquery/v2/`.
+  `detect.ProjectID` only reacts to the sentinel.
+- **Calls, in tbls' order.** First `datasets.get`. Then `tables.list` with Go's iterator: a
+  page is fetched whenever the buffer is empty, `pageToken=` is always sent (empty on the first
+  page), and empty pages that carry a token are followed. Each listed table gets a `tables.get`,
+  using the project, dataset and table IDs from its `tableReference`.
+- **Requests.**
+  - Query: `alt=json&prettyPrint=false`, with `pageToken` sorted in.
+  - Path: `{+var}` reserved URI-template expansion into `Path`/`RawPath`, then Go's
+    `EscapedPath`. So `?` and `#` in an ID make Go escape the whole path, and `/` stays a path
+    separator. That last one is a Go bug, kept.
+  - Headers: `User-Agent: gcloud-golang-bigquery/1.86.2`,
+    `X-Goog-Api-Client: gl-go/1.27.3 gccl/1.86.2`, `Authorization`, `X-Goog-User-Project`, and
+    `Accept-Encoding: gzip`, which gohttp adds with transparent gunzip.
+- **Responses.**
+  - Decoding is `json.Unmarshal` into the Go types, as Go 1.27's json/v2-backed v1 does it.
+    `src/gotypes.rs` is generated from a `reflect` dump of the 183 reachable types. All decode
+    rules and error texts (merges, `,string` ints, gensupport floats and the rest) are listed
+    in `src/gojson.rs`.
+  - The `bqTo*` conversions follow, including their errors (`bigquery: invalid access value`,
+    base64 `illegal base64 data at input byte N` in Bigtable qualifiers) and their panics, which
+    decline.
+- **Errors.**
+  - `googleapi.CheckResponseWithBody`: the JSON object form and the `[...]` array form, the
+    `Error()` text, `Details` re-encoded the way `json.Encoder` does with `SetIndent("", "  ")`
+    (sorted keys, HTML escaping, Go float format), `TrimSpace`, and the partial body when a
+    body read fails.
+  - 304 and 204 handling. `*url.Error` texts `Get "<url>": ...`, both for transport failures
+    and for per-request auth failures.
+- **`runWithRetry`.** gax backoff of 1s, x2, max 32s with full jitter, and it never gives up,
+  because tbls' context never ends. Retried:
+  - `backendError` and `rateLimitExceeded` reasons, and codes 500/502/503/504 (the JSON code
+    when present);
+  - `connection refused` / `connection reset`, `i/o timeout`, TLS handshake timeouts, and
+    `io.ErrUnexpectedEOF` (truncated bodies);
+  - auth errors that gcpauth marks retryable.
+- **Driver (`bq.go`).**
+  - Dataset description and labels: `k:v`, stable-sorted.
+  - Table name: `strings.Split(FullID, dataset+".")[1:]` joined.
+  - Columns: nested `RECORD`s become `a.b.c`, and `Nullable = mode != REQUIRED`.
+  - Views get `ReferencedTables` from `ddl.ParseReferencedTables`; a name that is not found
+    becomes an external table.
+
+## Unsupported (declines)
+
+- **Go would crash (nil dereference panics).** The body is `null`, or there is a `null`
+  element in `tables`, `access`, schema `fields` (also external `schema.fields`), Bigtable
+  `columnFamilies`/`columns`, `foreignKeys` or `columnReferences`. Also: a table-list entry
+  without `tableReference`, a foreign key without `referencedTable`, an access `dataset` entry
+  without `dataset`.
+- **Logging.** `GOOGLE_SDK_GO_LOGGING_LEVEL=debug|info|warn|error`: the Go client then logs
+  requests to stderr.
+- **Universe domain.** A `GOOGLE_CLOUD_UNIVERSE_DOMAIN` that is not UTF-8 or has characters
+  outside `[A-Za-z0-9.-]`. Go's `ResolveRelative` and `url.Parse` paths for it are not
+  reproduced; for a host with a space, Go panics.
+- **Project detection.** Project `*detect-project-id*`.
+- **Redirects.** A 301/302/303/307/308 with a `Location`. Go's client follows it and
+  re-authenticates each hop in its transport. BigQuery does not redirect.
+- **Non-UTF-8 bodies.** Error bodies with invalid UTF-8 where Go prints the raw body.
+- **gensupport float fields** (`view.privacyPolicy.differentialPrivacyPolicy`, legacy
+  `model.trainingRuns`):
+  - a float error after another decoding error (json/v2 legacy precedence);
+  - a type error inside those objects (Go's text from the inner `Unmarshal`).
+
+  Valid values (numbers, `"NaN"`, `"Infinity"`, `"-Infinity"`) and the first bad float
+  (`bad float string "x"`, `data not float or string`) are reproduced.
+- **Inherited declines.**
+  - gcpauth: gdch, AWS/executable/X.509 external accounts, mTLS/S2A, and its other listed
+    cases. See crates/gcpauth/README.md.
+  - gohttp: TLS/HTTP edge cases. See crates/gohttp/README.md.
+  - The JSON syntax-error texts gcpauth's scanner does not reproduce (runes beyond Latin-1).
+  - ddl-rs declines.
+- **One cosmetic difference, not a decline.** Go's transport speaks HTTP/2 to Google, while
+  gohttp speaks HTTP/1.1. Requests and responses carry the same content.
+- **Retry classification.** gohttp reports error texts only, so the `Timeout()` /
+  `io.ErrUnexpectedEOF` chain that `retryableError` walks is derived from the text. This only
+  steers retries, never the text that is printed.
+
+## Proof (ADR-008; every comparison 0 mismatches)
+
+| Test | Oracle | Result |
+|---|---|---|
+| `tests/replay.rs` `replay_matches_go` (offline, no Go, no network) | 65 scenarios recorded from the real `./tbls` (Go 1.27.3) talking to `tests/probes/fakebq.go.txt` through an HTTPS MITM proxy: stdout, exit status, docs, every API request (method, URI, headers) and token requests | 65/65 identical, 311 API requests identical |
+| same scenarios, scratch run of both real binaries through the MITM proxy (TLS, proxy, OAuth exchange, gzip; no normalization) | `e2e.py` + `cmp.py` | 60 fake-server + 5 emulator cases: identical (363 recorded requests incl. token exchanges); 0 declines |
+| `tests/replay.rs` `sample_docs_reproduced` | the repository's recorded `sample/bigquery_crypto_zcash` and `sample/bigquery_census_bureau_international` docs | 14/14 markdown files byte-identical |
+| Go vs recorded samples (scratch) | `./tbls doc` against the fake serving those datasets | 14/14 identical, so the fake responses are faithful |
+| `tests/json_corpus.rs` | `tests/probes/jsoncheck.go.txt`: `json.Unmarshal` + the client's `bqTo*` conversions (via `go:linkname`) + `googleapi.CheckResponseWithBody`, over 4,000 random mutations of realistic bodies | 3,930 identical, 47 Go panics declined, 23 documented declines, 0 mismatches |
+| goccy/bigquery-emulator (ghcr.io, `sha256:f4e428d2…`) | both binaries through the MITM proxy forwarding to the emulator (nested/repeated records, view made by DDL, table description/labels via PATCH, 404 dataset and project); responses frozen into `tests/fixtures/cases/emu_*.json` | 5/5 identical, also replayed offline |
+
+**What the scenarios cover**
+
+- Labels, nested and repeated records, every table type:
+  - view, materialized view, external CSV/Bigtable, snapshot, clone;
+  - primary and foreign keys, partitioning, clustering, streaming buffer;
+  - a differential-privacy view.
+- `FullID` edge cases, cross-dataset references, paging (an empty page with a token, tokens
+  with `+/=`, 120 tables over 3 pages).
+- Status 204 and 304. Table IDs with spaces, Unicode, `? # / % [ ] ! $ & ' ( ) * + , ; = : @ { } " \` and tab. Dataset escaping.
+- Both DSN schemes and all three credential parameters, `GOOGLE_APPLICATION_CREDENTIALS`, and
+  the quota project from the file and from the environment.
+- Error bodies:
+  - 404, 403 with details, multiple errors, the array form, plain text, empty, a code
+    mismatch, whitespace trimming;
+  - retries: 500, 503 `backendError`, 400 `rateLimitExceeded`, a JSON code of 504, 502,
+    truncated bodies on 200 and on 500, a connection closed before the response;
+  - no retry on 429 `quotaExceeded`.
+- Bad bodies: JSON syntax errors, trailing data, type errors at depth, quoted-int errors,
+  HTML, invalid access entries, invalid Bigtable base64, a bad privacy-policy float.
+- Token errors: `invalid_grant`, and a 500 that is retried forever in both Go and Rust. A
+  missing or invalid credentials file. A universe-domain match and mismatch. An invalid
+  `GOOGLE_APPLICATION_CREDENTIALS_JSON`. An invalid impersonation lifetime.
+
+Fixtures live in `tests/fixtures/`:
+
+- `cases/` holds the scenarios, `go/` Go's recorded results.
+- `json/` holds the corpus and Go's outputs.
+- `gotypes.json` is the reflect dump.
+
+The probes are in `tests/probes/`; its README explains how to rebuild and re-record them.
+
+**Live (network + credentials).**
+`BQ_LIVE_DSN='bq://project/dataset[?creds=...]' [BQ_LIVE_GO_TBLS=/path/to/tbls] cargo test --test live -- --nocapture`.
+It prints the schema JSON and, with the Go binary, asserts byte equality with
+`tbls out -t json`. Without `BQ_LIVE_DSN` it skips.
+
+## Pure Rust
+
+`cargo tree -e normal,build --target all` lists 112 crates: schema-rs, gcpauth, gohttp, gonet,
+rustls 0.23 with rustls-rustcrypto, the RustCrypto stack (rsa, sha2, p256/p384, aes-gcm,
+chacha20poly1305, ed25519/x25519-dalek), miniz_oxide, base64, libc/getrandom (OS bindings),
+and build-time helpers (proc-macro2/quote/syn, autocfg, rustc_version). None of these appear:
+`*-sys`, `cc`, `bindgen`, `cmake`, a `links =` key, ring, aws-lc-rs, openssl, native-tls, or
+WASM. `ring` appears in Cargo.lock as an unused optional package of rustls; it is not in any
+resolved graph (`cargo tree -i ring -e all --target all` prints nothing). The dev-only
+dependencies are datasource-rs, config-rs, output-md-rs and serde_json, for tests and the
+`bqtbls` example.
+
+## Requires live-account verification
+
+The following cannot be proved offline. Everything above was proved against Go on a scripted
+fake server and on the open-source emulator, not against Google.
+
+1. **The real `bigquery.googleapis.com` over TLS.** Go negotiates HTTP/2 there and gohttp uses
+   HTTP/1.1. The response content is expected to be equal, including gzip, but the protocol
+   path differs.
+2. **Real OAuth flows.**
+   - The service-account JWT exchange, authorized-user refresh, gcloud ADC, GCE metadata
+     tokens, impersonation via iamcredentials, and workload identity.
+   - gcpauth proves these against fakes only.
+   - It also needs checking that Google accepts gohttp's TLS ClientHello: rustls-rustcrypto
+     offers no X25519MLKEM768 and no CBC suites.
+3. **Real response shapes.**
+   - Payloads seen only in production: BigLake/Iceberg tables, external catalog options,
+     table replicas, real differential-privacy views, legacy model tables.
+   - Their every field is type-checked against the v0.304.0 types. Their actual JSON, beyond
+     the API reference, was not observed.
+4. **Real pagination tokens and error bodies:** the `details` payloads (ErrorInfo/Help) and the
+   `status` strings the service emits.
+5. **Retry behavior against real 5xx/429 and rate limits.** The backoff and the endless retry
+   are reproduced, but not observed live.
+6. **The current public datasets.** `make doc_bigquery` / `test_bigquery` against
+   `bigquery-public-data` (which changed since `sample/` was recorded): compare `tbls out -t json`
+   from both builds with `tests/live.rs` (`BQ_LIVE_GO_TBLS`).

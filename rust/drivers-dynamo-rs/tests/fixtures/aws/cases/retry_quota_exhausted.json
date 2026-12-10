@@ -1,0 +1,1776 @@
+{
+ "now": 1765000000,
+ "dsn": "dynamodb://ap-northeast-1",
+ "env": {
+  "AWS_ACCESS_KEY_ID": "AKIDEXAMPLE",
+  "AWS_SECRET_ACCESS_KEY": "SECRETKEYEXAMPLE",
+  "AWS_CA_BUNDLE": "$FIXTURES/certs/ca.pem",
+  "AWS_ENDPOINT_URL": "https://localhost:21430"
+ },
+ "servers": [
+  {
+   "name": "ddb",
+   "port": 21430,
+   "tls": true,
+   "routes": [
+    {
+     "target": "ListTables",
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "L"
+        ],
+        [
+         "X-Amz-Crc32",
+         "876519799"
+        ]
+       ],
+       "body": "{\"TableNames\":[\"T00\",\"T01\",\"T02\",\"T03\",\"T04\",\"T05\",\"T06\",\"T07\",\"T08\",\"T09\",\"T10\",\"T11\",\"T12\",\"T13\",\"T14\",\"T15\",\"T16\",\"T17\",\"T18\",\"T19\",\"T20\",\"T21\",\"T22\",\"T23\"]}"
+      }
+     ]
+    },
+    {
+     "target": "DescribeTable",
+     "replies": [
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT00"
+        ],
+        [
+         "X-Amz-Crc32",
+         "3106492755"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T00\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T00\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT01"
+        ],
+        [
+         "X-Amz-Crc32",
+         "1271379866"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T01\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T01\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT02"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2273680000"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T02\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T02\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT03"
+        ],
+        [
+         "X-Amz-Crc32",
+         "1969978441"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T03\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T03\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT04"
+        ],
+        [
+         "X-Amz-Crc32",
+         "3295725301"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T04\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T04\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT05"
+        ],
+        [
+         "X-Amz-Crc32",
+         "916332604"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T05\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T05\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT06"
+        ],
+        [
+         "X-Amz-Crc32",
+         "4208725286"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T06\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T06\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT07"
+        ],
+        [
+         "X-Amz-Crc32",
+         "137554927"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T07\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T07\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT08"
+        ],
+        [
+         "X-Amz-Crc32",
+         "1134198303"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T08\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T08\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT09"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2977208534"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T09\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T09\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT10"
+        ],
+        [
+         "X-Amz-Crc32",
+         "1533265313"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T10\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T10\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT11"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2844599144"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T11\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T11\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT12"
+        ],
+        [
+         "X-Amz-Crc32",
+         "1708068466"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T12\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T12\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT13"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2535581883"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T13\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T13\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT14"
+        ],
+        [
+         "X-Amz-Crc32",
+         "641356295"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T14\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T14\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT15"
+        ],
+        [
+         "X-Amz-Crc32",
+         "3570709710"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T15\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T15\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT16"
+        ],
+        [
+         "X-Amz-Crc32",
+         "412522964"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T16\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T16\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT17"
+        ],
+        [
+         "X-Amz-Crc32",
+         "3933765405"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T17\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T17\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT18"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2714823405"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T18\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T18\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT19"
+        ],
+        [
+         "X-Amz-Crc32",
+         "1396575268"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T19\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T19\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT20"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2798485238"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T20\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T20\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT21"
+        ],
+        [
+         "X-Amz-Crc32",
+         "1411618879"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T21\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T21\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT22"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2556540197"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T22\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T22\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 500,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "F"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2355996153"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalServerError\",\"message\":\"flaky\"}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "DT23"
+        ],
+        [
+         "X-Amz-Crc32",
+         "1787778028"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"T23\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/T23\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

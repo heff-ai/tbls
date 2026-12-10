@@ -373,12 +373,14 @@ impl Builder {
                     let j = match term.op {
                         tk::ID | tk::STRING => match self.tab.col_index(&term.token) {
                             Some(j) => j,
-                            None => {
+                            // A double-quoted name that is no column is a string (DQS).
+                            None if term.op == tk::ID && term.has(crate::ast::ep::DBL_QUOTED) => {
                                 return Err(
                                     "expressions prohibited in PRIMARY KEY and UNIQUE constraints"
                                         .into(),
                                 );
                             }
+                            None => return Err(format!("no such column: {}", term.token)),
                         },
                         _ => {
                             return Err(
@@ -782,77 +784,142 @@ impl Schema {
     }
 }
 
+/// A build error during the schema load whose message is not known to be SQLite's: the
+/// statement answers `Unsupported`.
 fn corrupt(name: &str, why: impl std::fmt::Display) -> Error {
     Error::Unsupported(format!("malformed database schema ({name}) - {why}"))
 }
 
-/// A text value as `sqlite3InitCallback` sees it: `sqlite3_column_text`, a C string (cut at
-/// the first NUL).
-fn text(v: &Value) -> Option<&str> {
-    match v {
-        Value::Text(s) => s.split('\0').next(),
-        _ => None,
+/// An error SQLite reports (exactly) while preparing a schema statement during the load: the
+/// detail `corruptSchema` appends ("" for the errors that leave it to corruptSchema).
+fn sql_err(why: impl Into<String>) -> Error {
+    Error::Sqlite(why.into())
+}
+
+/// `corruptSchema`: "malformed database schema (NAME)" plus " - DETAIL" when there is one.
+fn malformed(name: Option<&str>, extra: &str) -> Error {
+    let name = name.unwrap_or("?");
+    if extra.is_empty() {
+        Error::Sqlite(format!("malformed database schema ({name})"))
+    } else {
+        Error::Sqlite(format!("malformed database schema ({name}) - {extra}"))
     }
 }
 
-/// `sqlite3GetUInt32` on the text form of the rootpage column.
-fn rootpage(v: &Value) -> Option<u32> {
-    match v {
-        Value::Integer(i) => u32::try_from(*i).ok(),
-        Value::Text(s) if !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()) => {
-            s.parse::<u64>().ok().and_then(|n| u32::try_from(n).ok())
+/// `sqlite3_column_text` of a schema column as `sqlite3InitCallback` gets it: a C string (cut
+/// at the first NUL), or NULL. A REAL (`%!.15g`) or a BLOB that is not UTF-8 is not ported.
+fn argv(v: &Value) -> Result<Option<String>, Error> {
+    let cut = |s: &str| s.split('\0').next().unwrap_or_default().to_string();
+    Ok(match v {
+        Value::Null => None,
+        Value::Integer(i) => Some(i.to_string()),
+        Value::Text(s) => Some(cut(s)),
+        Value::Blob(b) => Some(cut(std::str::from_utf8(b).map_err(|_| {
+            Error::Unsupported("a schema column holds a BLOB that is not UTF-8".into())
+        })?)),
+        Value::Real(_) => {
+            return Err(Error::Unsupported(
+                "a schema column holds a REAL (%!.15g text not ported)".into(),
+            ));
         }
-        _ => None,
-    }
+    })
 }
 
-/// Load the schema from the rows of `sqlite_schema` (rowid order), as `sqlite3InitOne` does.
-/// `mx_page` is the database size in pages. Every condition SQLite reports as a malformed
-/// schema (or that this port cannot read) is `Unsupported`.
+/// `sqlite3GetUInt32`.
+fn get_uint32(z: &str) -> Option<u32> {
+    let b = z.as_bytes();
+    let mut v: u64 = 0;
+    let mut i = 0;
+    while let Some(c) = b.get(i).filter(|c| c.is_ascii_digit()) {
+        v = v * 10 + u64::from(c - b'0');
+        if v > 4_294_967_296 {
+            return None;
+        }
+        i += 1;
+    }
+    if i == 0 || i != b.len() {
+        return None;
+    }
+    Some(v as u32)
+}
+
+/// Load the schema from the rows of `sqlite_schema` (rowid order), as `sqlite3InitOne` and
+/// `sqlite3InitCallback` do. `mx_page` is the database size in pages. The first row SQLite
+/// reports as a malformed schema decides the error (`corruptSchema` keeps its first message);
+/// what this port cannot reproduce is `Unsupported`.
 pub fn load(rows: &[MasterRow], mx_page: u32) -> Result<Schema, Error> {
     let mut schema = Schema::default();
     for row in rows {
-        let (Some(ty), Some(name), Some(tbl)) =
-            (text(&row.typ), text(&row.name), text(&row.tbl_name))
-        else {
-            return Err(corrupt("?", "type, name or tbl_name is not text"));
+        let ty = argv(&row.typ)?;
+        let name = argv(&row.name)?;
+        let tbl = argv(&row.tbl_name)?;
+        let root = argv(&row.rootpage)?;
+        let sql = argv(&row.sql)?;
+        let nm = name.as_deref();
+        let Some(root) = root else {
+            return Err(malformed(nm, ""));
         };
-        let Some(root) = rootpage(&row.rootpage) else {
-            return Err(corrupt(name, "invalid rootpage"));
-        };
-        let sql = match &row.sql {
-            Value::Text(s) => s.split('\0').next(),
-            Value::Null => None,
-            _ => return Err(corrupt(name, "sql is not text")),
-        };
-        match sql {
+        match sql.as_deref() {
             Some(s)
-                if s.len() >= 2
-                    && s.as_bytes()
-                        .get(..2)
-                        .is_some_and(|p| p.eq_ignore_ascii_case(b"cr")) =>
+                if s.as_bytes()
+                    .get(..2)
+                    .is_some_and(|p| p.eq_ignore_ascii_case(b"cr")) =>
             {
-                if root > mx_page && mx_page > 0 {
-                    return Err(corrupt(name, "invalid rootpage"));
+                let tnum = get_uint32(&root);
+                // The bad root page is reported, but the statement is still prepared.
+                let bad_root = match tnum {
+                    None => true,
+                    Some(t) => t > mx_page && mx_page > 0,
+                };
+                let r = load_stmt(
+                    &mut schema,
+                    ty.as_deref(),
+                    nm,
+                    tbl.as_deref(),
+                    tnum.unwrap_or(0),
+                    s,
+                );
+                if bad_root {
+                    return Err(malformed(nm, "invalid rootpage"));
                 }
-                load_stmt(&mut schema, ty, name, tbl, root, s)?;
+                match r {
+                    Ok(()) => {}
+                    Err(Error::Sqlite(m)) if m == crate::parser::TRAILING => {
+                        return Err(malformed(nm, ""));
+                    }
+                    Err(Error::Sqlite(m)) => return Err(malformed(nm, &m)),
+                    Err(e) => return Err(e),
+                }
             }
-            Some(s) if !s.is_empty() => return Err(corrupt(name, "unexpected SQL")),
+            Some(s) if !s.is_empty() => return Err(malformed(nm, "")),
+            _ if nm.is_none() => return Err(malformed(nm, "")),
             _ => {
                 // An index created for a PRIMARY KEY or UNIQUE constraint: record its root page.
+                let iname = nm.unwrap_or_default();
                 let Some(t) = schema
                     .tables
                     .iter_mut()
-                    .find(|t| t.indexes.iter().any(|i| stricmp(&i.name, name)))
+                    .find(|t| t.indexes.iter().any(|i| stricmp(&i.name, iname)))
                 else {
-                    return Err(corrupt(name, "orphan index"));
+                    return Err(malformed(nm, "orphan index"));
                 };
                 let t = Arc::make_mut(t);
-                if root < 2 || root > mx_page || t.indexes.iter().any(|i| i.tnum == root) {
-                    return Err(corrupt(name, "invalid rootpage"));
+                let tnum = get_uint32(&root);
+                let bad = match tnum {
+                    None => true,
+                    Some(r) => {
+                        r < 2
+                            || r > mx_page
+                            || t.indexes
+                                .iter()
+                                .any(|i| i.tnum == r && !stricmp(&i.name, iname))
+                    }
+                };
+                if let Some(i) = t.indexes.iter_mut().find(|i| stricmp(&i.name, iname)) {
+                    i.tnum = tnum.unwrap_or(0);
                 }
-                if let Some(i) = t.indexes.iter_mut().find(|i| stricmp(&i.name, name)) {
-                    i.tnum = root;
+                if bad {
+                    return Err(malformed(nm, "invalid rootpage"));
                 }
             }
         }
@@ -865,52 +932,182 @@ fn not_ported(e: &str) -> bool {
     e.contains("not ported")
 }
 
+/// Build errors of build.c whose text this port reproduces exactly (the others, if any are
+/// produced, answer `Unsupported`).
+fn exact_build_error(m: &str) -> bool {
+    const EXACT: &[&str] = &[
+        "too many columns on ",
+        "duplicate column name: ",
+        "table \"",
+        "AUTOINCREMENT is only allowed on an INTEGER PRIMARY KEY",
+        "generated columns cannot be part of the PRIMARY KEY",
+        "cannot use DEFAULT on a generated column",
+        "virtual tables cannot use computed columns",
+        "error in generated column \"",
+        "foreign key on ",
+        "number of columns in foreign key does not match",
+        "unknown column \"",
+        "AUTOINCREMENT not allowed on WITHOUT ROWID tables",
+        "PRIMARY KEY missing on table ",
+        "must have at least one non-generated column",
+        "default value of column [",
+        "conflicting ON CONFLICT clauses specified",
+        "unknown datatype for ",
+        "cannot use default on a generated column",
+        "no such column: ",
+        "expressions prohibited in PRIMARY KEY and UNIQUE constraints",
+    ];
+    EXACT.iter().any(|p| m.starts_with(p))
+}
+
+/// Whether a schema statement is CREATE TEMP/TEMPORARY ... (it loads into the temp schema).
+fn is_temp(sql: &str) -> bool {
+    let t = crate::token::tokenize(sql).unwrap_or_default();
+    t.get(1).is_some_and(|x| x.t == crate::token::tk::TEMP)
+}
+
+/// `sqlite3Prepare` of one schema statement during the load (`db->init.busy`): Ok, or the
+/// error `sqlite3_errmsg` gives (`Error::Sqlite`, "" when corruptSchema adds no detail), or
+/// `Unsupported`.
 fn load_stmt(
     schema: &mut Schema,
-    ty: &str,
-    name: &str,
-    tbl: &str,
+    ty: Option<&str>,
+    name: Option<&str>,
+    tbl: Option<&str>,
     root: u32,
     sql: &str,
 ) -> Result<(), Error> {
-    let parsed = Parser::new(sql).and_then(|mut p| p.parse_schema_stmt());
+    // sqlite3_stricmp with NULL arguments (NULL equals only NULL).
+    let eq = |a: Option<&str>, b: &str| a.is_some_and(|a| stricmp(a, b));
+    let name_s = name.unwrap_or_default();
+    if is_temp(sql) {
+        return Err(Error::Unsupported(format!(
+            "a CREATE TEMP statement in sqlite_schema ({name_s})"
+        )));
+    }
+    let mut parser = match Parser::new(sql) {
+        Ok(p) => p,
+        Err(e) => return Err(sql_err(e)),
+    };
+    let parsed = parser.parse_schema_stmt();
     let stmt = match parsed {
         Ok(s) => s,
-        Err(e) if not_ported(&e) && stricmp(ty, "view") && stricmp(name, tbl) => {
-            // A view whose SELECT uses a construct the parser does not build (e.g. multi-row
-            // VALUES): keep it opaque; statements that need its columns answer Unsupported.
-            if schema.name_taken(name) {
-                return Err(corrupt(name, format!("view {name} already exists")));
+        Err(e) if e == crate::parser::TRAILING => return Err(sql_err(e)),
+        Err(e) if not_ported(&e) => {
+            if eq(ty, "view") && tbl.is_some_and(|t| stricmp(name_s, t)) {
+                // A view whose SELECT uses a construct the parser does not build: keep it
+                // opaque; statements that need its columns answer Unsupported.
+                if schema.name_taken(name_s) {
+                    return Err(corrupt(name_s, format!("view {name_s} already exists")));
+                }
+                let mut t = Table::new(name_s.to_string(), TabKind::Ephemeral);
+                t.no_visible_rowid = true;
+                schema.tables.push(Arc::new(t));
+                schema.opaque_views.push((name_s.to_ascii_lowercase(), e));
+                return Ok(());
             }
-            let mut t = Table::new(name.to_string(), TabKind::Ephemeral);
-            t.no_visible_rowid = true;
-            schema.tables.push(Arc::new(t));
-            schema.opaque_views.push((name.to_ascii_lowercase(), e));
-            return Ok(());
+            return Err(corrupt(name_s, e));
         }
-        Err(e) => return Err(corrupt(name, e)),
+        Err(e) => {
+            // The syntax error is SQLite's unless an action that ran earlier in the parse
+            // (sqlite3StartTable, sqlite3BeginTrigger, the column definitions) failed first.
+            let Some(h) = parser.header.clone() else {
+                return Err(sql_err(e));
+            };
+            if h.db.is_some() {
+                return Err(sql_err("corrupt database"));
+            }
+            if h.kind == "trigger" {
+                return Err(corrupt(
+                    name_s,
+                    format!("trigger whose body does not parse: {e}"),
+                ));
+            }
+            if !(eq(ty, "table") && eq(name, &h.name) && eq(tbl, &h.name)) {
+                return Err(sql_err(""));
+            }
+            if schema.name_taken(&h.name) || schema.find_index(&h.name).is_some() {
+                return Err(corrupt(name_s, "already exists, then a syntax error"));
+            }
+            if !parser.partial_actions.is_empty() {
+                let mut b = Builder::new(h.name.clone(), false);
+                for a in &parser.partial_actions {
+                    if let Err(m) = b.apply(a) {
+                        return Err(if exact_build_error(&m) {
+                            sql_err(m)
+                        } else {
+                            corrupt(name_s, m)
+                        });
+                    }
+                }
+            }
+            return Err(sql_err(e));
+        }
     };
+    let if_not_exists = parser.had_if_not_exists();
+    let raw_name = parser.raw_name().to_string();
     // sqlite3CheckObjectName during init: type, name and tbl_name must match the SQL.
     let check = |want_ty: &str, obj: &str, parent: &str| -> Result<(), Error> {
-        if stricmp(want_ty, ty) && stricmp(obj, name) && stricmp(parent, tbl) {
+        if eq(ty, want_ty) && eq(name, obj) && eq(tbl, parent) {
             Ok(())
         } else {
-            Err(corrupt(
-                name,
-                "type, name or tbl_name does not match the SQL",
-            ))
+            Err(sql_err(""))
         }
     };
+    // sqlite3StartTable's "already exists" checks.
+    let start_table = |schema: &Schema, tname: &str| -> Result<bool, Error> {
+        if let Some(t) = schema.find_table(tname) {
+            if if_not_exists {
+                // noErr: nothing is created and nothing is reported.
+                return Ok(false);
+            }
+            let what = if matches!(t.kind, TabKind::View { .. } | TabKind::Ephemeral) {
+                "view"
+            } else {
+                "table"
+            };
+            return Err(sql_err(format!("{what} {raw_name} already exists")));
+        }
+        if schema.find_index(tname).is_some() {
+            return Err(sql_err(format!("there is already an index named {tname}")));
+        }
+        Ok(true)
+    };
+    let name = name_s;
     match stmt {
         Stmt::Table(def) => {
-            if def.temp || def.db.is_some() {
-                return Err(corrupt(name, "corrupt database"));
+            if def.temp {
+                return Err(corrupt(name, "CREATE TEMP TABLE"));
+            }
+            if def.db.is_some() {
+                return Err(sql_err("corrupt database"));
+            }
+            if root == 1 {
+                return Err(corrupt(name, "a table with root page 1"));
             }
             check("table", &def.name, &def.name)?;
-            if schema.name_taken(&def.name) {
-                return Err(corrupt(name, format!("table {} already exists", def.name)));
+            if !start_table(schema, &def.name)? {
+                return Ok(());
             }
-            let t = build_table(&def, false, root).map_err(|e| corrupt(name, e))?;
+            let t = build_table(&def, false, root).map_err(|e| {
+                if exact_build_error(&e) {
+                    sql_err(e)
+                } else {
+                    corrupt(name, e)
+                }
+            })?;
+            // sqlite3EndTable resolves the CHECK constraints and generated columns: only
+            // plain references to the table's columns are known to resolve as SQLite does.
+            if let Some(r) = parser
+                .check_refs
+                .iter()
+                .find(|r| r.starts_with('\u{0}') || (t.col_index(r).is_none() && !is_rowid(r)))
+            {
+                return Err(corrupt(
+                    name,
+                    format!("a CHECK or generated column expression ({r:?}) is not resolved"),
+                ));
+            }
             schema.tables.push(Arc::new(t));
         }
         Stmt::Virtual {
@@ -920,14 +1117,14 @@ fn load_stmt(
             args,
         } => {
             if db.is_some() {
-                return Err(corrupt(name, "corrupt database"));
+                return Err(sql_err("corrupt database"));
             }
             check("table", &vname, &vname)?;
-            if root != 0 {
-                return Err(corrupt(name, "invalid rootpage"));
+            if !start_table(schema, &vname)? {
+                return Ok(());
             }
-            if schema.name_taken(&vname) {
-                return Err(corrupt(name, format!("table {vname} already exists")));
+            if root != 0 {
+                return Err(corrupt(name, "a virtual table with a root page"));
             }
             let t = Table::new(vname, TabKind::Virtual { module, args });
             schema.tables.push(Arc::new(t));
@@ -939,18 +1136,22 @@ fn load_stmt(
             cols,
             select,
         } => {
-            if temp || db.is_some() {
-                return Err(corrupt(name, "corrupt database"));
+            if temp {
+                return Err(corrupt(name, "CREATE TEMP VIEW"));
+            }
+            if db.is_some() {
+                return Err(sql_err("corrupt database"));
             }
             check("view", &vname, &vname)?;
-            if root != 0 {
-                return Err(corrupt(name, "invalid rootpage"));
-            }
-            if schema.name_taken(&vname) {
-                return Err(corrupt(name, format!("view {vname} already exists")));
+            if !start_table(schema, &vname)? {
+                return Ok(());
             }
             crate::resolve::check_view_fix(&select)
-                .map_err(|e| corrupt(name, format!("view {vname} {e}")))?;
+                .map_err(|e| sql_err(format!("view {vname} {e}")))?;
+            // sqlite3EndTable: a view has no root page.
+            if root != 0 {
+                return Err(sql_err(""));
+            }
             let mut t = Table::new(vname, TabKind::View { select, cols });
             t.no_visible_rowid = true;
             schema.tables.push(Arc::new(t));
@@ -964,33 +1165,37 @@ fn load_stmt(
             partial,
         } => {
             if db.is_some() {
-                return Err(corrupt(name, "corrupt database"));
+                return Err(sql_err("corrupt database"));
             }
             let Some(tab) = schema.find_table(&table) else {
-                return Err(corrupt(name, format!("no such table: main.{table}")));
+                return Err(sql_err(format!("no such table: main.{table}")));
             };
+            match tab.kind {
+                TabKind::Ordinary => {}
+                TabKind::View { .. } | TabKind::Ephemeral => {
+                    return Err(sql_err("views may not be indexed"));
+                }
+                TabKind::Virtual { .. } => {
+                    return Err(sql_err("virtual tables may not be indexed"));
+                }
+            }
             let tab_name = tab.name.clone();
             check("index", &iname, &tab_name)?;
             if schema.find_index(&iname).is_some() {
-                return Err(corrupt(name, format!("index {iname} already exists")));
+                return Err(if if_not_exists {
+                    sql_err("")
+                } else {
+                    sql_err(format!("index {iname} already exists"))
+                });
             }
             let t = schema
                 .find_table_mut(&table)
                 .ok_or_else(|| corrupt(name, "no table"))?;
-            match t.kind {
-                TabKind::Ordinary => {}
-                TabKind::View { .. } | TabKind::Ephemeral => {
-                    return Err(corrupt(name, "views may not be indexed"));
-                }
-                TabKind::Virtual { .. } => {
-                    return Err(corrupt(name, "virtual tables may not be indexed"));
-                }
-            }
             if items.iter().any(|i| i.nulls) {
                 return Err(corrupt(name, "unsupported use of NULLS"));
             }
             if items.len() > 2000 {
-                return Err(corrupt(name, "too many columns in index"));
+                return Err(sql_err("too many columns in index"));
             }
             let mut cols = Vec::new();
             let mut colls = Vec::new();
@@ -1006,12 +1211,11 @@ fn load_stmt(
                             XN_EXPR
                         }
                         None => {
-                            return Err(corrupt(name, format!("no such column: {}", term.token)));
+                            return Err(sql_err(format!("no such column: {}", term.token)));
                         }
                     },
                     tk::DOT => {
-                        return Err(corrupt(
-                            name,
+                        return Err(sql_err(
                             "the \".\" operator prohibited in index expressions",
                         ));
                     }
@@ -1028,8 +1232,8 @@ fn load_stmt(
                     .unwrap_or_else(|| "BINARY".into());
                 colls.push(c);
             }
-            if t.indexes.iter().any(|i| i.tnum == root && root != 0) {
-                return Err(corrupt(name, "invalid rootpage"));
+            if t.indexes.iter().any(|i| i.tnum == root) {
+                return Err(sql_err("invalid rootpage"));
             }
             t.indexes.insert(
                 0,
@@ -1050,34 +1254,45 @@ fn load_stmt(
             db,
             table,
             table_db,
+            instead,
         } => {
             if db.is_some() {
-                return Err(corrupt(name, "corrupt database"));
+                return Err(sql_err("corrupt database"));
             }
             if table_db.as_deref().is_some_and(|d| !stricmp(d, "main")) {
                 return Err(corrupt(name, "trigger on another database"));
             }
             let Some(tab) = schema.find_table(&table) else {
-                return Err(corrupt(name, format!("no such table: main.{table}")));
+                return Err(sql_err(format!("no such table: main.{table}")));
             };
-            if tab.name.len() >= 7
-                && tab
-                    .name
-                    .get(..7)
-                    .is_some_and(|p| p.eq_ignore_ascii_case("sqlite_"))
-            {
-                return Err(corrupt(name, "cannot create trigger on system table"));
-            }
             if matches!(tab.kind, TabKind::Virtual { .. }) {
-                return Err(corrupt(name, "cannot create triggers on virtual tables"));
+                return Err(sql_err("cannot create triggers on virtual tables"));
             }
+            let is_view = matches!(tab.kind, TabKind::View { .. } | TabKind::Ephemeral);
             let tab_name = tab.name.clone();
             check("trigger", &tname, &tab_name)?;
             if schema.triggers.iter().any(|t| stricmp(&t.name, &tname)) {
-                return Err(corrupt(name, format!("trigger {tname} already exists")));
+                return Err(if if_not_exists {
+                    sql_err("")
+                } else {
+                    sql_err(format!("trigger {raw_name} already exists"))
+                });
+            }
+            if tab_name.len() >= 7
+                && tab_name
+                    .get(..7)
+                    .is_some_and(|p| p.eq_ignore_ascii_case("sqlite_"))
+            {
+                return Err(sql_err("cannot create trigger on system table"));
+            }
+            if is_view != instead {
+                return Err(corrupt(
+                    name,
+                    "INSTEAD OF on a table, or another trigger on a view",
+                ));
             }
             if root != 0 {
-                return Err(corrupt(name, "invalid rootpage"));
+                return Err(corrupt(name, "a trigger with a root page"));
             }
             schema.triggers.push(Trigger { name: tname });
         }

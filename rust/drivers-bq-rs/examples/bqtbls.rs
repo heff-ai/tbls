@@ -20,9 +20,13 @@ fn run(args: &[String]) -> Result<Vec<u8>, Error> {
     }
     let cmd = pos.first().cloned().unwrap_or_default();
     let mut c = Config::new()?;
-    let mut options = vec![ConfigOption::DsnUrl(pos.get(1).cloned().unwrap_or_default())];
+    let mut options = vec![ConfigOption::DsnUrl(
+        pos.get(1).cloned().unwrap_or_default(),
+    )];
     if cmd == "doc" {
-        options.push(ConfigOption::DocPath(pos.get(2).cloned().unwrap_or_default()));
+        options.push(ConfigOption::DocPath(
+            pos.get(2).cloned().unwrap_or_default(),
+        ));
     }
     c.load(&cfg_path, &options)?;
     let dsn = datasource_rs::Dsn::new(c.dsn.url.clone());
@@ -45,7 +49,8 @@ fn run(args: &[String]) -> Result<Vec<u8>, Error> {
         let env = output_md_rs::GoEnv::process();
         if c.need_to_generate_er_images() {
             return Err(Error::Unsupported(
-                "ER images: use er.format mermaid or er.skip (output-gviz-rs is not linked here)".into(),
+                "ER images: use er.format mermaid or er.skip (output-gviz-rs is not linked here)"
+                    .into(),
             ));
         }
         output_md_rs::doc(&s, &c, true, false, None, &env, &mut out)?;

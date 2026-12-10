@@ -1,0 +1,13 @@
+{
+ "now": 1765000000,
+ "dsn": "dynamodb://ap-northeast-1",
+ "env": {
+  "AWS_CA_BUNDLE": "$FIXTURES/certs/ca.pem",
+  "AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token",
+  "AWS_ENDPOINT_URL": "https://localhost:21720"
+ },
+ "servers": [],
+ "files": {
+  "$TMP/token": "t"
+ }
+}

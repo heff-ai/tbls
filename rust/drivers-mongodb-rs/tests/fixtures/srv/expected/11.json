@@ -1,0 +1,8 @@
+{
+ "dsn": "mongodb+srv://twotxt.mock.test/mockdb?tls=false",
+ "error": "error parsing uri: multiple records from TXT not supported",
+ "extra": null,
+ "json": null,
+ "random": false,
+ "requests": ""
+}

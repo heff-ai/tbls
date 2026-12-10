@@ -1,0 +1,66 @@
+{
+ "now": 1765000000,
+ "dsn": "dynamodb://ap-northeast-1",
+ "env": {
+  "AWS_ACCESS_KEY_ID": "AKIDEXAMPLE",
+  "AWS_SECRET_ACCESS_KEY": "SECRETKEYEXAMPLE",
+  "AWS_CA_BUNDLE": "$FIXTURES/certs/ca.pem",
+  "AWS_ENDPOINT_URL": "https://localhost:21220"
+ },
+ "servers": [
+  {
+   "name": "ddb",
+   "port": 21220,
+   "tls": true,
+   "routes": [
+    {
+     "target": "ListTables",
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "L"
+        ],
+        [
+         "X-Amz-Crc32",
+         "206557541"
+        ]
+       ],
+       "body": "{\"TableNames\":[\"Gone\"]}"
+      }
+     ]
+    },
+    {
+     "target": "DescribeTable",
+     "replies": [
+      {
+       "status": 400,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "NF"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2050333248"
+        ]
+       ],
+       "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#ResourceNotFoundException\",\"message\":\"Requested resource not found: Table: Gone not found\"}"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

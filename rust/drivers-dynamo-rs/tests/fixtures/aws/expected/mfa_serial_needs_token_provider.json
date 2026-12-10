@@ -1,0 +1,6 @@
+{
+ "error": "assume role with MFA enabled, but AssumeRoleTokenProvider session option not set.",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

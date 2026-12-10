@@ -1,0 +1,6 @@
+{
+ "error": "invalid value AWS_MAX_ATTEMPTS=three, strconv.ParseInt: parsing \"three\": invalid syntax",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

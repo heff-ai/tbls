@@ -1,0 +1,6 @@
+{
+ "error": "invalid value for environment variable, AWS_USE_FIPS_ENDPOINT=yes, need true, false",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

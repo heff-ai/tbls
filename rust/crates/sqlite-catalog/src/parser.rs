@@ -10,7 +10,7 @@
 
 use crate::ast::{Cte, Expr, Item, Select, SortItem, SrcItem, Window, ep, jt, sf};
 use crate::ast::{ENAME_NAME, ENAME_SPAN};
-use crate::token::{Tok, dequote, falls_back_to_id, span, tk, tokenize};
+use crate::token::{Tok, dequote, falls_back_to_id, span, tk};
 
 /// `OE_*` conflict / FK action codes.
 pub mod oe {
@@ -100,6 +100,8 @@ pub enum Stmt {
         db: Option<String>,
         table: String,
         table_db: Option<String>,
+        /// INSTEAD OF.
+        instead: bool,
     },
 }
 
@@ -119,7 +121,70 @@ pub struct Parser<'a> {
     pub n_var: u32,
     /// SELECTs created so far (`pParse->nSelect`, the source of `selId`).
     n_select: u32,
+    /// What SQLite's start-of-statement action (`sqlite3StartTable`, `sqlite3BeginTrigger`,
+    /// `sqlite3VtabBeginParse`) sees, once the parser got that far (also on a later error).
+    pub header: Option<Header>,
+    /// `ifnotexists` of the statement.
+    if_not_exists: bool,
+    /// The last name token parsed by `two_part_name`, as written.
+    last_raw: String,
+    /// The (partial) column list of a CREATE TABLE when its parse failed.
+    pub partial_actions: Vec<Action>,
+    /// Names the CHECK constraints and generated columns of a CREATE TABLE refer to
+    /// ("\0subquery" for a subquery, "\0function" for a function call).
+    pub check_refs: Vec<String>,
 }
+
+/// The start of a CREATE TABLE / VIRTUAL TABLE / TRIGGER statement (see `Parser::header`).
+#[derive(Debug, Clone, Default)]
+pub struct Header {
+    /// "table" or "trigger".
+    pub kind: &'static str,
+    pub name: String,
+    pub db: Option<String>,
+}
+
+/// The column names (and markers) an expression of a CHECK constraint or generated column
+/// refers to.
+fn collect_refs(e: &Expr, out: &mut Vec<String>) {
+    match e.op {
+        tk::ID => out.push(e.token.clone()),
+        tk::DOT => {
+            let mut r = e;
+            while r.op == tk::DOT {
+                match r.right.as_deref() {
+                    Some(x) => r = x,
+                    None => break,
+                }
+            }
+            out.push(format!("\u{0}qualified {}", r.token));
+        }
+        tk::FUNCTION => {
+            let n = e.list.as_ref().map(Vec::len).unwrap_or(0);
+            let known = crate::functions::find(&e.token, i32::try_from(n).unwrap_or(i32::MAX))
+                .is_some_and(|f| !f.is_agg && !f.is_window());
+            if !known || e.win.is_some() || e.agg_order.is_some() {
+                out.push(format!("\u{0}function {}", e.token));
+            }
+        }
+        _ => {}
+    }
+    if e.select.is_some() {
+        out.push("\u{0}subquery".into());
+    }
+    for x in [e.left.as_deref(), e.right.as_deref()]
+        .into_iter()
+        .flatten()
+    {
+        collect_refs(x, out);
+    }
+    for x in e.list.iter().flatten() {
+        collect_refs(x, out);
+    }
+}
+
+/// The error of a schema statement followed by more text after its semicolon.
+pub const TRAILING: &str = "\u{0}text after the statement";
 
 fn syntax(what: &str) -> String {
     format!("near \"{what}\": syntax error")
@@ -205,6 +270,11 @@ impl<'a> Parser<'a> {
             in_trigger: false,
             n_var: 0,
             n_select: 0,
+            header: None,
+            if_not_exists: false,
+            last_raw: String::new(),
+            partial_actions: Vec::new(),
+            check_refs: Vec::new(),
         })
     }
 
@@ -228,6 +298,13 @@ impl<'a> Parser<'a> {
         self.tok().map(|t| t.s).unwrap_or(self.src.len())
     }
     fn err<T>(&self) -> PResult<T> {
+        if self.tok().is_none() {
+            // yy_syntax_error on the TK_SEMI the parser gets at the end of the text.
+            return Err("incomplete input".into());
+        }
+        if self.peek() == tk::ILLEGAL {
+            return Err(format!("unrecognized token: \"{}\"", self.cur_text()));
+        }
         Err(syntax(self.cur_text()))
     }
     fn eat(&mut self, t: u8) -> bool {
@@ -287,12 +364,32 @@ impl<'a> Parser<'a> {
     }
     /// `nm dbnm`: (name, database).
     fn two_part_name(&mut self) -> PResult<(String, Option<String>)> {
+        self.last_raw = self.cur_text().to_string();
         let a = self.nm_text()?;
         if self.eat(tk::DOT) {
+            self.last_raw = self.cur_text().to_string();
             let b = self.nm_text()?;
             return Ok((b, Some(a)));
         }
         Ok((a, None))
+    }
+
+    fn set_header(&mut self, kind: &'static str, name: &str, db: &Option<String>) {
+        self.header = Some(Header {
+            kind,
+            name: name.to_string(),
+            db: db.clone(),
+        });
+    }
+
+    /// Whether the statement had IF NOT EXISTS.
+    pub fn had_if_not_exists(&self) -> bool {
+        self.if_not_exists
+    }
+
+    /// The name token of the statement's object as written.
+    pub fn raw_name(&self) -> &str {
+        &self.last_raw
     }
 
     /// The statement must end here: nothing, or a final `;` with nothing after it.
@@ -300,6 +397,9 @@ impl<'a> Parser<'a> {
         match self.tok() {
             None => Ok(()),
             Some(t) if t.t == tk::SEMI && t.e == self.src.len() => Ok(()),
+            // `zEnd[0]`: text after the statement's semicolon (sqlite3InitCallback reports
+            // a malformed schema without detail).
+            Some(t) if t.t == tk::SEMI => Err(TRAILING.into()),
             _ => self.err(),
         }
     }
@@ -336,6 +436,7 @@ impl<'a> Parser<'a> {
             self.i += 1;
             self.expect(tk::NOT)?;
             self.expect(tk::EXISTS)?;
+            self.if_not_exists = true;
         }
         Ok(())
     }
@@ -347,13 +448,37 @@ impl<'a> Parser<'a> {
         self.if_not_exists()?;
         let (name, db) = self.two_part_name()?;
         if self.peek() == tk::AS {
-            return Err("CREATE TABLE ... AS SELECT in sqlite_schema".into());
+            return Err("CREATE TABLE ... AS SELECT in sqlite_schema (not ported)".into());
+        }
+        let raw = self.last_raw.clone();
+        // sqlite3StartTable runs when the name is followed by "(".
+        if self.peek() == tk::LP {
+            self.set_header("table", &name, &db);
         }
         self.expect(tk::LP)?;
         let mut actions = Vec::new();
+        let r = self.table_body(&mut actions);
+        if let Err(e) = r {
+            self.partial_actions = actions;
+            return Err(e);
+        }
+        let (without_rowid, strict) = r.unwrap_or_default();
+        self.last_raw = raw;
+        Ok(Stmt::Table(TableDef {
+            name,
+            db,
+            temp,
+            actions,
+            without_rowid,
+            strict,
+        }))
+    }
+
+    /// The column list, constraints and options of CREATE TABLE.
+    fn table_body(&mut self, actions: &mut Vec<Action>) -> PResult<(bool, bool)> {
         // columnlist
         loop {
-            self.column_def(&mut actions)?;
+            self.column_def(actions)?;
             if self.peek() == tk::COMMA
                 && !matches!(
                     self.peek_at(1),
@@ -368,7 +493,7 @@ impl<'a> Parser<'a> {
         // conslist_opt ::= COMMA conslist
         if self.eat(tk::COMMA) {
             loop {
-                self.table_constraint(&mut actions)?;
+                self.table_constraint(actions)?;
                 // tconscomma ::= COMMA | .
                 self.eat(tk::COMMA);
                 if self.peek() == tk::RP {
@@ -377,37 +502,38 @@ impl<'a> Parser<'a> {
             }
         }
         self.expect(tk::RP)?;
-        // table_option_set
+        // table_option_set ::= . | table_option | table_option_set COMMA table_option
+        // (an empty set may be followed by a comma). A table_option is reduced, and an
+        // unknown one reported, only when the token after it can follow it.
         let (mut without_rowid, mut strict) = (false, false);
         if self.peek() != 0 && self.peek() != tk::SEMI {
+            let mut first = true;
             loop {
-                if self.peek() == tk::WITHOUT && Self::is_nm(self.peek_at(1)) {
-                    self.i += 1;
-                    let w = self.nm()?;
-                    if !self.text_of(w).eq_ignore_ascii_case("rowid") {
-                        return Err(format!("unknown table option: {}", self.text_of(w)));
+                if !(first && self.peek() == tk::COMMA) {
+                    let without = self.peek() == tk::WITHOUT && Self::is_nm(self.peek_at(1));
+                    if without {
+                        self.i += 1;
                     }
-                    without_rowid = true;
-                } else {
                     let w = self.nm()?;
-                    if !self.text_of(w).eq_ignore_ascii_case("strict") {
-                        return Err(format!("unknown table option: {}", self.text_of(w)));
+                    if !matches!(self.peek(), tk::COMMA | tk::SEMI | 0) {
+                        return self.err();
                     }
-                    strict = true;
+                    let word = self.text_of(w);
+                    if without && word.eq_ignore_ascii_case("rowid") {
+                        without_rowid = true;
+                    } else if !without && word.eq_ignore_ascii_case("strict") {
+                        strict = true;
+                    } else {
+                        return Err(format!("unknown table option: {word}"));
+                    }
                 }
+                first = false;
                 if !self.eat(tk::COMMA) {
                     break;
                 }
             }
         }
-        Ok(Stmt::Table(TableDef {
-            name,
-            db,
-            temp,
-            actions,
-            without_rowid,
-            strict,
-        }))
+        Ok((without_rowid, strict))
     }
 
     fn column_def(&mut self, actions: &mut Vec<Action>) -> PResult<()> {
@@ -498,7 +624,8 @@ impl<'a> Parser<'a> {
                 tk::CHECK => {
                     self.i += 1;
                     self.expect(tk::LP)?;
-                    self.expr()?;
+                    let e = self.expr()?;
+                    collect_refs(&e, &mut self.check_refs);
                     self.expect(tk::RP)?;
                 }
                 tk::REFERENCES => {
@@ -530,7 +657,8 @@ impl<'a> Parser<'a> {
                     }
                     self.expect(tk::AS)?;
                     self.expect(tk::LP)?;
-                    self.expr()?;
+                    let e = self.expr()?;
+                    collect_refs(&e, &mut self.check_refs);
                     self.expect(tk::RP)?;
                     let mut ty = None;
                     if Self::is_id(self.peek()) {
@@ -637,7 +765,11 @@ impl<'a> Parser<'a> {
                         self.i += 2;
                         (u32::from(self.refact()?) << 8, 0xff00)
                     }
-                    _ => break,
+                    _ => {
+                        // refarg ::= ON INSERT|DELETE|UPDATE ...: the token after ON is wrong.
+                        self.i += 1;
+                        return self.err();
+                    }
                 };
                 flags = (flags & !mask) | value;
                 continue;
@@ -745,7 +877,8 @@ impl<'a> Parser<'a> {
             tk::CHECK => {
                 self.i += 1;
                 self.expect(tk::LP)?;
-                self.expr()?;
+                let e = self.expr()?;
+                collect_refs(&e, &mut self.check_refs);
                 self.expect(tk::RP)?;
                 self.onconf()?;
             }
@@ -815,7 +948,10 @@ impl<'a> Parser<'a> {
         self.if_not_exists()?;
         let (name, db) = self.two_part_name()?;
         self.expect(tk::USING)?;
+        let raw = self.last_raw.clone();
         let module = self.nm_text()?;
+        self.last_raw = raw;
+        self.set_header("table", &name, &db);
         let mut args = Vec::new();
         if self.eat(tk::LP) {
             // vtabarglist: arguments are the text from their first to their last token;
@@ -828,7 +964,7 @@ impl<'a> Parser<'a> {
                     return self.err();
                 };
                 match t.t {
-                    tk::SEMI => return self.err(),
+                    tk::SEMI | tk::ILLEGAL => return self.err(),
                     tk::COMMA | tk::RP if depth == 0 => {
                         if let Some(f) = first.take() {
                             args.push(self.src.get(f..last).unwrap_or_default().to_string());
@@ -864,12 +1000,14 @@ impl<'a> Parser<'a> {
         self.expect(tk::VIEW)?;
         self.if_not_exists()?;
         let (name, db) = self.two_part_name()?;
+        let raw = self.last_raw.clone();
         let cols = self.eidlist_opt()?;
         self.expect(tk::AS)?;
         let select = self.select()?;
         if self.n_var > 0 {
             return Err("parameters are not allowed in views".into());
         }
+        self.last_raw = raw;
         Ok(Stmt::View {
             name,
             db,
@@ -912,12 +1050,15 @@ impl<'a> Parser<'a> {
         self.expect(tk::TRIGGER)?;
         self.if_not_exists()?;
         let (name, db) = self.two_part_name()?;
+        let name_raw = self.last_raw.clone();
+        let mut instead = false;
         // trigger_time
         match self.peek() {
             tk::BEFORE | tk::AFTER => self.i += 1,
             tk::INSTEAD => {
                 self.i += 1;
                 self.expect(tk::OF)?;
+                instead = true;
             }
             _ => {}
         }
@@ -941,6 +1082,13 @@ impl<'a> Parser<'a> {
         if self.eat(tk::WHEN) {
             self.expr()?;
         }
+        // sqlite3BeginTrigger runs before the body.
+        if self.peek() == tk::BEGIN {
+            let raw = self.last_raw.clone();
+            self.last_raw = name_raw.clone();
+            self.set_header("trigger", &name, &db);
+            self.last_raw = raw;
+        }
         self.expect(tk::BEGIN)?;
         self.in_trigger = true;
         loop {
@@ -952,11 +1100,13 @@ impl<'a> Parser<'a> {
         }
         self.expect(tk::END)?;
         self.in_trigger = false;
+        self.last_raw = name_raw;
         Ok(Stmt::Trigger {
             name,
             db,
             table,
             table_db,
+            instead,
         })
     }
 
@@ -2304,25 +2454,31 @@ fn join_type(names: &[&str]) -> PResult<u8> {
 }
 
 /// Tokenize the whole text (trigger bodies contain `;`).
+/// The tokens of `src` as `sqlite3RunParser` produces them (statement after statement). An
+/// illegal token ends the list (as `TK_ILLEGAL`): SQLite reports it only when the parser
+/// reaches it.
 fn tokenize_all(src: &str) -> PResult<Vec<Tok>> {
+    let z = src.as_bytes();
     let mut out = Vec::new();
-    let mut base = 0;
-    while base < src.len() {
-        let rest = src.get(base..).unwrap_or_default();
-        let toks = tokenize(rest)?;
-        if toks.is_empty() {
+    let mut i = 0;
+    let mut last = 0u8;
+    while i < z.len() {
+        let (t, n) = crate::token::next_token(z.get(i..).unwrap_or_default(), last);
+        if n == 0 {
             break;
         }
-        let mut end = base;
-        for t in toks {
-            end = base + t.e;
-            out.push(Tok {
-                t: t.t,
-                s: base + t.s,
-                e: base + t.e,
-            });
+        match t {
+            tk::SPACE | tk::COMMENT => {}
+            tk::ILLEGAL => {
+                out.push(Tok { t, s: i, e: i + n });
+                break;
+            }
+            _ => {
+                out.push(Tok { t, s: i, e: i + n });
+                last = t;
+            }
         }
-        base = end;
+        i += n;
     }
     Ok(out)
 }

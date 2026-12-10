@@ -1,0 +1,6 @@
+{
+ "code": 1,
+ "docs": {},
+ "requests": [],
+ "stdout": "bigquery: constructing client: unexpected end of JSON input\n"
+}

@@ -1,0 +1,6 @@
+{
+ "error": "unable to parse host from local HTTP cred provider URL",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

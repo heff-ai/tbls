@@ -6,16 +6,23 @@
 //!
 //! The port keeps SQLite's walk order and error bookkeeping (`sqlite3ErrorMsg` replaces the
 //! message and later steps may record another one), so that the reported error is SQLite's.
-//! Constructs whose rules are not ported answer `Unsupported`: parenthesized joins kept as
-//! nested FROM terms, table-valued functions other than `json_each` / `json_tree`, compound
-//! ORDER BY terms that are expressions, multi-row VALUES, and a few others.
+//! Covered as well: eponymous table-valued functions (`pragma_*` with the column schemas of
+//! `pragmaVtabConnect`, `json_each`/`json_tree`/`jsonb_*`, `fts3tokenize`, `fts4aux`),
+//! parenthesized joins kept as nested FROM terms (SF_NestedFrom: the `*` expansion with
+//! "DATABASE.TABLE.COLUMN" names, `sqlite3MatchEName`, USING terms and rowids), multi-row
+//! VALUES and row-value IN lists (UNION ALL chains of VALUES, as the parser builds them
+//! while a schema loads), compound ORDER BY terms that are expressions
+//! (`resolveOrderByTermToExprList` with `sqlite3ExprCompare`), `VIEWs and/or subqueries nested
+//! too deep` (`pParse->nNestSel`). The sixth and later result columns of one name get a
+//! random suffix in SQLite (`sqlite3_randomness`); those names answer `Unsupported` unless
+//! deterministic suffixes were asked for.
 
 use std::collections::HashMap;
 
 use crate::Error;
 use crate::ast::{
-    ColRef, ENAME_NAME, ENAME_ROWID, ENAME_TAB, Expr, Item, Select, SortItem, SrcItem,
-    Window, ep, jt, sf,
+    ColRef, ENAME_NAME, ENAME_ROWID, ENAME_TAB, Expr, Item, Select, SortItem, SrcItem, Window, ep,
+    jt, sf,
 };
 use crate::functions::{self, DIRECT_ONLY};
 use crate::schema::{
@@ -252,6 +259,10 @@ pub struct Ctx<'a> {
     depth: u32,
     random_draws: u64,
     deterministic_suffixes: bool,
+    /// `pParse->nNestSel`.
+    n_nest_sel: u32,
+    /// The first cursor of this statement.
+    cursor_base: i32,
 }
 
 /// The column names and declared types of a view (or the error SQLite reports), using and
@@ -277,6 +288,8 @@ pub fn view_columns(
         depth: 0,
         random_draws: cache.random_draws,
         deterministic_suffixes: cache.deterministic_suffixes,
+        n_nest_sel: 0,
+        cursor_base: cache.next_cursor,
     };
     let id = cx.view_table(view);
     // Keep what this statement computed; tables it allocated but did not cache are dropped
@@ -462,11 +475,18 @@ impl Ctx<'_> {
 
     /// `sqlite3ResultSetOfSelect`.
     fn result_set_of_select(&mut self, sel: &mut Select, aff: u8) -> Result<Option<usize>, Error> {
+        // pParse->nNestSel / checkSubqueryNestingDepth (not decremented on an error).
+        self.n_nest_sel += 1;
+        if self.n_nest_sel >= 1000 {
+            self.error("VIEWs and/or subqueries nested too deep");
+            return Ok(None);
+        }
         let mut ncs: Vec<Nc> = Vec::new();
         self.select_prep(sel, &mut ncs)?;
         if self.n_err > 0 {
             return Ok(None);
         }
+        self.n_nest_sel -= 1;
         let left = leftmost(sel);
         let cols = self.columns_from_expr_list(&left.elist)?;
         let mut t = Table::new(String::new(), TabKind::Ephemeral);
@@ -929,6 +949,16 @@ impl Ctx<'_> {
             }
         }
         let recursive = rec_terms > 0;
+        // checkSubqueryNestingDepth (the cursor-count variant of SQLite's check is not
+        // modelled: more than 1000 cursors is Unsupported).
+        if self.next_cursor - self.cursor_base >= 1000 {
+            return unsup("a CTE expansion with 1000 or more cursors");
+        }
+        self.n_nest_sel += 1;
+        if self.n_nest_sel >= 1000 {
+            self.error("VIEWs and/or subqueries nested too deep");
+            return Ok(2);
+        }
         self.set_cte_err(fi, ci, Some("circular reference: %s"));
         // The CTE body sees the WITH clauses up to and including its own.
         let saved: Vec<WithFrame> = self.with.split_off(fi + 1);
@@ -950,6 +980,7 @@ impl Ctx<'_> {
             self.with.extend(saved);
             return Ok(2);
         }
+        self.n_nest_sel = self.n_nest_sel.saturating_sub(1);
         let left = leftmost(&sel);
         let items: Vec<Item> = match &cte.cols {
             Some(cols) => {
@@ -1244,7 +1275,10 @@ impl Ctx<'_> {
                         }
                     }
                     table_seen = true;
-                    if i > 0 && tname.is_none() && !sel_nested && in_using(from.using.as_ref(), &zname)
+                    if i > 0
+                        && tname.is_none()
+                        && !sel_nested
+                        && in_using(from.using.as_ref(), &zname)
                     {
                         // In a join with a USING clause, omit columns in the using clause
                         // from the table on the right.
@@ -1279,10 +1313,9 @@ impl Ctx<'_> {
                     if sel_nested {
                         item.ename = match nested {
                             Some(ne) => ne.get(j).and_then(|x| x.ename.clone()),
-                            None => Some(format!(
-                                "{}.{tab_name}.{zname}",
-                                schema_name.unwrap_or("*")
-                            )),
+                            None => {
+                                Some(format!("{}.{tab_name}.{zname}", schema_name.unwrap_or("*")))
+                            }
                         };
                         item.ename_kind = if j == ncol { ENAME_ROWID } else { ENAME_TAB };
                         item.no_expand = in_using(from.using.as_ref(), &zname)
@@ -3104,7 +3137,10 @@ fn expr_compare_full(a: Option<&Expr>, b: Option<&Expr>, itab: i32) -> u8 {
         return 2;
     }
     if a.op != tk::STRING && a.op != tk::TRUEFALSE {
-        let (ca, cb) = (a.col.map(|c| (c.cursor, c.icol)), b.col.map(|c| (c.cursor, c.icol)));
+        let (ca, cb) = (
+            a.col.map(|c| (c.cursor, c.icol)),
+            b.col.map(|c| (c.cursor, c.icol)),
+        );
         if ca.map(|c| c.1).unwrap_or(0) != cb.map(|c| c.1).unwrap_or(0) {
             return 2;
         }

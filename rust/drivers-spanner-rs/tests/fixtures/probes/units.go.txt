@@ -1,0 +1,63 @@
+// units: Go oracle for strconv.Quote, url.QueryEscape and spanner's validDBPattern over a
+// generated corpus (inputs as base64 so invalid UTF-8 survives JSON).
+package main
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"math/rand"
+	"net/url"
+	"os"
+	"regexp"
+	"strconv"
+	"unicode/utf8"
+)
+
+var validDBPattern = regexp.MustCompile("^projects/(?P<project>[^/]+)/instances/(?P<instance>[^/]+)/databases/(?P<database>[^/]+)$")
+
+func main() {
+	r := rand.New(rand.NewSource(1))
+	pieces := []string{"a", "Z", "/", " ", "\"", "\\", "\n", "\t", "\x00", "\x7f", "%", "+", "~", ".", "-", "_",
+		"\u00e9", " ", "­", "\u0085", "\u65e5\u672c", " ", "​", "\U0001f600", "\U000e0001", "\ufeff", "�",
+		"\xff", "\xc3", "\xe2\x82", "\xed\xa0\x80", "\xf4\x90\x80\x80", "projects/", "instances/", "databases/",
+		"p", "i", "d", "\u01c5", "\ufdf0", "͸", "\U0001d173", "\U000f0000", "\U00010000", "\U0001f9ff"}
+	var cases []map[string]any
+	add := func(s string) {
+		cases = append(cases, map[string]any{
+			"in":       base64.StdEncoding.EncodeToString([]byte(s)),
+			"quote":    strconv.Quote(s),
+			"qescape":  url.QueryEscape(s),
+			"valid_db": validDBPattern.MatchString(s),
+			"utf8":     utf8.ValidString(s),
+		})
+	}
+	for _, p := range pieces {
+		add(p)
+	}
+	for _, s := range []string{"projects/p/instances/i/databases/d", "projects//instances/i/databases/d", "projects/p/instances/i/databases/", "projects/p/instances/i/databases/d/x", "projects/p/instances/i/databases/d\n", "projects/\xff/instances/i/databases/d", "projects/p/instances/instances/databases/d", "xprojects/p/instances/i/databases/d"} {
+		add(s)
+	}
+	for i := 0; i < 3000; i++ {
+		n := r.Intn(8)
+		s := ""
+		for j := 0; j < n; j++ {
+			s += pieces[r.Intn(len(pieces))]
+		}
+		if r.Intn(4) == 0 {
+			s = "projects/" + s + "/instances/i/databases/d"
+		}
+		add(s)
+	}
+	// every rune in a few interesting ranges, for IsPrint
+	for c := rune(0x80); c < 0x3400; c += 7 {
+		add(string(c))
+	}
+	for c := rune(0x10000); c < 0x30000; c += 97 {
+		add(string(c))
+	}
+	for c := rune(0xe0000); c < 0x110000; c += 4099 {
+		add(string(c))
+	}
+	enc := json.NewEncoder(os.Stdout)
+	_ = enc.Encode(cases)
+}

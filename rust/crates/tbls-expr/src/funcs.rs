@@ -6,8 +6,8 @@ use crate::gotime::{self, decode_rune};
 use crate::types::{Kind, Type};
 use crate::unicode::{is_space, to_lower, to_upper};
 use crate::value::{
-    Env, Fail, MapV, V, VResult, as_str, assert_fail, compare, equal, fmt_v, fmt_v_string,
-    go_eq, go_f64_to_int, hashable, panic, to_float64, to_int, unsup,
+    Env, Fail, MapV, V, VResult, as_str, assert_fail, compare, equal, fmt_v, fmt_v_string, go_eq,
+    go_f64_to_int, hashable, to_float64, to_int, unsup,
 };
 use crate::vm::{kind_name, map_index_opt, runtime_len};
 use std::sync::Arc;
@@ -600,9 +600,7 @@ pub fn func(name: &str, args: Vec<V>, env: &Env) -> VResult<V> {
             {
                 return Ok(V::Time(gotime::now().in_(l.clone())));
             }
-            err(format!(
-                "invalid number of arguments (expected 0, got {n})"
-            ))
+            err(format!("invalid number of arguments (expected 0, got {n})"))
         }
         "duration" => match gotime::parse_duration(s_arg(&args, 0)?) {
             Ok(d) => Ok(V::Duration(d)),
@@ -630,9 +628,7 @@ pub fn func(name: &str, args: Vec<V>, env: &Env) -> VResult<V> {
         "get" => get(&args, env),
         "take" => {
             if n != 2 {
-                return err(format!(
-                    "invalid number of arguments (expected 2, got {n})"
-                ));
+                return err(format!("invalid number of arguments (expected 2, got {n})"));
             }
             let v = arg(&args, 0);
             if !matches!(v, V::Slice(_) | V::Pair(_)) {
@@ -663,9 +659,7 @@ pub fn func(name: &str, args: Vec<V>, env: &Env) -> VResult<V> {
         }
         "keys" | "values" | "toPairs" => {
             if n != 1 {
-                return err(format!(
-                    "invalid number of arguments (expected 1, got {n})"
-                ));
+                return err(format!("invalid number of arguments (expected 1, got {n})"));
             }
             let v = arg(&args, 0);
             let entries: Vec<(V, V)> = match v {
@@ -694,9 +688,7 @@ pub fn func(name: &str, args: Vec<V>, env: &Env) -> VResult<V> {
         "fromPairs" => from_pairs(&args, env),
         "uniq" => {
             if n != 1 {
-                return err(format!(
-                    "invalid number of arguments (expected 1, got {n})"
-                ));
+                return err(format!("invalid number of arguments (expected 1, got {n})"));
             }
             let v = arg(&args, 0);
             let Some(items) = v.items() else {
@@ -813,12 +805,20 @@ fn get(args: &[V], env: &Env) -> VResult<V> {
                 V::Str(s) => s.len() as i64,
                 _ => from.items().map_or(0, |x| x.len() as i64),
             };
-            let index = if index < 0 { l.wrapping_add(index) } else { index };
+            let index = if index < 0 {
+                l.wrapping_add(index)
+            } else {
+                index
+            };
             if 0 <= index && index < l {
                 let u = index as usize;
                 return Ok(match from {
                     V::Str(s) => V::U8(s[u]),
-                    _ => from.items().and_then(|x| x.get(u)).cloned().unwrap_or(V::Nil),
+                    _ => from
+                        .items()
+                        .and_then(|x| x.get(u))
+                        .cloned()
+                        .unwrap_or(V::Nil),
                 });
             }
             Ok(V::Nil)
@@ -1228,9 +1228,7 @@ pub fn safe(name: &str, args: Vec<V>, memory: u64) -> VResult<(V, u64)> {
         }
         "reverse" => {
             if n != 1 {
-                return err(format!(
-                    "invalid number of arguments (expected 1, got {n})"
-                ));
+                return err(format!("invalid number of arguments (expected 1, got {n})"));
             }
             let v = arg(&args, 0);
             let Some(items) = v.items() else {
@@ -1260,9 +1258,7 @@ pub fn safe(name: &str, args: Vec<V>, memory: u64) -> VResult<(V, u64)> {
         }
         "flatten" => {
             if n != 1 {
-                return err(format!(
-                    "invalid number of arguments (expected 1, got {n})"
-                ));
+                return err(format!("invalid number of arguments (expected 1, got {n})"));
             }
             let v = arg(&args, 0);
             if v.items().is_none() {
@@ -1355,4 +1351,3 @@ fn flatten(v: &V, depth: usize) -> VResult<Vec<V>> {
     }
     Ok(ret)
 }
-

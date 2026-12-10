@@ -33,6 +33,7 @@ mod nature;
 mod optimizer;
 mod parser;
 mod regex_go;
+mod regex_tables;
 mod types;
 mod unicode;
 mod unicode_tables;

@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37131/mockdb?tls=true&tlsCAFile=tests/fixtures/tls/ca.pem&tlsCertificateKeyFile=tests/fixtures/tls/certs-only.pem",
+ "error": "failed to find PRIVATE KEY",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "tls"
+}

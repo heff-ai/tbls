@@ -1,0 +1,6 @@
+{
+ "error": "operation error DynamoDB: ListTables, failed to resolve service endpoint, endpoint rule error, Invalid Configuration: Missing Region",
+ "json": null,
+ "requests": [],
+ "warnings": []
+}

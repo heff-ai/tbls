@@ -1,0 +1,518 @@
+[
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://u:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://u@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "error validating uri: username required if URI contains user info"
+ },
+ {
+  "dsn": "mongodb://u:@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://u%zz:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "parse \"mongodb://u%zz:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150\": invalid URL escape \"%zz\""
+ },
+ {
+  "dsn": "mongodb://u:p%zz@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "parse \"mongodb://u:p%zz@127.0.0.1:1/test?serverSelectionTimeoutMS=150\": invalid URL escape \"%zz\""
+ },
+ {
+  "dsn": "mongodb://u:p%2@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "parse \"mongodb://u:p%2@127.0.0.1:1/test?serverSelectionTimeoutMS=150\": invalid URL escape \"%2\""
+ },
+ {
+  "dsn": "mongodb://a@b@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "error parsing uri: unescaped @ sign in user info"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:0/test?serverSelectionTimeoutMS=150",
+  "error": "error parsing uri: invalid host \"\": port must be in the range [1, 65535]"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:65536/test?serverSelectionTimeoutMS=150",
+  "error": "error parsing uri: invalid host \"\": port must be in the range [1, 65535]"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:-1/test?serverSelectionTimeoutMS=150",
+  "error": "parse \"mongodb://127.0.0.1:-1/test?serverSelectionTimeoutMS=150\": invalid port \":-1\" after host"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:x/test?serverSelectionTimeoutMS=150",
+  "error": "parse \"mongodb://127.0.0.1:x/test?serverSelectionTimeoutMS=150\": invalid port \":x\" after host"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:+1/test?serverSelectionTimeoutMS=150",
+  "error": "parse \"mongodb://127.0.0.1:+1/test?serverSelectionTimeoutMS=150\": invalid port \":+1\" after host"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:99999999999999999999/test?serverSelectionTimeoutMS=150",
+  "error": "error parsing uri: invalid host \"\": port must be an integer: strconv.Atoi: parsing \"99999999999999999999\": value out of range"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1:2/test?serverSelectionTimeoutMS=150",
+  "error": "error parsing uri: invalid host \"\": address 127.0.0.1:1:2: too many colons in address"
+ },
+ {
+  "dsn": "mongodb://[::1/test?serverSelectionTimeoutMS=150",
+  "error": "parse \"mongodb://[::1/test?serverSelectionTimeoutMS=150\": missing ']' in host"
+ },
+ {
+  "dsn": "mongodb://h%zz/test?serverSelectionTimeoutMS=150",
+  "error": "parse \"mongodb://h%zz/test?serverSelectionTimeoutMS=150\": invalid URL escape \"%zz\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1,127.0.0.1:2/test?serverSelectionTimeoutMS=150",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, { Addr: 127.0.0.1:2, Type: Unknown, Last error: dial tcp 127.0.0.1:2: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1,,127.0.0.1:2/test?serverSelectionTimeoutMS=150",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, { Addr: 127.0.0.1:2, Type: Unknown, Last error: dial tcp 127.0.0.1:2: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://LOCALHOST:1/test?serverSelectionTimeoutMS=150",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/t%zz?serverSelectionTimeoutMS=150",
+  "error": "parse \"mongodb://127.0.0.1:1/t%zz?serverSelectionTimeoutMS=150\": invalid URL escape \"%zz\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?x&serverSelectionTimeoutMS=150",
+  "error": "error parsing uri: invalid option"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?=1&serverSelectionTimeoutMS=150",
+  "error": "error parsing uri: invalid option"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&k%zz=1",
+  "error": "error parsing uri: invalid option key \"k%zz\": invalid URL escape \"%zz\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&appName=a%zz",
+  "error": "error parsing uri: invalid option value \"a%zz\": invalid URL escape \"%zz\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&unknownOption=1",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150;sampleSize=3",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&connect=bogus",
+  "error": "error parsing uri: invalid 'connect' value: \"bogus\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&connect=direct&directConnection=false",
+  "error": "error parsing uri: options connect=\"direct\" and directConnection=\"false\" conflict"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&directConnection=false&connect=direct",
+  "error": "error parsing uri: options connect=\"direct\" and directConnection=false conflict"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&directConnection=maybe",
+  "error": "error parsing uri: invalid 'directConnection' value: \"maybe\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&directConnection=TRUE",
+  "error": "server selection error: server selection timeout, current topology: { Type: Single, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1,127.0.0.1:2/test?serverSelectionTimeoutMS=150&directConnection=true",
+  "error": "error validating uri: a direct connection cannot be made if multiple hosts are specified"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1,127.0.0.1:2/test?serverSelectionTimeoutMS=150&connect=direct",
+  "error": "error validating uri: a direct connection cannot be made if multiple hosts are specified"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&connectTimeoutMS=-5",
+  "error": "error parsing uri: invalid value for \"connectTimeoutMS\": \"-5\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&connectTimeoutMS=abc",
+  "error": "error parsing uri: invalid value for \"connectTimeoutMS\": \"abc\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&heartbeatFrequencyMS=x",
+  "error": "error parsing uri: invalid value for \"heartbeatFrequencyMS\": \"x\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&journal=yes",
+  "error": "error parsing uri: invalid value for \"journal\": \"yes\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&w=0&journal=true",
+  "error": "error validating uri: a write concern cannot have both w=0 and j=true"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&w=-1",
+  "error": "error parsing uri: invalid value for \"w\": \"-1\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&w=majority&wtimeoutMS=x",
+  "error": "error parsing uri: invalid value for \"wtimeoutMS\": \"x\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&wtimeout=x",
+  "error": "error parsing uri: invalid value for \"wtimeout\": \"x\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&loadBalanced=maybe",
+  "error": "error parsing uri: invalid value for \"loadBalanced\": \"maybe\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1,127.0.0.1:2/test?serverSelectionTimeoutMS=150&loadBalanced=true",
+  "error": "error validating uri: loadBalanced cannot be set to true if multiple hosts are specified"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&loadBalanced=true&replicaSet=rs",
+  "error": "error validating uri: loadBalanced cannot be set to true if a replica set name is specified"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&loadBalanced=true&directConnection=true",
+  "error": "error validating uri: loadBalanced cannot be set to true if the direct connection option is specified"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&localThresholdMS=-1",
+  "error": "error parsing uri: invalid value for \"localThresholdMS\": \"-1\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&maxIdleTimeMS=x",
+  "error": "error parsing uri: invalid value for \"maxIdleTimeMS\": \"x\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&maxPoolSize=-1",
+  "error": "error parsing uri: invalid value for \"maxPoolSize\": \"-1\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&minPoolSize=10&maxPoolSize=5",
+  "error": "minPoolSize must be less than or equal to maxPoolSize, got minPoolSize=10 maxPoolSize=5"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&minPoolSize=10&maxPoolSize=0",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&maxConnecting=x",
+  "error": "error parsing uri: invalid value for \"maxConnecting\": \"x\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreference=bogus",
+  "error": "unknown read preference bogus"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreference=Secondary",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreferenceTags=dc:ny",
+  "error": "unknown read preference "
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreference=primary&readPreferenceTags=dc:ny",
+  "error": "can not specify tags, max staleness, or hedge with mode primary"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreference=primary&maxStalenessSeconds=100",
+  "error": "can not specify tags, max staleness, or hedge with mode primary"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreference=primary&maxStalenessSeconds=0",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreference=secondary&readPreferenceTags=dc",
+  "error": "error parsing uri: invalid value for \"readPreferenceTags\": \"dc\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreference=secondary&readPreferenceTags=a:b:c",
+  "error": "error parsing uri: invalid value for \"readPreferenceTags\": \"a:b:c\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&maxStalenessSeconds=-1",
+  "error": "error parsing uri: invalid value for \"maxStalenessSeconds\": \"-1\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&retryWrites=1",
+  "error": "error parsing uri: invalid value for \"retryWrites\": \"1\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&retryReads=yes",
+  "error": "error parsing uri: invalid value for \"retryReads\": \"yes\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&serverMonitoringMode=bogus",
+  "error": "error parsing uri: invalid value for \"serverMonitoringMode\": \"bogus\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&serverMonitoringMode=poll",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=-1",
+  "error": "error parsing uri: invalid value for \"serverSelectionTimeoutMS\": \"-1\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&socketTimeoutMS=x",
+  "error": "error parsing uri: invalid value for \"socketTimeoutMS\": \"x\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&srvMaxHosts=1",
+  "error": "error parsing uri: cannot specify srvMaxHosts on non-SRV URI"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&srvServiceName=x",
+  "error": "error parsing uri: cannot specify srvServiceName on non-SRV URI"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&ssl=yes",
+  "error": "error parsing uri: invalid value for \"ssl\": \"yes\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tls=true&ssl=false",
+  "error": "error parsing uri: tls and ssl options, when both specified, must be equivalent"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tls=false&ssl=false",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tlsInsecure=maybe",
+  "error": "error parsing uri: invalid value for \"tlsInsecure\": \"maybe\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tlsInsecure=true&tlsDisableOCSPEndpointCheck=true",
+  "error": "error validating uri: the sslInsecure/tlsInsecure URI option cannot be provided along with tlsDisableOCSPEndpointCheck "
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tlsDisableOCSPEndpointCheck=maybe",
+  "error": "error parsing uri: invalid value for \"tlsDisableOCSPEndpointCheck\": \"maybe\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tlsCertificateFile=/nonexistent/c.pem",
+  "error": "error validating uri: the tlsPrivateKeyFile URI option must be provided if the tlsCertificateFile option is specified"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tlsPrivateKeyFile=/nonexistent/k.pem",
+  "error": "error validating uri: the tlsCertificateFile URI option must be provided if the tlsPrivateKeyFile option is specified"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tlsCertificateKeyFile=/a&tlsCertificateFile=/b",
+  "error": "error validating uri: the sslClientCertificateKeyFile/tlsCertificateKeyFile URI option cannot be provided along with tlsCertificateFile or tlsPrivateKeyFile"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tlsCertificateKeyFile=/nonexistent/ck.pem",
+  "error": "open /nonexistent/ck.pem: no such file or directory"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tlsCAFile=/nonexistent/ca.pem",
+  "error": "open /nonexistent/ca.pem: no such file or directory"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tlsCAFile=/",
+  "error": "read /: is a directory"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tls=false&tlsInsecure=true",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&timeoutMS=-1",
+  "error": "error parsing uri: invalid value for \"timeoutMS\": \"-1\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&zlibCompressionLevel=10",
+  "error": "error parsing uri: invalid value for \"zlibCompressionLevel\": \"10\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&zstdCompressionLevel=23",
+  "error": "error parsing uri: invalid value for \"zstdCompressionLevel\": \"23\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&compressors=zlib&zlibCompressionLevel=-1",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authSource=",
+  "error": "error parsing uri: authSource must be non-empty when supplied in a URI"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authSource=admin",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=bogus",
+  "error": "error parsing uri: invalid auth mechanism"
+ },
+ {
+  "dsn": "mongodb://u:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=scram-sha-1",
+  "error": "error creating authenticator: unknown authenticator: scram-sha-1"
+ },
+ {
+  "dsn": "mongodb://u:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=SCRAM-SHA-1&authMechanismProperties=A:B",
+  "error": "error validating uri: SCRAM-SHA-1 cannot have mechanism properties"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=SCRAM-SHA-256",
+  "error": "error validating uri: username required for SCRAM-SHA-256"
+ },
+ {
+  "dsn": "mongodb://u@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=SCRAM-SHA-256",
+  "error": "error validating uri: password required for SCRAM-SHA-256"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-CR",
+  "error": "error validating uri: username required for MONGO-CR"
+ },
+ {
+  "dsn": "mongodb://u@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-CR",
+  "error": "error validating uri: password required for MONGO-CR"
+ },
+ {
+  "dsn": "mongodb://u:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-CR&authMechanismProperties=A:B",
+  "error": "error validating uri: MONGO-CR cannot have mechanism properties"
+ },
+ {
+  "dsn": "mongodb://u:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-X509",
+  "error": "error validating uri: password cannot be specified for MONGO-X509"
+ },
+ {
+  "dsn": "mongodb://u@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-X509&authMechanismProperties=A:B",
+  "error": "error validating uri: MONGO-X509 cannot have mechanism properties"
+ },
+ {
+  "dsn": "mongodb://u@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-X509&authSource=admin",
+  "error": "error parsing uri: auth source must be $external"
+ },
+ {
+  "dsn": "mongodb://u@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-AWS",
+  "error": "error validating uri: username without password is invalid for MONGODB-AWS"
+ },
+ {
+  "dsn": "mongodb://:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-AWS",
+  "error": "error validating uri: password without username is invalid for MONGODB-AWS"
+ },
+ {
+  "dsn": "mongodb://u:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-AWS&authMechanismProperties=X:Y",
+  "error": "error validating uri: invalid auth property for MONGODB-AWS"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-AWS&authMechanismProperties=AWS_SESSION_TOKEN:t",
+  "error": "error validating uri: token without username and password is invalid for MONGODB-AWS"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=GSSAPI",
+  "error": "error validating uri: username required for GSSAPI"
+ },
+ {
+  "dsn": "mongodb://u@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=GSSAPI&authMechanismProperties=BAD:1",
+  "error": "error validating uri: invalid auth property for GSSAPI"
+ },
+ {
+  "dsn": "mongodb://u@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=GSSAPI&authMechanismProperties=SERVICE_NAME:x",
+  "error": "error creating authenticator: GSSAPI support not enabled during build (-tags gssapi)"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=PLAIN",
+  "error": "error validating uri: username required for PLAIN"
+ },
+ {
+  "dsn": "mongodb://u@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=PLAIN",
+  "error": "error validating uri: password required for PLAIN"
+ },
+ {
+  "dsn": "mongodb://u:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=PLAIN&authMechanismProperties=A:B",
+  "error": "error validating uri: PLAIN cannot have mechanism properties"
+ },
+ {
+  "dsn": "mongodb://u:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-OIDC",
+  "error": "error validating uri: password cannot be specified for MONGODB-OIDC"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-OIDC&authMechanismProperties=ALLOWED_HOSTS:x",
+  "error": "error validating uri: ALLOWED_HOSTS cannot be specified in the URI connection string for the \"MONGODB-OIDC\" auth mechanism, it must be specified through the ClientOptions directly"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-OIDC&authMechanismProperties=ENVIRONMENT:azure",
+  "error": "error creating authenticator: \"TOKEN_RESOURCE\" must be specified for \"azure\" \"ENVIRONMENT\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-OIDC&authMechanismProperties=ENVIRONMENT:Azure",
+  "error": "error creating authenticator: \"TOKEN_RESOURCE\" must be specified for \"Azure\" \"ENVIRONMENT\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-OIDC&authMechanismProperties=ENVIRONMENT:test,TOKEN_RESOURCE:x",
+  "error": "\"TOKEN_RESOURCE\" must not be set for the test \"ENVIRONMENT\""
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-OIDC&authMechanismProperties=ENVIRONMENT:gcp&authSource=admin",
+  "error": "error parsing uri: auth source must be $external"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanismProperties=A",
+  "error": "error parsing uri: invalid authMechanism property"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanismProperties=:B",
+  "error": "error parsing uri: invalid authMechanism property"
+ },
+ {
+  "dsn": "mongodb://u:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=GSSAPI&readPreference=bogus",
+  "error": "error creating authenticator: GSSAPI support not enabled during build (-tags gssapi)"
+ },
+ {
+  "dsn": "mongodb://u:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=PLAIN&readPreference=bogus",
+  "error": "unknown read preference bogus"
+ },
+ {
+  "dsn": "mongodb://u:p@127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreference=bogus&minPoolSize=9&maxPoolSize=1",
+  "error": "unknown read preference bogus"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&tls=true&tlsCAFile=/nonexistent/ca.pem&readPreference=bogus",
+  "error": "unknown read preference bogus"
+ },
+ {
+  "dsn": "mongodb+srv://u:p@127.0.0.1:1,x/test?serverSelectionTimeoutMS=150",
+  "error": "parse \"mongodb+srv://u:p@127.0.0.1:1,x/test?serverSelectionTimeoutMS=150\": invalid port \":1,x\" after host"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=150",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1?serverSelectionTimeoutMS=150",
+  "error": "no database name in the connection string"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test/x?serverSelectionTimeoutMS=150",
+  "error": "no database name in the connection string"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-X509&tls=true&tlsCertificateKeyFile=/nonexistent/x.pem",
+  "error": "open /nonexistent/x.pem: no such file or directory"
+ },
+ {
+  "dsn": "mongodb://u:pässwörd@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "parse \"mongodb://u:pässwörd@127.0.0.1:1/test?serverSelectionTimeoutMS=150\": net/url: invalid userinfo"
+ },
+ {
+  "dsn": "mongodb://u:p%E2%80%8B@127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreference=bogus",
+  "error": "unknown read preference bogus"
+ }
+]

@@ -263,3 +263,35 @@ fn unmutated_seeds_load() {
         }
     }
 }
+
+#[test]
+fn mutated_journals_never_panic() {
+    // Hot rollback journals (the `journals` corpus) with mutated bytes: the playback never
+    // panics or loops.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/journals");
+    let mut pairs = Vec::new();
+    for base in ["grow", "shrink", "alter"] {
+        let (Ok(db), Ok(j)) = (
+            fs::read(root.join(format!("{base}.db"))),
+            fs::read(root.join(format!("{base}.db-journal"))),
+        ) else {
+            continue;
+        };
+        pairs.push((db, j));
+    }
+    assert!(!pairs.is_empty(), "journal fixtures missing");
+    let iters: usize = std::env::var("SQLITE_CATALOG_FUZZ_ITERS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(4000)
+        / 4;
+    let mut rng = Rng(0x0dd_ba11_5eed_0003);
+    for _ in 0..iters {
+        let (db, j) = &pairs[rng.below(pairs.len())];
+        let mut j = j.clone();
+        mutate(&mut rng, &mut j);
+        if let Ok(db) = Database::from_images(db, None, Some(&j)) {
+            exercise(&db);
+        }
+    }
+}

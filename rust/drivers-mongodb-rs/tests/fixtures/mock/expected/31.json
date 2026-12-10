@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37131/mockdb?tls=true&serverSelectionTimeoutMS=700",
+ "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:37131, Type: Unknown, Last error: tls: failed to verify certificate: x509: certificate signed by unknown authority }, ] }",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "tls"
+}
