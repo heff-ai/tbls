@@ -1,0 +1,27 @@
+--- lib/label/xlabels.c.orig	2026-12-10 06:44:28.868049455 +0000
++++ lib/label/xlabels.c	2026-12-10 06:45:06.491997381 +0000
+@@ -303,7 +303,7 @@
+ }
+ 
+ /* find the objects and labels intersecting lp */
+-static BestPos_t xlintersections(XLabels_t *xlp, object_t *objp,
++static BestPos_t xlintersections_impl(XLabels_t *xlp, object_t *objp,
+                                  object_t *intrsx[XLNBR]) {
+   assert(objp->lbl);
+ 
+@@ -355,6 +355,15 @@
+   return bp;
+ }
+ 
++static BestPos_t xlintersections(XLabels_t *xlp, object_t *objp, object_t *intrsx[XLNBR]) {
++  static int dumped = 0;
++  if (getenv("XLDBG") && !dumped) { dumped = 1; for (size_t i = 0; i < xlp->n_objs; i++) fprintf(stderr, "obj %zu pos=(%.2f,%.2f) sz=(%.2f,%.2f) lbl=%s\n", i, xlp->objs[i].pos.x, xlp->objs[i].pos.y, xlp->objs[i].sz.x, xlp->objs[i].sz.y, xlp->objs[i].lbl ? "yes" : "no"); }
++  BestPos_t bp = xlintersections_impl(xlp, objp, intrsx);
++  if (getenv("XLDBG")) fprintf(stderr, "cand obj=(%.2f,%.2f sz %.2f,%.2f) lbl=(%.2f,%.2f sz %.2f,%.2f) n=%d area=%.2f\n",
++     objp->pos.x, objp->pos.y, objp->sz.x, objp->sz.y, objp->lbl->pos.x, objp->lbl->pos.y, objp->lbl->sz.x, objp->lbl->sz.y, (int)bp.n, bp.area);
++  return bp;
++}
++
+ /*
+  * xladjust - find a label position
+  * the individual tests at the top are intended to place a preference order
