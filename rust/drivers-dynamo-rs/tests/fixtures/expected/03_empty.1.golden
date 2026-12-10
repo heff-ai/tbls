@@ -1,0 +1,2216 @@
+{
+  "name": "Amazon DynamoDB (sa-east-1)",
+  "tables": [
+    {
+      "name": "p000",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p001",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p002",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p003",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p004",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p005",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p006",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p007",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p008",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p009",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p010",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p011",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p012",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p013",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p014",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p015",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p016",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p017",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p018",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p019",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p020",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p021",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p022",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p023",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p024",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p025",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p026",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p027",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p028",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p029",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p030",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p031",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p032",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p033",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p034",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p035",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p036",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p037",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p038",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p039",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p040",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p041",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p042",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p043",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p044",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p045",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p046",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p047",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p048",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p049",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p050",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p051",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p052",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p053",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p054",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p055",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p056",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p057",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p058",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p059",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p060",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p061",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p062",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p063",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p064",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p065",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p066",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p067",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p068",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p069",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p070",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p071",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p072",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p073",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p074",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p075",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p076",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p077",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p078",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p079",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p080",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p081",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p082",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p083",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p084",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p085",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p086",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p087",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p088",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p089",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p090",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p091",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p092",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p093",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p094",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p095",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p096",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p097",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p098",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p099",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "S",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Primary Key",
+          "type": "Partition key",
+          "def": "[{ AttributeName: \"id\", KeyType: \"HASH\" }]",
+          "table": null,
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    }
+  ],
+  "driver": {
+    "name": "dynamodb",
+    "meta": {
+      "dict": {
+        "Column": "Attribute",
+        "Columns": "Attributes",
+        "Constraints": "Primary Key",
+        "Indexes": "Secondary Indexes"
+      }
+    }
+  }
+}

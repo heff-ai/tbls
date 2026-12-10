@@ -1,6 +1,6 @@
 {
   "comment": "No tables (a region/access key DynamoDB Local has never seen), and an exact page of 100 tables.",
-  "access_key": "tblsd_empty",
+  "access_key": "tblsdempty",
   "region": "eu-central-1",
   "tables": [],
   "dsns": [

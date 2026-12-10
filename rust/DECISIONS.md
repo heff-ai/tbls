@@ -207,6 +207,10 @@ are wired; they are re-recorded then, under the same check.
 Re-record log: (2) 2026-12-10, after wiring the Postgres/MySQL/MSSQL/ClickHouse drivers: against
 commit 35f6442, only 246 ER image files changed (22 `doc` cases incl. PNG and font), replay 545/545,
 no noise. The PNG cases change once more when ADR-014 (er.font measured layout) lands.
+(3) 2026-12-10, after ADR-014: against commit 2acada7, only the 22 PNGs of `doc-font` and `doc-png`
+changed, replay 545/545. A stray empty `testdata/testdb.sqlite3--whenfalse` (created by a probe
+opening a mistyped SQLite path) had entered the input snapshot; it was deleted and the suite
+re-recorded before the check passed.
 
 ## ADR-014: `er.font` draws all text, and the layout is measured with it
 Status: accepted (2026-12-10, by the user); supersedes the `er.font` part of ADR-013

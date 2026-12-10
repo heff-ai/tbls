@@ -10,3 +10,4 @@ Behavior the port must keep exactly, learned from corrections. Every agent promp
 - ER diagram changes may be cosmetic, but a readability regression (a label overprinting text, missing glyphs, wrong font) must be fixed before fixtures are re-recorded (ADR-012).
 - Never rebuild or modify testdata/testdb.sqlite3 or other recorded inputs: they must equal the snapshots in rust/app-cases/files; build scratch databases elsewhere.
 - When er.font is set, all PNG/JPG diagram text uses that font and the layout measures text with it (ADR-014); Arimo is only the default and the glyph fallback.
+- Never create files under testdata/ or sample/ (they are snapshotted into the recording): run probes from a scratch copy; SQLite creates a missing database file on open.

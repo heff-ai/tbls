@@ -1,6 +1,6 @@
 {
   "comment": "Key schemas, LSIs and GSIs with every projection type, binary and number attributes, unusual table and attribute names.",
-  "access_key": "tblsd_kinds",
+  "access_key": "tblsdkinds",
   "region": "ap-northeast-1",
   "tables": [
     {"TableName": "a.b-c_d", "AttributeDefinitions": [{"AttributeName": "pk", "AttributeType": "B"}],

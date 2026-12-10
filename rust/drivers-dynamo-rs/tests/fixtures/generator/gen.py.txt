@@ -72,7 +72,8 @@ def env_for(c, d):
     env = dict(os.environ)
     env.update({"AWS_ACCESS_KEY_ID": c["access_key"], "AWS_SECRET_ACCESS_KEY": "dummy",
                 "AWS_ENDPOINT_URL": "http://localhost:18000"})
-    env.update(d.get("env", {}))
+    fx = os.path.dirname(os.path.dirname(c["_path"]))
+    env.update({k: v.replace("$FIXTURES", fx) for k, v in d.get("env", {}).items()})
     for k in d.get("unset", []):
         env.pop(k, None)
     return env
@@ -88,6 +89,7 @@ def main():
         if only and case not in only:
             continue
         c = json.load(open(os.path.join(fx, "cases", f), encoding="utf-8"))
+        c["_path"] = os.path.join(fx, "cases", f)
         teardown(c)
         setup(c)
         for i, d in enumerate(c["dsns"]):

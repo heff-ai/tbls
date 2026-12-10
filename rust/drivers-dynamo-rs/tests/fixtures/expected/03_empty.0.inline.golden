@@ -1,0 +1,1 @@
+{"name":"Amazon DynamoDB (eu-central-1)","tables":null,"driver":{"name":"dynamodb","meta":{"dict":{"Column":"Attribute","Columns":"Attributes","Constraints":"Primary Key","Indexes":"Secondary Indexes"}}}}

@@ -1,0 +1,1 @@
+operation error DynamoDB: ListTables, https response error StatusCode: 400, RequestID: b17fa3e1-2480-4bce-989e-895929e2ff4a, api error UnrecognizedClientException: The Access Key ID or security token is invalid.

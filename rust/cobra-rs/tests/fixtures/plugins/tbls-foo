@@ -1,0 +1,8 @@
+#!/bin/sh
+echo "argv0=${0##*/} argc=$#"
+for a in "$@"; do printf '[%s]\n' "$a"; done
+echo "TBLS_DSN=$TBLS_DSN"
+echo "TBLS_CONFIG_PATH=$TBLS_CONFIG_PATH"
+if [ -n "$TBLS_SCHEMA" ]; then echo "TBLS_SCHEMA=set ${TBLS_SCHEMA%%TBLS_SCHEMA*}"; head -c 300 "$TBLS_SCHEMA"; echo; else echo "TBLS_SCHEMA=unset"; fi
+if [ "$1" = "stdin" ]; then echo "stdin:"; cat; fi
+echo "to-stderr" >&2

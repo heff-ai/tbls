@@ -1,6 +1,6 @@
 {
   "comment": "130 tables: ListTables pages (100 names per page by default).",
-  "access_key": "tblsd_many",
+  "access_key": "tblsdmany",
   "region": "us-west-2",
   "generate": [
     {

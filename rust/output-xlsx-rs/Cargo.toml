@@ -1,0 +1,29 @@
+[package]
+name = "output-xlsx-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Rust port of tbls `output/xlsx` (`tbls out -t xlsx`) with the parts of github.com/loadoff/excl it uses"
+
+[lib]
+name = "output_xlsx_rs"
+crate-type = ["rlib"]
+
+[dependencies]
+schema-rs = { path = "../schema-rs" }
+config-rs = { path = "../config-rs" }
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+unicode-normalization = "0.1"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"

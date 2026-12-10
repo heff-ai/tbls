@@ -30,6 +30,14 @@ impl Env {
         }
     }
 
+    /// A given environment (`base`, e.g. a child process's) with `overlay` set on top.
+    pub fn with_base(base: Vec<(String, String)>, overlay: &[(String, String)]) -> Env {
+        Env {
+            overlay: overlay.to_vec(),
+            base: Some(base),
+        }
+    }
+
     /// A fixed environment (tests).
     pub fn fixed(vars: &[(&str, &str)]) -> Env {
         Env {
@@ -176,7 +184,7 @@ pub fn load(region: &str, env: &Env) -> Result<Config> {
         return Err(unsupported("a region with unusual characters"));
     }
     for k in GO_ENV_VARS {
-        if !HARMLESS_ENV.contains(k) && !env.get(k).is_empty() {
+        if !HARMLESS_ENV.contains(k) && *k != "AWS_PROFILE" && !env.get(k).is_empty() {
             return Err(unsupported(format!(
                 "the environment variable {k} (not ported)"
             )));
@@ -192,6 +200,16 @@ pub fn load(region: &str, env: &Env) -> Result<Config> {
                 "the environment variable {k} (not ported)"
             )));
         }
+    }
+    let profile = env.get("AWS_PROFILE");
+    if !profile.is_empty() {
+        // resolveConfigLoaders: with AWS_PROFILE set the shared config loader is strict.
+        if !profile_exists(env, &profile)? {
+            return Err(Error::Go(format!(
+                "failed to get shared config profile, {profile}"
+            )));
+        }
+        return Err(unsupported("a named shared config profile (AWS_PROFILE)"));
     }
     check_shared_files(env)?;
     check_ca_bundle(env)?;
@@ -255,9 +273,7 @@ fn read_shared(path: &PathBuf) -> Result<Option<String>> {
     }
 }
 
-/// The shared config and credentials files must not configure the `default` profile beyond
-/// [`HARMLESS_PROFILE_KEYS`], and must not hold partial credentials (Go errors).
-fn check_shared_files(env: &Env) -> Result<()> {
+fn shared_paths(env: &Env) -> Result<(PathBuf, PathBuf)> {
     let config_path = match env.get("AWS_CONFIG_FILE") {
         p if !p.is_empty() => PathBuf::from(p),
         _ => PathBuf::from(home(env)?).join(".aws").join("config"),
@@ -266,6 +282,34 @@ fn check_shared_files(env: &Env) -> Result<()> {
         p if !p.is_empty() => PathBuf::from(p),
         _ => PathBuf::from(home(env)?).join(".aws").join("credentials"),
     };
+    Ok((config_path, creds_path))
+}
+
+/// Whether `LoadSharedConfigProfile` finds the profile: a `[profile <p>]` section (or
+/// `[default]` for `default`) in the config file, or a `[<p>]` section in the credentials file.
+fn profile_exists(env: &Env, profile: &str) -> Result<bool> {
+    let (config_path, creds_path) = shared_paths(env)?;
+    if let Some(text) = read_shared(&config_path)? {
+        let want = format!("profile {profile}");
+        if ini::parse(&text)
+            .iter()
+            .any(|s| s.name == want || (profile == "default" && s.name == "default"))
+        {
+            return Ok(true);
+        }
+    }
+    if let Some(text) = read_shared(&creds_path)?
+        && ini::parse(&text).iter().any(|s| s.name == profile)
+    {
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// The shared config and credentials files must not configure the `default` profile beyond
+/// [`HARMLESS_PROFILE_KEYS`], and must not hold partial credentials (Go errors).
+fn check_shared_files(env: &Env) -> Result<()> {
+    let (config_path, creds_path) = shared_paths(env)?;
     for (path, is_config) in [(config_path, true), (creds_path, false)] {
         let Some(text) = read_shared(&path)? else {
             continue;
@@ -316,8 +360,9 @@ fn check_ca_bundle(env: &Env) -> Result<()> {
     if pem_has_certificate(&b) {
         Ok(())
     } else {
-        Err(unsupported(
-            "an AWS_CA_BUNDLE without a usable certificate (Go fails)",
+        // No block has the shape x509.ParseCertificate needs, so AppendCertsFromPEM fails.
+        Err(Error::Go(
+            "failed to load custom CA bundle PEM file".to_string(),
         ))
     }
 }
@@ -627,8 +672,14 @@ mod tests {
             v.extend_from_slice(extra);
             load("ap-northeast-1", &Env::fixed(&v))
         };
+        assert_eq!(
+            with(&[("AWS_PROFILE", "dev")]),
+            Err(Error::Go(
+                "failed to get shared config profile, dev".to_string()
+            ))
+        );
         for extra in [
-            &[("AWS_PROFILE", "dev")][..],
+            &[("AWS_DEFAULT_PROFILE", "dev")][..],
             &[("AWS_USE_FIPS_ENDPOINT", "true")],
             &[("AWS_ENDPOINT_URL_DYNAMODB", "")],
             &[("AWS_ENDPOINT_URL", "")],
