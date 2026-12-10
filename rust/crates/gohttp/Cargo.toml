@@ -1,0 +1,34 @@
+[package]
+name = "gohttp"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Pure-Rust port of the parts of Go's crypto/tls, crypto/x509 (Linux roots, chain verification), net/http (HTTP/1.1 client, ProxyFromEnvironment, redirects, gzip) that tbls and its drivers use, with Go's exact error texts"
+license = "MIT"
+
+[lib]
+name = "gohttp"
+
+[dependencies]
+gonet = { path = "../gonet" }
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
+rustls-rustcrypto = { version = "=0.1.0-pre.0", default-features = false, features = ["std", "tls12"] }
+rustls-pki-types = { version = "1", features = ["std"] }
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+sha2 = "0.11"
+ed25519-dalek = { version = "3", default-features = false }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"

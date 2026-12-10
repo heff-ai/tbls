@@ -1,0 +1,36 @@
+[package]
+name = "drivers-snowflake-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Rust port of tbls `drivers/snowflake` with the parts of gosnowflake v2.4.0 (DSN, login, query, JSON and Arrow results, session lifecycle) it relies on: analyze a Snowflake schema into a schema_rs::Schema"
+
+[lib]
+name = "drivers_snowflake_rs"
+crate-type = ["rlib"]
+
+[dependencies]
+schema-rs = { path = "../schema-rs" }
+datasource-rs = { path = "../datasource-rs" }
+# Go's resolver and dialer (connection error texts), pure Rust.
+gonet = { path = "../crates/gonet" }
+# Server responses (JSON).
+serde_json = { version = "1", default-features = false, features = ["std", "preserve_order"] }
+# Key-pair (SNOWFLAKE_JWT) authentication: PKCS#8 parsing, RS256 (RustCrypto, pure Rust).
+rsa = { version = "0.9", default-features = false, features = ["std", "pem"] }
+sha2 = { version = "0.10", default-features = false, features = ["oid"] }
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+# gzip result chunks (pure-Rust inflate).
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"

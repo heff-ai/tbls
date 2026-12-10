@@ -1,0 +1,1105 @@
+//! Go's `crypto/tls` client (Go 1.27.3) over rustls with the pure-Rust RustCrypto provider:
+//! `tls.Client(conn, cfg).Handshake()`, `tls.DialWithDialer`, `X509KeyPair`, with Go's error
+//! texts for record-layer, alert, verification and I/O failures.
+//!
+//! Go's record-layer checks on the first records (`first record does not look like a TLS
+//! handshake`, `oversized record received ...`, EOF at/inside a record) are done here, record
+//! by record, before rustls sees the bytes. Certificate verification is Go's
+//! (`crate::verify`), not webpki's. Handshake failures that may come from the two stacks
+//! offering different capabilities (cipher suites, versions, groups) decline.
+
+use std::io::{self, Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::client::{ResolvesClientCert, Resumption};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
+use rustls::sign::CertifiedKey;
+use rustls::{DigitallySignedStruct, SignatureScheme};
+
+use crate::x509::{self, CertPool, PublicKeyAlgorithm, VerifyOptions};
+use crate::{Error, Result, pem, unsupported};
+
+pub const VERSION_TLS10: u16 = 0x0301;
+pub const VERSION_TLS11: u16 = 0x0302;
+pub const VERSION_TLS12: u16 = 0x0303;
+pub const VERSION_TLS13: u16 = 0x0304;
+
+/// A `tls.Certificate`: a chain (leaf first) and its private key.
+#[derive(Debug)]
+pub struct Certificate {
+    /// DER certificates, leaf first.
+    pub certificate: Vec<Vec<u8>>,
+    key: PrivateKeyDer<'static>,
+    /// The parsed leaf.
+    pub leaf: x509::Certificate,
+}
+
+impl Clone for Certificate {
+    fn clone(&self) -> Certificate {
+        Certificate {
+            certificate: self.certificate.clone(),
+            key: self.key.clone_key(),
+            leaf: self.leaf.clone(),
+        }
+    }
+}
+
+/// A `tls.Config` (the fields tbls' drivers set).
+#[derive(Debug, Clone, Default)]
+pub struct Config {
+    /// `ServerName` ("" -> the dialed host, where Go infers it).
+    pub server_name: String,
+    /// `InsecureSkipVerify`.
+    pub insecure_skip_verify: bool,
+    /// `RootCAs` (`None`: the system roots).
+    pub root_cas: Option<CertPool>,
+    /// `Certificates` (client certificates).
+    pub certificates: Vec<Certificate>,
+    /// `NextProtos` (ALPN).
+    pub next_protos: Vec<String>,
+    /// `MinVersion` (0: TLS 1.2).
+    pub min_version: u16,
+    /// `MaxVersion` (0: TLS 1.3).
+    pub max_version: u16,
+}
+
+/// The socket under a TLS connection: what Go's `net.Conn` gives the error texts.
+pub trait Socket: Read + Write {
+    /// (local, remote) addresses for `read tcp L->R: ...` texts (`None`: unknown, the
+    /// texts decline).
+    fn addrs(&self) -> Option<(SocketAddr, SocketAddr)> {
+        None
+    }
+    /// Sets the read timeout (deadlines); a no-op by default.
+    fn set_read_timeout(&self, _t: Option<Duration>) -> io::Result<()> {
+        Ok(())
+    }
+    /// Sets the write timeout; a no-op by default.
+    fn set_write_timeout(&self, _t: Option<Duration>) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Socket for TcpStream {
+    fn addrs(&self) -> Option<(SocketAddr, SocketAddr)> {
+        Some((self.local_addr().ok()?, self.peer_addr().ok()?))
+    }
+    fn set_read_timeout(&self, t: Option<Duration>) -> io::Result<()> {
+        TcpStream::set_read_timeout(self, t)
+    }
+    fn set_write_timeout(&self, t: Option<Duration>) -> io::Result<()> {
+        TcpStream::set_write_timeout(self, t)
+    }
+}
+
+impl<T: Socket + ?Sized> Socket for Box<T> {
+    fn addrs(&self) -> Option<(SocketAddr, SocketAddr)> {
+        (**self).addrs()
+    }
+    fn set_read_timeout(&self, t: Option<Duration>) -> io::Result<()> {
+        (**self).set_read_timeout(t)
+    }
+    fn set_write_timeout(&self, t: Option<Duration>) -> io::Result<()> {
+        (**self).set_write_timeout(t)
+    }
+}
+
+/// An `io::Error` that carries the Go error a read or write returns.
+#[derive(Debug)]
+pub struct GoIoError(pub Error);
+
+impl std::fmt::Display for GoIoError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl std::error::Error for GoIoError {}
+
+/// The Go error inside an `io::Error` from this crate (other errors decline).
+pub fn go_error_of(e: &io::Error) -> Error {
+    if let Some(g) = e.get_ref().and_then(|x| x.downcast_ref::<GoIoError>()) {
+        return g.0.clone();
+    }
+    unsupported(format!("i/o error without a Go text: {e}"))
+}
+
+pub(crate) fn io_err(e: Error) -> io::Error {
+    io::Error::other(GoIoError(e))
+}
+
+fn addr_text(a: &SocketAddr) -> String {
+    gonet::ip::sockaddr_string(a)
+}
+
+/// Go's `net.OpError` text for a failed read/write on `sock` (`read tcp L->R: ...`).
+pub(crate) fn net_op_error<S: Socket + ?Sized>(sock: &S, op: &str, e: &io::Error) -> Error {
+    let Some((l, r)) = sock.addrs() else {
+        return unsupported(format!("{op} error on a socket without addresses: {e}"));
+    };
+    let prefix = format!("{op} tcp {}->{}", addr_text(&l), addr_text(&r));
+    if matches!(
+        e.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+    ) && e.raw_os_error().is_none_or(|n| n == 11)
+    {
+        return Error::Go(format!("{prefix}: i/o timeout"));
+    }
+    match e.raw_os_error() {
+        Some(n) => Error::Go(format!("{prefix}: {op}: {}", gonet::errno::errno_text(n))),
+        None => unsupported(format!("{op} error: {e}")),
+    }
+}
+
+/// `tls.X509KeyPair`.
+pub fn x509_key_pair(cert_pem: &[u8], key_pem: &[u8]) -> Result<Certificate> {
+    let mut chain = Vec::new();
+    let mut skipped: Vec<String> = Vec::new();
+    let mut rest = cert_pem;
+    loop {
+        let (b, r) = pem::decode(rest);
+        rest = r;
+        let Some(b) = b else { break };
+        if b.type_ == "CERTIFICATE" {
+            chain.push(b.bytes);
+        } else {
+            skipped.push(b.type_);
+        }
+    }
+    if chain.is_empty() {
+        if skipped.is_empty() {
+            return Err(Error::Go(
+                "tls: failed to find any PEM data in certificate input".into(),
+            ));
+        }
+        if skipped.len() == 1 && skipped.first().is_some_and(|t| t.ends_with("PRIVATE KEY")) {
+            return Err(Error::Go("tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched".into()));
+        }
+        return Err(Error::Go(format!(
+            "tls: failed to find \"CERTIFICATE\" PEM block in certificate input after skipping PEM blocks of the following types: [{}]",
+            skipped.join(" ")
+        )));
+    }
+    skipped.clear();
+    let mut rest = key_pem;
+    let key_block = loop {
+        let (b, r) = pem::decode(rest);
+        rest = r;
+        let Some(b) = b else {
+            if skipped.is_empty() {
+                return Err(Error::Go(
+                    "tls: failed to find any PEM data in key input".into(),
+                ));
+            }
+            if skipped.len() == 1 && skipped.first().is_some_and(|t| t == "CERTIFICATE") {
+                return Err(Error::Go(
+                    "tls: found a certificate rather than a key in the PEM for the private key"
+                        .into(),
+                ));
+            }
+            return Err(Error::Go(format!(
+                "tls: failed to find PEM block with type ending in \"PRIVATE KEY\" in key input after skipping PEM blocks of the following types: [{}]",
+                skipped.join(" ")
+            )));
+        };
+        if b.type_ == "PRIVATE KEY" || b.type_.ends_with(" PRIVATE KEY") {
+            break b;
+        }
+        skipped.push(b.type_);
+    };
+    let leaf_der = chain.first().cloned().unwrap_or_default();
+    let leaf = x509::parse_certificate(&leaf_der)?;
+    let (key, kind) = parse_private_key(&key_block.bytes)?;
+    let pub_ok = match (leaf.public_key_algorithm, &kind) {
+        (PublicKeyAlgorithm::Rsa, KeyKind::Rsa { n, e }) => {
+            rsa_public_matches(&leaf.public_key, n, e).ok_or_else(|| {
+                unsupported("tls: RSA public key in the certificate this port cannot read")
+            })?
+        }
+        (PublicKeyAlgorithm::Ecdsa, KeyKind::Ec { curve, public }) => {
+            let Some(public) = public else {
+                return Err(unsupported(
+                    "tls: EC private key without its public key (derivation not ported)",
+                ));
+            };
+            leaf.spki_alg.ends_with(curve) && &leaf.public_key == public
+        }
+        (PublicKeyAlgorithm::Ed25519, KeyKind::Ed25519 { public }) => &leaf.public_key == public,
+        (PublicKeyAlgorithm::Rsa | PublicKeyAlgorithm::Ecdsa | PublicKeyAlgorithm::Ed25519, _) => {
+            return Err(Error::Go(
+                "tls: private key type does not match public key type".into(),
+            ));
+        }
+        _ => return Err(Error::Go("tls: unknown public key algorithm".into())),
+    };
+    if !pub_ok {
+        return Err(Error::Go(
+            "tls: private key does not match public key".into(),
+        ));
+    }
+    Ok(Certificate {
+        certificate: chain,
+        key,
+        leaf,
+    })
+}
+
+/// `tls.LoadX509KeyPair`.
+pub fn load_x509_key_pair(cert_file: &str, key_file: &str) -> Result<Certificate> {
+    let read = |p: &str| -> Result<Vec<u8>> {
+        std::fs::read(p).map_err(|e| match e.raw_os_error() {
+            Some(21) => Error::Go(format!("read {p}: is a directory")),
+            Some(n) => Error::Go(format!("open {p}: {}", gonet::errno::errno_text(n))),
+            None => unsupported(format!("reading {p}: {e}")),
+        })
+    };
+    let c = read(cert_file)?;
+    let k = read(key_file)?;
+    x509_key_pair(&c, &k)
+}
+
+enum KeyKind {
+    Rsa {
+        n: Vec<u8>,
+        e: Vec<u8>,
+    },
+    Ec {
+        curve: Vec<u8>,
+        public: Option<Vec<u8>>,
+    },
+    Ed25519 {
+        public: Vec<u8>,
+    },
+}
+
+/// Minimal DER walking for private keys: (tag, content, rest).
+fn der_next(d: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let tag = *d.first()?;
+    let l0 = *d.get(1)?;
+    let (len, hdr) = if l0 < 0x80 {
+        (usize::from(l0), 2)
+    } else {
+        let n = usize::from(l0 & 0x7f);
+        if n == 0 || n > 4 {
+            return None;
+        }
+        let mut len = 0usize;
+        for i in 0..n {
+            len = (len << 8) | usize::from(*d.get(2 + i)?);
+        }
+        (len, 2 + n)
+    };
+    let end = hdr.checked_add(len)?;
+    Some((tag, d.get(hdr..end)?, d.get(end..)?))
+}
+
+fn strip_int(b: &[u8]) -> &[u8] {
+    let mut b = b;
+    while let [0, rest @ ..] = b {
+        if rest.is_empty() {
+            break;
+        }
+        b = rest;
+    }
+    b
+}
+
+fn rsa_public_matches(spki_key: &[u8], n: &[u8], e: &[u8]) -> Option<bool> {
+    let (t, seq, _) = der_next(spki_key)?;
+    if t != 0x30 {
+        return None;
+    }
+    let (t1, pn, r) = der_next(seq)?;
+    let (t2, pe, _) = der_next(r)?;
+    if t1 != 0x02 || t2 != 0x02 {
+        return None;
+    }
+    Some(strip_int(pn) == strip_int(n) && strip_int(pe) == strip_int(e))
+}
+
+const OID_RSA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01];
+const OID_EC: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01];
+const OID_ED25519: &[u8] = &[0x2b, 0x65, 0x70];
+
+fn parse_pkcs1(der: &[u8]) -> Option<KeyKind> {
+    let (t, seq, rest) = der_next(der)?;
+    if t != 0x30 || !rest.is_empty() {
+        return None;
+    }
+    let (_, _ver, r) = der_next(seq)?;
+    let (t1, n, r) = der_next(r)?;
+    let (t2, e, _) = der_next(r)?;
+    (t1 == 2 && t2 == 2).then(|| KeyKind::Rsa {
+        n: n.to_vec(),
+        e: e.to_vec(),
+    })
+}
+
+fn parse_ec(der: &[u8], curve_from_alg: Option<&[u8]>) -> Option<KeyKind> {
+    let (t, seq, _) = der_next(der)?;
+    if t != 0x30 {
+        return None;
+    }
+    let (_, _ver, mut r) = der_next(seq)?;
+    let (t, _priv, r2) = der_next(r)?;
+    if t != 0x04 {
+        return None;
+    }
+    r = r2;
+    let mut curve = curve_from_alg.map(<[u8]>::to_vec);
+    let mut public = None;
+    while !r.is_empty() {
+        let (t, c, r2) = der_next(r)?;
+        r = r2;
+        match t {
+            0xa0 => {
+                let (t, oid, _) = der_next(c)?;
+                if t == 0x06 {
+                    // Full OID TLV, as it ends the SPKI AlgorithmIdentifier.
+                    let mut tlv = vec![0x06, u8::try_from(oid.len()).ok()?];
+                    tlv.extend_from_slice(oid);
+                    curve = Some(tlv);
+                }
+            }
+            0xa1 => {
+                let (t, bits, _) = der_next(c)?;
+                if t != 0x03 {
+                    return None;
+                }
+                public = Some(bits.get(1..)?.to_vec());
+            }
+            _ => {}
+        }
+    }
+    Some(KeyKind::Ec {
+        curve: curve?,
+        public,
+    })
+}
+
+fn parse_pkcs8(der: &[u8]) -> Option<KeyKind> {
+    let (t, seq, rest) = der_next(der)?;
+    if t != 0x30 || !rest.is_empty() {
+        return None;
+    }
+    let (_, _ver, r) = der_next(seq)?;
+    let (t, alg, r) = der_next(r)?;
+    if t != 0x30 {
+        return None;
+    }
+    let (t, key, _) = der_next(r)?;
+    if t != 0x04 {
+        return None;
+    }
+    let (t, oid, params) = der_next(alg)?;
+    if t != 0x06 {
+        return None;
+    }
+    if oid == OID_RSA {
+        return parse_pkcs1(key);
+    }
+    if oid == OID_EC {
+        return parse_ec(key, Some(params));
+    }
+    if oid == OID_ED25519 {
+        let (t, seed, _) = der_next(key)?;
+        if t != 0x04 || seed.len() != 32 {
+            return None;
+        }
+        let seed: [u8; 32] = seed.try_into().ok()?;
+        let sk = ed25519_dalek::SigningKey::from_bytes(&seed);
+        return Some(KeyKind::Ed25519 {
+            public: sk.verifying_key().to_bytes().to_vec(),
+        });
+    }
+    None
+}
+
+/// Go's `parsePrivateKey` (PKCS#8, then PKCS#1, then SEC 1); a key it cannot read declines.
+fn parse_private_key(der: &[u8]) -> Result<(PrivateKeyDer<'static>, KeyKind)> {
+    let decline = || unsupported("tls: private key this port cannot parse as Go does");
+    if let Some(k) = parse_pkcs8(der) {
+        return Ok((PrivateKeyDer::Pkcs8(der.to_vec().into()), k));
+    }
+    if let Some(k) = parse_pkcs1(der) {
+        return Ok((PrivateKeyDer::Pkcs1(der.to_vec().into()), k));
+    }
+    if let Some(k) = parse_ec(der, None) {
+        return Ok((PrivateKeyDer::Sec1(der.to_vec().into()), k));
+    }
+    Err(decline())
+}
+
+/// Go's verification, run by rustls during the handshake; its outcome is kept for the
+/// error text.
+#[derive(Debug)]
+struct GoVerifier {
+    cfg: Config,
+    outcome: Mutex<Option<Error>>,
+}
+
+impl GoVerifier {
+    fn fail(&self, e: Error) -> rustls::Error {
+        if let Ok(mut o) = self.outcome.lock() {
+            *o = Some(e);
+        }
+        rustls::Error::General("go verification failed".into())
+    }
+
+    fn take(&self) -> Option<Error> {
+        self.outcome.lock().ok().and_then(|mut o| o.take())
+    }
+}
+
+impl ServerCertVerifier for GoVerifier {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        _server_name: &ServerName<'_>,
+        _ocsp: &[u8],
+        _now: UnixTime,
+    ) -> std::result::Result<ServerCertVerified, rustls::Error> {
+        let leaf = match x509::parse_certificate(end_entity) {
+            Ok(c) => c,
+            Err(e) => return Err(self.fail(e)),
+        };
+        let mut pool = CertPool::new();
+        for der in intermediates {
+            match x509::parse_certificate(der) {
+                Ok(c) => pool.add_cert(c),
+                Err(e) => return Err(self.fail(e)),
+            }
+        }
+        if !self.cfg.insecure_skip_verify {
+            let opts = VerifyOptions {
+                dns_name: self.cfg.server_name.clone(),
+                intermediates: pool,
+                roots: self.cfg.root_cas.clone(),
+                current_time: None,
+                key_usages: Vec::new(),
+            };
+            if let Err(e) = x509::verify(&leaf, &opts) {
+                return Err(self.fail(e.wrap("tls: failed to verify certificate: ")));
+            }
+        }
+        if !matches!(
+            leaf.public_key_algorithm,
+            PublicKeyAlgorithm::Rsa | PublicKeyAlgorithm::Ecdsa | PublicKeyAlgorithm::Ed25519
+        ) {
+            return Err(self.fail(unsupported(
+                "tls: server's certificate contains an unsupported type of public key",
+            )));
+        }
+        Ok(ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> std::result::Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &rustls_rustcrypto::provider().signature_verification_algorithms,
+        )
+        .map_err(|e| self.fail(unsupported(format!("tls: handshake signature: {e}"))))
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> std::result::Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &rustls_rustcrypto::provider().signature_verification_algorithms,
+        )
+        .map_err(|e| self.fail(unsupported(format!("tls: handshake signature: {e}"))))
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        rustls_rustcrypto::provider()
+            .signature_verification_algorithms
+            .supported_schemes()
+    }
+}
+
+/// Go's `getClientCertificate` for `Config.Certificates`: the first certificate whose key
+/// suits an offered signature scheme and whose chain is issued by an acceptable CA (when
+/// the server lists any); none: an empty Certificate message.
+#[derive(Debug)]
+struct GoClientCert {
+    certs: Vec<(Certificate, Arc<CertifiedKey>)>,
+}
+
+impl ResolvesClientCert for GoClientCert {
+    fn resolve(
+        &self,
+        root_hint_subjects: &[&[u8]],
+        sigschemes: &[SignatureScheme],
+    ) -> Option<Arc<CertifiedKey>> {
+        for (c, ck) in &self.certs {
+            let key_ok = match c.leaf.public_key_algorithm {
+                PublicKeyAlgorithm::Rsa => sigschemes.iter().any(|s| {
+                    matches!(
+                        s,
+                        SignatureScheme::RSA_PKCS1_SHA256
+                            | SignatureScheme::RSA_PKCS1_SHA384
+                            | SignatureScheme::RSA_PKCS1_SHA512
+                            | SignatureScheme::RSA_PSS_SHA256
+                            | SignatureScheme::RSA_PSS_SHA384
+                            | SignatureScheme::RSA_PSS_SHA512
+                    )
+                }),
+                PublicKeyAlgorithm::Ecdsa => ck.key.choose_scheme(sigschemes).is_some(),
+                PublicKeyAlgorithm::Ed25519 => sigschemes.contains(&SignatureScheme::ED25519),
+                _ => false,
+            };
+            if !key_ok {
+                continue;
+            }
+            if root_hint_subjects.is_empty() {
+                return Some(ck.clone());
+            }
+            let issued = c.certificate.iter().any(|der| {
+                x509::parse_certificate(der)
+                    .is_ok_and(|p| root_hint_subjects.contains(&p.raw_issuer.as_slice()))
+            });
+            if issued {
+                return Some(ck.clone());
+            }
+        }
+        None
+    }
+
+    fn has_certs(&self) -> bool {
+        !self.certs.is_empty()
+    }
+}
+
+/// `hostnameInSNI`.
+fn hostname_in_sni(name: &str) -> String {
+    let mut host = name;
+    if host.len() >= 2 && host.starts_with('[') && host.ends_with(']') {
+        host = host.get(1..host.len() - 1).unwrap_or_default();
+    }
+    if let Some(i) = host.rfind('%')
+        && i > 0
+    {
+        host = host.get(..i).unwrap_or_default();
+    }
+    if gonet::ip::parse_addr(host).is_some() {
+        return String::new();
+    }
+    let mut name = name;
+    while let Some(n) = name.strip_suffix('.') {
+        name = n;
+    }
+    name.to_string()
+}
+
+fn build_rustls(
+    cfg: &Config,
+) -> Result<(rustls::ClientConfig, Arc<GoVerifier>, ServerName<'static>)> {
+    if cfg.server_name.is_empty() && !cfg.insecure_skip_verify {
+        return Err(Error::Go(
+            "tls: either ServerName or InsecureSkipVerify must be specified in the tls.Config"
+                .into(),
+        ));
+    }
+    let min = if cfg.min_version == 0 {
+        VERSION_TLS12
+    } else {
+        cfg.min_version
+    };
+    let max = if cfg.max_version == 0 {
+        VERSION_TLS13
+    } else {
+        cfg.max_version
+    };
+    let mut versions: Vec<&'static rustls::SupportedProtocolVersion> = Vec::new();
+    if min <= VERSION_TLS13 && max >= VERSION_TLS13 {
+        versions.push(&rustls::version::TLS13);
+    }
+    if min <= VERSION_TLS12 && max >= VERSION_TLS12 {
+        versions.push(&rustls::version::TLS12);
+    }
+    if versions.is_empty() || max < VERSION_TLS12 {
+        return Err(unsupported("TLS versions below 1.2 (rustls has none)"));
+    }
+    let verifier = Arc::new(GoVerifier {
+        cfg: cfg.clone(),
+        outcome: Mutex::new(None),
+    });
+    let provider = Arc::new(rustls_rustcrypto::provider());
+    let builder = rustls::ClientConfig::builder_with_provider(provider.clone())
+        .with_protocol_versions(&versions)
+        .map_err(|e| unsupported(format!("rustls config: {e}")))?
+        .dangerous()
+        .with_custom_certificate_verifier(verifier.clone());
+    let mut certs = Vec::new();
+    for c in &cfg.certificates {
+        let key = provider
+            .key_provider
+            .load_private_key(c.key.clone_key())
+            .map_err(|e| unsupported(format!("client key not usable by the provider: {e}")))?;
+        let chain = c
+            .certificate
+            .iter()
+            .map(|d| CertificateDer::from(d.clone()))
+            .collect();
+        certs.push((c.clone(), Arc::new(CertifiedKey::new(chain, key))));
+    }
+    let mut rc = builder.with_client_cert_resolver(Arc::new(GoClientCert { certs }));
+    rc.resumption = Resumption::disabled();
+    rc.enable_sni = true;
+    rc.alpn_protocols = cfg
+        .next_protos
+        .iter()
+        .map(|p| p.as_bytes().to_vec())
+        .collect();
+    let sni = hostname_in_sni(&cfg.server_name);
+    let name = if sni.is_empty() {
+        // An IP-address ServerName makes rustls send no SNI, as Go does here.
+        ServerName::IpAddress(std::net::IpAddr::from([0u8, 0, 0, 0]).into())
+    } else {
+        ServerName::try_from(sni.clone())
+            .map_err(|_| unsupported(format!("SNI name rustls rejects: {sni}")))?
+    };
+    Ok((rc, verifier, name))
+}
+
+/// A record-at-a-time reader with Go's record header checks.
+struct Records<S> {
+    sock: S,
+    buf: Vec<u8>,
+}
+
+/// Why reading a record failed.
+enum RecErr {
+    /// A Go error; `header` is the record header for `tls.RecordHeaderError`s.
+    Go(Error, Option<[u8; 5]>),
+}
+
+impl<S: Socket> Records<S> {
+    /// Reads until `buf` holds `n` bytes: `Ok(false)` on EOF before.
+    fn fill(&mut self, n: usize) -> std::result::Result<bool, io::Error> {
+        let mut chunk = [0u8; 16 * 1024 + 2048 + 5];
+        while self.buf.len() < n {
+            let want = (n - self.buf.len()).max(5).min(chunk.len());
+            let got = match self.sock.read(chunk.get_mut(..want).unwrap_or_default()) {
+                Ok(g) => g,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e),
+            };
+            if got == 0 {
+                return Ok(false);
+            }
+            self.buf
+                .extend_from_slice(chunk.get(..got).unwrap_or_default());
+        }
+        Ok(true)
+    }
+
+    /// `readRecordOrCCS`'s header reading and checks; returns one whole record.
+    fn read_record(
+        &mut self,
+        have_vers: Option<u16>,
+        handshake_complete: bool,
+    ) -> std::result::Result<Vec<u8>, RecErr> {
+        let io = |s: &Self, e: io::Error| RecErr::Go(net_op_error(&s.sock, "read", &e), None);
+        match self.fill(5) {
+            Ok(true) => {}
+            Ok(false) => {
+                let t = if self.buf.is_empty() {
+                    "EOF"
+                } else {
+                    "unexpected EOF"
+                };
+                return Err(RecErr::Go(Error::Go(t.into()), None));
+            }
+            Err(e) => return Err(io(self, e)),
+        }
+        let mut hdr = [0u8; 5];
+        for (i, h) in hdr.iter_mut().enumerate() {
+            *h = self.buf.get(i).copied().unwrap_or(0);
+        }
+        let typ = hdr[0];
+        if !handshake_complete && typ == 0x80 {
+            return Err(RecErr::Go(
+                Error::Go("tls: unsupported SSLv2 handshake received".into()),
+                Some(hdr),
+            ));
+        }
+        let vers = u16::from_be_bytes([hdr[1], hdr[2]]);
+        let n = usize::from(u16::from_be_bytes([hdr[3], hdr[4]]));
+        match have_vers {
+            Some(v) => {
+                let expected = if v == VERSION_TLS13 { VERSION_TLS12 } else { v };
+                if vers != expected {
+                    return Err(RecErr::Go(
+                        Error::Go(format!(
+                            "tls: received record with version {vers:x} when expecting version {expected:x}"
+                        )),
+                        Some(hdr),
+                    ));
+                }
+            }
+            None => {
+                if (typ != 21 && typ != 22) || vers >= 0x1000 {
+                    return Err(RecErr::Go(
+                        Error::Go("tls: first record does not look like a TLS handshake".into()),
+                        Some(hdr),
+                    ));
+                }
+            }
+        }
+        let max = if have_vers == Some(VERSION_TLS13) {
+            16384 + 256
+        } else {
+            16384 + 2048
+        };
+        if n > max {
+            return Err(RecErr::Go(
+                Error::Go(format!("tls: oversized record received with length {n}")),
+                Some(hdr),
+            ));
+        }
+        match self.fill(5 + n) {
+            Ok(true) => {}
+            Ok(false) => return Err(RecErr::Go(Error::Go("unexpected EOF".into()), None)),
+            Err(e) => return Err(io(self, e)),
+        }
+        let rec: Vec<u8> = self.buf.drain(..5 + n).collect();
+        Ok(rec)
+    }
+}
+
+/// A TLS client connection (`*tls.Conn`).
+pub struct Conn<S: Socket> {
+    rec: Records<S>,
+    tls: rustls::ClientConnection,
+    verifier: Arc<GoVerifier>,
+    /// A sticky read error (Go's `c.in.err`).
+    read_err: Option<Error>,
+    eof: bool,
+}
+
+impl<S: Socket> std::fmt::Debug for Conn<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("tls::Conn").finish_non_exhaustive()
+    }
+}
+
+/// A handshake failure with the record header Go's `RecordHeaderError` carries.
+#[derive(Debug, Clone)]
+pub struct HandshakeError {
+    pub error: Error,
+    /// `tls.RecordHeaderError.RecordHeader`, when the failure is one.
+    pub record_header: Option<[u8; 5]>,
+}
+
+/// Alerts a server may send because rustls offered something different from Go
+/// (versions, suites, groups, extensions): decline.
+const CAPABILITY_ALERTS: &[u8] = &[40, 47, 70, 71, 109, 110];
+
+fn alert_text(a: u8) -> String {
+    let t = match a {
+        0 => "close notify",
+        10 => "unexpected message",
+        20 => "bad record MAC",
+        21 => "decryption failed",
+        22 => "record overflow",
+        30 => "decompression failure",
+        40 => "handshake failure",
+        42 => "bad certificate",
+        43 => "unsupported certificate",
+        44 => "revoked certificate",
+        45 => "expired certificate",
+        46 => "unknown certificate",
+        47 => "illegal parameter",
+        48 => "unknown certificate authority",
+        49 => "access denied",
+        50 => "error decoding message",
+        51 => "error decrypting message",
+        60 => "export restriction",
+        70 => "protocol version not supported",
+        71 => "insufficient security level",
+        80 => "internal error",
+        86 => "inappropriate fallback",
+        90 => "user canceled",
+        100 => "no renegotiation",
+        109 => "missing extension",
+        110 => "unsupported extension",
+        111 => "certificate unobtainable",
+        112 => "unrecognized name",
+        113 => "bad certificate status response",
+        114 => "bad certificate hash value",
+        115 => "unknown PSK identity",
+        116 => "certificate required",
+        120 => "no application protocol",
+        121 => "encrypted client hello required",
+        _ => return format!("tls: alert({a})"),
+    };
+    format!("tls: {t}")
+}
+
+impl<S: Socket> Conn<S> {
+    fn map_tls_error(&self, e: rustls::Error) -> Error {
+        if let Some(v) = self.verifier.take() {
+            return v;
+        }
+        match e {
+            rustls::Error::AlertReceived(a) => {
+                let code = u8::from(a);
+                if CAPABILITY_ALERTS.contains(&code) {
+                    return unsupported(format!(
+                        "server alert {} (may come from rustls' different offer)",
+                        alert_text(code)
+                    ));
+                }
+                Error::Go(format!("remote error: {}", alert_text(code)))
+            }
+            other => unsupported(format!("rustls: {other}")),
+        }
+    }
+
+    fn write_out(&mut self) -> std::result::Result<(), Error> {
+        while self.tls.wants_write() {
+            let mut out = Vec::new();
+            if let Err(e) = self.tls.write_tls(&mut out) {
+                return Err(unsupported(format!("rustls write_tls: {e}")));
+            }
+            if let Err(e) = self.rec.sock.write_all(&out) {
+                return Err(net_op_error(&self.rec.sock, "write", &e));
+            }
+        }
+        if let Err(e) = self.rec.sock.flush() {
+            return Err(net_op_error(&self.rec.sock, "write", &e));
+        }
+        Ok(())
+    }
+
+    /// Reads one record into rustls and processes it.
+    fn read_one(&mut self) -> std::result::Result<(), HandshakeError> {
+        let have_vers = self.tls.protocol_version().map(u16::from);
+        let complete = !self.tls.is_handshaking();
+        let rec = self.rec.read_record(have_vers, complete).map_err(
+            |RecErr::Go(error, record_header)| HandshakeError {
+                error,
+                record_header,
+            },
+        )?;
+        let mut r: &[u8] = &rec;
+        while !r.is_empty() {
+            if let Err(e) = self.tls.read_tls(&mut r) {
+                return Err(HandshakeError {
+                    error: unsupported(format!("rustls read_tls: {e}")),
+                    record_header: None,
+                });
+            }
+        }
+        if let Err(e) = self.tls.process_new_packets() {
+            // Flush any alert rustls queued, as Go sends one.
+            let _ = self.write_out();
+            return Err(HandshakeError {
+                error: self.map_tls_error(e),
+                record_header: None,
+            });
+        }
+        Ok(())
+    }
+
+    fn handshake(&mut self) -> std::result::Result<(), HandshakeError> {
+        let he = |error| HandshakeError {
+            error,
+            record_header: None,
+        };
+        while self.tls.is_handshaking() {
+            self.write_out().map_err(he)?;
+            if !self.tls.is_handshaking() {
+                break;
+            }
+            self.read_one()?;
+        }
+        self.write_out().map_err(he)?;
+        Ok(())
+    }
+
+    /// `ConnectionState().NegotiatedProtocol`.
+    pub fn negotiated_protocol(&self) -> Option<String> {
+        self.tls
+            .alpn_protocol()
+            .map(|p| String::from_utf8_lossy(p).into_owned())
+    }
+
+    /// `ConnectionState().Version`.
+    pub fn version(&self) -> u16 {
+        self.tls.protocol_version().map_or(0, u16::from)
+    }
+
+    /// `ConnectionState().PeerCertificates` (DER, leaf first).
+    pub fn peer_certificates(&self) -> Vec<Vec<u8>> {
+        self.tls
+            .peer_certificates()
+            .map(|c| c.iter().map(|d| d.to_vec()).collect())
+            .unwrap_or_default()
+    }
+
+    /// The underlying socket.
+    pub fn get_ref(&self) -> &S {
+        &self.rec.sock
+    }
+
+    /// The underlying socket.
+    pub fn get_mut(&mut self) -> &mut S {
+        &mut self.rec.sock
+    }
+
+    /// `Close()`: sends close_notify.
+    pub fn close(&mut self) -> io::Result<()> {
+        self.tls.send_close_notify();
+        self.write_out().map_err(io_err)
+    }
+}
+
+impl<S: Socket> Read for Conn<S> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            match self.tls.reader().read(buf) {
+                Ok(n) if n > 0 => return Ok(n),
+                Ok(_) => return Ok(0), // close_notify
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
+                Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => {
+                    return Err(io_err(Error::Go("unexpected EOF".into())));
+                }
+                Err(e) => return Err(io_err(unsupported(format!("rustls read: {e}")))),
+            }
+            if self.eof {
+                return Ok(0);
+            }
+            if let Some(e) = &self.read_err {
+                return Err(io_err(e.clone()));
+            }
+            match self.read_one() {
+                Ok(()) => {
+                    // Post-handshake messages (tickets, key updates) may need replies.
+                    if let Err(e) = self.write_out() {
+                        return Err(io_err(e));
+                    }
+                }
+                Err(h) => {
+                    if h.error == Error::Go("EOF".into()) {
+                        // EOF at a record boundary without close_notify: Go accepts it.
+                        self.eof = true;
+                        return Ok(0);
+                    }
+                    self.read_err = Some(h.error.clone());
+                    return Err(io_err(h.error));
+                }
+            }
+        }
+    }
+}
+
+impl<S: Socket> Write for Conn<S> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let n = self.tls.writer().write(buf)?;
+        self.write_out().map_err(io_err)?;
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.write_out().map_err(io_err)
+    }
+}
+
+/// `tls.Client(conn, cfg)` then `Handshake()`; the error is Go's handshake error.
+pub fn client<S: Socket>(conn: S, cfg: &Config) -> Result<Conn<S>> {
+    client_detailed(conn, cfg, None).map_err(|h| h.error)
+}
+
+/// [`client`] with the record header of a `RecordHeaderError` and an optional handshake
+/// deadline (Go's `HandshakeContext` with a context deadline: `context deadline exceeded`).
+pub fn client_detailed<S: Socket>(
+    conn: S,
+    cfg: &Config,
+    deadline: Option<Instant>,
+) -> std::result::Result<Conn<S>, HandshakeError> {
+    let he = |error| HandshakeError {
+        error,
+        record_header: None,
+    };
+    let (rc, verifier, name) = build_rustls(cfg).map_err(he)?;
+    let tls = rustls::ClientConnection::new(Arc::new(rc), name)
+        .map_err(|e| he(unsupported(format!("rustls client: {e}"))))?;
+    let mut c = Conn {
+        rec: Records {
+            sock: conn,
+            buf: Vec::new(),
+        },
+        tls,
+        verifier,
+        read_err: None,
+        eof: false,
+    };
+    if let Some(d) = deadline {
+        let left = d.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(he(Error::Go("context deadline exceeded".into())));
+        }
+        let _ = c.rec.sock.set_read_timeout(Some(left));
+        let _ = c.rec.sock.set_write_timeout(Some(left));
+    }
+    let r = c.handshake();
+    if deadline.is_some() {
+        let _ = c.rec.sock.set_read_timeout(None);
+        let _ = c.rec.sock.set_write_timeout(None);
+    }
+    match r {
+        Ok(()) => Ok(c),
+        Err(mut h) => {
+            if let Some(d) = deadline
+                && Instant::now() >= d
+            {
+                // The context's watcher closed the connection; Go returns ctx.Err().
+                h = he(Error::Go("context deadline exceeded".into()));
+            }
+            Err(h)
+        }
+    }
+}
+
+/// `tls.DialWithDialer(&net.Dialer{Timeout: timeout}, network, addr, cfg)`.
+pub fn dial(
+    network: &str,
+    addr: &str,
+    cfg: &Config,
+    timeout: Option<Duration>,
+) -> Result<Conn<TcpStream>> {
+    let deadline = timeout.map(|t| Instant::now() + t);
+    let raw = gonet::Dialer {
+        timeout,
+        ..gonet::Dialer::default()
+    }
+    .dial(network, addr)?;
+    let colon = addr.rfind(':').unwrap_or(addr.len());
+    let mut cfg = cfg.clone();
+    if cfg.server_name.is_empty() {
+        cfg.server_name = addr.get(..colon).unwrap_or_default().to_string();
+    }
+    client_detailed(raw, &cfg, deadline).map_err(|h| h.error)
+}

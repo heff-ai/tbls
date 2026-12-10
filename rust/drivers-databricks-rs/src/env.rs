@@ -1,0 +1,194 @@
+//! The outside world of the driver: HTTP round trips, the clock, sleeping, randomness and
+//! environment variables. [`SystemEnv`] is the real one; tests inject a recording one that
+//! talks plain HTTP to a local mock server and skips retry waits.
+
+use std::time::Duration;
+
+use schema_rs::{Error, Result};
+
+/// An HTTP request as Go's `net/http` client receives it from the caller (the transport
+/// adds `Host`, `Content-Length`, `Accept-Encoding: gzip` and the default `User-Agent`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HttpRequest {
+    pub method: String,
+    pub url: String,
+    /// Header fields with Go-canonical keys, in the order they were set (Go sorts them on
+    /// the wire; the order here carries no meaning).
+    pub headers: Vec<(String, String)>,
+    pub body: Option<Vec<u8>>,
+    /// Which Go client sends it (selects timeouts/transport options in the real transport).
+    pub client: ClientKind,
+}
+
+/// The Go `http.Client`s the Go program uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClientKind {
+    /// databricks-sql-go's pooled client (900 s timeout, Thrift, feature flags).
+    SqlDriver,
+    /// databricks-sql-go OAuth discovery client (`&http.Client{Timeout: 10s}`).
+    SqlOAuthDiscovery,
+    /// `http.DefaultClient` (oauth2 token requests of databricks-sql-go, CloudFetch).
+    Default,
+    /// databricks-sdk-go `httpclient.ApiClient` (`defaultTransport`, 60 s request timeout).
+    Sdk,
+}
+
+impl HttpRequest {
+    pub fn new(method: &str, url: &str, client: ClientKind) -> Self {
+        HttpRequest {
+            method: method.to_string(),
+            url: url.to_string(),
+            headers: Vec::new(),
+            body: None,
+            client,
+        }
+    }
+
+    /// Go `Header.Set` (key canonicalized, replaces earlier values).
+    pub fn set_header(&mut self, k: &str, v: &str) {
+        let k = canonical_header_key(k);
+        self.headers.retain(|(hk, _)| *hk != k);
+        self.headers.push((k, v.to_string()));
+    }
+
+    /// Go `Header.Add`.
+    pub fn add_header(&mut self, k: &str, v: &str) {
+        self.headers.push((canonical_header_key(k), v.to_string()));
+    }
+
+    /// Go `Header.Get`.
+    pub fn header(&self, k: &str) -> &str {
+        let k = canonical_header_key(k);
+        self.headers
+            .iter()
+            .find(|(hk, _)| *hk == k)
+            .map(|(_, v)| v.as_str())
+            .unwrap_or("")
+    }
+}
+
+/// A response with its whole body read (and gunzipped when the transport asked for gzip).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HttpResponse {
+    pub status_code: u16,
+    /// Go `resp.Status`, e.g. `"401 Unauthorized"`.
+    pub status: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+impl HttpResponse {
+    /// Go `Header.Get`.
+    pub fn header(&self, k: &str) -> &str {
+        let k = canonical_header_key(k);
+        self.headers
+            .iter()
+            .find(|(hk, _)| canonical_header_key(hk) == k)
+            .map(|(_, v)| v.as_str())
+            .unwrap_or("")
+    }
+
+    /// Whether the header is present (Go `resp.Header[k]` ok).
+    pub fn has_header(&self, k: &str) -> bool {
+        let k = canonical_header_key(k);
+        self.headers.iter().any(|(hk, _)| canonical_header_key(hk) == k)
+    }
+}
+
+/// A failed round trip: `Go(cause)` is the text of the error inside Go's `*url.Error`
+/// (what follows `Post "<url>": `), e.g. `dial tcp: lookup x: no such host`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TransportError {
+    Go(String),
+    Unsupported(String),
+}
+
+impl From<TransportError> for Error {
+    fn from(e: TransportError) -> Self {
+        match e {
+            TransportError::Go(m) => Error::Go(m),
+            TransportError::Unsupported(m) => Error::Unsupported(m),
+        }
+    }
+}
+
+/// Everything the driver needs from the outside.
+pub trait Env: Send + Sync {
+    /// One HTTP round trip (no retries, no redirects handled by the caller).
+    fn round_trip(&self, req: &HttpRequest) -> std::result::Result<HttpResponse, TransportError>;
+    /// `time.Sleep` / a retry backoff timer.
+    fn sleep(&self, d: Duration);
+    /// `os.Getenv` (None when unset).
+    fn getenv(&self, key: &str) -> Option<String>;
+    /// `time.Now().Unix()`.
+    fn now_unix(&self) -> i64;
+    /// Random bytes (Go `crypto/rand` / `math/rand`).
+    fn random_bytes(&self, buf: &mut [u8]);
+    /// Whether a file exists (SDK config file lookup).
+    fn file_exists(&self, path: &str) -> bool {
+        std::path::Path::new(path).exists()
+    }
+}
+
+/// Go `textproto.CanonicalMIMEHeaderKey` for ASCII keys.
+pub fn canonical_header_key(k: &str) -> String {
+    if !k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+        return k.to_string();
+    }
+    let mut out = String::with_capacity(k.len());
+    let mut upper = true;
+    for c in k.chars() {
+        if upper {
+            out.push(c.to_ascii_uppercase());
+        } else {
+            out.push(c.to_ascii_lowercase());
+        }
+        upper = c == '-';
+    }
+    out
+}
+
+/// The real environment: the process environment, the system clock, OS randomness and
+/// the network through `crates/gohttp` (pure-Rust TLS).
+#[derive(Debug, Default)]
+pub struct SystemEnv;
+
+impl Env for SystemEnv {
+    fn round_trip(&self, req: &HttpRequest) -> std::result::Result<HttpResponse, TransportError> {
+        crate::transport::gohttp_round_trip(req)
+    }
+
+    fn sleep(&self, d: Duration) {
+        std::thread::sleep(d);
+    }
+
+    fn getenv(&self, key: &str) -> Option<String> {
+        std::env::var(key).ok()
+    }
+
+    fn now_unix(&self) -> i64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+            .unwrap_or(0)
+    }
+
+    fn random_bytes(&self, buf: &mut [u8]) {
+        // getrandom only fails when the OS has no random source at all; then fall back to
+        // the clock (the values are trace ids and retry jitter, not secrets).
+        if getrandom::getrandom(buf).is_err() {
+            let mut x = u64::try_from(self.now_unix()).unwrap_or(1) | 1;
+            for b in buf.iter_mut() {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                *b = x.to_le_bytes()[0];
+            }
+        }
+    }
+}
+
+/// Map an unsupported transport situation.
+pub fn unsupported<T>(msg: &str) -> Result<T> {
+    Err(Error::Unsupported(msg.to_string()))
+}
