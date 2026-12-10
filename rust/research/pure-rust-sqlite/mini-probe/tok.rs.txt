@@ -1,0 +1,237 @@
+//! SQLite's tokenizer (port of tokenize.c `sqlite3GetToken`, keyword table of 3.54.1).
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum T {
+    Space,   // whitespace and comments (skipped by the parser, like sqlite3RunParser)
+    Id,      // identifier or quoted identifier ("x", `x`, [x]) or a keyword (see `kw`)
+    Str,     // 'string'
+    Int,
+    Float,
+    Blob,
+    Var,
+    Punct,   // operators and punctuation
+    Illegal,
+}
+
+#[derive(Debug, Clone)]
+pub struct Tok {
+    pub t: T,
+    pub s: usize, // byte start
+    pub e: usize, // byte end
+    /// Upper-case keyword if this bare word is an SQLite keyword.
+    pub kw: Option<&'static str>,
+}
+
+impl Tok {
+    pub fn text<'a>(&self, src: &'a str) -> &'a str {
+        &src[self.s..self.e]
+    }
+}
+
+/// The 147 keywords of SQLite 3.54.1 (mkkeywordhash.c, default options).
+pub const KEYWORDS: &[&str] = &[
+    "REINDEX", "INDEXED", "INDEX", "DESC", "ESCAPE", "EACH", "CHECK", "KEY", "BEFORE", "FOREIGN",
+    "FOR", "IGNORE", "REGEXP", "EXPLAIN", "INSTEAD", "ADD", "DATABASE", "AS", "SELECT", "TABLE",
+    "LEFT", "THEN", "END", "DEFERRABLE", "ELSE", "EXCLUDE", "DELETE", "TEMPORARY", "TEMP", "OR",
+    "ISNULL", "NULLS", "SAVEPOINT", "INTERSECT", "TIES", "NOTNULL", "NOT", "NO", "NULL", "LIKE",
+    "EXCEPT", "TRANSACTION", "ACTION", "ON", "NATURAL", "ALTER", "RAISE", "EXCLUSIVE", "EXISTS",
+    "CONSTRAINT", "INTO", "OFFSET", "OF", "SET", "TRIGGER", "RANGE", "GENERATED", "DETACH",
+    "HAVING", "GLOB", "BEGIN", "INNER", "REFERENCES", "UNIQUE", "QUERY", "WITHOUT", "WITH",
+    "OUTER", "RELEASE", "ATTACH", "BETWEEN", "NOTHING", "GROUPS", "GROUP", "CASCADE", "ASC",
+    "DEFAULT", "CASE", "COLLATE", "CREATE", "CURRENT_DATE", "IMMEDIATE", "JOIN", "INSERT", "MATCH",
+    "PLAN", "ANALYZE", "PRAGMA", "MATERIALIZED", "DEFERRED", "DISTINCT", "IS", "UPDATE", "VALUES",
+    "VIRTUAL", "ALWAYS", "WHEN", "WHERE", "RECURSIVE", "ABORT", "AFTER", "RENAME", "AND", "DROP",
+    "PARTITION", "AUTOINCREMENT", "TO", "IN", "CAST", "COLUMN", "COMMIT", "CONFLICT", "CROSS",
+    "CURRENT_TIMESTAMP", "CURRENT_TIME", "CURRENT", "PRECEDING", "FAIL", "LAST", "FILTER",
+    "REPLACE", "FIRST", "FOLLOWING", "FROM", "FULL", "LIMIT", "IF", "ORDER", "RESTRICT", "OTHERS",
+    "OVER", "RETURNING", "RIGHT", "ROLLBACK", "ROWS", "ROW", "UNBOUNDED", "UNION", "USING",
+    "VACUUM", "VIEW", "WINDOW", "DO", "BY", "INITIALLY", "ALL", "PRIMARY",
+];
+
+/// Keywords the grammar lets fall back to ID (`%fallback ID` in parse.y; yyFallback).
+pub const FALLBACK: &[&str] = &[
+    "EXPLAIN", "QUERY", "PLAN", "BEGIN", "DEFERRED", "IMMEDIATE", "EXCLUSIVE", "END", "ROLLBACK",
+    "SAVEPOINT", "RELEASE", "IF", "TEMP", "TEMPORARY", "WITHOUT", "ABORT", "ACTION", "AFTER",
+    "ANALYZE", "ASC", "ATTACH", "BEFORE", "BY", "CASCADE", "CAST", "CONFLICT", "DATABASE", "DESC",
+    "DETACH", "EACH", "FAIL", "MATCH", "LIKE", "GLOB", "REGEXP", "COLUMN", "DO", "FOR", "IGNORE",
+    "INITIALLY", "INSTEAD", "NO", "KEY", "OF", "OFFSET", "PRAGMA", "RAISE", "RECURSIVE", "REPLACE",
+    "RESTRICT", "ROW", "ROWS", "TRIGGER", "VACUUM", "VIEW", "VIRTUAL", "WITH", "NULLS", "FIRST",
+    "LAST", "CURRENT", "FOLLOWING", "PARTITION", "PRECEDING", "RANGE", "UNBOUNDED", "EXCLUDE",
+    "GROUPS", "OTHERS", "TIES", "GENERATED", "ALWAYS", "MATERIALIZED", "REINDEX", "RENAME",
+    "CURRENT_DATE", "CURRENT_TIME", "CURRENT_TIMESTAMP",
+];
+
+pub const JOIN_KW: &[&str] = &["CROSS", "FULL", "INNER", "LEFT", "NATURAL", "OUTER", "RIGHT"];
+
+fn is_space(c: u8) -> bool {
+    matches!(c, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r')
+}
+pub fn is_idchar(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || c == b'_' || c == b'$' || c >= 0x80
+}
+
+fn keyword(word: &str) -> Option<&'static str> {
+    if word.len() < 2 || word.len() > 17 || !word.is_ascii() {
+        return None;
+    }
+    let up = word.to_ascii_uppercase();
+    KEYWORDS.iter().copied().find(|k| *k == up)
+}
+
+/// One token starting at `i` (port of sqlite3GetToken).
+pub fn token(z: &[u8], i: usize) -> (T, usize) {
+    let c = z[i];
+    let at = |k: usize| -> u8 { if k < z.len() { z[k] } else { 0 } };
+    match c {
+        c if is_space(c) => {
+            let mut j = i + 1;
+            while j < z.len() && is_space(z[j]) { j += 1; }
+            (T::Space, j)
+        }
+        b'-' => {
+            if at(i + 1) == b'-' {
+                let mut j = i + 2;
+                while j < z.len() && z[j] != b'\n' { j += 1; }
+                (T::Space, j)
+            } else if at(i + 1) == b'>' {
+                (T::Punct, if at(i + 2) == b'>' { i + 3 } else { i + 2 })
+            } else {
+                (T::Punct, i + 1)
+            }
+        }
+        b'(' | b')' | b';' | b'+' | b'*' | b'%' | b',' | b'&' | b'~' => (T::Punct, i + 1),
+        b'/' => {
+            if at(i + 1) != b'*' || i + 2 >= z.len() {
+                return (T::Punct, i + 1);
+            }
+            let mut j = i + 3;
+            while j < z.len() && !(z[j - 1] == b'*' && z[j] == b'/') { j += 1; }
+            (T::Space, if j < z.len() { j + 1 } else { j })
+        }
+        b'=' => (T::Punct, if at(i + 1) == b'=' { i + 2 } else { i + 1 }),
+        b'<' => (T::Punct, if matches!(at(i + 1), b'=' | b'>' | b'<') { i + 2 } else { i + 1 }),
+        b'>' => (T::Punct, if matches!(at(i + 1), b'=' | b'>') { i + 2 } else { i + 1 }),
+        b'!' => if at(i + 1) == b'=' { (T::Punct, i + 2) } else { (T::Illegal, i + 1) },
+        b'|' => (T::Punct, if at(i + 1) == b'|' { i + 2 } else { i + 1 }),
+        b'`' | b'\'' | b'"' => {
+            let delim = c;
+            let mut j = i + 1;
+            loop {
+                if j >= z.len() { return (T::Illegal, j); }
+                if z[j] == delim {
+                    if at(j + 1) == delim { j += 2; continue; }
+                    break;
+                }
+                j += 1;
+            }
+            let t = if delim == b'\'' { T::Str } else { T::Id };
+            (t, j + 1)
+        }
+        b'.' => {
+            if !at(i + 1).is_ascii_digit() { return (T::Punct, i + 1); }
+            number(z, i)
+        }
+        b'0'..=b'9' => number(z, i),
+        b'[' => {
+            let mut j = i + 1;
+            while j < z.len() && z[j] != b']' { j += 1; }
+            if j < z.len() { (T::Id, j + 1) } else { (T::Illegal, j) }
+        }
+        b'?' => {
+            let mut j = i + 1;
+            while at(j).is_ascii_digit() { j += 1; }
+            (T::Var, j)
+        }
+        b'$' | b'@' | b':' | b'#' => {
+            let mut j = i + 1;
+            while j < z.len() && is_idchar(z[j]) { j += 1; }
+            (T::Var, j)
+        }
+        b'x' | b'X' if at(i + 1) == b'\'' => {
+            let mut j = i + 2;
+            while at(j).is_ascii_hexdigit() { j += 1; }
+            if at(j) == b'\'' && (j - i - 2) % 2 == 0 { (T::Blob, j + 1) } else {
+                while j < z.len() && z[j] != b'\'' { j += 1; }
+                (T::Illegal, (j + 1).min(z.len()))
+            }
+        }
+        c if is_idchar(c) => {
+            let mut j = i + 1;
+            while j < z.len() && is_idchar(z[j]) { j += 1; }
+            (T::Id, j)
+        }
+        _ => (T::Illegal, i + 1),
+    }
+}
+
+fn number(z: &[u8], i: usize) -> (T, usize) {
+    let at = |k: usize| -> u8 { if k < z.len() { z[k] } else { 0 } };
+    let mut j = i;
+    let mut t = T::Int;
+    if z[i] == b'0' && matches!(at(i + 1), b'x' | b'X') && at(i + 2).is_ascii_hexdigit() {
+        j = i + 3;
+        while at(j).is_ascii_hexdigit() || (at(j) == b'_' && at(j + 1).is_ascii_hexdigit()) { j += 1; }
+    } else {
+        while at(j).is_ascii_digit() || (at(j) == b'_' && at(j + 1).is_ascii_digit()) { j += 1; }
+        if at(j) == b'.' {
+            j += 1;
+            while at(j).is_ascii_digit() || (at(j) == b'_' && at(j + 1).is_ascii_digit()) { j += 1; }
+            t = T::Float;
+        }
+        if matches!(at(j), b'e' | b'E')
+            && (at(j + 1).is_ascii_digit() || (matches!(at(j + 1), b'+' | b'-') && at(j + 2).is_ascii_digit()))
+        {
+            j += 2;
+            while at(j).is_ascii_digit() { j += 1; }
+            t = T::Float;
+        }
+    }
+    while j < z.len() && is_idchar(z[j]) { j += 1; t = T::Illegal; }
+    (t, j)
+}
+
+/// All non-space tokens of `src`.
+pub fn tokenize(src: &str) -> Vec<Tok> {
+    let z = src.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < z.len() {
+        let (t, e) = token(z, i);
+        if t != T::Space {
+            let kw = if t == T::Id && is_idchar(z[i]) && z[i] != b'$' { keyword(&src[i..e]) } else { None };
+            out.push(Tok { t, s: i, e, kw });
+        }
+        i = e;
+    }
+    out
+}
+
+/// sqlite3Dequote: strip one level of '..', "..", `..` or [..] quoting.
+pub fn dequote(s: &str) -> String {
+    let b = s.as_bytes();
+    if b.is_empty() { return String::new(); }
+    let q = b[0];
+    let close = match q { b'\'' | b'"' | b'`' => q, b'[' => b']', _ => return s.to_string() };
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 1;
+    while i < b.len() {
+        if b[i] == close {
+            if close != b']' && i + 1 < b.len() && b[i + 1] == close { out.push(close); i += 2; continue; }
+            break;
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8(out).unwrap_or_default()
+}
+
+pub fn is_quote(c: u8) -> bool { matches!(c, b'\'' | b'"' | b'`' | b'[') }
+
+/// sqlite3DbSpanDup: the text between two offsets, outer whitespace trimmed.
+pub fn span(src: &str, s: usize, e: usize) -> String {
+    let b = src.as_bytes();
+    let (mut s, mut e) = (s, e);
+    while s < e && is_space(b[s]) { s += 1; }
+    while e > s && is_space(b[e - 1]) { e -= 1; }
+    src[s..e].to_string()
+}

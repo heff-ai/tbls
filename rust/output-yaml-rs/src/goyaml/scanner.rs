@@ -160,7 +160,7 @@ struct Context {
     size: usize,
     not_space_char_pos: usize,
     not_space_org_char_pos: usize,
-    src: Vec<char>,
+    src: std::rc::Rc<[char]>,
     buf: GoBuf,
     obuf: Vec<char>,
     tokens: Vec<TokId>,
@@ -205,7 +205,7 @@ fn s(v: &[char]) -> String {
 }
 
 impl Context {
-    fn new(src: Vec<char>) -> Self {
+    fn new(src: std::rc::Rc<[char]>) -> Self {
         Context {
             idx: 0,
             size: src.len(),
@@ -356,6 +356,11 @@ impl Context {
         self.idx += num;
     }
     fn exists_buffer(&self) -> Result<bool> {
+        if self.mstate.is_none() {
+            // `len(c.buf[:c.notSpaceCharPos]) != 0` without copying the runes.
+            self.buf.prefix(self.not_space_char_pos)?;
+            return Ok(self.not_space_char_pos != 0);
+        }
         Ok(!self.buffered_src()?.is_empty())
     }
     fn is_multi_line(&self) -> bool {
@@ -1027,7 +1032,8 @@ impl Scanner {
         }
         ctx.add_origin_buf('!');
         self.progress(ctx, 1);
-        let rest: Vec<char> = ctx.src[ctx.idx..].to_vec();
+        let all = ctx.src.clone();
+        let rest = &all[ctx.idx..];
         let mut progress = 0usize;
         for (idx, &c) in rest.iter().enumerate() {
             progress = idx + 1;
@@ -1088,7 +1094,8 @@ impl Scanner {
         self.add_buffered_token_if_exists(ctx, arena)?;
         ctx.add_origin_buf('#');
         self.progress(ctx, 1);
-        let rest: Vec<char> = ctx.src[ctx.idx..].to_vec();
+        let all = ctx.src.clone();
+        let rest = &all[ctx.idx..];
         for (idx, &c) in rest.iter().enumerate() {
             ctx.add_origin_buf(c);
             if !is_new_line_char(c) {
@@ -1467,7 +1474,8 @@ impl Scanner {
         let header = ctx.current_char();
         ctx.add_origin_buf(header);
         self.progress(ctx, 1);
-        let rest: Vec<char> = ctx.src[ctx.idx..].to_vec();
+        let all = ctx.src.clone();
+        let rest = &all[ctx.idx..];
         let mut progress = 0usize;
         let mut crlf = false;
         for (idx, &c) in rest.iter().enumerate() {
@@ -1912,7 +1920,7 @@ pub fn tokenize(arena: &mut Arena, text: &str) -> Result<Vec<TokId>> {
             break;
         }
         let before = sc.source_pos;
-        let mut ctx = Context::new(sc.source[sc.source_pos..].to_vec());
+        let mut ctx = Context::new(sc.source[sc.source_pos..].into());
         let res = sc.scan(&mut ctx, arena);
         let mut sub = ctx.tokens.clone();
         match res {

@@ -8,7 +8,7 @@ use output_rs::Output;
 
 use crate::answer::{Answer, Done, Fail, decline, finish};
 use crate::flags::Parsed;
-use crate::source::schema_from_json_or_dsn;
+use crate::source::{analyze, schema_from_json_or_dsn};
 use crate::table;
 
 /// The `--when` check at the top of every RunE. `Ok(None)`: go on with the command.
@@ -64,12 +64,15 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
 
     let mut s = schema_from_json_or_dsn(&mut c)?;
     let viewpoint = p.string("viewpoint");
+    let mut vp: Option<(schema_rs::Viewpoint, usize)> = None;
     if !viewpoint.is_empty() {
-        let (v, _) = s.find_viewpoint(&viewpoint)?;
+        let (v, i) = s.find_viewpoint(&viewpoint)?;
+        let v = v.clone();
         let Some(vs) = v.schema.clone() else {
             return decline("viewpoint without a schema");
         };
         s = *vs;
+        vp = Some((v, i));
     }
     let format = if p.given("format") {
         p.string("format")
@@ -88,6 +91,20 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
         "dot" => output_rs::Dot::new(&c).output_schema(&mut bytes, &s),
         "plantuml" => output_rs::PlantUml::new(&c).output_schema(&mut bytes, &s),
         "mermaid" => output_rs::Mermaid::new(&c).output_schema(&mut bytes, &s),
+        "md" => match &vp {
+            // The viewpoint document (ER inlined as Mermaid) instead of the filtered schema.
+            Some((v, i)) => {
+                c.er.skip = false;
+                c.er.format = "mermaid".to_string();
+                output_md_rs::Md::new(&c).output_viewpoint(&mut bytes, *i, v)
+            }
+            None => {
+                c.er.skip = true;
+                output_md_rs::Md::new(&c).output_schema(&mut bytes, &s)
+            }
+        },
+        "yaml" => output_yaml_rs::output_schema(&s).map(|b| bytes = b),
+        "config" => output_yaml_rs::output_config(&c, &s).map(|b| bytes = b),
         other => return decline(format!("format {other} not ported yet")),
     };
     // A template that fails while executing has already written part of its output (Go writes
@@ -218,4 +235,191 @@ fn ls_inner(p: &Parsed) -> Result<Done, Fail> {
         Some(text) => Ok(Done::ok(text.into_bytes())),
         None => decline("a cell needs go-runewidth widths"),
     }
+}
+
+/// `cmd/doc.go`: `tbls doc`. ER images are not ported yet: when the config needs them the
+/// md crate declines before touching the file system.
+pub fn doc(p: &Parsed) -> Answer {
+    finish(doc_inner(p))
+}
+
+fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
+    if let Some(done) = when(p)? {
+        return Ok(done);
+    }
+    let mut c = Config::new()?;
+    // loadDocArgs
+    if p.args.len() > 2 {
+        return Err(Fail::Go("too many arguments".into()));
+    }
+    let mut options = Vec::new();
+    if p.bool("adjust-table") {
+        options.push(ConfigOption::Adjust(true));
+    }
+    if p.bool("sort") {
+        options.push(ConfigOption::Sort(true));
+    }
+    options.push(ConfigOption::ErFormat(p.string("er-format")));
+    if p.bool("without-er") {
+        options.push(ConfigOption::ErSkip(true));
+    }
+    options.push(ConfigOption::BaseUrl(p.string("base-url")));
+    let mut include = p.slice("table");
+    include.extend(p.slice("include"));
+    options.push(ConfigOption::Include(include));
+    options.push(ConfigOption::Exclude(p.slice("exclude")));
+    options.push(ConfigOption::IncludeLabels(p.slice("label")));
+    match p.args.as_slice() {
+        [dsn, doc_path] => {
+            options.push(ConfigOption::DsnUrl(dsn.clone()));
+            options.push(ConfigOption::DocPath(doc_path.clone()));
+        }
+        [dsn] => options.push(ConfigOption::DsnUrl(dsn.clone())),
+        _ => {}
+    }
+    let dsn = p.string("dsn");
+    if !dsn.is_empty() {
+        options.push(ConfigOption::DsnUrl(dsn));
+    }
+    c.load(&p.string("config"), &options)?;
+    let mut s = analyze(&c)?;
+    c.modify_schema(&mut s)?;
+    if c.need_to_generate_er_images() {
+        return decline("ER images are not ported yet");
+    }
+    let mut stdout = Vec::new();
+    let env = output_md_rs::GoEnv::process();
+    match output_md_rs::doc(
+        &s,
+        &c,
+        p.bool("force"),
+        p.bool("rm-dist"),
+        None,
+        &env,
+        &mut stdout,
+    ) {
+        Ok(()) => Ok(Done::ok(stdout)),
+        // Paths printed before the error stay on stdout, as Go prints them as it goes.
+        Err(schema_rs::Error::Go(m)) if !crate::answer::debug() => {
+            stdout.extend_from_slice(m.as_bytes());
+            stdout.push(b'\n');
+            Ok(Done { stdout, code: 1 })
+        }
+        Err(schema_rs::Error::Go(_)) => decline("DEBUG stack traces"),
+        Err(schema_rs::Error::Unsupported(r)) => decline(r),
+    }
+}
+
+/// `cmd/lint.go`: `tbls lint`.
+pub fn lint(p: &Parsed) -> Answer {
+    finish(lint_inner(p))
+}
+
+fn lint_inner(p: &Parsed) -> Result<Done, Fail> {
+    if let Some(done) = when(p)? {
+        return Ok(done);
+    }
+    let mut c = Config::new()?;
+    // loadLintArgs
+    if p.args.len() > 2 {
+        return Err(Fail::Go("too many arguments".into()));
+    }
+    let mut options = Vec::new();
+    match p.args.as_slice() {
+        [dsn, doc_path] => {
+            options.push(ConfigOption::DsnUrl(dsn.clone()));
+            options.push(ConfigOption::DocPath(doc_path.clone()));
+        }
+        [dsn] => options.push(ConfigOption::DsnUrl(dsn.clone())),
+        _ => {}
+    }
+    let dsn = p.string("dsn");
+    if !dsn.is_empty() {
+        options.push(ConfigOption::DsnUrl(dsn));
+    }
+    c.load(&p.string("config"), &options)?;
+    let mut s = analyze(&c)?;
+    c.modify_schema(&mut s)?;
+    // gommon/color colours only a terminal.
+    let color = std::io::IsTerminal::is_terminal(&std::io::stdout());
+    let report = config_rs::lint_report(&c, &s, color)?;
+    Ok(Done {
+        stdout: report.stdout.into_bytes(),
+        code: u8::try_from(report.exit_code).unwrap_or(1),
+    })
+}
+
+/// `cmd/diff.go`: `tbls diff`.
+pub fn diff(p: &Parsed) -> Answer {
+    finish(diff_inner(p))
+}
+
+fn diff_inner(p: &Parsed) -> Result<Done, Fail> {
+    if let Some(done) = when(p)? {
+        return Ok(done);
+    }
+    let mut c = Config::new()?;
+    let mut c2 = Some(Config::new()?);
+    // loadDiffOpts
+    let mut options = Vec::new();
+    if p.bool("adjust-table") {
+        options.push(ConfigOption::Adjust(true));
+    }
+    if p.bool("sort") {
+        options.push(ConfigOption::Sort(true));
+    }
+    options.push(ConfigOption::ErFormat(p.string("er-format")));
+    let config_path = p.string("config");
+    let with_dsn = |dsn: &str| {
+        let mut o = options.clone();
+        o.push(ConfigOption::DsnUrl(dsn.to_string()));
+        o
+    };
+    let lstat_ok = |path: &str| std::fs::symlink_metadata(path).is_ok();
+    let mut doc_path = String::new();
+    match p.args.as_slice() {
+        [a, b] => {
+            c.load(&config_path, &with_dsn(a))?;
+            if lstat_ok(b) || !b.contains("://") {
+                // a: dsn, b: doc path
+                c2 = None;
+                doc_path.clone_from(b);
+            } else if let Some(c2) = c2.as_mut() {
+                // a: dsn, b: dsn
+                c2.load(&config_path, &with_dsn(b))?;
+            }
+        }
+        [a] => {
+            c.load(&config_path, &[])?;
+            if lstat_ok(a) {
+                // a: doc path, b: dsn in config
+                c2 = None;
+                doc_path.clone_from(a);
+            } else if let Some(c2) = c2.as_mut() {
+                // a: dsn in config, b: dsn
+                c2.load(&config_path, &with_dsn(a))?;
+            }
+        }
+        [] => {
+            // a: doc path in config, b: dsn in config
+            c.load(&config_path, &[])?;
+            c2 = None;
+        }
+        // cobra.MaximumNArgs(2) rejects more before RunE: the original prints that.
+        _ => return decline("more than two arguments"),
+    }
+    let mut s = analyze(&c)?;
+    c.modify_schema(&mut s)?;
+    let env = output_md_rs::GoEnv::process();
+    let text = match c2.as_mut() {
+        Some(c2) if doc_path.is_empty() => {
+            let mut s2 = analyze(c2)?;
+            c2.modify_schema(&mut s2)?;
+            output_md_rs::diff_schemas(&s, &s2, &c, c2, &env)?
+        }
+        _ if !doc_path.is_empty() => output_md_rs::diff_schema_and_docs(&doc_path, &s, &c, &env)?,
+        _ => output_md_rs::diff_schema_and_docs(&c.doc_path, &s, &c, &env)?,
+    };
+    let code = u8::from(!text.is_empty());
+    Ok(Done { stdout: text, code })
 }

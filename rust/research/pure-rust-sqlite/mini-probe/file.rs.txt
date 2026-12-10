@@ -1,0 +1,248 @@
+//! Read-only reader of the SQLite 3 file format: header, table B-trees (page 1 = sqlite_schema),
+//! overflow chains, records, and committed WAL frames. Only what reading sqlite_schema needs.
+
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Val {
+    Null,
+    Int(i64),
+    Real(f64),
+    Text(String),
+    Blob(Vec<u8>),
+}
+
+pub struct Db {
+    f: Option<File>,
+    pub page_size: usize,
+    usable: usize,
+    pub encoding: u32,
+    wal: HashMap<u32, u64>, // page -> offset of the newest committed frame's page image
+    wal_file: Option<File>,
+}
+
+fn be16(b: &[u8]) -> usize { u16::from_be_bytes([b[0], b[1]]) as usize }
+fn be32(b: &[u8]) -> u32 { u32::from_be_bytes([b[0], b[1], b[2], b[3]]) }
+
+pub fn varint(b: &[u8]) -> (u64, usize) {
+    let mut v: u64 = 0;
+    for i in 0..8 {
+        let c = b[i];
+        v = (v << 7) | (c & 0x7f) as u64;
+        if c & 0x80 == 0 { return (v, i + 1); }
+    }
+    ((v << 8) | b[8] as u64, 9)
+}
+
+impl Db {
+    /// Open read-only. A zero-length file is an empty database (as in SQLite).
+    pub fn open(path: &str) -> Result<Db, String> {
+        let mut f = File::open(path).map_err(|e| format!("unable to open database file: {e}"))?;
+        let len = f.metadata().map_err(|e| e.to_string())?.len();
+        if len == 0 {
+            return Ok(Db { f: None, page_size: 4096, usable: 4096, encoding: 1, wal: HashMap::new(), wal_file: None });
+        }
+        let mut h = [0u8; 100];
+        f.read_exact(&mut h).map_err(|_| "file is not a database".to_string())?;
+        if &h[0..16] != b"SQLite format 3\0" {
+            return Err("file is not a database".into());
+        }
+        let ps = be16(&h[16..18]);
+        let page_size = if ps == 1 { 65536 } else { ps };
+        let usable = page_size - h[20] as usize;
+        let encoding = be32(&h[56..60]);
+        let mut db = Db { f: Some(f), page_size, usable, encoding, wal: HashMap::new(), wal_file: None };
+        if h[18] == 2 || h[19] == 2 {
+            db.load_wal(&format!("{path}-wal"))?;
+        }
+        Ok(db)
+    }
+
+    /// Index the committed frames of `<db>-wal` (salt + cumulative checksum valid, up to the
+    /// last commit frame), like walIndexRecover.
+    fn load_wal(&mut self, path: &str) -> Result<(), String> {
+        let Ok(mut wf) = File::open(path) else { return Ok(()) };
+        let mut h = [0u8; 32];
+        if wf.read_exact(&mut h).is_err() { return Ok(()); }
+        let magic = be32(&h[0..4]);
+        if magic & 0xFFFFFFFE != 0x377f0682 { return Ok(()); }
+        let big = magic & 1 == 1;
+        let ps = be32(&h[8..12]) as usize;
+        if ps != self.page_size { return Ok(()); }
+        let (salt1, salt2) = (be32(&h[16..20]), be32(&h[20..24]));
+        let ck = |b: &[u8], s: (u32, u32)| -> (u32, u32) {
+            let (mut s0, mut s1) = s;
+            for c in b.chunks(8) {
+                let (x0, x1) = if big { (be32(&c[0..4]), be32(&c[4..8])) } else {
+                    (u32::from_le_bytes([c[0], c[1], c[2], c[3]]), u32::from_le_bytes([c[4], c[5], c[6], c[7]]))
+                };
+                s0 = s0.wrapping_add(x0).wrapping_add(s1);
+                s1 = s1.wrapping_add(x1).wrapping_add(s0);
+            }
+            (s0, s1)
+        };
+        let mut sum = ck(&h[0..24], (0, 0));
+        if sum != (be32(&h[24..28]), be32(&h[28..32])) { return Ok(()); }
+        let mut pending: Vec<(u32, u64)> = vec![];
+        let mut off: u64 = 32;
+        let mut frame = vec![0u8; 24 + ps];
+        loop {
+            if wf.seek(SeekFrom::Start(off)).is_err() || wf.read_exact(&mut frame).is_err() { break; }
+            let pgno = be32(&frame[0..4]);
+            let commit = be32(&frame[4..8]);
+            if be32(&frame[8..12]) != salt1 || be32(&frame[12..16]) != salt2 || pgno == 0 { break; }
+            sum = ck(&frame[0..8], sum);
+            sum = ck(&frame[24..], sum);
+            if sum != (be32(&frame[16..20]), be32(&frame[20..24])) { break; }
+            pending.push((pgno, off + 24));
+            if commit != 0 {
+                for (p, o) in pending.drain(..) { self.wal.insert(p, o); }
+            }
+            off += (24 + ps) as u64;
+        }
+        if !self.wal.is_empty() { self.wal_file = Some(wf); }
+        Ok(())
+    }
+
+    pub fn page(&mut self, n: u32) -> Result<Vec<u8>, String> {
+        let mut buf = vec![0u8; self.page_size];
+        if let (Some(o), Some(wf)) = (self.wal.get(&n), self.wal_file.as_mut()) {
+            wf.seek(SeekFrom::Start(*o)).map_err(|e| e.to_string())?;
+            wf.read_exact(&mut buf).map_err(|e| e.to_string())?;
+            return Ok(buf);
+        }
+        let f = self.f.as_mut().ok_or("empty database")?;
+        f.seek(SeekFrom::Start((n as u64 - 1) * self.page_size as u64)).map_err(|e| e.to_string())?;
+        f.read_exact(&mut buf).map_err(|_| "database disk image is malformed".to_string())?;
+        Ok(buf)
+    }
+
+    /// All rows (rowid, record) of the table B-tree rooted at `root`, in rowid order.
+    pub fn scan_table(&mut self, root: u32) -> Result<Vec<(i64, Vec<Val>)>, String> {
+        let mut out = vec![];
+        if self.f.is_none() { return Ok(out); }
+        let mut stack = vec![root];
+        let mut guard = 0;
+        // depth-first, left to right
+        let mut todo: Vec<u32> = vec![];
+        while let Some(p) = stack.pop() {
+            guard += 1;
+            if guard > 1_000_000 { return Err("database disk image is malformed".into()); }
+            let page = self.page(p)?;
+            let h = if p == 1 { 100 } else { 0 };
+            let kind = page[h];
+            let ncell = be16(&page[h + 3..]);
+            match kind {
+                0x0d => {
+                    for i in 0..ncell {
+                        let cp = be16(&page[h + 8 + 2 * i..]);
+                        let (plen, a) = varint(&page[cp..]);
+                        let (rowid, b) = varint(&page[cp + a..]);
+                        let payload = self.payload(&page, cp + a + b, plen as usize)?;
+                        out.push((rowid as i64, self.record(&payload)?));
+                    }
+                }
+                0x05 => {
+                    todo.clear();
+                    for i in 0..ncell {
+                        let cp = be16(&page[h + 12 + 2 * i..]);
+                        todo.push(be32(&page[cp..]));
+                    }
+                    todo.push(be32(&page[h + 8..]));
+                    for c in todo.iter().rev() { stack.push(*c); }
+                }
+                _ => return Err("database disk image is malformed".into()),
+            }
+        }
+        Ok(out)
+    }
+
+    fn payload(&mut self, page: &[u8], at: usize, p: usize) -> Result<Vec<u8>, String> {
+        let u = self.usable;
+        let x = u - 35;
+        if p <= x { return Ok(page[at..at + p].to_vec()); }
+        let m = ((u - 12) * 32 / 255) - 23;
+        let k = m + ((p - m) % (u - 4));
+        let local = if k <= x { k } else { m };
+        let mut out = page[at..at + local].to_vec();
+        let mut next = be32(&page[at + local..]);
+        while out.len() < p {
+            if next == 0 { return Err("database disk image is malformed".into()); }
+            let ov = self.page(next)?;
+            next = be32(&ov[0..4]);
+            let take = (p - out.len()).min(u - 4);
+            out.extend_from_slice(&ov[4..4 + take]);
+        }
+        Ok(out)
+    }
+
+    fn text(&self, b: &[u8]) -> String {
+        match self.encoding {
+            2 => String::from_utf16_lossy(&b.chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>()),
+            3 => String::from_utf16_lossy(&b.chunks(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()),
+            _ => String::from_utf8_lossy(b).into_owned(),
+        }
+    }
+
+    fn record(&self, p: &[u8]) -> Result<Vec<Val>, String> {
+        let (hlen, mut i) = varint(p);
+        let mut types = vec![];
+        while i < hlen as usize {
+            let (t, n) = varint(&p[i..]);
+            types.push(t);
+            i += n;
+        }
+        let mut d = hlen as usize;
+        let mut out = vec![];
+        for t in types {
+            let int = |n: usize, d: usize| -> i64 {
+                let mut v: i64 = if p[d] & 0x80 != 0 { -1 } else { 0 };
+                for k in 0..n { v = (v << 8) | p[d + k] as i64; }
+                v
+            };
+            let (v, n) = match t {
+                0 => (Val::Null, 0),
+                1 => (Val::Int(int(1, d)), 1),
+                2 => (Val::Int(int(2, d)), 2),
+                3 => (Val::Int(int(3, d)), 3),
+                4 => (Val::Int(int(4, d)), 4),
+                5 => (Val::Int(int(6, d)), 6),
+                6 => (Val::Int(int(8, d)), 8),
+                7 => (Val::Real(f64::from_bits(u64::from_be_bytes(p[d..d + 8].try_into().unwrap()))), 8),
+                8 => (Val::Int(0), 0),
+                9 => (Val::Int(1), 0),
+                t if t >= 12 && t % 2 == 0 => { let n = ((t - 12) / 2) as usize; (Val::Blob(p[d..d + n].to_vec()), n) }
+                t if t >= 13 => { let n = ((t - 13) / 2) as usize; (Val::Text(self.text(&p[d..d + n])), n) }
+                _ => return Err("database disk image is malformed".into()),
+            };
+            d += n;
+            out.push(v);
+        }
+        Ok(out)
+    }
+}
+
+/// One sqlite_schema row.
+#[derive(Debug, Clone)]
+pub struct Master {
+    pub rowid: i64,
+    pub typ: Val,
+    pub name: Val,
+    pub tbl_name: Val,
+    pub rootpage: Val,
+    pub sql: Val,
+}
+
+pub fn read_master(db: &mut Db) -> Result<Vec<Master>, String> {
+    let rows = db.scan_table(1)?;
+    Ok(rows
+        .into_iter()
+        .map(|(rowid, mut r)| {
+            r.resize(5, Val::Null);
+            let mut it = r.into_iter();
+            Master { rowid, typ: it.next().unwrap(), name: it.next().unwrap(), tbl_name: it.next().unwrap(), rootpage: it.next().unwrap(), sql: it.next().unwrap() }
+        })
+        .collect())
+}

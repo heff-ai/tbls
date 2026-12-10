@@ -41,17 +41,20 @@ State: `open`, `claimed by <session> <date>`, `done` (gate + replay results).
 | 0 | `internal/dburlscheme/` | folded into the DSN layer (ADR-008) | `init()` only, no exports |
 | 0 | `version/` | done: `rust/cmd-rs`, wired `version`; replay 545/545, fallback 99.8% | constants only (ADR-008) |
 | 1 | `schema/` | done: `rust/schema-rs` (0 mismatches vs Go; ADR-008), used by wired `out`/`ls` | 1364 lines, core model; `dict/` folded in |
-| 2 | `config/` | done except lint: `rust/config-rs` (0 mismatches vs Go), used by wired `out`/`ls` | `lint.go` open |
+| 2 | `config/` | done incl. lint: `rust/config-rs` (0 mismatches vs Go); wired | |
 | 2 | `drivers/` | open | |
 | 2 | `drivers/sqlite/` | done: `rust/drivers-sqlite-rs` (0 mismatches vs Go, same SQLite 3.54.1 and options, ADR-010), used by wired `out`/`ls` | |
 | 2 | `drivers/postgres/`, `drivers/mssql/`, `drivers/mongodb/`, `drivers/dynamo/`, `drivers/clickhouse/` | open | recorded DBs |
 | 2 | `drivers/bq/`, `drivers/spanner/`, `drivers/snowflake/`, `drivers/databricks/` | open | cloud only, ADR-006 |
-| 2 | `output/`, `output/json/`, `output/yaml/` | open | |
+| 2 | `output/`, `output/json/`, `output/yaml/` | done: `rust/output-rs` (Funcs), json in schema-rs, `rust/output-yaml-rs`; wired | 0 mismatches vs Go |
 | 2 | `testutil/` | out of scope | test helpers |
 | 2 | `scripts/jsonschema/main.go` | out of scope | ADR-001 |
 | 3 | `drivers/mysql/`, `drivers/redshift/` | open | redshift cloud only |
-| 3 | `output/config/`, `output/dot/`, `output/mermaid/`, `output/plantuml/`, `output/xlsx/` | open | |
-| 4 | `drivers/mariadb/`, `coverage/`, `output/gviz/`, `output/md/` | open | gviz renders SVG/PNG via go-graphviz |
+| 3 | `output/config/`, `output/dot/`, `output/mermaid/`, `output/plantuml/` | done: `output-yaml-rs` (config), `output-rs`; wired | 0 mismatches vs Go |
+| 3 | `output/xlsx/` | open | |
+| 4 | `output/md/` | done: `rust/output-md-rs` (incl. diff, go-difflib, go-runewidth); wired | 0 mismatches vs Go |
+| 4 | `output/gviz/` | in progress: `output-gviz-rs` on graphviz-pure (ADR-009, ADR-012) | |
+| 4 | `drivers/mariadb/`, `coverage/` | open (mariadb with the mysql driver work) | |
 | 5 | `datasource/` | done: `rust/datasource-rs` (0 mismatches vs Go over 6,536 DSNs; dburlscheme folded in), used by wired `out`/`ls` | non-SQLite drivers return their connection parameters; commands decline them |
 | 6 | `cmd/` | in progress: `rust/cmd-rs` wired `version`, `out` (json, SQLite and `json://`), `ls` (SQLite and `json://`); replay 545/545, fallback 63.3% | other formats and sources decline |
 | 7 | `main.go` | open | |

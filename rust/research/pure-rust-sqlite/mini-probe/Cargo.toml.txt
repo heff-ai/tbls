@@ -1,0 +1,12 @@
+[package]
+name = "mini-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The reader itself (file.rs, tok.rs, parse.rs, schema.rs, view.rs) has no dependency;
+# serde_json is only for the comparison harness in main.rs.
+[dependencies]
+serde_json = "1"
+
+[workspace]

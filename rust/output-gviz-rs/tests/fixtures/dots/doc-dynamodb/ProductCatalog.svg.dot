@@ -1,0 +1,14 @@
+digraph "ProductCatalog" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "ProductCatalog" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">ProductCatalog</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASIC TABLE]</font></td></tr>
+                 <tr><td port="Id" align="left">Id <font color="#666666">[N]</font></td></tr>
+              </table>>];
+
+  // Relations
+}

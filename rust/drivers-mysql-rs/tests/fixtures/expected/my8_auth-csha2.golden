@@ -1,0 +1,58 @@
+{
+  "name": "tbls_rs_my8_auth",
+  "tables": [
+    {
+      "name": "t",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "v",
+          "type": "int",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (id) USING BTREE",
+          "table": "t",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "t",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "t_chk_1",
+          "type": "CHECK",
+          "def": "CHECK ((`v` \u003e 0))",
+          "table": "t"
+        }
+      ],
+      "def": "CREATE TABLE `t` (\n  `id` int NOT NULL,\n  `v` int DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  CONSTRAINT `t_chk_1` CHECK ((`v` \u003e 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    }
+  ],
+  "driver": {
+    "name": "mysql",
+    "database_version": "8.4.13",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

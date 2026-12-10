@@ -1,0 +1,46 @@
+{
+  "name": "testdb",
+  "coverage": 17.1,
+  "tables": [
+    {
+      "name": "CamelizeTable",
+      "coverage": 0
+    },
+    {
+      "name": "comment_stars",
+      "coverage": 0
+    },
+    {
+      "name": "comments",
+      "coverage": 12.5
+    },
+    {
+      "name": "hyphen-table",
+      "coverage": 0
+    },
+    {
+      "name": "logs",
+      "coverage": 10
+    },
+    {
+      "name": "long_long_long_long_long_long_long_long_table_name",
+      "coverage": 0
+    },
+    {
+      "name": "post_comments",
+      "coverage": 100
+    },
+    {
+      "name": "posts",
+      "coverage": 20
+    },
+    {
+      "name": "user_options",
+      "coverage": 10
+    },
+    {
+      "name": "users",
+      "coverage": 14.3
+    }
+  ]
+}

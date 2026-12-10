@@ -1,0 +1,62 @@
+// Probe for the drivers-postgres-rs crate: analyzes live PostgreSQL databases exactly as
+// tbls does (datasource.Analyze: dburl.Open with the dburlscheme registrations, Ping, then
+// drivers/postgres or drivers/redshift New + Analyze) and dumps the schema through
+// output/json, before any config modification.
+//
+//	probe analyze <dsn> [<dsn> ...]  -> JSON array of {"dsn", "error", "json", "json_inline"}
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	jsonout "github.com/k1LoW/tbls/output/json"
+	_ "github.com/lib/pq"
+)
+
+func emit(v any) {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		panic(err)
+	}
+}
+
+func analyze(dsn string) map[string]any {
+	res := map[string]any{"dsn": dsn}
+	s, err := datasource.Analyze(config.DSN{URL: dsn})
+	if err != nil {
+		res["error"] = err.Error()
+		return res
+	}
+	res["error"] = nil
+	for _, inline := range []bool{false, true} {
+		buf := &bytes.Buffer{}
+		if err := jsonout.New(inline).OutputSchema(buf, s); err != nil {
+			res["error"] = "OUTPUT: " + err.Error()
+			return res
+		}
+		if inline {
+			res["json_inline"] = buf.String()
+		} else {
+			res["json"] = buf.String()
+		}
+	}
+	return res
+}
+
+func main() {
+	switch os.Args[1] {
+	case "analyze":
+		out := []map[string]any{}
+		for _, dsn := range os.Args[2:] {
+			out = append(out, analyze(dsn))
+		}
+		emit(out)
+	default:
+		panic("unknown mode")
+	}
+}

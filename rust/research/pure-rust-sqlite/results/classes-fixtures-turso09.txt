@@ -1,0 +1,16 @@
+ 2291  *                ref_err='' cand_err='OPEN: Extension error: Virtual table mod'  e.g. testdb []
+ 1223  *                ref_err='' cand_err='OPEN: Internal error: Missing automatic '  e.g. synth_001 []
+  235  table_xinfo      ref_err='' cand_err=''  e.g. defaults_types [table d]
+         ref  [["id", "INTEGER", false, null, true], ["s", "TEXT", false, "'it''s'", false], ["dq", "TEXT", false, "\"dq\"", false], ["n", "INTEGER", false, "-1", false], ["f", "REAL", false, "1.5e10", false], ["h", "INTEGER", false, "0x1F", fa
+         cand [["id", "INTEGER", false, null, true], ["s", "TEXT", false, "'it''s'", false], ["dq", "TEXT", false, "'dq'", false], ["n", "INTEGER", false, "- 1", false], ["f", "REAL", false, "1.5e10", false], ["h", "INTEGER", false, "0x1F", fal
+   73  index_info       ref_err='' cand_err=''  e.g. synth_000 [table docs index sqlite_autoindex_docs_1]
+         ref  ["Title"]
+         cand ["title"]
+   23  foreign_key_list ref_err='' cand_err=''  e.g. fk_case_mismatch_column [table posts]
+         ref  [["0", "users", "user_id", "ID", "NO ACTION", "NO ACTION", "NONE"]]
+         cand [["0", "users", "user_id", "id", "NO ACTION", "NO ACTION", "NONE"]]
+    1  table_xinfo      ref_err='ambiguous column name: name' cand_err=''  e.g. view_ambiguous [view amb]
+    1  table_xinfo      ref_err='no such function: sqrt' cand_err=''  e.g. view_math [view sq]
+    1  table_xinfo      ref_err='no such table: main.gone' cand_err=''  e.g. view_missing_table [view broken]
+    1  table_xinfo      ref_err='no such function: soundex' cand_err=''  e.g. view_soundex [view sx]
+    1  table_xinfo      ref_err='no such function: nosuchfunc' cand_err=''  e.g. view_unknown_function [view f]

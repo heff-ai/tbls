@@ -700,8 +700,12 @@ impl Ctx {
 // ---------------------------------------------------------------------------------------
 // The parser (parser/parser.go, parser/node.go).
 
+/// Recursion limit of the parser (Go's goroutine stacks grow to 1 GB; Rust's do not).
+const MAX_DEPTH: usize = 200;
+
 struct Parser<'a> {
     a: &'a mut Arena,
+    depth: usize,
     path_map: HashMap<String, TokId>,
     yaml_version: String,
     secondary_tag_directive: bool,
@@ -753,7 +757,31 @@ impl Parser<'_> {
         Ok(Some(node))
     }
 
+    fn enter(&mut self) -> Result<()> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err(Error::Unsupported(
+                "goccy/go-yaml re-parse nests deeper than this port recurses".into(),
+            ));
+        }
+        Ok(())
+    }
+
     fn parse_token(&mut self, ctx: &Ctx, t: Option<PT>) -> Result<Node> {
+        self.enter()?;
+        let r = self.parse_token_inner(ctx, t);
+        self.depth -= 1;
+        r
+    }
+
+    fn parse_map(&mut self, ctx: &Ctx) -> Result<MappingNode> {
+        self.enter()?;
+        let r = self.parse_map_inner(ctx);
+        self.depth -= 1;
+        r
+    }
+
+    fn parse_token_inner(&mut self, ctx: &Ctx, t: Option<PT>) -> Result<Node> {
         let t = t.ok_or_else(panic_unsupported)?;
         let g = group_of(&t);
         match group_type(Some(&t)) {
@@ -998,7 +1026,7 @@ impl Parser<'_> {
         }
     }
 
-    fn parse_map(&mut self, ctx: &Ctx) -> Result<MappingNode> {
+    fn parse_map_inner(&mut self, ctx: &Ctx) -> Result<MappingNode> {
         let key_tk = ctx.current().ok_or_else(panic_unsupported)?;
         let Some(key_group) = group_of(&key_tk) else {
             return Err(syntax(self.a, "unexpected map key", raw(&key_tk)));
@@ -1735,6 +1763,15 @@ pub fn parse_document_body(a: &mut Arena, doc: &str) -> Result<Option<Node>> {
             "goccy/go-yaml re-parse with a comment is not reproduced".into(),
         ));
     }
+    let doc_markers = ids
+        .iter()
+        .filter(|&&id| matches!(a.get(id).typ, TT::DocumentHeader | TT::DocumentEnd))
+        .count();
+    if doc_markers > MAX_DEPTH {
+        return Err(Error::Unsupported(
+            "goccy/go-yaml re-parse with more document markers than this port recurses".into(),
+        ));
+    }
     let pts: Vec<PT> = ids.iter().map(|&id| new_pt(Some(id), None)).collect();
     let pts = create_literal_and_folded_token_groups(a, pts);
     let pts = create_anchor_and_alias_token_groups(a, pts)?;
@@ -1756,6 +1793,7 @@ pub fn parse_document_body(a: &mut Arena, doc: &str) -> Result<Option<Node>> {
     let mut p = Parser {
         a,
         path_map: HashMap::new(),
+        depth: 0,
         yaml_version: String::new(),
         secondary_tag_directive: false,
     };
@@ -1765,4 +1803,26 @@ pub fn parse_document_body(a: &mut Arena, doc: &str) -> Result<Option<Node>> {
         bodies.push(p.parse_document(&root, &g)?);
     }
     Ok(bodies.into_iter().flatten().next())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(doc: &str) -> Result<Option<Node>> {
+        let mut a = Arena::new();
+        parse_document_body(&mut a, doc)
+    }
+
+    #[test]
+    fn deep_nesting_is_unsupported_not_a_crash() {
+        let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
+        assert!(matches!(parse(&deep), Err(Error::Unsupported(_))));
+        let keys: String = (0..100_000).map(|i| format!("k{i}:\n")).collect();
+        assert!(matches!(parse(&keys), Err(Error::Unsupported(_))));
+        let docs = "---\na\n".repeat(100_000);
+        assert!(matches!(parse(&docs), Err(Error::Unsupported(_))));
+        let shallow = format!("{}{}", "[".repeat(150), "]".repeat(150));
+        assert!(parse(&shallow).is_ok());
+    }
 }

@@ -1,0 +1,80 @@
+digraph "public.users" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "public.users" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">public.users</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="username" align="left">username <font color="#666666">[varchar(50)]</font></td></tr>
+                 <tr><td port="password" align="left">password <font color="#666666">[varchar(50)]</font></td></tr>
+                 <tr><td port="email" align="left">email <font color="#666666">[varchar(355)]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp without time zone]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[timestamp without time zone]</font></td></tr>
+              </table>>];
+  "public.user_options" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">public.user_options</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="user_id" align="left">user_id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="show_email" align="left">show_email <font color="#666666">[boolean]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp without time zone]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[timestamp without time zone]</font></td></tr>
+              </table>>];
+  "public.posts" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">public.posts</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[bigint]</font></td></tr>
+                 <tr><td port="user_id" align="left">user_id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="title" align="left">title <font color="#666666">[varchar(255)]</font></td></tr>
+                 <tr><td port="body" align="left">body <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="post_type" align="left">post_type <font color="#666666">[post_types]</font></td></tr>
+                 <tr><td port="labels" align="left">labels <font color="#666666">[varchar(50)[]]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp without time zone]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[timestamp without time zone]</font></td></tr>
+              </table>>];
+  "public.comments" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">public.comments</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[bigint]</font></td></tr>
+                 <tr><td port="post_id" align="left">post_id <font color="#666666">[bigint]</font></td></tr>
+                 <tr><td port="user_id" align="left">user_id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="comment" align="left">comment <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp without time zone]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[timestamp without time zone]</font></td></tr>
+              </table>>];
+  "public.comment_stars" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">public.comment_stars</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[uuid]</font></td></tr>
+                 <tr><td port="user_id" align="left">user_id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="comment_post_id" align="left">comment_post_id <font color="#666666">[bigint]</font></td></tr>
+                 <tr><td port="comment_user_id" align="left">comment_user_id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp without time zone]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[timestamp without time zone]</font></td></tr>
+              </table>>];
+  "administrator.blogs" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">administrator.blogs</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="user_id" align="left">user_id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="name" align="left">name <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="description" align="left">description <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp without time zone]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[timestamp without time zone]</font></td></tr>
+              </table>>];
+  "public.logs" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">public.logs</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[uuid]</font></td></tr>
+                 <tr><td port="user_id" align="left">user_id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="post_id" align="left">post_id <font color="#666666">[bigint]</font></td></tr>
+                 <tr><td port="comment_id" align="left">comment_id <font color="#666666">[bigint]</font></td></tr>
+                 <tr><td port="comment_star_id" align="left">comment_star_id <font color="#666666">[uuid]</font></td></tr>
+                 <tr><td port="payload" align="left">payload <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp without time zone]</font></td></tr>
+              </table>>];
+
+  // Relations
+  "public.user_options":"user_id" -> "public.users":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE</td></tr></table>>];
+  "public.posts":"user_id" -> "public.users":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE</td></tr></table>>];
+  "public.comments":"user_id" -> "public.users":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (user_id) REFERENCES users(id)</td></tr></table>>];
+  "public.comment_stars":"comment_user_id" -> "public.users":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (comment_user_id) REFERENCES users(id)</td></tr></table>>];
+  "administrator.blogs":"user_id" -> "public.users":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE</td></tr></table>>];
+  "public.logs":"user_id" -> "public.users":"id" [dir=back, arrowtail=crow, style ="dashed", taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>logs-&gt;users</td></tr></table>>];
+}

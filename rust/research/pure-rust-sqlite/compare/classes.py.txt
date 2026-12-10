@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Group driver-visible mismatches by (query kind, reference error, candidate error) with one
+example each. usage: classes.py <out dir> <candidate> [max]"""
+import json, os, sys, collections
+here = os.path.dirname(os.path.abspath(__file__))
+src = open(os.path.join(here, 'compare.py')).read().replace('\nmain()\n', '\n')
+ns = {}; exec(compile(src, 'compare.py', 'exec'), ns)
+go, project = ns['go'], ns['project']
+d, cand = sys.argv[1], sys.argv[2]
+ref = [json.loads(l) for l in open(os.path.join(d, 'reference.jsonl'))]
+c = [json.loads(l) for l in open(os.path.join(d, cand + '.jsonl'))]
+cl = collections.OrderedDict()
+for a, b in zip(ref, c):
+    if a['kind'] == 'sqlite_version': continue
+    if a['err'] == b['err'] and (a['err'] or project(a['kind'], a['rows']) == project(b['kind'], b['rows'])):
+        continue
+    ea = (a['err'] or '')[:40]; eb = (b['err'] or '')[:40]
+    if eb.startswith('OPEN'): key = (a['kind'] if False else '*', '', eb)
+    else: key = (a['kind'], ea, eb)
+    if key not in cl: cl[key] = [0, a, b]
+    cl[key][0] += 1
+for k, (n, a, b) in sorted(cl.items(), key=lambda x: -x[1][0])[:int(sys.argv[3]) if len(sys.argv) > 3 else 30]:
+    print(f"{n:5}  {k[0]:16} ref_err={k[1]!r} cand_err={k[2]!r}  e.g. {a['db']} [{a['ctx']}]")
+    if not a['err'] and not b['err']:
+        print('         ref ', json.dumps(project(a['kind'], a['rows']), ensure_ascii=False)[:230])
+        print('         cand', json.dumps(project(b['kind'], b['rows']), ensure_ascii=False)[:230])

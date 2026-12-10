@@ -1,0 +1,23 @@
+digraph "public.CamelizeTable" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "public.CamelizeTable" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">public.CamelizeTable</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[uuid]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp without time zone]</font></td></tr>
+              </table>>];
+  "public.hyphen-table" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">public.hyphen-table</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[uuid]</font></td></tr>
+                 <tr><td port="hyphen-column" align="left">hyphen-column <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="CamelizeTableId" align="left">CamelizeTableId <font color="#666666">[uuid]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp without time zone]</font></td></tr>
+              </table>>];
+
+  // Relations
+  "public.hyphen-table":"CamelizeTableId" -> "public.CamelizeTable":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (&#34;CamelizeTableId&#34;) REFERENCES &#34;CamelizeTable&#34;(id) ON DELETE CASCADE</td></tr></table>>];
+}

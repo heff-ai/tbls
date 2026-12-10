@@ -1,0 +1,90 @@
+// Records go-runewidth StringWidth / FillRight (both East Asian modes) and fmt "%.1f" /
+// "%v" on generated inputs, for output-md-rs's tests/runewidth.rs and tests/format.rs.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"math/rand"
+	"os"
+	"unicode/utf8"
+
+	"github.com/mattn/go-runewidth"
+)
+
+var pool = []rune{
+	'a', 'Z', ' ', '|', '-', '\t', '\r', '\n', 0x1b, 0x7f, 0x85, 0xad, 0xa0,
+	'ユ', 'ー', '説', '明', 'ｱ', '가', '한', 0x1100, 0x1161, 0x11a8, 0x1160, 0xa960, 0xd7b0, 0xd7cb, 0x3164, 0xffa0,
+	0x1f1ef, 0x1f1f5, 0x1f1fa, 0x1f44d, 0x1f600, 0x1f3fd, 0x1f468, 0x200d, 0x1f469, 0x1f467, 0x2764, 0xfe0f, 0xfe0e, 0x20e3, '#', '1',
+	0x231a, 0x263a, 0x2600, 0x2122, 0x1f170, 0x2642, 0x1f3f4, 0xe0067, 0xe0062, 0xe007f, 0xe0001, 0xe0020,
+	0x0301, 0x0915, 0x094d, 0x0937, 0x0e01, 0x0e33, 0x0600, 0x0605, 0x0903, 0x09be, 0x0d4e, 0x111c2, 0x0644, 0x0627, 0x05d0, 0x05dc, 0x17d2, 0x1780, 0x17a4, 0x17d8,
+	0x03b1, 0x0416, 0x00b0, 0x00b1, 0x2019, 0x201c, 0x00e9, 0x00fc, 0x01ce, 0x0251, 0x02c7, 0x2113, 0x00a8, 0x0338, '<',
+	0xe000, 0xf8ff, 0xfffd, 0x200b, 0x2028, 0x2029, 0xfeff, 0x2060, 0xfff9, 0x13430, 0x302e, 0x16ff0, 0x0cf3, 0x2d7f,
+	0x18e00, 0x1fa8b, 0x20000, 0x3000, 0xff01, 0xff61, 0x1f004, 0x203c, 0x3299, 0x1f1e6, 0x1f1ff,
+}
+
+func randRune(r *rand.Rand) rune {
+	if r.Intn(4) == 0 {
+		for {
+			c := rune(r.Intn(0x110000))
+			if utf8.ValidRune(c) {
+				return c
+			}
+		}
+	}
+	return pool[r.Intn(len(pool))]
+}
+
+func main() {
+	r := rand.New(rand.NewSource(20261210))
+	var strs []string
+	for _, c := range pool {
+		strs = append(strs, string(c))
+	}
+	for i := 0; i < 30000; i++ {
+		n := 1 + r.Intn(8)
+		var s []rune
+		for j := 0; j < n; j++ {
+			s = append(s, randRune(r))
+		}
+		strs = append(strs, string(s))
+	}
+	strs = append(strs, "", "ab", "ユーザー", "👨‍👩‍👧", "🇯🇵🇺", "\r\n", "A\tB", "\x1b[31mA")
+	type W struct {
+		S    string `json:"s"`
+		W    int    `json:"w"`
+		WEA  int    `json:"wea"`
+		Fill string `json:"fill"`
+	}
+	var out []W
+	non := &runewidth.Condition{EastAsianWidth: false, StrictEmojiNeutral: true}
+	ea := &runewidth.Condition{EastAsianWidth: true, StrictEmojiNeutral: true}
+	for _, s := range strs {
+		out = append(out, W{s, non.StringWidth(s), ea.StringWidth(s), ea.FillRight(s, 9)})
+	}
+	b, _ := json.Marshal(out)
+	os.WriteFile(os.Args[1]+"/runewidth.json", b, 0644)
+
+	// fmt %.1f of float64 and %v of int32
+	var fl []float64
+	for _, x := range []float64{0, -0.0, 0.05, 0.15, 0.25, 0.35, 0.45, 1.25, 2.5, 12.45, 99.95, 100, 33.333333, 66.666666, 1e-300, 5e-324, 1e21, 123456789.05, math.MaxFloat64, -1.25, 0.95, 0.049999999} {
+		fl = append(fl, x)
+	}
+	for i := 0; i < 1500; i++ {
+		fl = append(fl, r.Float64()*100)
+		fl = append(fl, float64(r.Intn(100000))/1000)
+		fl = append(fl, float64(r.Intn(2000))/20)
+		fl = append(fl, math.Float64frombits(r.Uint64()&0x7fefffffffffffff))
+	}
+	type F struct {
+		Bits uint64 `json:"bits"`
+		S    string `json:"s"`
+	}
+	var fo []F
+	for _, x := range fl {
+		fo = append(fo, F{math.Float64bits(x), fmt.Sprintf("%.1f", x)})
+	}
+	b, _ = json.Marshal(fo)
+	os.WriteFile(os.Args[1]+"/floats.json", b, 0644)
+}

@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""One line per (corpus, candidate): strict and driver-visible matches, and databases whose
+every query matches (ignoring sqlite_version()). usage: summary.py <out dir>..."""
+import json, os, sys
+sys.argv += []
+here = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, here)
+from importlib import util
+spec = util.spec_from_file_location('cmp', os.path.join(here, 'compare.py'))
+src = open(os.path.join(here, 'compare.py')).read().replace('\nmain()\n', '\n')
+ns = {}
+exec(compile(src, 'compare.py', 'exec'), ns)
+go, project = ns['go'], ns['project']
+
+def same(r, c, driver):
+    if r['err'] != c['err']:
+        return False
+    if r['err']:
+        return True
+    if len(r['cols']) != len(c['cols']):
+        return False
+    if driver:
+        return project(r['kind'], r['rows']) == project(r['kind'], c['rows'])
+    return [[go(v) for v in x] for x in r['rows']] == [[go(v) for v in x] for x in c['rows']]
+
+print(f"{'corpus':14} {'candidate':10} {'queries':>8} {'strict':>8} {'driver':>8} {'version':>8} {'dbs':>5} {'dbs strict':>10} {'dbs driver':>10}")
+for d in sys.argv[1:]:
+    ref = [json.loads(l) for l in open(os.path.join(d, 'reference.jsonl'))]
+    for cand in ['mini', 'graphite', 'turso', 'turso09', 'oxisqlite']:
+        p = os.path.join(d, cand + '.jsonl')
+        if not os.path.exists(p):
+            continue
+        c = [json.loads(l) for l in open(p)]
+        st = sum(same(a, b, False) for a, b in zip(ref, c))
+        dr = sum(same(a, b, True) for a, b in zip(ref, c))
+        ver = c[0]['rows'][0][0][1] if c[0]['rows'] else c[0]['err']
+        bad_s, bad_d, dbs = set(), set(), []
+        for a, b in zip(ref, c):
+            if a['db'] not in dbs: dbs.append(a['db'])
+            if a['kind'] == 'sqlite_version': continue
+            if not same(a, b, False): bad_s.add(a['db'])
+            if not same(a, b, True): bad_d.add(a['db'])
+        print(f"{os.path.basename(d):14} {cand:10} {len(ref):8} {st:8} {dr:8} {str(ver):>8} {len(dbs):5} {len(dbs)-len(bad_s):10} {len(dbs)-len(bad_d):10}")

@@ -7,13 +7,15 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
 
 - Recording: 545 CLI cases in [app-cases/](app-cases/) (inputs from
   [app-inputs/gen.py](app-inputs/gen.py)); the original replays 545/545.
-- Front door: [app/](app/), replay 545/545, fallback rate 62.6%.
-- Functional progress (`python3 rust/scripts/progress.py`, 2026-12-10): 20 rust-success (3.7%),
-  184 rust-error (33.8%, error paths such as invalid DSNs), 341 fallback (62.6%). Report this
-  split, not only the fallback rate.
-- Wired: `version`; `--when` (false/errors) for doc/lint/diff/coverage via `cmdutil-rs`; `out -t json`
-  and `ls` for SQLite and `json://` via `cmd-rs` (on `schema-rs`, `config-rs`, `datasource-rs`,
-  `drivers-sqlite-rs`). Other formats and data sources decline to the original.
+- Front door: [app/](app/), replay 545/545, fallback rate 41.3%.
+- Functional progress (`python3 rust/scripts/progress.py`, 2026-12-10), all 545 cases: 31
+  rust-success (5.7%), 289 rust-error (53.0%, mostly generated trap inputs), 225 fallback (41.3%).
+  The 223 cases from the DB matrix inputs: 25 rust-success, 7 rust-error, 191 fallback. Report
+  this split, not only the fallback rate.
+- Wired via `cmd-rs`: `version`; `out` (json, yaml, config, md, dot, plantuml, mermaid), `ls`,
+  `lint`, `diff`, and `doc` without ER images, for SQLite and `json://` sources. `coverage` only
+  answers `--when` (via `cmdutil-rs`). Other sources (drivers in progress), ER images (gviz in
+  progress), xlsx and `completion` decline to the original.
 - Library crates compile a bridge unit's `port.rs` through `#[path]` (see `cmd-rs/src/lib.rs`,
   `drivers-sqlite-rs/src/lib.rs`): two bridge crates in one binary clash on their FFI symbols.
 - SQLite needs the root `.cargo/config.toml` (ADR-010).

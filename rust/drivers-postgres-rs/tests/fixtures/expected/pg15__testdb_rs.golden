@@ -1,0 +1,1085 @@
+{
+  "name": "testdb",
+  "tables": [
+    {
+      "name": "public.users",
+      "type": "BASE TABLE",
+      "comment": "Users table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "default": "nextval('users_id_seq'::regclass)"
+        },
+        {
+          "name": "username",
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        {
+          "name": "password",
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        {
+          "name": "email",
+          "type": "varchar(355)",
+          "nullable": false,
+          "comment": "ex. user@example.com"
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_pkey",
+          "def": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)",
+          "table": "public.users",
+          "columns": []
+        },
+        {
+          "name": "users_username_key",
+          "def": "CREATE UNIQUE INDEX users_username_key ON public.users USING btree (username)",
+          "table": "public.users",
+          "columns": []
+        },
+        {
+          "name": "users_email_key",
+          "def": "CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email)",
+          "table": "public.users",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "users_email_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (email)",
+          "table": "public.users",
+          "referenced_table": ""
+        },
+        {
+          "name": "users_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.users",
+          "referenced_table": ""
+        },
+        {
+          "name": "users_username_check",
+          "type": "CHECK",
+          "def": "CHECK ((char_length((username)::text) \u003e 4))",
+          "table": "public.users",
+          "referenced_table": ""
+        },
+        {
+          "name": "users_username_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (username)",
+          "table": "public.users",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.user_options",
+      "type": "BASE TABLE",
+      "comment": "User options table",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "show_email",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "user_options_pkey",
+          "def": "CREATE UNIQUE INDEX user_options_pkey ON public.user_options USING btree (user_id)",
+          "table": "public.user_options",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "user_options_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "public.user_options",
+          "referenced_table": ""
+        },
+        {
+          "name": "user_options_user_id_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.user_options",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.user_access_logs",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "ua",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "user_access_logs_pkey",
+          "def": "CREATE UNIQUE INDEX user_access_logs_pkey ON public.user_access_logs USING btree (user_id)",
+          "table": "public.user_access_logs",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "user_access_log_user_id_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "public.user_access_logs",
+          "referenced_table": ""
+        },
+        {
+          "name": "user_access_logs_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (user_id)",
+          "table": "public.user_access_logs",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.posts",
+      "type": "BASE TABLE",
+      "comment": "Posts table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('posts_id_seq'::regclass)"
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "varchar(255)",
+          "nullable": false,
+          "default": "'Untitled'::character varying"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "post_type",
+          "type": "post_types",
+          "nullable": false,
+          "comment": "public/private/draft"
+        },
+        {
+          "name": "labels",
+          "type": "varchar(50)[]",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_id_pk",
+          "def": "CREATE UNIQUE INDEX posts_id_pk ON public.posts USING btree (id)",
+          "table": "public.posts",
+          "columns": []
+        },
+        {
+          "name": "posts_user_id_title_key",
+          "def": "CREATE UNIQUE INDEX posts_user_id_title_key ON public.posts USING btree (user_id, title)",
+          "table": "public.posts",
+          "columns": []
+        },
+        {
+          "name": "posts_user_id_idx",
+          "def": "CREATE INDEX posts_user_id_idx ON public.posts USING btree (user_id)",
+          "table": "public.posts",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "posts_id_pk",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.posts",
+          "referenced_table": ""
+        },
+        {
+          "name": "posts_user_id_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL (user_id)",
+          "table": "public.posts",
+          "referenced_table": ""
+        },
+        {
+          "name": "posts_user_id_title_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id, title)",
+          "table": "public.posts",
+          "referenced_table": ""
+        },
+        {
+          "name": "update_posts_updated",
+          "type": "TRIGGER",
+          "def": "TRIGGER",
+          "table": "public.posts",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.comments",
+      "type": "BASE TABLE",
+      "comment": "Comments\nMulti-line\r\ntable\rcomment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('comments_id_seq'::regclass)"
+        },
+        {
+          "name": "post_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "nullable": false,
+          "comment": "Comment\nMulti-line\r\ncolumn\rcomment"
+        },
+        {
+          "name": "post_id_desc",
+          "type": "bigint",
+          "nullable": true,
+          "extra_def": "GENERATED ALWAYS AS (post_id * '-1'::integer) STORED"
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "comments_id_pk",
+          "def": "CREATE UNIQUE INDEX comments_id_pk ON public.comments USING btree (id)",
+          "table": "public.comments",
+          "columns": []
+        },
+        {
+          "name": "comments_post_id_user_id_key",
+          "def": "CREATE UNIQUE INDEX comments_post_id_user_id_key ON public.comments USING btree (post_id, user_id)",
+          "table": "public.comments",
+          "columns": []
+        },
+        {
+          "name": "comments_post_id_user_id_idx",
+          "def": "CREATE INDEX comments_post_id_user_id_idx ON public.comments USING btree (post_id, user_id)",
+          "table": "public.comments",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "comments_id_pk",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.comments",
+          "referenced_table": ""
+        },
+        {
+          "name": "comments_post_id_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (post_id) REFERENCES posts(id)",
+          "table": "public.comments",
+          "referenced_table": ""
+        },
+        {
+          "name": "comments_post_id_user_id_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (post_id, user_id)",
+          "table": "public.comments",
+          "referenced_table": ""
+        },
+        {
+          "name": "comments_user_id_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id)",
+          "table": "public.comments",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.comment_stars",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuid_generate_v4()"
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "comment_post_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "comment_user_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "comment_stars_user_id_comment_post_id_comment_user_id_key",
+          "def": "CREATE UNIQUE INDEX comment_stars_user_id_comment_post_id_comment_user_id_key ON public.comment_stars USING btree (user_id, comment_post_id, comment_user_id)",
+          "table": "public.comment_stars",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "comment_stars_user_id_comment_post_id_comment_user_id_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id, comment_post_id, comment_user_id)",
+          "table": "public.comment_stars",
+          "referenced_table": ""
+        },
+        {
+          "name": "comment_stars_user_id_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (comment_user_id) REFERENCES users(id)",
+          "table": "public.comment_stars",
+          "referenced_table": ""
+        },
+        {
+          "name": "comment_stars_user_id_post_id_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (comment_post_id, comment_user_id) REFERENCES comments(post_id, user_id)",
+          "table": "public.comment_stars",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.logs",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuid_generate_v4()"
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "post_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "comment_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "comment_star_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "payload",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "public.post_comments",
+      "type": "VIEW",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "title",
+          "type": "varchar(255)",
+          "nullable": true
+        },
+        {
+          "name": "post_user",
+          "type": "varchar(50)",
+          "nullable": true
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "comment_user",
+          "type": "varchar(50)",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW post_comments AS (\n SELECT c.id,\n    p.title,\n    u.username AS post_user,\n    c.comment,\n    u2.username AS comment_user,\n    c.created,\n    c.updated\n   FROM (((posts p\n     LEFT JOIN comments c ON ((p.id = c.post_id)))\n     LEFT JOIN users u ON ((u.id = p.user_id)))\n     LEFT JOIN users u2 ON ((u2.id = c.user_id)))\n)",
+      "referenced_tables": [
+        "public.posts",
+        "public.comments",
+        "public.users"
+      ]
+    },
+    {
+      "name": "public.post_comment_stars",
+      "type": "MATERIALIZED VIEW",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "comment_user",
+          "type": "varchar(50)",
+          "nullable": true
+        },
+        {
+          "name": "comment_star_user",
+          "type": "varchar(50)",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE MATERIALIZED VIEW post_comment_stars AS (\n SELECT cs.id,\n    cu.username AS comment_user,\n    csu.username AS comment_star_user,\n    cs.created,\n    cs.updated\n   FROM (((comments c\n     LEFT JOIN comment_stars cs ON (((cs.comment_post_id = c.id) AND (cs.comment_user_id = c.user_id))))\n     LEFT JOIN users cu ON ((cu.id = cs.comment_user_id)))\n     LEFT JOIN users csu ON ((csu.id = cs.user_id)))\n)",
+      "referenced_tables": [
+        "public.comments",
+        "public.comment_stars",
+        "public.users"
+      ]
+    },
+    {
+      "name": "public.CamelizeTable",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuid_generate_v4()"
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CamelizeTable_id_key",
+          "def": "CREATE UNIQUE INDEX \"CamelizeTable_id_key\" ON public.\"CamelizeTable\" USING btree (id)",
+          "table": "public.CamelizeTable",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "CamelizeTable_id_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id)",
+          "table": "public.CamelizeTable",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.hyphen-table",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "uuid_generate_v4()"
+        },
+        {
+          "name": "hyphen-column",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "CamelizeTableId",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphen-table_hyphen-column_key",
+          "def": "CREATE UNIQUE INDEX \"hyphen-table_hyphen-column_key\" ON public.\"hyphen-table\" USING btree (\"hyphen-column\")",
+          "table": "public.hyphen-table",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "hyphen-table_CamelizeTableId_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (\"CamelizeTableId\") REFERENCES \"CamelizeTable\"(id) ON DELETE CASCADE",
+          "table": "public.hyphen-table",
+          "referenced_table": ""
+        },
+        {
+          "name": "hyphen-table_hyphen-column_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (\"hyphen-column\")",
+          "table": "public.hyphen-table",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "administrator.blogs",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "default": "nextval('administrator.blogs_id_seq'::regclass)"
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "blogs_pkey",
+          "def": "CREATE UNIQUE INDEX blogs_pkey ON administrator.blogs USING btree (id)",
+          "table": "administrator.blogs",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "blogs_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "administrator.blogs",
+          "referenced_table": ""
+        },
+        {
+          "name": "blogs_user_id_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "administrator.blogs",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "backup.blogs",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "default": "nextval('blogs_id_seq'::regclass)"
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "dump",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created",
+          "type": "timestamp without time zone",
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "blogs_pkey",
+          "def": "CREATE UNIQUE INDEX blogs_pkey ON backup.blogs USING btree (id)",
+          "table": "backup.blogs",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "blogs_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "backup.blogs",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "backup.blog_options",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "default": "nextval('blog_options_id_seq'::regclass)"
+        },
+        {
+          "name": "blog_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "updated",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "blog_options_pkey",
+          "def": "CREATE UNIQUE INDEX blog_options_pkey ON backup.blog_options USING btree (id)",
+          "table": "backup.blog_options",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "blog_options_blog_id_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (blog_id) REFERENCES blogs(id) ON DELETE CASCADE",
+          "table": "backup.blog_options",
+          "referenced_table": ""
+        },
+        {
+          "name": "blog_options_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "backup.blog_options",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "time.bar",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "bar_pkey",
+          "def": "CREATE UNIQUE INDEX bar_pkey ON \"time\".bar USING btree (id)",
+          "table": "time.bar",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "bar_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "time.bar",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "time.hyphenated-table",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "hyphenated-table_pkey",
+          "def": "CREATE UNIQUE INDEX \"hyphenated-table_pkey\" ON \"time\".\"hyphenated-table\" USING btree (id)",
+          "table": "time.hyphenated-table",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "hyphenated-table_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "time.hyphenated-table",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "time.referencing",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "bar_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "ht_id",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "referencing_pkey",
+          "def": "CREATE UNIQUE INDEX referencing_pkey ON \"time\".referencing USING btree (id)",
+          "table": "time.referencing",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "referencing_bar_id",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (bar_id) REFERENCES \"time\".bar(id)",
+          "table": "time.referencing",
+          "referenced_table": ""
+        },
+        {
+          "name": "referencing_ht_id",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (ht_id) REFERENCES \"time\".\"hyphenated-table\"(id)",
+          "table": "time.referencing",
+          "referenced_table": ""
+        },
+        {
+          "name": "referencing_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "time.referencing",
+          "referenced_table": ""
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "public.user_options",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.user_access_logs",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.posts",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL (user_id)"
+    },
+    {
+      "table": "public.comments",
+      "columns": [
+        "post_id"
+      ],
+      "parent_table": "public.posts",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (post_id) REFERENCES posts(id)"
+    },
+    {
+      "table": "public.comments",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id)"
+    },
+    {
+      "table": "public.comment_stars",
+      "columns": [
+        "comment_user_id"
+      ],
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (comment_user_id) REFERENCES users(id)"
+    },
+    {
+      "table": "public.comment_stars",
+      "columns": [
+        "comment_post_id",
+        "comment_user_id"
+      ],
+      "parent_table": "public.comments",
+      "parent_columns": [
+        "post_id",
+        "user_id"
+      ],
+      "def": "FOREIGN KEY (comment_post_id, comment_user_id) REFERENCES comments(post_id, user_id)"
+    },
+    {
+      "table": "public.hyphen-table",
+      "columns": [
+        "CamelizeTableId"
+      ],
+      "parent_table": "public.CamelizeTable",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (\"CamelizeTableId\") REFERENCES \"CamelizeTable\"(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "administrator.blogs",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "backup.blog_options",
+      "columns": [
+        "blog_id"
+      ],
+      "parent_table": "backup.blogs",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (blog_id) REFERENCES blogs(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "time.referencing",
+      "columns": [
+        "bar_id"
+      ],
+      "parent_table": "time.bar",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (bar_id) REFERENCES \"time\".bar(id)"
+    },
+    {
+      "table": "time.referencing",
+      "columns": [
+        "ht_id"
+      ],
+      "parent_table": "time.hyphenated-table",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (ht_id) REFERENCES \"time\".\"hyphenated-table\"(id)"
+    }
+  ],
+  "driver": {
+    "name": "redshift",
+    "database_version": "PostgreSQL 15.20 (Debian 15.20-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "meta": {
+      "current_schema": "public",
+      "search_paths": [
+        "postgres",
+        "public",
+        "backup"
+      ],
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "name": "quoteduser",
+  "tables": [
+    {
+      "name": "public.users",
+      "type": "BASE TABLE",
+      "comment": "Users of the shop",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "default": "\"identity\"(100001, 0, '1,1'::text)"
+        },
+        {
+          "name": "name",
+          "type": "character varying(256)",
+          "nullable": true,
+          "comment": "full name"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp without time zone",
+          "nullable": true,
+          "default": "getdate()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "users_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.users",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.orders",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "numeric(10,2)",
+          "nullable": true,
+          "default": "0"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "orders_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.orders",
+          "referenced_table": ""
+        },
+        {
+          "name": "orders_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id)",
+          "table": "public.orders",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.user_orders",
+      "type": "VIEW",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "order_id",
+          "type": "integer",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW user_orders AS (\n SELECT u.id, o.id AS order_id\n   FROM users u\n   JOIN orders o ON o.user_id = u.id\n)",
+      "referenced_tables": [
+        "public.users",
+        "public.orders"
+      ]
+    },
+    {
+      "name": "analytics.events",
+      "type": "BASE TABLE",
+      "comment": "Event log\nraw",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "payload",
+          "type": "character varying(65535)",
+          "nullable": true
+        },
+        {
+          "name": "ts",
+          "type": "timestamp without time zone",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "events_user_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES public.users(id)",
+          "table": "analytics.events",
+          "referenced_table": ""
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "public.orders",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id)"
+    },
+    {
+      "table": "analytics.events",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES public.users(id)"
+    }
+  ],
+  "driver": {
+    "name": "redshift",
+    "database_version": "PostgreSQL 8.0.2 on i686-pc-linux-gnu, compiled by GCC gcc (GCC) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3), Redshift 1.0.77467",
+    "meta": {
+      "current_schema": "public",
+      "search_paths": [
+        "awsuser",
+        "public"
+      ],
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

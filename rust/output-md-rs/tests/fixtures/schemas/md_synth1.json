@@ -1,0 +1,370 @@
+{
+ "name": "synth md | <db> ユーザー",
+ "desc": "First paragraph of the schema.\r\n\r\nSecond paragraph\nwith newline.",
+ "labels": [
+  {
+   "name": "sample"
+  },
+  {
+   "name": "テスト"
+  }
+ ],
+ "tables": [
+  {
+   "name": "public.users",
+   "type": "BASE TABLE",
+   "comment": "ユーザー table | with <pipe>\n\nSecond paragraph",
+   "def": "CREATE TABLE users (\n  id int\n)",
+   "labels": [
+    {
+     "name": "blue"
+    },
+    {
+     "name": "virtual",
+     "virtual": true
+    }
+   ],
+   "columns": [
+    {
+     "name": "id",
+     "type": "integer",
+     "nullable": false,
+     "default": "nextval('users_id_seq'::regclass)",
+     "comment": "主キー"
+    },
+    {
+     "name": "name|x",
+     "type": "varchar<50>",
+     "nullable": true,
+     "default": "'a|b'",
+     "extra_def": "auto_increment | <x>",
+     "comment": "名前\r\nline2\rline3",
+     "labels": [
+      {
+       "name": "pii"
+      }
+     ]
+    },
+    {
+     "name": "説明",
+     "type": "text",
+     "nullable": true,
+     "comment": "說明 ±°α Ж ü é ’ “quoted”"
+    },
+    {
+     "name": "emoji",
+     "type": "text",
+     "nullable": true,
+     "comment": "👍 ❤️ 👨‍👩‍👧 🇯🇵 #️⃣ A🏽 한국어 ᄀᄀ하 é tab\there \u001b[31m"
+    },
+    {
+     "name": "hangul_jamo",
+     "type": "text",
+     "nullable": true,
+     "comment": "각ᄀ क्ष กำ ക്ഷ ؀١"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "users_pkey",
+     "def": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)",
+     "table": "public.users",
+     "columns": [
+      "id"
+     ],
+     "comment": "pk index 主"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "users_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (id)",
+     "table": "public.users",
+     "referenced_table": "",
+     "columns": [
+      "id"
+     ],
+     "comment": "制約"
+    },
+    {
+     "name": "chk",
+     "type": "CHECK",
+     "def": "CHECK (name <> '')",
+     "table": "public.users",
+     "referenced_table": "",
+     "columns": [
+      "name|x"
+     ]
+    }
+   ],
+   "triggers": [
+    {
+     "name": "update_users_updated",
+     "def": "CREATE TRIGGER update_users_updated AFTER UPDATE ON public.users FOR EACH ROW EXECUTE FUNCTION update_updated()",
+     "comment": "trigger\ncomment"
+    }
+   ]
+  },
+  {
+   "name": "public.posts",
+   "type": "BASE TABLE",
+   "comment": "",
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint",
+     "nullable": false
+    },
+    {
+     "name": "user_id",
+     "type": "integer",
+     "nullable": true
+    },
+    {
+     "name": "title",
+     "type": "varchar(255)",
+     "nullable": false,
+     "comment": "タイトル"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "posts_pkey",
+     "def": "PRIMARY KEY (id)",
+     "table": "public.posts",
+     "columns": [
+      "id"
+     ]
+    }
+   ],
+   "constraints": [
+    {
+     "name": "posts_user_id_fk",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (user_id) REFERENCES users(id)",
+     "table": "public.posts",
+     "referenced_table": "public.users",
+     "columns": [
+      "user_id"
+     ],
+     "referenced_columns": [
+      "id"
+     ]
+    }
+   ],
+   "triggers": [
+    {
+     "name": "t1",
+     "def": "CREATE TRIGGER t1"
+    }
+   ]
+  },
+  {
+   "name": "public.user_posts",
+   "type": "VIEW",
+   "comment": "View of users and posts",
+   "def": "CREATE VIEW user_posts AS (SELECT ... FROM users JOIN posts | x)",
+   "columns": [
+    {
+     "name": "user_id",
+     "type": "integer",
+     "nullable": true
+    },
+    {
+     "name": "title",
+     "type": "varchar(255)",
+     "nullable": true
+    }
+   ],
+   "referenced_tables": [
+    "public.users",
+    "public.posts",
+    "other.external_table",
+    "外部テーブル"
+   ]
+  },
+  {
+   "name": "public.テーブル 空",
+   "type": "BASE TABLE",
+   "comment": "空のテーブル",
+   "columns": []
+  },
+  {
+   "name": "public.a/b?c#d%e",
+   "type": "BASE TABLE",
+   "comment": "weird name",
+   "columns": [
+    {
+     "name": "x",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  }
+ ],
+ "relations": [
+  {
+   "table": "public.posts",
+   "columns": [
+    "user_id"
+   ],
+   "cardinality": "zero_or_more",
+   "parent_table": "public.users",
+   "parent_columns": [
+    "id"
+   ],
+   "parent_cardinality": "exactly_one",
+   "def": "FOREIGN KEY (user_id) REFERENCES users(id)"
+  },
+  {
+   "table": "public.user_posts",
+   "columns": [
+    "user_id"
+   ],
+   "cardinality": "zero_or_more",
+   "parent_table": "public.users",
+   "parent_columns": [
+    "id"
+   ],
+   "parent_cardinality": "zero_or_one",
+   "def": "virtual",
+   "virtual": true
+  },
+  {
+   "table": "public.posts",
+   "columns": [
+    "user_id"
+   ],
+   "cardinality": "zero_or_more",
+   "parent_table": "public.users",
+   "parent_columns": [
+    "id"
+   ],
+   "parent_cardinality": "exactly_one",
+   "def": "duplicate relation"
+  },
+  {
+   "table": "public.a/b?c#d%e",
+   "columns": [
+    "x"
+   ],
+   "parent_table": "public.posts",
+   "parent_columns": [
+    "id"
+   ],
+   "def": ""
+  }
+ ],
+ "functions": [
+  {
+   "name": "public.f|n",
+   "return_type": "int <x>",
+   "arguments": "a integer, b text",
+   "type": "FUNCTION"
+  },
+  {
+   "name": "関数",
+   "return_type": "",
+   "arguments": "",
+   "type": "PROCEDURE"
+  }
+ ],
+ "enums": [
+  {
+   "name": "public.post_types",
+   "values": [
+    "public",
+    "private",
+    "下書き"
+   ]
+  },
+  {
+   "name": "public.empty_enum",
+   "values": null
+  }
+ ],
+ "driver": {
+  "name": "postgres",
+  "database_version": "15",
+  "meta": {
+   "current_schema": "public",
+   "search_paths": [
+    "public"
+   ],
+   "dict": {
+    "Functions": "Stored procedures and functions",
+    "Columns": "カラム一覧",
+    "Name": "名前"
+   }
+  }
+ },
+ "viewpoints": [
+  {
+   "id": "users",
+   "name": "Users | view",
+   "desc": "Users viewpoint\n\nmore",
+   "tables": [
+    "public.users",
+    "public.posts"
+   ],
+   "groups": [
+    {
+     "name": "Core",
+     "desc": "Core tables\r\nline2",
+     "tables": [
+      "public.users"
+     ]
+    },
+    {
+     "name": "Empty group",
+     "desc": "",
+     "tables": [
+      "nothing*"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a/b",
+   "name": "Slash id",
+   "desc": "",
+   "labels": [
+    "blue"
+   ]
+  },
+  {
+   "name": "Groups cover all",
+   "desc": "x",
+   "tables": [
+    "public.posts"
+   ],
+   "distance": 1,
+   "groups": [
+    {
+     "name": "All",
+     "desc": "",
+     "tables": [
+      "public.*"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Labels group",
+   "desc": "",
+   "tables": [
+    "public.*"
+   ],
+   "groups": [
+    {
+     "name": "Blue",
+     "desc": "blue label",
+     "labels": [
+      "blue"
+     ]
+    }
+   ]
+  }
+ ]
+}

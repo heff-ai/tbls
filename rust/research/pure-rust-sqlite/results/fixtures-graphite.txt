@@ -1,0 +1,72 @@
+query               total  match mismatch  reasons
+sqlite_version        197      0      197  {'rows differ': 196, 'error differs': 1}
+master_tables         197    196        1  {'error differs': 1}
+table_xinfo          2201   2069      132  {'rows differ': 88, 'error differs': 44}
+foreign_key_list     2201   2179       22  {'error differs': 21, 'rows differ': 1}
+index_list           2201   2162       39  {'error differs': 1, 'rows differ': 38}
+master_triggers      2201   2201        0  {}
+index_info           2770   2721       49  {'error differs': 2, 'rows differ': 47}
+master_index_sql      840    840        0  {}
+pk_columns             76     76        0  {}
+ALL                 12884  12444      440
+databases with every query identical: 0/197; ignoring sqlite_version(): 92/197
+
+## sqlite_version
+- testdb [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.55.0"]]}
+- autoincrement_only [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.55.0"]]}
+- backtick_index [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.55.0"]]}
+
+## table_xinfo
+- testdb [table search_posts] 'PRAGMA table_xinfo(`search_posts`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "title", "", "0", null, "0", "0"], ["1", "body", "", "0", null, "0", "0"], ["2", "search_posts", "", "0", null, "0", "1"], ["3", "rank", "", "0", null, "0", "1"]]}
+    candidate: {"err": null, "rows": [["0", "title", "", "0", null, "0", "0"], ["1", "body", "", "0", null, "0", "0"]]}
+- testdb [table search_comments] 'PRAGMA table_xinfo(`search_comments`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "comment", "", "0", null, "0", "0"], ["1", "search_comments", "", "0", null, "0", "1"], ["2", "rank", "", "0", null, "0", "1"]]}
+    candidate: {"err": null, "rows": [["0", "comment", "", "0", null, "0", "0"]]}
+- testdb [table search_logs] 'PRAGMA table_xinfo(`search_logs`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "payload", "", "0", null, "0", "0"], ["1", "search_logs", "", "0", null, "0", "1"], ["2", "rank", "", "0", null, "0", "1"]]}
+    candidate: {"err": null, "rows": [["0", "payload", "", "0", null, "0", "0"]]}
+
+## foreign_key_list
+- testdb [table hyphen-table] 'PRAGMA foreign_key_list(`hyphen-table`)' []: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "near \"'hyphen-column'\": syntax error", "rows": []}
+- testdb [table syslog_content] 'PRAGMA foreign_key_list(`syslog_content`)' []: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "near \"'c0logs'\": syntax error", "rows": []}
+- testdb [table access_log_content] 'PRAGMA foreign_key_list(`access_log_content`)' []: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "near \"'c0logs'\": syntax error", "rows": []}
+
+## index_info
+- backtick_index [table ok index idx`v] 'PRAGMA index_info(`idx`v`)' []: error differs
+    rusqlite: {"err": "near \"v\": syntax error", "rows": []}
+    candidate: {"err": "unrecognized token: \"`)\"", "rows": []}
+- quoted_identifiers [table my table index idx "quoted"] 'PRAGMA index_info(`idx "quoted"`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "1", "bracket col"]]}
+    candidate: {"err": "near \"'single col'\": syntax error", "rows": []}
+- synth_003 [table Comments index sqlite_autoindex_Comments_2] 'PRAGMA index_info(`sqlite_autoindex_Comments_2`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "1", "created"], ["1", "3", "é"]]}
+    candidate: {"err": null, "rows": []}
+
+## index_list
+- backtick_table [table a`b] 'PRAGMA index_list(`a`b`)' []: error differs
+    rusqlite: {"err": "near \"b\": syntax error", "rows": []}
+    candidate: {"err": "unrecognized token: \"`)\"", "rows": []}
+- synth_003 [table Comments] 'PRAGMA index_list(`Comments`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "Comments_idx1", "0", "c", "0"], ["1", "Comments_idx0", "1", "c", "0"], ["2", "sqlite_autoindex_Comments_3", "1", "u", "0"], ["3", "sqlite_autoindex_Comments_2", "1", "pk", "0"], ["4", "sqlite_autoindex_Comments_1", "1", "u", "0"]]}
+    candidate: {"err": null, "rows": [["0", "Comments_idx1", "0", "c", "0"], ["1", "Comments_idx0", "1", "c", "0"], ["2", "sqlite_autoindex_Comments_3", "1", "u", "0"], ["3", "sqlite_autoindex_Comments_1", "1", "u", "0"], ["4", "sqlite_autoindex_Comments_1", "1", "pk", "0"]]}
+- synth_005 [table b] 'PRAGMA index_list(`b`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "b_idx1", "0", "c", "0"], ["1", "b_idx0", "0", "c", "0"], ["2", "sqlite_autoindex_b_2", "1", "u", "0"], ["3", "sqlite_autoindex_b_1", "1", "pk", "0"]]}
+    candidate: {"err": null, "rows": [["0", "b_idx1", "0", "c", "0"], ["1", "b_idx0", "0", "c", "0"], ["2", "sqlite_autoindex_b_2", "1", "pk", "0"], ["3", "sqlite_autoindex_b_1", "1", "pk", "0"]]}
+
+## master_tables
+- empty [] "SELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');" []: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: database disk image is malformed: file too small to be a database", "rows": []}

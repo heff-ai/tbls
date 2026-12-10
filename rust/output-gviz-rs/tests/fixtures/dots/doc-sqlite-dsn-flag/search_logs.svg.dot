@@ -1,0 +1,14 @@
+digraph "search_logs" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "search_logs" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">search_logs</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[virtual table]</font></td></tr>
+                 <tr><td port="payload" align="left">payload <font color="#666666">[]</font></td></tr>
+              </table>>];
+
+  // Relations
+}

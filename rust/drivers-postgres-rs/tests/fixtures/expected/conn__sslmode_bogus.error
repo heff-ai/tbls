@@ -1,0 +1,1 @@
+pq: wrong value for "sslmode": "bogus" is not supported; supported values are disable, allow, prefer, require, verify-full, or verify-ca

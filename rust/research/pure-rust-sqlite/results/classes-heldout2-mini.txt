@@ -1,0 +1,5 @@
+    3  table_xinfo      ref_err='' cand_err=''  e.g. hview_081 [view v0]
+         ref  [["+\"x\"", "BLOB", false, null, false], ["-\"x\"", "", false, null, false], ["column3", "", false, null, false]]
+         cand [["+\"x\"", "REAL", false, null, false], ["-\"x\"", "", false, null, false], ["column3", "", false, null, false]]
+    1  table_xinfo      ref_err='misuse of aggregate function total()' cand_err=''  e.g. hview_045 [view v0]
+    1  table_xinfo      ref_err='misuse of aggregate function max()' cand_err=''  e.g. hview_122 [view v0]

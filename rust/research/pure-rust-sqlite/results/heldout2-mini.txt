@@ -1,0 +1,29 @@
+query               total  match mismatch  reasons
+sqlite_version        470    470        0  {}
+master_tables         470    470        0  {}
+table_xinfo          4457   4452        5  {'error differs': 2, 'rows differ': 3}
+foreign_key_list     4457   4457        0  {}
+index_list           4457   4457        0  {}
+master_triggers      4457   4457        0  {}
+index_info           2262   2262        0  {}
+master_index_sql      973    973        0  {}
+pk_columns           2123   2123        0  {}
+ALL                 24126  24121        5
+databases with every query identical: 466/470; ignoring sqlite_version(): 466/470
+
+## table_xinfo
+- hview_045 [view v0] 'PRAGMA table_xinfo(`v0`)' []: error differs
+    rusqlite: {"err": "misuse of aggregate function total()", "rows": []}
+    candidate: {"err": null, "rows": [["0", "Val0", "NUMERIC", "0", null, "0", "0"], ["1", "y1", "DECIMAL(5,2)", "0", null, "0", "0"], ["2", "x", "BLOB", "0", null, "0", "0"]]}
+- hview_081 [view v0] 'PRAGMA table_xinfo(`v0`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "+\"x\"", "BLOB", "0", null, "0", "0"], ["1", "-\"x\"", "", "0", null, "0", "0"], ["2", "column3", "", "0", null, "0", "0"]]}
+    candidate: {"err": null, "rows": [["0", "+\"x\"", "REAL", "0", null, "0", "0"], ["1", "-\"x\"", "", "0", null, "0", "0"], ["2", "column3", "", "0", null, "0", "0"]]}
+- hview_099 [view v1] 'PRAGMA table_xinfo(`v1`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "coalesce(t.\"x2\", 0)", "BLOB", "0", null, "0", "0"], ["1", "z z0", "VARCHAR(20)", "0", null, "0", "0"], ["2", "z z1", "TEXT", "0", null, "0", "0"], ["3", "x2", "VARCHAR(20)", "0", null, "0", "0"], ["4", "rowid", "BLOB", "0", null, "0", "0"]]}
+    candidate: {"err": null, "rows": [["0", "coalesce(t.\"x2\", 0)", "BLOB", "0", null, "0", "0"], ["1", "z z0", "VARCHAR(20)", "0", null, "0", "0"], ["2", "z z1", "TEXT", "0", null, "0", "0"], ["3", "x2", "BLOB", "0", null, "0", "0"], ["4", "rowid", "BLOB", "0", null, "0", "0"]]}
+- hview_099 [view vv1] 'PRAGMA table_xinfo(`vv1`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "coalesce(t.\"x2\", 0)", "BLOB", "0", null, "0", "0"], ["1", "z z0", "TEXT", "0", null, "0", "0"], ["2", "z z1", "VARCHAR(20)", "0", null, "0", "0"], ["3", "x2", "TEXT", "0", null, "0", "0"], ["4", "rowid", "BLOB", "0", null, "0", "0"]]}
+    candidate: {"err": null, "rows": [["0", "coalesce(t.\"x2\", 0)", "BLOB", "0", null, "0", "0"], ["1", "z z0", "TEXT", "0", null, "0", "0"], ["2", "z z1", "VARCHAR(20)", "0", null, "0", "0"], ["3", "x2", "BLOB", "0", null, "0", "0"], ["4", "rowid", "BLOB", "0", null, "0", "0"]]}
+- hview_122 [view v0] 'PRAGMA table_xinfo(`v0`)' []: error differs
+    rusqlite: {"err": "misuse of aggregate function max()", "rows": []}
+    candidate: {"err": null, "rows": [["0", "A", "", "0", null, "0", "0"], ["1", "printf('%d', \"x\")", "", "0", null, "0", "0"], ["2", "\"x\" * total(\"x\")", "", "0", null, "0", "0"]]}

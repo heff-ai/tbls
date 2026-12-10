@@ -1,0 +1,111 @@
+query               total  match mismatch  reasons
+sqlite_version        197      0      197  {'error differs': 61, 'rows differ': 136}
+master_tables         197    136       61  {'error differs': 61}
+table_xinfo          2201   1378      823  {'error differs': 588, 'rows differ': 235}
+foreign_key_list     2201   1595      606  {'error differs': 583, 'rows differ': 23}
+index_list           2201   1618      583  {'error differs': 583}
+master_triggers      2201   1618      583  {'error differs': 583}
+index_info           2770   1934      836  {'error differs': 763, 'rows differ': 73}
+master_index_sql      840    511      329  {'error differs': 329}
+pk_columns             76     47       29  {'error differs': 29}
+ALL                 12884   8837     4047
+databases with every query identical: 0/197; ignoring sqlite_version(): 38/197
+
+## sqlite_version
+- testdb [] 'SELECT sqlite_version();' []: error differs
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- autoincrement_only [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.50.4"]]}
+- backtick_index [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.50.4"]]}
+
+## master_tables
+- testdb [] "SELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');" []: error differs
+    rusqlite: {"err": null, "rows": [["search_posts", "table", "CREATE VIRTUAL TABLE search_posts USING fts5(\n  title,\n  body,\n  content='posts',\n  content_rowid='id'\n)"], ["search_posts_data", "table", "CREATE TABLE 'search_posts_data'(id INTEGER PRIMARY KEY, block BLOB)"], ["search_posts_idx", "table", "CREATE TABLE 'search_posts_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID"], ["search_posts_docsize", "table", "CREATE TABLE 'search_posts_docsize'(id INTEGER PRIMARY KEY, sz BLOB)"], ["search_posts_config", "table", "CREATE TABLE 'search_posts_config'(k PRIMARY KEY, v) WITHOUT ROWID"
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- fk_to_rtree_shadow [] "SELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');" []: error differs
+    rusqlite: {"err": null, "rows": [["boxes", "table", "CREATE VIRTUAL TABLE boxes USING rtree(id, x0, x1)"], ["boxes_rowid", "table", "CREATE TABLE \"boxes_rowid\"(rowid INTEGER PRIMARY KEY,nodeno)"], ["boxes_node", "table", "CREATE TABLE \"boxes_node\"(nodeno INTEGER PRIMARY KEY,data)"], ["boxes_parent", "table", "CREATE TABLE \"boxes_parent\"(nodeno INTEGER PRIMARY KEY,parentnode)"], ["r", "table", "CREATE TABLE r (id INTEGER PRIMARY KEY, node INT REFERENCES boxes_node (nodeno))"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: rtree", "rows": []}
+- fk_to_shadow [] "SELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');" []: error differs
+    rusqlite: {"err": null, "rows": [["s", "table", "CREATE VIRTUAL TABLE s USING fts5(a)"], ["s_data", "table", "CREATE TABLE 's_data'(id INTEGER PRIMARY KEY, block BLOB)"], ["s_idx", "table", "CREATE TABLE 's_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID"], ["s_content", "table", "CREATE TABLE 's_content'(id INTEGER PRIMARY KEY, c0)"], ["s_docsize", "table", "CREATE TABLE 's_docsize'(id INTEGER PRIMARY KEY, sz BLOB)"], ["s_config", "table", "CREATE TABLE 's_config'(k PRIMARY KEY, v) WITHOUT ROWID"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+
+## table_xinfo
+- testdb [table search_posts] 'PRAGMA table_xinfo(`search_posts`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "title", "", "0", null, "0", "0"], ["1", "body", "", "0", null, "0", "0"], ["2", "search_posts", "", "0", null, "0", "1"], ["3", "rank", "", "0", null, "0", "1"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- testdb [table search_posts_data] 'PRAGMA table_xinfo(`search_posts_data`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "id", "INTEGER", "0", null, "1", "0"], ["1", "block", "BLOB", "0", null, "0", "0"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- testdb [table search_posts_idx] 'PRAGMA table_xinfo(`search_posts_idx`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "segid", "", "1", null, "1", "0"], ["1", "term", "", "1", null, "2", "0"], ["2", "pgno", "", "0", null, "0", "0"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+
+## foreign_key_list
+- testdb [table search_posts] 'PRAGMA foreign_key_list(`search_posts`)' []: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- testdb [table search_posts_data] 'PRAGMA foreign_key_list(`search_posts_data`)' []: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- testdb [table search_posts_idx] 'PRAGMA foreign_key_list(`search_posts_idx`)' []: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+
+## index_list
+- testdb [table search_posts] 'PRAGMA index_list(`search_posts`)' []: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- testdb [table search_posts_data] 'PRAGMA index_list(`search_posts_data`)' []: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- testdb [table search_posts_idx] 'PRAGMA index_list(`search_posts_idx`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "sqlite_autoindex_search_posts_idx_1", "1", "pk", "0"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+
+## master_triggers
+- testdb [table search_posts] "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;" ['search_posts']: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- testdb [table search_posts_data] "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;" ['search_posts_data']: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- testdb [table search_posts_idx] "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;" ['search_posts_idx']: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+
+## index_info
+- testdb [table search_posts_idx index sqlite_autoindex_search_posts_idx_1] 'PRAGMA index_info(`sqlite_autoindex_search_posts_idx_1`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "0", "segid"], ["1", "1", "term"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- testdb [table search_posts_config index sqlite_autoindex_search_posts_config_1] 'PRAGMA index_info(`sqlite_autoindex_search_posts_config_1`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "0", "k"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- testdb [table search_comments_idx index sqlite_autoindex_search_comments_idx_1] 'PRAGMA index_info(`sqlite_autoindex_search_comments_idx_1`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "0", "segid"], ["1", "1", "term"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+
+## master_index_sql
+- testdb [table users index users_username_key] "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;" ['users', 'users_username_key']: error differs
+    rusqlite: {"err": null, "rows": [["CREATE UNIQUE INDEX users_username_key ON users(username)"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- testdb [table posts index posts_user_id_idx] "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;" ['posts', 'posts_user_id_idx']: error differs
+    rusqlite: {"err": null, "rows": [["CREATE INDEX posts_user_id_idx ON posts(user_id)"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+- testdb [table comments index comments_post_id_user_id_idx] "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;" ['comments', 'comments_post_id_user_id_idx']: error differs
+    rusqlite: {"err": null, "rows": [["CREATE INDEX comments_post_id_user_id_idx ON comments(post_id, user_id)"]]}
+    candidate: {"err": "OPEN: Extension error: Virtual table module not found: fts5", "rows": []}
+
+## pk_columns
+- synth_001 [table items] 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;' ['notes']: error differs
+    rusqlite: {"err": null, "rows": [["check_col"]]}
+    candidate: {"err": "OPEN: Internal error: Missing automatic index entry for UNIQUE constraint on table tags", "rows": []}
+- synth_001 [table tags] 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;' ['items']: error differs
+    rusqlite: {"err": null, "rows": [["type"]]}
+    candidate: {"err": "OPEN: Internal error: Missing automatic index entry for UNIQUE constraint on table tags", "rows": []}
+- synth_003 [table Comments] 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;' ['Ünï']: error differs
+    rusqlite: {"err": null, "rows": [["idx"]]}
+    candidate: {"err": "OPEN: Internal error: Missing automatic index entry for UNIQUE constraint on table comments", "rows": []}

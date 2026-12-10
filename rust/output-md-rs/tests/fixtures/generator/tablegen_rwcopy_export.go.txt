@@ -1,0 +1,4 @@
+package runewidth
+
+func IsJoinerX(r rune) bool    { return isJoiner(r) }
+func StartsGlyphX(r rune) bool { return r >= 0x1100 && startsGlyph(r) }

@@ -1,0 +1,266 @@
+// Generator of the output-md-rs differential fixtures (md OutputSchema / OutputTable /
+// OutputViewpoint over schema x config x option variants).
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	"github.com/k1LoW/tbls/output/md"
+	"github.com/k1LoW/tbls/schema"
+	"github.com/mattn/go-runewidth"
+)
+
+type Variant struct {
+	Adjust   bool                    `json:"adjust,omitempty"`
+	Number   bool                    `json:"number,omitempty"`
+	Hide     []string                `json:"hide,omitempty"`
+	SOFP     bool                    `json:"sofp,omitempty"`
+	ERFormat string                  `json:"erFormat,omitempty"`
+	Comment  bool                    `json:"comment,omitempty"`
+	SCT      *config.ShowColumnTypes `json:"sct,omitempty"`
+	Skip     bool                    `json:"skip,omitempty"`
+	BaseURL  string                  `json:"baseUrl,omitempty"`
+	Dict     map[string]string       `json:"dict,omitempty"`
+	EA       bool                    `json:"ea,omitempty"`
+	Distance *int                    `json:"distance,omitempty"`
+	Sort     bool                    `json:"sort,omitempty"`
+}
+
+type Out struct {
+	Key string
+	Sha string
+	Len int
+	Err string
+}
+
+func (o Out) MarshalJSON() ([]byte, error) {
+	a := []any{o.Key, o.Sha, o.Len}
+	if o.Err != "" {
+		a = append(a, o.Err)
+	}
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	err := e.Encode(a)
+	return bytes.TrimRight(b.Bytes(), "\n"), err
+}
+
+type Case struct {
+	ID        string  `json:"id"`
+	Schema    string  `json:"schema"`
+	Config    string  `json:"config"`
+	Variant   int     `json:"variant"`
+	ModifyErr string  `json:"modify_err,omitempty"`
+	Outputs   []Out   `json:"o,omitempty"`
+}
+
+var fixtures = "/home/user/tbls/rust/output-md-rs/tests/fixtures"
+var fullDir = "/tmp/claude-0/s/471792556918/scratchpad/md-full"
+
+func ip(i int) *int { return &i }
+
+func shaHex(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+var jaDict = map[string]string{
+	"Name": "名前", "Columns": "カラム一覧", "Comment": "コメント", "Type": "タイプ",
+	"Tables": "テーブル一覧", "#": "番号", "Description": "説明 ±°α", "Labels": "ラベル",
+	"Default": "デフォルト値", "Nullable": "NULL許可", "Children": "子テーブル", "Parents": "親テーブル",
+	"Definition": "定義", "Relations": "ER図", "Values": "値", "Extra Definition": "その他",
+	"Referenced Tables": "参照テーブル", "Viewpoints": "ビューポイント", "Constraints": "制約",
+	"Indexes": "インデックス", "Triggers": "トリガー", "Table Definition": "テーブル定義",
+	"ReturnType": "戻り値の型", "Arguments": "引数", "Functions": "関数", "Enums": "列挙型",
+}
+
+var allHide = []string{"ExtraDef", "Occurrences", "Percents", "Children", "Parents", "Comment", "Labels"}
+
+var Variants = []Variant{
+	{},
+	{Adjust: true},
+	{Number: true},
+	{Adjust: true, Number: true},
+	{Hide: allHide},
+	{SOFP: true},
+	{ERFormat: "mermaid"},
+	{ERFormat: "mermaid", Comment: true, SCT: &config.ShowColumnTypes{Related: true}},
+	{Skip: true},
+	{BaseURL: "https://example.com/docs/", ERFormat: "png"},
+	{Dict: jaDict, Adjust: true},
+	{Dict: jaDict, Adjust: true, Number: true, EA: true},
+	{Number: true, Adjust: true, SOFP: true, Hide: []string{"Comment", "Children"}, ERFormat: "mermaid", Sort: true},
+	{ERFormat: "mermaid", Distance: ip(2), EA: true, Adjust: true},
+}
+
+func apply(cfg *config.Config, v Variant) {
+	if v.Adjust {
+		cfg.Format.Adjust = true
+	}
+	if v.Number {
+		cfg.Format.Number = true
+	}
+	if v.Hide != nil {
+		cfg.Format.HideColumnsWithoutValues = v.Hide
+	}
+	if v.SOFP {
+		cfg.Format.ShowOnlyFirstParagraph = true
+	}
+	if v.ERFormat != "" {
+		cfg.ER.Format = v.ERFormat
+	}
+	if v.Comment {
+		cfg.ER.Comment = true
+	}
+	if v.SCT != nil {
+		cfg.ER.ShowColumnTypes = v.SCT
+	}
+	if v.Skip {
+		cfg.ER.Skip = true
+	}
+	if v.BaseURL != "" {
+		cfg.BaseURL = v.BaseURL
+	}
+	if v.Distance != nil {
+		cfg.ER.Distance = v.Distance
+	}
+	if v.Sort {
+		cfg.Format.Sort = true
+	}
+}
+
+func mk(key string, buf *bytes.Buffer, err error) Out {
+	r := Out{Key: key, Sha: shaHex(buf.Bytes())[:16], Len: buf.Len()}
+	if err != nil {
+		r.Err = err.Error()
+	}
+	return r
+}
+
+func safe(f func() error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("PANIC: %v", r)
+		}
+	}()
+	return f()
+}
+
+func main() {
+	os.Unsetenv("TBLS_DSN")
+	os.Unsetenv("TBLS_DOC_PATH")
+	os.Unsetenv("TBLS_CONFIG_PATH")
+	full := len(os.Args) > 1 && os.Args[1] == "full"
+	var schemas []string
+	add := func(pat, prefix string) {
+		m, _ := filepath.Glob(pat)
+		sort.Strings(m)
+		for _, p := range m {
+			b, _ := os.ReadFile(p)
+			name := "schemas/" + prefix + filepath.Base(p)
+			os.WriteFile(filepath.Join(fixtures, name), b, 0644)
+			schemas = append(schemas, name)
+		}
+	}
+	os.MkdirAll(filepath.Join(fixtures, "schemas"), 0755)
+	os.MkdirAll(filepath.Join(fixtures, "configs"), 0755)
+	add("/home/user/tbls/rust/output-rs/tests/fixtures/schemas/*.json", "")
+	add("/tmp/claude-0/s/471792556918/scratchpad/probes/output-md-rs/synth/*.json", "")
+	cfgs, _ := filepath.Glob("/home/user/tbls/testdata/*.yml")
+	sort.Strings(cfgs)
+	var configs []string
+	for _, c := range cfgs {
+		b, _ := os.ReadFile(c)
+		name := "configs/" + filepath.Base(c)
+		os.WriteFile(filepath.Join(fixtures, name), b, 0644)
+		configs = append(configs, name)
+	}
+	vb, _ := json.MarshalIndent(Variants, "", " ")
+	os.WriteFile(filepath.Join(fixtures, "variants.json"), vb, 0644)
+	os.Chdir("/home/user/tbls/testdata")
+	f, _ := os.Create(filepath.Join(fixtures, "cases.jsonl"))
+	defer f.Close()
+	enc := json.NewEncoder(f)
+	enc.SetEscapeHTML(false)
+	nCases, nOut, nErr := 0, 0, 0
+	for _, sp := range schemas {
+		for _, cp := range configs {
+			for vi, v := range Variants {
+				if !strings.HasSuffix(cp, "/empty.yml") && vi != 0 && vi != 3 && vi != 4 && vi != 7 && vi != 9 && vi != 11 && vi != 12 {
+					continue
+				}
+				id := fmt.Sprintf("%s|%s|%d", sp, cp, vi)
+				c := Case{ID: id, Schema: sp, Config: cp, Variant: vi}
+				cfg, err := config.New()
+				if err != nil {
+					panic(err)
+				}
+				if err := cfg.Load(filepath.Join(fixtures, cp)); err != nil {
+					if vi == 0 {
+						c.ModifyErr = "load: " + err.Error()
+						enc.Encode(c)
+						nCases++
+					}
+					break
+				}
+				apply(cfg, v)
+				s, err := datasource.AnalyzeJSONStringOrFile(filepath.Join(fixtures, sp))
+				if err != nil {
+					c.ModifyErr = "analyze: " + err.Error()
+					enc.Encode(c)
+					nCases++
+					break
+				}
+				if err := safe(func() error { return cfg.ModifySchema(s) }); err != nil {
+					c.ModifyErr = err.Error()
+					enc.Encode(c)
+					nCases++
+					continue
+				}
+				for k, val := range v.Dict {
+					cfg.MergedDict.Store(k, val)
+				}
+				runewidth.DefaultCondition.EastAsianWidth = v.EA
+				m := md.New(cfg)
+				run := func(key string, f func(*bytes.Buffer) error) {
+					buf := &bytes.Buffer{}
+					err := safe(func() error { return f(buf) })
+					o := mk(key, buf, err)
+					c.Outputs = append(c.Outputs, o)
+					nOut++
+					if err != nil {
+						nErr++
+					}
+					if full {
+						p := filepath.Join(fullDir, strings.NewReplacer("/", "_", "|", "__").Replace(id), strings.ReplaceAll(key, "/", "_"))
+						os.MkdirAll(filepath.Dir(p), 0755)
+						os.WriteFile(p, buf.Bytes(), 0644)
+					}
+				}
+				run("schema", func(b *bytes.Buffer) error { return m.OutputSchema(b, s) })
+				for i, t := range s.Tables {
+					run(fmt.Sprintf("table/%d", i), func(b *bytes.Buffer) error { return m.OutputTable(b, t) })
+				}
+				for i, vp := range s.Viewpoints {
+					run(fmt.Sprintf("viewpoint/%d", i), func(b *bytes.Buffer) error { return m.OutputViewpoint(b, i, vp) })
+				}
+				runewidth.DefaultCondition.EastAsianWidth = false
+				enc.Encode(c)
+				nCases++
+			}
+		}
+	}
+	fmt.Fprintf(os.Stderr, "schemas=%d configs=%d cases=%d outputs=%d errors=%d\n", len(schemas), len(configs), nCases, nOut, nErr)
+}
+
+var _ = schema.Schema{}

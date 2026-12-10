@@ -75,9 +75,9 @@ fn adjust_table(mut data: Rows, ea: bool) -> Result<Rows> {
     let mut w = vec![0usize; n];
     for row in &data {
         for (j, wj) in w.iter_mut().enumerate() {
-            let cell = row
-                .get(j)
-                .ok_or_else(|| Error::Unsupported("adjustTable on a short row (Go panics)".into()))?;
+            let cell = row.get(j).ok_or_else(|| {
+                Error::Unsupported("adjustTable on a short row (Go panics)".into())
+            })?;
             let l = runewidth::string_width(&nl2br(cell), ea);
             if l > *wj {
                 *wj = l;
@@ -300,9 +300,9 @@ impl<'a> Md<'a> {
         custom_template("index", &self.config.templates.md.index)?;
         let data = self.schema_data(s)?;
         let er_diagram = match self.config.er.format.as_str() {
-            "mermaid" => Self::mermaid_block(|b| {
-                output_rs::Mermaid::new(self.config).output_schema(b, s)
-            })?,
+            "mermaid" => {
+                Self::mermaid_block(|b| output_rs::Mermaid::new(self.config).output_schema(b, s))?
+            }
             f => format!("![er]({}schema.{f})", self.config.base_url),
         };
         let mut o = String::new();
@@ -568,18 +568,20 @@ impl<'a> Md<'a> {
     /// Go `OutputTable`, rendered to a string (`t` is a table of `s`).
     pub fn render_table(&self, s: &Schema, t: TableId) -> Result<String> {
         custom_template("table", &self.config.templates.md.table)?;
-        let [columns, viewpoints, constraints, indexes, triggers, referenced] =
-            self.table_data(s, t)?;
+        let [
+            columns,
+            viewpoints,
+            constraints,
+            indexes,
+            triggers,
+            referenced,
+        ] = self.table_data(s, t)?;
         let table = s.table(t);
         let er_diagram = match self.config.er.format.as_str() {
-            "mermaid" => Self::mermaid_block(|b| {
-                output_rs::Mermaid::new(self.config).output_table(b, s, t)
-            })?,
-            f => format!(
-                "![er]({}{}.{f})",
-                self.config.base_url,
-                escape(&table.name)
-            ),
+            "mermaid" => {
+                Self::mermaid_block(|b| output_rs::Mermaid::new(self.config).output_table(b, s, t))?
+            }
+            f => format!("![er]({}{}.{f})", self.config.base_url, escape(&table.name)),
         };
         let mut o = String::new();
         o.push_str("# ");
@@ -677,9 +679,9 @@ impl<'a> Md<'a> {
         }
 
         let er_diagram = match self.config.er.format.as_str() {
-            "mermaid" => Self::mermaid_block(|b| {
-                output_rs::Mermaid::new(self.config).output_schema(b, vs)
-            })?,
+            "mermaid" => {
+                Self::mermaid_block(|b| output_rs::Mermaid::new(self.config).output_schema(b, vs))?
+            }
             f => format!(
                 "![er]({}{}.{f})",
                 self.config.base_url,

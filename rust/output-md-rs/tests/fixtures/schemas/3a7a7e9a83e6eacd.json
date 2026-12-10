@@ -1,0 +1,176 @@
+{
+  "name": "testschema",
+  "tables": [
+    {
+      "name": "a",
+      "type": "",
+      "comment": "table a",
+      "columns": [
+        {
+          "name": "a",
+          "type": "INTEGER",
+          "nullable": false,
+          "comment": "column a"
+        },
+        {
+          "name": "a2",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "column `a2`"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY KEY",
+          "def": "PRIMARY KEY(a)",
+          "table": "a",
+          "columns": [
+            "a"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "",
+          "def": "PRIMARY KEY (a)",
+          "table": "a"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "update_a_a2",
+          "def": "CREATE CONSTRAINT TRIGGER update_a_a2 AFTER INSERT OR UPDATE ON a"
+        }
+      ],
+      "labels": [
+        {
+          "name": "blue"
+        },
+        {
+          "name": "green",
+          "virtual": true
+        }
+      ]
+    },
+    {
+      "name": "b",
+      "type": "",
+      "comment": "table b",
+      "columns": [
+        {
+          "name": "b",
+          "type": "INTEGER",
+          "nullable": false,
+          "comment": "column b"
+        },
+        {
+          "name": "b2",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "column b2"
+        }
+      ],
+      "labels": [
+        {
+          "name": "red"
+        },
+        {
+          "name": "green",
+          "virtual": true
+        }
+      ]
+    },
+    {
+      "name": "view",
+      "type": "VIEW",
+      "comment": "view",
+      "columns": [
+        {
+          "name": "view_column",
+          "type": "INTEGER",
+          "nullable": false,
+          "comment": "column of view"
+        }
+      ],
+      "def": "CREATE VIEW view AS SELECT a, b FROM a JOIN b ON a.a = b.b",
+      "referenced_tables": [
+        "a",
+        "b"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "b",
+      "columns": [
+        "b"
+      ],
+      "cardinality": "one_or_more",
+      "parent_table": "a",
+      "parent_columns": [
+        "a"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (b) REFERENCES \"a\"(a)"
+    }
+  ],
+  "enums": [
+    {
+      "name": "enum",
+      "values": [
+        "one",
+        "two",
+        "three"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "testdriver",
+    "database_version": "1.0.0",
+    "meta": {}
+  },
+  "viewpoints": [
+    {
+      "name": "table a b",
+      "desc": "select table a and b",
+      "tables": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "label blue",
+      "desc": "select label blue",
+      "labels": [
+        "blue"
+      ]
+    },
+    {
+      "name": "label green",
+      "desc": "select label green",
+      "labels": [
+        "green"
+      ],
+      "groups": [
+        {
+          "name": "label red",
+          "desc": "select label red",
+          "labels": [
+            "red"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "table a label red",
+      "desc": "select table a and label red\n\n- table a\n- label red",
+      "labels": [
+        "red"
+      ],
+      "tables": [
+        "a"
+      ]
+    }
+  ]
+}

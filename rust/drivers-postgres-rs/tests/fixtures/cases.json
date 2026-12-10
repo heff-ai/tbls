@@ -1,0 +1,978 @@
+{
+ "servers": {
+  "pg95": 55432,
+  "pg15": 55413,
+  "pg18": 55418
+ },
+ "setups": {
+  "pg95_kitchen": {
+   "server": "pg95",
+   "db": "tbls_pgrs_pg95_kitchen",
+   "sql": [
+    "base.sql"
+   ]
+  },
+  "pg95_many": {
+   "server": "pg95",
+   "db": "tbls_pgrs_pg95_many",
+   "sql": [
+    "many_tables.sql"
+   ]
+  },
+  "pg95_empty": {
+   "server": "pg95",
+   "db": "tbls_pgrs_pg95_empty",
+   "sql": [
+    "empty.sql"
+   ]
+  },
+  "pg95_sp": {
+   "server": "pg95",
+   "db": "tbls_pgrs_pg95_sp",
+   "sql": [
+    "search_path.sql"
+   ]
+  },
+  "pg95_fkdot": {
+   "server": "pg95",
+   "db": "tbls_pgrs_pg95_fkdot",
+   "sql": [
+    "fk_dot_table.sql"
+   ]
+  },
+  "pg95_fkparen": {
+   "server": "pg95",
+   "db": "tbls_pgrs_pg95_fkparen",
+   "sql": [
+    "fk_paren_column.sql"
+   ]
+  },
+  "pg15_kitchen": {
+   "server": "pg15",
+   "db": "tbls_pgrs_pg15_kitchen",
+   "sql": [
+    "base.sql",
+    "modern.sql"
+   ]
+  },
+  "pg15_many": {
+   "server": "pg15",
+   "db": "tbls_pgrs_pg15_many",
+   "sql": [
+    "many_tables.sql"
+   ]
+  },
+  "pg15_empty": {
+   "server": "pg15",
+   "db": "tbls_pgrs_pg15_empty",
+   "sql": [
+    "empty.sql"
+   ]
+  },
+  "pg15_sp": {
+   "server": "pg15",
+   "db": "tbls_pgrs_pg15_sp",
+   "sql": [
+    "search_path.sql"
+   ]
+  },
+  "pg15_fkdot": {
+   "server": "pg15",
+   "db": "tbls_pgrs_pg15_fkdot",
+   "sql": [
+    "fk_dot_table.sql"
+   ]
+  },
+  "pg15_fkparen": {
+   "server": "pg15",
+   "db": "tbls_pgrs_pg15_fkparen",
+   "sql": [
+    "fk_paren_column.sql"
+   ]
+  },
+  "pg18_kitchen": {
+   "server": "pg18",
+   "db": "tbls_pgrs_pg18_kitchen",
+   "sql": [
+    "base.sql",
+    "modern.sql",
+    "pg18.sql"
+   ]
+  },
+  "pg18_many": {
+   "server": "pg18",
+   "db": "tbls_pgrs_pg18_many",
+   "sql": [
+    "many_tables.sql"
+   ]
+  },
+  "pg18_empty": {
+   "server": "pg18",
+   "db": "tbls_pgrs_pg18_empty",
+   "sql": [
+    "empty.sql"
+   ]
+  },
+  "pg18_sp": {
+   "server": "pg18",
+   "db": "tbls_pgrs_pg18_sp",
+   "sql": [
+    "search_path.sql"
+   ]
+  },
+  "pg18_fkdot": {
+   "server": "pg18",
+   "db": "tbls_pgrs_pg18_fkdot",
+   "sql": [
+    "fk_dot_table.sql"
+   ]
+  },
+  "pg18_fkparen": {
+   "server": "pg18",
+   "db": "tbls_pgrs_pg18_fkparen",
+   "sql": [
+    "fk_paren_column.sql"
+   ]
+  },
+  "pg18_virtual": {
+   "server": "pg18",
+   "db": "tbls_pgrs_pg18_virtual",
+   "sql": [
+    "pg18_virtual.sql"
+   ]
+  },
+  "pg95_fkspace": {
+   "server": "pg95",
+   "db": "tbls_pgrs_pg95_fkspace",
+   "sql": [
+    "fk_space_schema.sql"
+   ]
+  },
+  "pg15_fkspace": {
+   "server": "pg15",
+   "db": "tbls_pgrs_pg15_fkspace",
+   "sql": [
+    "fk_space_schema.sql"
+   ]
+  },
+  "pg18_fkspace": {
+   "server": "pg18",
+   "db": "tbls_pgrs_pg18_fkspace",
+   "sql": [
+    "fk_space_schema.sql"
+   ]
+  },
+  "pg95_latin1": {
+   "server": "pg95",
+   "db": "tbls_pgrs_pg95_latin1",
+   "sql": [
+    "latin1.sql"
+   ],
+   "create": "ENCODING 'LATIN1' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0"
+  },
+  "pg95_sqlascii": {
+   "server": "pg95",
+   "db": "tbls_pgrs_pg95_sqlascii",
+   "sql": [
+    "sql_ascii.sql"
+   ],
+   "create": "ENCODING 'SQL_ASCII' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0"
+  },
+  "pg95_roles": {
+   "server": "pg95",
+   "db": "tbls_pgrs_pg95_roles",
+   "sql": [
+    "roles.sql"
+   ],
+   "admin": [
+    "DROP ROLE IF EXISTS \"tbls pgrs user\"",
+    "DROP ROLE IF EXISTS tbls_pgrs_uni",
+    "DROP ROLE IF EXISTS tbls_pgrs_nfkc",
+    "CREATE ROLE \"tbls pgrs user\" LOGIN PASSWORD 'p a''s\\s:x'",
+    "CREATE ROLE tbls_pgrs_uni LOGIN PASSWORD 'pässwörd'",
+    "CREATE ROLE tbls_pgrs_nfkc LOGIN PASSWORD 'ｐａｓｓ'"
+   ],
+   "cleanup": [
+    "DROP ROLE IF EXISTS \"tbls pgrs user\"",
+    "DROP ROLE IF EXISTS tbls_pgrs_uni",
+    "DROP ROLE IF EXISTS tbls_pgrs_nfkc"
+   ]
+  },
+  "pg15_latin1": {
+   "server": "pg15",
+   "db": "tbls_pgrs_pg15_latin1",
+   "sql": [
+    "latin1.sql"
+   ],
+   "create": "ENCODING 'LATIN1' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0"
+  },
+  "pg15_sqlascii": {
+   "server": "pg15",
+   "db": "tbls_pgrs_pg15_sqlascii",
+   "sql": [
+    "sql_ascii.sql"
+   ],
+   "create": "ENCODING 'SQL_ASCII' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0"
+  },
+  "pg15_roles": {
+   "server": "pg15",
+   "db": "tbls_pgrs_pg15_roles",
+   "sql": [
+    "roles.sql"
+   ],
+   "admin": [
+    "DROP ROLE IF EXISTS \"tbls pgrs user\"",
+    "DROP ROLE IF EXISTS tbls_pgrs_uni",
+    "DROP ROLE IF EXISTS tbls_pgrs_nfkc",
+    "CREATE ROLE \"tbls pgrs user\" LOGIN PASSWORD 'p a''s\\s:x'",
+    "CREATE ROLE tbls_pgrs_uni LOGIN PASSWORD 'pässwörd'",
+    "CREATE ROLE tbls_pgrs_nfkc LOGIN PASSWORD 'ｐａｓｓ'"
+   ],
+   "cleanup": [
+    "DROP ROLE IF EXISTS \"tbls pgrs user\"",
+    "DROP ROLE IF EXISTS tbls_pgrs_uni",
+    "DROP ROLE IF EXISTS tbls_pgrs_nfkc"
+   ]
+  },
+  "pg18_latin1": {
+   "server": "pg18",
+   "db": "tbls_pgrs_pg18_latin1",
+   "sql": [
+    "latin1.sql"
+   ],
+   "create": "ENCODING 'LATIN1' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0"
+  },
+  "pg18_sqlascii": {
+   "server": "pg18",
+   "db": "tbls_pgrs_pg18_sqlascii",
+   "sql": [
+    "sql_ascii.sql"
+   ],
+   "create": "ENCODING 'SQL_ASCII' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0"
+  },
+  "pg18_roles": {
+   "server": "pg18",
+   "db": "tbls_pgrs_pg18_roles",
+   "sql": [
+    "roles.sql"
+   ],
+   "admin": [
+    "DROP ROLE IF EXISTS \"tbls pgrs user\"",
+    "DROP ROLE IF EXISTS tbls_pgrs_uni",
+    "DROP ROLE IF EXISTS tbls_pgrs_nfkc",
+    "CREATE ROLE \"tbls pgrs user\" LOGIN PASSWORD 'p a''s\\s:x'",
+    "CREATE ROLE tbls_pgrs_uni LOGIN PASSWORD 'pässwörd'",
+    "CREATE ROLE tbls_pgrs_nfkc LOGIN PASSWORD 'ｐａｓｓ'"
+   ],
+   "cleanup": [
+    "DROP ROLE IF EXISTS \"tbls pgrs user\"",
+    "DROP ROLE IF EXISTS tbls_pgrs_uni",
+    "DROP ROLE IF EXISTS tbls_pgrs_nfkc"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "pg95__testdb",
+   "dsn": "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "pg95__testdb_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55432/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "pg95__kitchen",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_kitchen?sslmode=disable",
+   "setup": "pg95_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__kitchen_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_kitchen?sslmode=disable",
+   "setup": "pg95_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__kitchen_postgres_scheme",
+   "dsn": "postgres://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_kitchen?sslmode=disable",
+   "setup": "pg95_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__kitchen_search_path_public",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_kitchen?sslmode=disable&search_path=public",
+   "setup": "pg95_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__kitchen_search_path_unicode",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_kitchen?sslmode=disable&search_path=%C3%BCn%C3%AFcode,public",
+   "setup": "pg95_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__kitchen_options_quoted_schema",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_kitchen?sslmode=disable&options=-c%20search_path%3D%22Sales%20Dept%22,%C3%BCn%C3%AFcode,public",
+   "setup": "pg95_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__kitchen_search_path_quoted_schema",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_kitchen?sslmode=disable&search_path=%22Sales%20Dept%22,%C3%BCn%C3%AFcode,public",
+   "setup": "pg95_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__many_tables",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_many?sslmode=disable",
+   "setup": "pg95_many",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__many_tables_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_many?sslmode=disable",
+   "setup": "pg95_many",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__empty",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_empty?sslmode=disable",
+   "setup": "pg95_empty",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__search_path",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_sp?sslmode=disable",
+   "setup": "pg95_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__search_path_s2_s1",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_sp?sslmode=disable&search_path=s2,s1",
+   "setup": "pg95_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__search_path_dup",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_sp?sslmode=disable&search_path=public,public",
+   "setup": "pg95_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__search_path_empty",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_sp?sslmode=disable&search_path=",
+   "setup": "pg95_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__search_path_none",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_sp?sslmode=disable&options=-csearch_path%3D",
+   "setup": "pg95_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__fk_dot_table",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_fkdot?sslmode=disable",
+   "setup": "pg95_fkdot",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__fk_space_schema",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_fkspace?sslmode=disable",
+   "setup": "pg95_fkspace",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__fk_paren_column",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_fkparen?sslmode=disable",
+   "setup": "pg95_fkparen",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__fk_paren_column_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_fkparen?sslmode=disable",
+   "setup": "pg95_fkparen",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__testdb",
+   "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "pg15__testdb_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55413/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "pg15__kitchen",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_kitchen?sslmode=disable",
+   "setup": "pg15_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__kitchen_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_kitchen?sslmode=disable",
+   "setup": "pg15_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__kitchen_postgres_scheme",
+   "dsn": "postgres://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_kitchen?sslmode=disable",
+   "setup": "pg15_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__kitchen_search_path_public",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_kitchen?sslmode=disable&search_path=public",
+   "setup": "pg15_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__kitchen_search_path_unicode",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_kitchen?sslmode=disable&search_path=%C3%BCn%C3%AFcode,public",
+   "setup": "pg15_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__kitchen_options_quoted_schema",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_kitchen?sslmode=disable&options=-c%20search_path%3D%22Sales%20Dept%22,%C3%BCn%C3%AFcode,public",
+   "setup": "pg15_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__kitchen_search_path_quoted_schema",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_kitchen?sslmode=disable&search_path=%22Sales%20Dept%22,%C3%BCn%C3%AFcode,public",
+   "setup": "pg15_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__many_tables",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_many?sslmode=disable",
+   "setup": "pg15_many",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__many_tables_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_many?sslmode=disable",
+   "setup": "pg15_many",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__empty",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_empty?sslmode=disable",
+   "setup": "pg15_empty",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__search_path",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_sp?sslmode=disable",
+   "setup": "pg15_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__search_path_s2_s1",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_sp?sslmode=disable&search_path=s2,s1",
+   "setup": "pg15_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__search_path_dup",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_sp?sslmode=disable&search_path=public,public",
+   "setup": "pg15_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__search_path_empty",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_sp?sslmode=disable&search_path=",
+   "setup": "pg15_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__search_path_none",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_sp?sslmode=disable&options=-csearch_path%3D",
+   "setup": "pg15_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__fk_dot_table",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_fkdot?sslmode=disable",
+   "setup": "pg15_fkdot",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__fk_space_schema",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_fkspace?sslmode=disable",
+   "setup": "pg15_fkspace",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__fk_paren_column",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_fkparen?sslmode=disable",
+   "setup": "pg15_fkparen",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__fk_paren_column_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_fkparen?sslmode=disable",
+   "setup": "pg15_fkparen",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__testdb",
+   "dsn": "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "pg18__testdb_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55418/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "pg18__kitchen",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_kitchen?sslmode=disable",
+   "setup": "pg18_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__kitchen_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_kitchen?sslmode=disable",
+   "setup": "pg18_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__kitchen_postgres_scheme",
+   "dsn": "postgres://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_kitchen?sslmode=disable",
+   "setup": "pg18_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__kitchen_search_path_public",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_kitchen?sslmode=disable&search_path=public",
+   "setup": "pg18_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__kitchen_search_path_unicode",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_kitchen?sslmode=disable&search_path=%C3%BCn%C3%AFcode,public",
+   "setup": "pg18_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__kitchen_options_quoted_schema",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_kitchen?sslmode=disable&options=-c%20search_path%3D%22Sales%20Dept%22,%C3%BCn%C3%AFcode,public",
+   "setup": "pg18_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__kitchen_search_path_quoted_schema",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_kitchen?sslmode=disable&search_path=%22Sales%20Dept%22,%C3%BCn%C3%AFcode,public",
+   "setup": "pg18_kitchen",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__many_tables",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_many?sslmode=disable",
+   "setup": "pg18_many",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__many_tables_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_many?sslmode=disable",
+   "setup": "pg18_many",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__empty",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_empty?sslmode=disable",
+   "setup": "pg18_empty",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__search_path",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_sp?sslmode=disable",
+   "setup": "pg18_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__search_path_s2_s1",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_sp?sslmode=disable&search_path=s2,s1",
+   "setup": "pg18_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__search_path_dup",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_sp?sslmode=disable&search_path=public,public",
+   "setup": "pg18_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__search_path_empty",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_sp?sslmode=disable&search_path=",
+   "setup": "pg18_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__search_path_none",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_sp?sslmode=disable&options=-csearch_path%3D",
+   "setup": "pg18_sp",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__fk_dot_table",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_fkdot?sslmode=disable",
+   "setup": "pg18_fkdot",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__fk_space_schema",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_fkspace?sslmode=disable",
+   "setup": "pg18_fkspace",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__fk_paren_column",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_fkparen?sslmode=disable",
+   "setup": "pg18_fkparen",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__fk_paren_column_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_fkparen?sslmode=disable",
+   "setup": "pg18_fkparen",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__virtual_generated",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_virtual?sslmode=disable",
+   "setup": "pg18_virtual",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__virtual_generated_rs",
+   "dsn": "rs://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_virtual?sslmode=disable",
+   "setup": "pg18_virtual",
+   "unsupported": false
+  },
+  {
+   "name": "conn__bad_password",
+   "dsn": "pg://postgres:wrong@localhost:55413/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__no_such_db",
+   "dsn": "pg://postgres:pgpass@localhost:55413/no_such_db?sslmode=disable",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__no_such_user",
+   "dsn": "pg://nobody:x@localhost:55413/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__unreachable",
+   "dsn": "pg://postgres:pgpass@localhost:1/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__unreachable_ip",
+   "dsn": "pg://postgres:pgpass@127.0.0.1:1/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__sslmode_require",
+   "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=require",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__sslmode_verify_full",
+   "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=verify-full",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__sslmode_default",
+   "dsn": "pg://postgres:pgpass@localhost:55413/testdb",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__sslmode_prefer",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_empty?sslmode=prefer",
+   "setup": "pg15_empty",
+   "unsupported": false
+  },
+  {
+   "name": "conn__sslmode_allow",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_empty?sslmode=allow",
+   "setup": "pg15_empty",
+   "unsupported": false
+  },
+  {
+   "name": "conn__sslmode_bogus",
+   "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=bogus",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__connect_timeout_bad",
+   "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable&connect_timeout=x",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__connect_timeout_ok",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_empty?sslmode=disable&connect_timeout=5",
+   "setup": "pg15_empty",
+   "unsupported": false
+  },
+  {
+   "name": "conn__datestyle",
+   "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable&datestyle=SQL",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__client_encoding",
+   "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable&client_encoding=latin1",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__client_encoding_utf8",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_empty?sslmode=disable&client_encoding=utf-8",
+   "setup": "pg15_empty",
+   "unsupported": false
+  },
+  {
+   "name": "conn__runtime_bad_value",
+   "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable&work_mem=bogus",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__runtime_unknown",
+   "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable&no_such_setting=1",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__application_name",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_empty?sslmode=disable&application_name=tbls%20probe",
+   "setup": "pg15_empty",
+   "unsupported": false
+  },
+  {
+   "name": "conn__sslinline_bad",
+   "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable&sslinline=maybe",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__min_protocol",
+   "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable&min_protocol_version=3.2",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__target_session_attrs",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_empty?sslmode=disable&target_session_attrs=read-write",
+   "setup": "pg15_empty",
+   "unsupported": true
+  },
+  {
+   "name": "conn__host_query_overridden",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_empty?sslmode=disable&host=localhost,localhost",
+   "setup": "pg15_empty",
+   "unsupported": false
+  },
+  {
+   "name": "conn__rs_bad_password",
+   "dsn": "rs://postgres:wrong@localhost:55413/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__rs_default_sslmode",
+   "dsn": "redshift://postgres:pgpass@localhost:55413/testdb",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__unix_socket_missing",
+   "dsn": "pg+unix:/tmp/tbls-drivers-postgres-rs-nosock/testdb",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__unix_socket_missing_port",
+   "dsn": "pg+unix:/tmp/tbls-drivers-postgres-rs-nosock:5555/testdb",
+   "setup": null,
+   "unsupported": false
+  },
+  {
+   "name": "conn__dns_failure",
+   "dsn": "pg://postgres:pgpass@nonexistent.invalid:5432/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": true
+  },
+  {
+   "name": "conn__ipv6_unavailable",
+   "dsn": "pg://postgres:pgpass@[::1]:55413/testdb?sslmode=disable",
+   "setup": null,
+   "unsupported": true
+  },
+  {
+   "name": "conn__cockroach_scheme",
+   "dsn": "cr://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_empty?sslmode=disable",
+   "setup": "pg15_empty",
+   "unsupported": false
+  },
+  {
+   "name": "conn__passfile_missing",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_empty?sslmode=disable&passfile=/nonexistent",
+   "setup": "pg15_empty",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__latin1",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_latin1?sslmode=disable",
+   "setup": "pg95_latin1",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__sql_ascii_mid_stream_error",
+   "dsn": "pg://postgres:pgpass@localhost:55432/tbls_pgrs_pg95_sqlascii?sslmode=disable",
+   "setup": "pg95_sqlascii",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__role_quoted_password",
+   "dsn": "pg://tbls%20pgrs%20user:p%20a%27s%5Cs%3Ax@localhost:55432/tbls_pgrs_pg95_roles?sslmode=disable",
+   "setup": "pg95_roles",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__role_quoted_password_rs",
+   "dsn": "rs://tbls%20pgrs%20user:p%20a%27s%5Cs%3Ax@localhost:55432/tbls_pgrs_pg95_roles?sslmode=disable",
+   "setup": "pg95_roles",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__role_unicode_password",
+   "dsn": "pg://tbls_pgrs_uni:p%C3%A4ssw%C3%B6rd@localhost:55432/tbls_pgrs_pg95_roles?sslmode=disable",
+   "setup": "pg95_roles",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__role_nfkc_password",
+   "dsn": "pg://tbls_pgrs_nfkc:%EF%BD%90%EF%BD%81%EF%BD%93%EF%BD%93@localhost:55432/tbls_pgrs_pg95_roles?sslmode=disable",
+   "setup": "pg95_roles",
+   "unsupported": false
+  },
+  {
+   "name": "pg95__role_wrong_password",
+   "dsn": "pg://tbls_pgrs_uni:nope@localhost:55432/tbls_pgrs_pg95_roles?sslmode=disable",
+   "setup": "pg95_roles",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__latin1",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_latin1?sslmode=disable",
+   "setup": "pg15_latin1",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__sql_ascii_mid_stream_error",
+   "dsn": "pg://postgres:pgpass@localhost:55413/tbls_pgrs_pg15_sqlascii?sslmode=disable",
+   "setup": "pg15_sqlascii",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__role_quoted_password",
+   "dsn": "pg://tbls%20pgrs%20user:p%20a%27s%5Cs%3Ax@localhost:55413/tbls_pgrs_pg15_roles?sslmode=disable",
+   "setup": "pg15_roles",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__role_quoted_password_rs",
+   "dsn": "rs://tbls%20pgrs%20user:p%20a%27s%5Cs%3Ax@localhost:55413/tbls_pgrs_pg15_roles?sslmode=disable",
+   "setup": "pg15_roles",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__role_unicode_password",
+   "dsn": "pg://tbls_pgrs_uni:p%C3%A4ssw%C3%B6rd@localhost:55413/tbls_pgrs_pg15_roles?sslmode=disable",
+   "setup": "pg15_roles",
+   "unsupported": false
+  },
+  {
+   "name": "pg15__role_nfkc_password",
+   "dsn": "pg://tbls_pgrs_nfkc:%EF%BD%90%EF%BD%81%EF%BD%93%EF%BD%93@localhost:55413/tbls_pgrs_pg15_roles?sslmode=disable",
+   "setup": "pg15_roles",
+   "unsupported": true
+  },
+  {
+   "name": "pg15__role_wrong_password",
+   "dsn": "pg://tbls_pgrs_uni:nope@localhost:55413/tbls_pgrs_pg15_roles?sslmode=disable",
+   "setup": "pg15_roles",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__latin1",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_latin1?sslmode=disable",
+   "setup": "pg18_latin1",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__sql_ascii_mid_stream_error",
+   "dsn": "pg://postgres:pgpass@localhost:55418/tbls_pgrs_pg18_sqlascii?sslmode=disable",
+   "setup": "pg18_sqlascii",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__role_quoted_password",
+   "dsn": "pg://tbls%20pgrs%20user:p%20a%27s%5Cs%3Ax@localhost:55418/tbls_pgrs_pg18_roles?sslmode=disable",
+   "setup": "pg18_roles",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__role_quoted_password_rs",
+   "dsn": "rs://tbls%20pgrs%20user:p%20a%27s%5Cs%3Ax@localhost:55418/tbls_pgrs_pg18_roles?sslmode=disable",
+   "setup": "pg18_roles",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__role_unicode_password",
+   "dsn": "pg://tbls_pgrs_uni:p%C3%A4ssw%C3%B6rd@localhost:55418/tbls_pgrs_pg18_roles?sslmode=disable",
+   "setup": "pg18_roles",
+   "unsupported": false
+  },
+  {
+   "name": "pg18__role_nfkc_password",
+   "dsn": "pg://tbls_pgrs_nfkc:%EF%BD%90%EF%BD%81%EF%BD%93%EF%BD%93@localhost:55418/tbls_pgrs_pg18_roles?sslmode=disable",
+   "setup": "pg18_roles",
+   "unsupported": true
+  },
+  {
+   "name": "pg18__role_wrong_password",
+   "dsn": "pg://tbls_pgrs_uni:nope@localhost:55418/tbls_pgrs_pg18_roles?sslmode=disable",
+   "setup": "pg18_roles",
+   "unsupported": false
+  }
+ ]
+}

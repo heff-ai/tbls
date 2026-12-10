@@ -1,0 +1,356 @@
+{
+  "name": "synth <db> & \"q\"",
+  "desc": "synthetic",
+  "tables": [
+    {
+      "name": "users",
+      "type": "BASE TABLE",
+      "comment": "Users <table>\n\nSecond paragraph & more",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int(11)",
+          "nullable": false,
+          "comment": "user <id> & \"key\""
+        },
+        {
+          "name": "name",
+          "type": "varchar(255)",
+          "nullable": false,
+          "comment": "line1\r\nline2\nline3\rline4"
+        },
+        {
+          "name": "e'mail",
+          "type": "character varying[]",
+          "nullable": false,
+          "comment": "a \"quoted\" 'single'"
+        },
+        {
+          "name": "nul",
+          "type": "text",
+          "nullable": false,
+          "comment": "nul\u0000here"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (id)",
+          "table": "users",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "labels": [
+        {
+          "name": "blue"
+        }
+      ]
+    },
+    {
+      "name": "posts",
+      "type": "BASE TABLE",
+      "comment": "",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "int(11)",
+          "nullable": true
+        },
+        {
+          "name": "editor_id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "post\r\n\r\nbody"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (id)",
+          "table": "posts",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "idx",
+          "def": "KEY idx (user_id)",
+          "table": "posts",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "labels": [
+        {
+          "name": "red"
+        }
+      ]
+    },
+    {
+      "name": "テーブル",
+      "type": "VIEW",
+      "comment": "ビュー",
+      "columns": [
+        {
+          "name": "列",
+          "type": "整数",
+          "nullable": false,
+          "comment": "コメント\n改行"
+        },
+        {
+          "name": "x-y_z",
+          "type": "a.b c",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "my view",
+      "type": "VIEW",
+      "comment": "view comment",
+      "columns": [
+        {
+          "name": "a",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "empty",
+      "type": "TABLE",
+      "comment": "no columns",
+      "columns": []
+    },
+    {
+      "name": "logs",
+      "type": "BASE TABLE",
+      "comment": "",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "int",
+          "nullable": true
+        },
+        {
+          "name": "post_id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (id,user_id)",
+          "table": "logs",
+          "columns": [
+            "id",
+            "user_id"
+          ]
+        }
+      ],
+      "labels": [
+        {
+          "name": "green"
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "posts",
+      "columns": [
+        "user_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(\"id\") <ON DELETE> & 'x'"
+    },
+    {
+      "table": "posts",
+      "columns": [
+        "editor_id"
+      ],
+      "cardinality": "one_or_more",
+      "parent_table": "users",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "line1\nline2\r\nline3",
+      "virtual": true
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "user_id",
+        "post_id"
+      ],
+      "parent_table": "posts",
+      "parent_columns": [
+        "user_id",
+        "id"
+      ],
+      "def": ""
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "post_id"
+      ],
+      "cardinality": "exactly_one",
+      "parent_table": "posts",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "one_or_more",
+      "def": "Additional",
+      "virtual": true
+    },
+    {
+      "table": "テーブル",
+      "columns": [
+        "列"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "logs",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_more",
+      "def": "fk"
+    },
+    {
+      "table": "logs",
+      "columns": [
+        "id"
+      ],
+      "parent_table": "logs",
+      "parent_columns": [
+        "user_id"
+      ],
+      "def": "self"
+    }
+  ],
+  "viewpoints": [
+    {
+      "name": "all groups",
+      "desc": "",
+      "tables": [
+        "users",
+        "posts",
+        "logs"
+      ],
+      "groups": [
+        {
+          "name": "g1",
+          "desc": "d",
+          "tables": [
+            "users"
+          ]
+        },
+        {
+          "name": "g2 <x>",
+          "desc": "d",
+          "tables": [
+            "posts"
+          ],
+          "color": "#FF0000"
+        },
+        {
+          "name": "g3",
+          "desc": "",
+          "labels": [
+            "green"
+          ]
+        },
+        {
+          "name": "g4",
+          "desc": "",
+          "tables": [
+            "nothing"
+          ]
+        },
+        {
+          "name": "g5",
+          "desc": "",
+          "tables": [
+            "users",
+            "posts"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "partial \"group\"",
+      "desc": "x",
+      "tables": [
+        "users",
+        "posts",
+        "logs",
+        "empty"
+      ],
+      "groups": [
+        {
+          "name": "only users",
+          "desc": "",
+          "tables": [
+            "users"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "labels",
+      "desc": "",
+      "labels": [
+        "blue",
+        "red"
+      ],
+      "distance": 1
+    },
+    {
+      "name": "wild",
+      "desc": "",
+      "tables": [
+        "*"
+      ],
+      "groups": [
+        {
+          "name": "w",
+          "desc": "",
+          "tables": [
+            "p*",
+            "テ*"
+          ]
+        }
+      ]
+    }
+  ],
+  "driver": {
+    "name": "mysql",
+    "database_version": "8"
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "name": "tbls_rs_my8_routines",
+  "tables": [
+    {
+      "name": "t",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "v",
+          "type": "varchar(10)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (id) USING BTREE",
+          "table": "t",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "t",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `t` (\n  `id` int NOT NULL,\n  `v` varchar(10) DEFAULT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    }
+  ],
+  "functions": [
+    {
+      "name": "f_add",
+      "return_type": "bigint",
+      "arguments": "x int; y bigint",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "f_json",
+      "return_type": "json",
+      "arguments": "j json; e enum",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "f_none",
+      "return_type": "varchar",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "p_args",
+      "return_type": "",
+      "arguments": "a int; b varchar; c decimal",
+      "type": "PROCEDURE"
+    },
+    {
+      "name": "p_noargs",
+      "return_type": "",
+      "arguments": "",
+      "type": "PROCEDURE"
+    },
+    {
+      "name": "関数",
+      "return_type": "text",
+      "arguments": "引数 text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "CustomerLevel",
+      "return_type": "varchar",
+      "arguments": "credit decimal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "GetAllComments",
+      "return_type": "",
+      "arguments": "",
+      "type": "PROCEDURE"
+    }
+  ],
+  "driver": {
+    "name": "mysql",
+    "database_version": "8.4.13",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

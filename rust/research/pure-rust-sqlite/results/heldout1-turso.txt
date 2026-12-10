@@ -1,0 +1,111 @@
+query               total  match mismatch  reasons
+sqlite_version        373      0      373  {'rows differ': 276, 'error differs': 97}
+master_tables         373    276       97  {'error differs': 97}
+table_xinfo          3885   2073     1812  {'rows differ': 1059, 'error differs': 753}
+foreign_key_list     3885   1362     2523  {'rows differ': 1849, 'error differs': 674}
+index_list           3885   2954      931  {'rows differ': 257, 'error differs': 674}
+master_triggers      3885   3211      674  {'error differs': 674}
+index_info           1730    614     1116  {'rows differ': 339, 'error differs': 777}
+master_index_sql      741    377      364  {'error differs': 364}
+pk_columns           2090   1703      387  {'error differs': 267, 'rows differ': 120}
+ALL                 20847  12570     8277
+databases with every query identical: 0/373; ignoring sqlite_version(): 5/373
+
+## sqlite_version
+- testdb [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.50.4"]]}
+- hdb_000 [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.50.4"]]}
+- hdb_001 [] 'SELECT sqlite_version();' []: error differs
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": "OPEN: Unsupported text encoding: UTF-16le. Only UTF-8 is supported.", "rows": []}
+
+## table_xinfo
+- testdb [table search_posts] 'PRAGMA table_xinfo(`search_posts`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "title", "", "0", null, "0", "0"], ["1", "body", "", "0", null, "0", "0"], ["2", "search_posts", "", "0", null, "0", "1"], ["3", "rank", "", "0", null, "0", "1"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_posts_data] 'PRAGMA table_xinfo(`search_posts_data`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "id", "INTEGER", "0", null, "1", "0"], ["1", "block", "BLOB", "0", null, "0", "0"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_posts_idx] 'PRAGMA table_xinfo(`search_posts_idx`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "segid", "", "1", null, "1", "0"], ["1", "term", "", "1", null, "2", "0"], ["2", "pgno", "", "0", null, "0", "0"]]}
+    candidate: {"err": null, "rows": []}
+
+## index_list
+- testdb [table search_posts_idx] 'PRAGMA index_list(`search_posts_idx`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "sqlite_autoindex_search_posts_idx_1", "1", "pk", "0"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_posts_config] 'PRAGMA index_list(`search_posts_config`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "sqlite_autoindex_search_posts_config_1", "1", "pk", "0"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_comments_idx] 'PRAGMA index_list(`search_comments_idx`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "sqlite_autoindex_search_comments_idx_1", "1", "pk", "0"]]}
+    candidate: {"err": null, "rows": []}
+
+## index_info
+- testdb [table search_posts_idx index sqlite_autoindex_search_posts_idx_1] 'PRAGMA index_info(`sqlite_autoindex_search_posts_idx_1`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "segid"], ["1", "1", "term"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_posts_config index sqlite_autoindex_search_posts_config_1] 'PRAGMA index_info(`sqlite_autoindex_search_posts_config_1`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "k"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_comments_idx index sqlite_autoindex_search_comments_idx_1] 'PRAGMA index_info(`sqlite_autoindex_search_comments_idx_1`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "segid"], ["1", "1", "term"]]}
+    candidate: {"err": null, "rows": []}
+
+## foreign_key_list
+- testdb [table user_options] 'PRAGMA foreign_key_list(`user_options`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "users", "user_id", "id", "NO ACTION", "CASCADE", "NONE"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table posts] 'PRAGMA foreign_key_list(`posts`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "users", "user_id", "id", "NO ACTION", "CASCADE", "NONE"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table comments] 'PRAGMA foreign_key_list(`comments`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "users", "user_id", "id", "NO ACTION", "NO ACTION", "NONE"], ["1", "0", "posts", "post_id", "id", "NO ACTION", "NO ACTION", "NONE"]]}
+    candidate: {"err": null, "rows": []}
+
+## master_tables
+- hdb_001 [] "SELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');" []: error differs
+    rusqlite: {"err": null, "rows": [["t", "table", "CREATE TABLE t (a INT DEFAULT -  1, b TEXT DEFAULT ( 'x' ) , c DEFAULT \"dq\", d INT DEFAULT +5 /* c */ NOT NULL, e DEFAULT (1) /* after */)"]]}
+    candidate: {"err": "OPEN: Unsupported text encoding: UTF-16le. Only UTF-8 is supported.", "rows": []}
+- hdb_002 [] "SELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');" []: error differs
+    rusqlite: {"err": null, "rows": [["t", "table", "CREATE TABLE t (a INT DEFAULT -  1, b TEXT DEFAULT ( 'x' ) , c DEFAULT \"dq\", d INT DEFAULT +5 /* c */ NOT NULL, e DEFAULT (1) /* after */)"]]}
+    candidate: {"err": "OPEN: Unsupported text encoding: UTF-16be. Only UTF-8 is supported.", "rows": []}
+- hdb_006 [] "SELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');" []: error differs
+    rusqlite: {"err": null, "rows": [["t", "table", "CREATE TABLE t (\"a\" \"VARCHAR\"(10), b 'TEXT', c [INT], d `REAL`, e INTEGER  UNSIGNED  BIG, f \"varchar\" ( 3 , 4 ))"]]}
+    candidate: {"err": "OPEN: Unsupported text encoding: UTF-16le. Only UTF-8 is supported.", "rows": []}
+
+## master_triggers
+- hdb_001 [table t] "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;" ['t']: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Unsupported text encoding: UTF-16le. Only UTF-8 is supported.", "rows": []}
+- hdb_002 [table t] "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;" ['t']: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Unsupported text encoding: UTF-16be. Only UTF-8 is supported.", "rows": []}
+- hdb_006 [table t] "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;" ['t']: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Unsupported text encoding: UTF-16le. Only UTF-8 is supported.", "rows": []}
+
+## pk_columns
+- hdb_016 [table c] 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;' ['p']: error differs
+    rusqlite: {"err": null, "rows": [["a"], ["b"]]}
+    candidate: {"err": "OPEN: Unsupported text encoding: UTF-16le. Only UTF-8 is supported.", "rows": []}
+- hdb_017 [table c] 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;' ['p']: error differs
+    rusqlite: {"err": null, "rows": [["a"], ["b"]]}
+    candidate: {"err": "OPEN: Unsupported text encoding: UTF-16be. Only UTF-8 is supported.", "rows": []}
+- hdb_023 [table pad0] 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;' ['pad0']: error differs
+    rusqlite: {"err": null, "rows": [["a0"]]}
+    candidate: {"err": "OPEN: panic", "rows": []}
+
+## master_index_sql
+- hdb_051 [table t index t_ab] "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;" ['t', 't_ab']: error differs
+    rusqlite: {"err": null, "rows": [["CREATE INDEX t_ab ON t (a, b)"]]}
+    candidate: {"err": "OPEN: Unsupported text encoding: UTF-16le. Only UTF-8 is supported.", "rows": []}
+- hdb_052 [table t index t_ab] "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;" ['t', 't_ab']: error differs
+    rusqlite: {"err": null, "rows": [["CREATE INDEX t_ab ON t (a, b)"]]}
+    candidate: {"err": "OPEN: Unsupported text encoding: UTF-16be. Only UTF-8 is supported.", "rows": []}
+- hsynth_000 [table items index items_idx0] "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;" ['items', 'items_idx0']: error differs
+    rusqlite: {"err": null, "rows": [["CREATE INDEX items_idx0 ON \"items\" (\"Title\" DESC) WHERE `Title` IS NOT NULL"]]}
+    candidate: {"err": "OPEN: Parse error: table 'notes' uses generated columns but the generated_columns feature is not enabled", "rows": []}

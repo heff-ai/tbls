@@ -1,0 +1,7 @@
+package graphemes
+
+type Stringish interface{ []byte | string }
+
+func (p property) is(q property) bool { return p&q != 0 }
+
+func Lookup(s string) (uint16, int) { v, n := lookup(s); return uint16(v), n }

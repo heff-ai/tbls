@@ -1,0 +1,245 @@
+diff 'sample/mysql/CamelizeTable.md' 'my://root:*****@localhost:33308/testdb CamelizeTable'
+--- sample/mysql/CamelizeTable.md
++++ my://root:*****@localhost:33308/testdb CamelizeTable
+@@ -19,8 +19,8 @@
+ 
+ | Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment |
+ | ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- |
++| created | datetime |  | false |  |  |  |  |
+ | id | bigint |  | false | auto_increment |  |  |  |
+-| created | datetime |  | false |  |  |  |  |
+ 
+ ## Constraints
+ 
+diff 'sample/mysql/comment_stars.md' 'my://root:*****@localhost:33308/testdb comment_stars'
+--- sample/mysql/comment_stars.md
++++ my://root:*****@localhost:33308/testdb comment_stars
+@@ -28,29 +28,29 @@
+ 
+ | Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment |
+ | ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- |
++| comment_post_id | bigint |  | false |  |  | [comments](comments.md) |  |
++| comment_user_id | int |  | false |  |  | [comments](comments.md) [users](users.md) |  |
++| created | timestamp |  | false |  |  |  |  |
+ | id | bigint |  | false | auto_increment | [logs](logs.md) |  |  |
++| updated | timestamp |  | true |  |  |  |  |
+ | user_id | int |  | false |  |  |  |  |
+-| comment_post_id | bigint |  | false |  |  | [comments](comments.md) |  |
+-| comment_user_id | int |  | false |  |  | [users](users.md) [comments](comments.md) |  |
+-| created | timestamp |  | false |  |  |  |  |
+-| updated | timestamp |  | true |  |  |  |  |
+ 
+ ## Constraints
+ 
+ | Name | Type | Definition |
+ | ---- | ---- | ---------- |
++| PRIMARY | PRIMARY KEY | PRIMARY KEY (id) |
+ | comment_stars_user_id_fk | FOREIGN KEY | FOREIGN KEY (comment_user_id) REFERENCES users (id) |
+ | comment_stars_user_id_post_id_fk | FOREIGN KEY | FOREIGN KEY (comment_post_id, comment_user_id) REFERENCES comments (post_id, user_id) |
+-| PRIMARY | PRIMARY KEY | PRIMARY KEY (id) |
+ | user_id | UNIQUE | UNIQUE KEY user_id (user_id, comment_post_id, comment_user_id) |
+ 
+ ## Indexes
+ 
+ | Name | Definition |
+ | ---- | ---------- |
++| PRIMARY | PRIMARY KEY (id) USING BTREE |
+ | comment_stars_user_id_fk | KEY comment_stars_user_id_fk (comment_user_id) USING BTREE |
+ | comment_stars_user_id_post_id_fk | KEY comment_stars_user_id_post_id_fk (comment_post_id, comment_user_id) USING BTREE |
+-| PRIMARY | PRIMARY KEY (id) USING BTREE |
+ | user_id | UNIQUE KEY user_id (user_id, comment_post_id, comment_user_id) USING BTREE |
+ 
+ ## Relations
+diff 'sample/mysql/comments.md' 'my://root:*****@localhost:33308/testdb comments'
+--- sample/mysql/comments.md
++++ my://root:*****@localhost:33308/testdb comments
+@@ -34,30 +34,30 @@
+ 
+ | Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment |
+ | ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- |
++| comment | text |  | false |  |  |  | Comment<br />Multi-line<br />column<br />comment |
++| created | datetime |  | false |  |  |  |  |
+ | id | bigint |  | false | auto_increment | [logs](logs.md) |  |  |
+ | post_id | bigint |  | false |  | [comment_stars](comment_stars.md) | [posts](posts.md) |  |
++| post_id_desc | bigint |  | true | GENERATED ALWAYS AS (`post_id` * -(1)) VIRTUAL |  |  |  |
++| updated | datetime |  | true |  |  |  |  |
+ | user_id | int |  | false |  | [comment_stars](comment_stars.md) | [users](users.md) |  |
+-| comment | text |  | false |  |  |  | Comment<br />Multi-line<br />column<br />comment |
+-| post_id_desc | bigint |  | true | GENERATED ALWAYS AS (`post_id` * -(1)) VIRTUAL |  |  |  |
+-| created | datetime |  | false |  |  |  |  |
+-| updated | datetime |  | true |  |  |  |  |
+ 
+ ## Constraints
+ 
+ | Name | Type | Definition |
+ | ---- | ---- | ---------- |
++| PRIMARY | PRIMARY KEY | PRIMARY KEY (id) |
+ | comments_post_id_fk | FOREIGN KEY | FOREIGN KEY (post_id) REFERENCES posts (id) |
+ | comments_user_id_fk | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users (id) |
+ | post_id | UNIQUE | UNIQUE KEY post_id (post_id, user_id) |
+-| PRIMARY | PRIMARY KEY | PRIMARY KEY (id) |
+ 
+ ## Indexes
+ 
+ | Name | Definition |
+ | ---- | ---------- |
++| PRIMARY | PRIMARY KEY (id) USING BTREE |
+ | comments_post_id_user_id_idx | KEY comments_post_id_user_id_idx (post_id, user_id) USING BTREE |
+ | comments_user_id_fk | KEY comments_user_id_fk (user_id) USING BTREE |
+-| PRIMARY | PRIMARY KEY (id) USING BTREE |
+ | post_id | UNIQUE KEY post_id (post_id, user_id) USING BTREE |
+ 
+ ## Relations
+diff 'sample/mysql/hyphen-table.md' 'my://root:*****@localhost:33308/testdb hyphen-table'
+--- sample/mysql/hyphen-table.md
++++ my://root:*****@localhost:33308/testdb hyphen-table
+@@ -20,9 +20,9 @@
+ 
+ | Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment |
+ | ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- |
++| created | datetime |  | false |  |  |  |  |
++| hyphen-column | text |  | false |  |  |  |  |
+ | id | bigint |  | false | auto_increment |  |  |  |
+-| hyphen-column | text |  | false |  |  |  |  |
+-| created | datetime |  | false |  |  |  |  |
+ 
+ ## Constraints
+ 
+diff 'sample/mysql/logs.md' 'my://root:*****@localhost:33308/testdb logs'
+--- sample/mysql/logs.md
++++ my://root:*****@localhost:33308/testdb logs
+@@ -26,13 +26,13 @@
+ 
+ | Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment |
+ | ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- |
+-| id | bigint |  | false | auto_increment |  |  |  |
+-| user_id | int |  | false |  |  | [users](users.md) |  |
+-| post_id | bigint |  | true |  |  | [posts](posts.md) |  |
+ | comment_id | bigint |  | true |  |  | [comments](comments.md) |  |
+ | comment_star_id | bigint |  | true |  |  | [comment_stars](comment_stars.md) |  |
++| created | datetime |  | false |  |  |  |  |
++| id | bigint |  | false | auto_increment |  |  |  |
+ | payload | text |  | true |  |  |  |  |
+-| created | datetime |  | false |  |  |  |  |
++| post_id | bigint |  | true |  |  | [posts](posts.md) |  |
++| user_id | int |  | false |  |  | [users](users.md) |  |
+ 
+ ## Constraints
+ 
+diff 'sample/mysql/long_long_long_long_long_long_long_long_table_name.md' 'my://root:*****@localhost:33308/testdb long_long_long_long_long_long_long_long_table_name'
+--- sample/mysql/long_long_long_long_long_long_long_long_table_name.md
++++ my://root:*****@localhost:33308/testdb long_long_long_long_long_long_long_long_table_name
+@@ -19,8 +19,8 @@
+ 
+ | Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment |
+ | ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- |
++| created | datetime |  | false |  |  |  |  |
+ | id | bigint |  | false | auto_increment |  |  |  |
+-| created | datetime |  | false |  |  |  |  |
+ 
+ ## Constraints
+ 
+diff 'sample/mysql/post_comments.md' 'my://root:*****@localhost:33308/testdb post_comments'
+--- sample/mysql/post_comments.md
++++ my://root:*****@localhost:33308/testdb post_comments
+@@ -17,12 +17,12 @@
+ 
+ | Name | Type | Default | Nullable | Children | Parents | Comment |
+ | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| id | bigint | 0 | true |  |  | comments.id |
+-| title | varchar(255) | Untitled | false |  |  | posts.title |
+-| post_user | varchar(50) |  | true |  |  | posts.users.username |
+ | comment | text |  | true |  |  | Comment<br />Multi-line<br />column<br />comment |
+ | comment_user | varchar(50) |  | true |  |  | comments.users.username |
+ | created | datetime |  | true |  |  | comments.created |
++| id | bigint | 0 | true |  |  | comments.id |
++| post_user | varchar(50) |  | true |  |  | posts.users.username |
++| title | varchar(255) | Untitled | false |  |  | posts.title |
+ | updated | datetime |  | true |  |  | comments.updated |
+ 
+ ## Referenced Tables
+diff 'sample/mysql/posts.md' 'my://root:*****@localhost:33308/testdb posts'
+--- sample/mysql/posts.md
++++ my://root:*****@localhost:33308/testdb posts
+@@ -33,28 +33,28 @@
+ 
+ | Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment |
+ | ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- |
++| body | text |  | false |  |  |  | post body |
++| created | datetime |  | false |  |  |  |  |
+ | id | bigint |  | false | auto_increment | [comments](comments.md) [logs](logs.md) |  |  |
++| post_type | enum('public','private','draft') |  | false |  |  |  | public/private/draft |
++| title | varchar(255) | Untitled | false |  |  |  |  |
++| updated | datetime |  | true |  |  |  |  |
+ | user_id | int |  | false |  |  | [users](users.md) |  |
+-| title | varchar(255) | Untitled | false |  |  |  |  |
+-| body | text |  | false |  |  |  | post body |
+-| post_type | enum('public','private','draft') |  | false |  |  |  | public/private/draft |
+-| created | datetime |  | false |  |  |  |  |
+-| updated | datetime |  | true |  |  |  |  |
+ 
+ ## Constraints
+ 
+ | Name | Type | Definition |
+ | ---- | ---- | ---------- |
++| PRIMARY | PRIMARY KEY | PRIMARY KEY (id) |
+ | posts_user_id_fk | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE |
+-| PRIMARY | PRIMARY KEY | PRIMARY KEY (id) |
+ | user_id | UNIQUE | UNIQUE KEY user_id (user_id, title) |
+ 
+ ## Indexes
+ 
+ | Name | Definition |
+ | ---- | ---------- |
++| PRIMARY | PRIMARY KEY (id) USING BTREE |
+ | posts_user_id_idx | KEY posts_user_id_idx (id) USING BTREE |
+-| PRIMARY | PRIMARY KEY (id) USING BTREE |
+ | user_id | UNIQUE KEY user_id (user_id, title) USING BTREE |
+ 
+ ## Triggers
+diff 'sample/mysql/user_options.md' 'my://root:*****@localhost:33308/testdb user_options'
+--- sample/mysql/user_options.md
++++ my://root:*****@localhost:33308/testdb user_options
+@@ -25,10 +25,10 @@
+ 
+ | Name | Type | Default | Nullable | Children | Parents | Comment |
+ | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| created | timestamp |  | false |  |  |  |
++| show_email | tinyint(1) | 0 | false |  |  |  |
++| updated | timestamp |  | true |  |  |  |
+ | user_id | int |  | false |  | [users](users.md) |  |
+-| show_email | tinyint(1) | 0 | false |  |  |  |
+-| created | timestamp |  | false |  |  |  |
+-| updated | timestamp |  | true |  |  |  |
+ 
+ ## Constraints
+ 
+diff 'sample/mysql/users.md' 'my://root:*****@localhost:33308/testdb users'
+--- sample/mysql/users.md
++++ my://root:*****@localhost:33308/testdb users
+@@ -28,19 +28,19 @@
+ 
+ | Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment | Labels |
+ | ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- | ------ |
+-| id | int |  | false | auto_increment | [comment_stars](comment_stars.md) [comments](comments.md) [posts](posts.md) [user_options](user_options.md) [logs](logs.md) |  |  |  |
++| created | timestamp |  | false |  |  |  |  |  |
++| email | varchar(355) |  | false |  |  |  | ex. user@example.com | `secure` |
++| id | int |  | false | auto_increment | [comment_stars](comment_stars.md) [comments](comments.md) [logs](logs.md) [posts](posts.md) [user_options](user_options.md) |  |  |  |
++| password | varchar(50) |  | false |  |  |  |  | `secure` `encrypted` |
++| updated | timestamp |  | true |  |  |  |  |  |
+ | username | varchar(50) |  | false |  |  |  |  |  |
+-| password | varchar(50) |  | false |  |  |  |  | `secure` `encrypted` |
+-| email | varchar(355) |  | false |  |  |  | ex. user@example.com | `secure` |
+-| created | timestamp |  | false |  |  |  |  |  |
+-| updated | timestamp |  | true |  |  |  |  |  |
+ 
+ ## Constraints
+ 
+ | Name | Type | Definition |
+ | ---- | ---- | ---------- |
++| PRIMARY | PRIMARY KEY | PRIMARY KEY (id) |
+ | email | UNIQUE | UNIQUE KEY email (email) |
+-| PRIMARY | PRIMARY KEY | PRIMARY KEY (id) |
+ | username | UNIQUE | UNIQUE KEY username (username) |
+ | users_chk_1 | CHECK | CHECK ((char_length(`username`) > 4)) |
+ 

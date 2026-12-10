@@ -17,6 +17,8 @@ regex = "1"
 # Only the SCRAM-SHA-256 client and the MD5 password hash are used (pure Rust: RustCrypto
 # sha2/hmac/md-5, base64, rand); the wire protocol itself is written in src/pq.
 postgres-protocol = { version = "=0.6.13", default-features = false }
+# SASLprep check (postgres-protocol's own dependency): lib/pq does not SASLprep passwords.
+stringprep = "=0.1.5"
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

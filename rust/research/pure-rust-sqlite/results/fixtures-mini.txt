@@ -1,0 +1,32 @@
+query               total  match mismatch  reasons
+sqlite_version        197    197        0  {}
+master_tables         197    197        0  {}
+table_xinfo          2201   2200        1  {'error differs': 1}
+foreign_key_list     2201   2200        1  {'error differs': 1}
+index_list           2201   2200        1  {'error differs': 1}
+master_triggers      2201   2201        0  {}
+index_info           2770   2769        1  {'error differs': 1}
+master_index_sql      840    840        0  {}
+pk_columns             76     76        0  {}
+ALL                 12884  12880        4
+databases with every query identical: 195/197; ignoring sqlite_version(): 195/197
+
+## index_info
+- backtick_index [table ok index idx`v] 'PRAGMA index_info(`idx`v`)' []: error differs
+    rusqlite: {"err": "near \"v\": syntax error", "rows": []}
+    candidate: {"err": "UNSUPPORTED: backtick in a name spliced into a PRAGMA", "rows": []}
+
+## table_xinfo
+- backtick_table [table a`b] 'PRAGMA table_xinfo(`a`b`)' []: error differs
+    rusqlite: {"err": "near \"b\": syntax error", "rows": []}
+    candidate: {"err": "UNSUPPORTED: backtick in a name spliced into a PRAGMA", "rows": []}
+
+## foreign_key_list
+- backtick_table [table a`b] 'PRAGMA foreign_key_list(`a`b`)' []: error differs
+    rusqlite: {"err": "near \"b\": syntax error", "rows": []}
+    candidate: {"err": "UNSUPPORTED: backtick in a name spliced into a PRAGMA", "rows": []}
+
+## index_list
+- backtick_table [table a`b] 'PRAGMA index_list(`a`b`)' []: error differs
+    rusqlite: {"err": "near \"b\": syntax error", "rows": []}
+    candidate: {"err": "UNSUPPORTED: backtick in a name spliced into a PRAGMA", "rows": []}

@@ -1,0 +1,20 @@
+digraph "logs" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "logs" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">logs</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font><br /><font color="#333333">Auditログ</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[bigint]</font></td></tr>
+                 <tr><td port="user_id" align="left">user_id <font color="#666666">[int]</font></td></tr>
+                 <tr><td port="post_id" align="left">post_id <font color="#666666">[bigint]</font></td></tr>
+                 <tr><td port="comment_id" align="left">comment_id <font color="#666666">[bigint]</font></td></tr>
+                 <tr><td port="comment_star_id" align="left">comment_star_id <font color="#666666">[bigint]</font></td></tr>
+                 <tr><td port="payload" align="left">payload <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[datetime]</font></td></tr>
+              </table>>];
+
+  // Relations
+}

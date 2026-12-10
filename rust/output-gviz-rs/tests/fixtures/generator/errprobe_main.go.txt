@@ -1,0 +1,152 @@
+// errprobe: runs tbls' real gviz.Output in failure scenarios and records what Go prints,
+// returns and leaves on disk. Run from a copy of rust/app-cases/files (it reads
+// testdata/testdb.sqlite3 and testdata/test_tbls.yml).
+//
+//	errprobe <scratch dir>   -> JSON lines on stdout
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	"github.com/k1LoW/tbls/output/gviz"
+	"github.com/k1LoW/tbls/schema"
+
+	_ "github.com/mattn/go-sqlite3"
+)
+
+type result struct {
+	Scenario string            `json:"scenario"`
+	DocPath  string            `json:"doc_path"`
+	Format   string            `json:"format"`
+	Font     string            `json:"font"`
+	Force    bool              `json:"force"`
+	Stdout   string            `json:"stdout"`
+	Error    string            `json:"error"`
+	Files    map[string]int64  `json:"files"` // name -> size after the run
+}
+
+// capture runs f with os.Stdout redirected.
+func capture(f func() error) (string, error) {
+	r, w, _ := os.Pipe()
+	old := os.Stdout
+	os.Stdout = w
+	err := f()
+	w.Close()
+	os.Stdout = old
+	var b bytes.Buffer
+	_, _ = io.Copy(&b, r)
+	return b.String(), err
+}
+
+func listing(dir string) map[string]int64 {
+	m := map[string]int64{}
+	es, err := os.ReadDir(dir)
+	if err != nil {
+		return m
+	}
+	names := []string{}
+	for _, e := range es {
+		names = append(names, e.Name())
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		fi, err := os.Stat(filepath.Join(dir, n))
+		if err == nil {
+			if fi.IsDir() {
+				m[n+"/"] = 0
+			} else {
+				m[n] = fi.Size()
+			}
+		}
+	}
+	return m
+}
+
+func load(docPath, format, font string) (*schema.Schema, *config.Config) {
+	c, err := config.New()
+	if err != nil {
+		panic(err)
+	}
+	if err := c.Load("testdata/test_tbls.yml", config.DSNURL("sq://testdata/testdb.sqlite3"), config.DocPath(docPath), config.ERFormat(format)); err != nil {
+		panic(err)
+	}
+	c.ER.Font = font
+	s, err := datasource.Analyze(c.DSN)
+	if err != nil {
+		panic(err)
+	}
+	if err := c.ModifySchema(s); err != nil {
+		panic(err)
+	}
+	return s, c
+}
+
+func main() {
+	root := os.Args[1]
+	if err := os.Chdir(root); err != nil {
+		panic(err)
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	var results []result
+	run := func(name, docPath, format, font string, force bool, prepare func()) {
+		if prepare != nil {
+			prepare()
+		}
+		s, c := load(docPath, format, font)
+		out, err := capture(func() error { return gviz.Output(s, c, force) })
+		r := result{Scenario: name, DocPath: docPath, Format: format, Font: font, Force: force, Stdout: out, Files: listing(docPath)}
+		if err != nil {
+			r.Error = err.Error()
+		}
+		results = append(results, r)
+	}
+	// 1. success (svg), then 2. the same again without force
+	run("ok_svg", "e/ok", "svg", "", true, nil)
+	run("exists_no_force", "e/ok", "svg", "", false, nil)
+	// 3. one image of the set exists, no force
+	run("one_exists", "e/one", "svg", "", false, func() {
+		_ = os.MkdirAll("e/one", 0755)
+		_ = os.WriteFile("e/one/posts.svg", []byte("x"), 0644)
+	})
+	// 4. the doc path is a file
+	run("docpath_is_file", "e/file", "svg", "", true, func() {
+		_ = os.MkdirAll("e", 0755)
+		_ = os.WriteFile("e/file", []byte("x"), 0644)
+	})
+	// 5. a parent of the doc path is a file
+	run("parent_is_file", "e/file2/sub/dir", "svg", "", true, func() {
+		_ = os.WriteFile("e/file2", []byte("x"), 0644)
+	})
+	// 6. an image path is a directory
+	run("image_is_dir", "e/dir", "svg", "", true, func() {
+		_ = os.MkdirAll("e/dir/users.svg", 0755)
+	})
+	// 7. er.font that is neither a file nor a system font
+	run("font_not_found", "e/nofont", "png", "no-such-font-zzz.ttf", true, nil)
+	// 8. er.font file that is not a TrueType font
+	run("font_bad_ttf", "e/badfont", "png", "e/bad.ttf", true, func() {
+		_ = os.MkdirAll("e", 0755)
+		_ = os.WriteFile("e/bad.ttf", []byte("not a font"), 0644)
+	})
+	// 9. er.font with an OpenType magic in a .ttf
+	run("font_otto_ttf", "e/otto", "png", "e/otto.ttf", true, func() {
+		_ = os.WriteFile("e/otto.ttf", []byte("OTTO\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"), 0644)
+	})
+	// 10. er.font set with svg: still resolved (and failing) in Go
+	run("font_not_found_svg", "e/nofontsvg", "svg", "no-such-font-zzz.ttf", true, nil)
+	// 11. success png with the M+ font
+	run("ok_png_font", "e/pngfont", "png", "./testdata/mplus-1p-light.ttf", true, nil)
+	// 12. jpg
+	run("ok_jpg", "e/jpg", "jpg", "", true, nil)
+	for _, r := range results {
+		_ = enc.Encode(r)
+	}
+}

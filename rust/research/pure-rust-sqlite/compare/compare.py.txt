@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Compare a candidate's answers (JSONL) with the rusqlite reference, per query kind.
+
+usage: compare.py reference.jsonl candidate.jsonl [--examples N] [--json summary.json]
+
+--driver: compare only what the driver reads (xinfo rows with hidden != 1 projected to name,
+type, notnull, default, pk != 0; foreign keys without seq; index_list name + origin; index_info
+column names), i.e. differences that can change tbls' output.
+
+A query matches when the error text is identical (or both succeed) and the rows are identical
+as the Go driver scans them (every value converted to string, NULL kept apart: go-sqlite3 +
+database/sql convertAssign), and the number of result columns is the same (Scan needs it).
+"typed" additionally requires the same SQLite storage classes.
+"""
+import json, sys, collections
+
+def go(v):
+    t = v[0]
+    if t == 'n': return None
+    if t == 'i': return str(v[1])
+    if t == 'r': return ('r', v[1])
+    return str(v[1])
+
+def project(kind, rows):
+    """What the Go driver actually consumes from each answer (--driver mode)."""
+    g = [[go(v) for v in r] for r in rows]
+    if kind == 'table_xinfo':
+        return [[r[1], r[2], r[3] == '1', r[4], r[5] != '0'] for r in g if r[6] != '1']
+    if kind == 'foreign_key_list':
+        return [[r[0], r[2], r[3], r[4], r[5], r[6], r[7]] for r in g]
+    if kind == 'index_list':
+        return [[r[1], r[3]] for r in g]
+    if kind == 'index_info':
+        return [r[2] for r in g if r[2] is not None]
+    return g
+
+def load(p):
+    return [json.loads(l) for l in open(p)]
+
+DRIVER = '--driver' in sys.argv
+
+def main():
+    ref = load(sys.argv[1]); cand = load(sys.argv[2])
+    nex = 3
+    if '--examples' in sys.argv: nex = int(sys.argv[sys.argv.index('--examples') + 1])
+    assert len(ref) == len(cand), (len(ref), len(cand))
+    kinds = []
+    stat = collections.OrderedDict()
+    ex = collections.defaultdict(list)
+    dbs_bad = collections.defaultdict(int); dbs = []
+    cats = collections.defaultdict(collections.Counter)
+    for r, c in zip(ref, cand):
+        assert r['db'] == c['db'] and r['sql'] == c['sql']
+        k = r['kind']
+        if r['db'] not in dbs: dbs.append(r['db'])
+        s = stat.setdefault(k, collections.Counter())
+        s['total'] += 1
+        why = None
+        if r['err'] != c['err']:
+            why = 'error differs'
+        elif len(r['cols']) != len(c['cols']) and not r['err']:
+            why = 'column count differs'
+        elif DRIVER:
+            if project(k, r['rows']) != project(k, c['rows']):
+                why = 'driver-visible rows differ'
+        else:
+            rg = [[go(v) for v in row] for row in r['rows']]
+            cg = [[go(v) for v in row] for row in c['rows']]
+            if rg != cg:
+                why = 'rows differ'
+            elif r['rows'] != c['rows']:
+                s['typed_only'] += 1
+        if why:
+            s['mismatch'] += 1
+            cats[k][why] += 1
+            dbs_bad[r['db']] += 1
+            if len(ex[k]) < nex:
+                ex[k].append((r['db'], r['ctx'], r['sql'].strip(), r['params'], why,
+                              {'err': r['err'], 'rows': [[go(v) for v in row] for row in r['rows']][:6]},
+                              {'err': c['err'], 'rows': [[go(v) for v in row] for row in c['rows']][:6]}))
+        else:
+            s['match'] += 1
+    tot = collections.Counter()
+    print(f"{'query':18} {'total':>6} {'match':>6} {'mismatch':>8}  reasons")
+    for k, s in stat.items():
+        tot.update(s)
+        print(f"{k:18} {s['total']:6} {s['match']:6} {s['mismatch']:8}  {dict(cats[k])}")
+    print(f"{'ALL':18} {tot['total']:6} {tot['match']:6} {tot['mismatch']:8}")
+    clean = [d for d in dbs if dbs_bad[d] == 0]
+    clean_nov = [d for d in dbs if dbs_bad[d] == 0 or all(
+        (rr['kind'] == 'sqlite_version') for rr, cc in zip(ref, cand) if rr['db'] == d and
+        (rr['err'] != cc['err'] or [[go(v) for v in x] for x in rr['rows']] != [[go(v) for v in x] for x in cc['rows']] or (len(rr['cols']) != len(cc['cols']) and not rr['err'])))]
+    print(f"databases with every query identical: {len(clean)}/{len(dbs)}; ignoring sqlite_version(): {len(clean_nov)}/{len(dbs)}")
+    for k, l in ex.items():
+        print(f"\n## {k}")
+        for e in l:
+            print(f"- {e[0]} [{e[1]}] {e[2]!r} {e[3]}: {e[4]}\n    rusqlite: {json.dumps(e[5], ensure_ascii=False)[:600]}\n    candidate: {json.dumps(e[6], ensure_ascii=False)[:600]}")
+    if '--json' in sys.argv:
+        json.dump({'stat': stat, 'clean': len(clean), 'clean_ignoring_version': len(clean_nov), 'dbs': len(dbs)},
+                  open(sys.argv[sys.argv.index('--json') + 1], 'w'), indent=1)
+
+main()

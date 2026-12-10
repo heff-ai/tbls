@@ -1,0 +1,111 @@
+query               total  match mismatch  reasons
+sqlite_version        197      0      197  {'rows differ': 113, 'error differs': 84}
+master_tables         197    113       84  {'error differs': 84}
+table_xinfo          2201    243     1958  {'rows differ': 1422, 'error differs': 536}
+foreign_key_list     2201   1609      592  {'rows differ': 62, 'error differs': 530}
+index_list           2201   1434      767  {'rows differ': 237, 'error differs': 530}
+master_triggers      2201   1671      530  {'error differs': 530}
+index_info           2770   1407     1363  {'rows differ': 325, 'error differs': 1038}
+master_index_sql      840    337      503  {'error differs': 503}
+pk_columns             76     35       41  {'error differs': 41}
+ALL                 12884   6849     6035
+databases with every query identical: 0/197; ignoring sqlite_version(): 19/197
+
+## sqlite_version
+- testdb [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.50.4"]]}
+- autoincrement_only [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.50.4"]]}
+- backtick_index [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.50.4"]]}
+
+## table_xinfo
+- testdb [table search_posts] 'PRAGMA table_xinfo(`search_posts`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "title", "", "0", null, "0", "0"], ["1", "body", "", "0", null, "0", "0"], ["2", "search_posts", "", "0", null, "0", "1"], ["3", "rank", "", "0", null, "0", "1"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_posts_data] 'PRAGMA table_xinfo(`search_posts_data`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "id", "INTEGER", "0", null, "1", "0"], ["1", "block", "BLOB", "0", null, "0", "0"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_posts_idx] 'PRAGMA table_xinfo(`search_posts_idx`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "segid", "", "1", null, "1", "0"], ["1", "term", "", "1", null, "2", "0"], ["2", "pgno", "", "0", null, "0", "0"]]}
+    candidate: {"err": null, "rows": []}
+
+## index_list
+- testdb [table search_posts_idx] 'PRAGMA index_list(`search_posts_idx`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "sqlite_autoindex_search_posts_idx_1", "1", "pk", "0"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_posts_config] 'PRAGMA index_list(`search_posts_config`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "sqlite_autoindex_search_posts_config_1", "1", "pk", "0"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_comments_idx] 'PRAGMA index_list(`search_comments_idx`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "sqlite_autoindex_search_comments_idx_1", "1", "pk", "0"]]}
+    candidate: {"err": null, "rows": []}
+
+## index_info
+- testdb [table search_posts_idx index sqlite_autoindex_search_posts_idx_1] 'PRAGMA index_info(`sqlite_autoindex_search_posts_idx_1`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "segid"], ["1", "1", "term"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_posts_config index sqlite_autoindex_search_posts_config_1] 'PRAGMA index_info(`sqlite_autoindex_search_posts_config_1`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "k"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_comments_idx index sqlite_autoindex_search_comments_idx_1] 'PRAGMA index_info(`sqlite_autoindex_search_comments_idx_1`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "segid"], ["1", "1", "term"]]}
+    candidate: {"err": null, "rows": []}
+
+## foreign_key_list
+- testdb [table user_options] 'PRAGMA foreign_key_list(`user_options`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "users", "user_id", "id", "NO ACTION", "CASCADE", "NONE"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table posts] 'PRAGMA foreign_key_list(`posts`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "users", "user_id", "id", "NO ACTION", "CASCADE", "NONE"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table comments] 'PRAGMA foreign_key_list(`comments`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "users", "user_id", "id", "NO ACTION", "NO ACTION", "NONE"], ["1", "0", "posts", "post_id", "id", "NO ACTION", "NO ACTION", "NONE"]]}
+    candidate: {"err": null, "rows": []}
+
+## master_tables
+- generated_columns [] "SELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');" []: error differs
+    rusqlite: {"err": null, "rows": [["gen", "table", "CREATE TABLE gen (\n  id INTEGER PRIMARY KEY,\n  a INTEGER NOT NULL,\n  b INTEGER,\n  sum_ab INTEGER GENERATED ALWAYS AS (a + b) VIRTUAL,\n  prod_ab INTEGER GENERATED ALWAYS AS (a * b) STORED,\n  label TEXT AS ('n=' || a),\n  c TEXT DEFAULT 'tail'\n)"], ["gen_view", "view", "CREATE VIEW gen_view AS SELECT id, sum_ab, prod_ab FROM gen"]]}
+    candidate: {"err": "OPEN: Parse error: Stored generated columns are not supported", "rows": []}
+- synth_001 [] "SELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');" []: error differs
+    rusqlite: {"err": null, "rows": [["users", "table", "CREATE TABLE `users` (\n  \"col-1\" REAL,\n  name CHARACTER(20) DEFAULT '日本',\n  [x] NUMERIC DEFAULT -1,\n  \"data\",\n  PRIMARY KEY (data, name),\n  CHECK (\"data\"\n    > 0))"], ["b", "table", "CREATE TABLE \"b\" (\n  Title TEXT UNIQUE REFERENCES users (data),\n  CHECK (typeof([Title]) = 'text'))"], ["notes", "table", "CREATE TABLE \"notes\" (`check_col` TEXT PRIMARY KEY\n)"], ["items", "table", "CREATE TABLE \"items\" (\n  \"type\" varchar (255) PRIMARY KEY DESC NOT NULL REFERENCES notes,\n  \"idx\" INT\n)"], ["tags", "table", "CREATE TABLE tags (\
+    candidate: {"err": "OPEN: Internal error: Missing automatic index entry for UNIQUE constraint on table tags", "rows": []}
+- synth_002 [] "SELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');" []: error differs
+    rusqlite: {"err": null, "rows": [["orders", "table", "CREATE TABLE orders (`value` BOOLEAN DEFAULT TRUE COLLATE NOCASE, \"é\" NUMERIC CONSTRAINT ck CHECK (y != ''), [post_id] VARCHAR(10) check  (typeof(post_id) = 'text'), \"ü\" varchar (255), \"Order\" VARCHAR(10) GENERATED ALWAYS AS (value || ''), y INT DEFAULT '<&>', PRIMARY KEY (\"y\", \"ü\")\n)"], ["t2", "table", "CREATE TABLE t2 (\n  \"col-1\" REAL Check\t(\"idx\" IN (1, 2, 3)), \"idx\" BIGINT, [z9] VARCHAR(10) Check (((z9 + 1) * 2) > 0), UNIQUE (\"idx\", z9)\n)"], ["t1", "table", "CREATE TABLE \"t1\" (\n  id BOOLEAN,\n\tamount VARCHAR(10) DEFAULT 
+    candidate: {"err": "OPEN: Parse error: table 'orders' uses generated columns but the generated_columns feature is not enabled", "rows": []}
+
+## master_index_sql
+- generated_columns [table gen index gen_sum] "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;" ['gen', 'gen_sum']: error differs
+    rusqlite: {"err": null, "rows": [["CREATE INDEX gen_sum ON gen (sum_ab)"]]}
+    candidate: {"err": "OPEN: Parse error: Stored generated columns are not supported", "rows": []}
+- synth_001 [table users index users_idx1] "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;" ['users', 'users_idx1']: error differs
+    rusqlite: {"err": null, "rows": [["CREATE UNIQUE INDEX users_idx1 ON \"users\" (x ASC)"]]}
+    candidate: {"err": "OPEN: Internal error: Missing automatic index entry for UNIQUE constraint on table tags", "rows": []}
+- synth_001 [table users index users_idx0] "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;" ['users', 'users_idx0']: error differs
+    rusqlite: {"err": null, "rows": [["CREATE INDEX users_idx0 ON `users` (x, \"data\")"]]}
+    candidate: {"err": "OPEN: Internal error: Missing automatic index entry for UNIQUE constraint on table tags", "rows": []}
+
+## master_triggers
+- generated_columns [table gen] "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;" ['gen']: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Parse error: Stored generated columns are not supported", "rows": []}
+- generated_columns [view gen_view] "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;" ['gen_view']: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Parse error: Stored generated columns are not supported", "rows": []}
+- synth_001 [table users] "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;" ['users']: error differs
+    rusqlite: {"err": null, "rows": []}
+    candidate: {"err": "OPEN: Internal error: Missing automatic index entry for UNIQUE constraint on table tags", "rows": []}
+
+## pk_columns
+- synth_001 [table items] 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;' ['notes']: error differs
+    rusqlite: {"err": null, "rows": [["check_col"]]}
+    candidate: {"err": "OPEN: Internal error: Missing automatic index entry for UNIQUE constraint on table tags", "rows": []}
+- synth_001 [table tags] 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;' ['items']: error differs
+    rusqlite: {"err": null, "rows": [["type"]]}
+    candidate: {"err": "OPEN: Internal error: Missing automatic index entry for UNIQUE constraint on table tags", "rows": []}
+- synth_003 [table Comments] 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;' ['Ünï']: error differs
+    rusqlite: {"err": null, "rows": [["idx"]]}
+    candidate: {"err": "OPEN: Internal error: Missing automatic index entry for UNIQUE constraint on table comments", "rows": []}

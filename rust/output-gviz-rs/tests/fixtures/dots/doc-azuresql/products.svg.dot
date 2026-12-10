@@ -1,0 +1,28 @@
+digraph "products" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "products" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">products</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASIC TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[int]</font></td></tr>
+                 <tr><td port="name" align="left">name <font color="#666666">[nvarchar(255)]</font></td></tr>
+                 <tr><td port="price" align="left">price <font color="#666666">[decimal(10,2)]</font></td></tr>
+                 <tr><td port="stock_quantity" align="left">stock_quantity <font color="#666666">[int]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[date]</font></td></tr>
+              </table>>];
+  "order_items" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">order_items</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASIC TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[int]</font></td></tr>
+                 <tr><td port="order_id" align="left">order_id <font color="#666666">[int]</font></td></tr>
+                 <tr><td port="product_id" align="left">product_id <font color="#666666">[int]</font></td></tr>
+                 <tr><td port="quantity" align="left">quantity <font color="#666666">[int]</font></td></tr>
+                 <tr><td port="unit_price" align="left">unit_price <font color="#666666">[decimal(10,2)]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[date]</font></td></tr>
+              </table>>];
+
+  // Relations
+  "order_items":"product_id" -> "products":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td></td></tr></table>>];
+}

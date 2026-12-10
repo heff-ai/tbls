@@ -1,0 +1,13 @@
+digraph "long_long_long_long_long_long_long_long_table_name" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "long_long_long_long_long_long_long_long_table_name" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">long_long_long_long_long_long_long_long_table_name</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+              </table>>];
+
+  // Relations
+}

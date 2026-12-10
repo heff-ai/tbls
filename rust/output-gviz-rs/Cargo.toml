@@ -1,0 +1,43 @@
+[package]
+name = "output-gviz-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Rust port of tbls `output/gviz`: the ER diagram images of `tbls doc` and `tbls out -t svg|png|jpg`, rendered in pure Rust with graphviz-pure"
+license = "MIT AND OFL-1.1"
+
+[lib]
+name = "output_gviz_rs"
+crate-type = ["rlib"]
+
+[dependencies]
+schema-rs = { path = "../schema-rs" }
+config-rs = { path = "../config-rs" }
+output-rs = { path = "../output-rs" }
+graphviz-pure = "=1.2.0"
+graphviz-pure-core = "=1.2.0"
+graphviz-pure-geom = "=1.2.0"
+graphviz-pure-layout = "=1.2.0"
+graphviz-pure-render = "=1.2.0"
+resvg = { version = "=0.48.1", default-features = false, features = ["text"] }
+png = "0.18"
+jpeg-encoder = { version = "0.7.1", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+# graphviz-pure and resvg are slow unoptimized; the tests render 306 diagrams several times.
+[profile.dev.package."*"]
+opt-level = 3

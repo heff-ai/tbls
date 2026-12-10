@@ -1,0 +1,39 @@
+"""Copy the probe's results into the crate's tests/fixtures.
+
+  python3 -I make_fixtures.py <probe out dir> <crate dir>
+
+cases.json: one entry per recorded doc case: args, env, config file, and its images
+(kind, name, the path Go wrote, the DOT file, the recorded fixture's sha256 and, for
+PNG, the recorded image's width/height). schemas/<case>.json: datasource.Analyze's
+schema before ModifySchema. dots/<case>/<image>.dot: the DOT Go fed go-graphviz.
+testdata/: the configs the cases load.
+"""
+import json, os, shutil, struct, sys, pathlib
+
+out = pathlib.Path(sys.argv[1]); crate = pathlib.Path(sys.argv[2])
+fx = crate / "tests" / "fixtures"
+shutil.rmtree(fx, ignore_errors=True)
+(fx / "schemas").mkdir(parents=True); (fx / "dots").mkdir(); (fx / "testdata").mkdir()
+m = json.loads((out / "manifest.json").read_text())
+cases = {}
+for r in m:
+    c = r["case"]
+    if c not in cases:
+        info = json.loads((out / "dots" / c / "config.json").read_text())
+        shutil.copy(out / "dots" / c / "analyzed.json", fx / "schemas" / f"{c}.json")
+        if info["config_path"]:
+            shutil.copy(pathlib.Path("/home/user/tbls/rust/app-cases/files") / info["config_path"],
+                        fx / "testdata" / pathlib.Path(info["config_path"]).name)
+        cases[c] = {"case": c, "args": r["args"][1:], "env": r["env"], **info, "images": []}
+    dot = pathlib.Path(r["dot"])
+    rel = f"dots/{c}/{dot.name}"
+    (fx / "dots" / c).mkdir(exist_ok=True)
+    shutil.copy(dot, fx / rel)
+    img = {"kind": r["kind"], "name": r["name"], "file": r["file"], "dot": rel,
+           "fixture_sha256": r["fixture_sha256"], "go_equals_fixture": r["go_equals_fixture"]}
+    if r["format"] != "svg":
+        b = pathlib.Path(r["fixture"]).read_bytes()
+        img["width"], img["height"] = struct.unpack(">II", b[16:24])
+    cases[c]["images"].append(img)
+(fx / "cases.json").write_text(json.dumps(list(cases.values()), indent=1, ensure_ascii=False) + "\n")
+print(len(cases), "cases", sum(len(c["images"]) for c in cases.values()), "images")

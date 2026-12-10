@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Held-out corpus for the pure-Rust SQLite evaluation (not used while writing the reader).
+
+usage: heldout.py <synth.py.txt> <out sql dir> [N] [synth seed] [view seed]
+  held-out 1: N=150, seeds 20261211 4242; held-out 2: N=200, seeds 20261212 777
+- hsynth_NNN.sql: the fixture generator's random schemas with another seed (20261211),
+- hview_NNN.sql : random schemas plus random views from a wider SELECT grammar (joins, USING,
+                  NATURAL, subqueries, CTEs, compounds, CAST/COLLATE/CASE, scalar subqueries,
+                  aggregates, window functions, rowid, t.*, duplicate names, unknown functions),
+- hdb_NNN.sql   : table edge cases and database formats (UTF-16, 512-byte pages, auto_vacuum).
+Scripts the reference SQLite rejects are skipped by refdump.
+"""
+import os, random, sys
+
+src = open(sys.argv[1], encoding='utf-8').read()
+gen = src.split("probe = os.path.join(HERE, 'probe')")[0]
+OUT = sys.argv[2]
+N = int(sys.argv[3]) if len(sys.argv) > 3 else 150
+SEED1 = int(sys.argv[4]) if len(sys.argv) > 4 else 20261211
+SEED2 = int(sys.argv[5]) if len(sys.argv) > 5 else 4242
+os.makedirs(OUT, exist_ok=True)
+ns = {'__file__': sys.argv[1], '__name__': 'synth'}
+sys.argv = [sys.argv[0], '/nonexistent']
+exec(compile(gen, 'synth', 'exec'), ns)
+ns['rnd'].seed(SEED1)
+for i in range(N):
+    open(os.path.join(OUT, f'hsynth_{i:03d}.sql'), 'w', encoding='utf-8').write(ns['script']())
+
+r = random.Random(SEED2)
+FUNCS = ['abs({c})', 'lower({c})', 'upper({c})', 'coalesce({c}, 0)', 'length({c})', 'typeof({c})',
+         'max({c})', 'min({c}, 1)', 'count(*)', 'count({c})', 'group_concat({c})', 'total({c})',
+         "json_extract({c}, '$.a')", 'unixepoch()', "printf('%d', {c})", 'round({c}, 1)', 'hex({c})',
+         'nullif({c}, 1)', 'ifnull({c}, 2)', 'instr({c}, 1)', 'substr({c}, 1, 2)', 'trim({c})']
+BAD = ['sqrt({c})', 'soundex({c})', 'nosuch({c})', 'abs({c}, 1)', 'zzz()']
+TYPES = ['INTEGER', 'INT', 'TEXT', 'REAL', 'NUMERIC', 'BLOB', '', 'VARCHAR(20)', 'DATETIME', 'BOOLEAN',
+         'DECIMAL(5,2)', 'double', 'CLOB', 'FLOAT', 'CHAR(3)']
+
+def tables():
+    ts = []
+    out = []
+    for k in range(r.randint(1, 4)):
+        name = r.choice(['a', 'b', 'c', 'Items', 'ord ers', 'Ü']) + str(k)
+        cols = []
+        for j in range(r.randint(1, 5)):
+            cols.append((r.choice(['id', 'x', 'y', 'name', 'Val', 'z z', 'n']) + str(j), r.choice(TYPES)))
+        defs = [f'"{c}" {t}'.rstrip() for c, t in cols]
+        if r.random() < 0.5:
+            defs[0] += ' PRIMARY KEY'
+        out.append(f'CREATE TABLE "{name}" ({", ".join(defs)});')
+        ts.append((name, [c for c, _ in cols]))
+    return ts, out
+
+def qi(n):
+    return '"' + n.replace('"', '""') + '"'
+
+def expr(alias, cols, depth=0, bad=False):
+    c = f'{alias}.{qi(r.choice(cols))}' if alias and r.random() < 0.6 else qi(r.choice(cols))
+    k = r.random()
+    if bad and r.random() < 0.3:
+        return r.choice(BAD).format(c=c)
+    if k < 0.35 or depth > 1:
+        return c
+    if k < 0.45:
+        return f'CAST({c} AS {r.choice(["INTEGER", "TEXT", "REAL", "NUMERIC", "BLOB", "VARCHAR(3)", "FLOAT"])})'
+    if k < 0.5:
+        return f'{c} COLLATE NOCASE'
+    if k < 0.55:
+        return f'({c})'
+    if k < 0.6:
+        return r.choice(['+', '-']) + c
+    if k < 0.65:
+        return f"{c} || 'x'"
+    if k < 0.7:
+        return f"CASE WHEN {c} THEN {c} ELSE {r.choice(['1', chr(39)+'x'+chr(39), 'NULL', c])} END"
+    if k < 0.85:
+        return r.choice(FUNCS).format(c=c)
+    if k < 0.9:
+        return r.choice(['1', '1.5', "'s'", 'NULL', "X'00'", 'TRUE', 'CURRENT_TIMESTAMP', 'rowid', '"nosuchcol"'])
+    return f'{c} {r.choice(["+", "*", "=", "<", "AND", "IS"])} {expr(alias, cols, depth + 1)}'
+
+def select(ts, depth=0, bad=False):
+    t, cols = r.choice(ts)
+    k = r.random()
+    alias = r.choice(['t', None])
+    frm = f'{qi(t)}' + (f' AS {alias}' if alias else '')
+    if k < 0.15 and len(ts) > 1:
+        u, ucols = r.choice([x for x in ts if x[0] != t] or ts)
+        common = [c for c in cols if c in ucols]
+        j = r.random()
+        if j < 0.3 and common:
+            frm = f'{qi(t)} JOIN {qi(u)} USING ({qi(common[0])})'
+        elif j < 0.5:
+            frm = f'{qi(t)} NATURAL JOIN {qi(u)}'
+        else:
+            frm = f'{qi(t)} AS t LEFT JOIN {qi(u)} AS u ON 1'
+            alias = 't'
+        cols = cols + ucols
+    elif k < 0.25 and depth == 0:
+        frm = f'({select(ts, depth + 1)}) AS s'
+        alias = None
+        cols = ['x']  # may not exist: fine, errors are compared too
+    items = []
+    n = r.randint(1, 4)
+    for _ in range(n):
+        q = r.random()
+        if q < 0.1:
+            items.append('*')
+        elif q < 0.15 and alias:
+            items.append(f'{alias}.*')
+        else:
+            e = expr(alias, cols, bad=bad)
+            if r.random() < 0.4:
+                e += ' AS ' + qi(r.choice(['n', 'x', 'true', 'col', 'x:1', 'A']))
+            elif r.random() < 0.1:
+                e += ' /* c */'
+            items.append(e)
+    s = f'SELECT {", ".join(items)} FROM {frm}'
+    if r.random() < 0.2:
+        s += f' WHERE {expr(alias, cols)}'
+    if r.random() < 0.15:
+        s += f' GROUP BY 1'
+    if r.random() < 0.1:
+        s += f' ORDER BY 1'
+    return s
+
+for i in range(N):
+    ts, out = tables()
+    for v in range(r.randint(1, 4)):
+        k = r.random()
+        bad = r.random() < 0.15
+        if k < 0.55:
+            body = select(ts, bad=bad)
+        elif k < 0.7:
+            body = f'{select(ts)} {r.choice(["UNION", "UNION ALL", "EXCEPT", "INTERSECT"])} {select(ts)}'
+        elif k < 0.8:
+            t, cols = r.choice(ts)
+            body = f'WITH w({qi("k")}) AS (SELECT {qi(cols[0])} FROM {qi(t)}) SELECT k, (SELECT count(*) FROM w) AS n FROM w'
+        elif k < 0.87:
+            t, cols = r.choice(ts)
+            body = f'SELECT row_number() OVER (ORDER BY {qi(cols[0])}) AS rn, {qi(cols[0])} FROM {qi(t)}'
+        elif k < 0.93:
+            t, cols = r.choice(ts)
+            body = f'SELECT {qi(cols[0])}, {qi(cols[0])}, {qi(cols[-1])} AS {qi(cols[0])} FROM {qi(t)}'
+        else:
+            body = 'VALUES (1, ' + r.choice(["'a'", '2.5', 'NULL']) + ')'
+        cl = ''
+        if r.random() < 0.1:
+            cl = '(' + ', '.join(f'c{j}' for j in range(len(body.split(',')))) + ')'
+        out.append(f'CREATE VIEW {qi("v" + str(v))}{cl} AS {body};')
+        if r.random() < 0.15:
+            out.append(f'CREATE VIEW {qi("vv" + str(v))} AS SELECT * FROM {qi("v" + str(v))};')
+    open(os.path.join(OUT, f'hview_{i:03d}.sql'), 'w', encoding='utf-8').write('\n'.join(out) + '\n')
+
+EDGE = [
+    'CREATE TABLE t (a INT DEFAULT -  1, b TEXT DEFAULT ( \'x\' ) , c DEFAULT "dq", d INT DEFAULT +5 /* c */ NOT NULL, e DEFAULT (1) /* after */);',
+    'CREATE TABLE t ("a" "VARCHAR"(10), b \'TEXT\', c [INT], d `REAL`, e INTEGER  UNSIGNED  BIG, f "varchar" ( 3 , 4 ));',
+    'CREATE TABLE t (id INTEGER PRIMARY KEY AUTOINCREMENT, u TEXT UNIQUE ON CONFLICT REPLACE, v TEXT UNIQUE, w TEXT, UNIQUE (w) ON CONFLICT IGNORE, UNIQUE (v, w));',
+    'CREATE TABLE p (a, b, PRIMARY KEY (a COLLATE NOCASE, b DESC)); CREATE TABLE c (x, y, z, FOREIGN KEY (x, y) REFERENCES p (a, b) ON UPDATE CASCADE ON DELETE SET DEFAULT MATCH FULL DEFERRABLE INITIALLY DEFERRED, FOREIGN KEY (z) REFERENCES p ON DELETE RESTRICT, CONSTRAINT k FOREIGN KEY (y) REFERENCES "P"(a) NOT DEFERRABLE);',
+    'CREATE TABLE t (a PRIMARY KEY UNIQUE, b UNIQUE UNIQUE, c COLLATE NOCASE UNIQUE, UNIQUE (c COLLATE BINARY), UNIQUE (c));',
+    'CREATE TABLE t (k TEXT, v INT GENERATED ALWAYS AS (length(k)) STORED, w AS (k || 1), PRIMARY KEY (k, v)) WITHOUT ROWID; CREATE INDEX ti ON t (w);',
+    'CREATE TABLE t (id INTEGER PRIMARY KEY DESC, a); CREATE TABLE u (id INTEGER, PRIMARY KEY (id DESC)); CREATE TABLE w (id INT PRIMARY KEY);',
+    'CREATE TABLE t (a, b, c); CREATE INDEX i1 ON t (rowid); CREATE INDEX i2 ON t (a COLLATE NOCASE DESC, lower(b), "c", \'a\'); CREATE UNIQUE INDEX IF NOT EXISTS i3 ON t (b) WHERE b > 0; CREATE INDEX i4 ON t ((a));',
+    'CREATE TABLE "key" ("key" KEY, "rowid" INT, [primary] TEXT, `order` INT REFERENCES "key" ("key"));',
+    'CREATE TABLE t (a INT NOT NULL ON CONFLICT FAIL CHECK (a > 0) CONSTRAINT x DEFAULT 0, b TEXT NULL COLLATE "NOCASE", c GENERATED ALWAYS AS (a * 2));',
+    'CREATE TABLE t (a, b, PRIMARY KEY (b, a, b)) WITHOUT ROWID; CREATE INDEX t_ab ON t (a, b);',
+    'CREATE TABLE t (id INTEGER PRIMARY KEY, x) STRICT; CREATE TABLE s (a ANY PRIMARY KEY, b INTEGER, c TEXT) STRICT, WITHOUT ROWID; CREATE VIEW sv AS SELECT a, b, c FROM s;',
+    'CREATE TABLE long_t (' + ', '.join(f'col_{j} VARCHAR(200) DEFAULT \'{"x" * 40}\'' for j in range(120)) + ');',
+    'CREATE VIRTUAL TABLE f3 USING fts3(a TEXT, "b c", tokenize=simple); CREATE VIRTUAL TABLE f4 USING fts4(x, y, languageid="lid", notindexed=y); CREATE VIRTUAL TABLE f5 USING fts5(p, q UNINDEXED, prefix=2, tokenize = "porter ascii"); CREATE VIRTUAL TABLE r USING rtree(id, a, b, +x TEXT, +y);',
+    'CREATE TABLE t (a); CREATE VIEW v AS SELECT a FROM t; DROP TABLE t;',
+    'CREATE TABLE t (a); CREATE VIEW v AS SELECT b FROM t;',
+    'CREATE TABLE t (a); CREATE TABLE u (a); CREATE VIEW v AS SELECT a FROM t, u;',
+    'CREATE TABLE t (a); CREATE VIEW v AS SELECT a FROM t JOIN t AS t2 USING (a);',
+    'CREATE TABLE t (a INT, b TEXT); CREATE VIEW v AS SELECT * FROM t AS x NATURAL JOIN t AS y;',
+    'CREATE TABLE t (a INT, b TEXT); CREATE VIEW v AS WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 3) SELECT n, (SELECT b FROM t) AS sb FROM r;',
+]
+PREFIX = ['', 'PRAGMA encoding = "UTF-16le";\n', 'PRAGMA encoding = "UTF-16be";\n', 'PRAGMA page_size = 512;\n',
+          'PRAGMA page_size = 512;\nPRAGMA auto_vacuum = FULL;\n']
+k = 0
+for e in EDGE:
+    for pre in PREFIX:
+        body = pre + e + '\n'
+        if 'page_size = 512' in pre:
+            body += ''.join(f'CREATE TABLE pad{j} (a{j} INTEGER PRIMARY KEY, b TEXT DEFAULT \'{"p" * 30}\', c REFERENCES pad0);\n' for j in range(60))
+        open(os.path.join(OUT, f'hdb_{k:03d}.sql'), 'w', encoding='utf-8').write(body)
+        k += 1
+print('written', N * 2 + k)

@@ -35,9 +35,11 @@ pub(crate) fn parse(v: &str) -> Result<Version> {
     let g = |i: usize| m.get(i).map(|x| x.as_str()).unwrap_or("");
     let mut segments = Vec::new();
     for s in g(1).split('.') {
-        segments.push(s.parse::<u64>().map_err(|e| {
-            Error::Unsupported(format!("go-version segment {s:?} of {v:?}: {e}"))
-        })?);
+        segments.push(
+            s.parse::<u64>().map_err(|e| {
+                Error::Unsupported(format!("go-version segment {s:?} of {v:?}: {e}"))
+            })?,
+        );
     }
     let mut pre = g(7);
     if pre.is_empty() {
@@ -71,8 +73,8 @@ impl Version {
     }
 
     /// `Version.Compare`. Pre-release ordering (`prerelease.Compare`) is only needed when
-    /// the numeric segments are equal; that case is `Unsupported` unless neither version
-    /// has a pre-release.
+    /// the numeric segments are equal.
+    /// Two different pre-releases of equal numbers are `Unsupported`.
     fn compare(&self, other: &Version) -> Result<Ordering> {
         if self.string() == other.string() {
             return Ok(Ordering::Equal);
@@ -86,8 +88,13 @@ impl Version {
                 o => return Ok(o),
             }
         }
-        if self.pre_release.is_empty() && other.pre_release.is_empty() {
-            return Ok(Ordering::Equal);
+        // prerelease.Compare: no pre-release sorts after any pre-release.
+        match (self.pre_release.is_empty(), other.pre_release.is_empty()) {
+            (true, true) => return Ok(Ordering::Equal),
+            (true, false) => return Ok(Ordering::Greater),
+            (false, true) => return Ok(Ordering::Less),
+            (false, false) if self.pre_release == other.pre_release => return Ok(Ordering::Equal),
+            (false, false) => {}
         }
         Err(Error::Unsupported(format!(
             "go-version pre-release comparison of {:?} and {:?}",
@@ -123,8 +130,10 @@ mod tests {
         // Pre-release only matters when the numbers are equal.
         assert_eq!(lt("8.0.36-0ubuntu0.22.04.1", "8.0.16"), Some(false));
         assert_eq!(lt("5.7.44-log", "8.0.16"), Some(true));
+        assert_eq!(lt("8.0.16-x", "8.0.16"), Some(true));
+        assert_eq!(lt("8.0.16", "8.0.16-x"), Some(false));
         assert!(matches!(
-            parse("8.0.16-x").and_then(|a| a.less_than(&parse("8.0.16")?)),
+            parse("8.0.16-x").and_then(|a| a.less_than(&parse("8.0.16-y")?)),
             Err(Error::Unsupported(_))
         ));
         assert_eq!(

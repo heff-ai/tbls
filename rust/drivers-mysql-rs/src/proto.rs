@@ -6,7 +6,8 @@
 //!   (`utf8mb4_general_ci`), no TLS;
 //! - authentication: `mysql_native_password`, `caching_sha2_password` (fast path, and the
 //!   full path over plain TCP by requesting the server's RSA public key and sending the
-//!   password RSA-OAEP encrypted, exactly as go-sql-driver does), the plugin switch request;
+//!   password RSA-OAEP encrypted, exactly as go-sql-driver does), `sha256_password` (same
+//!   public-key request; MySQL 8.4 switches unknown users to it), the plugin switch request;
 //! - `COM_PING`, `COM_QUERY` (text result sets) for queries without arguments,
 //!   `COM_STMT_PREPARE` / `COM_STMT_EXECUTE` / `COM_STMT_CLOSE` (binary result sets) for
 //!   queries with arguments, as `database/sql` does with go-sql-driver's default
@@ -348,7 +349,9 @@ impl Conn {
         b.pos += 1;
         let mut caps = u32::from(b.u16()?);
         if caps & CLIENT_PROTOCOL_41 == 0 {
-            return Err(Error::Unsupported("server does not speak protocol 4.1".into()));
+            return Err(Error::Unsupported(
+                "server does not speak protocol 4.1".into(),
+            ));
         }
         let mut plugin = String::new();
         if data.len() > b.pos {
@@ -370,6 +373,13 @@ impl Conn {
     fn auth(&self, auth_data: &[u8], plugin: &str) -> Result<Vec<u8>> {
         match plugin {
             "caching_sha2_password" => Ok(auth::scramble_sha256_password(auth_data, &self.passwd)),
+            "sha256_password" => {
+                if self.passwd.is_empty() {
+                    return Ok(vec![0]);
+                }
+                // No TLS and no configured server key: request the public key.
+                Ok(vec![1])
+            }
             "mysql_native_password" => {
                 let s = auth_data.get(..20).ok_or_else(malformed)?;
                 Ok(auth::scramble_password(s, &self.passwd))
@@ -481,6 +491,22 @@ impl Conn {
             }
             auth_data = d;
         }
+        if plugin == "sha256_password" {
+            let auth_data = auth_data.unwrap_or_default();
+            if auth_data.is_empty() {
+                return Ok(());
+            }
+            if !auth_data.windows(10).any(|w| w == b"-----BEGIN") {
+                return Err(match std::str::from_utf8(&auth_data) {
+                    Ok(d) => Error::Go(format!("no Pem data found, data: {d}")),
+                    Err(_) => Error::Unsupported("sha256_password: no PEM data".into()),
+                });
+            }
+            let pub_key = auth::parse_public_key(&auth_data)?;
+            let enc = auth::encrypt_password(&self.passwd, &old_auth_data, &pub_key)?;
+            self.write_packet(&enc)?;
+            return self.read_result_ok();
+        }
         if plugin != "caching_sha2_password" {
             return Ok(());
         }
@@ -511,9 +537,8 @@ impl Conn {
         loop {
             let mut header = [0u8; 4];
             self.stream.read_exact(&mut header).map_err(io_err)?;
-            let len = usize::from(header[0])
-                | usize::from(header[1]) << 8
-                | usize::from(header[2]) << 16;
+            let len =
+                usize::from(header[0]) | usize::from(header[1]) << 8 | usize::from(header[2]) << 16;
             if header[3] != self.sequence {
                 return Err(Error::Unsupported("MySQL packet out of sequence".into()));
             }
@@ -710,9 +735,7 @@ impl Conn {
                             std::str::from_utf8(buf)
                                 .ok()
                                 .and_then(|s| s.parse::<u64>().ok())
-                                .ok_or_else(|| {
-                                    Error::Unsupported("integer column parse".into())
-                                })?,
+                                .ok_or_else(|| Error::Unsupported("integer column parse".into()))?,
                         )
                     } else {
                         Value::Int(parse_int()?)
@@ -783,14 +806,20 @@ impl Conn {
                     b.take(8)?;
                     Value::Other("float64".into())
                 }
-                FIELD_TYPE_DECIMAL | FIELD_TYPE_NEW_DECIMAL | FIELD_TYPE_VARCHAR
-                | FIELD_TYPE_BIT | 0xf7..=0xfd | FIELD_TYPE_STRING | FIELD_TYPE_GEOMETRY
-                | FIELD_TYPE_JSON | FIELD_TYPE_VECTOR => match b.lenenc_str()? {
+                FIELD_TYPE_DECIMAL
+                | FIELD_TYPE_NEW_DECIMAL
+                | FIELD_TYPE_VARCHAR
+                | FIELD_TYPE_BIT
+                | 0xf7..=0xfd
+                | FIELD_TYPE_STRING
+                | FIELD_TYPE_GEOMETRY
+                | FIELD_TYPE_JSON
+                | FIELD_TYPE_VECTOR => match b.lenenc_str()? {
                     Some(s) => Value::Bytes(s.to_vec()),
                     None => Value::Null,
                 },
-                FIELD_TYPE_DATE | FIELD_TYPE_NEW_DATE | FIELD_TYPE_TIME
-                | FIELD_TYPE_TIMESTAMP | FIELD_TYPE_DATE_TIME => {
+                FIELD_TYPE_DATE | FIELD_TYPE_NEW_DATE | FIELD_TYPE_TIME | FIELD_TYPE_TIMESTAMP
+                | FIELD_TYPE_DATE_TIME => {
                     let n = usize::from(b.u8()?);
                     b.take(n)?;
                     Value::Other("temporal value".into())
@@ -928,7 +957,16 @@ mod tests {
 
     #[test]
     fn lenenc() {
-        for n in [0u64, 250, 251, 0xffff, 0x1_0000, 0xff_ffff, 0x100_0000, u64::MAX] {
+        for n in [
+            0u64,
+            250,
+            251,
+            0xffff,
+            0x1_0000,
+            0xff_ffff,
+            0x100_0000,
+            u64::MAX,
+        ] {
             let mut b = Vec::new();
             append_lenenc_int(&mut b, n);
             let got = Buf::new(&b).lenenc_int().ok();

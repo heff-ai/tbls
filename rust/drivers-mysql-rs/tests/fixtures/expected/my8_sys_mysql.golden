@@ -1,0 +1,3024 @@
+{
+  "name": "mysql",
+  "tables": [
+    {
+      "name": "columns_priv",
+      "type": "BASE TABLE",
+      "comment": "Column privileges",
+      "columns": [
+        {
+          "name": "Host",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Db",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "User",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Table_name",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Column_name",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Timestamp",
+          "type": "timestamp",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "extra_def": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "Column_priv",
+          "type": "set('Select','Insert','Update','References')",
+          "nullable": false,
+          "default": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Host, User, Db, Table_name, Column_name) USING BTREE",
+          "table": "columns_priv",
+          "columns": [
+            "Host",
+            "User",
+            "Db",
+            "Table_name",
+            "Column_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Host, User, Db, Table_name, Column_name)",
+          "table": "columns_priv",
+          "columns": [
+            "Host",
+            "User",
+            "Db",
+            "Table_name",
+            "Column_name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `columns_priv` (\n  `Host` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `Db` char(64) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `User` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Table_name` char(64) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Column_name` char(64) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `Column_priv` set('Select','Insert','Update','References') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',\n  PRIMARY KEY (`Host`,`User`,`Db`,`Table_name`,`Column_name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Column privileges'"
+    },
+    {
+      "name": "component",
+      "type": "BASE TABLE",
+      "comment": "Components",
+      "columns": [
+        {
+          "name": "component_id",
+          "type": "int unsigned",
+          "nullable": false,
+          "extra_def": "auto_increment"
+        },
+        {
+          "name": "component_group_id",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "component_urn",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (component_id) USING BTREE",
+          "table": "component",
+          "columns": [
+            "component_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (component_id)",
+          "table": "component",
+          "columns": [
+            "component_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `component` (\n  `component_id` int unsigned NOT NULL AUTO_INCREMENT,\n  `component_group_id` int unsigned NOT NULL,\n  `component_urn` text NOT NULL,\n  PRIMARY KEY (`component_id`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 ROW_FORMAT=DYNAMIC COMMENT='Components'"
+    },
+    {
+      "name": "db",
+      "type": "BASE TABLE",
+      "comment": "Database privileges",
+      "columns": [
+        {
+          "name": "Host",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Db",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "User",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Select_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Insert_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Update_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Delete_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Create_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Drop_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Grant_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "References_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Index_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Alter_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Create_tmp_table_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Lock_tables_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Create_view_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Show_view_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Create_routine_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Alter_routine_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Execute_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Event_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Trigger_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "User",
+          "def": "KEY User (User) USING BTREE",
+          "table": "db",
+          "columns": [
+            "User"
+          ]
+        },
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Host, User, Db) USING BTREE",
+          "table": "db",
+          "columns": [
+            "Host",
+            "User",
+            "Db"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Host, User, Db)",
+          "table": "db",
+          "columns": [
+            "Host",
+            "User",
+            "Db"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `db` (\n  `Host` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `Db` char(64) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `User` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Select_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Insert_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Update_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Delete_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Create_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Drop_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Grant_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `References_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Index_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Alter_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Create_tmp_table_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Lock_tables_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Create_view_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Show_view_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Create_routine_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Alter_routine_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Execute_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Event_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Trigger_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  PRIMARY KEY (`Host`,`User`,`Db`),\n  KEY `User` (`User`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Database privileges'"
+    },
+    {
+      "name": "default_roles",
+      "type": "BASE TABLE",
+      "comment": "Default roles",
+      "columns": [
+        {
+          "name": "HOST",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "USER",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "DEFAULT_ROLE_HOST",
+          "type": "char(255)",
+          "nullable": false,
+          "default": "%"
+        },
+        {
+          "name": "DEFAULT_ROLE_USER",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (HOST, USER, DEFAULT_ROLE_HOST, DEFAULT_ROLE_USER) USING BTREE",
+          "table": "default_roles",
+          "columns": [
+            "HOST",
+            "USER",
+            "DEFAULT_ROLE_HOST",
+            "DEFAULT_ROLE_USER"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (HOST, USER, DEFAULT_ROLE_HOST, DEFAULT_ROLE_USER)",
+          "table": "default_roles",
+          "columns": [
+            "HOST",
+            "USER",
+            "DEFAULT_ROLE_HOST",
+            "DEFAULT_ROLE_USER"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `default_roles` (\n  `HOST` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `USER` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `DEFAULT_ROLE_HOST` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '%',\n  `DEFAULT_ROLE_USER` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  PRIMARY KEY (`HOST`,`USER`,`DEFAULT_ROLE_HOST`,`DEFAULT_ROLE_USER`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Default roles'"
+    },
+    {
+      "name": "engine_cost",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "engine_name",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "device_type",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "cost_name",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "cost_value",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "last_update",
+          "type": "timestamp",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "extra_def": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "comment",
+          "type": "varchar(1024)",
+          "nullable": true
+        },
+        {
+          "name": "default_value",
+          "type": "float",
+          "nullable": true,
+          "extra_def": "GENERATED ALWAYS AS (case `cost_name` when _utf8mb4\\'io_block_read_cost\\' then 1.0 when _utf8mb4\\'memory_block_read_cost\\' then 0.25 else NULL end) VIRTUAL"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (cost_name, engine_name, device_type) USING BTREE",
+          "table": "engine_cost",
+          "columns": [
+            "cost_name",
+            "engine_name",
+            "device_type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (cost_name, engine_name, device_type)",
+          "table": "engine_cost",
+          "columns": [
+            "cost_name",
+            "engine_name",
+            "device_type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `engine_cost` (\n  `engine_name` varchar(64) NOT NULL,\n  `device_type` int NOT NULL,\n  `cost_name` varchar(64) NOT NULL,\n  `cost_value` float DEFAULT NULL,\n  `last_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `comment` varchar(1024) DEFAULT NULL,\n  `default_value` float GENERATED ALWAYS AS ((case `cost_name` when _utf8mb3'io_block_read_cost' then 1.0 when _utf8mb3'memory_block_read_cost' then 0.25 else NULL end)) VIRTUAL,\n  PRIMARY KEY (`cost_name`,`engine_name`,`device_type`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC"
+    },
+    {
+      "name": "func",
+      "type": "BASE TABLE",
+      "comment": "User defined functions",
+      "columns": [
+        {
+          "name": "name",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ret",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "dl",
+          "type": "char(128)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "type",
+          "type": "enum('function','aggregate')",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (name) USING BTREE",
+          "table": "func",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (name)",
+          "table": "func",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `func` (\n  `name` char(64) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `ret` tinyint NOT NULL DEFAULT '0',\n  `dl` char(128) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `type` enum('function','aggregate') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,\n  PRIMARY KEY (`name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='User defined functions'"
+    },
+    {
+      "name": "general_log",
+      "type": "BASE TABLE",
+      "comment": "General log",
+      "columns": [
+        {
+          "name": "event_time",
+          "type": "timestamp(6)",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP(6)",
+          "extra_def": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP(6)"
+        },
+        {
+          "name": "user_host",
+          "type": "mediumtext",
+          "nullable": false
+        },
+        {
+          "name": "thread_id",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "server_id",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "command_type",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "argument",
+          "type": "mediumblob",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE `general_log` (\n  `event_time` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),\n  `user_host` mediumtext NOT NULL,\n  `thread_id` bigint unsigned NOT NULL,\n  `server_id` int unsigned NOT NULL,\n  `command_type` varchar(64) NOT NULL,\n  `argument` mediumblob NOT NULL\n) ENGINE=CSV DEFAULT CHARSET=utf8mb3 COMMENT='General log'"
+    },
+    {
+      "name": "global_grants",
+      "type": "BASE TABLE",
+      "comment": "Extended global grants",
+      "columns": [
+        {
+          "name": "USER",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "HOST",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PRIV",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "WITH_GRANT_OPTION",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (USER, HOST, PRIV) USING BTREE",
+          "table": "global_grants",
+          "columns": [
+            "USER",
+            "HOST",
+            "PRIV"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (USER, HOST, PRIV)",
+          "table": "global_grants",
+          "columns": [
+            "USER",
+            "HOST",
+            "PRIV"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `global_grants` (\n  `USER` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `HOST` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `PRIV` char(32) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',\n  `WITH_GRANT_OPTION` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  PRIMARY KEY (`USER`,`HOST`,`PRIV`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Extended global grants'"
+    },
+    {
+      "name": "gtid_executed",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "source_uuid",
+          "type": "char(36)",
+          "nullable": false,
+          "comment": "uuid of the source where the transaction was originally executed."
+        },
+        {
+          "name": "interval_start",
+          "type": "bigint",
+          "nullable": false,
+          "comment": "First number of interval."
+        },
+        {
+          "name": "interval_end",
+          "type": "bigint",
+          "nullable": false,
+          "comment": "Last number of interval."
+        },
+        {
+          "name": "gtid_tag",
+          "type": "char(32)",
+          "nullable": false,
+          "comment": "GTID Tag."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (source_uuid, gtid_tag, interval_start) USING BTREE",
+          "table": "gtid_executed",
+          "columns": [
+            "source_uuid",
+            "gtid_tag",
+            "interval_start"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (source_uuid, gtid_tag, interval_start)",
+          "table": "gtid_executed",
+          "columns": [
+            "source_uuid",
+            "gtid_tag",
+            "interval_start"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `gtid_executed` (\n  `source_uuid` char(36) NOT NULL COMMENT 'uuid of the source where the transaction was originally executed.',\n  `interval_start` bigint NOT NULL COMMENT 'First number of interval.',\n  `interval_end` bigint NOT NULL COMMENT 'Last number of interval.',\n  `gtid_tag` char(32) NOT NULL COMMENT 'GTID Tag.',\n  PRIMARY KEY (`source_uuid`,`gtid_tag`,`interval_start`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC"
+    },
+    {
+      "name": "help_category",
+      "type": "BASE TABLE",
+      "comment": "help categories",
+      "columns": [
+        {
+          "name": "help_category_id",
+          "type": "smallint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "char(64)",
+          "nullable": false
+        },
+        {
+          "name": "parent_category_id",
+          "type": "smallint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "url",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (help_category_id) USING BTREE",
+          "table": "help_category",
+          "columns": [
+            "help_category_id"
+          ]
+        },
+        {
+          "name": "name",
+          "def": "UNIQUE KEY name (name) USING BTREE",
+          "table": "help_category",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "name",
+          "type": "UNIQUE",
+          "def": "UNIQUE KEY name (name)",
+          "table": "help_category",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (help_category_id)",
+          "table": "help_category",
+          "columns": [
+            "help_category_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `help_category` (\n  `help_category_id` smallint unsigned NOT NULL,\n  `name` char(64) NOT NULL,\n  `parent_category_id` smallint unsigned DEFAULT NULL,\n  `url` text NOT NULL,\n  PRIMARY KEY (`help_category_id`),\n  UNIQUE KEY `name` (`name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='help categories'"
+    },
+    {
+      "name": "help_keyword",
+      "type": "BASE TABLE",
+      "comment": "help keywords",
+      "columns": [
+        {
+          "name": "help_keyword_id",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "char(64)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (help_keyword_id) USING BTREE",
+          "table": "help_keyword",
+          "columns": [
+            "help_keyword_id"
+          ]
+        },
+        {
+          "name": "name",
+          "def": "UNIQUE KEY name (name) USING BTREE",
+          "table": "help_keyword",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "name",
+          "type": "UNIQUE",
+          "def": "UNIQUE KEY name (name)",
+          "table": "help_keyword",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (help_keyword_id)",
+          "table": "help_keyword",
+          "columns": [
+            "help_keyword_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `help_keyword` (\n  `help_keyword_id` int unsigned NOT NULL,\n  `name` char(64) NOT NULL,\n  PRIMARY KEY (`help_keyword_id`),\n  UNIQUE KEY `name` (`name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='help keywords'"
+    },
+    {
+      "name": "help_relation",
+      "type": "BASE TABLE",
+      "comment": "keyword-topic relation",
+      "columns": [
+        {
+          "name": "help_topic_id",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "help_keyword_id",
+          "type": "int unsigned",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (help_keyword_id, help_topic_id) USING BTREE",
+          "table": "help_relation",
+          "columns": [
+            "help_keyword_id",
+            "help_topic_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (help_keyword_id, help_topic_id)",
+          "table": "help_relation",
+          "columns": [
+            "help_keyword_id",
+            "help_topic_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `help_relation` (\n  `help_topic_id` int unsigned NOT NULL,\n  `help_keyword_id` int unsigned NOT NULL,\n  PRIMARY KEY (`help_keyword_id`,`help_topic_id`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='keyword-topic relation'"
+    },
+    {
+      "name": "help_topic",
+      "type": "BASE TABLE",
+      "comment": "help topics",
+      "columns": [
+        {
+          "name": "help_topic_id",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "char(64)",
+          "nullable": false
+        },
+        {
+          "name": "help_category_id",
+          "type": "smallint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "example",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "url",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (help_topic_id) USING BTREE",
+          "table": "help_topic",
+          "columns": [
+            "help_topic_id"
+          ]
+        },
+        {
+          "name": "name",
+          "def": "UNIQUE KEY name (name) USING BTREE",
+          "table": "help_topic",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "name",
+          "type": "UNIQUE",
+          "def": "UNIQUE KEY name (name)",
+          "table": "help_topic",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (help_topic_id)",
+          "table": "help_topic",
+          "columns": [
+            "help_topic_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `help_topic` (\n  `help_topic_id` int unsigned NOT NULL,\n  `name` char(64) NOT NULL,\n  `help_category_id` smallint unsigned NOT NULL,\n  `description` text NOT NULL,\n  `example` text NOT NULL,\n  `url` text NOT NULL,\n  PRIMARY KEY (`help_topic_id`),\n  UNIQUE KEY `name` (`name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='help topics'"
+    },
+    {
+      "name": "innodb_index_stats",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "database_name",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "table_name",
+          "type": "varchar(199)",
+          "nullable": false
+        },
+        {
+          "name": "index_name",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "last_update",
+          "type": "timestamp",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "extra_def": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "stat_name",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "stat_value",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "sample_size",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "stat_description",
+          "type": "varchar(1024)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (database_name, table_name, index_name, stat_name) USING BTREE",
+          "table": "innodb_index_stats",
+          "columns": [
+            "database_name",
+            "table_name",
+            "index_name",
+            "stat_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (database_name, table_name, index_name, stat_name)",
+          "table": "innodb_index_stats",
+          "columns": [
+            "database_name",
+            "table_name",
+            "index_name",
+            "stat_name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `innodb_index_stats` (\n  `database_name` varchar(64) COLLATE utf8mb3_bin NOT NULL,\n  `table_name` varchar(199) COLLATE utf8mb3_bin NOT NULL,\n  `index_name` varchar(64) COLLATE utf8mb3_bin NOT NULL,\n  `last_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `stat_name` varchar(64) COLLATE utf8mb3_bin NOT NULL,\n  `stat_value` bigint unsigned NOT NULL,\n  `sample_size` bigint unsigned DEFAULT NULL,\n  `stat_description` varchar(1024) COLLATE utf8mb3_bin NOT NULL,\n  PRIMARY KEY (`database_name`,`table_name`,`index_name`,`stat_name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC"
+    },
+    {
+      "name": "innodb_table_stats",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "database_name",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "table_name",
+          "type": "varchar(199)",
+          "nullable": false
+        },
+        {
+          "name": "last_update",
+          "type": "timestamp",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "extra_def": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "n_rows",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "clustered_index_size",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "sum_of_other_index_sizes",
+          "type": "bigint unsigned",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (database_name, table_name) USING BTREE",
+          "table": "innodb_table_stats",
+          "columns": [
+            "database_name",
+            "table_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (database_name, table_name)",
+          "table": "innodb_table_stats",
+          "columns": [
+            "database_name",
+            "table_name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `innodb_table_stats` (\n  `database_name` varchar(64) COLLATE utf8mb3_bin NOT NULL,\n  `table_name` varchar(199) COLLATE utf8mb3_bin NOT NULL,\n  `last_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `n_rows` bigint unsigned NOT NULL,\n  `clustered_index_size` bigint unsigned NOT NULL,\n  `sum_of_other_index_sizes` bigint unsigned NOT NULL,\n  PRIMARY KEY (`database_name`,`table_name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC"
+    },
+    {
+      "name": "ndb_binlog_index",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "Position",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "File",
+          "type": "varchar(255)",
+          "nullable": false
+        },
+        {
+          "name": "epoch",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "inserts",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "updates",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "deletes",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "schemaops",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "orig_server_id",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "orig_epoch",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "gci",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "next_position",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "next_file",
+          "type": "varchar(255)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (epoch, orig_server_id, orig_epoch) USING BTREE",
+          "table": "ndb_binlog_index",
+          "columns": [
+            "epoch",
+            "orig_server_id",
+            "orig_epoch"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (epoch, orig_server_id, orig_epoch)",
+          "table": "ndb_binlog_index",
+          "columns": [
+            "epoch",
+            "orig_server_id",
+            "orig_epoch"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `ndb_binlog_index` (\n  `Position` bigint unsigned NOT NULL,\n  `File` varchar(255) NOT NULL,\n  `epoch` bigint unsigned NOT NULL,\n  `inserts` int unsigned NOT NULL,\n  `updates` int unsigned NOT NULL,\n  `deletes` int unsigned NOT NULL,\n  `schemaops` int unsigned NOT NULL,\n  `orig_server_id` int unsigned NOT NULL,\n  `orig_epoch` bigint unsigned NOT NULL,\n  `gci` int unsigned NOT NULL,\n  `next_position` bigint unsigned NOT NULL,\n  `next_file` varchar(255) NOT NULL,\n  PRIMARY KEY (`epoch`,`orig_server_id`,`orig_epoch`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=latin1 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC"
+    },
+    {
+      "name": "password_history",
+      "type": "BASE TABLE",
+      "comment": "Password history for user accounts",
+      "columns": [
+        {
+          "name": "Host",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "User",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Password_timestamp",
+          "type": "timestamp(6)",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP(6)",
+          "extra_def": "DEFAULT_GENERATED"
+        },
+        {
+          "name": "Password",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Host, User, Password_timestamp) USING BTREE",
+          "table": "password_history",
+          "columns": [
+            "Host",
+            "User",
+            "Password_timestamp"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Host, User, Password_timestamp)",
+          "table": "password_history",
+          "columns": [
+            "Host",
+            "User",
+            "Password_timestamp"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `password_history` (\n  `Host` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `User` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Password_timestamp` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  `Password` text COLLATE utf8mb3_bin,\n  PRIMARY KEY (`Host`,`User`,`Password_timestamp` DESC)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Password history for user accounts'"
+    },
+    {
+      "name": "plugin",
+      "type": "BASE TABLE",
+      "comment": "MySQL plugins",
+      "columns": [
+        {
+          "name": "name",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "dl",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (name) USING BTREE",
+          "table": "plugin",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (name)",
+          "table": "plugin",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `plugin` (\n  `name` varchar(64) NOT NULL DEFAULT '',\n  `dl` varchar(128) NOT NULL DEFAULT '',\n  PRIMARY KEY (`name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='MySQL plugins'"
+    },
+    {
+      "name": "procs_priv",
+      "type": "BASE TABLE",
+      "comment": "Procedure privileges",
+      "columns": [
+        {
+          "name": "Host",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Db",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "User",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Routine_name",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Routine_type",
+          "type": "enum('FUNCTION','PROCEDURE')",
+          "nullable": false
+        },
+        {
+          "name": "Grantor",
+          "type": "varchar(288)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Proc_priv",
+          "type": "set('Execute','Alter Routine','Grant')",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Timestamp",
+          "type": "timestamp",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "extra_def": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Grantor",
+          "def": "KEY Grantor (Grantor) USING BTREE",
+          "table": "procs_priv",
+          "columns": [
+            "Grantor"
+          ]
+        },
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Host, User, Db, Routine_name, Routine_type) USING BTREE",
+          "table": "procs_priv",
+          "columns": [
+            "Host",
+            "User",
+            "Db",
+            "Routine_name",
+            "Routine_type"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Host, User, Db, Routine_name, Routine_type)",
+          "table": "procs_priv",
+          "columns": [
+            "Host",
+            "User",
+            "Db",
+            "Routine_name",
+            "Routine_type"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `procs_priv` (\n  `Host` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `Db` char(64) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `User` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Routine_name` char(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',\n  `Routine_type` enum('FUNCTION','PROCEDURE') COLLATE utf8mb3_bin NOT NULL,\n  `Grantor` varchar(288) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Proc_priv` set('Execute','Alter Routine','Grant') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',\n  `Timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  PRIMARY KEY (`Host`,`User`,`Db`,`Routine_name`,`Routine_type`),\n  KEY `Grantor` (`Grantor`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Procedure privileges'"
+    },
+    {
+      "name": "proxies_priv",
+      "type": "BASE TABLE",
+      "comment": "User proxy privileges",
+      "columns": [
+        {
+          "name": "Host",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "User",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Proxied_host",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Proxied_user",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "With_grant",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "Grantor",
+          "type": "varchar(288)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Timestamp",
+          "type": "timestamp",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "extra_def": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Grantor",
+          "def": "KEY Grantor (Grantor) USING BTREE",
+          "table": "proxies_priv",
+          "columns": [
+            "Grantor"
+          ]
+        },
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Host, User, Proxied_host, Proxied_user) USING BTREE",
+          "table": "proxies_priv",
+          "columns": [
+            "Host",
+            "User",
+            "Proxied_host",
+            "Proxied_user"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Host, User, Proxied_host, Proxied_user)",
+          "table": "proxies_priv",
+          "columns": [
+            "Host",
+            "User",
+            "Proxied_host",
+            "Proxied_user"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `proxies_priv` (\n  `Host` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `User` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Proxied_host` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `Proxied_user` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `With_grant` tinyint(1) NOT NULL DEFAULT '0',\n  `Grantor` varchar(288) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  PRIMARY KEY (`Host`,`User`,`Proxied_host`,`Proxied_user`),\n  KEY `Grantor` (`Grantor`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='User proxy privileges'"
+    },
+    {
+      "name": "replication_asynchronous_connection_failover",
+      "type": "BASE TABLE",
+      "comment": "The source configuration details",
+      "columns": [
+        {
+          "name": "Channel_name",
+          "type": "char(64)",
+          "nullable": false,
+          "comment": "The replication channel name that connects source and replica."
+        },
+        {
+          "name": "Host",
+          "type": "char(255)",
+          "nullable": false,
+          "comment": "The source hostname that the replica will attempt to switch over the replication connection to in case of a failure."
+        },
+        {
+          "name": "Port",
+          "type": "int unsigned",
+          "nullable": false,
+          "comment": "The source port that the replica will attempt to switch over the replication connection to in case of a failure."
+        },
+        {
+          "name": "Network_namespace",
+          "type": "char(64)",
+          "nullable": false,
+          "comment": "The source network namespace that the replica will attempt to switch over the replication connection to in case of a failure. If its value is empty, connections use the default (global) namespace."
+        },
+        {
+          "name": "Weight",
+          "type": "tinyint unsigned",
+          "nullable": false,
+          "comment": "The order in which the replica shall try to switch the connection over to when there are failures. Weight can be set to a number between 1 and 100, where 100 is the highest weight and 1 the lowest."
+        },
+        {
+          "name": "Managed_name",
+          "type": "char(64)",
+          "nullable": false,
+          "default": "",
+          "comment": "The name of the group which this server belongs to."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Channel_name",
+          "def": "KEY Channel_name (Channel_name, Managed_name) USING BTREE",
+          "table": "replication_asynchronous_connection_failover",
+          "columns": [
+            "Channel_name",
+            "Managed_name"
+          ]
+        },
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Channel_name, Host, Port, Network_namespace, Managed_name) USING BTREE",
+          "table": "replication_asynchronous_connection_failover",
+          "columns": [
+            "Channel_name",
+            "Host",
+            "Port",
+            "Network_namespace",
+            "Managed_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Channel_name, Host, Port, Network_namespace, Managed_name)",
+          "table": "replication_asynchronous_connection_failover",
+          "columns": [
+            "Channel_name",
+            "Host",
+            "Port",
+            "Network_namespace",
+            "Managed_name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `replication_asynchronous_connection_failover` (\n  `Channel_name` char(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL COMMENT 'The replication channel name that connects source and replica.',\n  `Host` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL COMMENT 'The source hostname that the replica will attempt to switch over the replication connection to in case of a failure.',\n  `Port` int unsigned NOT NULL COMMENT 'The source port that the replica will attempt to switch over the replication connection to in case of a failure.',\n  `Network_namespace` char(64) NOT NULL COMMENT 'The source network namespace that the replica will attempt to switch over the replication connection to in case of a failure. If its value is empty, connections use the default (global) namespace.',\n  `Weight` tinyint unsigned NOT NULL COMMENT 'The order in which the replica shall try to switch the connection over to when there are failures. Weight can be set to a number between 1 and 100, where 100 is the highest weight and 1 the lowest.',\n  `Managed_name` char(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '' COMMENT 'The name of the group which this server belongs to.',\n  PRIMARY KEY (`Channel_name`,`Host`,`Port`,`Network_namespace`,`Managed_name`),\n  KEY `Channel_name` (`Channel_name`,`Managed_name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='The source configuration details'"
+    },
+    {
+      "name": "replication_asynchronous_connection_failover_managed",
+      "type": "BASE TABLE",
+      "comment": "The managed source configuration details",
+      "columns": [
+        {
+          "name": "Channel_name",
+          "type": "char(64)",
+          "nullable": false,
+          "comment": "The replication channel name that connects source and replica."
+        },
+        {
+          "name": "Managed_name",
+          "type": "char(64)",
+          "nullable": false,
+          "default": "",
+          "comment": "The name of the source which needs to be managed."
+        },
+        {
+          "name": "Managed_type",
+          "type": "char(64)",
+          "nullable": false,
+          "default": "",
+          "comment": "Determines the managed type."
+        },
+        {
+          "name": "Configuration",
+          "type": "json",
+          "nullable": true,
+          "comment": "The data to help manage group. For Managed_type = GroupReplication, Configuration value should contain {\"Primary_weight\": 80, \"Secondary_weight\": 60}, so that it assigns weight=80 to PRIMARY of the group, and weight=60 for rest of the members in mysql.replication_asynchronous_connection_failover table."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Channel_name, Managed_name) USING BTREE",
+          "table": "replication_asynchronous_connection_failover_managed",
+          "columns": [
+            "Channel_name",
+            "Managed_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Channel_name, Managed_name)",
+          "table": "replication_asynchronous_connection_failover_managed",
+          "columns": [
+            "Channel_name",
+            "Managed_name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `replication_asynchronous_connection_failover_managed` (\n  `Channel_name` char(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL COMMENT 'The replication channel name that connects source and replica.',\n  `Managed_name` char(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '' COMMENT 'The name of the source which needs to be managed.',\n  `Managed_type` char(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '' COMMENT 'Determines the managed type.',\n  `Configuration` json DEFAULT NULL COMMENT 'The data to help manage group. For Managed_type = GroupReplication, Configuration value should contain {\"Primary_weight\": 80, \"Secondary_weight\": 60}, so that it assigns weight=80 to PRIMARY of the group, and weight=60 for rest of the members in mysql.replication_asynchronous_connection_failover table.',\n  PRIMARY KEY (`Channel_name`,`Managed_name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='The managed source configuration details'"
+    },
+    {
+      "name": "replication_group_configuration_version",
+      "type": "BASE TABLE",
+      "comment": "The group configuration version.",
+      "columns": [
+        {
+          "name": "name",
+          "type": "char(255)",
+          "nullable": false,
+          "comment": "The configuration name."
+        },
+        {
+          "name": "version",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "comment": "The version of the configuration name."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (name) USING BTREE",
+          "table": "replication_group_configuration_version",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (name)",
+          "table": "replication_group_configuration_version",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `replication_group_configuration_version` (\n  `name` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL COMMENT 'The configuration name.',\n  `version` bigint unsigned NOT NULL COMMENT 'The version of the configuration name.',\n  PRIMARY KEY (`name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='The group configuration version.'"
+    },
+    {
+      "name": "replication_group_member_actions",
+      "type": "BASE TABLE",
+      "comment": "The member actions configuration.",
+      "columns": [
+        {
+          "name": "name",
+          "type": "char(255)",
+          "nullable": false,
+          "comment": "The action name."
+        },
+        {
+          "name": "event",
+          "type": "char(64)",
+          "nullable": false,
+          "comment": "The event that will trigger the action."
+        },
+        {
+          "name": "enabled",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "comment": "Whether the action is enabled."
+        },
+        {
+          "name": "type",
+          "type": "char(64)",
+          "nullable": false,
+          "comment": "The action type."
+        },
+        {
+          "name": "priority",
+          "type": "tinyint unsigned",
+          "nullable": false,
+          "comment": "The order on which the action will be run, value between 1 and 100, lower values first."
+        },
+        {
+          "name": "error_handling",
+          "type": "char(64)",
+          "nullable": false,
+          "comment": "On errors during the action will be handled: IGNORE, CRITICAL."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "event",
+          "def": "KEY event (event) USING BTREE",
+          "table": "replication_group_member_actions",
+          "columns": [
+            "event"
+          ]
+        },
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (name, event) USING BTREE",
+          "table": "replication_group_member_actions",
+          "columns": [
+            "name",
+            "event"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (name, event)",
+          "table": "replication_group_member_actions",
+          "columns": [
+            "name",
+            "event"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `replication_group_member_actions` (\n  `name` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL COMMENT 'The action name.',\n  `event` char(64) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL COMMENT 'The event that will trigger the action.',\n  `enabled` tinyint(1) NOT NULL COMMENT 'Whether the action is enabled.',\n  `type` char(64) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL COMMENT 'The action type.',\n  `priority` tinyint unsigned NOT NULL COMMENT 'The order on which the action will be run, value between 1 and 100, lower values first.',\n  `error_handling` char(64) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL COMMENT 'On errors during the action will be handled: IGNORE, CRITICAL.',\n  PRIMARY KEY (`name`,`event`),\n  KEY `event` (`event`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='The member actions configuration.'"
+    },
+    {
+      "name": "role_edges",
+      "type": "BASE TABLE",
+      "comment": "Role hierarchy and role grants",
+      "columns": [
+        {
+          "name": "FROM_HOST",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "FROM_USER",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TO_HOST",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TO_USER",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "WITH_ADMIN_OPTION",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (FROM_HOST, FROM_USER, TO_HOST, TO_USER) USING BTREE",
+          "table": "role_edges",
+          "columns": [
+            "FROM_HOST",
+            "FROM_USER",
+            "TO_HOST",
+            "TO_USER"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (FROM_HOST, FROM_USER, TO_HOST, TO_USER)",
+          "table": "role_edges",
+          "columns": [
+            "FROM_HOST",
+            "FROM_USER",
+            "TO_HOST",
+            "TO_USER"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `role_edges` (\n  `FROM_HOST` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `FROM_USER` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `TO_HOST` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `TO_USER` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `WITH_ADMIN_OPTION` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  PRIMARY KEY (`FROM_HOST`,`FROM_USER`,`TO_HOST`,`TO_USER`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Role hierarchy and role grants'"
+    },
+    {
+      "name": "server_cost",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "cost_name",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "cost_value",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "last_update",
+          "type": "timestamp",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "extra_def": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "comment",
+          "type": "varchar(1024)",
+          "nullable": true
+        },
+        {
+          "name": "default_value",
+          "type": "float",
+          "nullable": true,
+          "extra_def": "GENERATED ALWAYS AS (case `cost_name` when _utf8mb4\\'disk_temptable_create_cost\\' then 20.0 when _utf8mb4\\'disk_temptable_row_cost\\' then 0.5 when _utf8mb4\\'key_compare_cost\\' then 0.05 when _utf8mb4\\'memory_temptable_create_cost\\' then 1.0 when _utf8mb4\\'memory_temptable_row_cost\\' then 0.1 when _utf8mb4\\'row_evaluate_cost\\' then 0.1 else NULL end) VIRTUAL"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (cost_name) USING BTREE",
+          "table": "server_cost",
+          "columns": [
+            "cost_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (cost_name)",
+          "table": "server_cost",
+          "columns": [
+            "cost_name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `server_cost` (\n  `cost_name` varchar(64) NOT NULL,\n  `cost_value` float DEFAULT NULL,\n  `last_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `comment` varchar(1024) DEFAULT NULL,\n  `default_value` float GENERATED ALWAYS AS ((case `cost_name` when _utf8mb3'disk_temptable_create_cost' then 20.0 when _utf8mb3'disk_temptable_row_cost' then 0.5 when _utf8mb3'key_compare_cost' then 0.05 when _utf8mb3'memory_temptable_create_cost' then 1.0 when _utf8mb3'memory_temptable_row_cost' then 0.1 when _utf8mb3'row_evaluate_cost' then 0.1 else NULL end)) VIRTUAL,\n  PRIMARY KEY (`cost_name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC"
+    },
+    {
+      "name": "servers",
+      "type": "BASE TABLE",
+      "comment": "MySQL Foreign Servers table",
+      "columns": [
+        {
+          "name": "Server_name",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Host",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Db",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Username",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Password",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Port",
+          "type": "int",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "Socket",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Wrapper",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Owner",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Server_name) USING BTREE",
+          "table": "servers",
+          "columns": [
+            "Server_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Server_name)",
+          "table": "servers",
+          "columns": [
+            "Server_name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `servers` (\n  `Server_name` char(64) NOT NULL DEFAULT '',\n  `Host` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `Db` char(64) NOT NULL DEFAULT '',\n  `Username` char(64) NOT NULL DEFAULT '',\n  `Password` char(64) NOT NULL DEFAULT '',\n  `Port` int NOT NULL DEFAULT '0',\n  `Socket` char(64) NOT NULL DEFAULT '',\n  `Wrapper` char(64) NOT NULL DEFAULT '',\n  `Owner` char(64) NOT NULL DEFAULT '',\n  PRIMARY KEY (`Server_name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='MySQL Foreign Servers table'"
+    },
+    {
+      "name": "slave_master_info",
+      "type": "BASE TABLE",
+      "comment": "Master Information",
+      "columns": [
+        {
+          "name": "Number_of_lines",
+          "type": "int unsigned",
+          "nullable": false,
+          "comment": "Number of lines in the file."
+        },
+        {
+          "name": "Master_log_name",
+          "type": "text",
+          "nullable": false,
+          "comment": "The name of the master binary log currently being read from the master."
+        },
+        {
+          "name": "Master_log_pos",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "comment": "The master log position of the last read event."
+        },
+        {
+          "name": "Host",
+          "type": "varchar(255)",
+          "nullable": true,
+          "comment": "The host name of the source."
+        },
+        {
+          "name": "User_name",
+          "type": "text",
+          "nullable": true,
+          "comment": "The user name used to connect to the master."
+        },
+        {
+          "name": "User_password",
+          "type": "text",
+          "nullable": true,
+          "comment": "The password used to connect to the master."
+        },
+        {
+          "name": "Port",
+          "type": "int unsigned",
+          "nullable": false,
+          "comment": "The network port used to connect to the master."
+        },
+        {
+          "name": "Connect_retry",
+          "type": "int unsigned",
+          "nullable": false,
+          "comment": "The period (in seconds) that the slave will wait before trying to reconnect to the master."
+        },
+        {
+          "name": "Enabled_ssl",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "comment": "Indicates whether the server supports SSL connections."
+        },
+        {
+          "name": "Ssl_ca",
+          "type": "text",
+          "nullable": true,
+          "comment": "The file used for the Certificate Authority (CA) certificate."
+        },
+        {
+          "name": "Ssl_capath",
+          "type": "text",
+          "nullable": true,
+          "comment": "The path to the Certificate Authority (CA) certificates."
+        },
+        {
+          "name": "Ssl_cert",
+          "type": "text",
+          "nullable": true,
+          "comment": "The name of the SSL certificate file."
+        },
+        {
+          "name": "Ssl_cipher",
+          "type": "text",
+          "nullable": true,
+          "comment": "The name of the cipher in use for the SSL connection."
+        },
+        {
+          "name": "Ssl_key",
+          "type": "text",
+          "nullable": true,
+          "comment": "The name of the SSL key file."
+        },
+        {
+          "name": "Ssl_verify_server_cert",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "comment": "Whether to verify the server certificate."
+        },
+        {
+          "name": "Heartbeat",
+          "type": "float",
+          "nullable": false
+        },
+        {
+          "name": "Bind",
+          "type": "text",
+          "nullable": true,
+          "comment": "Displays which interface is employed when connecting to the MySQL server"
+        },
+        {
+          "name": "Ignored_server_ids",
+          "type": "text",
+          "nullable": true,
+          "comment": "The number of server IDs to be ignored, followed by the actual server IDs"
+        },
+        {
+          "name": "Uuid",
+          "type": "text",
+          "nullable": true,
+          "comment": "The master server uuid."
+        },
+        {
+          "name": "Retry_count",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "comment": "Number of reconnect attempts, to the master, before giving up."
+        },
+        {
+          "name": "Ssl_crl",
+          "type": "text",
+          "nullable": true,
+          "comment": "The file used for the Certificate Revocation List (CRL)"
+        },
+        {
+          "name": "Ssl_crlpath",
+          "type": "text",
+          "nullable": true,
+          "comment": "The path used for Certificate Revocation List (CRL) files"
+        },
+        {
+          "name": "Enabled_auto_position",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "comment": "Indicates whether GTIDs will be used to retrieve events from the master."
+        },
+        {
+          "name": "Channel_name",
+          "type": "varchar(64)",
+          "nullable": false,
+          "comment": "The channel on which the replica is connected to a source. Used in Multisource Replication"
+        },
+        {
+          "name": "Tls_version",
+          "type": "text",
+          "nullable": true,
+          "comment": "Tls version"
+        },
+        {
+          "name": "Public_key_path",
+          "type": "text",
+          "nullable": true,
+          "comment": "The file containing public key of master server."
+        },
+        {
+          "name": "Get_public_key",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "comment": "Preference to get public key from master."
+        },
+        {
+          "name": "Network_namespace",
+          "type": "text",
+          "nullable": true,
+          "comment": "Network namespace used for communication with the master server."
+        },
+        {
+          "name": "Master_compression_algorithm",
+          "type": "varchar(64)",
+          "nullable": false,
+          "comment": "Compression algorithm supported for data transfer between source and replica."
+        },
+        {
+          "name": "Master_zstd_compression_level",
+          "type": "int unsigned",
+          "nullable": false,
+          "comment": "Compression level associated with zstd compression algorithm."
+        },
+        {
+          "name": "Tls_ciphersuites",
+          "type": "text",
+          "nullable": true,
+          "comment": "Ciphersuites used for TLS 1.3 communication with the master server."
+        },
+        {
+          "name": "Source_connection_auto_failover",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "default": "0",
+          "comment": "Indicates whether the channel connection failover is enabled."
+        },
+        {
+          "name": "Gtid_only",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "default": "0",
+          "comment": "Indicates if this channel only uses GTIDs and does not persist positions."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Channel_name) USING BTREE",
+          "table": "slave_master_info",
+          "columns": [
+            "Channel_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Channel_name)",
+          "table": "slave_master_info",
+          "columns": [
+            "Channel_name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `slave_master_info` (\n  `Number_of_lines` int unsigned NOT NULL COMMENT 'Number of lines in the file.',\n  `Master_log_name` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin NOT NULL COMMENT 'The name of the master binary log currently being read from the master.',\n  `Master_log_pos` bigint unsigned NOT NULL COMMENT 'The master log position of the last read event.',\n  `Host` varchar(255) CHARACTER SET ascii COLLATE ascii_general_ci DEFAULT NULL COMMENT 'The host name of the source.',\n  `User_name` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The user name used to connect to the master.',\n  `User_password` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The password used to connect to the master.',\n  `Port` int unsigned NOT NULL COMMENT 'The network port used to connect to the master.',\n  `Connect_retry` int unsigned NOT NULL COMMENT 'The period (in seconds) that the slave will wait before trying to reconnect to the master.',\n  `Enabled_ssl` tinyint(1) NOT NULL COMMENT 'Indicates whether the server supports SSL connections.',\n  `Ssl_ca` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The file used for the Certificate Authority (CA) certificate.',\n  `Ssl_capath` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The path to the Certificate Authority (CA) certificates.',\n  `Ssl_cert` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The name of the SSL certificate file.',\n  `Ssl_cipher` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The name of the cipher in use for the SSL connection.',\n  `Ssl_key` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The name of the SSL key file.',\n  `Ssl_verify_server_cert` tinyint(1) NOT NULL COMMENT 'Whether to verify the server certificate.',\n  `Heartbeat` float NOT NULL,\n  `Bind` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'Displays which interface is employed when connecting to the MySQL server',\n  `Ignored_server_ids` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The number of server IDs to be ignored, followed by the actual server IDs',\n  `Uuid` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The master server uuid.',\n  `Retry_count` bigint unsigned NOT NULL COMMENT 'Number of reconnect attempts, to the master, before giving up.',\n  `Ssl_crl` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The file used for the Certificate Revocation List (CRL)',\n  `Ssl_crlpath` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The path used for Certificate Revocation List (CRL) files',\n  `Enabled_auto_position` tinyint(1) NOT NULL COMMENT 'Indicates whether GTIDs will be used to retrieve events from the master.',\n  `Channel_name` varchar(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL COMMENT 'The channel on which the replica is connected to a source. Used in Multisource Replication',\n  `Tls_version` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'Tls version',\n  `Public_key_path` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The file containing public key of master server.',\n  `Get_public_key` tinyint(1) NOT NULL COMMENT 'Preference to get public key from master.',\n  `Network_namespace` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'Network namespace used for communication with the master server.',\n  `Master_compression_algorithm` varchar(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_bin NOT NULL COMMENT 'Compression algorithm supported for data transfer between source and replica.',\n  `Master_zstd_compression_level` int unsigned NOT NULL COMMENT 'Compression level associated with zstd compression algorithm.',\n  `Tls_ciphersuites` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'Ciphersuites used for TLS 1.3 communication with the master server.',\n  `Source_connection_auto_failover` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Indicates whether the channel connection failover is enabled.',\n  `Gtid_only` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Indicates if this channel only uses GTIDs and does not persist positions.',\n  PRIMARY KEY (`Channel_name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Master Information'"
+    },
+    {
+      "name": "slave_relay_log_info",
+      "type": "BASE TABLE",
+      "comment": "Relay Log Information",
+      "columns": [
+        {
+          "name": "Number_of_lines",
+          "type": "int unsigned",
+          "nullable": false,
+          "comment": "Number of lines in the file or rows in the table. Used to version table definitions."
+        },
+        {
+          "name": "Relay_log_name",
+          "type": "text",
+          "nullable": true,
+          "comment": "The name of the current relay log file."
+        },
+        {
+          "name": "Relay_log_pos",
+          "type": "bigint unsigned",
+          "nullable": true,
+          "comment": "The relay log position of the last executed event."
+        },
+        {
+          "name": "Master_log_name",
+          "type": "text",
+          "nullable": true,
+          "comment": "The name of the master binary log file from which the events in the relay log file were read."
+        },
+        {
+          "name": "Master_log_pos",
+          "type": "bigint unsigned",
+          "nullable": true,
+          "comment": "The master log position of the last executed event."
+        },
+        {
+          "name": "Sql_delay",
+          "type": "int",
+          "nullable": true,
+          "comment": "The number of seconds that the slave must lag behind the master."
+        },
+        {
+          "name": "Number_of_workers",
+          "type": "int unsigned",
+          "nullable": true
+        },
+        {
+          "name": "Id",
+          "type": "int unsigned",
+          "nullable": true,
+          "comment": "Internal Id that uniquely identifies this record."
+        },
+        {
+          "name": "Channel_name",
+          "type": "varchar(64)",
+          "nullable": false,
+          "comment": "The channel on which the replica is connected to a source. Used in Multisource Replication"
+        },
+        {
+          "name": "Privilege_checks_username",
+          "type": "varchar(32)",
+          "nullable": true,
+          "comment": "Username part of PRIVILEGE_CHECKS_USER."
+        },
+        {
+          "name": "Privilege_checks_hostname",
+          "type": "varchar(255)",
+          "nullable": true,
+          "comment": "Hostname part of PRIVILEGE_CHECKS_USER."
+        },
+        {
+          "name": "Require_row_format",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "comment": "Indicates whether the channel shall only accept row based events."
+        },
+        {
+          "name": "Require_table_primary_key_check",
+          "type": "enum('STREAM','ON','OFF','GENERATE')",
+          "nullable": false,
+          "default": "STREAM",
+          "comment": "Indicates what is the channel policy regarding tables without primary keys on create and alter table queries"
+        },
+        {
+          "name": "Assign_gtids_to_anonymous_transactions_type",
+          "type": "enum('OFF','LOCAL','UUID')",
+          "nullable": false,
+          "default": "OFF",
+          "comment": "Indicates whether the channel will generate a new GTID for anonymous transactions. OFF means that anonymous transactions will remain anonymous. LOCAL means that anonymous transactions will be assigned a newly generated GTID based on server_uuid. UUID indicates that anonymous transactions will be assigned a newly generated GTID based on Assign_gtids_to_anonymous_transactions_value"
+        },
+        {
+          "name": "Assign_gtids_to_anonymous_transactions_value",
+          "type": "text",
+          "nullable": true,
+          "comment": "Indicates the UUID used while generating GTIDs for anonymous transactions"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Channel_name) USING BTREE",
+          "table": "slave_relay_log_info",
+          "columns": [
+            "Channel_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Channel_name)",
+          "table": "slave_relay_log_info",
+          "columns": [
+            "Channel_name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `slave_relay_log_info` (\n  `Number_of_lines` int unsigned NOT NULL COMMENT 'Number of lines in the file or rows in the table. Used to version table definitions.',\n  `Relay_log_name` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The name of the current relay log file.',\n  `Relay_log_pos` bigint unsigned DEFAULT NULL COMMENT 'The relay log position of the last executed event.',\n  `Master_log_name` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'The name of the master binary log file from which the events in the relay log file were read.',\n  `Master_log_pos` bigint unsigned DEFAULT NULL COMMENT 'The master log position of the last executed event.',\n  `Sql_delay` int DEFAULT NULL COMMENT 'The number of seconds that the slave must lag behind the master.',\n  `Number_of_workers` int unsigned DEFAULT NULL,\n  `Id` int unsigned DEFAULT NULL COMMENT 'Internal Id that uniquely identifies this record.',\n  `Channel_name` varchar(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL COMMENT 'The channel on which the replica is connected to a source. Used in Multisource Replication',\n  `Privilege_checks_username` varchar(32) CHARACTER SET utf8mb3 COLLATE utf8mb3_bin DEFAULT NULL COMMENT 'Username part of PRIVILEGE_CHECKS_USER.',\n  `Privilege_checks_hostname` varchar(255) CHARACTER SET ascii COLLATE ascii_general_ci DEFAULT NULL COMMENT 'Hostname part of PRIVILEGE_CHECKS_USER.',\n  `Require_row_format` tinyint(1) NOT NULL COMMENT 'Indicates whether the channel shall only accept row based events.',\n  `Require_table_primary_key_check` enum('STREAM','ON','OFF','GENERATE') NOT NULL DEFAULT 'STREAM' COMMENT 'Indicates what is the channel policy regarding tables without primary keys on create and alter table queries',\n  `Assign_gtids_to_anonymous_transactions_type` enum('OFF','LOCAL','UUID') NOT NULL DEFAULT 'OFF' COMMENT 'Indicates whether the channel will generate a new GTID for anonymous transactions. OFF means that anonymous transactions will remain anonymous. LOCAL means that anonymous transactions will be assigned a newly generated GTID based on server_uuid. UUID indicates that anonymous transactions will be assigned a newly generated GTID based on Assign_gtids_to_anonymous_transactions_value',\n  `Assign_gtids_to_anonymous_transactions_value` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin COMMENT 'Indicates the UUID used while generating GTIDs for anonymous transactions',\n  PRIMARY KEY (`Channel_name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Relay Log Information'"
+    },
+    {
+      "name": "slave_worker_info",
+      "type": "BASE TABLE",
+      "comment": "Worker Information",
+      "columns": [
+        {
+          "name": "Id",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "Relay_log_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "Relay_log_pos",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "Master_log_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "Master_log_pos",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "Checkpoint_relay_log_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "Checkpoint_relay_log_pos",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "Checkpoint_master_log_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "Checkpoint_master_log_pos",
+          "type": "bigint unsigned",
+          "nullable": false
+        },
+        {
+          "name": "Checkpoint_seqno",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "Checkpoint_group_size",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "Checkpoint_group_bitmap",
+          "type": "blob",
+          "nullable": false
+        },
+        {
+          "name": "Channel_name",
+          "type": "varchar(64)",
+          "nullable": false,
+          "comment": "The channel on which the replica is connected to a source. Used in Multisource Replication"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Channel_name, Id) USING BTREE",
+          "table": "slave_worker_info",
+          "columns": [
+            "Channel_name",
+            "Id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Channel_name, Id)",
+          "table": "slave_worker_info",
+          "columns": [
+            "Channel_name",
+            "Id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `slave_worker_info` (\n  `Id` int unsigned NOT NULL,\n  `Relay_log_name` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin NOT NULL,\n  `Relay_log_pos` bigint unsigned NOT NULL,\n  `Master_log_name` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin NOT NULL,\n  `Master_log_pos` bigint unsigned NOT NULL,\n  `Checkpoint_relay_log_name` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin NOT NULL,\n  `Checkpoint_relay_log_pos` bigint unsigned NOT NULL,\n  `Checkpoint_master_log_name` text CHARACTER SET utf8mb3 COLLATE utf8mb3_bin NOT NULL,\n  `Checkpoint_master_log_pos` bigint unsigned NOT NULL,\n  `Checkpoint_seqno` int unsigned NOT NULL,\n  `Checkpoint_group_size` int unsigned NOT NULL,\n  `Checkpoint_group_bitmap` blob NOT NULL,\n  `Channel_name` varchar(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL COMMENT 'The channel on which the replica is connected to a source. Used in Multisource Replication',\n  PRIMARY KEY (`Channel_name`,`Id`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Worker Information'"
+    },
+    {
+      "name": "slow_log",
+      "type": "BASE TABLE",
+      "comment": "Slow log",
+      "columns": [
+        {
+          "name": "start_time",
+          "type": "timestamp(6)",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP(6)",
+          "extra_def": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP(6)"
+        },
+        {
+          "name": "user_host",
+          "type": "mediumtext",
+          "nullable": false
+        },
+        {
+          "name": "query_time",
+          "type": "time(6)",
+          "nullable": false
+        },
+        {
+          "name": "lock_time",
+          "type": "time(6)",
+          "nullable": false
+        },
+        {
+          "name": "rows_sent",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "rows_examined",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "db",
+          "type": "varchar(512)",
+          "nullable": false
+        },
+        {
+          "name": "last_insert_id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "insert_id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "server_id",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "sql_text",
+          "type": "mediumblob",
+          "nullable": false
+        },
+        {
+          "name": "thread_id",
+          "type": "bigint unsigned",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE TABLE `slow_log` (\n  `start_time` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),\n  `user_host` mediumtext NOT NULL,\n  `query_time` time(6) NOT NULL,\n  `lock_time` time(6) NOT NULL,\n  `rows_sent` int NOT NULL,\n  `rows_examined` int NOT NULL,\n  `db` varchar(512) NOT NULL,\n  `last_insert_id` int NOT NULL,\n  `insert_id` int NOT NULL,\n  `server_id` int unsigned NOT NULL,\n  `sql_text` mediumblob NOT NULL,\n  `thread_id` bigint unsigned NOT NULL\n) ENGINE=CSV DEFAULT CHARSET=utf8mb3 COMMENT='Slow log'"
+    },
+    {
+      "name": "tables_priv",
+      "type": "BASE TABLE",
+      "comment": "Table privileges",
+      "columns": [
+        {
+          "name": "Host",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Db",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "User",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Table_name",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Grantor",
+          "type": "varchar(288)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Timestamp",
+          "type": "timestamp",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "extra_def": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "Table_priv",
+          "type": "set('Select','Insert','Update','Delete','Create','Drop','Grant','References','Index','Alter','Create View','Show view','Trigger')",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Column_priv",
+          "type": "set('Select','Insert','Update','References')",
+          "nullable": false,
+          "default": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Grantor",
+          "def": "KEY Grantor (Grantor) USING BTREE",
+          "table": "tables_priv",
+          "columns": [
+            "Grantor"
+          ]
+        },
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Host, User, Db, Table_name) USING BTREE",
+          "table": "tables_priv",
+          "columns": [
+            "Host",
+            "User",
+            "Db",
+            "Table_name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Host, User, Db, Table_name)",
+          "table": "tables_priv",
+          "columns": [
+            "Host",
+            "User",
+            "Db",
+            "Table_name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `tables_priv` (\n  `Host` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `Db` char(64) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `User` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Table_name` char(64) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Grantor` varchar(288) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `Table_priv` set('Select','Insert','Update','Delete','Create','Drop','Grant','References','Index','Alter','Create View','Show view','Trigger') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',\n  `Column_priv` set('Select','Insert','Update','References') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',\n  PRIMARY KEY (`Host`,`User`,`Db`,`Table_name`),\n  KEY `Grantor` (`Grantor`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Table privileges'"
+    },
+    {
+      "name": "time_zone",
+      "type": "BASE TABLE",
+      "comment": "Time zones",
+      "columns": [
+        {
+          "name": "Time_zone_id",
+          "type": "int unsigned",
+          "nullable": false,
+          "extra_def": "auto_increment"
+        },
+        {
+          "name": "Use_leap_seconds",
+          "type": "enum('Y','N')",
+          "nullable": false,
+          "default": "N"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Time_zone_id) USING BTREE",
+          "table": "time_zone",
+          "columns": [
+            "Time_zone_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Time_zone_id)",
+          "table": "time_zone",
+          "columns": [
+            "Time_zone_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `time_zone` (\n  `Time_zone_id` int unsigned NOT NULL AUTO_INCREMENT,\n  `Use_leap_seconds` enum('Y','N') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  PRIMARY KEY (`Time_zone_id`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB AUTO_INCREMENT=[Redacted by tbls] DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Time zones'"
+    },
+    {
+      "name": "time_zone_leap_second",
+      "type": "BASE TABLE",
+      "comment": "Leap seconds information for time zones",
+      "columns": [
+        {
+          "name": "Transition_time",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "Correction",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Transition_time) USING BTREE",
+          "table": "time_zone_leap_second",
+          "columns": [
+            "Transition_time"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Transition_time)",
+          "table": "time_zone_leap_second",
+          "columns": [
+            "Transition_time"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `time_zone_leap_second` (\n  `Transition_time` bigint NOT NULL,\n  `Correction` int NOT NULL,\n  PRIMARY KEY (`Transition_time`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Leap seconds information for time zones'"
+    },
+    {
+      "name": "time_zone_name",
+      "type": "BASE TABLE",
+      "comment": "Time zone names",
+      "columns": [
+        {
+          "name": "Name",
+          "type": "char(64)",
+          "nullable": false
+        },
+        {
+          "name": "Time_zone_id",
+          "type": "int unsigned",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Name) USING BTREE",
+          "table": "time_zone_name",
+          "columns": [
+            "Name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Name)",
+          "table": "time_zone_name",
+          "columns": [
+            "Name"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `time_zone_name` (\n  `Name` char(64) NOT NULL,\n  `Time_zone_id` int unsigned NOT NULL,\n  PRIMARY KEY (`Name`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Time zone names'"
+    },
+    {
+      "name": "time_zone_transition",
+      "type": "BASE TABLE",
+      "comment": "Time zone transitions",
+      "columns": [
+        {
+          "name": "Time_zone_id",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "Transition_time",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "Transition_type_id",
+          "type": "int unsigned",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Time_zone_id, Transition_time) USING BTREE",
+          "table": "time_zone_transition",
+          "columns": [
+            "Time_zone_id",
+            "Transition_time"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Time_zone_id, Transition_time)",
+          "table": "time_zone_transition",
+          "columns": [
+            "Time_zone_id",
+            "Transition_time"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `time_zone_transition` (\n  `Time_zone_id` int unsigned NOT NULL,\n  `Transition_time` bigint NOT NULL,\n  `Transition_type_id` int unsigned NOT NULL,\n  PRIMARY KEY (`Time_zone_id`,`Transition_time`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Time zone transitions'"
+    },
+    {
+      "name": "time_zone_transition_type",
+      "type": "BASE TABLE",
+      "comment": "Time zone transition types",
+      "columns": [
+        {
+          "name": "Time_zone_id",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "Transition_type_id",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "Offset",
+          "type": "int",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "Is_DST",
+          "type": "tinyint unsigned",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "Abbreviation",
+          "type": "char(8)",
+          "nullable": false,
+          "default": ""
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Time_zone_id, Transition_type_id) USING BTREE",
+          "table": "time_zone_transition_type",
+          "columns": [
+            "Time_zone_id",
+            "Transition_type_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Time_zone_id, Transition_type_id)",
+          "table": "time_zone_transition_type",
+          "columns": [
+            "Time_zone_id",
+            "Transition_type_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `time_zone_transition_type` (\n  `Time_zone_id` int unsigned NOT NULL,\n  `Transition_type_id` int unsigned NOT NULL,\n  `Offset` int NOT NULL DEFAULT '0',\n  `Is_DST` tinyint unsigned NOT NULL DEFAULT '0',\n  `Abbreviation` char(8) NOT NULL DEFAULT '',\n  PRIMARY KEY (`Time_zone_id`,`Transition_type_id`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Time zone transition types'"
+    },
+    {
+      "name": "user",
+      "type": "BASE TABLE",
+      "comment": "Users and global privileges",
+      "columns": [
+        {
+          "name": "Host",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "User",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "Select_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Insert_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Update_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Delete_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Create_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Drop_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Reload_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Shutdown_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Process_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "File_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Grant_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "References_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Index_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Alter_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Show_db_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Super_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Create_tmp_table_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Lock_tables_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Execute_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Repl_slave_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Repl_client_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Create_view_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Show_view_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Create_routine_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Alter_routine_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Create_user_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Event_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Trigger_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Create_tablespace_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "ssl_type",
+          "type": "enum('','ANY','X509','SPECIFIED')",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ssl_cipher",
+          "type": "blob",
+          "nullable": false
+        },
+        {
+          "name": "x509_issuer",
+          "type": "blob",
+          "nullable": false
+        },
+        {
+          "name": "x509_subject",
+          "type": "blob",
+          "nullable": false
+        },
+        {
+          "name": "max_questions",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "max_updates",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "max_connections",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "max_user_connections",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "plugin",
+          "type": "char(64)",
+          "nullable": false,
+          "default": "caching_sha2_password"
+        },
+        {
+          "name": "authentication_string",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "password_expired",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "password_last_changed",
+          "type": "timestamp",
+          "nullable": true
+        },
+        {
+          "name": "password_lifetime",
+          "type": "smallint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "account_locked",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Create_role_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Drop_role_priv",
+          "type": "enum('N','Y')",
+          "nullable": false,
+          "default": "N"
+        },
+        {
+          "name": "Password_reuse_history",
+          "type": "smallint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "Password_reuse_time",
+          "type": "smallint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "Password_require_current",
+          "type": "enum('N','Y')",
+          "nullable": true
+        },
+        {
+          "name": "User_attributes",
+          "type": "json",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (Host, User) USING BTREE",
+          "table": "user",
+          "columns": [
+            "Host",
+            "User"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (Host, User)",
+          "table": "user",
+          "columns": [
+            "Host",
+            "User"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `user` (\n  `Host` char(255) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',\n  `User` char(32) COLLATE utf8mb3_bin NOT NULL DEFAULT '',\n  `Select_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Insert_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Update_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Delete_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Create_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Drop_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Reload_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Shutdown_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Process_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `File_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Grant_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `References_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Index_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Alter_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Show_db_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Super_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Create_tmp_table_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Lock_tables_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Execute_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Repl_slave_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Repl_client_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Create_view_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Show_view_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Create_routine_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Alter_routine_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Create_user_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Event_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Trigger_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Create_tablespace_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `ssl_type` enum('','ANY','X509','SPECIFIED') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',\n  `ssl_cipher` blob NOT NULL,\n  `x509_issuer` blob NOT NULL,\n  `x509_subject` blob NOT NULL,\n  `max_questions` int unsigned NOT NULL DEFAULT '0',\n  `max_updates` int unsigned NOT NULL DEFAULT '0',\n  `max_connections` int unsigned NOT NULL DEFAULT '0',\n  `max_user_connections` int unsigned NOT NULL DEFAULT '0',\n  `plugin` char(64) COLLATE utf8mb3_bin NOT NULL DEFAULT 'caching_sha2_password',\n  `authentication_string` text COLLATE utf8mb3_bin,\n  `password_expired` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `password_last_changed` timestamp NULL DEFAULT NULL,\n  `password_lifetime` smallint unsigned DEFAULT NULL,\n  `account_locked` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Create_role_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Drop_role_priv` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT 'N',\n  `Password_reuse_history` smallint unsigned DEFAULT NULL,\n  `Password_reuse_time` smallint unsigned DEFAULT NULL,\n  `Password_require_current` enum('N','Y') CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci DEFAULT NULL,\n  `User_attributes` json DEFAULT NULL,\n  PRIMARY KEY (`Host`,`User`)\n) /*!50100 TABLESPACE `mysql` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin STATS_PERSISTENT=0 ROW_FORMAT=DYNAMIC COMMENT='Users and global privileges'"
+    }
+  ],
+  "functions": [
+    {
+      "name": "CustomerLevel",
+      "return_type": "varchar",
+      "arguments": "credit decimal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "GetAllComments",
+      "return_type": "",
+      "arguments": "",
+      "type": "PROCEDURE"
+    }
+  ],
+  "driver": {
+    "name": "mysql",
+    "database_version": "8.4.13",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

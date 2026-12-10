@@ -1,0 +1,2131 @@
+[
+ {
+  "name": "doc-adjust",
+  "kind": "doc",
+  "config": "test_tbls_postgres.yml",
+  "opts": {
+   "adjust": true
+  },
+  "doc_path": "out/adjust",
+  "schema": "f47acab3b0b0a559",
+  "files": {
+   "README.md": "1d3361cff4db5060",
+   "administrator.blogs.md": "b5f8791dc69d2888",
+   "backup.blog_options.md": "668a961fb21b6fd2",
+   "backup.blogs.md": "9fd4f8d75d3395b5",
+   "public.CamelizeTable.md": "a46ed75b21223406",
+   "public.comment_stars.md": "c46342428286f471",
+   "public.comments.md": "2056993056103ea9",
+   "public.hyphen-table.md": "42657db63dec267b",
+   "public.logs.md": "ada5368ddcc0bf26",
+   "public.post_comment_stars.md": "257139b92f76be2b",
+   "public.post_comments.md": "a2bed0734eb2af18",
+   "public.posts.md": "cbba4e772ed8ef26",
+   "public.user_options.md": "9abe58bfa780eede",
+   "public.users.md": "ce251461b6a1681b",
+   "time.bar.md": "cd7a5d5e6da482a2",
+   "time.hyphenated-table.md": "0e1f2a128d9b4fb2",
+   "time.referencing.md": "dd4464be23304658",
+   "viewpoint-0.md": "2ba3f49025c85f99",
+   "viewpoint-1.md": "c055699c58236d42"
+  },
+  "stdout_md": [
+   "out/adjust/README.md",
+   "out/adjust/public.users.md",
+   "out/adjust/public.user_options.md",
+   "out/adjust/public.posts.md",
+   "out/adjust/public.comments.md",
+   "out/adjust/public.comment_stars.md",
+   "out/adjust/public.logs.md",
+   "out/adjust/public.post_comments.md",
+   "out/adjust/public.post_comment_stars.md",
+   "out/adjust/public.CamelizeTable.md",
+   "out/adjust/public.hyphen-table.md",
+   "out/adjust/administrator.blogs.md",
+   "out/adjust/backup.blogs.md",
+   "out/adjust/backup.blog_options.md",
+   "out/adjust/time.bar.md",
+   "out/adjust/time.hyphenated-table.md",
+   "out/adjust/time.referencing.md",
+   "out/adjust/viewpoint-0.md",
+   "out/adjust/viewpoint-1.md"
+  ]
+ },
+ {
+  "name": "doc-azuresql",
+  "kind": "doc",
+  "config": "test_tbls_azuresql.yml",
+  "opts": {},
+  "doc_path": "out/azuresql",
+  "schema": "ece121831ee26b96",
+  "files": {
+   "README.md": "62443623c601f933",
+   "order_items.md": "5fbca44acfd73fce",
+   "order_summary.md": "f2cd4d13a0f90161",
+   "orders.md": "eb92fa143760bd5f",
+   "products.md": "e5b7219136bffcc9",
+   "user_options.md": "d8a14b3c54c5452e",
+   "users.md": "f35970489d20764b"
+  },
+  "stdout_md": [
+   "out/azuresql/README.md",
+   "out/azuresql/users.md",
+   "out/azuresql/user_options.md",
+   "out/azuresql/products.md",
+   "out/azuresql/orders.md",
+   "out/azuresql/order_items.md",
+   "out/azuresql/order_summary.md"
+  ]
+ },
+ {
+  "name": "doc-clickhouse",
+  "kind": "doc",
+  "config": "",
+  "opts": {},
+  "doc_path": "out/clickhouse",
+  "schema": "893f21b1e1d30dc4",
+  "files": {
+   "README.md": "c65be51029e97d6e",
+   "id_value_dictionary.md": "026c2725d1c912de",
+   "materialized_view.md": "111221be47fd09a2",
+   "numbers_table.md": "1f9fc6252bb94509",
+   "source_table.md": "492d2b45f2e66d53",
+   "t1.md": "4f40ba05f5f967a0",
+   "table_name.md": "ba327065d5661d1c",
+   "view.md": "f8016da5492d7ee7"
+  },
+  "stdout_md": [
+   "out/clickhouse/README.md",
+   "out/clickhouse/id_value_dictionary.md",
+   "out/clickhouse/materialized_view.md",
+   "out/clickhouse/numbers_table.md",
+   "out/clickhouse/source_table.md",
+   "out/clickhouse/t1.md",
+   "out/clickhouse/table_name.md",
+   "out/clickhouse/view.md"
+  ]
+ },
+ {
+  "name": "doc-detect-relations-singular",
+  "kind": "doc",
+  "config": "test_tbls_detect_relations_singular.yml",
+  "opts": {},
+  "doc_path": "out/detect_relations_singular",
+  "schema": "55bef979b50d1aa3",
+  "files": {
+   "CamelizeTable.md": "667a9eeb376b143b",
+   "README.md": "9eefcdb15811009b",
+   "comment.md": "1f740ac4e00abb33",
+   "comment_star.md": "9afa06654c1c587b",
+   "hyphen-table.md": "02f14e1df124d6d3",
+   "log.md": "336f89fc18c4bfe5",
+   "post.md": "c997a2fb711a5a55",
+   "post_comment.md": "4d309dc558fb1438",
+   "user.md": "1f66b415513a45ff",
+   "user_option.md": "29b13f02e4cd0b4d"
+  },
+  "stdout_md": [
+   "out/detect_relations_singular/README.md",
+   "out/detect_relations_singular/CamelizeTable.md",
+   "out/detect_relations_singular/comment.md",
+   "out/detect_relations_singular/comment_star.md",
+   "out/detect_relations_singular/hyphen-table.md",
+   "out/detect_relations_singular/log.md",
+   "out/detect_relations_singular/post.md",
+   "out/detect_relations_singular/post_comment.md",
+   "out/detect_relations_singular/user.md",
+   "out/detect_relations_singular/user_option.md"
+  ]
+ },
+ {
+  "name": "doc-detect-relations",
+  "kind": "doc",
+  "config": "test_tbls_detect_relations.yml",
+  "opts": {},
+  "doc_path": "out/detect_relations",
+  "schema": "7afdbe792234ac82",
+  "files": {
+   "CamelizeTable.md": "667a9eeb376b143b",
+   "README.md": "f64e8f9a9ee89005",
+   "comment_stars.md": "51e04f7d3ab9a436",
+   "comments.md": "766e6cac628aa098",
+   "external_refs.md": "9903ea68f09a8a8f",
+   "hyphen-table.md": "02f14e1df124d6d3",
+   "logs.md": "462f409ac54883a5",
+   "post_comments.md": "7e02ebda6e3b2e8c",
+   "posts.md": "5c7af735b2152f18",
+   "user_options.md": "e6cfbc6a257a625a",
+   "users.md": "0e92dbd3d437a0e5"
+  },
+  "stdout_md": [
+   "out/detect_relations/README.md",
+   "out/detect_relations/CamelizeTable.md",
+   "out/detect_relations/comment_stars.md",
+   "out/detect_relations/comments.md",
+   "out/detect_relations/external_refs.md",
+   "out/detect_relations/hyphen-table.md",
+   "out/detect_relations/logs.md",
+   "out/detect_relations/post_comments.md",
+   "out/detect_relations/posts.md",
+   "out/detect_relations/user_options.md",
+   "out/detect_relations/users.md"
+  ]
+ },
+ {
+  "name": "doc-dict",
+  "kind": "doc",
+  "config": "dict_test_tbls.yml",
+  "opts": {},
+  "doc_path": "out/dict",
+  "schema": "f531e3be3f1e1256",
+  "files": {
+   "CamelizeTable.md": "3fa96b3f0658f14e",
+   "README.md": "f6b1ccbefeb56fdf",
+   "comment_stars.md": "b186e150aa4ddb66",
+   "comments.md": "ad561a8d506b88b4",
+   "hyphen-table.md": "163495d5dd2072d3",
+   "logs.md": "d75d866ee17970e1",
+   "long_long_long_long_long_long_long_long_table_name.md": "dda7343e601a630f",
+   "post_comments.md": "1a54ee400877b253",
+   "posts.md": "4512543702492fa6",
+   "user_options.md": "c5679bb40562abeb",
+   "users.md": "7b0095db1eac430a"
+  },
+  "stdout_md": [
+   "out/dict/README.md",
+   "out/dict/CamelizeTable.md",
+   "out/dict/comment_stars.md",
+   "out/dict/comments.md",
+   "out/dict/hyphen-table.md",
+   "out/dict/logs.md",
+   "out/dict/long_long_long_long_long_long_long_long_table_name.md",
+   "out/dict/post_comments.md",
+   "out/dict/posts.md",
+   "out/dict/user_options.md",
+   "out/dict/users.md"
+  ]
+ },
+ {
+  "name": "doc-dynamodb",
+  "kind": "doc",
+  "config": "test_tbls_dynamodb.yml",
+  "opts": {},
+  "doc_path": "out/dynamodb",
+  "schema": "6a68f61ffeec3534",
+  "files": {
+   "Forum.md": "6047e20a89b6d665",
+   "ProductCatalog.md": "375434283f8b02f3",
+   "README.md": "4a7537a55bea6beb",
+   "Reply.md": "12adc153dc60ea68",
+   "Thread.md": "febcef7388aa44c5"
+  },
+  "stdout_md": [
+   "out/dynamodb/README.md",
+   "out/dynamodb/Forum.md",
+   "out/dynamodb/ProductCatalog.md",
+   "out/dynamodb/Reply.md",
+   "out/dynamodb/Thread.md"
+  ]
+ },
+ {
+  "name": "doc-env-mysql56",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "doc_path": "out/env_mysql56",
+  "schema": "9e1cad304d6dcf17",
+  "files": {
+   "CamelizeTable.md": "c1f5e57b7cd3a3dd",
+   "README.md": "a32717e0589515c3",
+   "comment_stars.md": "8104845116e1c311",
+   "comments.md": "0ee906aae2a32e7c",
+   "hyphen-table.md": "f530e32baa32579c",
+   "logs.md": "f3da4b86301bd8e7",
+   "post_comments.md": "51c373b7b73557ac",
+   "posts.md": "772df3b112ee755e",
+   "user_options.md": "32e6f3da1d7114c9",
+   "users.md": "29ccf29437d55985"
+  },
+  "stdout_md": [
+   "out/env_mysql56/README.md",
+   "out/env_mysql56/CamelizeTable.md",
+   "out/env_mysql56/comment_stars.md",
+   "out/env_mysql56/comments.md",
+   "out/env_mysql56/hyphen-table.md",
+   "out/env_mysql56/logs.md",
+   "out/env_mysql56/post_comments.md",
+   "out/env_mysql56/posts.md",
+   "out/env_mysql56/user_options.md",
+   "out/env_mysql56/users.md"
+  ]
+ },
+ {
+  "name": "doc-exclude",
+  "kind": "doc",
+  "config": "exclude_test_tbls.yml",
+  "opts": {},
+  "doc_path": "out/exclude",
+  "schema": "0b5b8d8e750ae311",
+  "files": {
+   "README.md": "64108cab647908b5",
+   "comment_stars.md": "9fe592993715641f",
+   "comments.md": "59376991468f95e5",
+   "hyphen-table.md": "02f14e1df124d6d3",
+   "long_long_long_long_long_long_long_long_table_name.md": "c3575e0c218007e4",
+   "post_comments.md": "c9a33d8d5e9d12b6",
+   "posts.md": "c66b184012cd1502",
+   "user_options.md": "e6cfbc6a257a625a",
+   "users.md": "bb6d74ffe57a6d0f"
+  },
+  "stdout_md": [
+   "out/exclude/README.md",
+   "out/exclude/comment_stars.md",
+   "out/exclude/comments.md",
+   "out/exclude/hyphen-table.md",
+   "out/exclude/long_long_long_long_long_long_long_long_table_name.md",
+   "out/exclude/post_comments.md",
+   "out/exclude/posts.md",
+   "out/exclude/user_options.md",
+   "out/exclude/users.md"
+  ]
+ },
+ {
+  "name": "doc-font",
+  "kind": "doc",
+  "config": "font_test_tbls.yml",
+  "opts": {},
+  "doc_path": "out/font",
+  "schema": "26e6f8ad2d6909ae",
+  "files": {
+   "CamelizeTable.md": "f7aade1eb7ea37f8",
+   "README.md": "c086d18a91bb4607",
+   "comment_stars.md": "99f44ee09e54f894",
+   "comments.md": "e24fe5f8f6cd386d",
+   "hyphen-table.md": "9331a0120e9dedfa",
+   "logs.md": "058f8eff3533b546",
+   "long_long_long_long_long_long_long_long_table_name.md": "287b5bafbe524374",
+   "post_comments.md": "41684e95642eb5cf",
+   "posts.md": "d34d9fdb96772c34",
+   "user_options.md": "a7bc186d8c45e47b",
+   "users.md": "82e9ffb2ebce6995"
+  },
+  "stdout_md": [
+   "out/font/README.md",
+   "out/font/CamelizeTable.md",
+   "out/font/comment_stars.md",
+   "out/font/comments.md",
+   "out/font/hyphen-table.md",
+   "out/font/logs.md",
+   "out/font/long_long_long_long_long_long_long_long_table_name.md",
+   "out/font/post_comments.md",
+   "out/font/posts.md",
+   "out/font/user_options.md",
+   "out/font/users.md"
+  ]
+ },
+ {
+  "name": "doc-hide-not-related-column",
+  "kind": "doc",
+  "config": "test_tbls_hide_not_related_column.yml",
+  "opts": {},
+  "doc_path": "out/hide_not_related_column",
+  "schema": "d808514697c41677",
+  "files": {
+   "CamelizeTable.md": "667a9eeb376b143b",
+   "README.md": "b6a331d82ac8b352",
+   "comment_stars.md": "464b8e18ec4ba2f0",
+   "comments.md": "4446c2f3dbcc49dd",
+   "hyphen-table.md": "02f14e1df124d6d3",
+   "logs.md": "462f409ac54883a5",
+   "long_long_long_long_long_long_long_long_table_name.md": "c3575e0c218007e4",
+   "post_comments.md": "6beb21e1a405fbf2",
+   "posts.md": "6b86e5108d501574",
+   "user_options.md": "e6cfbc6a257a625a",
+   "users.md": "1a8a9ba226b00da8"
+  },
+  "stdout_md": [
+   "out/hide_not_related_column/README.md",
+   "out/hide_not_related_column/CamelizeTable.md",
+   "out/hide_not_related_column/comment_stars.md",
+   "out/hide_not_related_column/comments.md",
+   "out/hide_not_related_column/hyphen-table.md",
+   "out/hide_not_related_column/logs.md",
+   "out/hide_not_related_column/long_long_long_long_long_long_long_long_table_name.md",
+   "out/hide_not_related_column/post_comments.md",
+   "out/hide_not_related_column/posts.md",
+   "out/hide_not_related_column/user_options.md",
+   "out/hide_not_related_column/users.md"
+  ]
+ },
+ {
+  "name": "doc-hide",
+  "kind": "doc",
+  "config": "hide_test_tbls.yml",
+  "opts": {},
+  "doc_path": "out/hide",
+  "schema": "a42d3ce4e8ede33d",
+  "files": {
+   "CamelizeTable.md": "ab67a99fdc204f4e",
+   "README.md": "cb076586e6612da6",
+   "comment_stars.md": "08c8180bc9b047d0",
+   "comments.md": "59376991468f95e5",
+   "hyphen-table.md": "231265b0adf3682a",
+   "logs.md": "71c4753229ec78ae",
+   "long_long_long_long_long_long_long_long_table_name.md": "f27fcc1680382d11",
+   "post_comments.md": "643ed9ce8c2fb4ff",
+   "posts.md": "3e32c6376f40d15b",
+   "user_options.md": "4d2f45030dedd417",
+   "users.md": "1ac2a1fda384b0eb"
+  },
+  "stdout_md": [
+   "out/hide/README.md",
+   "out/hide/CamelizeTable.md",
+   "out/hide/comment_stars.md",
+   "out/hide/comments.md",
+   "out/hide/hyphen-table.md",
+   "out/hide/logs.md",
+   "out/hide/long_long_long_long_long_long_long_long_table_name.md",
+   "out/hide/post_comments.md",
+   "out/hide/posts.md",
+   "out/hide/user_options.md",
+   "out/hide/users.md"
+  ]
+ },
+ {
+  "name": "doc-mariadb",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "doc_path": "out/mariadb",
+  "schema": "546bd17fa26ad555",
+  "files": {
+   "CamelizeTable.md": "1a2992f20aead23a",
+   "README.md": "3140302adcc49324",
+   "comment_stars.md": "816651eb27d15e7e",
+   "comments.md": "478534133037b700",
+   "hyphen-table.md": "ee5276a446c68c8f",
+   "logs.md": "830fd702d779f20d",
+   "post_comments.md": "32358972b48f179c",
+   "posts.md": "03a13776eda4f3c8",
+   "same_name_constraints.md": "caa691fa6779be91",
+   "user_options.md": "7b05e27da4f7ef11",
+   "users.md": "11ef7c2fd4686363"
+  },
+  "stdout_md": [
+   "out/mariadb/README.md",
+   "out/mariadb/CamelizeTable.md",
+   "out/mariadb/comments.md",
+   "out/mariadb/comment_stars.md",
+   "out/mariadb/hyphen-table.md",
+   "out/mariadb/logs.md",
+   "out/mariadb/posts.md",
+   "out/mariadb/post_comments.md",
+   "out/mariadb/same_name_constraints.md",
+   "out/mariadb/users.md",
+   "out/mariadb/user_options.md"
+  ]
+ },
+ {
+  "name": "doc-mermaid",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {
+   "erFormat": "mermaid"
+  },
+  "doc_path": "out/mermaid",
+  "schema": "bc7a92ca614fe29d",
+  "files": {
+   "CamelizeTable.md": "e8c473faf7f4b847",
+   "README.md": "a69c83b408e69476",
+   "comment_stars.md": "6bfd6e173cef54ba",
+   "comments.md": "46d2c0767fd39047",
+   "hyphen-table.md": "d1fcc46738512393",
+   "logs.md": "f05bde181bc33b1e",
+   "long_long_long_long_long_long_long_long_table_name.md": "89e3899b184401ca",
+   "post_comments.md": "6dd9719f434e7082",
+   "posts.md": "5f28b25fb701a40e",
+   "user_options.md": "d96a9d7b88d7e366",
+   "users.md": "9bcd848d7cc8ed51"
+  },
+  "stdout_md": [
+   "out/mermaid/README.md",
+   "out/mermaid/CamelizeTable.md",
+   "out/mermaid/comment_stars.md",
+   "out/mermaid/comments.md",
+   "out/mermaid/hyphen-table.md",
+   "out/mermaid/logs.md",
+   "out/mermaid/long_long_long_long_long_long_long_long_table_name.md",
+   "out/mermaid/post_comments.md",
+   "out/mermaid/posts.md",
+   "out/mermaid/user_options.md",
+   "out/mermaid/users.md"
+  ]
+ },
+ {
+  "name": "doc-mongo",
+  "kind": "doc",
+  "config": "",
+  "opts": {},
+  "doc_path": "out/mongo",
+  "schema": "8f118bf02798573f",
+  "files": {
+   "README.md": "fa64cbef3be85056",
+   "test.restaurants.md": "6eea75ffed5dc71a"
+  },
+  "stdout_md": [
+   "out/mongo/README.md",
+   "out/mongo/test.restaurants.md"
+  ]
+ },
+ {
+  "name": "doc-mssql",
+  "kind": "doc",
+  "config": "test_tbls_mssql.yml",
+  "opts": {},
+  "doc_path": "out/mssql",
+  "schema": "da6b51f44cfdea07",
+  "files": {
+   "CamelizeTable.md": "fdae93d7043d2b43",
+   "README.md": "84bdf3bea9ebfa36",
+   "Rabbits.Running.md": "08230a35e7afcb98",
+   "Sales.Product.md": "3a151da6cb2d75c0",
+   "administrator.blogs.md": "12a8b825c62302b4",
+   "comment_stars.md": "3f84da89c9873a3c",
+   "comments.md": "9f8886d03312ed57",
+   "hyphen-table.md": "e353098c04bfb853",
+   "logs.md": "f0351869c4845106",
+   "name with spaces.md": "e4996941b5d015ce",
+   "post_comments.md": "1d124d985f76ab07",
+   "posts.md": "b5d616fd961079d9",
+   "tableWithOutClusterIndex.md": "312d89e0254f0d74",
+   "user_options.md": "d8a14b3c54c5452e",
+   "users.md": "715d1be663a1d084"
+  },
+  "stdout_md": [
+   "out/mssql/README.md",
+   "out/mssql/tableWithOutClusterIndex.md",
+   "out/mssql/users.md",
+   "out/mssql/user_options.md",
+   "out/mssql/posts.md",
+   "out/mssql/comments.md",
+   "out/mssql/comment_stars.md",
+   "out/mssql/logs.md",
+   "out/mssql/post_comments.md",
+   "out/mssql/CamelizeTable.md",
+   "out/mssql/hyphen-table.md",
+   "out/mssql/administrator.blogs.md",
+   "out/mssql/name with spaces.md",
+   "out/mssql/Sales.Product.md",
+   "out/mssql/Rabbits.Running.md"
+  ]
+ },
+ {
+  "name": "doc-mysql",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "doc_path": "out/mysql",
+  "schema": "bc7a92ca614fe29d",
+  "files": {
+   "CamelizeTable.md": "667a9eeb376b143b",
+   "README.md": "b6a331d82ac8b352",
+   "comment_stars.md": "464b8e18ec4ba2f0",
+   "comments.md": "4446c2f3dbcc49dd",
+   "hyphen-table.md": "02f14e1df124d6d3",
+   "logs.md": "462f409ac54883a5",
+   "long_long_long_long_long_long_long_long_table_name.md": "c3575e0c218007e4",
+   "post_comments.md": "6beb21e1a405fbf2",
+   "posts.md": "6b86e5108d501574",
+   "user_options.md": "e6cfbc6a257a625a",
+   "users.md": "1a8a9ba226b00da8"
+  },
+  "stdout_md": [
+   "out/mysql/README.md",
+   "out/mysql/CamelizeTable.md",
+   "out/mysql/comment_stars.md",
+   "out/mysql/comments.md",
+   "out/mysql/hyphen-table.md",
+   "out/mysql/logs.md",
+   "out/mysql/long_long_long_long_long_long_long_long_table_name.md",
+   "out/mysql/post_comments.md",
+   "out/mysql/posts.md",
+   "out/mysql/user_options.md",
+   "out/mysql/users.md"
+  ]
+ },
+ {
+  "name": "doc-mysql56",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "doc_path": "out/mysql56",
+  "schema": "9e1cad304d6dcf17",
+  "files": {
+   "CamelizeTable.md": "c1f5e57b7cd3a3dd",
+   "README.md": "a32717e0589515c3",
+   "comment_stars.md": "8104845116e1c311",
+   "comments.md": "0ee906aae2a32e7c",
+   "hyphen-table.md": "f530e32baa32579c",
+   "logs.md": "f3da4b86301bd8e7",
+   "post_comments.md": "51c373b7b73557ac",
+   "posts.md": "772df3b112ee755e",
+   "user_options.md": "32e6f3da1d7114c9",
+   "users.md": "29ccf29437d55985"
+  },
+  "stdout_md": [
+   "out/mysql56/README.md",
+   "out/mysql56/CamelizeTable.md",
+   "out/mysql56/comment_stars.md",
+   "out/mysql56/comments.md",
+   "out/mysql56/hyphen-table.md",
+   "out/mysql56/logs.md",
+   "out/mysql56/post_comments.md",
+   "out/mysql56/posts.md",
+   "out/mysql56/user_options.md",
+   "out/mysql56/users.md"
+  ]
+ },
+ {
+  "name": "doc-number",
+  "kind": "doc",
+  "config": "number_test_tbls.yml",
+  "opts": {},
+  "doc_path": "out/number",
+  "schema": "4526aebce645b5a9",
+  "files": {
+   "CamelizeTable.md": "8ad4c7a78d1127cd",
+   "README.md": "27e00a711706ebdf",
+   "comment_stars.md": "e8015cf1aa7f9b08",
+   "comments.md": "4973f6aaa34499a2",
+   "hyphen-table.md": "61c008ea686de9c3",
+   "logs.md": "d5b1a7b9b38418fd",
+   "long_long_long_long_long_long_long_long_table_name.md": "6c9536ef8285b2f1",
+   "post_comments.md": "625755eb5add1daf",
+   "posts.md": "481dec55dfb89e43",
+   "user_options.md": "c95f3681ef9ff40b",
+   "users.md": "e78ecad9d44fb9e8"
+  },
+  "stdout_md": [
+   "out/number/README.md",
+   "out/number/CamelizeTable.md",
+   "out/number/comment_stars.md",
+   "out/number/comments.md",
+   "out/number/hyphen-table.md",
+   "out/number/logs.md",
+   "out/number/long_long_long_long_long_long_long_long_table_name.md",
+   "out/number/post_comments.md",
+   "out/number/posts.md",
+   "out/number/user_options.md",
+   "out/number/users.md"
+  ]
+ },
+ {
+  "name": "doc-png",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {
+   "erFormat": "png"
+  },
+  "doc_path": "out/png",
+  "schema": "bc7a92ca614fe29d",
+  "files": {
+   "CamelizeTable.md": "f7aade1eb7ea37f8",
+   "README.md": "8eb8f165a797c5b5",
+   "comment_stars.md": "1ee1f3f054a4371a",
+   "comments.md": "043fb8e0d03e8c2b",
+   "hyphen-table.md": "9331a0120e9dedfa",
+   "logs.md": "6dd3d88ef96deff3",
+   "long_long_long_long_long_long_long_long_table_name.md": "287b5bafbe524374",
+   "post_comments.md": "a2bd28c654a8be27",
+   "posts.md": "b629f76649a541e7",
+   "user_options.md": "a7bc186d8c45e47b",
+   "users.md": "81df87fefc594d3f"
+  },
+  "stdout_md": [
+   "out/png/README.md",
+   "out/png/CamelizeTable.md",
+   "out/png/comment_stars.md",
+   "out/png/comments.md",
+   "out/png/hyphen-table.md",
+   "out/png/logs.md",
+   "out/png/long_long_long_long_long_long_long_long_table_name.md",
+   "out/png/post_comments.md",
+   "out/png/posts.md",
+   "out/png/user_options.md",
+   "out/png/users.md"
+  ]
+ },
+ {
+  "name": "doc-postgres",
+  "kind": "doc",
+  "config": "test_tbls_postgres.yml",
+  "opts": {},
+  "doc_path": "out/postgres",
+  "schema": "f47acab3b0b0a559",
+  "files": {
+   "README.md": "21cd6ebcf0e8aeb3",
+   "administrator.blogs.md": "f56715a23d6b6d4a",
+   "backup.blog_options.md": "4521fb5255c83434",
+   "backup.blogs.md": "b25f56d7d94cbc7f",
+   "public.CamelizeTable.md": "07077db0b99cbc77",
+   "public.comment_stars.md": "a9289f07291d99a2",
+   "public.comments.md": "bf9949b2be8f6b94",
+   "public.hyphen-table.md": "efb8f9d5f82b0739",
+   "public.logs.md": "4d4975594f1edc99",
+   "public.post_comment_stars.md": "9796aa9bb1c7b53a",
+   "public.post_comments.md": "319a1abcdbd3ac66",
+   "public.posts.md": "b7631515d49c95bf",
+   "public.user_options.md": "bb4a32945cdd9fb4",
+   "public.users.md": "312b676df47f6051",
+   "time.bar.md": "24d2cc9e1152ee5f",
+   "time.hyphenated-table.md": "c66c76e9c6c821e1",
+   "time.referencing.md": "803971d7bc645539",
+   "viewpoint-0.md": "6787e8b2ce512b90",
+   "viewpoint-1.md": "faa1a6ceca9df8e4"
+  },
+  "stdout_md": [
+   "out/postgres/README.md",
+   "out/postgres/public.users.md",
+   "out/postgres/public.user_options.md",
+   "out/postgres/public.posts.md",
+   "out/postgres/public.comments.md",
+   "out/postgres/public.comment_stars.md",
+   "out/postgres/public.logs.md",
+   "out/postgres/public.post_comments.md",
+   "out/postgres/public.post_comment_stars.md",
+   "out/postgres/public.CamelizeTable.md",
+   "out/postgres/public.hyphen-table.md",
+   "out/postgres/administrator.blogs.md",
+   "out/postgres/backup.blogs.md",
+   "out/postgres/backup.blog_options.md",
+   "out/postgres/time.bar.md",
+   "out/postgres/time.hyphenated-table.md",
+   "out/postgres/time.referencing.md",
+   "out/postgres/viewpoint-0.md",
+   "out/postgres/viewpoint-1.md"
+  ]
+ },
+ {
+  "name": "doc-postgres18",
+  "kind": "doc",
+  "config": "",
+  "opts": {},
+  "doc_path": "out/postgres18",
+  "schema": "11cf757b89645678",
+  "files": {
+   "README.md": "9cd18ca78ad94a4e",
+   "public.reservations.md": "5eef732a1fd7fc98",
+   "public.rooms.md": "a32013ae6d4eb5b5"
+  },
+  "stdout_md": [
+   "out/postgres18/README.md",
+   "out/postgres18/public.rooms.md",
+   "out/postgres18/public.reservations.md"
+  ]
+ },
+ {
+  "name": "doc-postgres95",
+  "kind": "doc",
+  "config": "test_tbls_postgres.yml",
+  "opts": {},
+  "doc_path": "out/postgres95",
+  "schema": "42f2df3290b245c5",
+  "files": {
+   "README.md": "f0944bfcb1c5133f",
+   "administrator.blogs.md": "f56715a23d6b6d4a",
+   "backup.blog_options.md": "4521fb5255c83434",
+   "backup.blogs.md": "b25f56d7d94cbc7f",
+   "public.CamelizeTable.md": "07077db0b99cbc77",
+   "public.comment_stars.md": "a9289f07291d99a2",
+   "public.comments.md": "d48b3ac8c59ad76a",
+   "public.hyphen-table.md": "efb8f9d5f82b0739",
+   "public.logs.md": "4d4975594f1edc99",
+   "public.post_comment_stars.md": "f11e6116ce5874b6",
+   "public.post_comments.md": "1cead847df28cf8b",
+   "public.posts.md": "9f4ebdb434b3c121",
+   "public.user_options.md": "bb4a32945cdd9fb4",
+   "public.users.md": "71a01bb045197eca",
+   "time.bar.md": "24d2cc9e1152ee5f",
+   "time.hyphenated-table.md": "c66c76e9c6c821e1",
+   "time.referencing.md": "803971d7bc645539",
+   "viewpoint-0.md": "6787e8b2ce512b90",
+   "viewpoint-1.md": "faa1a6ceca9df8e4"
+  },
+  "stdout_md": [
+   "out/postgres95/README.md",
+   "out/postgres95/public.users.md",
+   "out/postgres95/public.user_options.md",
+   "out/postgres95/public.posts.md",
+   "out/postgres95/public.comments.md",
+   "out/postgres95/public.comment_stars.md",
+   "out/postgres95/public.logs.md",
+   "out/postgres95/public.post_comments.md",
+   "out/postgres95/public.post_comment_stars.md",
+   "out/postgres95/public.CamelizeTable.md",
+   "out/postgres95/public.hyphen-table.md",
+   "out/postgres95/administrator.blogs.md",
+   "out/postgres95/backup.blogs.md",
+   "out/postgres95/backup.blog_options.md",
+   "out/postgres95/time.bar.md",
+   "out/postgres95/time.hyphenated-table.md",
+   "out/postgres95/time.referencing.md",
+   "out/postgres95/viewpoint-0.md",
+   "out/postgres95/viewpoint-1.md"
+  ]
+ },
+ {
+  "name": "doc-sqlite-base-url",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {
+   "baseUrl": "https://example.com/docs"
+  },
+  "doc_path": "out/baseurl",
+  "schema": "274b30b74937c38c",
+  "files": {
+   "CamelizeTable.md": "a7fdb29b91de8e6c",
+   "README.md": "a46f076918c2c545",
+   "access_log.md": "33a78423f5472d73",
+   "check_constraints.md": "cba8d5fe241ba6f7",
+   "comment_stars.md": "9af91dbc80ee26b9",
+   "comments.md": "035a8fa3b6684ea9",
+   "hyphen-table.md": "d2dcc2c2f7b00eea",
+   "logs.md": "1ab1b0cb6c0b79f1",
+   "post_comments.md": "cbd39bbcdafde1d9",
+   "posts.md": "1e90e7ea79d2350e",
+   "search_comments.md": "217ac4a3d08c2565",
+   "search_logs.md": "85e9a219eb8f310d",
+   "search_posts.md": "363202699bb3a8cc",
+   "search_users.md": "d8c8377906f58ab4",
+   "syslog.md": "3594bffa604ff767",
+   "user_options.md": "e6fd5e8db0fbe7ce",
+   "users.md": "6fcf8bfab5b6fab7"
+  },
+  "stdout_md": [
+   "out/baseurl/README.md",
+   "out/baseurl/users.md",
+   "out/baseurl/user_options.md",
+   "out/baseurl/posts.md",
+   "out/baseurl/comments.md",
+   "out/baseurl/comment_stars.md",
+   "out/baseurl/logs.md",
+   "out/baseurl/post_comments.md",
+   "out/baseurl/CamelizeTable.md",
+   "out/baseurl/hyphen-table.md",
+   "out/baseurl/check_constraints.md",
+   "out/baseurl/syslog.md",
+   "out/baseurl/access_log.md",
+   "out/baseurl/search_posts.md",
+   "out/baseurl/search_comments.md",
+   "out/baseurl/search_logs.md",
+   "out/baseurl/search_users.md"
+  ]
+ },
+ {
+  "name": "doc-sqlite-dsn-flag",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {
+   "dsn": "sq://testdata/testdb.sqlite3",
+   "adjust": true,
+   "baseUrl": "https://example.com"
+  },
+  "doc_path": "dbdoc",
+  "schema": "274b30b74937c38c",
+  "files": {
+   "CamelizeTable.md": "8f234eac84878c34",
+   "README.md": "78b1fba196a1c531",
+   "access_log.md": "2271b38912e2dcea",
+   "check_constraints.md": "260f69150ffed41c",
+   "comment_stars.md": "fcef4eba45017df8",
+   "comments.md": "42192d955fdb0c7a",
+   "hyphen-table.md": "ace71a2a4e16da95",
+   "logs.md": "3b9150a6025e053f",
+   "post_comments.md": "27cbb6fa93babbba",
+   "posts.md": "577f6e05a78e3710",
+   "search_comments.md": "226d99ef6f0614de",
+   "search_logs.md": "f7bbc7d8c35a5930",
+   "search_posts.md": "cce729a357906408",
+   "search_users.md": "0a914746586a4938",
+   "syslog.md": "dde5cb48cdb5235f",
+   "user_options.md": "c83f17f14bd7f225",
+   "users.md": "eb4395c4f9311c32"
+  },
+  "stdout_md": [
+   "dbdoc/README.md",
+   "dbdoc/users.md",
+   "dbdoc/user_options.md",
+   "dbdoc/posts.md",
+   "dbdoc/comments.md",
+   "dbdoc/comment_stars.md",
+   "dbdoc/logs.md",
+   "dbdoc/post_comments.md",
+   "dbdoc/CamelizeTable.md",
+   "dbdoc/hyphen-table.md",
+   "dbdoc/check_constraints.md",
+   "dbdoc/syslog.md",
+   "dbdoc/access_log.md",
+   "dbdoc/search_posts.md",
+   "dbdoc/search_comments.md",
+   "dbdoc/search_logs.md",
+   "dbdoc/search_users.md"
+  ]
+ },
+ {
+  "name": "doc-sqlite-rm-dist",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {
+   "erFormat": "mermaid"
+  },
+  "doc_path": "out/rmdist",
+  "schema": "274b30b74937c38c",
+  "files": {
+   "CamelizeTable.md": "08f7555df95d903f",
+   "README.md": "4624d0e735217363",
+   "access_log.md": "70abf801af0c9827",
+   "check_constraints.md": "423b16860a70313f",
+   "comment_stars.md": "3f803780151f0b95",
+   "comments.md": "53cbf11fff22d8bb",
+   "hyphen-table.md": "d0ab4b3a716feb55",
+   "logs.md": "6a899704f39f5d44",
+   "post_comments.md": "c3741f371c54d281",
+   "posts.md": "8d055e71f40f265d",
+   "search_comments.md": "452a89e9c190fbf7",
+   "search_logs.md": "e04d32cd335ac198",
+   "search_posts.md": "07d0393dddaba556",
+   "search_users.md": "c63a744b4661d0e1",
+   "syslog.md": "6b03b2d87f62083c",
+   "user_options.md": "a580e0ee280e56f5",
+   "users.md": "c4a7600dbd768f7d"
+  },
+  "stdout_md": [
+   "out/rmdist/README.md",
+   "out/rmdist/users.md",
+   "out/rmdist/user_options.md",
+   "out/rmdist/posts.md",
+   "out/rmdist/comments.md",
+   "out/rmdist/comment_stars.md",
+   "out/rmdist/logs.md",
+   "out/rmdist/post_comments.md",
+   "out/rmdist/CamelizeTable.md",
+   "out/rmdist/hyphen-table.md",
+   "out/rmdist/check_constraints.md",
+   "out/rmdist/syslog.md",
+   "out/rmdist/access_log.md",
+   "out/rmdist/search_posts.md",
+   "out/rmdist/search_comments.md",
+   "out/rmdist/search_logs.md",
+   "out/rmdist/search_users.md"
+  ]
+ },
+ {
+  "name": "doc-sqlite-table-filter",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {
+   "include": [
+    "posts"
+   ]
+  },
+  "doc_path": "out/posts_only",
+  "schema": "cdeaa722a419a687",
+  "files": {
+   "README.md": "cfd508cbccb02086",
+   "posts.md": "20e060890008fd12"
+  },
+  "stdout_md": [
+   "out/posts_only/README.md",
+   "out/posts_only/posts.md"
+  ]
+ },
+ {
+  "name": "doc-sqlite-without-er",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {
+   "skip": true
+  },
+  "doc_path": "out/noer",
+  "schema": "274b30b74937c38c",
+  "files": {
+   "CamelizeTable.md": "94dc9133f8e636d5",
+   "README.md": "67e4983dc4ef8968",
+   "access_log.md": "1235ba3eab189db9",
+   "check_constraints.md": "bd55ed3ef9dbc0cc",
+   "comment_stars.md": "ee4797c4e4c58ec9",
+   "comments.md": "50f9751f81cb9f51",
+   "hyphen-table.md": "90466c0fa76875ae",
+   "logs.md": "989ebf713ebc17f8",
+   "post_comments.md": "a86d7bdebc662340",
+   "posts.md": "90fbb30ad18402e8",
+   "search_comments.md": "09311bdba88aaa47",
+   "search_logs.md": "f51ae9aa3d5a8db9",
+   "search_posts.md": "cca9e94978277642",
+   "search_users.md": "e65c0d16d387aa7a",
+   "syslog.md": "f27468efa325365f",
+   "user_options.md": "8a3944b948456250",
+   "users.md": "8769cd71d15cc2ac"
+  },
+  "stdout_md": [
+   "out/noer/README.md",
+   "out/noer/users.md",
+   "out/noer/user_options.md",
+   "out/noer/posts.md",
+   "out/noer/comments.md",
+   "out/noer/comment_stars.md",
+   "out/noer/logs.md",
+   "out/noer/post_comments.md",
+   "out/noer/CamelizeTable.md",
+   "out/noer/hyphen-table.md",
+   "out/noer/check_constraints.md",
+   "out/noer/syslog.md",
+   "out/noer/access_log.md",
+   "out/noer/search_posts.md",
+   "out/noer/search_comments.md",
+   "out/noer/search_logs.md",
+   "out/noer/search_users.md"
+  ]
+ },
+ {
+  "name": "doc-sqlite",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "doc_path": "out/sqlite",
+  "schema": "274b30b74937c38c",
+  "files": {
+   "CamelizeTable.md": "b19f78142deaa28d",
+   "README.md": "74672b0f5573d3bb",
+   "access_log.md": "7e71b226503acb9f",
+   "check_constraints.md": "b4b7b8de8355fc68",
+   "comment_stars.md": "3362a28278c2dcc3",
+   "comments.md": "d144ba8ba8b6743c",
+   "hyphen-table.md": "1889722b75369127",
+   "logs.md": "f38631201707d903",
+   "post_comments.md": "ae3d85abc4455b9e",
+   "posts.md": "3efe66bae1eb8a75",
+   "search_comments.md": "5e7e6415cd34750d",
+   "search_logs.md": "e64bdf82f6c0e818",
+   "search_posts.md": "4218804f423559fe",
+   "search_users.md": "0e3527c73463593c",
+   "syslog.md": "32be68b7e958fdd9",
+   "user_options.md": "c7d76d66e2884815",
+   "users.md": "0541113ca0a6c39f"
+  },
+  "stdout_md": [
+   "out/sqlite/README.md",
+   "out/sqlite/users.md",
+   "out/sqlite/user_options.md",
+   "out/sqlite/posts.md",
+   "out/sqlite/comments.md",
+   "out/sqlite/comment_stars.md",
+   "out/sqlite/logs.md",
+   "out/sqlite/post_comments.md",
+   "out/sqlite/CamelizeTable.md",
+   "out/sqlite/hyphen-table.md",
+   "out/sqlite/check_constraints.md",
+   "out/sqlite/syslog.md",
+   "out/sqlite/access_log.md",
+   "out/sqlite/search_posts.md",
+   "out/sqlite/search_comments.md",
+   "out/sqlite/search_logs.md",
+   "out/sqlite/search_users.md"
+  ]
+ },
+ {
+  "name": "doc-viewpoints",
+  "kind": "doc",
+  "config": "test_tbls_viewpoints.yml",
+  "opts": {},
+  "doc_path": "out/viewpoints",
+  "schema": "95481d4efe16546c",
+  "files": {
+   "CamelizeTable.md": "667a9eeb376b143b",
+   "README.md": "95e2bf5d7e6c7baa",
+   "comment_stars.md": "419969d7903b50f0",
+   "comments.md": "0ed25b6d498d2b82",
+   "hyphen-table.md": "02f14e1df124d6d3",
+   "logs.md": "9aabfc03db9571ca",
+   "long_long_long_long_long_long_long_long_table_name.md": "c3575e0c218007e4",
+   "post_comments.md": "61b34b0131f1dc51",
+   "posts.md": "a28af0245d517e2d",
+   "user_options.md": "0315f08540956c9c",
+   "users.md": "e0818734676930ff",
+   "viewpoint-0.md": "92637f10f74886ff",
+   "viewpoint-1.md": "197b1752697caadb",
+   "viewpoint-2.md": "6d264a0170e662b0",
+   "viewpoint-3.md": "8a634a308166b0fa"
+  },
+  "stdout_md": [
+   "out/viewpoints/README.md",
+   "out/viewpoints/CamelizeTable.md",
+   "out/viewpoints/comment_stars.md",
+   "out/viewpoints/comments.md",
+   "out/viewpoints/hyphen-table.md",
+   "out/viewpoints/logs.md",
+   "out/viewpoints/long_long_long_long_long_long_long_long_table_name.md",
+   "out/viewpoints/post_comments.md",
+   "out/viewpoints/posts.md",
+   "out/viewpoints/user_options.md",
+   "out/viewpoints/users.md",
+   "out/viewpoints/viewpoint-0.md",
+   "out/viewpoints/viewpoint-1.md",
+   "out/viewpoints/viewpoint-2.md",
+   "out/viewpoints/viewpoint-3.md"
+  ]
+ },
+ {
+  "name": "sample/postgres95",
+  "kind": "doc",
+  "config": "test_tbls_postgres.yml",
+  "opts": {},
+  "doc_path": "sample/postgres95",
+  "schema": "42f2df3290b245c5",
+  "files": {
+   "README.md": "f0944bfcb1c5133f",
+   "administrator.blogs.md": "f56715a23d6b6d4a",
+   "backup.blog_options.md": "4521fb5255c83434",
+   "backup.blogs.md": "b25f56d7d94cbc7f",
+   "public.CamelizeTable.md": "07077db0b99cbc77",
+   "public.comment_stars.md": "a9289f07291d99a2",
+   "public.comments.md": "d48b3ac8c59ad76a",
+   "public.hyphen-table.md": "efb8f9d5f82b0739",
+   "public.logs.md": "4d4975594f1edc99",
+   "public.post_comment_stars.md": "f11e6116ce5874b6",
+   "public.post_comments.md": "1cead847df28cf8b",
+   "public.posts.md": "9f4ebdb434b3c121",
+   "public.user_options.md": "bb4a32945cdd9fb4",
+   "public.users.md": "71a01bb045197eca",
+   "time.bar.md": "24d2cc9e1152ee5f",
+   "time.hyphenated-table.md": "c66c76e9c6c821e1",
+   "time.referencing.md": "803971d7bc645539",
+   "viewpoint-0.md": "6787e8b2ce512b90",
+   "viewpoint-1.md": "faa1a6ceca9df8e4"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/postgres",
+  "kind": "doc",
+  "config": "test_tbls_postgres.yml",
+  "opts": {},
+  "doc_path": "sample/postgres",
+  "schema": "7385eccc68a34936",
+  "files": {
+   "README.md": "21cd6ebcf0e8aeb3",
+   "administrator.blogs.md": "f56715a23d6b6d4a",
+   "backup.blog_options.md": "4521fb5255c83434",
+   "backup.blogs.md": "b25f56d7d94cbc7f",
+   "public.CamelizeTable.md": "07077db0b99cbc77",
+   "public.comment_stars.md": "a9289f07291d99a2",
+   "public.comments.md": "bf9949b2be8f6b94",
+   "public.hyphen-table.md": "efb8f9d5f82b0739",
+   "public.logs.md": "4d4975594f1edc99",
+   "public.post_comment_stars.md": "9796aa9bb1c7b53a",
+   "public.post_comments.md": "319a1abcdbd3ac66",
+   "public.posts.md": "b7631515d49c95bf",
+   "public.user_options.md": "bb4a32945cdd9fb4",
+   "public.users.md": "312b676df47f6051",
+   "time.bar.md": "24d2cc9e1152ee5f",
+   "time.hyphenated-table.md": "c66c76e9c6c821e1",
+   "time.referencing.md": "803971d7bc645539",
+   "viewpoint-0.md": "6787e8b2ce512b90",
+   "viewpoint-1.md": "faa1a6ceca9df8e4"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/mysql56",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "doc_path": "sample/mysql56",
+  "schema": "9e1cad304d6dcf17",
+  "files": {
+   "CamelizeTable.md": "c1f5e57b7cd3a3dd",
+   "README.md": "a32717e0589515c3",
+   "comment_stars.md": "8104845116e1c311",
+   "comments.md": "0ee906aae2a32e7c",
+   "hyphen-table.md": "f530e32baa32579c",
+   "logs.md": "f3da4b86301bd8e7",
+   "post_comments.md": "51c373b7b73557ac",
+   "posts.md": "772df3b112ee755e",
+   "user_options.md": "32e6f3da1d7114c9",
+   "users.md": "29ccf29437d55985"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/mysql",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "doc_path": "sample/mysql",
+  "schema": "d445bb6248bdf912",
+  "files": {
+   "CamelizeTable.md": "667a9eeb376b143b",
+   "README.md": "b6a331d82ac8b352",
+   "comment_stars.md": "464b8e18ec4ba2f0",
+   "comments.md": "4446c2f3dbcc49dd",
+   "hyphen-table.md": "02f14e1df124d6d3",
+   "logs.md": "462f409ac54883a5",
+   "long_long_long_long_long_long_long_long_table_name.md": "c3575e0c218007e4",
+   "post_comments.md": "6beb21e1a405fbf2",
+   "posts.md": "6b86e5108d501574",
+   "user_options.md": "e6cfbc6a257a625a",
+   "users.md": "1a8a9ba226b00da8"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/detect_relations",
+  "kind": "doc",
+  "config": "test_tbls_detect_relations.yml",
+  "opts": {},
+  "doc_path": "sample/detect_relations",
+  "schema": "89b0a7a3dd8733a5",
+  "files": {
+   "CamelizeTable.md": "667a9eeb376b143b",
+   "README.md": "f64e8f9a9ee89005",
+   "comment_stars.md": "51e04f7d3ab9a436",
+   "comments.md": "766e6cac628aa098",
+   "external_refs.md": "9903ea68f09a8a8f",
+   "hyphen-table.md": "02f14e1df124d6d3",
+   "logs.md": "462f409ac54883a5",
+   "post_comments.md": "7e02ebda6e3b2e8c",
+   "posts.md": "5c7af735b2152f18",
+   "user_options.md": "e6cfbc6a257a625a",
+   "users.md": "0e92dbd3d437a0e5"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/detect_relations_singular",
+  "kind": "doc",
+  "config": "test_tbls_detect_relations_singular.yml",
+  "opts": {},
+  "doc_path": "sample/detect_relations_singular",
+  "schema": "eee5d66386f95167",
+  "files": {
+   "CamelizeTable.md": "667a9eeb376b143b",
+   "README.md": "9eefcdb15811009b",
+   "comment.md": "1f740ac4e00abb33",
+   "comment_star.md": "9afa06654c1c587b",
+   "hyphen-table.md": "02f14e1df124d6d3",
+   "log.md": "336f89fc18c4bfe5",
+   "post.md": "c997a2fb711a5a55",
+   "post_comment.md": "4d309dc558fb1438",
+   "user.md": "1f66b415513a45ff",
+   "user_option.md": "29b13f02e4cd0b4d"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/mariadb",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "doc_path": "sample/mariadb",
+  "schema": "546bd17fa26ad555",
+  "files": {
+   "CamelizeTable.md": "1a2992f20aead23a",
+   "README.md": "3140302adcc49324",
+   "comment_stars.md": "816651eb27d15e7e",
+   "comments.md": "478534133037b700",
+   "hyphen-table.md": "ee5276a446c68c8f",
+   "logs.md": "830fd702d779f20d",
+   "post_comments.md": "32358972b48f179c",
+   "posts.md": "03a13776eda4f3c8",
+   "same_name_constraints.md": "caa691fa6779be91",
+   "user_options.md": "7b05e27da4f7ef11",
+   "users.md": "11ef7c2fd4686363"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/mssql",
+  "kind": "doc",
+  "config": "test_tbls_mssql.yml",
+  "opts": {},
+  "doc_path": "sample/mssql",
+  "schema": "a04aee8023e492ec",
+  "files": {
+   "CamelizeTable.md": "fdae93d7043d2b43",
+   "README.md": "84bdf3bea9ebfa36",
+   "Rabbits.Running.md": "08230a35e7afcb98",
+   "Sales.Product.md": "3a151da6cb2d75c0",
+   "administrator.blogs.md": "12a8b825c62302b4",
+   "comment_stars.md": "3f84da89c9873a3c",
+   "comments.md": "9f8886d03312ed57",
+   "hyphen-table.md": "e353098c04bfb853",
+   "logs.md": "f0351869c4845106",
+   "name with spaces.md": "e4996941b5d015ce",
+   "post_comments.md": "1d124d985f76ab07",
+   "posts.md": "b5d616fd961079d9",
+   "tableWithOutClusterIndex.md": "312d89e0254f0d74",
+   "user_options.md": "d8a14b3c54c5452e",
+   "users.md": "715d1be663a1d084"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/azuresql",
+  "kind": "doc",
+  "config": "test_tbls_azuresql.yml",
+  "opts": {},
+  "doc_path": "sample/azuresql",
+  "schema": "a92b7910390ac097",
+  "files": {
+   "README.md": "62443623c601f933",
+   "order_items.md": "5fbca44acfd73fce",
+   "order_summary.md": "f2cd4d13a0f90161",
+   "orders.md": "eb92fa143760bd5f",
+   "products.md": "e5b7219136bffcc9",
+   "user_options.md": "d8a14b3c54c5452e",
+   "users.md": "f35970489d20764b"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/mongo",
+  "kind": "doc",
+  "config": "",
+  "opts": {},
+  "doc_path": "sample/mongo",
+  "schema": "8f118bf02798573f",
+  "files": {
+   "README.md": "fa64cbef3be85056",
+   "test.restaurants.md": "6eea75ffed5dc71a"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/dynamodb",
+  "kind": "doc",
+  "config": "test_tbls_dynamodb.yml",
+  "opts": {},
+  "doc_path": "sample/dynamodb",
+  "schema": "6a68f61ffeec3534",
+  "files": {
+   "Forum.md": "6047e20a89b6d665",
+   "ProductCatalog.md": "375434283f8b02f3",
+   "README.md": "4a7537a55bea6beb",
+   "Reply.md": "12adc153dc60ea68",
+   "Thread.md": "febcef7388aa44c5"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/clickhouse",
+  "kind": "doc",
+  "config": "",
+  "opts": {},
+  "doc_path": "sample/clickhouse",
+  "schema": "893f21b1e1d30dc4",
+  "files": {
+   "README.md": "c65be51029e97d6e",
+   "id_value_dictionary.md": "026c2725d1c912de",
+   "materialized_view.md": "111221be47fd09a2",
+   "numbers_table.md": "1f9fc6252bb94509",
+   "source_table.md": "492d2b45f2e66d53",
+   "t1.md": "4f40ba05f5f967a0",
+   "table_name.md": "ba327065d5661d1c",
+   "view.md": "f8016da5492d7ee7"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/adjust",
+  "kind": "doc",
+  "config": "test_tbls_postgres.yml",
+  "opts": {
+   "adjust": true
+  },
+  "doc_path": "sample/adjust",
+  "schema": "7385eccc68a34936",
+  "files": {
+   "README.md": "1d3361cff4db5060",
+   "administrator.blogs.md": "b5f8791dc69d2888",
+   "backup.blog_options.md": "668a961fb21b6fd2",
+   "backup.blogs.md": "9fd4f8d75d3395b5",
+   "public.CamelizeTable.md": "a46ed75b21223406",
+   "public.comment_stars.md": "c46342428286f471",
+   "public.comments.md": "2056993056103ea9",
+   "public.hyphen-table.md": "42657db63dec267b",
+   "public.logs.md": "ada5368ddcc0bf26",
+   "public.post_comment_stars.md": "257139b92f76be2b",
+   "public.post_comments.md": "a2bed0734eb2af18",
+   "public.posts.md": "cbba4e772ed8ef26",
+   "public.user_options.md": "9abe58bfa780eede",
+   "public.users.md": "ce251461b6a1681b",
+   "time.bar.md": "cd7a5d5e6da482a2",
+   "time.hyphenated-table.md": "0e1f2a128d9b4fb2",
+   "time.referencing.md": "dd4464be23304658",
+   "viewpoint-0.md": "2ba3f49025c85f99",
+   "viewpoint-1.md": "c055699c58236d42"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/png",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {
+   "erFormat": "png"
+  },
+  "doc_path": "sample/png",
+  "schema": "d445bb6248bdf912",
+  "files": {
+   "CamelizeTable.md": "f7aade1eb7ea37f8",
+   "README.md": "8eb8f165a797c5b5",
+   "comment_stars.md": "1ee1f3f054a4371a",
+   "comments.md": "043fb8e0d03e8c2b",
+   "hyphen-table.md": "9331a0120e9dedfa",
+   "logs.md": "6dd3d88ef96deff3",
+   "long_long_long_long_long_long_long_long_table_name.md": "287b5bafbe524374",
+   "post_comments.md": "a2bd28c654a8be27",
+   "posts.md": "b629f76649a541e7",
+   "user_options.md": "a7bc186d8c45e47b",
+   "users.md": "81df87fefc594d3f"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/mermaid",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {
+   "erFormat": "mermaid"
+  },
+  "doc_path": "sample/mermaid",
+  "schema": "d445bb6248bdf912",
+  "files": {
+   "CamelizeTable.md": "e8c473faf7f4b847",
+   "README.md": "a69c83b408e69476",
+   "comment_stars.md": "6bfd6e173cef54ba",
+   "comments.md": "46d2c0767fd39047",
+   "hyphen-table.md": "d1fcc46738512393",
+   "logs.md": "f05bde181bc33b1e",
+   "long_long_long_long_long_long_long_long_table_name.md": "89e3899b184401ca",
+   "post_comments.md": "6dd9719f434e7082",
+   "posts.md": "5f28b25fb701a40e",
+   "user_options.md": "d96a9d7b88d7e366",
+   "users.md": "9bcd848d7cc8ed51"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/exclude",
+  "kind": "doc",
+  "config": "exclude_test_tbls.yml",
+  "opts": {},
+  "doc_path": "sample/exclude",
+  "schema": "8eac535204bda6a9",
+  "files": {
+   "README.md": "64108cab647908b5",
+   "comment_stars.md": "9fe592993715641f",
+   "comments.md": "59376991468f95e5",
+   "hyphen-table.md": "02f14e1df124d6d3",
+   "long_long_long_long_long_long_long_long_table_name.md": "c3575e0c218007e4",
+   "post_comments.md": "c9a33d8d5e9d12b6",
+   "posts.md": "c66b184012cd1502",
+   "user_options.md": "e6cfbc6a257a625a",
+   "users.md": "bb6d74ffe57a6d0f"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/dict",
+  "kind": "doc",
+  "config": "dict_test_tbls.yml",
+  "opts": {},
+  "doc_path": "sample/dict",
+  "schema": "0a3eedce965d9d5f",
+  "files": {
+   "CamelizeTable.md": "3fa96b3f0658f14e",
+   "README.md": "f6b1ccbefeb56fdf",
+   "comment_stars.md": "b186e150aa4ddb66",
+   "comments.md": "ad561a8d506b88b4",
+   "hyphen-table.md": "163495d5dd2072d3",
+   "logs.md": "d75d866ee17970e1",
+   "long_long_long_long_long_long_long_long_table_name.md": "dda7343e601a630f",
+   "post_comments.md": "1a54ee400877b253",
+   "posts.md": "4512543702492fa6",
+   "user_options.md": "c5679bb40562abeb",
+   "users.md": "7b0095db1eac430a"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/font",
+  "kind": "doc",
+  "config": "font_test_tbls.yml",
+  "opts": {},
+  "doc_path": "sample/font",
+  "schema": "c5b8a3d0fdb24bef",
+  "files": {
+   "CamelizeTable.md": "f7aade1eb7ea37f8",
+   "README.md": "c086d18a91bb4607",
+   "comment_stars.md": "99f44ee09e54f894",
+   "comments.md": "e24fe5f8f6cd386d",
+   "hyphen-table.md": "9331a0120e9dedfa",
+   "logs.md": "058f8eff3533b546",
+   "long_long_long_long_long_long_long_long_table_name.md": "287b5bafbe524374",
+   "post_comments.md": "41684e95642eb5cf",
+   "posts.md": "d34d9fdb96772c34",
+   "user_options.md": "a7bc186d8c45e47b",
+   "users.md": "82e9ffb2ebce6995"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/number",
+  "kind": "doc",
+  "config": "number_test_tbls.yml",
+  "opts": {},
+  "doc_path": "sample/number",
+  "schema": "387734b9ab7d011f",
+  "files": {
+   "CamelizeTable.md": "8ad4c7a78d1127cd",
+   "README.md": "27e00a711706ebdf",
+   "comment_stars.md": "e8015cf1aa7f9b08",
+   "comments.md": "4973f6aaa34499a2",
+   "hyphen-table.md": "61c008ea686de9c3",
+   "logs.md": "d5b1a7b9b38418fd",
+   "long_long_long_long_long_long_long_long_table_name.md": "6c9536ef8285b2f1",
+   "post_comments.md": "625755eb5add1daf",
+   "posts.md": "481dec55dfb89e43",
+   "user_options.md": "c95f3681ef9ff40b",
+   "users.md": "e78ecad9d44fb9e8"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/hide",
+  "kind": "doc",
+  "config": "hide_test_tbls.yml",
+  "opts": {},
+  "doc_path": "sample/hide",
+  "schema": "57d4021bf9fb3013",
+  "files": {
+   "CamelizeTable.md": "ab67a99fdc204f4e",
+   "README.md": "cb076586e6612da6",
+   "comment_stars.md": "08c8180bc9b047d0",
+   "comments.md": "59376991468f95e5",
+   "hyphen-table.md": "231265b0adf3682a",
+   "logs.md": "71c4753229ec78ae",
+   "long_long_long_long_long_long_long_long_table_name.md": "f27fcc1680382d11",
+   "post_comments.md": "643ed9ce8c2fb4ff",
+   "posts.md": "3e32c6376f40d15b",
+   "user_options.md": "4d2f45030dedd417",
+   "users.md": "1ac2a1fda384b0eb"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/hide_not_related_column",
+  "kind": "doc",
+  "config": "test_tbls_hide_not_related_column.yml",
+  "opts": {},
+  "doc_path": "sample/hide_not_related_column",
+  "schema": "aa1fc96ea08e49c0",
+  "files": {
+   "CamelizeTable.md": "667a9eeb376b143b",
+   "README.md": "b6a331d82ac8b352",
+   "comment_stars.md": "464b8e18ec4ba2f0",
+   "comments.md": "4446c2f3dbcc49dd",
+   "hyphen-table.md": "02f14e1df124d6d3",
+   "logs.md": "462f409ac54883a5",
+   "long_long_long_long_long_long_long_long_table_name.md": "c3575e0c218007e4",
+   "post_comments.md": "6beb21e1a405fbf2",
+   "posts.md": "6b86e5108d501574",
+   "user_options.md": "e6cfbc6a257a625a",
+   "users.md": "1a8a9ba226b00da8"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/viewpoints",
+  "kind": "doc",
+  "config": "test_tbls_viewpoints.yml",
+  "opts": {},
+  "doc_path": "sample/viewpoints",
+  "schema": "b450de6ba4d4dff9",
+  "files": {
+   "CamelizeTable.md": "667a9eeb376b143b",
+   "README.md": "95e2bf5d7e6c7baa",
+   "comment_stars.md": "419969d7903b50f0",
+   "comments.md": "0ed25b6d498d2b82",
+   "hyphen-table.md": "02f14e1df124d6d3",
+   "logs.md": "9aabfc03db9571ca",
+   "long_long_long_long_long_long_long_long_table_name.md": "c3575e0c218007e4",
+   "post_comments.md": "61b34b0131f1dc51",
+   "posts.md": "a28af0245d517e2d",
+   "user_options.md": "0315f08540956c9c",
+   "users.md": "e0818734676930ff",
+   "viewpoint-0.md": "92637f10f74886ff",
+   "viewpoint-1.md": "197b1752697caadb",
+   "viewpoint-2.md": "6d264a0170e662b0",
+   "viewpoint-3.md": "8a634a308166b0fa"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "sample/sqlite",
+  "kind": "doc",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "doc_path": "sample/sqlite",
+  "schema": "02e4d0c52b691cef",
+  "files": {
+   "CamelizeTable.md": "b19f78142deaa28d",
+   "README.md": "74672b0f5573d3bb",
+   "access_log.md": "7e71b226503acb9f",
+   "check_constraints.md": "b4b7b8de8355fc68",
+   "comment_stars.md": "3362a28278c2dcc3",
+   "comments.md": "d144ba8ba8b6743c",
+   "hyphen-table.md": "1889722b75369127",
+   "logs.md": "f38631201707d903",
+   "post_comments.md": "ae3d85abc4455b9e",
+   "posts.md": "3efe66bae1eb8a75",
+   "search_comments.md": "5e7e6415cd34750d",
+   "search_logs.md": "e64bdf82f6c0e818",
+   "search_posts.md": "4218804f423559fe",
+   "search_users.md": "0e3527c73463593c",
+   "syslog.md": "32be68b7e958fdd9",
+   "user_options.md": "c7d76d66e2884815",
+   "users.md": "0541113ca0a6c39f"
+  },
+  "stdout_md": []
+ },
+ {
+  "name": "out-azuresql-md",
+  "kind": "out",
+  "config": "test_tbls_azuresql.yml",
+  "opts": {},
+  "schema": "ece121831ee26b96",
+  "stdout": "b0b9966653749fc2",
+  "status": 0
+ },
+ {
+  "name": "out-clickhouse-md",
+  "kind": "out",
+  "config": "",
+  "opts": {},
+  "schema": "893f21b1e1d30dc4",
+  "stdout": "4b1add0f0479d756",
+  "status": 0
+ },
+ {
+  "name": "out-detect-relations-md",
+  "kind": "out",
+  "config": "test_tbls_detect_relations.yml",
+  "opts": {},
+  "schema": "7afdbe792234ac82",
+  "stdout": "1a749087d419556d",
+  "status": 0
+ },
+ {
+  "name": "out-detect-relations-singular-md",
+  "kind": "out",
+  "config": "test_tbls_detect_relations_singular.yml",
+  "opts": {},
+  "schema": "55bef979b50d1aa3",
+  "stdout": "6729f8df97f3cec4",
+  "status": 0
+ },
+ {
+  "name": "out-dynamodb-md",
+  "kind": "out",
+  "config": "test_tbls_dynamodb.yml",
+  "opts": {},
+  "schema": "6a68f61ffeec3534",
+  "stdout": "9e7cfeda9953f1b1",
+  "status": 0
+ },
+ {
+  "name": "out-mariadb-md",
+  "kind": "out",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "schema": "546bd17fa26ad555",
+  "stdout": "d31610797b788e89",
+  "status": 0
+ },
+ {
+  "name": "out-mongo-md",
+  "kind": "out",
+  "config": "",
+  "opts": {},
+  "schema": "8f118bf02798573f",
+  "stdout": "a57d1b8a539e5f3b",
+  "status": 0
+ },
+ {
+  "name": "out-mssql-md",
+  "kind": "out",
+  "config": "test_tbls_mssql.yml",
+  "opts": {},
+  "schema": "da6b51f44cfdea07",
+  "stdout": "0de6f0d318edbbc9",
+  "status": 0
+ },
+ {
+  "name": "out-mysql-md",
+  "kind": "out",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "schema": "bc7a92ca614fe29d",
+  "stdout": "6ea4cf61e558f0dc",
+  "status": 0
+ },
+ {
+  "name": "out-mysql56-md",
+  "kind": "out",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "schema": "9e1cad304d6dcf17",
+  "stdout": "07095d75463561e9",
+  "status": 0
+ },
+ {
+  "name": "out-postgres-md-table",
+  "kind": "out",
+  "config": "test_tbls_postgres.yml",
+  "opts": {
+   "include": [
+    "administrator.blogs"
+   ]
+  },
+  "schema": "f47acab3b0b0a559",
+  "stdout": "908191217fbb2bbc",
+  "status": 1
+ },
+ {
+  "name": "out-postgres-md",
+  "kind": "out",
+  "config": "test_tbls_postgres.yml",
+  "opts": {},
+  "schema": "f47acab3b0b0a559",
+  "stdout": "f70d7ebb34d46b21",
+  "status": 0
+ },
+ {
+  "name": "out-postgres18-md",
+  "kind": "out",
+  "config": "",
+  "opts": {},
+  "schema": "11cf757b89645678",
+  "stdout": "233dcaaae370f1ca",
+  "status": 0
+ },
+ {
+  "name": "out-postgres95-md",
+  "kind": "out",
+  "config": "test_tbls_postgres.yml",
+  "opts": {},
+  "schema": "42f2df3290b245c5",
+  "stdout": "14a016fa1e36c714",
+  "status": 0
+ },
+ {
+  "name": "out-sqlite-md",
+  "kind": "out",
+  "config": "test_tbls.yml",
+  "opts": {},
+  "schema": "274b30b74937c38c",
+  "stdout": "67e4983dc4ef8968",
+  "status": 0
+ },
+ {
+  "name": "out-viewpoints-md-0",
+  "kind": "out",
+  "config": "test_tbls_viewpoints.yml",
+  "opts": {
+   "viewpoint": "0"
+  },
+  "schema": "b450de6ba4d4dff9",
+  "stdout": "b0d8e39d164aa606",
+  "status": 0
+ },
+ {
+  "name": "diff-adjust",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable",
+   "-c",
+   "testdata/test_tbls_postgres.yml",
+   "-j",
+   "sample/adjust"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-azuresql",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true",
+   "-c",
+   "testdata/test_tbls_azuresql.yml",
+   "sample/azuresql"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-clickhouse",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "clickhouse://default@localhost:9000/testdb",
+   "sample/clickhouse"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-detect-relations-singular",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "my://root:mypass@localhost:33308/relations_singular",
+   "-c",
+   "testdata/test_tbls_detect_relations_singular.yml",
+   "sample/detect_relations_singular"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-detect-relations",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "my://root:mypass@localhost:33308/relations",
+   "-c",
+   "testdata/test_tbls_detect_relations.yml",
+   "sample/detect_relations"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-dict",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/dict_test_tbls.yml",
+   "sample/dict"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-dynamodb",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "dynamodb://ap-northeast-1",
+   "-c",
+   "testdata/test_tbls_dynamodb.yml",
+   "sample/dynamodb"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "dummy",
+   "AWS_DEFAULT_REGION": "ap-northeast-1",
+   "AWS_ENDPOINT_URL": "http://localhost:18000",
+   "AWS_SECRET_ACCESS_KEY": "dummy"
+  },
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-env-mysql56",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "-c",
+   "testdata/test_tbls.yml"
+  ],
+  "env": {
+   "TBLS_DOC_PATH": "sample/mysql56",
+   "TBLS_DSN": "my://root:mypass@localhost:33306/testdb"
+  },
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-exclude",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/exclude_test_tbls.yml",
+   "sample/exclude"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-hide-not-related-column",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/test_tbls_hide_not_related_column.yml",
+   "sample/hide_not_related_column"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-hide",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/hide_test_tbls.yml",
+   "sample/hide"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-json-sqlite",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "json://testdata/testdb.json",
+   "sample/sqlite"
+  ],
+  "env": {},
+  "status": 1,
+  "stdout": "468a25d930aa3320"
+ },
+ {
+  "name": "diff-mariadb",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "maria://root:mypass@localhost:33309/testdb",
+   "-c",
+   "testdata/test_tbls.yml",
+   "sample/mariadb"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-missing-docpath",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "sq://testdata/testdb.sqlite3",
+   "-c",
+   "testdata/test_tbls.yml",
+   "sample/no_such_dir"
+  ],
+  "env": {},
+  "status": 1,
+  "stdout": "f6c139c5832bb25f"
+ },
+ {
+  "name": "diff-mongo",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin",
+   "sample/mongo"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-mssql",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb",
+   "-c",
+   "testdata/test_tbls_mssql.yml",
+   "sample/mssql"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-mysql-sort",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/test_tbls.yml",
+   "--sort",
+   "sample/mysql"
+  ],
+  "env": {},
+  "status": 1,
+  "stdout": "349f38d906ee4ec0"
+ },
+ {
+  "name": "diff-mysql",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/test_tbls.yml",
+   "sample/mysql"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-mysql56",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "my://root:mypass@localhost:33306/testdb",
+   "-c",
+   "testdata/test_tbls.yml",
+   "sample/mysql56"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-number",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/number_test_tbls.yml",
+   "sample/number"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-postgres",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable",
+   "-c",
+   "testdata/test_tbls_postgres.yml",
+   "sample/postgres"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-postgres18-vs-postgres",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable",
+   "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable"
+  ],
+  "env": {},
+  "status": 1,
+  "stdout": "65938b0b77d5eb53"
+ },
+ {
+  "name": "diff-postgres95",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable",
+   "-c",
+   "testdata/test_tbls_postgres.yml",
+   "sample/postgres95"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-sqlite-er-format",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "sq://testdata/testdb.sqlite3",
+   "-c",
+   "testdata/test_tbls.yml",
+   "--er-format",
+   "svg",
+   "sample/sqlite"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-sqlite",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "sq://testdata/testdb.sqlite3",
+   "-c",
+   "testdata/test_tbls.yml",
+   "sample/sqlite"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-viewpoints",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/test_tbls_viewpoints.yml",
+   "sample/viewpoints"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ },
+ {
+  "name": "diff-when-false",
+  "kind": "diff",
+  "args": [
+   "diff",
+   "sq://testdata/testdb.sqlite3",
+   "--when",
+   "false"
+  ],
+  "env": {},
+  "status": 0,
+  "stdout": "e3b0c44298fc1c14"
+ }
+]

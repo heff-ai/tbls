@@ -20,7 +20,10 @@
       "commands": [
         "version",
         "out",
-        "ls"
+        "ls",
+        "doc",
+        "lint",
+        "diff"
       ],
       "switch": "RUST_ANYTHING_UNIT_CMD"
     },
@@ -29,9 +32,6 @@
       "crate": "cmdutil-rs",
       "path": "../cmdutil-rs",
       "commands": [
-        "doc",
-        "lint",
-        "diff",
         "coverage"
       ],
       "switch": "RUST_ANYTHING_UNIT_CMDUTIL"

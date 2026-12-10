@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Regenerate tests/fixtures/expected/ from the Go probe (main.go, built as ./probe).
+
+Usage (from the probe module directory): python3 gen.py /path/to/tbls/rust/drivers-postgres-rs
+
+For every setup in cases.json: drop and create its database on its server and load its
+scripts with `psql -c "<whole script>"` (one simple-protocol Query, as the Rust test does).
+Then run every case's DSN through the probe (datasource.Analyze + output/json), write
+expected/<case>.golden / .inline.golden or expected/<case>.error, and drop the databases.
+"""
+import json
+import os
+import subprocess
+import sys
+
+crate = sys.argv[1]
+fx = os.path.join(crate, "tests", "fixtures")
+spec = json.load(open(os.path.join(fx, "cases.json")))
+env = dict(os.environ, PGPASSWORD="pgpass", PGCLIENTENCODING="UTF8")
+for k in list(env):
+    if k.startswith("PG") and k not in ("PGPASSWORD", "PGCLIENTENCODING"):
+        del env[k]
+
+
+def psql(port, db, sql):
+    subprocess.run(["psql", "-h", "localhost", "-p", str(port), "-U", "postgres", "-d", db,
+                    "-v", "ON_ERROR_STOP=1", "-q", "-c", sql], env=env, check=True,
+                   stdout=subprocess.DEVNULL)
+
+
+def drop(port, db):
+    psql(port, "postgres", f'DROP DATABASE IF EXISTS "{db}"')
+
+
+for key, s in spec["setups"].items():
+    port = spec["servers"][s["server"]]
+    drop(port, s["db"])
+    for sql in s.get("admin", []):
+        psql(port, "postgres", sql)
+    psql(port, "postgres", f'CREATE DATABASE "{s["db"]}" {s.get("create", "")}')
+    for f in s["sql"]:
+        psql(port, s["db"], open(os.path.join(fx, "sql", f)).read())
+
+probe_env = {k: v for k, v in os.environ.items() if not k.startswith("PG")}
+out = json.loads(subprocess.run(["./probe", "analyze"] + [c["dsn"] for c in spec["cases"]],
+                                env=probe_env, check=True, capture_output=True).stdout)
+exp = os.path.join(fx, "expected")
+os.makedirs(exp, exist_ok=True)
+for f in os.listdir(exp):
+    os.remove(os.path.join(exp, f))
+for c, r in zip(spec["cases"], out):
+    assert c["dsn"] == r["dsn"]
+    if r["error"] is not None:
+        open(os.path.join(exp, c["name"] + ".error"), "w").write(r["error"])
+        continue
+    open(os.path.join(exp, c["name"] + ".golden"), "w").write(r["json"])
+    open(os.path.join(exp, c["name"] + ".inline.golden"), "w").write(r["json_inline"])
+
+# Redshift mode against the scripted server of tests/fake_redshift/server.rs, which must be
+# running on 127.0.0.1:55499 (`cargo run --example fake_redshift -- 55499` in the crate).
+fake = json.load(open(os.path.join(fx, "fake_redshift_cases.json")))
+fout = json.loads(subprocess.run(["./probe", "analyze"] + [c["dsn"].replace("{port}", "55499") for c in fake],
+                                 env=probe_env, check=True, capture_output=True).stdout)
+for c, r in zip(fake, fout):
+    if r["error"] is not None:
+        open(os.path.join(exp, c["name"] + ".error"), "w").write(r["error"])
+        continue
+    open(os.path.join(exp, c["name"] + ".golden"), "w").write(r["json"])
+    open(os.path.join(exp, c["name"] + ".inline.golden"), "w").write(r["json_inline"])
+
+for key, s in spec["setups"].items():
+    drop(spec["servers"][s["server"]], s["db"])
+    for sql in s.get("cleanup", []):
+        psql(spec["servers"][s["server"]], "postgres", sql)
+print(len(out), "cases")

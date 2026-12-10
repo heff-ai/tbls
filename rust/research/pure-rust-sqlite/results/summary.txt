@@ -1,0 +1,12 @@
+corpus         candidate   queries   strict   driver  version   dbs dbs strict dbs driver
+out            mini          12884    12880    12880   3.54.1   197        195        195
+out            graphite      12884    12444    12472   3.55.0   197         92        103
+out            turso         12884     6849     6854   3.50.4   197         19         19
+out            turso09       12884     8837     8837 OPEN: Extension error: Virtual table module not found: fts5   197         38         38
+out            oxisqlite     12884     4900     4900   3.45.1   197          1          1
+out-heldout    mini          20847    20847    20847   3.54.1   373        373        373
+out-heldout    graphite      20847    19895    19915   3.55.0   373        127        134
+out-heldout    turso         20847    12570    12579   3.50.4   373          5          5
+out-heldout2   mini          24126    24121    24121   3.54.1   470        466        466
+out-heldout2   graphite      24126    22984    23006   3.55.0   470        170        177
+out-heldout2   turso         24126    14143    14150   3.50.4   470          9          9

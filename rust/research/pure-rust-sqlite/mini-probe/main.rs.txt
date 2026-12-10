@@ -1,0 +1,271 @@
+//! Candidate: a minimal read-only reader of the SQLite file format plus a Rust port of the
+//! SQLite logic behind the pragmas tbls reads (no SQL engine). Answers the exact queries of
+//! the tbls SQLite driver; anything else is out of scope.
+//!
+//! usage: mini-probe <reference.jsonl> <dbs dir> <functions.tsv> <out.jsonl>
+//!        mini-probe q <db> <functions.tsv> <sql>...
+
+mod file;
+mod schema;
+mod tok;
+mod view;
+
+use file::{read_master, Db, Master, Val};
+use schema::*;
+use serde_json::{json, Value as J};
+use std::collections::{BTreeMap, HashMap};
+use std::io::{BufRead, Write};
+
+/// The SQLite version whose behavior the reader reproduces (go-sqlite3 v1.14.53 bundles it).
+const VERSION: &str = "3.54.1";
+
+struct Loaded {
+    master: Vec<Master>,
+    tables: Vec<Table>,
+    errors: HashMap<String, String>, // table name (lower) -> parse error
+}
+
+fn text(v: &Val) -> Option<&str> { if let Val::Text(s) = v { Some(s) } else { None } }
+
+fn load(path: &str) -> Result<Loaded, String> {
+    let mut db = Db::open(path)?;
+    let master = read_master(&mut db)?;
+    let mut tables: Vec<Table> = vec![];
+    let mut errors = HashMap::new();
+    // sqlite3InitCallback: rows in rowid order
+    for m in &master {
+        let (Some(ty), Some(name)) = (text(&m.typ), text(&m.name)) else { continue };
+        let sql = text(&m.sql).unwrap_or("");
+        match ty {
+            "table" => {
+                let up = sql.trim_start().get(..20).unwrap_or("").to_ascii_uppercase();
+                if up.starts_with("CREATE VIRTUAL") {
+                    match parse_create_vtab(sql) {
+                        Ok((n, module, args)) => tables.push(Table { name: n, kind: Kind::Virtual { module, args }, cols: vec![], ipkey: -1, has_pk: false, without_rowid: false, indexes: vec![], fks: vec![] }),
+                        Err(e) => { errors.insert(name.to_ascii_lowercase(), e); }
+                    }
+                } else {
+                    match parse_create_table(sql, false) {
+                        Ok(t) => tables.push(t),
+                        Err(e) => { errors.insert(name.to_ascii_lowercase(), e); }
+                    }
+                }
+            }
+            "view" => tables.push(Table { name: name.to_string(), kind: Kind::View { sql: sql.to_string() }, cols: vec![], ipkey: -1, has_pk: false, without_rowid: false, indexes: vec![], fks: vec![] }),
+            "index" if !sql.is_empty() => { apply_create_index(&mut tables, sql)?; }
+            _ => {}
+        }
+    }
+    Ok(Loaded { master, tables, errors })
+}
+
+fn v(x: &Val) -> J {
+    match x {
+        Val::Null => json!(["n"]),
+        Val::Int(i) => json!(["i", i]),
+        Val::Real(f) => json!(["r", f]),
+        Val::Text(s) => json!(["t", s]),
+        Val::Blob(b) => json!(["b", b.iter().map(|x| format!("{x:02x}")).collect::<String>()]),
+    }
+}
+fn i(n: i64) -> J { json!(["i", n]) }
+fn t(s: &str) -> J { json!(["t", s]) }
+fn null() -> J { json!(["n"]) }
+
+type Ans = (Vec<&'static str>, Vec<Vec<J>>, Option<String>);
+
+fn pragma_arg(sql: &str, pragma: &str) -> Option<String> {
+    let rest = sql.strip_prefix(&format!("PRAGMA {pragma}(`"))?;
+    let name = rest.strip_suffix("`)")?;
+    Some(name.to_string())
+}
+
+fn find<'a>(l: &'a Loaded, name: &str) -> Option<&'a Table> { l.tables.iter().find(|t| stricmp(&t.name, name)) }
+
+/// pragma table_xinfo / table_info rows: (cid, name, type, notnull, dflt, pk, hidden)
+fn xinfo(l: &Loaded, funcs: &HashMap<String, Vec<(i64, bool)>>, name: &str, x: bool) -> Result<Vec<Vec<J>>, String> {
+    if let Some(e) = l.errors.get(&name.to_ascii_lowercase()) { return Err(format!("UNSUPPORTED parse: {e}")); }
+    let Some(tab) = find(l, name) else { return Ok(vec![]) };
+    let mut rows = vec![];
+    match &tab.kind {
+        Kind::View { .. } => {
+            let mut ctx = view::Ctx { tables: &l.tables, funcs, views_busy: vec![] };
+            let cols = ctx.view_columns(tab)?;
+            for (k, c) in cols.iter().enumerate() {
+                let mut r = vec![i(k as i64), t(&c.name), t(c.decl.as_deref().unwrap_or("")), i(0), null(), i(0)];
+                if x { r.push(i(0)); }
+                rows.push(r);
+            }
+        }
+        Kind::Virtual { module, args } => {
+            let cols = vtab_columns(&tab.name, module, args)?;
+            let mut n_hidden = 0;
+            for (k, c) in cols.iter().enumerate() {
+                if c.hidden && !x { n_hidden += 1; continue; }
+                let mut r = vec![i((k - n_hidden) as i64), t(&c.name), t(&c.decltype().unwrap_or_default()), i((c.notnull != 0) as i64),
+                    c.dflt.as_deref().map(t).unwrap_or_else(null), i(0)];
+                if x { r.push(i(if c.hidden { 1 } else { 0 })); }
+                rows.push(r);
+            }
+        }
+        Kind::Table => {
+            let pk = tab.pk_index();
+            let mut n_hidden = 0;
+            for (k, c) in tab.cols.iter().enumerate() {
+                let hidden = if c.generated != 0 { c.generated } else if c.hidden { 1 } else { 0 };
+                if hidden != 0 && !x { n_hidden += 1; continue; }
+                let pkpos = if !c.primkey { 0 } else if let Some(pk) = pk {
+                    pk.cols.iter().position(|&j| j == k as i32).map(|p| p as i64 + 1).unwrap_or(pk.cols.len() as i64 + 1)
+                } else { 1 };
+                let dflt = if hidden >= 2 { None } else { c.dflt.clone() };
+                let mut r = vec![i((k - n_hidden) as i64), t(&c.name), t(&c.decltype().unwrap_or_default()), i((c.notnull != 0) as i64),
+                    dflt.as_deref().map(t).unwrap_or_else(null), i(pkpos)];
+                if x { r.push(i(hidden as i64)); }
+                rows.push(r);
+            }
+        }
+    }
+    Ok(rows)
+}
+
+fn action(a: u8) -> &'static str {
+    match a { OE_SETNULL => "SET NULL", OE_SETDFLT => "SET DEFAULT", OE_CASCADE => "CASCADE", OE_RESTRICT => "RESTRICT", _ => "NO ACTION" }
+}
+
+fn answer(l: &Loaded, funcs: &HashMap<String, Vec<(i64, bool)>>, sql: &str, params: &[String]) -> Ans {
+    let s = sql.trim();
+    if s == "SELECT sqlite_version();" {
+        return (vec!["sqlite_version()"], vec![vec![t(VERSION)]], None);
+    }
+    if s.starts_with("SELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence'") {
+        let rows = l.master.iter().filter(|m| {
+            text(&m.name).is_some_and(|n| n != "sqlite_sequence") && matches!(text(&m.typ), Some("table") | Some("view"))
+        }).map(|m| vec![v(&m.name), v(&m.typ), v(&m.sql)]).collect();
+        return (vec!["name", "type", "sql"], rows, None);
+    }
+    if s.starts_with("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?") {
+        let rows = l.master.iter().filter(|m| text(&m.typ) == Some("index") && text(&m.tbl_name) == Some(&params[0]) && text(&m.name) == Some(&params[1]))
+            .map(|m| vec![v(&m.sql)]).collect();
+        return (vec!["sql"], rows, None);
+    }
+    if s.starts_with("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid") {
+        let rows = l.master.iter().filter(|m| text(&m.typ) == Some("trigger") && text(&m.tbl_name) == Some(&params[0]))
+            .map(|m| vec![v(&m.name), v(&m.sql)]).collect();
+        return (vec!["name", "sql"], rows, None);
+    }
+    if s == "SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;" {
+        return match xinfo(l, funcs, &params[0], false) {
+            Ok(rows) => {
+                let mut r: Vec<(i64, J)> = rows.into_iter().filter_map(|r| { let pk = r[5][1].as_i64().unwrap_or(0); if pk > 0 { Some((pk, r[1].clone())) } else { None } }).collect();
+                r.sort_by_key(|x| x.0);
+                (vec!["name"], r.into_iter().map(|x| vec![x.1]).collect(), None)
+            }
+            Err(e) => (vec![], vec![], Some(e)),
+        };
+    }
+    for (pragma, cols) in [("table_xinfo", 7), ("foreign_key_list", 8), ("index_list", 5), ("index_info", 3)] {
+        let Some(name) = pragma_arg(s, pragma) else { continue };
+        let _ = cols;
+        if name.contains('`') {
+            return (vec![], vec![], Some("UNSUPPORTED: backtick in a name spliced into a PRAGMA".into()));
+        }
+        let names: Vec<&'static str> = match pragma {
+            "table_xinfo" => vec!["cid", "name", "type", "notnull", "dflt_value", "pk", "hidden"],
+            "foreign_key_list" => vec!["id", "seq", "table", "from", "to", "on_update", "on_delete", "match"],
+            "index_list" => vec!["seq", "name", "unique", "origin", "partial"],
+            _ => vec!["seqno", "cid", "name"],
+        };
+        let r: Result<Vec<Vec<J>>, String> = match pragma {
+            "table_xinfo" => xinfo(l, funcs, &name, true),
+            "foreign_key_list" => Ok(match find(l, &name) {
+                Some(tab) => {
+                    let mut rows = vec![];
+                    for (id, fk) in tab.fks.iter().enumerate() {
+                        for (seq, (from, to)) in fk.cols.iter().enumerate() {
+                            rows.push(vec![i(id as i64), i(seq as i64), t(&fk.to), t(&tab.cols[*from].name),
+                                to.as_deref().map(t).unwrap_or_else(null), t(action(fk.on_update)), t(action(fk.on_delete)), t("NONE")]);
+                        }
+                    }
+                    rows
+                }
+                None => vec![],
+            }),
+            "index_list" => Ok(match find(l, &name) {
+                Some(tab) => tab.indexes.iter().enumerate().map(|(k, ix)| vec![i(k as i64), t(&ix.name), i((ix.on_error != OE_NONE) as i64),
+                    t(["c", "u", "pk"][ix.idx_type as usize]), i(ix.partial as i64)]).collect(),
+                None => vec![],
+            }),
+            _ => {
+                let mut rows = vec![];
+                'o: for tab in &l.tables {
+                    for ix in &tab.indexes {
+                        if stricmp(&ix.name, &name) {
+                            for (k, &c) in ix.cols.iter().enumerate() {
+                                rows.push(vec![i(k as i64), i(c as i64), if c >= 0 { t(&tab.cols[c as usize].name) } else { null() }]);
+                            }
+                            break 'o;
+                        }
+                    }
+                }
+                Ok(rows)
+            }
+        };
+        return match r { Ok(rows) => (names, rows, None), Err(e) => (vec![], vec![], Some(e)) };
+    }
+    (vec![], vec![], Some(format!("UNSUPPORTED query: {s}")))
+}
+
+fn load_funcs(p: &str) -> HashMap<String, Vec<(i64, bool)>> {
+    let mut m: HashMap<String, Vec<(i64, bool)>> = HashMap::new();
+    for line in std::fs::read_to_string(p).unwrap().lines() {
+        let mut it = line.split('\t');
+        let (Some(n), Some(a)) = (it.next(), it.next()) else { continue };
+        let agg = matches!(it.next(), Some("a") | Some("w"));
+        m.entry(n.to_ascii_lowercase()).or_default().push((a.parse().unwrap(), agg));
+    }
+    m
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    if a[1] == "q" {
+        let funcs = load_funcs(&a[3]);
+        let l = load(&a[2]).unwrap();
+        for sql in &a[4..] {
+            let (c, r, e) = answer(&l, &funcs, sql, &[]);
+            println!("{sql}\n  cols={c:?} err={e:?}");
+            for row in r { println!("  {}", serde_json::to_string(&row).unwrap()); }
+        }
+        return;
+    }
+    let refl = std::fs::File::open(&a[1]).unwrap();
+    let dbs = std::path::PathBuf::from(&a[2]);
+    let funcs = load_funcs(&a[3]);
+    let mut out = std::fs::File::create(&a[4]).unwrap();
+    let mut by_db: BTreeMap<String, Vec<J>> = BTreeMap::new();
+    let mut order = vec![];
+    for l in std::io::BufReader::new(refl).lines() {
+        let d: J = serde_json::from_str(&l.unwrap()).unwrap();
+        let db = d["db"].as_str().unwrap().to_string();
+        if !by_db.contains_key(&db) { order.push(db.clone()); }
+        by_db.entry(db).or_default().push(d);
+    }
+    for db in order {
+        let file = if db == "testdb" { "testdb.sqlite3".to_string() } else { format!("{db}.db") };
+        let path = dbs.join(&file);
+        let loaded = std::panic::catch_unwind(|| load(path.to_str().unwrap()));
+        for q in &by_db[&db] {
+            let params: Vec<String> = q["params"].as_array().unwrap().iter().map(|p| p.as_str().unwrap().to_string()).collect();
+            let (cols, rows, err) = match &loaded {
+                Ok(Ok(l)) => match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| answer(l, &funcs, q["sql"].as_str().unwrap(), &params))) {
+                    Ok(x) => x,
+                    Err(_) => (vec![], vec![], Some("PANIC".into())),
+                },
+                Ok(Err(e)) => (vec![], vec![], Some(format!("OPEN: {e}"))),
+                Err(_) => (vec![], vec![], Some("OPEN: panic".into())),
+            };
+            let line = json!({"db": db, "kind": q["kind"], "ctx": q["ctx"], "sql": q["sql"], "params": params, "cols": cols, "rows": rows, "err": err});
+            writeln!(out, "{line}").unwrap();
+        }
+    }
+}

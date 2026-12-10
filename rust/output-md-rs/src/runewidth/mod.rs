@@ -310,9 +310,7 @@ pub fn east_asian_from(getenv: impl Fn(&str) -> Option<String>) -> bool {
 pub fn default_east_asian() -> bool {
     static EA: OnceLock<bool> = OnceLock::new();
     *EA.get_or_init(|| {
-        east_asian_from(|k| {
-            std::env::var_os(k).map(|v| v.to_string_lossy().into_owned())
-        })
+        east_asian_from(|k| std::env::var_os(k).map(|v| v.to_string_lossy().into_owned()))
     })
 }
 

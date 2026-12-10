@@ -1,0 +1,14 @@
+digraph "name with spaces" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "name with spaces" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">name with spaces</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[VIEW]</font></td></tr>
+                 <tr><td port="title" align="left">title <font color="#666666">[varchar(255)]</font></td></tr>
+              </table>>];
+
+  // Relations
+}

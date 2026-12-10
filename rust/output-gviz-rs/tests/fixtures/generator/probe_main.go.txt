@@ -1,0 +1,289 @@
+// output-gviz-rs probe (from the gviz-review probe): reproduces what `tbls doc` does up to the ER images
+// (cmd/doc.go RunE + output/gviz/gviz.go Output/render) and, for every image gviz
+// would write, saves the DOT bytes fed to Graphviz and the go-graphviz render.
+//
+// Usage (run from a copy of rust/app-cases/files as the working dir, with the
+// case's env vars set):
+//
+//	probe -case NAME -outdir DIR -- <tbls doc args without the leading "doc">
+//
+// Prints one JSON object per image on stdout.
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/beta/freetype/truetype"
+	"github.com/goccy/go-graphviz"
+	"github.com/k1LoW/errors"
+	"github.com/k1LoW/ffff"
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	"github.com/k1LoW/tbls/output/dot"
+	"github.com/k1LoW/tbls/schema"
+	"github.com/spf13/pflag"
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/font/sfnt"
+
+	// same drivers as tbls main.go
+	_ "github.com/databricks/databricks-sql-go"
+	_ "github.com/go-sql-driver/mysql"
+	_ "github.com/lib/pq"
+	_ "github.com/mattn/go-sqlite3"
+	_ "github.com/microsoft/go-mssqldb"
+	_ "github.com/snowflakedb/gosnowflake/v2"
+)
+
+// docCmd flags (cmd/doc.go init + root persistent flags used by doc).
+var (
+	dsn        string
+	force      bool
+	sortFlag   bool
+	configPath string
+	erFormat   string
+	withoutER  bool
+	adjust     bool
+	when       string
+	baseURL    string
+	rmDist     bool
+	tables     []string
+	includes   []string
+	excludes   []string
+	labels     []string
+)
+
+// loadDocArgs is a copy of cmd/doc.go loadDocArgs.
+func loadDocArgs(args []string) ([]config.Option, error) {
+	options := []config.Option{}
+	if len(args) > 2 {
+		return options, errors.WithStack(errors.New("too many arguments"))
+	}
+	if adjust {
+		options = append(options, config.Adjust(adjust))
+	}
+	if sortFlag {
+		options = append(options, config.Sort(sortFlag))
+	}
+	options = append(options, config.ERFormat(erFormat))
+	if withoutER {
+		options = append(options, config.ERSkip(withoutER))
+	}
+	options = append(options, config.BaseURL(baseURL))
+	options = append(options, config.Include(append(tables, includes...)))
+	options = append(options, config.Exclude(excludes))
+	options = append(options, config.IncludeLabels(labels))
+	if len(args) == 2 {
+		options = append(options, config.DSNURL(args[0]))
+		options = append(options, config.DocPath(args[1]))
+	}
+	if len(args) == 1 {
+		options = append(options, config.DSNURL(args[0]))
+	}
+	if dsn != "" {
+		options = append(options, config.DSNURL(dsn))
+	}
+	return options, nil
+}
+
+// render is a copy of output/gviz/gviz.go (*Gviz).render.
+func render(c *config.Config, b []byte) ([]byte, error) {
+	return renderAs(c, b, c.ER.Format)
+}
+
+func renderAs(c *config.Config, b []byte, format string) ([]byte, error) {
+	wr := &bytes.Buffer{}
+	ctx := context.Background()
+	gviz, err := graphviz.New(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if c.ER.Font != "" {
+		faceFunc, err := getFaceFunc(c.ER.Font)
+		if err != nil {
+			return nil, errors.WithStack(err)
+		}
+		graphviz.SetFontLoader(func(_ context.Context, _ *graphviz.Job, font *graphviz.TextFont) (font.Face, error) {
+			return faceFunc(font.Size())
+		})
+	}
+	graph, err := graphviz.ParseBytes(b)
+	if err != nil {
+		return nil, errors.WithStack(err)
+	}
+	defer func() {
+		_ = gviz.Close()
+		_ = graph.Close()
+	}()
+	if err := gviz.Render(ctx, graph, graphviz.Format(format), wr); err != nil {
+		return nil, errors.WithStack(err)
+	}
+	return wr.Bytes(), nil
+}
+
+// getFaceFunc is a copy of output/gviz/gviz.go getFaceFunc.
+func getFaceFunc(keyword string) (func(size float64) (font.Face, error), error) {
+	var (
+		faceFunc func(size float64) (font.Face, error)
+		path     string
+	)
+	fi, err := os.Stat(keyword)
+	if err == nil && !fi.IsDir() {
+		path = keyword
+	} else {
+		path, err = ffff.FuzzyFindPath(keyword)
+		if err != nil {
+			return faceFunc, errors.WithStack(err)
+		}
+	}
+	fb, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		return faceFunc, errors.WithStack(err)
+	}
+	if strings.HasSuffix(path, ".otf") {
+		ft, err := sfnt.Parse(fb)
+		if err != nil {
+			return faceFunc, errors.WithStack(err)
+		}
+		faceFunc = func(size float64) (font.Face, error) {
+			return opentype.NewFace(ft, &opentype.FaceOptions{Size: size})
+		}
+	} else {
+		ft, err := truetype.Parse(fb)
+		if err != nil {
+			return faceFunc, errors.WithStack(err)
+		}
+		faceFunc = func(size float64) (font.Face, error) {
+			return truetype.NewFace(ft, &truetype.Options{Size: size}), nil
+		}
+	}
+	return faceFunc, nil
+}
+
+type record struct {
+	Case    string `json:"case"`
+	Kind    string `json:"kind"` // schema | table | viewpoint
+	Name    string `json:"name"`
+	File    string `json:"file"`    // path tbls writes, relative to the working dir
+	Format  string `json:"format"`  // c.ER.Format
+	Font    string `json:"font"`    // c.ER.Font
+	DotPath string `json:"dot"`     // saved DOT bytes
+	GoPath  string `json:"go"`      // saved go-graphviz render
+	GoSVG   string `json:"go_svg,omitempty"` // for png/jpg: the same DOT rendered as SVG by go-graphviz (same font loader)
+	Error   string `json:"error,omitempty"`
+}
+
+func main() {
+	caseName := os.Args[1]
+	outDir := os.Args[2]
+	fs := pflag.NewFlagSet("doc", pflag.ContinueOnError)
+	fs.StringVarP(&dsn, "dsn", "", "", "")
+	fs.BoolVarP(&force, "force", "f", false, "")
+	fs.BoolVarP(&sortFlag, "sort", "", false, "")
+	fs.StringVarP(&configPath, "config", "c", "", "")
+	fs.StringVarP(&erFormat, "er-format", "t", "", "")
+	fs.BoolVarP(&withoutER, "without-er", "", false, "")
+	fs.BoolVarP(&adjust, "adjust-table", "j", false, "")
+	fs.StringVarP(&when, "when", "", "", "")
+	fs.StringVarP(&baseURL, "base-url", "b", "", "")
+	fs.BoolVarP(&rmDist, "rm-dist", "", false, "")
+	fs.StringSliceVarP(&tables, "table", "", []string{}, "")
+	fs.StringSliceVarP(&includes, "include", "", []string{}, "")
+	fs.StringSliceVarP(&excludes, "exclude", "", []string{}, "")
+	fs.StringSliceVarP(&labels, "label", "", []string{}, "")
+	if err := fs.Parse(os.Args[3:]); err != nil {
+		fail(err)
+	}
+	c, err := config.New()
+	if err != nil {
+		fail(err)
+	}
+	options, err := loadDocArgs(fs.Args())
+	if err != nil {
+		fail(err)
+	}
+	if err := c.Load(configPath, options...); err != nil {
+		fail(err)
+	}
+	s, err := datasource.Analyze(c.DSN)
+	if err != nil {
+		fail(err)
+	}
+	// output-gviz-rs: the analyzed schema before ModifySchema, and the config inputs
+	caseDir0 := filepath.Join(outDir, caseName)
+	if err := os.MkdirAll(caseDir0, 0755); err != nil {
+		fail(err)
+	}
+	if b, err := json.Marshal(s); err == nil {
+		_ = os.WriteFile(filepath.Join(caseDir0, "analyzed.json"), b, 0644)
+	} else {
+		fail(err)
+	}
+	info := map[string]any{"config_path": configPath, "doc_path": c.DocPath, "er_format": c.ER.Format, "er_font": c.ER.Font, "dsn": c.DSN.URL}
+	if b, err := json.Marshal(info); err == nil {
+		_ = os.WriteFile(filepath.Join(caseDir0, "config.json"), b, 0644)
+	}
+	if err := c.ModifySchema(s); err != nil {
+		fail(err)
+	}
+	if b, err := json.Marshal(s); err == nil {
+		_ = os.WriteFile(filepath.Join(caseDir0, "modified.json"), b, 0644)
+	}
+	if !c.NeedToGenerateERImages() {
+		return
+	}
+	d := dot.New(c) // gviz.New(c) builds exactly this; gviz.Output applies no config tweaks
+	caseDir := filepath.Join(outDir, caseName)
+	if err := os.MkdirAll(caseDir, 0755); err != nil {
+		fail(err)
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	emit := func(kind, name, fn string, gen func(*bytes.Buffer) error) {
+		r := record{Case: caseName, Kind: kind, Name: name, File: filepath.Join(c.DocPath, fn), Format: c.ER.Format, Font: c.ER.Font}
+		buf := &bytes.Buffer{}
+		if err := gen(buf); err != nil {
+			r.Error = err.Error()
+			_ = enc.Encode(r)
+			return
+		}
+		base := filepath.Join(caseDir, fn)
+		r.DotPath = base + ".dot"
+		r.GoPath = base + ".go." + c.ER.Format
+		_ = os.WriteFile(r.DotPath, buf.Bytes(), 0644)
+		out, err := render(c, buf.Bytes())
+		if err != nil {
+			r.Error = err.Error()
+		} else {
+			_ = os.WriteFile(r.GoPath, out, 0644)
+		}
+		if c.ER.Format != "svg" {
+			if out, err := renderAs(c, buf.Bytes(), "svg"); err == nil {
+				r.GoSVG = base + ".go.svg"
+				_ = os.WriteFile(r.GoSVG, out, 0644)
+			}
+		}
+		_ = enc.Encode(r)
+	}
+	erFmt := c.ER.Format
+	emit("schema", s.Name, fmt.Sprintf("schema.%s", erFmt), func(b *bytes.Buffer) error { return d.OutputSchema(b, s) })
+	for _, t := range s.Tables {
+		t := t
+		emit("table", t.Name, fmt.Sprintf("%s.%s", t.Name, erFmt), func(b *bytes.Buffer) error { return d.OutputTable(b, t) })
+	}
+	for i, v := range s.Viewpoints {
+		v := v
+		emit("viewpoint", v.Name, fmt.Sprintf("%s.%s", schema.ViewpointName(v.ID, i), erFmt), func(b *bytes.Buffer) error { return d.OutputViewpoint(b, v) })
+	}
+}
+
+func fail(err error) {
+	fmt.Fprintf(os.Stderr, "probe error: %+v\n", err)
+	os.Exit(2)
+}

@@ -1,0 +1,50 @@
+query               total  match mismatch  reasons
+sqlite_version        373    373        0  {}
+master_tables         373    373        0  {}
+table_xinfo          3885   3814       71  {'error differs': 59, 'rows differ': 12}
+foreign_key_list     3885   3885        0  {}
+index_list           3885   3885        0  {}
+master_triggers      3885   3885        0  {}
+index_info           1730   1730        0  {}
+master_index_sql      741    741        0  {}
+pk_columns           2090   2090        0  {}
+ALL                 20847  20776       71
+databases with every query identical: 319/373; ignoring sqlite_version(): 319/373
+
+## table_xinfo
+- hview_001 [view v3] 'PRAGMA table_xinfo(`v3`)' []: error differs
+    rusqlite: {"err": "SELECTs to the left and right of INTERSECT do not have the same number of result columns", "rows": []}
+    candidate: {"err": "wrong number of arguments to function min()", "rows": []}
+- hview_008 [view v1] 'PRAGMA table_xinfo(`v1`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "col", "", "0", null, "0", "0"]]}
+    candidate: {"err": "wrong number of arguments to function coalesce()", "rows": []}
+- hview_008 [view vv1] 'PRAGMA table_xinfo(`vv1`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "col", "", "0", null, "0", "0"]]}
+    candidate: {"err": "wrong number of arguments to function coalesce()", "rows": []}
+- hview_008 [view v2] 'PRAGMA table_xinfo(`v2`)' []: error differs
+    rusqlite: {"err": "SELECTs to the left and right of INTERSECT do not have the same number of result columns", "rows": []}
+    candidate: {"err": "wrong number of arguments to function min()", "rows": []}
+- hview_008 [view vv2] 'PRAGMA table_xinfo(`vv2`)' []: error differs
+    rusqlite: {"err": "SELECTs to the left and right of INTERSECT do not have the same number of result columns", "rows": []}
+    candidate: {"err": "wrong number of arguments to function min()", "rows": []}
+- hview_016 [view v0] 'PRAGMA table_xinfo(`v0`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "\"x\"", "", "0", null, "0", "0"]]}
+    candidate: {"err": null, "rows": [["0", "x", "", "0", null, "0", "0"]]}
+- hview_018 [view v0] 'PRAGMA table_xinfo(`v0`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "n", "", "0", null, "0", "0"], ["1", "-\"Val1\" /* c */", "", "0", null, "0", "0"]]}
+    candidate: {"err": "wrong number of arguments to function min()", "rows": []}
+- hview_019 [view v0] 'PRAGMA table_xinfo(`v0`)' []: error differs
+    rusqlite: {"err": "SELECTs to the left and right of UNION ALL do not have the same number of result columns", "rows": []}
+    candidate: {"err": "PANIC", "rows": []}
+- hview_020 [view v1] 'PRAGMA table_xinfo(`v1`)' []: error differs
+    rusqlite: {"err": "SELECTs to the left and right of INTERSECT do not have the same number of result columns", "rows": []}
+    candidate: {"err": "PANIC", "rows": []}
+- hview_020 [view vv1] 'PRAGMA table_xinfo(`vv1`)' []: error differs
+    rusqlite: {"err": "SELECTs to the left and right of INTERSECT do not have the same number of result columns", "rows": []}
+    candidate: {"err": "PANIC", "rows": []}
+- hview_022 [view v0] 'PRAGMA table_xinfo(`v0`)' []: error differs
+    rusqlite: {"err": "SELECTs to the left and right of UNION do not have the same number of result columns", "rows": []}
+    candidate: {"err": "PANIC", "rows": []}
+- hview_026 [view v0] 'PRAGMA table_xinfo(`v0`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "\"x\"", "", "0", null, "0", "0"], ["1", "col", "", "0", null, "0", "0"]]}
+    candidate: {"err": null, "rows": [["0", "x", "", "0", null, "0", "0"], ["1", "col", "", "0", null, "0", "0"]]}

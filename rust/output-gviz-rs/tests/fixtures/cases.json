@@ -1,0 +1,3007 @@
+[
+ {
+  "case": "doc-adjust",
+  "args": [
+   "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable",
+   "-c",
+   "testdata/test_tbls_postgres.yml",
+   "-j",
+   "-f",
+   "out/adjust"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls_postgres.yml",
+  "doc_path": "out/adjust",
+  "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/adjust/schema.svg",
+    "dot": "dots/doc-adjust/schema.svg.dot",
+    "fixture_sha256": "daea437edb744ac6ea87871c1e6d79afba6a2b7b569a9795ab4fd545dd23a371",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.users",
+    "file": "out/adjust/public.users.svg",
+    "dot": "dots/doc-adjust/public.users.svg.dot",
+    "fixture_sha256": "a7171993fac58883c49e5bca118c2861e03b3b5a6a52f128bf2b8e2f4223740a",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.user_options",
+    "file": "out/adjust/public.user_options.svg",
+    "dot": "dots/doc-adjust/public.user_options.svg.dot",
+    "fixture_sha256": "6ec3f47d5df50e6d47d098b246a55e0f170964bac6f754cd832f2f76415a6859",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.posts",
+    "file": "out/adjust/public.posts.svg",
+    "dot": "dots/doc-adjust/public.posts.svg.dot",
+    "fixture_sha256": "3cfadc2530da87a97896207b1a3078489cc65606878e1ea7f9964541ad091a95",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.comments",
+    "file": "out/adjust/public.comments.svg",
+    "dot": "dots/doc-adjust/public.comments.svg.dot",
+    "fixture_sha256": "fe023978e0c4c4ff77382ea6502047725ab860c8e4e2aff9ea431f0d9731d403",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.comment_stars",
+    "file": "out/adjust/public.comment_stars.svg",
+    "dot": "dots/doc-adjust/public.comment_stars.svg.dot",
+    "fixture_sha256": "9856530a9ef9f5e3a05bad61aea569da3a65ab93564031ae781ca47b1572acc9",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.logs",
+    "file": "out/adjust/public.logs.svg",
+    "dot": "dots/doc-adjust/public.logs.svg.dot",
+    "fixture_sha256": "0126533deb041910dbb16894b0b6e7b2d485d0debbe3ff02fa8547ed550776fe",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.post_comments",
+    "file": "out/adjust/public.post_comments.svg",
+    "dot": "dots/doc-adjust/public.post_comments.svg.dot",
+    "fixture_sha256": "0160f4abb9c3769bab1c463ea2277fbcbf6a2932f8ffd91d09256caac14ea25a",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.post_comment_stars",
+    "file": "out/adjust/public.post_comment_stars.svg",
+    "dot": "dots/doc-adjust/public.post_comment_stars.svg.dot",
+    "fixture_sha256": "cce6043ebf4d4c75464330bcc57b5c4d484a63c65448e89e67fe07ec8feb1a9f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.CamelizeTable",
+    "file": "out/adjust/public.CamelizeTable.svg",
+    "dot": "dots/doc-adjust/public.CamelizeTable.svg.dot",
+    "fixture_sha256": "d3c2348c08835341955be310f5d6679e44437a9458fe372e8445531d7c94b84c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.hyphen-table",
+    "file": "out/adjust/public.hyphen-table.svg",
+    "dot": "dots/doc-adjust/public.hyphen-table.svg.dot",
+    "fixture_sha256": "c4e39f27cbeda5a6766d777ce9e3b9fac1385621db666682652eaeab699b1187",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "administrator.blogs",
+    "file": "out/adjust/administrator.blogs.svg",
+    "dot": "dots/doc-adjust/administrator.blogs.svg.dot",
+    "fixture_sha256": "21f660e69fc9ff235c4f0e3db11ea45b78c12abaa9460484cec44c4b9238712c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "backup.blogs",
+    "file": "out/adjust/backup.blogs.svg",
+    "dot": "dots/doc-adjust/backup.blogs.svg.dot",
+    "fixture_sha256": "344626b6e83d1d75222e1cbdc363df732abdfcd8995297b2652bb193b25bcdd8",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "backup.blog_options",
+    "file": "out/adjust/backup.blog_options.svg",
+    "dot": "dots/doc-adjust/backup.blog_options.svg.dot",
+    "fixture_sha256": "a3f45b35f621d619c3fdee410c51bd916a2e43031641a701f9f3857f962b1b3c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "time.bar",
+    "file": "out/adjust/time.bar.svg",
+    "dot": "dots/doc-adjust/time.bar.svg.dot",
+    "fixture_sha256": "134d410cfa8af393fec0eb280d8473969f1932961214568fa0bfbf5c304ef457",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "time.hyphenated-table",
+    "file": "out/adjust/time.hyphenated-table.svg",
+    "dot": "dots/doc-adjust/time.hyphenated-table.svg.dot",
+    "fixture_sha256": "dee78ed10e9f080a638938863bca76e093016658fb087b5791379412170ec88d",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "time.referencing",
+    "file": "out/adjust/time.referencing.svg",
+    "dot": "dots/doc-adjust/time.referencing.svg.dot",
+    "fixture_sha256": "ae2401203dc58f9b9f11e138f785e82405d1f539fd5d09ea8e0e9521520fa1d7",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "viewpoint",
+    "name": "post",
+    "file": "out/adjust/viewpoint-0.svg",
+    "dot": "dots/doc-adjust/viewpoint-0.svg.dot",
+    "fixture_sha256": "bbd74f8b272422e5551828c4e80d048b6607806720cfc8a5d27812e8ec5f11d0",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "viewpoint",
+    "name": "administrator",
+    "file": "out/adjust/viewpoint-1.svg",
+    "dot": "dots/doc-adjust/viewpoint-1.svg.dot",
+    "fixture_sha256": "89e9ca4a268385b5c6431cd0c9a0efabf969a90441bd39f8eb4ef6be5fb74af0",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-azuresql",
+  "args": [
+   "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true",
+   "-c",
+   "testdata/test_tbls_azuresql.yml",
+   "-f",
+   "out/azuresql"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls_azuresql.yml",
+  "doc_path": "out/azuresql",
+  "dsn": "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "azuresqldb",
+    "file": "out/azuresql/schema.svg",
+    "dot": "dots/doc-azuresql/schema.svg.dot",
+    "fixture_sha256": "a2c7cf61dbbf4302861bd21326657e6543c73546c2fa5029116a08299651e9de",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/azuresql/users.svg",
+    "dot": "dots/doc-azuresql/users.svg.dot",
+    "fixture_sha256": "838516c1cb0052ba60fb2449bea9369c948a6891bbb73bbcd626e2dca020eebf",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/azuresql/user_options.svg",
+    "dot": "dots/doc-azuresql/user_options.svg.dot",
+    "fixture_sha256": "83f7484947b294e9c270168ac3effc53fc5db787b4c32fcaff9b45bb1a91de0c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "products",
+    "file": "out/azuresql/products.svg",
+    "dot": "dots/doc-azuresql/products.svg.dot",
+    "fixture_sha256": "8ae9df536301617a6ace6607f880c832cdcc00ac09e41689c7a7f278f8341460",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "orders",
+    "file": "out/azuresql/orders.svg",
+    "dot": "dots/doc-azuresql/orders.svg.dot",
+    "fixture_sha256": "4e5e84d4855c4f2fd8bb6ffda4fbefc894738e584a0792c960c6af0b68c427c4",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "order_items",
+    "file": "out/azuresql/order_items.svg",
+    "dot": "dots/doc-azuresql/order_items.svg.dot",
+    "fixture_sha256": "422c16a5a23ac29414e1d88879c3b6b1513a4fef4c52a3838403818a9de24e06",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "order_summary",
+    "file": "out/azuresql/order_summary.svg",
+    "dot": "dots/doc-azuresql/order_summary.svg.dot",
+    "fixture_sha256": "0a53c25d6ce0b64520e5af3d9eba7ce4eb7d0491344f0c8b2917b53a68a9393f",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-clickhouse",
+  "args": [
+   "clickhouse://default@localhost:9000/testdb",
+   "-f",
+   "out/clickhouse"
+  ],
+  "env": {},
+  "config_path": "",
+  "doc_path": "out/clickhouse",
+  "dsn": "clickhouse://default@localhost:9000/testdb",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/clickhouse/schema.svg",
+    "dot": "dots/doc-clickhouse/schema.svg.dot",
+    "fixture_sha256": "afa63c7ccf436c7f96a38141c13cecfcf41fa3f6a85bb5c427e40ae56c0900e9",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "id_value_dictionary",
+    "file": "out/clickhouse/id_value_dictionary.svg",
+    "dot": "dots/doc-clickhouse/id_value_dictionary.svg.dot",
+    "fixture_sha256": "a03075ccc9e70ffaab21978d021d632a899bdbd8533594d7490151308ba84ec2",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "materialized_view",
+    "file": "out/clickhouse/materialized_view.svg",
+    "dot": "dots/doc-clickhouse/materialized_view.svg.dot",
+    "fixture_sha256": "a32bbcf8161ed1dd17f6340c7b492cb016609e1d3b6b38852a5b338538854965",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "numbers_table",
+    "file": "out/clickhouse/numbers_table.svg",
+    "dot": "dots/doc-clickhouse/numbers_table.svg.dot",
+    "fixture_sha256": "61facada5d01e753d9c97d23724484748bfbb06b27d3b38c946962c2293fed5e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "source_table",
+    "file": "out/clickhouse/source_table.svg",
+    "dot": "dots/doc-clickhouse/source_table.svg.dot",
+    "fixture_sha256": "01fd33579f9f48265eb946f26f290c680dd47049bc456b7c9500832dc026926f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "t1",
+    "file": "out/clickhouse/t1.svg",
+    "dot": "dots/doc-clickhouse/t1.svg.dot",
+    "fixture_sha256": "eb625674b81c7b9eef19b7cc3f277ad0fe002756f7d15612d994a9f9cda4b9db",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "table_name",
+    "file": "out/clickhouse/table_name.svg",
+    "dot": "dots/doc-clickhouse/table_name.svg.dot",
+    "fixture_sha256": "8c31e419fe5436ef56237820a474fae7d8fbf9f0003a753eeb76814e11aa4b81",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "view",
+    "file": "out/clickhouse/view.svg",
+    "dot": "dots/doc-clickhouse/view.svg.dot",
+    "fixture_sha256": "a77191131eb56d74b994ef5fbd0bdcbd84b9669293a924b982633e3b34784a1a",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-detect-relations-singular",
+  "args": [
+   "my://root:mypass@localhost:33308/relations_singular",
+   "-c",
+   "testdata/test_tbls_detect_relations_singular.yml",
+   "-f",
+   "out/detect_relations_singular"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls_detect_relations_singular.yml",
+  "doc_path": "out/detect_relations_singular",
+  "dsn": "my://root:mypass@localhost:33308/relations_singular",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "relations_singular",
+    "file": "out/detect_relations_singular/schema.svg",
+    "dot": "dots/doc-detect-relations-singular/schema.svg.dot",
+    "fixture_sha256": "9592e407a77058b1b9523a1a391b1841642427fc1a903e7bf99481ea8ecf0a0f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/detect_relations_singular/CamelizeTable.svg",
+    "dot": "dots/doc-detect-relations-singular/CamelizeTable.svg.dot",
+    "fixture_sha256": "a891f269388a56814b71d37bb87a0958dbac37faecd7fb09a961ca20f0161917",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment",
+    "file": "out/detect_relations_singular/comment.svg",
+    "dot": "dots/doc-detect-relations-singular/comment.svg.dot",
+    "fixture_sha256": "3d9525af7c4931f88771b25447240b9a88ae6bf448ffb78ac4549cfbc2c4c0de",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_star",
+    "file": "out/detect_relations_singular/comment_star.svg",
+    "dot": "dots/doc-detect-relations-singular/comment_star.svg.dot",
+    "fixture_sha256": "64c24881a1acf3f5f2fbbca60c2634256d0ab9507dedfa6206b32812e1653ea8",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/detect_relations_singular/hyphen-table.svg",
+    "dot": "dots/doc-detect-relations-singular/hyphen-table.svg.dot",
+    "fixture_sha256": "c05b02fc76504034a6cfd69be38912cdea50dab2abb3c1eb4d5b6e26dc4ff9dc",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "log",
+    "file": "out/detect_relations_singular/log.svg",
+    "dot": "dots/doc-detect-relations-singular/log.svg.dot",
+    "fixture_sha256": "ec25385efb9d4e7740befc293f08936ba09fce2f1ebb57f870c6089b2ad2e04f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post",
+    "file": "out/detect_relations_singular/post.svg",
+    "dot": "dots/doc-detect-relations-singular/post.svg.dot",
+    "fixture_sha256": "6f0c1f5026750ecc621211b55f5d85137ddddb02cae96f5814bf056da076f77c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comment",
+    "file": "out/detect_relations_singular/post_comment.svg",
+    "dot": "dots/doc-detect-relations-singular/post_comment.svg.dot",
+    "fixture_sha256": "6ace3567089e4d2aa58b32ff84b0f408e33c424aa9e6a132e00ba0cb23f25071",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user",
+    "file": "out/detect_relations_singular/user.svg",
+    "dot": "dots/doc-detect-relations-singular/user.svg.dot",
+    "fixture_sha256": "76410087faf87fe2705471793abb156b5176a172e44fb32d7b4ee6a1726544c8",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_option",
+    "file": "out/detect_relations_singular/user_option.svg",
+    "dot": "dots/doc-detect-relations-singular/user_option.svg.dot",
+    "fixture_sha256": "ac984cc39e37a07c984435cb07c7a0a0c1cd52ac103b1f014e15c086665546a9",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-detect-relations",
+  "args": [
+   "my://root:mypass@localhost:33308/relations",
+   "-c",
+   "testdata/test_tbls_detect_relations.yml",
+   "-f",
+   "out/detect_relations"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls_detect_relations.yml",
+  "doc_path": "out/detect_relations",
+  "dsn": "my://root:mypass@localhost:33308/relations",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "relations",
+    "file": "out/detect_relations/schema.svg",
+    "dot": "dots/doc-detect-relations/schema.svg.dot",
+    "fixture_sha256": "bc920625aa46063f4e70dd986c40c9c206cf67eed853ef98d80671bcffcaf743",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/detect_relations/CamelizeTable.svg",
+    "dot": "dots/doc-detect-relations/CamelizeTable.svg.dot",
+    "fixture_sha256": "a891f269388a56814b71d37bb87a0958dbac37faecd7fb09a961ca20f0161917",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/detect_relations/comment_stars.svg",
+    "dot": "dots/doc-detect-relations/comment_stars.svg.dot",
+    "fixture_sha256": "dee7cb98c60d04030624fbb1f3680192586df3c4f2af342cba327a76624fd8d6",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/detect_relations/comments.svg",
+    "dot": "dots/doc-detect-relations/comments.svg.dot",
+    "fixture_sha256": "a563bd790248bc291a8f283379fd7cd702e8a58ef0e736ef16fef21111a40f07",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "external_refs",
+    "file": "out/detect_relations/external_refs.svg",
+    "dot": "dots/doc-detect-relations/external_refs.svg.dot",
+    "fixture_sha256": "2b4dca75513fe9dff02d49975e0bb0913cdeb0622080e13864bb8b7b59bf27bc",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/detect_relations/hyphen-table.svg",
+    "dot": "dots/doc-detect-relations/hyphen-table.svg.dot",
+    "fixture_sha256": "c05b02fc76504034a6cfd69be38912cdea50dab2abb3c1eb4d5b6e26dc4ff9dc",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/detect_relations/logs.svg",
+    "dot": "dots/doc-detect-relations/logs.svg.dot",
+    "fixture_sha256": "401bb29881288e771180d30f74efd8fbab030190a7b691aebd9734150bbc2580",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/detect_relations/post_comments.svg",
+    "dot": "dots/doc-detect-relations/post_comments.svg.dot",
+    "fixture_sha256": "953e4fa05833cee9b038a4d8f487bdc5a3cfe672d1b1c7f5c7cc8c827bddae7d",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/detect_relations/posts.svg",
+    "dot": "dots/doc-detect-relations/posts.svg.dot",
+    "fixture_sha256": "17b0e4daa7c8ba7c0aba2dd5ad3644a5e32053c82dfaa41227a1691997e122f2",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/detect_relations/user_options.svg",
+    "dot": "dots/doc-detect-relations/user_options.svg.dot",
+    "fixture_sha256": "8a441c7c504724cab94a40ad9243892b20397ab06cd07e5aa21000f3abeb5761",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/detect_relations/users.svg",
+    "dot": "dots/doc-detect-relations/users.svg.dot",
+    "fixture_sha256": "7db0d7405697f6d5de4631c8975e00b7c14d1e087e2e9ae0a273254769b2d85c",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-dict",
+  "args": [
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/dict_test_tbls.yml",
+   "-f",
+   "out/dict"
+  ],
+  "env": {},
+  "config_path": "testdata/dict_test_tbls.yml",
+  "doc_path": "out/dict",
+  "dsn": "my://root:mypass@localhost:33308/testdb",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/dict/schema.svg",
+    "dot": "dots/doc-dict/schema.svg.dot",
+    "fixture_sha256": "5365b1a2d372f3a26873f2c4963c4123a84a560fce6769a521e7ff5502e1446c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/dict/CamelizeTable.svg",
+    "dot": "dots/doc-dict/CamelizeTable.svg.dot",
+    "fixture_sha256": "a891f269388a56814b71d37bb87a0958dbac37faecd7fb09a961ca20f0161917",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/dict/comment_stars.svg",
+    "dot": "dots/doc-dict/comment_stars.svg.dot",
+    "fixture_sha256": "62a63677323bd49a728f12ae086569f4bd0a8b0eb1b1780e35a61614e9805b72",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/dict/comments.svg",
+    "dot": "dots/doc-dict/comments.svg.dot",
+    "fixture_sha256": "f2afb7e858cf167f7d7bcc19d3c5768eef1c43b3ced2c25b433f6b9ee76b0c8e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/dict/hyphen-table.svg",
+    "dot": "dots/doc-dict/hyphen-table.svg.dot",
+    "fixture_sha256": "c05b02fc76504034a6cfd69be38912cdea50dab2abb3c1eb4d5b6e26dc4ff9dc",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/dict/logs.svg",
+    "dot": "dots/doc-dict/logs.svg.dot",
+    "fixture_sha256": "72ba73c577a2f3cbfb4a165404311efb844869522f0a56867dcb823e4c1e072b",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "long_long_long_long_long_long_long_long_table_name",
+    "file": "out/dict/long_long_long_long_long_long_long_long_table_name.svg",
+    "dot": "dots/doc-dict/long_long_long_long_long_long_long_long_table_name.svg.dot",
+    "fixture_sha256": "1380e63bdc8d46776a7e3518d6c38eb3ce45ba3f81a66fff0eac34d0ddf30b3f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/dict/post_comments.svg",
+    "dot": "dots/doc-dict/post_comments.svg.dot",
+    "fixture_sha256": "953e4fa05833cee9b038a4d8f487bdc5a3cfe672d1b1c7f5c7cc8c827bddae7d",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/dict/posts.svg",
+    "dot": "dots/doc-dict/posts.svg.dot",
+    "fixture_sha256": "de64109045f5237b1d535b44b9872a9693cf0024fe693731629dd5334e3bcc15",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/dict/user_options.svg",
+    "dot": "dots/doc-dict/user_options.svg.dot",
+    "fixture_sha256": "8a441c7c504724cab94a40ad9243892b20397ab06cd07e5aa21000f3abeb5761",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/dict/users.svg",
+    "dot": "dots/doc-dict/users.svg.dot",
+    "fixture_sha256": "a0106a09dae0961f9aae2101b2f719b234797a4e6c4c24498fead96e0df74bea",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-dynamodb",
+  "args": [
+   "dynamodb://ap-northeast-1",
+   "-c",
+   "testdata/test_tbls_dynamodb.yml",
+   "-f",
+   "out/dynamodb"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "dummy",
+   "AWS_DEFAULT_REGION": "ap-northeast-1",
+   "AWS_ENDPOINT_URL": "http://localhost:18000",
+   "AWS_SECRET_ACCESS_KEY": "dummy"
+  },
+  "config_path": "testdata/test_tbls_dynamodb.yml",
+  "doc_path": "out/dynamodb",
+  "dsn": "dynamodb://ap-northeast-1",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "Amazon DynamoDB (ap-northeast-1)",
+    "file": "out/dynamodb/schema.svg",
+    "dot": "dots/doc-dynamodb/schema.svg.dot",
+    "fixture_sha256": "439e0e75434849405ce7a6a807b2946d798f9f0b25e07b706904577bc4cda722",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "Forum",
+    "file": "out/dynamodb/Forum.svg",
+    "dot": "dots/doc-dynamodb/Forum.svg.dot",
+    "fixture_sha256": "c8a47d05ae68d1bde30db95062f6713b18b02f6d68c8d97541c0138358c3e5b0",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "ProductCatalog",
+    "file": "out/dynamodb/ProductCatalog.svg",
+    "dot": "dots/doc-dynamodb/ProductCatalog.svg.dot",
+    "fixture_sha256": "dcbd5f1b35a7ce09c32c938f89b7eac3ac19ced8a4e6d14e4b5382db072e595f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "Reply",
+    "file": "out/dynamodb/Reply.svg",
+    "dot": "dots/doc-dynamodb/Reply.svg.dot",
+    "fixture_sha256": "97db98364910574b0402da09949c43a4e7db3da4e55b10e2b25c8cdab37126dd",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "Thread",
+    "file": "out/dynamodb/Thread.svg",
+    "dot": "dots/doc-dynamodb/Thread.svg.dot",
+    "fixture_sha256": "5e7d92d3afe93993ce2314160d3b229ad7ca3a5b59c0647b876a79e65a523b98",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-env-mysql56",
+  "args": [
+   "-c",
+   "testdata/test_tbls.yml",
+   "-f"
+  ],
+  "env": {
+   "TBLS_DOC_PATH": "out/env_mysql56",
+   "TBLS_DSN": "my://root:mypass@localhost:33306/testdb"
+  },
+  "config_path": "testdata/test_tbls.yml",
+  "doc_path": "out/env_mysql56",
+  "dsn": "my://root:mypass@localhost:33306/testdb",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/env_mysql56/schema.svg",
+    "dot": "dots/doc-env-mysql56/schema.svg.dot",
+    "fixture_sha256": "e71189e42997b26efe93ca9677e34154a4b2a527334133fca64cd7026456c998",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/env_mysql56/CamelizeTable.svg",
+    "dot": "dots/doc-env-mysql56/CamelizeTable.svg.dot",
+    "fixture_sha256": "7dbb83a5157255241f65fe750ab4939b4b81c4b89f4e272b55c65ec37111aa4b",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/env_mysql56/comment_stars.svg",
+    "dot": "dots/doc-env-mysql56/comment_stars.svg.dot",
+    "fixture_sha256": "a925b20a82cb32179085fb7e84fd13187ded77d6663e1778fb2af95c3f5f0dc4",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/env_mysql56/comments.svg",
+    "dot": "dots/doc-env-mysql56/comments.svg.dot",
+    "fixture_sha256": "5e77f8f4032b06892f633e7e51ebdbba31a3cd17e2ed3cef2e33570a3fe1eff0",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/env_mysql56/hyphen-table.svg",
+    "dot": "dots/doc-env-mysql56/hyphen-table.svg.dot",
+    "fixture_sha256": "af7962cdc246c4cbcd4f48d69ad9014aef68fdfcc36af458795544da8536e123",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/env_mysql56/logs.svg",
+    "dot": "dots/doc-env-mysql56/logs.svg.dot",
+    "fixture_sha256": "689a8efeb7b938f58dd28e49526034c8f8bddf220df7c9836f1e619ae63bf1c7",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/env_mysql56/post_comments.svg",
+    "dot": "dots/doc-env-mysql56/post_comments.svg.dot",
+    "fixture_sha256": "680d39b133eb07ada4cd4b98126826a2ee0397325635d2832965783d232bdf35",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/env_mysql56/posts.svg",
+    "dot": "dots/doc-env-mysql56/posts.svg.dot",
+    "fixture_sha256": "604d8ed0bd2eccba556c71736d52702f5fb0c4f8dd5358cd456e773f121b717f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/env_mysql56/user_options.svg",
+    "dot": "dots/doc-env-mysql56/user_options.svg.dot",
+    "fixture_sha256": "367de3384db652d7c71ddc0311c204847f90f19bced6bbe2f7cc4e0f6338ef8f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/env_mysql56/users.svg",
+    "dot": "dots/doc-env-mysql56/users.svg.dot",
+    "fixture_sha256": "1506f8ec917f566a29d0c6a814dcfd949f5e53dd86b7b42617b7488d928abd26",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-exclude",
+  "args": [
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/exclude_test_tbls.yml",
+   "-f",
+   "out/exclude"
+  ],
+  "env": {},
+  "config_path": "testdata/exclude_test_tbls.yml",
+  "doc_path": "out/exclude",
+  "dsn": "my://root:mypass@localhost:33308/testdb",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/exclude/schema.svg",
+    "dot": "dots/doc-exclude/schema.svg.dot",
+    "fixture_sha256": "4607c29c073eb2053c70ee5f818e7122f4165b2626e13fc3ffe63a8d29004e7e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/exclude/comment_stars.svg",
+    "dot": "dots/doc-exclude/comment_stars.svg.dot",
+    "fixture_sha256": "62a63677323bd49a728f12ae086569f4bd0a8b0eb1b1780e35a61614e9805b72",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/exclude/comments.svg",
+    "dot": "dots/doc-exclude/comments.svg.dot",
+    "fixture_sha256": "f2afb7e858cf167f7d7bcc19d3c5768eef1c43b3ced2c25b433f6b9ee76b0c8e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/exclude/hyphen-table.svg",
+    "dot": "dots/doc-exclude/hyphen-table.svg.dot",
+    "fixture_sha256": "c05b02fc76504034a6cfd69be38912cdea50dab2abb3c1eb4d5b6e26dc4ff9dc",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "long_long_long_long_long_long_long_long_table_name",
+    "file": "out/exclude/long_long_long_long_long_long_long_long_table_name.svg",
+    "dot": "dots/doc-exclude/long_long_long_long_long_long_long_long_table_name.svg.dot",
+    "fixture_sha256": "1380e63bdc8d46776a7e3518d6c38eb3ce45ba3f81a66fff0eac34d0ddf30b3f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/exclude/post_comments.svg",
+    "dot": "dots/doc-exclude/post_comments.svg.dot",
+    "fixture_sha256": "953e4fa05833cee9b038a4d8f487bdc5a3cfe672d1b1c7f5c7cc8c827bddae7d",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/exclude/posts.svg",
+    "dot": "dots/doc-exclude/posts.svg.dot",
+    "fixture_sha256": "de64109045f5237b1d535b44b9872a9693cf0024fe693731629dd5334e3bcc15",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/exclude/user_options.svg",
+    "dot": "dots/doc-exclude/user_options.svg.dot",
+    "fixture_sha256": "8a441c7c504724cab94a40ad9243892b20397ab06cd07e5aa21000f3abeb5761",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/exclude/users.svg",
+    "dot": "dots/doc-exclude/users.svg.dot",
+    "fixture_sha256": "a0106a09dae0961f9aae2101b2f719b234797a4e6c4c24498fead96e0df74bea",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-font",
+  "args": [
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/font_test_tbls.yml",
+   "-f",
+   "out/font"
+  ],
+  "env": {},
+  "config_path": "testdata/font_test_tbls.yml",
+  "doc_path": "out/font",
+  "dsn": "my://root:mypass@localhost:33308/testdb",
+  "er_font": "./testdata/mplus-1p-light.ttf",
+  "er_format": "png",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/font/schema.png",
+    "dot": "dots/doc-font/schema.png.dot",
+    "fixture_sha256": "6db5a9fb42ea64107c00d55c564a6bfd9eec5bcc75f66f5dfb2baec37802564b",
+    "go_equals_fixture": true,
+    "width": 3248,
+    "height": 2026
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/font/CamelizeTable.png",
+    "dot": "dots/doc-font/CamelizeTable.png.dot",
+    "fixture_sha256": "8200a11d795b5483db36d22b07f037af9e0e0bca15de7954fce0a2c2d06977e5",
+    "go_equals_fixture": true,
+    "width": 464,
+    "height": 263
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/font/comment_stars.png",
+    "dot": "dots/doc-font/comment_stars.png.dot",
+    "fixture_sha256": "614ac8ee43d36ea861b1645b7fc82a947ad1aeb0390b0e22dc5eaab123b6f201",
+    "go_equals_fixture": true,
+    "width": 1333,
+    "height": 996
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/font/comments.png",
+    "dot": "dots/doc-font/comments.png.dot",
+    "fixture_sha256": "ac5b297eb99dc200d9b71192ac60e8461c6601abcebca85ce7c5c3c909142ce0",
+    "go_equals_fixture": true,
+    "width": 1387,
+    "height": 1508
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/font/hyphen-table.png",
+    "dot": "dots/doc-font/hyphen-table.png.dot",
+    "fixture_sha256": "c32252310bca19ac2d8f1a33c01f554239921db7e04968faf80ab3d423c24062",
+    "go_equals_fixture": true,
+    "width": 444,
+    "height": 305
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/font/logs.png",
+    "dot": "dots/doc-font/logs.png.dot",
+    "fixture_sha256": "01782c61831cdd42acbabb17a1b0124012cc09480f1128379f0cae214ef82734",
+    "go_equals_fixture": true,
+    "width": 359,
+    "height": 483
+   },
+   {
+    "kind": "table",
+    "name": "long_long_long_long_long_long_long_long_table_name",
+    "file": "out/font/long_long_long_long_long_long_long_long_table_name.png",
+    "dot": "dots/doc-font/long_long_long_long_long_long_long_long_table_name.png.dot",
+    "fixture_sha256": "a934f263a647a803bbb0852baf2ef36ccda26d4721064455d0fc51e6ccd5b6e0",
+    "go_equals_fixture": true,
+    "width": 866,
+    "height": 263
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/font/post_comments.png",
+    "dot": "dots/doc-font/post_comments.png.dot",
+    "fixture_sha256": "33b33a6256f75bbaf9bf595f335c7c91c78fde64be8ad4f3f688c707be2aadff",
+    "go_equals_fixture": true,
+    "width": 617,
+    "height": 483
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/font/posts.png",
+    "dot": "dots/doc-font/posts.png.dot",
+    "fixture_sha256": "b8f9d07728353a4eda14d0fb13a2ed52e3bd4e2ce7374e710c871daa0e67069a",
+    "go_equals_fixture": true,
+    "width": 900,
+    "height": 1522
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/font/user_options.png",
+    "dot": "dots/doc-font/user_options.png.dot",
+    "fixture_sha256": "35694989c00d4fc751f2b1ab5051e4ee6bae69d18c8ce962d25079baf65a2e5d",
+    "go_equals_fixture": true,
+    "width": 737,
+    "height": 830
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/font/users.png",
+    "dot": "dots/doc-font/users.png.dot",
+    "fixture_sha256": "813a30418a6bd5ee321e05e7132c3f4a211fbc6b25357bfaf77b5f102c621e51",
+    "go_equals_fixture": true,
+    "width": 2142,
+    "height": 1010
+   }
+  ]
+ },
+ {
+  "case": "doc-hide-not-related-column",
+  "args": [
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/test_tbls_hide_not_related_column.yml",
+   "-f",
+   "out/hide_not_related_column"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls_hide_not_related_column.yml",
+  "doc_path": "out/hide_not_related_column",
+  "dsn": "my://root:mypass@localhost:33308/testdb",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/hide_not_related_column/schema.svg",
+    "dot": "dots/doc-hide-not-related-column/schema.svg.dot",
+    "fixture_sha256": "6d1cf50ab2fce7fd04a925bf465535a325468eab86cbcff9608ed8337be40cf2",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/hide_not_related_column/CamelizeTable.svg",
+    "dot": "dots/doc-hide-not-related-column/CamelizeTable.svg.dot",
+    "fixture_sha256": "d6b6cbab59ad1e038b13d338d91feeeb7b8ed578b162da5f34f8e9240e5ec0ac",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/hide_not_related_column/comment_stars.svg",
+    "dot": "dots/doc-hide-not-related-column/comment_stars.svg.dot",
+    "fixture_sha256": "43d7dcf1a482b16db616e4b4f29dee69a63b7f791b63f8e8f58bc8d1f84fcf5a",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/hide_not_related_column/comments.svg",
+    "dot": "dots/doc-hide-not-related-column/comments.svg.dot",
+    "fixture_sha256": "36fb0adff29f95889cb4c2c29c5de2a2b1d8aa36714df85ea06ed242075ad6ea",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/hide_not_related_column/hyphen-table.svg",
+    "dot": "dots/doc-hide-not-related-column/hyphen-table.svg.dot",
+    "fixture_sha256": "0d1e7593af558f7a86d0ac3af0fcf322372b68e0197b73c0316825e780d13b09",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/hide_not_related_column/logs.svg",
+    "dot": "dots/doc-hide-not-related-column/logs.svg.dot",
+    "fixture_sha256": "d07ff43c6bb7ac85c1584d23f7f7628656bf1438ea5c4b91e2c9b7b8e11db275",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "long_long_long_long_long_long_long_long_table_name",
+    "file": "out/hide_not_related_column/long_long_long_long_long_long_long_long_table_name.svg",
+    "dot": "dots/doc-hide-not-related-column/long_long_long_long_long_long_long_long_table_name.svg.dot",
+    "fixture_sha256": "b2a8e8a6b3db5f7fb04d6ae872d3735e048fa861b9ed06cfdaa389023fa77f5e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/hide_not_related_column/post_comments.svg",
+    "dot": "dots/doc-hide-not-related-column/post_comments.svg.dot",
+    "fixture_sha256": "28c9e85af05eb54c332176e4adb1519d96880156e90d825cdde1d306c4199ac9",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/hide_not_related_column/posts.svg",
+    "dot": "dots/doc-hide-not-related-column/posts.svg.dot",
+    "fixture_sha256": "237679df07c9692d7d6082bbb297b70a678165c666f7a9c28290a8f093fa0e44",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/hide_not_related_column/user_options.svg",
+    "dot": "dots/doc-hide-not-related-column/user_options.svg.dot",
+    "fixture_sha256": "75ad821ab9f0ea44037a404c95d553b494dc6ffdedf94a6ced22d0f5623ce8a6",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/hide_not_related_column/users.svg",
+    "dot": "dots/doc-hide-not-related-column/users.svg.dot",
+    "fixture_sha256": "95fa4485dd6f06ebb7f113d0b833b6ee7cc8e20f32fd3e24516eb8c45dc4e32f",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-hide",
+  "args": [
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/hide_test_tbls.yml",
+   "-f",
+   "out/hide"
+  ],
+  "env": {},
+  "config_path": "testdata/hide_test_tbls.yml",
+  "doc_path": "out/hide",
+  "dsn": "my://root:mypass@localhost:33308/testdb",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/hide/schema.svg",
+    "dot": "dots/doc-hide/schema.svg.dot",
+    "fixture_sha256": "5365b1a2d372f3a26873f2c4963c4123a84a560fce6769a521e7ff5502e1446c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/hide/CamelizeTable.svg",
+    "dot": "dots/doc-hide/CamelizeTable.svg.dot",
+    "fixture_sha256": "a891f269388a56814b71d37bb87a0958dbac37faecd7fb09a961ca20f0161917",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/hide/comment_stars.svg",
+    "dot": "dots/doc-hide/comment_stars.svg.dot",
+    "fixture_sha256": "62a63677323bd49a728f12ae086569f4bd0a8b0eb1b1780e35a61614e9805b72",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/hide/comments.svg",
+    "dot": "dots/doc-hide/comments.svg.dot",
+    "fixture_sha256": "f2afb7e858cf167f7d7bcc19d3c5768eef1c43b3ced2c25b433f6b9ee76b0c8e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/hide/hyphen-table.svg",
+    "dot": "dots/doc-hide/hyphen-table.svg.dot",
+    "fixture_sha256": "c05b02fc76504034a6cfd69be38912cdea50dab2abb3c1eb4d5b6e26dc4ff9dc",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/hide/logs.svg",
+    "dot": "dots/doc-hide/logs.svg.dot",
+    "fixture_sha256": "72ba73c577a2f3cbfb4a165404311efb844869522f0a56867dcb823e4c1e072b",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "long_long_long_long_long_long_long_long_table_name",
+    "file": "out/hide/long_long_long_long_long_long_long_long_table_name.svg",
+    "dot": "dots/doc-hide/long_long_long_long_long_long_long_long_table_name.svg.dot",
+    "fixture_sha256": "1380e63bdc8d46776a7e3518d6c38eb3ce45ba3f81a66fff0eac34d0ddf30b3f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/hide/post_comments.svg",
+    "dot": "dots/doc-hide/post_comments.svg.dot",
+    "fixture_sha256": "953e4fa05833cee9b038a4d8f487bdc5a3cfe672d1b1c7f5c7cc8c827bddae7d",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/hide/posts.svg",
+    "dot": "dots/doc-hide/posts.svg.dot",
+    "fixture_sha256": "de64109045f5237b1d535b44b9872a9693cf0024fe693731629dd5334e3bcc15",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/hide/user_options.svg",
+    "dot": "dots/doc-hide/user_options.svg.dot",
+    "fixture_sha256": "8a441c7c504724cab94a40ad9243892b20397ab06cd07e5aa21000f3abeb5761",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/hide/users.svg",
+    "dot": "dots/doc-hide/users.svg.dot",
+    "fixture_sha256": "a0106a09dae0961f9aae2101b2f719b234797a4e6c4c24498fead96e0df74bea",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-mariadb",
+  "args": [
+   "maria://root:mypass@localhost:33309/testdb",
+   "-c",
+   "testdata/test_tbls.yml",
+   "-f",
+   "out/mariadb"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls.yml",
+  "doc_path": "out/mariadb",
+  "dsn": "maria://root:mypass@localhost:33309/testdb",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/mariadb/schema.svg",
+    "dot": "dots/doc-mariadb/schema.svg.dot",
+    "fixture_sha256": "d36538eb6c69b17ed30f8f168a6656f0187687ab28a0ad9ff18ff9aae9a599d8",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/mariadb/CamelizeTable.svg",
+    "dot": "dots/doc-mariadb/CamelizeTable.svg.dot",
+    "fixture_sha256": "7dbb83a5157255241f65fe750ab4939b4b81c4b89f4e272b55c65ec37111aa4b",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/mariadb/comments.svg",
+    "dot": "dots/doc-mariadb/comments.svg.dot",
+    "fixture_sha256": "e5e91140cda532c4d2a0a18f379a8066b42b24755274801327744311fc71dd97",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/mariadb/comment_stars.svg",
+    "dot": "dots/doc-mariadb/comment_stars.svg.dot",
+    "fixture_sha256": "9904b9e8735a704636ba3270e3fdac8d1d1de58051c35954222bcd704f6eb7f6",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/mariadb/hyphen-table.svg",
+    "dot": "dots/doc-mariadb/hyphen-table.svg.dot",
+    "fixture_sha256": "af7962cdc246c4cbcd4f48d69ad9014aef68fdfcc36af458795544da8536e123",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/mariadb/logs.svg",
+    "dot": "dots/doc-mariadb/logs.svg.dot",
+    "fixture_sha256": "f7e4c1dfbcb31fc74609788fa4a0d4db15dcd0f6be8f1ac4adfe9f33d3929b5d",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/mariadb/posts.svg",
+    "dot": "dots/doc-mariadb/posts.svg.dot",
+    "fixture_sha256": "fb800aafd75fcf5bb9f58a25b3620d294c5ea20954bc65bc78796fc6fadd1763",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/mariadb/post_comments.svg",
+    "dot": "dots/doc-mariadb/post_comments.svg.dot",
+    "fixture_sha256": "680d39b133eb07ada4cd4b98126826a2ee0397325635d2832965783d232bdf35",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "same_name_constraints",
+    "file": "out/mariadb/same_name_constraints.svg",
+    "dot": "dots/doc-mariadb/same_name_constraints.svg.dot",
+    "fixture_sha256": "55a9dced5395c7c0c079628bf104be2a6be4b3f4bc82c83cc0f27dcc892b52c7",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/mariadb/users.svg",
+    "dot": "dots/doc-mariadb/users.svg.dot",
+    "fixture_sha256": "d4a48163bf8d471c1d818706aa06f77e1113f29f70dca6b48e01765f6c2a4db1",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/mariadb/user_options.svg",
+    "dot": "dots/doc-mariadb/user_options.svg.dot",
+    "fixture_sha256": "367de3384db652d7c71ddc0311c204847f90f19bced6bbe2f7cc4e0f6338ef8f",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-mongo",
+  "args": [
+   "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin",
+   "-f",
+   "out/mongo"
+  ],
+  "env": {},
+  "config_path": "",
+  "doc_path": "out/mongo",
+  "dsn": "mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "",
+    "file": "out/mongo/schema.svg",
+    "dot": "dots/doc-mongo/schema.svg.dot",
+    "fixture_sha256": "c6d55e54968530f295f23432bdb40dd0605ea569af2b93333f3bf3e6908e7119",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "test.restaurants",
+    "file": "out/mongo/test.restaurants.svg",
+    "dot": "dots/doc-mongo/test.restaurants.svg.dot",
+    "fixture_sha256": "db8cf91fb2aade91892cda87a320fbbc80c5713afb0d8cf004cc68429fd8ed24",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-mssql",
+  "args": [
+   "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb",
+   "-c",
+   "testdata/test_tbls_mssql.yml",
+   "-f",
+   "out/mssql"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls_mssql.yml",
+  "doc_path": "out/mssql",
+  "dsn": "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/mssql/schema.svg",
+    "dot": "dots/doc-mssql/schema.svg.dot",
+    "fixture_sha256": "156c379e9fc164130ea02879d95d612acfb90d7d5fdb6bd141051819cf5959d3",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "tableWithOutClusterIndex",
+    "file": "out/mssql/tableWithOutClusterIndex.svg",
+    "dot": "dots/doc-mssql/tableWithOutClusterIndex.svg.dot",
+    "fixture_sha256": "ee4019bc5d105a77ed7344e9609cd37826c47ba567f4959caf01741bb5715f83",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/mssql/users.svg",
+    "dot": "dots/doc-mssql/users.svg.dot",
+    "fixture_sha256": "7410902895f99eca821469bece4ed9de01ffbd4fe707df593e376e04d0eb2f84",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/mssql/user_options.svg",
+    "dot": "dots/doc-mssql/user_options.svg.dot",
+    "fixture_sha256": "d0737fe76a61c15a5b4d1233cdf83eb11d7f2cc387824220c0adacc95aa0990b",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/mssql/posts.svg",
+    "dot": "dots/doc-mssql/posts.svg.dot",
+    "fixture_sha256": "91f30e2717a5f95f11f41efe81e097cdcfad4e17647654c6ccb1d3f7730025bf",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/mssql/comments.svg",
+    "dot": "dots/doc-mssql/comments.svg.dot",
+    "fixture_sha256": "9c767515066e9aa3e1662118ae9e59fe4d84c40da293ba1fddd6f28a3f6e4d44",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/mssql/comment_stars.svg",
+    "dot": "dots/doc-mssql/comment_stars.svg.dot",
+    "fixture_sha256": "a830a361f29f2c84e8a8b5475f548a72eb2657e255273b2726f53aeb57c9f167",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/mssql/logs.svg",
+    "dot": "dots/doc-mssql/logs.svg.dot",
+    "fixture_sha256": "7464b7d5f72e774004e85cc9e0ea989ccc24a7546db9546c2912212ebef05b8f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/mssql/post_comments.svg",
+    "dot": "dots/doc-mssql/post_comments.svg.dot",
+    "fixture_sha256": "d927e9be91545cb113ef4a2accfaa605a67f8abae3c6536276738cb0124a5543",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/mssql/CamelizeTable.svg",
+    "dot": "dots/doc-mssql/CamelizeTable.svg.dot",
+    "fixture_sha256": "cadcc89d5515db1c83dbb37cce4be20f91a63695b1005492088a6c1ec4b073eb",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/mssql/hyphen-table.svg",
+    "dot": "dots/doc-mssql/hyphen-table.svg.dot",
+    "fixture_sha256": "474bda5a9403afc0f0371d73c0f5f066e601a109ca4919491a53594bcdb3fe92",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "administrator.blogs",
+    "file": "out/mssql/administrator.blogs.svg",
+    "dot": "dots/doc-mssql/administrator.blogs.svg.dot",
+    "fixture_sha256": "fd744a26f7a6d97b09dffa4b07b85d7902dace2c2b9a5a39b9fb0ea7d491a481",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "name with spaces",
+    "file": "out/mssql/name with spaces.svg",
+    "dot": "dots/doc-mssql/name with spaces.svg.dot",
+    "fixture_sha256": "aafa0e3244f6a70796ccea800bb1d114f370fd6adff105474adce8b7f6cec6eb",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "Sales.Product",
+    "file": "out/mssql/Sales.Product.svg",
+    "dot": "dots/doc-mssql/Sales.Product.svg.dot",
+    "fixture_sha256": "ff79a0f0a25eaab3126a9aa53b81b530e5ded6d38b0452510fa123ccc222f209",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "Rabbits.Running",
+    "file": "out/mssql/Rabbits.Running.svg",
+    "dot": "dots/doc-mssql/Rabbits.Running.svg.dot",
+    "fixture_sha256": "9ea5c9a2906ea4b28c7cfc79169dc4640389346df46ab1a040bbb8ca7d78d681",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-mysql",
+  "args": [
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/test_tbls.yml",
+   "-f",
+   "out/mysql"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls.yml",
+  "doc_path": "out/mysql",
+  "dsn": "my://root:mypass@localhost:33308/testdb",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/mysql/schema.svg",
+    "dot": "dots/doc-mysql/schema.svg.dot",
+    "fixture_sha256": "a249eefb2a3b2e5d4f0bad5cb587700b3df63153b756d99e338eab91c6ca6e62",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/mysql/CamelizeTable.svg",
+    "dot": "dots/doc-mysql/CamelizeTable.svg.dot",
+    "fixture_sha256": "a891f269388a56814b71d37bb87a0958dbac37faecd7fb09a961ca20f0161917",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/mysql/comment_stars.svg",
+    "dot": "dots/doc-mysql/comment_stars.svg.dot",
+    "fixture_sha256": "fc8cfb0c25df011aa189e10e7dcc03cb22a31762f475ee2cad5b2261df937298",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/mysql/comments.svg",
+    "dot": "dots/doc-mysql/comments.svg.dot",
+    "fixture_sha256": "7958cb1972f81ae60fc1168f250425a907cdae95566773d932dc540fc948c664",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/mysql/hyphen-table.svg",
+    "dot": "dots/doc-mysql/hyphen-table.svg.dot",
+    "fixture_sha256": "c05b02fc76504034a6cfd69be38912cdea50dab2abb3c1eb4d5b6e26dc4ff9dc",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/mysql/logs.svg",
+    "dot": "dots/doc-mysql/logs.svg.dot",
+    "fixture_sha256": "b51a9d508c50e0ce662a55b3b74a3bbf4f9f93311603fd07cc929579f810e049",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "long_long_long_long_long_long_long_long_table_name",
+    "file": "out/mysql/long_long_long_long_long_long_long_long_table_name.svg",
+    "dot": "dots/doc-mysql/long_long_long_long_long_long_long_long_table_name.svg.dot",
+    "fixture_sha256": "1380e63bdc8d46776a7e3518d6c38eb3ce45ba3f81a66fff0eac34d0ddf30b3f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/mysql/post_comments.svg",
+    "dot": "dots/doc-mysql/post_comments.svg.dot",
+    "fixture_sha256": "953e4fa05833cee9b038a4d8f487bdc5a3cfe672d1b1c7f5c7cc8c827bddae7d",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/mysql/posts.svg",
+    "dot": "dots/doc-mysql/posts.svg.dot",
+    "fixture_sha256": "789820996c87622cb7be40d0ad4246a6a4c9f7b2cbb4fc451cca6f41f8b786ea",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/mysql/user_options.svg",
+    "dot": "dots/doc-mysql/user_options.svg.dot",
+    "fixture_sha256": "8a441c7c504724cab94a40ad9243892b20397ab06cd07e5aa21000f3abeb5761",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/mysql/users.svg",
+    "dot": "dots/doc-mysql/users.svg.dot",
+    "fixture_sha256": "c4741e49fa6e79ec0353737b5bbd3ea880f86148b79f69da1ab4f19f68e22047",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-mysql56",
+  "args": [
+   "my://root:mypass@localhost:33306/testdb",
+   "-c",
+   "testdata/test_tbls.yml",
+   "-f",
+   "out/mysql56"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls.yml",
+  "doc_path": "out/mysql56",
+  "dsn": "my://root:mypass@localhost:33306/testdb",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/mysql56/schema.svg",
+    "dot": "dots/doc-mysql56/schema.svg.dot",
+    "fixture_sha256": "e71189e42997b26efe93ca9677e34154a4b2a527334133fca64cd7026456c998",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/mysql56/CamelizeTable.svg",
+    "dot": "dots/doc-mysql56/CamelizeTable.svg.dot",
+    "fixture_sha256": "7dbb83a5157255241f65fe750ab4939b4b81c4b89f4e272b55c65ec37111aa4b",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/mysql56/comment_stars.svg",
+    "dot": "dots/doc-mysql56/comment_stars.svg.dot",
+    "fixture_sha256": "a925b20a82cb32179085fb7e84fd13187ded77d6663e1778fb2af95c3f5f0dc4",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/mysql56/comments.svg",
+    "dot": "dots/doc-mysql56/comments.svg.dot",
+    "fixture_sha256": "5e77f8f4032b06892f633e7e51ebdbba31a3cd17e2ed3cef2e33570a3fe1eff0",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/mysql56/hyphen-table.svg",
+    "dot": "dots/doc-mysql56/hyphen-table.svg.dot",
+    "fixture_sha256": "af7962cdc246c4cbcd4f48d69ad9014aef68fdfcc36af458795544da8536e123",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/mysql56/logs.svg",
+    "dot": "dots/doc-mysql56/logs.svg.dot",
+    "fixture_sha256": "689a8efeb7b938f58dd28e49526034c8f8bddf220df7c9836f1e619ae63bf1c7",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/mysql56/post_comments.svg",
+    "dot": "dots/doc-mysql56/post_comments.svg.dot",
+    "fixture_sha256": "680d39b133eb07ada4cd4b98126826a2ee0397325635d2832965783d232bdf35",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/mysql56/posts.svg",
+    "dot": "dots/doc-mysql56/posts.svg.dot",
+    "fixture_sha256": "604d8ed0bd2eccba556c71736d52702f5fb0c4f8dd5358cd456e773f121b717f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/mysql56/user_options.svg",
+    "dot": "dots/doc-mysql56/user_options.svg.dot",
+    "fixture_sha256": "367de3384db652d7c71ddc0311c204847f90f19bced6bbe2f7cc4e0f6338ef8f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/mysql56/users.svg",
+    "dot": "dots/doc-mysql56/users.svg.dot",
+    "fixture_sha256": "1506f8ec917f566a29d0c6a814dcfd949f5e53dd86b7b42617b7488d928abd26",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-number",
+  "args": [
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/number_test_tbls.yml",
+   "-f",
+   "out/number"
+  ],
+  "env": {},
+  "config_path": "testdata/number_test_tbls.yml",
+  "doc_path": "out/number",
+  "dsn": "my://root:mypass@localhost:33308/testdb",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/number/schema.svg",
+    "dot": "dots/doc-number/schema.svg.dot",
+    "fixture_sha256": "5365b1a2d372f3a26873f2c4963c4123a84a560fce6769a521e7ff5502e1446c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/number/CamelizeTable.svg",
+    "dot": "dots/doc-number/CamelizeTable.svg.dot",
+    "fixture_sha256": "a891f269388a56814b71d37bb87a0958dbac37faecd7fb09a961ca20f0161917",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/number/comment_stars.svg",
+    "dot": "dots/doc-number/comment_stars.svg.dot",
+    "fixture_sha256": "62a63677323bd49a728f12ae086569f4bd0a8b0eb1b1780e35a61614e9805b72",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/number/comments.svg",
+    "dot": "dots/doc-number/comments.svg.dot",
+    "fixture_sha256": "f2afb7e858cf167f7d7bcc19d3c5768eef1c43b3ced2c25b433f6b9ee76b0c8e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/number/hyphen-table.svg",
+    "dot": "dots/doc-number/hyphen-table.svg.dot",
+    "fixture_sha256": "c05b02fc76504034a6cfd69be38912cdea50dab2abb3c1eb4d5b6e26dc4ff9dc",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/number/logs.svg",
+    "dot": "dots/doc-number/logs.svg.dot",
+    "fixture_sha256": "72ba73c577a2f3cbfb4a165404311efb844869522f0a56867dcb823e4c1e072b",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "long_long_long_long_long_long_long_long_table_name",
+    "file": "out/number/long_long_long_long_long_long_long_long_table_name.svg",
+    "dot": "dots/doc-number/long_long_long_long_long_long_long_long_table_name.svg.dot",
+    "fixture_sha256": "1380e63bdc8d46776a7e3518d6c38eb3ce45ba3f81a66fff0eac34d0ddf30b3f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/number/post_comments.svg",
+    "dot": "dots/doc-number/post_comments.svg.dot",
+    "fixture_sha256": "953e4fa05833cee9b038a4d8f487bdc5a3cfe672d1b1c7f5c7cc8c827bddae7d",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/number/posts.svg",
+    "dot": "dots/doc-number/posts.svg.dot",
+    "fixture_sha256": "de64109045f5237b1d535b44b9872a9693cf0024fe693731629dd5334e3bcc15",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/number/user_options.svg",
+    "dot": "dots/doc-number/user_options.svg.dot",
+    "fixture_sha256": "8a441c7c504724cab94a40ad9243892b20397ab06cd07e5aa21000f3abeb5761",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/number/users.svg",
+    "dot": "dots/doc-number/users.svg.dot",
+    "fixture_sha256": "a0106a09dae0961f9aae2101b2f719b234797a4e6c4c24498fead96e0df74bea",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-png",
+  "args": [
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/test_tbls.yml",
+   "-t",
+   "png",
+   "-f",
+   "out/png"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls.yml",
+  "doc_path": "out/png",
+  "dsn": "my://root:mypass@localhost:33308/testdb",
+  "er_font": "",
+  "er_format": "png",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/png/schema.png",
+    "dot": "dots/doc-png/schema.png.dot",
+    "fixture_sha256": "4c5534f595ce1a2f22610b60cc59db0db3db704907bbdcdc26d69adc4b6e23f1",
+    "go_equals_fixture": true,
+    "width": 2548,
+    "height": 2371
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/png/CamelizeTable.png",
+    "dot": "dots/doc-png/CamelizeTable.png.dot",
+    "fixture_sha256": "8200a11d795b5483db36d22b07f037af9e0e0bca15de7954fce0a2c2d06977e5",
+    "go_equals_fixture": true,
+    "width": 464,
+    "height": 263
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/png/comment_stars.png",
+    "dot": "dots/doc-png/comment_stars.png.dot",
+    "fixture_sha256": "d8de22346d742bf51908e745ce8db7f84e8324b9ac6239f0ed026bed29767dbd",
+    "go_equals_fixture": true,
+    "width": 1333,
+    "height": 1424
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/png/comments.png",
+    "dot": "dots/doc-png/comments.png.dot",
+    "fixture_sha256": "b3e3c1635f434bfe353e42212f0500956e461b1fc533e578830fb4fcb8ef9e98",
+    "go_equals_fixture": true,
+    "width": 1122,
+    "height": 1465
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/png/hyphen-table.png",
+    "dot": "dots/doc-png/hyphen-table.png.dot",
+    "fixture_sha256": "c32252310bca19ac2d8f1a33c01f554239921db7e04968faf80ab3d423c24062",
+    "go_equals_fixture": true,
+    "width": 444,
+    "height": 305
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/png/logs.png",
+    "dot": "dots/doc-png/logs.png.dot",
+    "fixture_sha256": "d04cab9bc5d01301e74ec997a74b9e79ba9341a0c044271c16748dca1cf12e43",
+    "go_equals_fixture": true,
+    "width": 1738,
+    "height": 967
+   },
+   {
+    "kind": "table",
+    "name": "long_long_long_long_long_long_long_long_table_name",
+    "file": "out/png/long_long_long_long_long_long_long_long_table_name.png",
+    "dot": "dots/doc-png/long_long_long_long_long_long_long_long_table_name.png.dot",
+    "fixture_sha256": "a934f263a647a803bbb0852baf2ef36ccda26d4721064455d0fc51e6ccd5b6e0",
+    "go_equals_fixture": true,
+    "width": 866,
+    "height": 263
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/png/post_comments.png",
+    "dot": "dots/doc-png/post_comments.png.dot",
+    "fixture_sha256": "2d3dd32a87a56da04db639d0a5bde46d00e33a48dd4dc9e99aea286d7bae3847",
+    "go_equals_fixture": true,
+    "width": 403,
+    "height": 469
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/png/posts.png",
+    "dot": "dots/doc-png/posts.png.dot",
+    "fixture_sha256": "6a2826a0d30a3242b76670247dd0e46a0cd586bf2cf8c501a268a6b1904152d7",
+    "go_equals_fixture": true,
+    "width": 902,
+    "height": 1424
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/png/user_options.png",
+    "dot": "dots/doc-png/user_options.png.dot",
+    "fixture_sha256": "05607a7cabaa99bdcdc47725fb847cfe779ab1ccc5c078d884a3062889aebc2e",
+    "go_equals_fixture": true,
+    "width": 701,
+    "height": 803
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/png/users.png",
+    "dot": "dots/doc-png/users.png.dot",
+    "fixture_sha256": "12c149fe61af2f3c7454d6be2ddeb6adf446fcf213a06aa857d63e77fe9bca4f",
+    "go_equals_fixture": true,
+    "width": 2175,
+    "height": 926
+   }
+  ]
+ },
+ {
+  "case": "doc-postgres",
+  "args": [
+   "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable",
+   "-c",
+   "testdata/test_tbls_postgres.yml",
+   "-f",
+   "out/postgres"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls_postgres.yml",
+  "doc_path": "out/postgres",
+  "dsn": "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/postgres/schema.svg",
+    "dot": "dots/doc-postgres/schema.svg.dot",
+    "fixture_sha256": "daea437edb744ac6ea87871c1e6d79afba6a2b7b569a9795ab4fd545dd23a371",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.users",
+    "file": "out/postgres/public.users.svg",
+    "dot": "dots/doc-postgres/public.users.svg.dot",
+    "fixture_sha256": "a7171993fac58883c49e5bca118c2861e03b3b5a6a52f128bf2b8e2f4223740a",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.user_options",
+    "file": "out/postgres/public.user_options.svg",
+    "dot": "dots/doc-postgres/public.user_options.svg.dot",
+    "fixture_sha256": "6ec3f47d5df50e6d47d098b246a55e0f170964bac6f754cd832f2f76415a6859",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.posts",
+    "file": "out/postgres/public.posts.svg",
+    "dot": "dots/doc-postgres/public.posts.svg.dot",
+    "fixture_sha256": "3cfadc2530da87a97896207b1a3078489cc65606878e1ea7f9964541ad091a95",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.comments",
+    "file": "out/postgres/public.comments.svg",
+    "dot": "dots/doc-postgres/public.comments.svg.dot",
+    "fixture_sha256": "fe023978e0c4c4ff77382ea6502047725ab860c8e4e2aff9ea431f0d9731d403",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.comment_stars",
+    "file": "out/postgres/public.comment_stars.svg",
+    "dot": "dots/doc-postgres/public.comment_stars.svg.dot",
+    "fixture_sha256": "9856530a9ef9f5e3a05bad61aea569da3a65ab93564031ae781ca47b1572acc9",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.logs",
+    "file": "out/postgres/public.logs.svg",
+    "dot": "dots/doc-postgres/public.logs.svg.dot",
+    "fixture_sha256": "0126533deb041910dbb16894b0b6e7b2d485d0debbe3ff02fa8547ed550776fe",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.post_comments",
+    "file": "out/postgres/public.post_comments.svg",
+    "dot": "dots/doc-postgres/public.post_comments.svg.dot",
+    "fixture_sha256": "0160f4abb9c3769bab1c463ea2277fbcbf6a2932f8ffd91d09256caac14ea25a",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.post_comment_stars",
+    "file": "out/postgres/public.post_comment_stars.svg",
+    "dot": "dots/doc-postgres/public.post_comment_stars.svg.dot",
+    "fixture_sha256": "cce6043ebf4d4c75464330bcc57b5c4d484a63c65448e89e67fe07ec8feb1a9f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.CamelizeTable",
+    "file": "out/postgres/public.CamelizeTable.svg",
+    "dot": "dots/doc-postgres/public.CamelizeTable.svg.dot",
+    "fixture_sha256": "d3c2348c08835341955be310f5d6679e44437a9458fe372e8445531d7c94b84c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.hyphen-table",
+    "file": "out/postgres/public.hyphen-table.svg",
+    "dot": "dots/doc-postgres/public.hyphen-table.svg.dot",
+    "fixture_sha256": "c4e39f27cbeda5a6766d777ce9e3b9fac1385621db666682652eaeab699b1187",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "administrator.blogs",
+    "file": "out/postgres/administrator.blogs.svg",
+    "dot": "dots/doc-postgres/administrator.blogs.svg.dot",
+    "fixture_sha256": "21f660e69fc9ff235c4f0e3db11ea45b78c12abaa9460484cec44c4b9238712c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "backup.blogs",
+    "file": "out/postgres/backup.blogs.svg",
+    "dot": "dots/doc-postgres/backup.blogs.svg.dot",
+    "fixture_sha256": "344626b6e83d1d75222e1cbdc363df732abdfcd8995297b2652bb193b25bcdd8",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "backup.blog_options",
+    "file": "out/postgres/backup.blog_options.svg",
+    "dot": "dots/doc-postgres/backup.blog_options.svg.dot",
+    "fixture_sha256": "a3f45b35f621d619c3fdee410c51bd916a2e43031641a701f9f3857f962b1b3c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "time.bar",
+    "file": "out/postgres/time.bar.svg",
+    "dot": "dots/doc-postgres/time.bar.svg.dot",
+    "fixture_sha256": "134d410cfa8af393fec0eb280d8473969f1932961214568fa0bfbf5c304ef457",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "time.hyphenated-table",
+    "file": "out/postgres/time.hyphenated-table.svg",
+    "dot": "dots/doc-postgres/time.hyphenated-table.svg.dot",
+    "fixture_sha256": "dee78ed10e9f080a638938863bca76e093016658fb087b5791379412170ec88d",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "time.referencing",
+    "file": "out/postgres/time.referencing.svg",
+    "dot": "dots/doc-postgres/time.referencing.svg.dot",
+    "fixture_sha256": "ae2401203dc58f9b9f11e138f785e82405d1f539fd5d09ea8e0e9521520fa1d7",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "viewpoint",
+    "name": "post",
+    "file": "out/postgres/viewpoint-0.svg",
+    "dot": "dots/doc-postgres/viewpoint-0.svg.dot",
+    "fixture_sha256": "bbd74f8b272422e5551828c4e80d048b6607806720cfc8a5d27812e8ec5f11d0",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "viewpoint",
+    "name": "administrator",
+    "file": "out/postgres/viewpoint-1.svg",
+    "dot": "dots/doc-postgres/viewpoint-1.svg.dot",
+    "fixture_sha256": "89e9ca4a268385b5c6431cd0c9a0efabf969a90441bd39f8eb4ef6be5fb74af0",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-postgres18",
+  "args": [
+   "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable",
+   "-f",
+   "out/postgres18"
+  ],
+  "env": {},
+  "config_path": "",
+  "doc_path": "out/postgres18",
+  "dsn": "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/postgres18/schema.svg",
+    "dot": "dots/doc-postgres18/schema.svg.dot",
+    "fixture_sha256": "e2459d9d259f9f45793b0fa4b9590812b3ac26707b62f47d819e364d5520cfdc",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.rooms",
+    "file": "out/postgres18/public.rooms.svg",
+    "dot": "dots/doc-postgres18/public.rooms.svg.dot",
+    "fixture_sha256": "95c537932a5d7e5bef79fb7a3e241ab91f62774f642fe0e06ec9bbb8734f9d76",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.reservations",
+    "file": "out/postgres18/public.reservations.svg",
+    "dot": "dots/doc-postgres18/public.reservations.svg.dot",
+    "fixture_sha256": "f16089da9a8852857b7450c8e6a0f71588afe1c5f7221903f89fd379942c08f1",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-postgres95",
+  "args": [
+   "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable",
+   "-c",
+   "testdata/test_tbls_postgres.yml",
+   "-f",
+   "out/postgres95"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls_postgres.yml",
+  "doc_path": "out/postgres95",
+  "dsn": "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/postgres95/schema.svg",
+    "dot": "dots/doc-postgres95/schema.svg.dot",
+    "fixture_sha256": "f48cefa7f53cca0cec65d1b104b655af557eb5542eeb00816ff1e8461575653c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.users",
+    "file": "out/postgres95/public.users.svg",
+    "dot": "dots/doc-postgres95/public.users.svg.dot",
+    "fixture_sha256": "6bc9d303efda52472d323b91e6baee66de558cfd4c00aa096b952236451f4506",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.user_options",
+    "file": "out/postgres95/public.user_options.svg",
+    "dot": "dots/doc-postgres95/public.user_options.svg.dot",
+    "fixture_sha256": "6ec3f47d5df50e6d47d098b246a55e0f170964bac6f754cd832f2f76415a6859",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.posts",
+    "file": "out/postgres95/public.posts.svg",
+    "dot": "dots/doc-postgres95/public.posts.svg.dot",
+    "fixture_sha256": "180f99b9699cfcd3abe84d4560d46f0955efe7acc68f23c47e7604922c737427",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.comments",
+    "file": "out/postgres95/public.comments.svg",
+    "dot": "dots/doc-postgres95/public.comments.svg.dot",
+    "fixture_sha256": "ebe068752f4840c2eac0036f26bca9fb9fe1d9aa2c4ccbf27c4411f9a32368b1",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.comment_stars",
+    "file": "out/postgres95/public.comment_stars.svg",
+    "dot": "dots/doc-postgres95/public.comment_stars.svg.dot",
+    "fixture_sha256": "33683409fa9053c52234f394e1cfcc1bf850c5d5288e624fc579fb82407e1557",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.logs",
+    "file": "out/postgres95/public.logs.svg",
+    "dot": "dots/doc-postgres95/public.logs.svg.dot",
+    "fixture_sha256": "9f8fcfc621a13afe538b03cd99729ca131a9dd13ab6091995c82fdecbda556ba",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.post_comments",
+    "file": "out/postgres95/public.post_comments.svg",
+    "dot": "dots/doc-postgres95/public.post_comments.svg.dot",
+    "fixture_sha256": "0160f4abb9c3769bab1c463ea2277fbcbf6a2932f8ffd91d09256caac14ea25a",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.post_comment_stars",
+    "file": "out/postgres95/public.post_comment_stars.svg",
+    "dot": "dots/doc-postgres95/public.post_comment_stars.svg.dot",
+    "fixture_sha256": "cce6043ebf4d4c75464330bcc57b5c4d484a63c65448e89e67fe07ec8feb1a9f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.CamelizeTable",
+    "file": "out/postgres95/public.CamelizeTable.svg",
+    "dot": "dots/doc-postgres95/public.CamelizeTable.svg.dot",
+    "fixture_sha256": "d3c2348c08835341955be310f5d6679e44437a9458fe372e8445531d7c94b84c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.hyphen-table",
+    "file": "out/postgres95/public.hyphen-table.svg",
+    "dot": "dots/doc-postgres95/public.hyphen-table.svg.dot",
+    "fixture_sha256": "c4e39f27cbeda5a6766d777ce9e3b9fac1385621db666682652eaeab699b1187",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "administrator.blogs",
+    "file": "out/postgres95/administrator.blogs.svg",
+    "dot": "dots/doc-postgres95/administrator.blogs.svg.dot",
+    "fixture_sha256": "21f660e69fc9ff235c4f0e3db11ea45b78c12abaa9460484cec44c4b9238712c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "backup.blogs",
+    "file": "out/postgres95/backup.blogs.svg",
+    "dot": "dots/doc-postgres95/backup.blogs.svg.dot",
+    "fixture_sha256": "344626b6e83d1d75222e1cbdc363df732abdfcd8995297b2652bb193b25bcdd8",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "backup.blog_options",
+    "file": "out/postgres95/backup.blog_options.svg",
+    "dot": "dots/doc-postgres95/backup.blog_options.svg.dot",
+    "fixture_sha256": "a3f45b35f621d619c3fdee410c51bd916a2e43031641a701f9f3857f962b1b3c",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "time.bar",
+    "file": "out/postgres95/time.bar.svg",
+    "dot": "dots/doc-postgres95/time.bar.svg.dot",
+    "fixture_sha256": "134d410cfa8af393fec0eb280d8473969f1932961214568fa0bfbf5c304ef457",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "time.hyphenated-table",
+    "file": "out/postgres95/time.hyphenated-table.svg",
+    "dot": "dots/doc-postgres95/time.hyphenated-table.svg.dot",
+    "fixture_sha256": "dee78ed10e9f080a638938863bca76e093016658fb087b5791379412170ec88d",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "time.referencing",
+    "file": "out/postgres95/time.referencing.svg",
+    "dot": "dots/doc-postgres95/time.referencing.svg.dot",
+    "fixture_sha256": "ae2401203dc58f9b9f11e138f785e82405d1f539fd5d09ea8e0e9521520fa1d7",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "viewpoint",
+    "name": "post",
+    "file": "out/postgres95/viewpoint-0.svg",
+    "dot": "dots/doc-postgres95/viewpoint-0.svg.dot",
+    "fixture_sha256": "bbd74f8b272422e5551828c4e80d048b6607806720cfc8a5d27812e8ec5f11d0",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "viewpoint",
+    "name": "administrator",
+    "file": "out/postgres95/viewpoint-1.svg",
+    "dot": "dots/doc-postgres95/viewpoint-1.svg.dot",
+    "fixture_sha256": "89e9ca4a268385b5c6431cd0c9a0efabf969a90441bd39f8eb4ef6be5fb74af0",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-sqlite-base-url",
+  "args": [
+   "sq://testdata/testdb.sqlite3",
+   "-c",
+   "testdata/test_tbls.yml",
+   "-b",
+   "https://example.com/docs",
+   "-f",
+   "out/baseurl"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls.yml",
+  "doc_path": "out/baseurl",
+  "dsn": "sq://testdata/testdb.sqlite3",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb.sqlite3",
+    "file": "out/baseurl/schema.svg",
+    "dot": "dots/doc-sqlite-base-url/schema.svg.dot",
+    "fixture_sha256": "a5769b722f1d4f9ac5573af77357bc1dd40dfdbe10a238ea4346db600972882f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/baseurl/users.svg",
+    "dot": "dots/doc-sqlite-base-url/users.svg.dot",
+    "fixture_sha256": "96003caa0e6474405c42d5e30bf34af1041d07acc79cbdb32f6140de5853b718",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/baseurl/user_options.svg",
+    "dot": "dots/doc-sqlite-base-url/user_options.svg.dot",
+    "fixture_sha256": "75b3c53850720f5313c0766d3a4f7f8ecc82421de8621d310eca110f7ff49cab",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/baseurl/posts.svg",
+    "dot": "dots/doc-sqlite-base-url/posts.svg.dot",
+    "fixture_sha256": "6b3639fefc627fb7d8f122166a5adb5ef2066a033a79c03d2e0c2b2b733ebf9b",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/baseurl/comments.svg",
+    "dot": "dots/doc-sqlite-base-url/comments.svg.dot",
+    "fixture_sha256": "1e0ee9aeceb182047dc731b32360bbb92457fd5f2082af41e3ea3c7eddb9334e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/baseurl/comment_stars.svg",
+    "dot": "dots/doc-sqlite-base-url/comment_stars.svg.dot",
+    "fixture_sha256": "b9a7a4c6c8892247aa82365a09ad20c94d3c40405206123970f5954d0cf95684",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/baseurl/logs.svg",
+    "dot": "dots/doc-sqlite-base-url/logs.svg.dot",
+    "fixture_sha256": "ebd6c52943feb1f8f49e6e2161051ba4d15b0f8b799a999ffdeaecfbf4c891eb",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/baseurl/post_comments.svg",
+    "dot": "dots/doc-sqlite-base-url/post_comments.svg.dot",
+    "fixture_sha256": "33ec1eb5aba4a52054eda6325055a2d5b53b53d84278ae303e58c56aa32e6177",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/baseurl/CamelizeTable.svg",
+    "dot": "dots/doc-sqlite-base-url/CamelizeTable.svg.dot",
+    "fixture_sha256": "7243de747402a3bffa4c969e012bdd0eed74158a6bd659ddd06d6c6df0e739ed",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/baseurl/hyphen-table.svg",
+    "dot": "dots/doc-sqlite-base-url/hyphen-table.svg.dot",
+    "fixture_sha256": "2168cf05aee5831937cb274eb048b0ef82c3bf15467e6eb36afa9b302e547fb8",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "check_constraints",
+    "file": "out/baseurl/check_constraints.svg",
+    "dot": "dots/doc-sqlite-base-url/check_constraints.svg.dot",
+    "fixture_sha256": "26df834d5fa276b533c9a851bb5e79a540e1a7f92fc94981166260cec10e5f91",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "syslog",
+    "file": "out/baseurl/syslog.svg",
+    "dot": "dots/doc-sqlite-base-url/syslog.svg.dot",
+    "fixture_sha256": "0ee7b94cfdedb66dbe9bd73200be11004426b7507ad6f8a990dfcc34d4f45138",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "access_log",
+    "file": "out/baseurl/access_log.svg",
+    "dot": "dots/doc-sqlite-base-url/access_log.svg.dot",
+    "fixture_sha256": "51df653089c9cf4321909658fb1225776f2c390f6c12f7be48fa835aee162332",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "search_posts",
+    "file": "out/baseurl/search_posts.svg",
+    "dot": "dots/doc-sqlite-base-url/search_posts.svg.dot",
+    "fixture_sha256": "02cd10af7abb4fae65a4ff4bb520fea640116a99d20ebee127f62997a05c7ae2",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "search_comments",
+    "file": "out/baseurl/search_comments.svg",
+    "dot": "dots/doc-sqlite-base-url/search_comments.svg.dot",
+    "fixture_sha256": "75acee71fd3274cb8fd0ea5a6bb0c3efba14caec4ebe311ec24b1156cfb1109e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "search_logs",
+    "file": "out/baseurl/search_logs.svg",
+    "dot": "dots/doc-sqlite-base-url/search_logs.svg.dot",
+    "fixture_sha256": "5232922e6708ff52deb507424d96df61ffbd3b6f2c5eb3ad91ae4a5156fbc38e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "search_users",
+    "file": "out/baseurl/search_users.svg",
+    "dot": "dots/doc-sqlite-base-url/search_users.svg.dot",
+    "fixture_sha256": "c1f06f2654accf905373239ff5e979ee0a10eb761a7816ab422cd2b129cf7dcd",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-sqlite-dsn-flag",
+  "args": [
+   "--dsn",
+   "sq://testdata/testdb.sqlite3",
+   "-c",
+   "testdata/test_tbls.yml",
+   "--adjust-table",
+   "--base-url",
+   "https://example.com",
+   "-f",
+   "out/dsnflag"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls.yml",
+  "doc_path": "dbdoc",
+  "dsn": "sq://testdata/testdb.sqlite3",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb.sqlite3",
+    "file": "dbdoc/schema.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/schema.svg.dot",
+    "fixture_sha256": "a5769b722f1d4f9ac5573af77357bc1dd40dfdbe10a238ea4346db600972882f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "dbdoc/users.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/users.svg.dot",
+    "fixture_sha256": "96003caa0e6474405c42d5e30bf34af1041d07acc79cbdb32f6140de5853b718",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "dbdoc/user_options.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/user_options.svg.dot",
+    "fixture_sha256": "75b3c53850720f5313c0766d3a4f7f8ecc82421de8621d310eca110f7ff49cab",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "dbdoc/posts.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/posts.svg.dot",
+    "fixture_sha256": "6b3639fefc627fb7d8f122166a5adb5ef2066a033a79c03d2e0c2b2b733ebf9b",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "dbdoc/comments.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/comments.svg.dot",
+    "fixture_sha256": "1e0ee9aeceb182047dc731b32360bbb92457fd5f2082af41e3ea3c7eddb9334e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "dbdoc/comment_stars.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/comment_stars.svg.dot",
+    "fixture_sha256": "b9a7a4c6c8892247aa82365a09ad20c94d3c40405206123970f5954d0cf95684",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "dbdoc/logs.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/logs.svg.dot",
+    "fixture_sha256": "ebd6c52943feb1f8f49e6e2161051ba4d15b0f8b799a999ffdeaecfbf4c891eb",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "dbdoc/post_comments.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/post_comments.svg.dot",
+    "fixture_sha256": "33ec1eb5aba4a52054eda6325055a2d5b53b53d84278ae303e58c56aa32e6177",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "dbdoc/CamelizeTable.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/CamelizeTable.svg.dot",
+    "fixture_sha256": "7243de747402a3bffa4c969e012bdd0eed74158a6bd659ddd06d6c6df0e739ed",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "dbdoc/hyphen-table.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/hyphen-table.svg.dot",
+    "fixture_sha256": "2168cf05aee5831937cb274eb048b0ef82c3bf15467e6eb36afa9b302e547fb8",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "check_constraints",
+    "file": "dbdoc/check_constraints.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/check_constraints.svg.dot",
+    "fixture_sha256": "26df834d5fa276b533c9a851bb5e79a540e1a7f92fc94981166260cec10e5f91",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "syslog",
+    "file": "dbdoc/syslog.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/syslog.svg.dot",
+    "fixture_sha256": "0ee7b94cfdedb66dbe9bd73200be11004426b7507ad6f8a990dfcc34d4f45138",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "access_log",
+    "file": "dbdoc/access_log.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/access_log.svg.dot",
+    "fixture_sha256": "51df653089c9cf4321909658fb1225776f2c390f6c12f7be48fa835aee162332",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "search_posts",
+    "file": "dbdoc/search_posts.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/search_posts.svg.dot",
+    "fixture_sha256": "02cd10af7abb4fae65a4ff4bb520fea640116a99d20ebee127f62997a05c7ae2",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "search_comments",
+    "file": "dbdoc/search_comments.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/search_comments.svg.dot",
+    "fixture_sha256": "75acee71fd3274cb8fd0ea5a6bb0c3efba14caec4ebe311ec24b1156cfb1109e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "search_logs",
+    "file": "dbdoc/search_logs.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/search_logs.svg.dot",
+    "fixture_sha256": "5232922e6708ff52deb507424d96df61ffbd3b6f2c5eb3ad91ae4a5156fbc38e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "search_users",
+    "file": "dbdoc/search_users.svg",
+    "dot": "dots/doc-sqlite-dsn-flag/search_users.svg.dot",
+    "fixture_sha256": "c1f06f2654accf905373239ff5e979ee0a10eb761a7816ab422cd2b129cf7dcd",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-sqlite-table-filter",
+  "args": [
+   "sq://testdata/testdb.sqlite3",
+   "-c",
+   "testdata/test_tbls.yml",
+   "--table",
+   "posts",
+   "-f",
+   "out/posts_only"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls.yml",
+  "doc_path": "out/posts_only",
+  "dsn": "sq://testdata/testdb.sqlite3",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb.sqlite3",
+    "file": "out/posts_only/schema.svg",
+    "dot": "dots/doc-sqlite-table-filter/schema.svg.dot",
+    "fixture_sha256": "60f356a21ba00ef8ea841ae2a683b0a475991599059943676cca7f07d9780821",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/posts_only/posts.svg",
+    "dot": "dots/doc-sqlite-table-filter/posts.svg.dot",
+    "fixture_sha256": "2b78a3dd74b8db35dc2b357e8fc263eff5b7038acb18b64bfe59fde289c4afc7",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-sqlite",
+  "args": [
+   "sq://testdata/testdb.sqlite3",
+   "-c",
+   "testdata/test_tbls.yml",
+   "-f",
+   "out/sqlite"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls.yml",
+  "doc_path": "out/sqlite",
+  "dsn": "sq://testdata/testdb.sqlite3",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb.sqlite3",
+    "file": "out/sqlite/schema.svg",
+    "dot": "dots/doc-sqlite/schema.svg.dot",
+    "fixture_sha256": "a5769b722f1d4f9ac5573af77357bc1dd40dfdbe10a238ea4346db600972882f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/sqlite/users.svg",
+    "dot": "dots/doc-sqlite/users.svg.dot",
+    "fixture_sha256": "96003caa0e6474405c42d5e30bf34af1041d07acc79cbdb32f6140de5853b718",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/sqlite/user_options.svg",
+    "dot": "dots/doc-sqlite/user_options.svg.dot",
+    "fixture_sha256": "75b3c53850720f5313c0766d3a4f7f8ecc82421de8621d310eca110f7ff49cab",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/sqlite/posts.svg",
+    "dot": "dots/doc-sqlite/posts.svg.dot",
+    "fixture_sha256": "6b3639fefc627fb7d8f122166a5adb5ef2066a033a79c03d2e0c2b2b733ebf9b",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/sqlite/comments.svg",
+    "dot": "dots/doc-sqlite/comments.svg.dot",
+    "fixture_sha256": "1e0ee9aeceb182047dc731b32360bbb92457fd5f2082af41e3ea3c7eddb9334e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/sqlite/comment_stars.svg",
+    "dot": "dots/doc-sqlite/comment_stars.svg.dot",
+    "fixture_sha256": "b9a7a4c6c8892247aa82365a09ad20c94d3c40405206123970f5954d0cf95684",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/sqlite/logs.svg",
+    "dot": "dots/doc-sqlite/logs.svg.dot",
+    "fixture_sha256": "ebd6c52943feb1f8f49e6e2161051ba4d15b0f8b799a999ffdeaecfbf4c891eb",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/sqlite/post_comments.svg",
+    "dot": "dots/doc-sqlite/post_comments.svg.dot",
+    "fixture_sha256": "33ec1eb5aba4a52054eda6325055a2d5b53b53d84278ae303e58c56aa32e6177",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/sqlite/CamelizeTable.svg",
+    "dot": "dots/doc-sqlite/CamelizeTable.svg.dot",
+    "fixture_sha256": "7243de747402a3bffa4c969e012bdd0eed74158a6bd659ddd06d6c6df0e739ed",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/sqlite/hyphen-table.svg",
+    "dot": "dots/doc-sqlite/hyphen-table.svg.dot",
+    "fixture_sha256": "2168cf05aee5831937cb274eb048b0ef82c3bf15467e6eb36afa9b302e547fb8",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "check_constraints",
+    "file": "out/sqlite/check_constraints.svg",
+    "dot": "dots/doc-sqlite/check_constraints.svg.dot",
+    "fixture_sha256": "26df834d5fa276b533c9a851bb5e79a540e1a7f92fc94981166260cec10e5f91",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "syslog",
+    "file": "out/sqlite/syslog.svg",
+    "dot": "dots/doc-sqlite/syslog.svg.dot",
+    "fixture_sha256": "0ee7b94cfdedb66dbe9bd73200be11004426b7507ad6f8a990dfcc34d4f45138",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "access_log",
+    "file": "out/sqlite/access_log.svg",
+    "dot": "dots/doc-sqlite/access_log.svg.dot",
+    "fixture_sha256": "51df653089c9cf4321909658fb1225776f2c390f6c12f7be48fa835aee162332",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "search_posts",
+    "file": "out/sqlite/search_posts.svg",
+    "dot": "dots/doc-sqlite/search_posts.svg.dot",
+    "fixture_sha256": "02cd10af7abb4fae65a4ff4bb520fea640116a99d20ebee127f62997a05c7ae2",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "search_comments",
+    "file": "out/sqlite/search_comments.svg",
+    "dot": "dots/doc-sqlite/search_comments.svg.dot",
+    "fixture_sha256": "75acee71fd3274cb8fd0ea5a6bb0c3efba14caec4ebe311ec24b1156cfb1109e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "search_logs",
+    "file": "out/sqlite/search_logs.svg",
+    "dot": "dots/doc-sqlite/search_logs.svg.dot",
+    "fixture_sha256": "5232922e6708ff52deb507424d96df61ffbd3b6f2c5eb3ad91ae4a5156fbc38e",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "search_users",
+    "file": "out/sqlite/search_users.svg",
+    "dot": "dots/doc-sqlite/search_users.svg.dot",
+    "fixture_sha256": "c1f06f2654accf905373239ff5e979ee0a10eb761a7816ab422cd2b129cf7dcd",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "doc-viewpoints",
+  "args": [
+   "my://root:mypass@localhost:33308/testdb",
+   "-c",
+   "testdata/test_tbls_viewpoints.yml",
+   "-f",
+   "out/viewpoints"
+  ],
+  "env": {},
+  "config_path": "testdata/test_tbls_viewpoints.yml",
+  "doc_path": "out/viewpoints",
+  "dsn": "my://root:mypass@localhost:33308/testdb",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "out/viewpoints/schema.svg",
+    "dot": "dots/doc-viewpoints/schema.svg.dot",
+    "fixture_sha256": "a249eefb2a3b2e5d4f0bad5cb587700b3df63153b756d99e338eab91c6ca6e62",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "CamelizeTable",
+    "file": "out/viewpoints/CamelizeTable.svg",
+    "dot": "dots/doc-viewpoints/CamelizeTable.svg.dot",
+    "fixture_sha256": "a891f269388a56814b71d37bb87a0958dbac37faecd7fb09a961ca20f0161917",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comment_stars",
+    "file": "out/viewpoints/comment_stars.svg",
+    "dot": "dots/doc-viewpoints/comment_stars.svg.dot",
+    "fixture_sha256": "fc8cfb0c25df011aa189e10e7dcc03cb22a31762f475ee2cad5b2261df937298",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "comments",
+    "file": "out/viewpoints/comments.svg",
+    "dot": "dots/doc-viewpoints/comments.svg.dot",
+    "fixture_sha256": "7958cb1972f81ae60fc1168f250425a907cdae95566773d932dc540fc948c664",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "hyphen-table",
+    "file": "out/viewpoints/hyphen-table.svg",
+    "dot": "dots/doc-viewpoints/hyphen-table.svg.dot",
+    "fixture_sha256": "c05b02fc76504034a6cfd69be38912cdea50dab2abb3c1eb4d5b6e26dc4ff9dc",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "logs",
+    "file": "out/viewpoints/logs.svg",
+    "dot": "dots/doc-viewpoints/logs.svg.dot",
+    "fixture_sha256": "b51a9d508c50e0ce662a55b3b74a3bbf4f9f93311603fd07cc929579f810e049",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "long_long_long_long_long_long_long_long_table_name",
+    "file": "out/viewpoints/long_long_long_long_long_long_long_long_table_name.svg",
+    "dot": "dots/doc-viewpoints/long_long_long_long_long_long_long_long_table_name.svg.dot",
+    "fixture_sha256": "1380e63bdc8d46776a7e3518d6c38eb3ce45ba3f81a66fff0eac34d0ddf30b3f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "post_comments",
+    "file": "out/viewpoints/post_comments.svg",
+    "dot": "dots/doc-viewpoints/post_comments.svg.dot",
+    "fixture_sha256": "953e4fa05833cee9b038a4d8f487bdc5a3cfe672d1b1c7f5c7cc8c827bddae7d",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "posts",
+    "file": "out/viewpoints/posts.svg",
+    "dot": "dots/doc-viewpoints/posts.svg.dot",
+    "fixture_sha256": "789820996c87622cb7be40d0ad4246a6a4c9f7b2cbb4fc451cca6f41f8b786ea",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "user_options",
+    "file": "out/viewpoints/user_options.svg",
+    "dot": "dots/doc-viewpoints/user_options.svg.dot",
+    "fixture_sha256": "8a441c7c504724cab94a40ad9243892b20397ab06cd07e5aa21000f3abeb5761",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "users",
+    "file": "out/viewpoints/users.svg",
+    "dot": "dots/doc-viewpoints/users.svg.dot",
+    "fixture_sha256": "c4741e49fa6e79ec0353737b5bbd3ea880f86148b79f69da1ab4f19f68e22047",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "viewpoint",
+    "name": "Content",
+    "file": "out/viewpoints/viewpoint-0.svg",
+    "dot": "dots/doc-viewpoints/viewpoint-0.svg.dot",
+    "fixture_sha256": "7a061a17dfc6abb94b2ca51dc2dba9ef885e7d5e576dc0fa349a1d642a4ccdc2",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "viewpoint",
+    "name": "Ops",
+    "file": "out/viewpoints/viewpoint-1.svg",
+    "dot": "dots/doc-viewpoints/viewpoint-1.svg.dot",
+    "fixture_sha256": "85e1e17b03dbd220eac6052bec3250f25105173e4a38b79f0d32a91e5b0d420f",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "viewpoint",
+    "name": "Around the users table",
+    "file": "out/viewpoints/viewpoint-2.svg",
+    "dot": "dots/doc-viewpoints/viewpoint-2.svg.dot",
+    "fixture_sha256": "1ef1f652a290267cb4747c6313897b262668bac8e1001c1142468d2b9908cfd8",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "viewpoint",
+    "name": "Secure data",
+    "file": "out/viewpoints/viewpoint-3.svg",
+    "dot": "dots/doc-viewpoints/viewpoint-3.svg.dot",
+    "fixture_sha256": "b7c17dd32b72929775a3205545a447c61fdf6c08c70f06c153ada205faf2fe11",
+    "go_equals_fixture": true
+   }
+  ]
+ },
+ {
+  "case": "trap-273-doc",
+  "args": [
+   "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable",
+   "-f",
+   "héllo wörld"
+  ],
+  "env": {},
+  "config_path": "",
+  "doc_path": "héllo wörld",
+  "dsn": "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable",
+  "er_font": "",
+  "er_format": "svg",
+  "images": [
+   {
+    "kind": "schema",
+    "name": "testdb",
+    "file": "héllo wörld/schema.svg",
+    "dot": "dots/trap-273-doc/schema.svg.dot",
+    "fixture_sha256": "e2459d9d259f9f45793b0fa4b9590812b3ac26707b62f47d819e364d5520cfdc",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.rooms",
+    "file": "héllo wörld/public.rooms.svg",
+    "dot": "dots/trap-273-doc/public.rooms.svg.dot",
+    "fixture_sha256": "95c537932a5d7e5bef79fb7a3e241ab91f62774f642fe0e06ec9bbb8734f9d76",
+    "go_equals_fixture": true
+   },
+   {
+    "kind": "table",
+    "name": "public.reservations",
+    "file": "héllo wörld/public.reservations.svg",
+    "dot": "dots/trap-273-doc/public.reservations.svg.dot",
+    "fixture_sha256": "f16089da9a8852857b7450c8e6a0f71588afe1c5f7221903f89fd379942c08f1",
+    "go_equals_fixture": true
+   }
+  ]
+ }
+]

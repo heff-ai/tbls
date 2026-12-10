@@ -1,0 +1,158 @@
+//! Reference: build the fixture databases with rusqlite (bundled C SQLite 3.54.1, Go build
+//! options) and record every query the tbls SQLite driver issues, with rusqlite's answers.
+//!
+//! usage: refdump <fixtures/sql dir> <testdb.sqlite3> <out dir>
+//! writes <out>/dbs/<case>.db and <out>/reference.jsonl (one line per query).
+
+use rusqlite::types::ValueRef;
+use rusqlite::{Connection, OpenFlags};
+use serde_json::{Value, json};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+fn val(v: ValueRef<'_>) -> Value {
+    match v {
+        ValueRef::Null => json!(["n"]),
+        ValueRef::Integer(i) => json!(["i", i]),
+        ValueRef::Real(f) => json!(["r", f]),
+        ValueRef::Text(b) => json!(["t", String::from_utf8_lossy(b)]),
+        ValueRef::Blob(b) => json!(["b", b.iter().map(|x| format!("{x:02x}")).collect::<String>()]),
+    }
+}
+
+struct Ans {
+    cols: Vec<String>,
+    rows: Vec<Vec<Value>>,
+    err: Option<String>,
+}
+
+fn run(db: &Connection, sql: &str, params: &[&str]) -> Ans {
+    let mut stmt = match db.prepare(sql) {
+        Ok(s) => s,
+        Err(e) => return Ans { cols: vec![], rows: vec![], err: Some(msg(e)) },
+    };
+    let cols: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
+    let n = cols.len();
+    let p: Vec<&dyn rusqlite::ToSql> = params.iter().map(|s| s as &dyn rusqlite::ToSql).collect();
+    let mut rows = match stmt.query(p.as_slice()) {
+        Ok(r) => r,
+        Err(e) => return Ans { cols, rows: vec![], err: Some(msg(e)) },
+    };
+    let mut out = vec![];
+    loop {
+        match rows.next() {
+            Ok(Some(r)) => out.push((0..n).map(|i| val(r.get_ref(i).unwrap())).collect()),
+            Ok(None) => break,
+            Err(e) => return Ans { cols, rows: out, err: Some(msg(e)) },
+        }
+    }
+    Ans { cols, rows: out, err: None }
+}
+
+fn msg(e: rusqlite::Error) -> String {
+    match e {
+        rusqlite::Error::SqliteFailure(_, Some(m)) => m,
+        rusqlite::Error::SqlInputError { msg, .. } => msg,
+        o => o.to_string(),
+    }
+}
+
+fn s(v: &Value) -> String {
+    // Go convertAssign into string: ints print in decimal, text as is.
+    match v[0].as_str().unwrap() {
+        "i" => v[1].to_string(),
+        "t" => v[1].as_str().unwrap().to_string(),
+        "n" => String::new(),
+        _ => v[1].to_string(),
+    }
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let sql_dir = PathBuf::from(&a[1]);
+    let testdb = PathBuf::from(&a[2]);
+    let out = PathBuf::from(&a[3]);
+    let dbs = out.join("dbs");
+    fs::create_dir_all(&dbs).unwrap();
+    let mut cases: Vec<String> = fs::read_dir(&sql_dir)
+        .unwrap()
+        .filter_map(|e| e.ok()?.file_name().to_str()?.strip_suffix(".sql").map(String::from))
+        .collect();
+    cases.sort();
+    let mut list: Vec<(String, PathBuf)> = vec![];
+    // testdata/testdb.sqlite3 first (copied: the driver opens READWRITE)
+    let t = dbs.join("testdb.sqlite3");
+    fs::copy(&testdb, &t).unwrap();
+    list.push(("testdb".into(), t));
+    for c in &cases {
+        let p = dbs.join(format!("{c}.db"));
+        let _ = fs::remove_file(&p);
+        let script = fs::read_to_string(sql_dir.join(format!("{c}.sql"))).unwrap();
+        let conn = Connection::open(&p).unwrap();
+        if let Err(e) = conn.execute_batch(&script) {
+            // held-out generators may draw scripts this SQLite build rejects: skip them
+            eprintln!("skip {c}: {e}");
+            drop(conn);
+            let _ = fs::remove_file(&p);
+            continue;
+        }
+        drop(conn);
+        list.push((c.clone(), p));
+    }
+    let mut f = fs::File::create(out.join("reference.jsonl")).unwrap();
+    for (case, p) in &list {
+        dump(case, p, &mut f);
+    }
+    // The function registry of this build (name, narg), as test-oracle data for the
+    // minimal reader's view resolution ("no such function", "wrong number of arguments").
+    let mem = Connection::open_in_memory().unwrap();
+    let mut st = mem.prepare("SELECT DISTINCT name, narg, type FROM pragma_function_list ORDER BY name, narg, type").unwrap();
+    let fl: Vec<String> = st.query_map([], |r| Ok(format!("{}\t{}\t{}", r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))).unwrap().map(|x| x.unwrap()).collect();
+    fs::write(out.join("functions.tsv"), fl.join("\n") + "\n").unwrap();
+    eprintln!("{} databases", list.len());
+}
+
+fn dump(case: &str, p: &Path, f: &mut fs::File) {
+    let db = Connection::open_with_flags(
+        p,
+        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_FULL_MUTEX,
+    )
+    .unwrap();
+    let mut emit = |kind: &str, sql: &str, params: &[&str], ctx: &str| -> Ans {
+        let ans = run(&db, sql, params);
+        let line = json!({"db": case, "kind": kind, "ctx": ctx, "sql": sql, "params": params,
+            "cols": ans.cols, "rows": ans.rows, "err": ans.err});
+        writeln!(f, "{line}").unwrap();
+        ans
+    };
+    emit("sqlite_version", "SELECT sqlite_version();", &[], "");
+    let tables = emit("master_tables", "\nSELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');", &[], "");
+    for r in &tables.rows {
+        let name = s(&r[0]);
+        let ty = s(&r[1]);
+        let ctx = format!("{ty} {name}");
+        emit("table_xinfo", &format!("PRAGMA table_xinfo(`{name}`)", ), &[], &ctx);
+        let fks = emit("foreign_key_list", &format!("PRAGMA foreign_key_list(`{name}`)"), &[], &ctx);
+        let mut seen = vec![];
+        for fr in &fks.rows {
+            if fr[4][0] == "n" {
+                let parent = s(&fr[2]);
+                if !seen.contains(&parent) {
+                    emit("pk_columns", "SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;", &[&parent], &ctx);
+                    seen.push(parent);
+                }
+            }
+        }
+        let idx = emit("index_list", &format!("PRAGMA index_list(`{name}`)"), &[], &ctx);
+        for ir in &idx.rows {
+            let iname = s(&ir[1]);
+            let ictx = format!("{ctx} index {iname}");
+            emit("index_info", &format!("PRAGMA index_info(`{iname}`)"), &[], &ictx);
+            if s(&ir[3]) == "c" {
+                emit("master_index_sql", "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;\n", &[&name, &iname], &ictx);
+            }
+        }
+        emit("master_triggers", "\nSELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;\n", &[&name], &ctx);
+    }
+}

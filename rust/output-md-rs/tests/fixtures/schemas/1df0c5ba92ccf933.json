@@ -1,0 +1,75 @@
+{
+ "tables": [
+  {
+   "name": "users",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  },
+  {
+   "name": "posts",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "user_id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  },
+  {
+   "name": "v",
+   "type": "VIEW",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    }
+   ],
+   "referenced_tables": [
+    "users",
+    "public.users"
+   ]
+  }
+ ],
+ "relations": [
+  {
+   "table": "posts",
+   "columns": [
+    "user_id"
+   ],
+   "parent_table": "users",
+   "parent_columns": [
+    "id"
+   ],
+   "def": "FOREIGN KEY"
+  }
+ ],
+ "driver": {
+  "name": "mysql",
+  "meta": {
+   "current_schema": "public"
+  }
+ },
+ "viewpoints": [
+  {
+   "name": "x",
+   "desc": "",
+   "tables": [
+    "users"
+   ],
+   "distance": 1
+  }
+ ]
+}

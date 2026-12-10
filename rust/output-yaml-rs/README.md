@@ -1,0 +1,77 @@
+# output-yaml-rs
+
+Rust port of tbls `output/yaml` (`tbls out -t yaml`, with the `MarshalYAML` methods of
+`schema/yaml.go`) and `output/config` (`tbls out -t config`, with `DSN`/`Format`
+`MarshalYAML` of `config/yaml.go`), byte for byte with goccy/go-yaml v1.19.2 (ADR-003).
+Hand-written crate (ADR-008) on `schema-rs` and `config-rs`.
+
+## Why a YAML engine port
+
+goccy/go-yaml does not just emit: for every `BytesMarshaler` (`Table`, `Column`,
+`Relation`, `DSN`, `Format`) it calls `MarshalYAML`, **re-parses** the bytes and splices the
+parsed AST into the outer document. Token positions and origins from that re-parse decide
+indentation, blank lines and literal-block text in the output, and malformed re-parse input
+(e.g. a comment with mixed `\n`/`\r\n`/`\r` line breaks) makes `tbls` print a goccy syntax
+error with a source snippet. So `src/goyaml/` ports, line for line:
+
+- `token`: `IsNeedQuoted` (keywords incl. YAML 1.1 bools, `toNumber` with Go's
+  `strconv.ParseUint/ParseInt/ParseFloat` acceptance, `time.Parse` for the five timestamp
+  layouts), `LiteralBlockHeader`, `DetectLineBreakCharacter`, `token.New`;
+- `gostr`: `strconv.Quote` (with Go's `IsPrint` tables, generated from go1.27.3), number and
+  time parsing;
+- `encoder`: `encodeValue` over a `GoValue` tree mirroring the Go value (field order,
+  `omitempty`, nil slices/pointers, marshalers);
+- `ast`: every node's `String()` and `AddColumn` (tokens live in one arena so shared tokens
+  are shifted twice, as in Go);
+- `scanner` + `parser`: the whole scanner and parser (block/flow collections, quoted and
+  block scalars, anchors, aliases, tags, directives, `?` keys, document markers), including
+  Go quirks (scanning resumes after an invalid token, stale runes read past a slice's
+  length, byte-vs-rune column arithmetic);
+- `printer`: `FormatError` / `PrintErrorToken` for `err.Error()`.
+
+## API (`output_yaml_rs`)
+
+- `output_schema(s: &schema_rs::Schema) -> Result<Vec<u8>>`: `(*yaml.YAML).OutputSchema`,
+  the exact stdout of `tbls out -t yaml`.
+- `output_table(s: &Schema, t: TableId) -> Result<Vec<u8>>`: `(*yaml.YAML).OutputTable`.
+- `output_config(c: &config_rs::Config, s: &Schema) -> Result<Vec<u8>>`:
+  `(*config.Config).OutputSchema` (fills the "comment required" comments on a copy, then
+  encodes). Pass the config as the CLI holds it: after `Load` with the command-line options
+  **and after `modify_schema`**, which normalizes the config's table lists in place.
+- `fill_comments(c, s) -> Config`, `NO_TABLE_COMMENT`, `NO_COLUMN_COMMENT`.
+- `Error` / `Result` are `schema_rs`'s: `Error::Go(msg)` is Go's `err.Error()` (tbls
+  prints it plus a newline on stdout and exits 1); `Error::Unsupported(reason)` means fall
+  back to the Go original.
+
+## What returns `Unsupported`
+
+- `out -t config` when `format.hideColumnsWithoutValues` is non-empty or the DSN has
+  `headers`/`tls`: Go's `MarshalYAML` recurses until the stack overflows (exit 2, e.g.
+  `testdata/hide_test_tbls.yml`).
+- A re-parse containing a comment token (impossible: `#` is always quoted), nesting deeper
+  than 200 levels or more than 200 document markers (Go's stacks grow; Rust's do not).
+- Go panics reproduced as refusals: a nil token dereference, `strings.Repeat` with a
+  negative count, a buffer resliced beyond what was ever written, a scanner that would loop
+  forever, a hex float exactly at the float64 overflow boundary.
+None of these occurred in the differential corpus except the stack-overflow configs.
+
+## Proof
+
+`cargo test` (no Go needed):
+
+- `tests/differential.rs`: 25,108 recorded cases, 24,970 byte comparisons, **0
+  mismatches, 0 Unsupported** (22,960 `-t yaml` outputs of which 1,394 are goccy syntax
+  errors, 369 `OutputTable`, 1,641 `-t config` of which 61 errors, 8 Go crashes answered
+  Unsupported). Inputs: every `sample/*/schema.json`, every JSON schema in `rust/app-cases`,
+  `testdata/*.json`, the `schema-rs` and `config-rs` fixture schemas, each of the 24
+  `testdata/*.yml` configs with 6 schemas and 5 DSNs (ModifySchema applied), 400 synthetic
+  configs, and a synthetic schema with ~330 hand-picked tricky strings in each of 41 slots
+  plus 2,000 seeded random strings (see `tests/fixtures/README.md`).
+- `tests/go_tests.rs`: the Go goldens `testdata/yaml_output_schema.golden` and
+  `testdata/config_test.yml.golden`, and all 28 recorded CLI cases
+  `rust/app-cases/out-<db>-{yaml,config}` (14 databases; 8 of the yaml ones are goccy
+  syntax errors, reproduced with their snippets).
+- Unit tests for quoting, numbers, timestamps, recursion limits.
+
+Beyond the committed corpus, scratch runs of 78,000 more random cases (exotic indicator,
+line-break and DSN strings) gave 0 mismatches and 0 Unsupported.

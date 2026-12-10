@@ -1,0 +1,23 @@
+digraph "public.rooms" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "public.rooms" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">public.rooms</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="valid_at" align="left">valid_at <font color="#666666">[daterange]</font></td></tr>
+                 <tr><td port="name" align="left">name <font color="#666666">[text]</font></td></tr>
+              </table>>];
+  "public.reservations" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">public.reservations</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="room_id" align="left">room_id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="during" align="left">during <font color="#666666">[daterange]</font></td></tr>
+              </table>>];
+
+  // Relations
+  "public.reservations":"room_id" -> "public.rooms":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (room_id, PERIOD during) REFERENCES rooms(id, PERIOD valid_at)</td></tr></table>>];
+}

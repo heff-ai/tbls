@@ -16,4 +16,6 @@ datasource-rs = { path = "../datasource-rs" }
 drivers-sqlite-rs = { path = "../drivers-sqlite-rs" }
 schema-rs = { path = "../schema-rs" }
 output-rs = { path = "../output-rs" }
+output-md-rs = { path = "../output-md-rs" }
+output-yaml-rs = { path = "../output-yaml-rs" }
 

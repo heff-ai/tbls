@@ -1,0 +1,1011 @@
+{
+  "name": "tbls_pgrs_pg95_kitchen",
+  "tables": [
+    {
+      "name": "public.users",
+      "type": "BASE TABLE",
+      "comment": "Users table\nwith a newline and emoji 😀",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "default": "nextval('users_id_seq'::regclass)"
+        },
+        {
+          "name": "username",
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        {
+          "name": "email",
+          "type": "varchar(355)",
+          "nullable": true,
+          "comment": "ex. user@example.com"
+        },
+        {
+          "name": "nick",
+          "type": "varchar",
+          "nullable": true
+        },
+        {
+          "name": "tags",
+          "type": "varchar(20)[]",
+          "nullable": true
+        },
+        {
+          "name": "plain_tags",
+          "type": "text[]",
+          "nullable": true
+        },
+        {
+          "name": "mood",
+          "type": "mood",
+          "nullable": true,
+          "default": "'ok'::mood"
+        },
+        {
+          "name": "score",
+          "type": "positive_int",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": "nullable_text",
+          "nullable": true
+        },
+        {
+          "name": "code",
+          "type": "short_vc",
+          "nullable": true
+        },
+        {
+          "name": "created",
+          "type": "date",
+          "nullable": true,
+          "default": "'2020-02-29'::date"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp without time zone",
+          "nullable": true,
+          "default": "'2020-01-02 03:04:05.678'::timestamp without time zone"
+        },
+        {
+          "name": "created_tz",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "default": "'2020-01-01 18:04:05+00'::timestamp with time zone"
+        },
+        {
+          "name": "t_time",
+          "type": "time without time zone",
+          "nullable": true,
+          "default": "'12:34:56'::time without time zone"
+        },
+        {
+          "name": "t_timetz",
+          "type": "time with time zone",
+          "nullable": true,
+          "default": "'12:34:56+05:30'::time with time zone"
+        },
+        {
+          "name": "ival",
+          "type": "interval",
+          "nullable": true,
+          "default": "'1 day 02:03:04'::interval"
+        },
+        {
+          "name": "f8",
+          "type": "double precision",
+          "nullable": true,
+          "default": "0.1"
+        },
+        {
+          "name": "f4",
+          "type": "real",
+          "nullable": true,
+          "default": "1.1"
+        },
+        {
+          "name": "n",
+          "type": "numeric(10,3)",
+          "nullable": true,
+          "default": "3.14159"
+        },
+        {
+          "name": "big",
+          "type": "bigint",
+          "nullable": true,
+          "default": "'9223372036854775807'::bigint"
+        },
+        {
+          "name": "b",
+          "type": "bytea",
+          "nullable": true,
+          "default": "'\\xdeadbeef'::bytea"
+        },
+        {
+          "name": "flag",
+          "type": "boolean",
+          "nullable": true,
+          "default": "true"
+        },
+        {
+          "name": "j",
+          "type": "json",
+          "nullable": true,
+          "default": "'{\"a\": [1, 2]}'::json"
+        },
+        {
+          "name": "jb",
+          "type": "jsonb",
+          "nullable": true,
+          "default": "'{\"b\": null}'::jsonb"
+        },
+        {
+          "name": "u",
+          "type": "uuid",
+          "nullable": true,
+          "default": "'00000000-0000-0000-0000-000000000000'::uuid"
+        },
+        {
+          "name": "ip",
+          "type": "inet",
+          "nullable": true,
+          "default": "'192.168.0.1/24'::inet"
+        },
+        {
+          "name": "money_col",
+          "type": "money",
+          "nullable": true,
+          "default": "12.34"
+        },
+        {
+          "name": "bits",
+          "type": "bit(4)",
+          "nullable": true,
+          "default": "B'1010'::\"bit\""
+        },
+        {
+          "name": "vbits",
+          "type": "bit varying(8)",
+          "nullable": true
+        },
+        {
+          "name": "pt",
+          "type": "point",
+          "nullable": true
+        },
+        {
+          "name": "ch",
+          "type": "character(3)",
+          "nullable": true,
+          "default": "'ab'::bpchar"
+        },
+        {
+          "name": "char",
+          "type": "\"char\"",
+          "nullable": true,
+          "default": "'x'::\"char\""
+        },
+        {
+          "name": "nm",
+          "type": "name",
+          "nullable": true
+        },
+        {
+          "name": "ts",
+          "type": "tsvector",
+          "nullable": true
+        },
+        {
+          "name": "r",
+          "type": "int4range",
+          "nullable": true
+        },
+        {
+          "name": "arr2",
+          "type": "integer[]",
+          "nullable": true
+        },
+        {
+          "name": "Mixed Case",
+          "type": "text",
+          "nullable": true,
+          "default": "'it''s'::text"
+        },
+        {
+          "name": "with space",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "quote\"d",
+          "type": "text",
+          "nullable": true,
+          "comment": "tab\tinside"
+        },
+        {
+          "name": "ü",
+          "type": "text",
+          "nullable": true,
+          "default": "'ü😀'::text"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_pkey",
+          "def": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)",
+          "table": "public.users",
+          "columns": []
+        },
+        {
+          "name": "users_username_key",
+          "def": "CREATE UNIQUE INDEX users_username_key ON public.users USING btree (username)",
+          "table": "public.users",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "ctrig",
+          "type": "TRIGGER",
+          "def": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
+          "table": "public.users",
+          "referenced_table": ""
+        },
+        {
+          "name": "users_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.users",
+          "referenced_table": ""
+        },
+        {
+          "name": "users_username_check",
+          "type": "CHECK",
+          "def": "CHECK ((char_length((username)::text) \u003e 2))",
+          "table": "public.users",
+          "referenced_table": ""
+        },
+        {
+          "name": "users_username_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (username)",
+          "table": "public.users",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "Sales Dept.Order Items",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "Order ID",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "Line",
+          "type": "integer",
+          "nullable": false,
+          "comment": "line number"
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "qty",
+          "type": "integer",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Order Items_pkey",
+          "def": "CREATE UNIQUE INDEX \"Order Items_pkey\" ON \"Sales Dept\".\"Order Items\" USING btree (\"Order ID\", \"Line\")",
+          "table": "Sales Dept.Order Items",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Items → täble",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (\"Order ID\", \"Line\") REFERENCES \"ünïcode\".\"täble\"(\"Order ID\", \"Line\") MATCH FULL ON UPDATE CASCADE",
+          "table": "Sales Dept.Order Items",
+          "referenced_table": ""
+        },
+        {
+          "name": "Order Items_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (\"Order ID\", \"Line\")",
+          "table": "Sales Dept.Order Items",
+          "referenced_table": ""
+        },
+        {
+          "name": "Order Items_qty_check",
+          "type": "CHECK",
+          "def": "CHECK ((qty \u003e 0))",
+          "table": "Sales Dept.Order Items",
+          "referenced_table": ""
+        },
+        {
+          "name": "Order Items_qty_check1",
+          "type": "CHECK",
+          "def": "CHECK ((qty \u003c 1000))",
+          "table": "Sales Dept.Order Items",
+          "referenced_table": ""
+        },
+        {
+          "name": "Order Items_user_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "table": "Sales Dept.Order Items",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "ünïcode.täble",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "ïd",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "Order ID",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "Line",
+          "type": "integer",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "täble_pkey",
+          "def": "CREATE UNIQUE INDEX \"täble_pkey\" ON \"ünïcode\".\"täble\" USING btree (\"ïd\")",
+          "table": "ünïcode.täble",
+          "columns": []
+        },
+        {
+          "name": "täble_Order ID_Line_key",
+          "def": "CREATE UNIQUE INDEX \"täble_Order ID_Line_key\" ON \"ünïcode\".\"täble\" USING btree (\"Order ID\", \"Line\")",
+          "table": "ünïcode.täble",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "täble_Order ID_Line_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (\"Order ID\", \"Line\")",
+          "table": "ünïcode.täble",
+          "referenced_table": ""
+        },
+        {
+          "name": "täble_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (\"ïd\")",
+          "table": "ünïcode.täble",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "MiXed.Parent",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "ID",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Parent_pkey",
+          "def": "CREATE UNIQUE INDEX \"Parent_pkey\" ON \"MiXed\".\"Parent\" USING btree (\"ID\")",
+          "table": "MiXed.Parent",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "Parent_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (\"ID\")",
+          "table": "MiXed.Parent",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "MiXed.kid",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "parent_id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "u_id",
+          "type": "integer",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        {
+          "name": "kid_parent_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (parent_id) REFERENCES \"MiXed\".\"Parent\"(\"ID\")",
+          "table": "MiXed.kid",
+          "referenced_table": ""
+        },
+        {
+          "name": "kid_u_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (u_id) REFERENCES users(id)",
+          "table": "MiXed.kid",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.posts",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "nextval('posts_id_seq'::regclass)"
+        },
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false,
+          "default": "'Untitled'::text"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "parent_id",
+          "type": "bigint",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "posts_pk",
+          "def": "CREATE UNIQUE INDEX posts_pk ON public.posts USING btree (id)",
+          "table": "public.posts",
+          "columns": []
+        },
+        {
+          "name": "posts_title_unique",
+          "def": "CREATE UNIQUE INDEX posts_title_unique ON public.posts USING btree (user_id, title)",
+          "table": "public.posts",
+          "columns": []
+        },
+        {
+          "name": "posts_lower_title_idx",
+          "def": "CREATE INDEX posts_lower_title_idx ON public.posts USING btree (lower(title))",
+          "table": "public.posts",
+          "columns": []
+        },
+        {
+          "name": "posts_partial_idx",
+          "def": "CREATE INDEX posts_partial_idx ON public.posts USING btree (user_id) WHERE (body IS NOT NULL)",
+          "table": "public.posts",
+          "columns": []
+        },
+        {
+          "name": "posts_multi_idx",
+          "def": "CREATE INDEX posts_multi_idx ON public.posts USING btree (title DESC, user_id NULLS FIRST, body)",
+          "table": "public.posts",
+          "columns": []
+        },
+        {
+          "name": "posts_expr_mixed_idx",
+          "def": "CREATE INDEX posts_expr_mixed_idx ON public.posts USING btree (user_id, ((title || body)))",
+          "table": "public.posts",
+          "columns": []
+        },
+        {
+          "name": "posts Quoted Idx",
+          "def": "CREATE UNIQUE INDEX \"posts Quoted Idx\" ON public.posts USING btree (id, user_id)",
+          "table": "public.posts",
+          "columns": []
+        },
+        {
+          "name": "posts_hash_idx",
+          "def": "CREATE INDEX posts_hash_idx ON public.posts USING hash (title)",
+          "table": "public.posts",
+          "columns": []
+        },
+        {
+          "name": "posts_gin_idx",
+          "def": "CREATE INDEX posts_gin_idx ON public.posts USING gin (to_tsvector('english'::regconfig, body))",
+          "table": "public.posts",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "posts_parent_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (parent_id) REFERENCES posts(id)",
+          "table": "public.posts",
+          "referenced_table": ""
+        },
+        {
+          "name": "posts_pk",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.posts",
+          "referenced_table": ""
+        },
+        {
+          "name": "posts_title_unique",
+          "type": "UNIQUE",
+          "def": "UNIQUE (user_id, title)",
+          "table": "public.posts",
+          "referenced_table": ""
+        },
+        {
+          "name": "posts_user_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) DEFERRABLE INITIALLY DEFERRED",
+          "table": "public.posts",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.reservations",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "default": "nextval('reservations_id_seq'::regclass)"
+        },
+        {
+          "name": "room",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "during",
+          "type": "tsrange",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "reservations_pkey",
+          "def": "CREATE UNIQUE INDEX reservations_pkey ON public.reservations USING btree (id)",
+          "table": "public.reservations",
+          "columns": []
+        },
+        {
+          "name": "reservations_during_excl",
+          "def": "CREATE INDEX reservations_during_excl ON public.reservations USING gist (during)",
+          "table": "public.reservations",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "reservations_during_excl",
+          "type": "x",
+          "def": "EXCLUDE USING gist (during WITH \u0026\u0026)",
+          "table": "public.reservations",
+          "referenced_table": ""
+        },
+        {
+          "name": "reservations_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.reservations",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.empty_table",
+      "type": "BASE TABLE",
+      "columns": null
+    },
+    {
+      "name": "empty_schema.only_id",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "public.parent_tbl",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "v",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "parent_tbl_pkey",
+          "def": "CREATE UNIQUE INDEX parent_tbl_pkey ON public.parent_tbl USING btree (id)",
+          "table": "public.parent_tbl",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "parent_tbl_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.parent_tbl",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.child_tbl",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "v",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "extra",
+          "type": "text",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "public.unlogged_tbl",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "public.self_ref",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "a",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "integer",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "self_ref_pkey",
+          "def": "CREATE UNIQUE INDEX self_ref_pkey ON public.self_ref USING btree (id)",
+          "table": "public.self_ref",
+          "columns": []
+        },
+        {
+          "name": "self_ref_a_b_key",
+          "def": "CREATE UNIQUE INDEX self_ref_a_b_key ON public.self_ref USING btree (a, b)",
+          "table": "public.self_ref",
+          "columns": []
+        }
+      ],
+      "constraints": [
+        {
+          "name": "self_ref_a_b_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (a, b)",
+          "table": "public.self_ref",
+          "referenced_table": ""
+        },
+        {
+          "name": "self_ref_b_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (b, a) REFERENCES self_ref(a, b)",
+          "table": "public.self_ref",
+          "referenced_table": ""
+        },
+        {
+          "name": "self_ref_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.self_ref",
+          "referenced_table": ""
+        }
+      ]
+    },
+    {
+      "name": "public.post_view",
+      "type": "VIEW",
+      "comment": "view comment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "username",
+          "type": "varchar(50)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW post_view AS (\n SELECT p.id,\n    p.title,\n    u.username\n   FROM (posts p\n     JOIN users u ON ((u.id = p.user_id)))\n)",
+      "referenced_tables": [
+        "public.posts",
+        "public.users"
+      ]
+    },
+    {
+      "name": "public.view_of_view",
+      "type": "VIEW",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "username",
+          "type": "varchar(50)",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW view_of_view AS (\n SELECT post_view.id,\n    post_view.title,\n    post_view.username\n   FROM post_view\n  WHERE (post_view.id \u003e 10)\n)",
+      "referenced_tables": [
+        "public.post_view"
+      ]
+    },
+    {
+      "name": "Sales Dept.Order View",
+      "type": "VIEW",
+      "columns": [
+        {
+          "name": "Order ID",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "ïd",
+          "type": "integer",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW Order View AS (\n SELECT oi.\"Order ID\",\n    t.\"ïd\"\n   FROM (\"Sales Dept\".\"Order Items\" oi\n     LEFT JOIN \"ünïcode\".\"täble\" t USING (\"Order ID\"))\n)",
+      "referenced_tables": [
+        "\"Sales Dept\".\"Order Items\"",
+        "\"ünïcode\".\"täble\""
+      ]
+    },
+    {
+      "name": "public.const_view",
+      "type": "VIEW",
+      "columns": [
+        {
+          "name": "one",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "a",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "t",
+          "type": "timestamp with time zone",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW const_view AS (\n SELECT 1 AS one,\n    'a'::text AS a,\n    now() AS t\n)"
+    },
+    {
+      "name": "public.cte_view",
+      "type": "VIEW",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW cte_view AS (\n WITH x AS (\n         SELECT users.id\n           FROM users\n        )\n SELECT x.id\n   FROM x\n)",
+      "referenced_tables": [
+        "public.users"
+      ]
+    },
+    {
+      "name": "public.post_mv",
+      "type": "MATERIALIZED VIEW",
+      "comment": "mv comment",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "n",
+          "type": "bigint",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "post_mv_idx",
+          "def": "CREATE INDEX post_mv_idx ON public.post_mv USING btree (user_id)",
+          "table": "public.post_mv",
+          "columns": []
+        }
+      ],
+      "def": "CREATE MATERIALIZED VIEW post_mv AS (\n SELECT posts.user_id,\n    count(*) AS n\n   FROM posts\n  GROUP BY posts.user_id\n)",
+      "referenced_tables": [
+        "public.posts"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "Sales Dept.Order Items",
+      "columns": [
+        "Order ID",
+        "Line"
+      ],
+      "parent_table": "ünïcode.täble",
+      "parent_columns": [
+        "Order ID",
+        "Line"
+      ],
+      "def": "FOREIGN KEY (\"Order ID\", \"Line\") REFERENCES \"ünïcode\".\"täble\"(\"Order ID\", \"Line\") MATCH FULL ON UPDATE CASCADE"
+    },
+    {
+      "table": "Sales Dept.Order Items",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "MiXed.kid",
+      "columns": [
+        "parent_id"
+      ],
+      "parent_table": "MiXed.Parent",
+      "parent_columns": [
+        "ID"
+      ],
+      "def": "FOREIGN KEY (parent_id) REFERENCES \"MiXed\".\"Parent\"(\"ID\")"
+    },
+    {
+      "table": "MiXed.kid",
+      "columns": [
+        "u_id"
+      ],
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (u_id) REFERENCES users(id)"
+    },
+    {
+      "table": "public.posts",
+      "columns": [
+        "parent_id"
+      ],
+      "parent_table": "public.posts",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (parent_id) REFERENCES posts(id)"
+    },
+    {
+      "table": "public.posts",
+      "columns": [
+        "user_id"
+      ],
+      "parent_table": "public.users",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) DEFERRABLE INITIALLY DEFERRED"
+    },
+    {
+      "table": "public.self_ref",
+      "columns": [
+        "b",
+        "a"
+      ],
+      "parent_table": "public.self_ref",
+      "parent_columns": [
+        "a",
+        "b"
+      ],
+      "def": "FOREIGN KEY (b, a) REFERENCES self_ref(a, b)"
+    }
+  ],
+  "driver": {
+    "name": "redshift",
+    "database_version": "PostgreSQL 9.5.25 on x86_64-pc-linux-gnu (Debian 9.5.25-1.pgdg90+1), compiled by gcc (Debian 6.3.0-18+deb9u1) 6.3.0 20170516, 64-bit",
+    "meta": {
+      "current_schema": "public",
+      "search_paths": [
+        "postgres",
+        "public"
+      ],
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

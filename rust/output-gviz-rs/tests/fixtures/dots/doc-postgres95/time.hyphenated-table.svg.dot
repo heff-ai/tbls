@@ -1,0 +1,21 @@
+digraph "time.hyphenated-table" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "time.hyphenated-table" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">time.hyphenated-table</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[integer]</font></td></tr>
+              </table>>];
+  "time.referencing" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">time.referencing</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="bar_id" align="left">bar_id <font color="#666666">[integer]</font></td></tr>
+                 <tr><td port="ht_id" align="left">ht_id <font color="#666666">[integer]</font></td></tr>
+              </table>>];
+
+  // Relations
+  "time.referencing":"ht_id" -> "time.hyphenated-table":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (ht_id) REFERENCES &#34;time&#34;.&#34;hyphenated-table&#34;(id)</td></tr></table>>];
+}

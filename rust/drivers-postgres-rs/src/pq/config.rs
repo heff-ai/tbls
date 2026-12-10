@@ -109,9 +109,21 @@ const FIELDS: &[Field] = &[
         "PGTARGETSESSIONATTRS",
         TARGET_SESSION_ATTRS,
     ),
-    v("load_balance_hosts", "PGLOADBALANCEHOSTS", LOAD_BALANCE_HOSTS),
-    v("min_protocol_version", "PGMINPROTOCOLVERSION", PROTOCOL_VERSIONS),
-    v("max_protocol_version", "PGMAXPROTOCOLVERSION", PROTOCOL_VERSIONS),
+    v(
+        "load_balance_hosts",
+        "PGLOADBALANCEHOSTS",
+        LOAD_BALANCE_HOSTS,
+    ),
+    v(
+        "min_protocol_version",
+        "PGMINPROTOCOLVERSION",
+        PROTOCOL_VERSIONS,
+    ),
+    v(
+        "max_protocol_version",
+        "PGMAXPROTOCOLVERSION",
+        PROTOCOL_VERSIONS,
+    ),
     f("service", "PGSERVICE", Kind::Str),
     f("-", "PGSERVICEFILE", Kind::Str),
 ];
@@ -234,10 +246,8 @@ impl Config {
     /// lib/pq `Config.network()`: ("tcp" | "unix", address).
     pub fn network(&self) -> (&'static str, String) {
         if self.host.starts_with('/') || self.host.starts_with('@') {
-            let sock = datasource_rs::gopath::join(&[
-                &self.host,
-                &format!(".s.PGSQL.{}", self.port),
-            ]);
+            let sock =
+                datasource_rs::gopath::join(&[&self.host, &format!(".s.PGSQL.{}", self.port)]);
             return ("unix", sock);
         }
         ("tcp", join_host_port(&self.host, &self.port.to_string()))
@@ -290,14 +300,13 @@ pub fn new_config(dsn: &str, env: &Env) -> Result<Config> {
     cfg.client_encoding = "UTF8".into();
     cfg.datestyle = "ISO, MDY".into();
     if !cfg.isset("user") {
-        // pqutil.User: $USER, else os/user.Current (not ported).
+        // pqutil.User: $USER, else os/user.Current().Username.
         let u = env.get("USER");
-        if u.is_empty() {
-            return Err(unsupported(
-                "lib/pq default user from os/user.Current is not ported",
-            ));
-        }
-        cfg.user = u.to_string();
+        cfg.user = if u.is_empty() {
+            current_user_name()?
+        } else {
+            u.to_string()
+        };
     }
     if cfg.network().0 == "unix" || cfg.abstract_socket() {
         cfg.ssl_mode = "disable".into();
@@ -343,6 +352,25 @@ pub fn new_config(dsn: &str, env: &Env) -> Result<Config> {
     }
     let _ = &cfg.other;
     Ok(cfg)
+}
+
+/// Go `user.Current().Username` for the process's uid, read from `/etc/passwd` (what the
+/// pure-Go `os/user` does; the cgo build asks NSS, whose `files` source is the same file).
+/// A uid not found there is `Unsupported` (NSS may know it from elsewhere).
+fn current_user_name() -> Result<String> {
+    use std::os::unix::fs::MetadataExt;
+    let uid = std::fs::metadata("/proc/self")
+        .map_err(|e| unsupported(format!("uid of the process: {e}")))?
+        .uid();
+    let passwd = std::fs::read_to_string("/etc/passwd")
+        .map_err(|e| unsupported(format!("/etc/passwd: {e}")))?;
+    for line in passwd.lines() {
+        let f: Vec<&str> = line.split(':').collect();
+        if f.len() >= 3 && f[2].parse::<u32>().ok() == Some(uid) && !f[0].is_empty() {
+            return Ok(f[0].to_string());
+        }
+    }
+    Err(unsupported(format!("uid {uid} is not in /etc/passwd")))
 }
 
 /// lib/pq `isUTF8`.
@@ -712,8 +740,9 @@ mod tests {
 
     #[test]
     fn kv_parse_like_lib_pq() {
-        let o = parse_kv("dbname=testdb host=localhost password='pg pass' port=55413 user=a\\ b x= ")
-            .unwrap_or_default();
+        let o =
+            parse_kv("dbname=testdb host=localhost password='pg pass' port=55413 user=a\\ b x= ")
+                .unwrap_or_default();
         assert_eq!(o.get("password").map(String::as_str), Some("pg pass"));
         assert_eq!(o.get("user").map(String::as_str), Some("a b"));
         assert_eq!(o.get("x").map(String::as_str), Some(""));
@@ -738,10 +767,7 @@ mod tests {
                 .unwrap_or_default(),
             "dbname='db' host='localhost' password='p\\'w' port='5439' sslmode='disable' user='u'"
         );
-        assert_eq!(
-            convert_url("postgres://h/").unwrap_or_default(),
-            "host='h'"
-        );
+        assert_eq!(convert_url("postgres://h/").unwrap_or_default(), "host='h'");
         let cfg = new_config(
             "postgres://u:p%5Cw@localhost:5439/db?sslmode=disable&search_path=s",
             &env(&[]),
@@ -749,7 +775,10 @@ mod tests {
         let cfg = cfg.unwrap_or_default();
         assert_eq!(cfg.password, "p\\w");
         assert_eq!(cfg.port, 5439);
-        assert_eq!(cfg.runtime.get("search_path").map(String::as_str), Some("s"));
+        assert_eq!(
+            cfg.runtime.get("search_path").map(String::as_str),
+            Some("s")
+        );
     }
 
     #[test]
@@ -759,7 +788,10 @@ mod tests {
         };
         assert_eq!(
             e("port=x user=u", &[]),
-            Some("pq: wrong value for \"port\": strconv.ParseUint: parsing \"x\": invalid syntax".into())
+            Some(
+                "pq: wrong value for \"port\": strconv.ParseUint: parsing \"x\": invalid syntax"
+                    .into()
+            )
         );
         assert_eq!(
             e("user=u", &[("PGPORT", "99999")]),
@@ -794,7 +826,10 @@ mod tests {
             new_config("host=/tmp port=5 user=u", &env(&[]))
                 .map(|c| (c.network(), c.ssl_mode))
                 .unwrap_or_default(),
-            (("unix", "/tmp/.s.PGSQL.5".to_string()), "disable".to_string())
+            (
+                ("unix", "/tmp/.s.PGSQL.5".to_string()),
+                "disable".to_string()
+            )
         );
     }
 }

@@ -98,7 +98,10 @@ mod tests {
 
     #[test]
     fn quote() {
-        assert_eq!(quote_column("key_type").ok().as_deref(), Some("\"key_type\""));
+        assert_eq!(
+            quote_column("key_type").ok().as_deref(),
+            Some("\"key_type\"")
+        );
         assert_eq!(
             quote_column("GROUP_CONCAT(s.column_name ORDER BY s.seq_in_index SEPARATOR ', ')")
                 .ok()

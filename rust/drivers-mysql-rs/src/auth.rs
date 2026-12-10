@@ -63,9 +63,15 @@ pub(crate) fn parse_public_key(data: &[u8]) -> Result<RsaPublicKey> {
 }
 
 /// `encryptPassword`: RSA-OAEP (SHA-1) of `password + "\0"` XORed with the seed.
-pub(crate) fn encrypt_password(password: &str, seed: &[u8], pub_key: &RsaPublicKey) -> Result<Vec<u8>> {
+pub(crate) fn encrypt_password(
+    password: &str,
+    seed: &[u8],
+    pub_key: &RsaPublicKey,
+) -> Result<Vec<u8>> {
     if seed.is_empty() {
-        return Err(Error::Unsupported("empty scramble for RSA password encryption".into()));
+        return Err(Error::Unsupported(
+            "empty scramble for RSA password encryption".into(),
+        ));
     }
     let mut plain: Vec<u8> = password.as_bytes().to_vec();
     plain.push(0);

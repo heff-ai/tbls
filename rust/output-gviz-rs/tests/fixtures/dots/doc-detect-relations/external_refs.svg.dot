@@ -1,0 +1,18 @@
+digraph "external_refs" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "external_refs" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">external_refs</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASE TABLE]</font></td></tr>
+                 <tr><td port="ref_id" align="left">ref_id <font color="#666666">[int]</font></td></tr>
+              </table>>];
+  "testdb.users" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">testdb.users</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[]</font></td></tr>
+              </table>>];
+
+  // Relations
+  "external_refs":"ref_id" -> "testdb.users":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (ref_id) REFERENCES testdb.users (id)</td></tr></table>>];
+}

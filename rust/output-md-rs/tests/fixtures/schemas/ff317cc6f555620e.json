@@ -1,0 +1,51 @@
+{
+  "name": "errcol",
+  "tables": [
+    {
+      "name": "a",
+      "type": "t",
+      "comment": "",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "b",
+      "type": "t",
+      "comment": "",
+      "columns": [
+        {
+          "name": "aid",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "b",
+      "columns": [],
+      "parent_table": "a",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "d2",
+      "virtual": true
+    }
+  ],
+  "viewpoints": [
+    {
+      "name": "vp é",
+      "desc": "",
+      "tables": [
+        "a",
+        "b"
+      ]
+    }
+  ]
+}

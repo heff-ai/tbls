@@ -1,0 +1,17 @@
+digraph "tableWithOutClusterIndex" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "tableWithOutClusterIndex" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">tableWithOutClusterIndex</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASIC TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[int]</font></td></tr>
+                 <tr><td port="test1" align="left">test1 <font color="#666666">[nvarchar(50)]</font></td></tr>
+                 <tr><td port="testIndex" align="left">testIndex <font color="#666666">[int]</font></td></tr>
+                 <tr><td port="comments" align="left">comments <font color="#666666">[nvarchar(255)]</font></td></tr>
+              </table>>];
+
+  // Relations
+}

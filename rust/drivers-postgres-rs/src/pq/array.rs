@@ -26,16 +26,23 @@ fn quote_byte(b: u8) -> String {
     }
 }
 
+/// Array elements; `None` is an unquoted `NULL`.
+pub type Elems = Vec<Option<Vec<u8>>>;
+
 /// lib/pq `parseArray(src, del)`: dimensions and elements (`None` is an unquoted `NULL`).
-pub fn parse_array(src: &[u8], del: &[u8]) -> Result<(Vec<usize>, Vec<Option<Vec<u8>>>)> {
+pub fn parse_array(src: &[u8], del: &[u8]) -> Result<(Vec<usize>, Elems)> {
     let mut depth = 0usize;
     let mut i = 0usize;
     let mut elems: Vec<Option<Vec<u8>>> = Vec::new();
     if src.is_empty() || src[0] != b'{' {
         return Err(go("pq: unable to parse array; expected '{' at offset 0"));
     }
-    let unexpected =
-        |b: u8, i: usize| go(format!("pq: unable to parse array; unexpected {} at offset {i}", quote_byte(b)));
+    let unexpected = |b: u8, i: usize| {
+        go(format!(
+            "pq: unable to parse array; unexpected {} at offset {i}",
+            quote_byte(b)
+        ))
+    };
     let mut dims: Vec<usize>;
     // Open:
     let mut closed = false;
@@ -151,7 +158,7 @@ pub fn parse_array(src: &[u8], del: &[u8]) -> Result<(Vec<usize>, Vec<Option<Vec
         if *d == 0 {
             return Err(unsupported("pq: array dimension of length 0 (Go panics)"));
         }
-        if elems.len() % d != 0 {
+        if !elems.len().is_multiple_of(*d) {
             return Err(go(
                 "pq: multidimensional arrays must have elements with matching dimensions",
             ));
@@ -246,7 +253,9 @@ mod tests {
             Some("pq: scanning from multidimensional ARRAY[2][1] is not implemented".into())
         );
         assert_eq!(
-            scan_null_string_array(Some(b"x")).err().map(|e| e.to_string()),
+            scan_null_string_array(Some(b"x"))
+                .err()
+                .map(|e| e.to_string()),
             Some("pq: unable to parse array; expected '{' at offset 0".into())
         );
         assert_eq!(

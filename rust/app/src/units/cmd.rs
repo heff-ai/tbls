@@ -41,6 +41,18 @@ fn answer(command: &str) -> Option<Answer> {
             cmd_rs::specs::LS,
             rest,
         )?)),
+        "doc" => Some(cmd_rs::commands::doc(&cmd_rs::flags::parse(
+            cmd_rs::specs::DOC,
+            rest,
+        )?)),
+        "lint" => Some(cmd_rs::commands::lint(&cmd_rs::flags::parse(
+            cmd_rs::specs::LINT,
+            rest,
+        )?)),
+        "diff" => Some(cmd_rs::commands::diff(&cmd_rs::flags::parse(
+            cmd_rs::specs::DIFF,
+            rest,
+        )?)),
         _ => None,
     }
 }

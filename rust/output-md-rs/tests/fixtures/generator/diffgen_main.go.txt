@@ -1,0 +1,305 @@
+// Generator of output-md-rs tests/fixtures/files.jsonl: md.DiffSchemas, md.DiffSchemaAndDocs
+// and md.Output (files written, paths printed, errors) over the fixture schemas.
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	"github.com/k1LoW/tbls/output/md"
+	"github.com/k1LoW/tbls/schema"
+)
+
+var fixtures = "/home/user/tbls/rust/output-md-rs/tests/fixtures"
+var scratch = "/tmp/claude-0/s/471792556918/scratchpad/diffgen-work"
+var fullDir = "/tmp/claude-0/s/471792556918/scratchpad/diffgen-full"
+
+type Variant struct {
+	Adjust   bool   `json:"adjust,omitempty"`
+	Number   bool   `json:"number,omitempty"`
+	ERFormat string `json:"erFormat,omitempty"`
+	Skip     bool   `json:"skip,omitempty"`
+}
+
+var Variants = []Variant{{}, {Adjust: true, Number: true}, {ERFormat: "mermaid"}, {Skip: true, ERFormat: "png"}}
+
+const dsnA = "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable"
+const dsnB = "my://root:mypass@localhost:33308/testdb"
+
+type Rec struct {
+	ID     string            `json:"id"`
+	Kind   string            `json:"kind"`
+	A      string            `json:"a"`
+	B      string            `json:"b,omitempty"`
+	Mod    string            `json:"mod,omitempty"`
+	V      int               `json:"v"`
+	V2     int               `json:"v2"`
+	Extras bool              `json:"extras,omitempty"`
+	Force  bool              `json:"force,omitempty"`
+	Sha    string            `json:"sha"`
+	Len    int               `json:"len"`
+	Err    string            `json:"err,omitempty"`
+	Stdout string            `json:"stdout,omitempty"`
+	Files  map[string]string `json:"files,omitempty"`
+}
+
+func shaHex(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])[:16]
+}
+
+func load(sp string, v Variant, dsn string) (*schema.Schema, *config.Config, error) {
+	cfg, err := config.New()
+	if err != nil {
+		panic(err)
+	}
+	if err := cfg.Load(filepath.Join(fixtures, "configs/empty.yml"), config.DSNURL(dsn)); err != nil {
+		return nil, nil, err
+	}
+	cfg.Format.Adjust = v.Adjust
+	cfg.Format.Number = v.Number
+	if v.ERFormat != "" {
+		cfg.ER.Format = v.ERFormat
+	}
+	cfg.ER.Skip = v.Skip
+	s, err := datasource.AnalyzeJSONStringOrFile(filepath.Join(fixtures, sp))
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := safeModify(cfg, s); err != nil {
+		return nil, nil, err
+	}
+	return s, cfg, nil
+}
+
+// modify applies a named change to a schema (the second side of a diff).
+func modify(s *schema.Schema, m string) {
+	switch m {
+	case "rename":
+		s.Name = s.Name + " (modified)"
+	case "droplast":
+		if len(s.Tables) > 0 {
+			s.Tables = s.Tables[:len(s.Tables)-1]
+		}
+	case "dropfirst":
+		if len(s.Tables) > 0 {
+			s.Tables = s.Tables[1:]
+		}
+	case "comment":
+		for i, t := range s.Tables {
+			if i%2 == 0 {
+				t.Comment = t.Comment + "\nchanged"
+			}
+			for j, c := range t.Columns {
+				if j%3 == 1 {
+					c.Comment = "new comment"
+				}
+			}
+		}
+	}
+}
+
+func capture(f func() error) (string, error) {
+	tmp, _ := os.CreateTemp("", "stdout")
+	old := os.Stdout
+	os.Stdout = tmp
+	err := f()
+	os.Stdout = old
+	tmp.Close()
+	b, _ := os.ReadFile(tmp.Name())
+	os.Remove(tmp.Name())
+	return string(b), err
+}
+
+func norm(s, cwd string) string { return strings.ReplaceAll(s, cwd, "[CWD]") }
+
+func listFiles(dir string) map[string]string {
+	out := map[string]string{}
+	filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
+		if err == nil && !info.IsDir() {
+			rel, _ := filepath.Rel(dir, p)
+			b, _ := os.ReadFile(p)
+			out[rel] = shaHex(b)
+		}
+		return nil
+	})
+	return out
+}
+
+func extras(dir string) {
+	os.MkdirAll(dir, 0755)
+	os.WriteFile(filepath.Join(dir, "extra.md"), []byte("# extra\n\nnot generated\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("ignored\n"), 0644)
+	os.WriteFile(filepath.Join(dir, ".md"), []byte("dot md"), 0644)
+	os.WriteFile(filepath.Join(dir, "README.md.bak"), []byte("bak"), 0644)
+}
+
+func main() {
+	full := len(os.Args) > 1 && os.Args[1] == "full"
+	os.Unsetenv("TBLS_DSN")
+	os.Unsetenv("TBLS_DOC_PATH")
+	m, _ := filepath.Glob(filepath.Join(fixtures, "schemas/*.json"))
+	sort.Strings(m)
+	var schemas []string
+	for _, p := range m {
+		schemas = append(schemas, "schemas/"+filepath.Base(p))
+	}
+	f, _ := os.Create(filepath.Join(fixtures, "files.jsonl"))
+	defer f.Close()
+	enc := json.NewEncoder(f)
+	enc.SetEscapeHTML(false)
+	n := 0
+	emit := func(r Rec, text []byte) {
+		r.Sha = shaHex(text)
+		r.Len = len(text)
+		enc.Encode(r)
+		n++
+		if full {
+			p := filepath.Join(fullDir, strings.NewReplacer("/", "_", "|", "__").Replace(r.ID))
+			os.MkdirAll(filepath.Dir(p), 0755)
+			os.WriteFile(p, text, 0644)
+		}
+	}
+	for i, sp := range schemas {
+		next := schemas[(i+1)%len(schemas)]
+		for vi, v := range Variants {
+			// DiffSchemas: against the next schema, and against itself modified.
+			for _, mod := range []string{"next", "same", "rename", "droplast", "dropfirst", "comment"} {
+				v2 := vi
+				if mod == "comment" {
+					v2 = (vi + 1) % len(Variants)
+				}
+				bsp := sp
+				if mod == "next" {
+					bsp = next
+				}
+				r := Rec{ID: fmt.Sprintf("diffschemas|%s|%s|%s|%d|%d", sp, bsp, mod, vi, v2), Kind: "diffschemas", A: sp, B: bsp, Mod: mod, V: vi, V2: v2}
+				s, c, err := load(sp, v, dsnA)
+				if err != nil {
+					continue
+				}
+				s2, c2, err := load(bsp, Variants[v2], dsnB)
+				if err != nil {
+					continue
+				}
+				modify(s2, mod)
+				d, err := md.DiffSchemas(s, s2, c, c2)
+				if err != nil {
+					r.Err = err.Error()
+				}
+				emit(r, []byte(d))
+			}
+			// DiffSchemaAndDocs: docs of the next schema (or of itself), with extra files.
+			for _, docs := range []string{"next", "same", "none"} {
+				for _, ex := range []bool{false, true} {
+					if docs == "none" && ex {
+						continue
+					}
+					cwd := filepath.Join(scratch, fmt.Sprintf("d%d", n))
+					os.RemoveAll(cwd)
+					os.MkdirAll(cwd, 0755)
+					os.Chdir(cwd)
+					dsp := sp
+					if docs == "next" {
+						dsp = next
+					}
+					r := Rec{ID: fmt.Sprintf("diffdocs|%s|%s|%d|%v", sp, docs, vi, ex), Kind: "diffdocs", A: sp, B: dsp, Mod: docs, V: vi, Extras: ex}
+					if docs != "none" {
+						ds, dc, err := load(dsp, v, dsnA)
+						if err != nil {
+							continue
+						}
+						dc.DocPath = "doc"
+						if _, err := capture(func() error { return md.Output(ds, dc, true) }); err != nil {
+							// Output fails (e.g. a table name with '/'): diff what was written.
+							r.Mod = docs + "-partial"
+						}
+						if ex {
+							extras("doc")
+						}
+					}
+					s, c, err := load(sp, v, dsnA)
+					if err != nil {
+						continue
+					}
+					d, err := md.DiffSchemaAndDocs("doc", s, c)
+					if err != nil {
+						r.Err = norm(err.Error(), cwd)
+					}
+					emit(r, []byte(d))
+				}
+			}
+			// Output: files and printed paths; then again without force.
+			{
+				cwd := filepath.Join(scratch, fmt.Sprintf("o%d", n))
+				os.RemoveAll(cwd)
+				os.MkdirAll(cwd, 0755)
+				os.Chdir(cwd)
+				s, c, err := load(sp, v, dsnA)
+				if err != nil {
+					continue
+				}
+				c.DocPath = "out/doc"
+				for _, force := range []bool{true, false} {
+					r := Rec{ID: fmt.Sprintf("output|%s|%d|%v", sp, vi, force), Kind: "output", A: sp, V: vi, Force: force}
+					stdout, err := capture(func() error { return md.Output(s, c, force) })
+					if err != nil {
+						r.Err = norm(err.Error(), cwd)
+					}
+					r.Stdout = stdout
+					r.Files = listFiles(filepath.Join(cwd, "out/doc"))
+					emit(r, nil)
+				}
+			}
+		}
+	}
+	// Output error paths: doc path is a file, nested doc path, README.md is a directory.
+	for _, kind := range []string{"docpath-file", "nested", "readme-dir", "table-dir"} {
+		cwd := filepath.Join(scratch, "e-"+kind)
+		os.RemoveAll(cwd)
+		os.MkdirAll(cwd, 0755)
+		os.Chdir(cwd)
+		s, c, err := load("schemas/testutil.json", Variants[0], dsnA)
+		if err != nil {
+			panic(err)
+		}
+		c.DocPath = "out/doc"
+		switch kind {
+		case "docpath-file":
+			os.MkdirAll("out", 0755)
+			os.WriteFile("out/doc", []byte("x"), 0644)
+		case "nested":
+			c.DocPath = "a/b/c/../d//e/"
+		case "readme-dir":
+			os.MkdirAll("out/doc/README.md", 0755)
+		case "table-dir":
+			os.MkdirAll("out/doc/b.md", 0755)
+		}
+		r := Rec{ID: "outputerr|" + kind, Kind: "outputerr", A: "schemas/testutil.json", Mod: kind, Force: true}
+		stdout, err := capture(func() error { return md.Output(s, c, true) })
+		if err != nil {
+			r.Err = norm(err.Error(), cwd)
+		}
+		r.Stdout = stdout
+		r.Files = listFiles(cwd)
+		emit(r, nil)
+	}
+	fmt.Fprintf(os.Stderr, "records=%d\n", n)
+}
+
+func safeModify(c *config.Config, s *schema.Schema) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("PANIC: %v", r)
+		}
+	}()
+	return c.ModifySchema(s)
+}

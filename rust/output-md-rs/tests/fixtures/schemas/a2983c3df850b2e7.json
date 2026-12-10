@@ -1,0 +1,285 @@
+{
+ "name": "pgdb",
+ "desc": "pg",
+ "tables": [
+  {
+   "name": "public.users",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "nullable": false,
+     "labels": [
+      {
+       "name": "pii"
+      }
+     ]
+    }
+   ],
+   "labels": [
+    {
+     "name": "core"
+    }
+   ]
+  },
+  {
+   "name": "public.posts",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "user_id",
+     "type": "int",
+     "nullable": false
+    }
+   ],
+   "labels": [
+    {
+     "name": "blog",
+     "virtual": true
+    }
+   ]
+  },
+  {
+   "name": "public.comments",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "post_id",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "user_id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  },
+  {
+   "name": "other.logs",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "user_id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  },
+  {
+   "name": "public.user_view",
+   "type": "VIEW",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    }
+   ],
+   "referenced_tables": [
+    "users",
+    "public.posts",
+    "missing_tbl",
+    "other.logs",
+    "other.users"
+   ]
+  },
+  {
+   "name": "public.lonely",
+   "type": "BASE TABLE",
+   "columns": [
+    {
+     "name": "id",
+     "type": "int",
+     "nullable": false
+    }
+   ]
+  }
+ ],
+ "relations": [
+  {
+   "table": "posts",
+   "columns": [
+    "user_id"
+   ],
+   "parent_table": "users",
+   "parent_columns": [
+    "id"
+   ],
+   "def": "FOREIGN KEY"
+  },
+  {
+   "table": "public.comments",
+   "columns": [
+    "post_id"
+   ],
+   "parent_table": "posts",
+   "parent_columns": [
+    "id"
+   ],
+   "def": "FOREIGN KEY",
+   "cardinality": "zero or more",
+   "parent_cardinality": "exactly one"
+  },
+  {
+   "table": "comments",
+   "columns": [
+    "user_id"
+   ],
+   "parent_table": "public.users",
+   "parent_columns": [
+    "id"
+   ],
+   "def": "FOREIGN KEY",
+   "virtual": true
+  },
+  {
+   "table": "other.logs",
+   "columns": [
+    "user_id"
+   ],
+   "parent_table": "users",
+   "parent_columns": [
+    "id"
+   ],
+   "def": "FOREIGN KEY"
+  }
+ ],
+ "driver": {
+  "name": "postgres",
+  "database_version": "16.1",
+  "meta": {
+   "current_schema": "public",
+   "search_paths": [
+    "public",
+    "x"
+   ]
+  }
+ },
+ "viewpoints": [
+  {
+   "name": "users only",
+   "desc": "u",
+   "tables": [
+    "users"
+   ]
+  },
+  {
+   "id": "blog",
+   "name": "blog",
+   "desc": "b",
+   "tables": [
+    "posts",
+    "public.comments"
+   ],
+   "distance": 1,
+   "groups": [
+    {
+     "name": "g1",
+     "desc": "gd",
+     "tables": [
+      "posts"
+     ],
+     "color": "#fff"
+    },
+    {
+     "name": "g2",
+     "desc": "",
+     "labels": [
+      "core"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "by label",
+   "desc": "",
+   "labels": [
+    "pii",
+    "blog"
+   ]
+  },
+  {
+   "id": "wild",
+   "name": "wild",
+   "desc": "",
+   "tables": [
+    "public.*",
+    "*logs"
+   ],
+   "distance": 2
+  },
+  {
+   "id": "nothing",
+   "name": "nothing",
+   "desc": "",
+   "tables": [
+    "nope"
+   ]
+  },
+  {
+   "name": "all",
+   "desc": ""
+  }
+ ],
+ "functions": [
+  {
+   "name": "public.f",
+   "return_type": "int",
+   "arguments": "a int",
+   "type": "FUNCTION"
+  },
+  {
+   "name": "public.f",
+   "return_type": "int",
+   "arguments": "",
+   "type": "FUNCTION"
+  },
+  {
+   "name": "other.g",
+   "return_type": "void",
+   "arguments": "",
+   "type": "PROCEDURE"
+  }
+ ],
+ "enums": [
+  {
+   "name": "public.mood",
+   "values": [
+    "sad",
+    "ok",
+    "happy"
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "name": "db"
+  },
+  {
+   "name": "v",
+   "virtual": true
+  }
+ ]
+}

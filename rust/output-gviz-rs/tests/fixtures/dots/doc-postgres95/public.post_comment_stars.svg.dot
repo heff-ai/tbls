@@ -1,0 +1,18 @@
+digraph "public.post_comment_stars" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "public.post_comment_stars" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">public.post_comment_stars</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[MATERIALIZED VIEW]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[uuid]</font></td></tr>
+                 <tr><td port="comment_user" align="left">comment_user <font color="#666666">[varchar(50)]</font></td></tr>
+                 <tr><td port="comment_star_user" align="left">comment_star_user <font color="#666666">[varchar(50)]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[timestamp without time zone]</font></td></tr>
+                 <tr><td port="updated" align="left">updated <font color="#666666">[timestamp without time zone]</font></td></tr>
+              </table>>];
+
+  // Relations
+}

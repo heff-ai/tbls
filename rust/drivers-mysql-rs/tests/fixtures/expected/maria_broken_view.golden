@@ -1,0 +1,176 @@
+{
+  "name": "tbls_rs_maria_broken_view",
+  "tables": [
+    {
+      "name": "long_names",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "column_name_number_01_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_02_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_03_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_04_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_05_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_06_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_07_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_08_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_09_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_10_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_11_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_12_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_13_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_14_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_15_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        },
+        {
+          "name": "column_name_number_16_padding_padding_padding_padding_padding_xx",
+          "type": "int(11)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (column_name_number_01_padding_padding_padding_padding_padding_xx, column_name_number_02_padding_padding_padding_padding_padding_xx, column_name_number_03_padding_padding_padding_padding_padding_xx, column_name_number_04_padding_padding_padding_padding_padding_xx, column_name_number_05_padding_padding_padding_padding_padding_xx, column_name_number_06_padding_padding_padding_padding_padding_xx, column_name_number_07_padding_padding_padding_padding_padding_xx, column_name_number_08_padding_padding_padding_padding_padding_xx, column_name_number_09_padding_padding_padding_padding_padding_xx, column_name_number_10_padding_padding_padding_padding_padding_xx, column_name_number_11_padding_padding_padding_padding_padding_xx, column_name_number_12_padding_padding_padding_padding_padding_xx, column_name_number_13_padding_padding_padding_padding_padding_xx, column_name_number_14_padding_padding_padding_padding_padding_xx, column_name_number_15_padding_padding_padding_padding_padding_xx, column_name_number_16_padding_padding_padding_padding_padding_xx) USING BTREE",
+          "table": "long_names",
+          "columns": [
+            "column_name_number_01_padding_padding_padding_padding_padding_xx",
+            "column_name_number_02_padding_padding_padding_padding_padding_xx",
+            "column_name_number_03_padding_padding_padding_padding_padding_xx",
+            "column_name_number_04_padding_padding_padding_padding_padding_xx",
+            "column_name_number_05_padding_padding_padding_padding_padding_xx",
+            "column_name_number_06_padding_padding_padding_padding_padding_xx",
+            "column_name_number_07_padding_padding_padding_padding_padding_xx",
+            "column_name_number_08_padding_padding_padding_padding_padding_xx",
+            "column_name_number_09_padding_padding_padding_padding_padding_xx",
+            "column_name_number_10_padding_padding_padding_padding_padding_xx",
+            "column_name_number_11_padding_padding_padding_padding_padding_xx",
+            "column_name_number_12_padding_padding_padding_padding_padding_xx",
+            "column_name_number_13_padding_padding_padding_padding_padding_xx",
+            "column_name_number_14_padding_padding_padding_padding_padding_xx",
+            "column_name_number_15_padding_padding_padding_padding_padding_xx",
+            "column_name_number_16_padding_padding_padding_padding_padding_xx"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (column_name_number_01_padding_padding_padding_padding_padding_xx, column_name_number_02_padding_padding_padding_padding_padding_xx, column_name_number_03_padding_padding_padding_padding_padding_xx, column_name_number_04_padding_padding_padding_padding_padding_xx, column_name_number_05_padding_padding_padding_padding_padding_xx, column_name_number_06_padding_padding_padding_padding_padding_xx, column_name_number_07_padding_padding_padding_padding_padding_xx, column_name_number_08_padding_padding_padding_padding_padding_xx, column_name_number_09_padding_padding_padding_padding_padding_xx, column_name_number_10_padding_padding_padding_padding_padding_xx, column_name_number_11_padding_padding_padding_padding_padding_xx, column_name_number_12_padding_padding_padding_padding_padding_xx, column_name_number_13_padding_padding_padding_padding_padding_xx, column_name_number_14_padding_padding_padding_padding_padding_xx, column_name_number_15_padding_padding_padding_padding_padding_xx, column_name_number_16_padding_padding_padding_padding_padding_xx)",
+          "table": "long_names",
+          "columns": [
+            "column_name_number_01_padding_padding_padding_padding_padding_xx",
+            "column_name_number_02_padding_padding_padding_padding_padding_xx",
+            "column_name_number_03_padding_padding_padding_padding_padding_xx",
+            "column_name_number_04_padding_padding_padding_padding_padding_xx",
+            "column_name_number_05_padding_padding_padding_padding_padding_xx",
+            "column_name_number_06_padding_padding_padding_padding_padding_xx",
+            "column_name_number_07_padding_padding_padding_padding_padding_xx",
+            "column_name_number_08_padding_padding_padding_padding_padding_xx",
+            "column_name_number_09_padding_padding_padding_padding_padding_xx",
+            "column_name_number_10_padding_padding_padding_padding_padding_xx",
+            "column_name_number_11_padding_padding_padding_padding_padding_xx",
+            "column_name_number_12_padding_padding_padding_padding_padding_xx",
+            "column_name_number_13_padding_padding_padding_padding_padding_xx",
+            "column_name_number_14_padding_padding_padding_padding_padding_xx",
+            "column_name_number_15_padding_padding_padding_padding_padding_xx",
+            "column_name_number_16_padding_padding_padding_padding_padding_xx"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `long_names` (\n  `column_name_number_01_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_02_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_03_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_04_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_05_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_06_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_07_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_08_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_09_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_10_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_11_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_12_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_13_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_14_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_15_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  `column_name_number_16_padding_padding_padding_padding_padding_xx` int(11) NOT NULL,\n  PRIMARY KEY (`column_name_number_01_padding_padding_padding_padding_padding_xx`,`column_name_number_02_padding_padding_padding_padding_padding_xx`,`column_name_number_03_padding_padding_padding_padding_padding_xx`,`column_name_number_04_padding_padding_padding_padding_padding_xx`,`column_name_number_05_padding_padding_padding_padding_padding_xx`,`column_name_number_06_padding_padding_padding_padding_padding_xx`,`column_name_number_07_padding_padding_padding_padding_padding_xx`,`column_name_number_08_padding_padding_padding_padding_padding_xx`,`column_name_number_09_padding_padding_padding_padding_padding_xx`,`column_name_number_10_padding_padding_padding_padding_padding_xx`,`column_name_number_11_padding_padding_padding_padding_padding_xx`,`column_name_number_12_padding_padding_padding_padding_padding_xx`,`column_name_number_13_padding_padding_padding_padding_padding_xx`,`column_name_number_14_padding_padding_padding_padding_padding_xx`,`column_name_number_15_padding_padding_padding_padding_padding_xx`,`column_name_number_16_padding_padding_padding_padding_padding_xx`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+    },
+    {
+      "name": "v_broken",
+      "type": "VIEW",
+      "comment": "VIEW",
+      "columns": null,
+      "def": "CREATE VIEW v_broken AS (select `tbls_rs_maria_broken_view`.`base`.`id` AS `id` from `tbls_rs_maria_broken_view`.`base`)",
+      "referenced_tables": [
+        "tbls_rs_maria_broken_view.base"
+      ]
+    },
+    {
+      "name": "v_ok",
+      "type": "VIEW",
+      "comment": "VIEW",
+      "columns": [
+        {
+          "name": "one",
+          "type": "int(1)",
+          "nullable": false,
+          "default": "0"
+        }
+      ],
+      "def": "CREATE VIEW v_ok AS (select 1 AS `one`)"
+    }
+  ],
+  "driver": {
+    "name": "mariadb",
+    "database_version": "10.5.29-MariaDB-ubu2004",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

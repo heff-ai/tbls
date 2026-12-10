@@ -1,0 +1,15 @@
+digraph "materialized_view" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "materialized_view" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">materialized_view</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[MaterializedView]</font></td></tr>
+                 <tr><td port="name1" align="left">name1 <font color="#666666">[UInt64]</font></td></tr>
+                 <tr><td port="name2" align="left">name2 <font color="#666666">[Nullable(String)]</font></td></tr>
+              </table>>];
+
+  // Relations
+}

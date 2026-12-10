@@ -1,0 +1,794 @@
+//! View columns as `PRAGMA table_xinfo(view)` reports them: a SELECT parser plus a port of the
+//! parts of SQLite's name resolution that decide them (selectExpander `*` expansion,
+//! resolve.c lookupName, sqlite3ColumnsFromExprList names, sqlite3SubqueryColumnTypes and
+//! columnType declared types, sqlite3ExprAffinity / sqlite3ExprDataType) and the errors they
+//! raise (no such table / column / function, ambiguous column name, wrong number of arguments).
+
+use crate::schema::*;
+use crate::tok::{dequote, span, T, FALLBACK, JOIN_KW};
+use std::collections::HashMap;
+
+#[derive(Debug, Clone)]
+pub enum Expr {
+    Col { db: Option<String>, tab: Option<String>, col: String, dq: bool },
+    Int(i64),
+    Lit(u8), // b'i' int, b'f' float, b's' string, b'b' blob, b'n' null, b'c' ctime, b'v' variable
+    Func { name: String, args: Vec<Expr>, star: bool, filter: Option<Box<Expr>>, over: Vec<Expr>, win: bool },
+    Unary(Box<Expr>),
+    Bin(&'static str, Box<Expr>, Box<Expr>),
+    Collate(Box<Expr>),
+    Cast(Box<Expr>, String),
+    Case(Option<Box<Expr>>, Vec<Expr>),
+    Sub(Box<Select>),
+    Exists(Box<Select>),
+    InSel(Box<Expr>, Box<Select>),
+    InList(Box<Expr>, Vec<Expr>),
+    Vector(Vec<Expr>),
+    Many(Vec<Expr>), // BETWEEN, LIKE..ESCAPE, IS: just children to resolve
+    Raise,
+}
+
+#[derive(Debug, Clone)]
+pub enum ResCol { Star, TabStar(String), E { e: Expr, alias: Option<String>, text: String } }
+
+#[derive(Debug, Clone)]
+pub enum FromKind { Table { db: Option<String>, name: String }, Sub(Box<Select>), Func(String, Vec<Expr>), Paren(Vec<FromItem>) }
+
+#[derive(Debug, Clone)]
+pub struct FromItem { pub kind: FromKind, pub alias: Option<String>, pub natural: bool, pub using: Vec<String>, pub on: Option<Expr> }
+
+#[derive(Debug, Clone)]
+pub struct Core { pub cols: Vec<ResCol>, pub from: Vec<FromItem>, pub where_: Option<Expr>, pub group: Vec<Expr>, pub having: Option<Expr>, pub values: Vec<Vec<Expr>> }
+
+#[derive(Debug, Clone)]
+pub struct Cte { pub name: String, pub cols: Option<Vec<String>>, pub sel: Select }
+
+#[derive(Debug, Clone)]
+pub struct Select { pub with: Vec<Cte>, pub cores: Vec<Core>, pub ops: Vec<String>, pub order: Vec<Expr> }
+
+// ---------------------------------------------------------------- parser
+
+fn is_kwp(p: &P, k: usize, kws: &[&str]) -> bool { p.peek_at(k).and_then(|t| t.kw).is_some_and(|w| kws.contains(&w)) }
+
+pub fn parse_select(p: &mut P) -> Result<Select, String> {
+    let mut with = vec![];
+    if p.eat_kw("WITH") {
+        p.eat_kw("RECURSIVE");
+        loop {
+            let name = dequote(p.text(0));
+            p.i += 1;
+            let cols = if p.is_p(0, "(") { Some(name_list(p)) } else { None };
+            p.eat_kw("AS");
+            if p.is_kw(0, "NOT") { p.i += 1; }
+            p.eat_kw("MATERIALIZED");
+            p.eat_p("(");
+            let sel = parse_select(p)?;
+            p.eat_p(")");
+            with.push(Cte { name, cols, sel });
+            if !p.eat_p(",") { break; }
+        }
+    }
+    let mut cores = vec![parse_core(p)?];
+    let mut ops = vec![];
+    loop {
+        if p.eat_kw("UNION") { ops.push(if p.eat_kw("ALL") { "UNION ALL" } else { "UNION" }.to_string()); }
+        else if p.eat_kw("INTERSECT") { ops.push("INTERSECT".into()); }
+        else if p.eat_kw("EXCEPT") { ops.push("EXCEPT".into()); }
+        else { break; }
+        cores.push(parse_core(p)?);
+    }
+    let mut order = vec![];
+    if p.is_kw(0, "ORDER") {
+        p.i += 2;
+        loop {
+            order.push(parse_expr(p, 0)?);
+            if p.is_kw(0, "ASC") || p.is_kw(0, "DESC") { p.i += 1; }
+            if p.is_kw(0, "NULLS") { p.i += 2; }
+            if !p.eat_p(",") { break; }
+        }
+    }
+    if p.eat_kw("LIMIT") {
+        parse_expr(p, 0)?;
+        if p.eat_kw("OFFSET") || p.eat_p(",") { parse_expr(p, 0)?; }
+    }
+    Ok(Select { with, cores, ops, order })
+}
+
+fn name_list(p: &mut P) -> Vec<String> {
+    let mut v = vec![];
+    p.eat_p("(");
+    loop {
+        v.push(dequote(p.text(0)));
+        p.i += 1;
+        if p.eat_kw("COLLATE") { p.i += 1; }
+        if p.is_kw(0, "ASC") || p.is_kw(0, "DESC") { p.i += 1; }
+        if !p.eat_p(",") { break; }
+    }
+    p.eat_p(")");
+    v
+}
+
+fn parse_core(p: &mut P) -> Result<Core, String> {
+    let mut core = Core { cols: vec![], from: vec![], where_: None, group: vec![], having: None, values: vec![] };
+    if p.eat_kw("VALUES") {
+        loop {
+            p.eat_p("(");
+            let mut row = vec![];
+            loop { row.push(parse_expr(p, 0)?); if !p.eat_p(",") { break; } }
+            p.eat_p(")");
+            core.values.push(row);
+            if !p.eat_p(",") { break; }
+        }
+        return Ok(core);
+    }
+    if !p.eat_kw("SELECT") { return Err(format!("near \"{}\": syntax error", p.text(0))); }
+    if p.is_kw(0, "DISTINCT") || p.is_kw(0, "ALL") { p.i += 1; }
+    loop {
+        if p.is_p(0, "*") { p.i += 1; core.cols.push(ResCol::Star); }
+        else if p.peek().is_some_and(|t| t.t == T::Id) && p.is_p(1, ".") && p.is_p(2, "*") {
+            core.cols.push(ResCol::TabStar(dequote(p.text(0))));
+            p.i += 3;
+        } else {
+            let s = p.pos();
+            let e = parse_expr(p, 0)?;
+            let end = p.pos();
+            let text = span(p.src, s, end);
+            let mut alias = None;
+            if p.eat_kw("AS") { alias = Some(dequote(p.text(0))); p.i += 1; }
+            else if p.is_name(0) && !is_kwp(p, 0, &["FROM", "WHERE", "GROUP", "ORDER", "LIMIT", "UNION", "INTERSECT", "EXCEPT", "WINDOW", "HAVING"]) {
+                alias = Some(dequote(p.text(0)));
+                p.i += 1;
+            }
+            core.cols.push(ResCol::E { e, alias, text });
+        }
+        if !p.eat_p(",") { break; }
+    }
+    if p.eat_kw("FROM") { core.from = parse_from(p)?; }
+    if p.eat_kw("WHERE") { core.where_ = Some(parse_expr(p, 0)?); }
+    if p.is_kw(0, "GROUP") {
+        p.i += 2;
+        loop { core.group.push(parse_expr(p, 0)?); if !p.eat_p(",") { break; } }
+    }
+    if p.eat_kw("HAVING") { core.having = Some(parse_expr(p, 0)?); }
+    if p.eat_kw("WINDOW") {
+        loop { p.i += 2; p.skip_parens(); if !p.eat_p(",") { break; } }
+    }
+    Ok(core)
+}
+
+fn parse_from(p: &mut P) -> Result<Vec<FromItem>, String> {
+    let mut items = vec![];
+    let mut natural = false;
+    loop {
+        let kind = if p.is_p(0, "(") {
+            if is_kwp(p, 1, &["SELECT", "WITH", "VALUES"]) {
+                p.i += 1;
+                let s = parse_select(p)?;
+                p.eat_p(")");
+                FromKind::Sub(Box::new(s))
+            } else {
+                p.i += 1;
+                let inner = parse_from(p)?;
+                p.eat_p(")");
+                FromKind::Paren(inner)
+            }
+        } else {
+            let mut name = dequote(p.text(0));
+            p.i += 1;
+            let mut db = None;
+            if p.eat_p(".") { db = Some(name); name = dequote(p.text(0)); p.i += 1; }
+            if p.is_p(0, "(") {
+                p.i += 1;
+                let mut args = vec![];
+                if !p.is_p(0, ")") { loop { args.push(parse_expr(p, 0)?); if !p.eat_p(",") { break; } } }
+                p.eat_p(")");
+                FromKind::Func(name, args)
+            } else {
+                FromKind::Table { db, name }
+            }
+        };
+        let mut alias = None;
+        if p.eat_kw("AS") { alias = Some(dequote(p.text(0))); p.i += 1; }
+        else if p.is_name(0) && !is_kwp(p, 0, &["ON", "USING", "WHERE", "GROUP", "ORDER", "LIMIT", "UNION", "INTERSECT", "EXCEPT", "WINDOW", "HAVING", "INDEXED", "NATURAL", "LEFT", "RIGHT", "FULL", "INNER", "CROSS", "OUTER", "JOIN"]) {
+            alias = Some(dequote(p.text(0)));
+            p.i += 1;
+        }
+        if p.is_kw(0, "INDEXED") { p.i += 3; } else if p.is_kw(0, "NOT") && p.is_kw(1, "INDEXED") { p.i += 2; }
+        let mut it = FromItem { kind, alias, natural, using: vec![], on: None };
+        if p.eat_kw("ON") { it.on = Some(parse_expr(p, 0)?); }
+        else if p.eat_kw("USING") { it.using = name_list(p); }
+        items.push(it);
+        // join operator
+        natural = false;
+        if p.eat_p(",") { continue; }
+        let mut saw = false;
+        while is_kwp(p, 0, JOIN_KW) { if p.is_kw(0, "NATURAL") { natural = true; } p.i += 1; saw = true; }
+        if p.eat_kw("JOIN") { continue; }
+        if saw { continue; }
+        break;
+    }
+    Ok(items)
+}
+
+const BINOPS: &[(&str, u8)] = &[
+    ("OR", 1), ("AND", 2), ("=", 4), ("==", 4), ("!=", 4), ("<>", 4), ("<", 5), ("<=", 5), (">", 5), (">=", 5),
+    ("&", 7), ("|", 7), ("<<", 7), (">>", 7), ("+", 8), ("-", 8), ("*", 9), ("/", 9), ("%", 9), ("||", 10), ("->", 10), ("->>", 10),
+];
+
+pub fn parse_expr(p: &mut P, min: u8) -> Result<Expr, String> {
+    let mut lhs = parse_unary(p)?;
+    loop {
+        let Some(t) = p.peek().cloned() else { break };
+        let txt = t.text(p.src).to_ascii_uppercase();
+        if t.kw == Some("COLLATE") && min <= 11 { p.i += 2; lhs = Expr::Collate(Box::new(lhs)); continue; }
+        // postfix / level-4 operators
+        if min <= 4 {
+            let not = t.kw == Some("NOT");
+            let k = if not { 1 } else { 0 };
+            if is_kwp(p, k, &["LIKE", "GLOB", "REGEXP", "MATCH"]) {
+                p.i += k + 1;
+                let r = parse_expr(p, 5)?;
+                let mut v = vec![lhs, r];
+                if p.eat_kw("ESCAPE") { v.push(parse_expr(p, 6)?); }
+                lhs = Expr::Many(v);
+                continue;
+            }
+            if is_kwp(p, k, &["BETWEEN"]) {
+                p.i += k + 1;
+                let a = parse_expr(p, 5)?;
+                p.eat_kw("AND");
+                let b = parse_expr(p, 5)?;
+                lhs = Expr::Many(vec![lhs, a, b]);
+                continue;
+            }
+            if is_kwp(p, k, &["IN"]) {
+                p.i += k + 1;
+                if p.eat_p("(") {
+                    if is_kwp(p, 0, &["SELECT", "WITH", "VALUES"]) {
+                        let s = parse_select(p)?;
+                        p.eat_p(")");
+                        lhs = Expr::InSel(Box::new(lhs), Box::new(s));
+                    } else {
+                        let mut v = vec![];
+                        if !p.is_p(0, ")") { loop { v.push(parse_expr(p, 0)?); if !p.eat_p(",") { break; } } }
+                        p.eat_p(")");
+                        lhs = Expr::InList(Box::new(lhs), v);
+                    }
+                } else {
+                    // IN table
+                    p.i += 1;
+                    if p.eat_p(".") { p.i += 1; }
+                }
+                continue;
+            }
+            if t.kw == Some("ISNULL") || t.kw == Some("NOTNULL") { p.i += 1; continue; }
+            if not && p.is_kw(1, "NULL") { p.i += 2; continue; }
+            if t.kw == Some("IS") {
+                p.i += 1;
+                p.eat_kw("NOT");
+                if p.is_kw(0, "DISTINCT") { p.i += 2; }
+                let r = parse_expr(p, 5)?;
+                lhs = Expr::Many(vec![lhs, r]);
+                continue;
+            }
+        }
+        let op = BINOPS.iter().find(|(o, _)| (t.t == T::Punct || t.kw.is_some()) && *o == txt);
+        match op {
+            Some((o, prec)) if *prec >= min.max(1) => {
+                p.i += 1;
+                let r = parse_expr(p, prec + 1)?;
+                lhs = Expr::Bin(o, Box::new(lhs), Box::new(r));
+            }
+            _ => break,
+        }
+    }
+    Ok(lhs)
+}
+
+fn parse_unary(p: &mut P) -> Result<Expr, String> {
+    let Some(t) = p.peek().cloned() else { return Err("incomplete input".into()) };
+    let txt = t.text(p.src);
+    match t.t {
+        T::Punct if matches!(txt, "-" | "+" | "~") => { p.i += 1; return Ok(Expr::Unary(Box::new(parse_expr(p, 11)?))); }
+        T::Punct if txt == "(" => {
+            p.i += 1;
+            if is_kwp(p, 0, &["SELECT", "WITH", "VALUES"]) {
+                let s = parse_select(p)?;
+                p.eat_p(")");
+                return Ok(Expr::Sub(Box::new(s)));
+            }
+            let mut v = vec![];
+            loop { v.push(parse_expr(p, 0)?); if !p.eat_p(",") { break; } }
+            p.eat_p(")");
+            return Ok(if v.len() == 1 { v.pop().unwrap() } else { Expr::Vector(v) });
+        }
+        T::Int => { p.i += 1; return Ok(txt.replace('_', "").parse().map(Expr::Int).unwrap_or(Expr::Lit(b'i'))); }
+        T::Float => { p.i += 1; return Ok(Expr::Lit(b'f')); }
+        T::Str => { p.i += 1; return Ok(Expr::Lit(b's')); }
+        T::Blob => { p.i += 1; return Ok(Expr::Lit(b'b')); }
+        T::Var => { p.i += 1; return Ok(Expr::Lit(b'v')); }
+        _ => {}
+    }
+    match t.kw {
+        Some("NOT") => { p.i += 1; if p.is_kw(0, "EXISTS") { return parse_unary(p); } return Ok(Expr::Unary(Box::new(parse_expr(p, 3)?))); }
+        Some("NULL") => { p.i += 1; return Ok(Expr::Lit(b'n')); }
+        Some("CURRENT_DATE" | "CURRENT_TIME" | "CURRENT_TIMESTAMP") => { p.i += 1; return Ok(Expr::Lit(b'c')); }
+        Some("EXISTS") => { p.i += 2; let s = parse_select(p)?; p.eat_p(")"); return Ok(Expr::Exists(Box::new(s))); }
+        Some("CAST") => {
+            p.i += 2;
+            let e = parse_expr(p, 0)?;
+            p.eat_kw("AS");
+            let s = p.pos();
+            while !p.is_p(0, ")") && !p.at_end() { if p.is_p(0, "(") { p.skip_parens(); } else { p.i += 1; } }
+            let ty = span(p.src, s, p.pos());
+            p.eat_p(")");
+            return Ok(Expr::Cast(Box::new(e), dequote(&ty)));
+        }
+        Some("CASE") => {
+            p.i += 1;
+            let base = if !p.is_kw(0, "WHEN") { Some(Box::new(parse_expr(p, 0)?)) } else { None };
+            let mut v = vec![];
+            while p.eat_kw("WHEN") { v.push(parse_expr(p, 0)?); p.eat_kw("THEN"); v.push(parse_expr(p, 0)?); }
+            if p.eat_kw("ELSE") { v.push(parse_expr(p, 0)?); }
+            p.eat_kw("END");
+            return Ok(Expr::Case(base, v));
+        }
+        Some("RAISE") => { p.i += 1; p.skip_parens(); return Ok(Expr::Raise); }
+        _ => {}
+    }
+    if t.t == T::Id || (t.t == T::Str && p.is_p(1, ".")) {
+        // function call?
+        if p.is_p(1, "(") && t.t == T::Id {
+            let name = dequote(txt);
+            p.i += 2;
+            let mut args = vec![];
+            let mut star = false;
+            if p.eat_p("*") { star = true; }
+            else if !p.is_p(0, ")") {
+                if p.is_kw(0, "DISTINCT") || p.is_kw(0, "ALL") { p.i += 1; }
+                loop { args.push(parse_expr(p, 0)?); if !p.eat_p(",") { break; } }
+                if p.is_kw(0, "ORDER") { p.i += 2; loop { parse_expr(p, 0)?; if p.is_kw(0, "ASC") || p.is_kw(0, "DESC") { p.i += 1; } if !p.eat_p(",") { break; } } }
+            }
+            p.eat_p(")");
+            let mut filter = None;
+            if p.is_kw(0, "FILTER") { p.i += 3; filter = Some(Box::new(parse_expr(p, 0)?)); p.eat_p(")"); }
+            let mut over = vec![];
+            let win = p.is_kw(0, "OVER");
+            if p.eat_kw("OVER") {
+                if p.is_p(0, "(") {
+                    p.i += 1;
+                    let mut depth = 1;
+                    while depth > 0 && !p.at_end() {
+                        if p.is_kw(0, "PARTITION") || p.is_kw(0, "ORDER") {
+                            p.i += 2;
+                            loop { over.push(parse_expr(p, 0)?); if p.is_kw(0, "ASC") || p.is_kw(0, "DESC") { p.i += 1; } if !p.eat_p(",") { break; } }
+                            continue;
+                        }
+                        if p.is_p(0, "(") { depth += 1; } else if p.is_p(0, ")") { depth -= 1; }
+                        p.i += 1;
+                    }
+                } else { p.i += 1; }
+            }
+            return Ok(Expr::Func { name, args, star, filter, over, win });
+        }
+        // column reference: [db.][tab.]col
+        let mut parts = vec![(dequote(txt), txt.starts_with('"'))];
+        p.i += 1;
+        while p.is_p(0, ".") {
+            p.i += 1;
+            let tx = p.text(0);
+            parts.push((dequote(tx), tx.starts_with('"')));
+            p.i += 1;
+        }
+        let (col, dq) = parts.pop().unwrap();
+        let tab = parts.pop().map(|x| x.0);
+        let db = parts.pop().map(|x| x.0);
+        let kwlike = t.kw.is_some() && !FALLBACK.contains(&t.kw.unwrap()) && t.text(p.src).as_bytes()[0].is_ascii_alphabetic();
+        if kwlike && tab.is_none() { return Err(format!("near \"{}\": syntax error", txt)); }
+        return Ok(Expr::Col { db, tab, col, dq });
+    }
+    Err(format!("near \"{txt}\": syntax error"))
+}
+
+// ---------------------------------------------------------------- resolution
+
+#[derive(Debug, Clone)]
+pub struct SCol { pub name: String, pub aff: u8, pub decl: Option<String>, pub hidden: bool }
+
+#[derive(Debug, Clone)]
+struct Src { name: String, cols: Vec<SCol>, using: Vec<String>, has_rowid: bool }
+
+pub struct Ctx<'a> {
+    pub tables: &'a [Table],
+    pub funcs: &'a HashMap<String, Vec<(i64, bool)>>,
+    pub views_busy: Vec<String>,
+}
+
+/// One resolved result column (before naming): expression, alias, span text, and for column
+/// references the source column.
+struct Item { e: Expr, alias: Option<String>, text: String, col: Option<SCol> }
+
+type Scope<'s> = Vec<&'s [Src]>;
+
+impl<'a> Ctx<'a> {
+    pub fn view_columns(&mut self, view: &Table) -> Result<Vec<SCol>, String> {
+        let Kind::View { sql } = &view.kind else { return Ok(vec![]) };
+        if self.views_busy.iter().any(|v| stricmp(v, &view.name)) {
+            return Err(format!("view {} is circularly defined", view.name));
+        }
+        self.views_busy.push(view.name.clone());
+        let r = self.view_columns_inner(sql);
+        self.views_busy.pop();
+        r
+    }
+
+    fn view_columns_inner(&mut self, sql: &str) -> Result<Vec<SCol>, String> {
+        let mut p = P::new(sql);
+        p.eat_kw("CREATE");
+        if p.is_kw(0, "TEMP") || p.is_kw(0, "TEMPORARY") { p.i += 1; }
+        p.eat_kw("VIEW");
+        if p.is_kw(0, "IF") { p.i += 3; }
+        p.i += 1;
+        if p.eat_p(".") { p.i += 1; }
+        let names = if p.is_p(0, "(") { Some(name_list(&mut p)) } else { None };
+        p.eat_kw("AS");
+        let sel = parse_select(&mut p)?;
+        let mut cols = self.select_columns(&sel, &[], &[])?;
+        if let Some(n) = names {
+            // sqlite3ViewGetColumnNames: names from the list; types only when the counts agree
+            if n.len() != cols.len() {
+                return Ok(n.into_iter().map(|nm| SCol { name: nm, aff: AFF_NONE, decl: None, hidden: false }).collect());
+            }
+            for (c, nm) in cols.iter_mut().zip(n) { c.name = nm; }
+        }
+        Ok(cols)
+    }
+
+    /// Columns of a SELECT used as a table (view, FROM subquery, CTE): names from the leftmost
+    /// core, affinities from sqlite3SubqueryColumnTypes(aff = NONE), declared types from
+    /// columnType of the rightmost core.
+    fn select_columns(&mut self, sel: &Select, outer: &[&[Src]], ctes: &[(String, Vec<SCol>)]) -> Result<Vec<SCol>, String> {
+        let mut ctes: Vec<(String, Vec<SCol>)> = ctes.to_vec();
+        for c in &sel.with {
+            // a recursive reference sees the anchor (first core) columns
+            let anchor = Select { with: vec![], cores: vec![c.sel.cores[0].clone()], ops: vec![], order: vec![] };
+            let mut cols = self.select_columns(&anchor, outer, &ctes)?;
+            if let Some(n) = &c.cols { for (k, nm) in n.iter().enumerate() { if let Some(x) = cols.get_mut(k) { x.name = nm.clone(); } } }
+            ctes.push((c.name.clone(), cols));
+            let mut cols = self.select_columns(&c.sel, outer, &ctes)?;
+            if let Some(n) = &c.cols { for (k, nm) in n.iter().enumerate() { if let Some(x) = cols.get_mut(k) { x.name = nm.clone(); } } }
+            ctes.pop();
+            ctes.push((c.name.clone(), cols));
+        }
+        // resolveSelectStep walks a compound from the rightmost SELECT to the left and checks
+        // each one's column count against the SELECT to its right.
+        let n = sel.cores.len();
+        let mut rev: Vec<Vec<Item>> = vec![];
+        for k in (0..n).rev() {
+            let items = self.core_items(&sel.cores[k], outer, &ctes)?;
+            if let Some(right) = rev.last() {
+                if right.len() != items.len() {
+                    return Err(format!("SELECTs to the left and right of {} do not have the same number of result columns", sel.ops[k]));
+                }
+            }
+            rev.push(items);
+        }
+        rev.reverse();
+        let per_core = rev;
+        for o in &sel.order { let _ = o; }
+        let first = &per_core[0];
+        let last = per_core.last().unwrap();
+        let mut out = vec![];
+        let mut seen: Vec<String> = vec![];
+        for (i, it) in first.iter().enumerate() {
+            // name (sqlite3ColumnsFromExprList)
+            let mut name = match (&it.alias, &it.col) {
+                (Some(a), _) => Some(a.clone()),
+                (None, Some(c)) => Some(c.name.clone()),
+                (None, None) => Some(it.text.clone()), // a "dq" string literal or an expression: its text
+            };
+            if name.as_deref().is_some_and(|n| stricmp(n, "true") || stricmp(n, "false")) { name = None; }
+            let mut name = name.unwrap_or_else(|| format!("column{}", i + 1));
+            let mut cnt = 0u32;
+            while seen.iter().any(|s| stricmp(s, &name)) {
+                let b = name.as_bytes();
+                let mut n = b.len();
+                if n > 0 {
+                    let mut j = n - 1;
+                    while j > 0 && b[j].is_ascii_digit() { j -= 1; }
+                    if b[j] == b':' { n = j; }
+                }
+                cnt += 1;
+                name = format!("{}:{}", &name[..n], cnt);
+            }
+            seen.push(name.clone());
+            // affinity (sqlite3SubqueryColumnTypes)
+            let mut m = 0;
+            let mut k = 0;
+            let mut aff = self.affinity(&it.e, it.col.as_ref());
+            while aff <= AFF_NONE && k + 1 < per_core.len() {
+                m |= self.datatype(&per_core[k][i].e, per_core[k][i].col.as_ref());
+                k += 1;
+                aff = self.affinity(&per_core[k][i].e, per_core[k][i].col.as_ref());
+            }
+            if aff <= AFF_NONE { aff = AFF_NONE; }
+            if aff >= AFF_TEXT && (k + 1 < per_core.len() || k != 0) {
+                for kk in k + 1..per_core.len() { m |= self.datatype(&per_core[kk][i].e, per_core[kk][i].col.as_ref()); }
+                if aff == AFF_TEXT && m & 1 != 0 { aff = AFF_BLOB; }
+                else if aff >= AFF_NUMERIC && m & 2 != 0 { aff = AFF_BLOB; }
+                if aff >= AFF_NUMERIC && matches!(it.e, Expr::Cast(..)) { aff = AFF_FLEXNUM; }
+            }
+            // declared type: columnType of the leftmost core's expression
+            let mut decl = self.coltype(&it.e, it.col.as_ref());
+            if decl.is_none() || decl.as_deref().map(affinity_type) != Some(aff) {
+                decl = if aff == AFF_NUMERIC || aff == AFF_FLEXNUM { Some("NUM".into()) } else {
+                    (1..6).find(|&j| STD_AFF[j] == aff).map(|j| STD_TYPE[j].to_string())
+                };
+            }
+            let _ = last;
+            out.push(SCol { name, aff, decl, hidden: false });
+        }
+        Ok(out)
+    }
+
+    /// As a FROM source, a subquery's column declared types come from columnType() of the
+    /// rightmost core's expressions (pSubq->pSelect is the last select of a compound).
+    fn sub_source(&mut self, sel: &Select, outer: &[&[Src]], ctes: &[(String, Vec<SCol>)]) -> Result<Vec<SCol>, String> {
+        let mut cols = self.select_columns(sel, outer, ctes)?;
+        if sel.cores.len() > 1 {
+            let last = self.core_items(sel.cores.last().unwrap(), outer, ctes)?;
+            for (c, it) in cols.iter_mut().zip(last.iter()) {
+                c.decl = self.coltype(&it.e, it.col.as_ref());
+            }
+        } else {
+            let items = self.core_items(&sel.cores[0], outer, ctes)?;
+            for (c, it) in cols.iter_mut().zip(items.iter()) { c.decl = self.coltype(&it.e, it.col.as_ref()); }
+        }
+        Ok(cols)
+    }
+
+    fn affinity(&self, e: &Expr, col: Option<&SCol>) -> u8 {
+        match e {
+            Expr::Col { .. } => col.map(|c| c.aff).unwrap_or(AFF_NONE),
+            Expr::Collate(x) => self.affinity(x, col),
+            Expr::Cast(_, t) => affinity_type(t),
+            Expr::Vector(v) => v.first().map(|x| self.affinity(x, None)).unwrap_or(AFF_NONE),
+            Expr::Sub(_) => col.map(|c| c.aff).unwrap_or(AFF_NONE),
+            _ => AFF_NONE,
+        }
+    }
+
+    fn datatype(&self, e: &Expr, col: Option<&SCol>) -> u8 {
+        match e {
+            Expr::Collate(x) => self.datatype(x, col),
+            Expr::Lit(b'n') => 0,
+            Expr::Lit(b's') => 0x02,
+            Expr::Lit(b'b') => 0x04,
+            Expr::Bin("||", _, _) => 0x06,
+            Expr::Lit(b'v') | Expr::Func { .. } => 0x07,
+            Expr::Col { .. } | Expr::Sub(_) | Expr::Cast(..) | Expr::Vector(_) => {
+                let a = self.affinity(e, col);
+                if a >= AFF_NUMERIC { 0x05 } else if a == AFF_TEXT { 0x06 } else { 0x07 }
+            }
+            Expr::Case(base, v) => {
+                let _ = base;
+                let mut r = 0;
+                let mut i = 1;
+                while i < v.len() { r |= self.datatype(&v[i], None); i += 2; }
+                if v.len() % 2 == 1 { r |= self.datatype(&v[v.len() - 1], None); }
+                r
+            }
+            _ => 0x01,
+        }
+    }
+
+    fn coltype(&self, e: &Expr, col: Option<&SCol>) -> Option<String> {
+        match e {
+            Expr::Col { .. } | Expr::Sub(_) => col.and_then(|c| c.decl.clone()),
+            _ => None,
+        }
+    }
+
+    fn sources(&mut self, from: &[FromItem], outer: &[&[Src]], ctes: &[(String, Vec<SCol>)]) -> Result<Vec<Src>, String> {
+        let mut srcs: Vec<Src> = vec![];
+        for it in from {
+            let mut s = match &it.kind {
+                FromKind::Table { db, name } => {
+                    let cte = if db.is_none() { ctes.iter().rev().find(|(n, _)| stricmp(n, name)) } else { None };
+                    if let Some((_, cols)) = cte {
+                        Src { name: name.clone(), cols: cols.clone(), using: vec![], has_rowid: false }
+                    } else {
+                        let Some(t) = self.tables.iter().find(|t| stricmp(&t.name, name)) else {
+                            return Err(format!("no such table: {}.{}", db.clone().unwrap_or_else(|| "main".into()), name));
+                        };
+                        let t = t.clone();
+                        let cols = self.table_scols(&t)?;
+                        Src { name: t.name.clone(), cols, using: vec![], has_rowid: matches!(t.kind, Kind::Table) && !t.without_rowid }
+                    }
+                }
+                FromKind::Sub(sel) => {
+                    let cols = self.sub_source(sel, outer, ctes)?;
+                    Src { name: String::new(), cols, using: vec![], has_rowid: false }
+                }
+                FromKind::Func(name, _) => return Err(format!("no such table: main.{name}")),
+                FromKind::Paren(inner) => {
+                    let v = self.sources(inner, outer, ctes)?;
+                    let mut cols = vec![];
+                    for s in v { cols.extend(s.cols); }
+                    Src { name: String::new(), cols, using: vec![], has_rowid: false }
+                }
+            };
+            if let Some(a) = &it.alias { s.name = a.clone(); }
+            if it.natural {
+                s.using = s.cols.iter().filter(|c| !c.hidden && srcs.iter().any(|l| l.cols.iter().any(|lc| !lc.hidden && stricmp(&lc.name, &c.name)))).map(|c| c.name.clone()).collect();
+            } else {
+                s.using = it.using.clone();
+            }
+            srcs.push(s);
+        }
+        Ok(srcs)
+    }
+
+    pub fn table_scols(&mut self, t: &Table) -> Result<Vec<SCol>, String> {
+        Ok(match &t.kind {
+            Kind::Table => t.cols.iter().map(|c| SCol { name: c.name.clone(), aff: c.affinity, decl: c.decltype(), hidden: c.generated == 0 && c.hidden }).collect(),
+            Kind::Virtual { module, args } => vtab_columns(&t.name, module, args)?
+                .into_iter().map(|c| SCol { name: c.name.clone(), aff: c.affinity, decl: c.decltype(), hidden: c.hidden }).collect(),
+            Kind::View { sql } => {
+                let mut cols = self.view_columns(t)?;
+                // As a FROM source the view is expanded as a subquery: columnType() recurses
+                // into the view's SELECT (the rightmost core of a compound).
+                let mut p = P::new(sql);
+                while !p.at_end() && !p.is_kw(0, "AS") { if p.is_p(0, "(") { p.skip_parens(); } else { p.i += 1; } }
+                p.eat_kw("AS");
+                if let Ok(sel) = parse_select(&mut p) {
+                    self.views_busy.push(t.name.clone());
+                    let last = self.core_items(sel.cores.last().unwrap(), &[], &[]);
+                    self.views_busy.pop();
+                    if let Ok(last) = last {
+                        for (c, it) in cols.iter_mut().zip(last.iter()) { c.decl = self.coltype(&it.e, it.col.as_ref()); }
+                    }
+                }
+                cols
+            }
+        })
+    }
+
+    fn core_items(&mut self, core: &Core, outer: &[&[Src]], ctes: &[(String, Vec<SCol>)]) -> Result<Vec<Item>, String> {
+        if !core.values.is_empty() {
+            return Ok(core.values[0].iter().enumerate().map(|(i, e)| Item { e: e.clone(), alias: None, text: format!("column{}", i + 1), col: None }).collect());
+        }
+        let srcs = self.sources(&core.from, outer, ctes)?;
+        let mut scope: Scope = vec![&srcs[..]];
+        scope.extend_from_slice(outer);
+        let mut items = vec![];
+        for rc in &core.cols {
+            match rc {
+                ResCol::Star => {
+                    if srcs.is_empty() { return Err("no tables specified".into()); }
+                    for (si, s) in srcs.iter().enumerate() {
+                        for c in &s.cols {
+                            if c.hidden { continue; }
+                            if si > 0 && s.using.iter().any(|u| stricmp(u, &c.name)) { continue; }
+                            items.push(Item { e: Expr::Col { db: None, tab: None, col: c.name.clone(), dq: false }, alias: None, text: c.name.clone(), col: Some(c.clone()) });
+                        }
+                    }
+                }
+                ResCol::TabStar(t) => {
+                    let Some(s) = srcs.iter().find(|s| stricmp(&s.name, t)) else { return Err(format!("no such table: {t}")) };
+                    for c in &s.cols {
+                        if c.hidden { continue; }
+                        items.push(Item { e: Expr::Col { db: None, tab: None, col: c.name.clone(), dq: false }, alias: None, text: c.name.clone(), col: Some(c.clone()) });
+                    }
+                }
+                ResCol::E { e, alias, text } => {
+                    let col = self.resolve(e, &scope, ctes)?;
+                    items.push(Item { e: e.clone(), alias: alias.clone(), text: text.clone(), col });
+                }
+            }
+        }
+        for it in &core.from { if let Some(on) = &it.on { self.resolve(on, &scope, ctes)?; } }
+        if let Some(w) = &core.where_ { self.resolve(w, &scope, ctes)?; }
+        for g in &core.group { self.resolve_or_alias(g, &scope, ctes, &items)?; }
+        for g in &core.group {
+            let target = match g {
+                Expr::Int(k) if *k >= 1 && (*k as usize) <= items.len() => Some(&items[*k as usize - 1].e),
+                Expr::Col { tab: None, col, .. } => items.iter().find(|it| it.alias.as_deref().is_some_and(|a| stricmp(a, col))).map(|it| &it.e).or(Some(g)),
+                _ => Some(g),
+            };
+            if target.is_some_and(|e| self.has_agg(e)) {
+                return Err("aggregate functions are not allowed in the GROUP BY clause".into());
+            }
+        }
+        if let Some(h) = &core.having { self.resolve_or_alias(h, &scope, ctes, &items)?; }
+        Ok(items)
+    }
+
+    fn has_agg(&self, e: &Expr) -> bool {
+        match e {
+            Expr::Func { name, args, win, .. } => {
+                (!*win && self.funcs.get(&name.to_ascii_lowercase()).is_some_and(|v| v.iter().any(|&(k, agg)| agg && (k == args.len() as i64 || k == -1))))
+                    || args.iter().any(|a| self.has_agg(a))
+            }
+            Expr::Unary(x) | Expr::Collate(x) | Expr::Cast(x, _) => self.has_agg(x),
+            Expr::Bin(_, a, b) => self.has_agg(a) || self.has_agg(b),
+            Expr::Case(b, v) => b.as_ref().is_some_and(|b| self.has_agg(b)) || v.iter().any(|x| self.has_agg(x)),
+            Expr::Many(v) | Expr::Vector(v) => v.iter().any(|x| self.has_agg(x)),
+            Expr::InList(a, v) => self.has_agg(a) || v.iter().any(|x| self.has_agg(x)),
+            _ => false,
+        }
+    }
+
+    fn resolve_or_alias(&mut self, e: &Expr, scope: &Scope, ctes: &[(String, Vec<SCol>)], items: &[Item]) -> Result<(), String> {
+        if let Expr::Col { tab: None, col, .. } = e {
+            if items.iter().any(|it| it.alias.as_deref().is_some_and(|a| stricmp(a, col))) { return Ok(()); }
+        }
+        self.resolve(e, scope, ctes).map(|_| ())
+    }
+
+    /// Resolve names and functions in `e`; for a column reference (or scalar subquery) return
+    /// the column it reads.
+    fn resolve(&mut self, e: &Expr, scope: &Scope, ctes: &[(String, Vec<SCol>)]) -> Result<Option<SCol>, String> {
+        match e {
+            Expr::Col { db, tab, col, dq } => self.lookup(db.as_deref(), tab.as_deref(), col, *dq, scope),
+            Expr::Func { name, args, star, filter, over, .. } => {
+                for a in args { self.resolve(a, scope, ctes)?; }
+                if let Some(f) = filter { self.resolve(f, scope, ctes)?; }
+                for o in over { self.resolve(o, scope, ctes)?; }
+                let n = if *star { 0 } else { args.len() as i64 };
+                // matchQuality: -1 any number, -3 one or more, -4 two or more
+                match self.funcs.get(&name.to_ascii_lowercase()) {
+                    None => Err(format!("no such function: {name}")),
+                    Some(v) if !v.iter().any(|&(k, _)| k == n || k == -1 || (k < -2 && n >= -2 - k)) => Err(format!("wrong number of arguments to function {name}()")),
+                    _ => Ok(None),
+                }
+            }
+            Expr::Collate(x) => self.resolve(x, scope, ctes),
+            Expr::Unary(x) | Expr::Cast(x, _) => { self.resolve(x, scope, ctes)?; Ok(None) }
+            Expr::Bin(_, a, b) => { self.resolve(a, scope, ctes)?; self.resolve(b, scope, ctes)?; Ok(None) }
+            Expr::Case(b, v) => { if let Some(b) = b { self.resolve(b, scope, ctes)?; } for x in v { self.resolve(x, scope, ctes)?; } Ok(None) }
+            Expr::Many(v) | Expr::Vector(v) => { for x in v { self.resolve(x, scope, ctes)?; } Ok(None) }
+            Expr::InList(a, v) => { self.resolve(a, scope, ctes)?; for x in v { self.resolve(x, scope, ctes)?; } Ok(None) }
+            Expr::Sub(s) | Expr::Exists(s) | Expr::InSel(_, s) => {
+                if let Expr::InSel(a, _) = e { self.resolve(a, scope, ctes)?; }
+                let outer: Vec<&[Src]> = scope.clone();
+                self.sub_source(s, &outer, ctes)?;
+                if !matches!(e, Expr::Sub(_)) { return Ok(None); }
+                // sqlite3ExprAffinity / columnType of x.pSelect (the rightmost core), first column
+                let last = self.core_items(s.cores.last().unwrap(), &outer, ctes)?;
+                Ok(last.first().map(|it| SCol { name: String::new(), aff: self.affinity(&it.e, it.col.as_ref()), decl: self.coltype(&it.e, it.col.as_ref()), hidden: false }))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    fn lookup(&self, db: Option<&str>, tab: Option<&str>, col: &str, dq: bool, scope: &Scope) -> Result<Option<SCol>, String> {
+        let full = [db, tab, Some(col)].iter().flatten().copied().collect::<Vec<_>>().join(".");
+        for srcs in scope {
+            let mut cnt = 0;
+            let mut found = None;
+            for s in srcs.iter() {
+                if let Some(t) = tab { if !stricmp(&s.name, t) { continue; } }
+                for c in &s.cols {
+                    if stricmp(&c.name, col) {
+                        if cnt > 0 && tab.is_none() && s.using.iter().any(|u| stricmp(u, col)) { continue; }
+                        cnt += 1;
+                        found = Some(c.clone());
+                        break;
+                    }
+                }
+            }
+            if cnt == 0 && ["rowid", "oid", "_rowid_"].iter().any(|r| stricmp(r, col)) {
+                let cands: Vec<&Src> = srcs.iter().filter(|s| tab.is_none_or(|t| stricmp(&s.name, t))).collect();
+                if cands.len() == 1 && cands[0].has_rowid {
+                    return Ok(Some(SCol { name: "rowid".into(), aff: AFF_INTEGER, decl: Some("INTEGER".into()), hidden: false }));
+                }
+            }
+            if cnt == 1 { return Ok(found); }
+            if cnt > 1 { return Err(format!("ambiguous column name: {full}")); }
+        }
+        if dq && tab.is_none() { return Ok(None); } // double-quoted string literal
+        if tab.is_none() && (stricmp(col, "true") || stricmp(col, "false")) { return Ok(None); } // sqlite3ExprIdToTrueFalse
+        Err(format!("no such column: {full}"))
+    }
+}

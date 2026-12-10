@@ -1,0 +1,856 @@
+{
+ "cases": [
+  {
+   "name": "my56_testdb",
+   "admin_url": "my://root:mypass@localhost:33306/",
+   "admin_dsn": "root:mypass@tcp(localhost:33306)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33306/testdb"
+    ],
+    [
+     "-show",
+     "my://root:mypass@localhost:33306/testdb?show_auto_increment"
+    ],
+    [
+     "-hide",
+     "my://root:mypass@localhost:33306/testdb?hide_auto_increment"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_testdb",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/testdb"
+    ],
+    [
+     "-show",
+     "my://root:mypass@localhost:33308/testdb?show_auto_increment"
+    ],
+    [
+     "-hide",
+     "my://root:mypass@localhost:33308/testdb?hide_auto_increment"
+    ],
+    [
+     "-parsetime",
+     "my://root:mypass@localhost:33308/testdb?parseTime=true"
+    ],
+    [
+     "-tls-false",
+     "my://root:mypass@localhost:33308/testdb?tls=false"
+    ],
+    [
+     "-charset",
+     "my://root:mypass@localhost:33308/testdb?charset=latin1",
+     "unsupported"
+    ],
+    [
+     "-tls-skip-verify",
+     "my://root:mypass@localhost:33308/testdb?tls=skip-verify",
+     "unsupported"
+    ],
+    [
+     "-interpolate",
+     "my://root:mypass@localhost:33308/testdb?interpolateParams=true",
+     "unsupported"
+    ],
+    [
+     "-sql-mode",
+     "my://root:mypass@localhost:33308/testdb?sql_mode=ansi",
+     "unsupported"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_relations",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/relations"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_relations_singular",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/relations_singular"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "maria_testdb",
+   "admin_url": "maria://root:mypass@localhost:33309/",
+   "admin_dsn": "root:mypass@tcp(localhost:33309)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "maria://root:mypass@localhost:33309/testdb"
+    ],
+    [
+     "-show",
+     "maria://root:mypass@localhost:33309/testdb?show_auto_increment"
+    ],
+    [
+     "-hide",
+     "maria://root:mypass@localhost:33309/testdb?hide_auto_increment"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my56_sys_information_schema",
+   "admin_url": "my://root:mypass@localhost:33306/",
+   "admin_dsn": "root:mypass@tcp(localhost:33306)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33306/information_schema"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my56_sys_mysql",
+   "admin_url": "my://root:mypass@localhost:33306/",
+   "admin_dsn": "root:mypass@tcp(localhost:33306)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33306/mysql"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my56_sys_performance_schema",
+   "admin_url": "my://root:mypass@localhost:33306/",
+   "admin_dsn": "root:mypass@tcp(localhost:33306)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33306/performance_schema"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_sys_information_schema",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/information_schema"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_sys_mysql",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/mysql"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_sys_performance_schema",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/performance_schema"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_sys_sys",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/sys"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "maria_sys_information_schema",
+   "admin_url": "maria://root:mypass@localhost:33309/",
+   "admin_dsn": "root:mypass@tcp(localhost:33309)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "maria://root:mypass@localhost:33309/information_schema"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "maria_sys_mysql",
+   "admin_url": "maria://root:mypass@localhost:33309/",
+   "admin_dsn": "root:mypass@tcp(localhost:33309)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "maria://root:mypass@localhost:33309/mysql"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "maria_sys_performance_schema",
+   "admin_url": "maria://root:mypass@localhost:33309/",
+   "admin_dsn": "root:mypass@tcp(localhost:33309)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "maria://root:mypass@localhost:33309/performance_schema"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_types",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_types.sql",
+   "drop": [
+    "tbls_rs_my8_types"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_types"
+    ],
+    [
+     "-show",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_types?show_auto_increment"
+    ],
+    [
+     "-hide",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_types?hide_auto_increment"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_unicode",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_unicode.sql",
+   "drop": [
+    "tbls_rs_my8_unicode"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_unicode"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_routines",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_routines.sql",
+   "drop": [
+    "tbls_rs_my8_routines"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_routines"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_cross_db",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_cross_db.sql",
+   "drop": [
+    "tbls_rs_my8_cross",
+    "tbls_rs_my8_other"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_cross"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_empty",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_empty.sql",
+   "drop": [
+    "tbls_rs_my8_empty"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_empty"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_many",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_many.sql",
+   "drop": [
+    "tbls_rs_my8_many"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_many"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_fk_dquote",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_fk_dquote.sql",
+   "drop": [
+    "tbls_rs_my8_fk_dquote"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_fk_dquote"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_fn_unique",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_fn_unique.sql",
+   "drop": [
+    "tbls_rs_my8_fn_unique"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_fn_unique"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_err_fk_space",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_err_fk_space.sql",
+   "drop": [
+    "tbls_rs_my8_err_fk_space"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_err_fk_space"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_err_fk_comma",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_err_fk_comma.sql",
+   "drop": [
+    "tbls_rs_my8_err_fk_comma"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_err_fk_comma"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_err_backtick",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_err_backtick.sql",
+   "drop": [
+    "tbls_rs_my8_err_backtick"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_err_backtick"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my56_edge",
+   "admin_url": "my://root:mypass@localhost:33306/",
+   "admin_dsn": "root:mypass@tcp(localhost:33306)/",
+   "setup": "my56_edge.sql",
+   "drop": [
+    "tbls_rs_my56_edge"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33306/tbls_rs_my56_edge"
+    ],
+    [
+     "-show",
+     "my://root:mypass@localhost:33306/tbls_rs_my56_edge?show_auto_increment"
+    ],
+    [
+     "-hide",
+     "my://root:mypass@localhost:33306/tbls_rs_my56_edge?hide_auto_increment"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my56_cross_db",
+   "admin_url": "my://root:mypass@localhost:33306/",
+   "admin_dsn": "root:mypass@tcp(localhost:33306)/",
+   "setup": "my56_cross_db.sql",
+   "drop": [
+    "tbls_rs_my56_cross",
+    "tbls_rs_my56_other"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33306/tbls_rs_my56_cross"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my56_err_backtick",
+   "admin_url": "my://root:mypass@localhost:33306/",
+   "admin_dsn": "root:mypass@tcp(localhost:33306)/",
+   "setup": "my56_err_backtick.sql",
+   "drop": [
+    "tbls_rs_my56_err_backtick"
+   ],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33306/tbls_rs_my56_err_backtick"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "maria_edge",
+   "admin_url": "maria://root:mypass@localhost:33309/",
+   "admin_dsn": "root:mypass@tcp(localhost:33309)/",
+   "setup": "maria_edge.sql",
+   "drop": [
+    "tbls_rs_maria_edge"
+   ],
+   "urls": [
+    [
+     "",
+     "maria://root:mypass@localhost:33309/tbls_rs_maria_edge"
+    ],
+    [
+     "-show",
+     "maria://root:mypass@localhost:33309/tbls_rs_maria_edge?show_auto_increment"
+    ],
+    [
+     "-hide",
+     "maria://root:mypass@localhost:33309/tbls_rs_maria_edge?hide_auto_increment"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "maria_cross_db",
+   "admin_url": "maria://root:mypass@localhost:33309/",
+   "admin_dsn": "root:mypass@tcp(localhost:33309)/",
+   "setup": "maria_cross_db.sql",
+   "drop": [
+    "tbls_rs_maria_cross",
+    "tbls_rs_maria_other"
+   ],
+   "urls": [
+    [
+     "",
+     "maria://root:mypass@localhost:33309/tbls_rs_maria_cross"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "maria_err_fk_space",
+   "admin_url": "maria://root:mypass@localhost:33309/",
+   "admin_dsn": "root:mypass@tcp(localhost:33309)/",
+   "setup": "maria_err_fk_space.sql",
+   "drop": [
+    "tbls_rs_maria_err_fk_space"
+   ],
+   "urls": [
+    [
+     "",
+     "maria://root:mypass@localhost:33309/tbls_rs_maria_err_fk_space"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_err_password",
+   "admin_url": "my://root:wrong@localhost:33308/",
+   "admin_dsn": "root:wrong@tcp(localhost:33308)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:wrong@localhost:33308/testdb"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my56_err_password",
+   "admin_url": "my://root:wrong@localhost:33306/",
+   "admin_dsn": "root:wrong@tcp(localhost:33306)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:wrong@localhost:33306/testdb"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "maria_err_password",
+   "admin_url": "maria://root:wrong@localhost:33309/",
+   "admin_dsn": "root:wrong@tcp(localhost:33309)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "maria://root:wrong@localhost:33309/testdb"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_err_unknown_db",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_no_such_db"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my56_err_unknown_db",
+   "admin_url": "my://root:mypass@localhost:33306/",
+   "admin_dsn": "root:mypass@tcp(localhost:33306)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33306/tbls_rs_no_such_db"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "maria_err_unknown_db",
+   "admin_url": "maria://root:mypass@localhost:33309/",
+   "admin_dsn": "root:mypass@tcp(localhost:33309)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "maria://root:mypass@localhost:33309/tbls_rs_no_such_db"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_err_unknown_user",
+   "admin_url": "my://tbls_rs_nobody:x@localhost:33308/",
+   "admin_dsn": "tbls_rs_nobody:x@tcp(localhost:33308)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://tbls_rs_nobody:x@localhost:33308/testdb"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_maria_scheme",
+   "admin_url": "maria://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "maria://root:mypass@localhost:33308/testdb"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "maria_my_scheme",
+   "admin_url": "my://root:mypass@localhost:33309/",
+   "admin_dsn": "root:mypass@tcp(localhost:33309)/",
+   "setup": null,
+   "drop": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33309/testdb"
+    ]
+   ],
+   "drop_users": []
+  },
+  {
+   "name": "my8_auth",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_auth.sql",
+   "drop": [
+    "tbls_rs_my8_auth"
+   ],
+   "drop_users": [
+    "tbls_rs_sha256",
+    "tbls_rs_csha2",
+    "tbls_rs_nopw"
+   ],
+   "urls": [
+    [
+     "-sha256",
+     "my://tbls_rs_sha256:p%40ss%3Aw%2Frd@localhost:33308/tbls_rs_my8_auth"
+    ],
+    [
+     "-sha256-wrong",
+     "my://tbls_rs_sha256:wrong@localhost:33308/tbls_rs_my8_auth"
+    ],
+    [
+     "-csha2",
+     "my://tbls_rs_csha2:p%C3%A4ssw%C3%B6rd@localhost:33308/tbls_rs_my8_auth"
+    ],
+    [
+     "-csha2-again",
+     "my://tbls_rs_csha2:p%C3%A4ssw%C3%B6rd@localhost:33308/tbls_rs_my8_auth"
+    ],
+    [
+     "-csha2-wrong",
+     "my://tbls_rs_csha2:x@localhost:33308/tbls_rs_my8_auth"
+    ],
+    [
+     "-nopw",
+     "my://tbls_rs_nopw@localhost:33308/tbls_rs_my8_auth"
+    ],
+    [
+     "-nopw-with-password",
+     "my://tbls_rs_nopw:x@localhost:33308/tbls_rs_my8_auth"
+    ]
+   ]
+  },
+  {
+   "name": "my8_broken_view",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_broken_view.sql",
+   "drop": [
+    "tbls_rs_my8_broken_view"
+   ],
+   "drop_users": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_broken_view"
+    ]
+   ]
+  },
+  {
+   "name": "my56_broken_view",
+   "admin_url": "my://root:mypass@localhost:33306/",
+   "admin_dsn": "root:mypass@tcp(localhost:33306)/",
+   "setup": "my56_broken_view.sql",
+   "drop": [
+    "tbls_rs_my56_broken_view"
+   ],
+   "drop_users": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33306/tbls_rs_my56_broken_view"
+    ]
+   ]
+  },
+  {
+   "name": "maria_broken_view",
+   "admin_url": "maria://root:mypass@localhost:33309/",
+   "admin_dsn": "root:mypass@tcp(localhost:33309)/",
+   "setup": "maria_broken_view.sql",
+   "drop": [
+    "tbls_rs_maria_broken_view"
+   ],
+   "drop_users": [],
+   "urls": [
+    [
+     "",
+     "maria://root:mypass@localhost:33309/tbls_rs_maria_broken_view"
+    ]
+   ]
+  },
+  {
+   "name": "my8_binary",
+   "admin_url": "my://root:mypass@localhost:33308/",
+   "admin_dsn": "root:mypass@tcp(localhost:33308)/",
+   "setup": "my8_binary.sql",
+   "drop": [
+    "tbls_rs_my8_binary"
+   ],
+   "drop_users": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33308/tbls_rs_my8_binary"
+    ]
+   ]
+  },
+  {
+   "name": "my56_binary",
+   "admin_url": "my://root:mypass@localhost:33306/",
+   "admin_dsn": "root:mypass@tcp(localhost:33306)/",
+   "setup": "my56_binary.sql",
+   "drop": [
+    "tbls_rs_my56_binary"
+   ],
+   "drop_users": [],
+   "urls": [
+    [
+     "",
+     "my://root:mypass@localhost:33306/tbls_rs_my56_binary"
+    ]
+   ]
+  },
+  {
+   "name": "maria_binary",
+   "admin_url": "maria://root:mypass@localhost:33309/",
+   "admin_dsn": "root:mypass@tcp(localhost:33309)/",
+   "setup": "maria_binary.sql",
+   "drop": [
+    "tbls_rs_maria_binary"
+   ],
+   "drop_users": [],
+   "urls": [
+    [
+     "",
+     "maria://root:mypass@localhost:33309/tbls_rs_maria_binary",
+     "unsupported"
+    ]
+   ]
+  }
+ ],
+ "sequences": [
+  {
+   "name": "seq_my56_then_my8",
+   "urls": [
+    "my://root:mypass@localhost:33306/testdb",
+    "my://root:mypass@localhost:33308/testdb"
+   ]
+  },
+  {
+   "name": "seq_my8_then_my56_then_my8",
+   "urls": [
+    "my://root:mypass@localhost:33308/testdb",
+    "my://root:mypass@localhost:33306/testdb",
+    "my://root:mypass@localhost:33308/testdb"
+   ]
+  },
+  {
+   "name": "seq_maria_then_my8",
+   "urls": [
+    "maria://root:mypass@localhost:33309/testdb",
+    "my://root:mypass@localhost:33308/testdb"
+   ]
+  }
+ ]
+}

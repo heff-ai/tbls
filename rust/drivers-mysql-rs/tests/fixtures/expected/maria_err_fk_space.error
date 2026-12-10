@@ -1,0 +1,1 @@
+can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)

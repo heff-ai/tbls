@@ -21,7 +21,7 @@ pub fn schema_from_json_or_dsn(c: &mut Config) -> Result<Schema, Fail> {
     Ok(s)
 }
 
-fn analyze(c: &Config) -> Result<Schema, Fail> {
+pub fn analyze(c: &Config) -> Result<Schema, Fail> {
     if c.dsn.tls.is_some() || !c.dsn.headers.is_empty() {
         return decline("dsn.tls and dsn.headers are not ported");
     }

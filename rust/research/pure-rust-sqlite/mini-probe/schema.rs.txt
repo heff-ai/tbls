@@ -1,0 +1,762 @@
+//! The in-memory schema SQLite builds when it loads sqlite_schema (sqlite3InitCallback), ported
+//! for what the tbls pragmas read: build.c (sqlite3AddColumn, AddPrimaryKey, CreateIndex,
+//! CreateForeignKey, convertToWithoutRowidTable), the vtab declarations of fts3/4, fts5,
+//! fts5vocab and rtree, and pragma.c (table_xinfo, index_list, index_info, foreign_key_list).
+
+use crate::tok::{dequote, is_quote, span, tokenize, Tok, T, FALLBACK, JOIN_KW};
+
+pub const AFF_NONE: u8 = 0x40;
+pub const AFF_BLOB: u8 = 0x41;
+pub const AFF_TEXT: u8 = 0x42;
+pub const AFF_NUMERIC: u8 = 0x43;
+pub const AFF_INTEGER: u8 = 0x44;
+pub const AFF_REAL: u8 = 0x45;
+pub const AFF_FLEXNUM: u8 = 0x46;
+
+pub const STD_TYPE: [&str; 6] = ["ANY", "BLOB", "INT", "INTEGER", "REAL", "TEXT"];
+pub const STD_AFF: [u8; 6] = [AFF_NUMERIC, AFF_BLOB, AFF_INTEGER, AFF_INTEGER, AFF_REAL, AFF_TEXT];
+
+// OE_ values
+pub const OE_NONE: u8 = 0;
+pub const OE_ROLLBACK: u8 = 1;
+pub const OE_ABORT: u8 = 2;
+pub const OE_FAIL: u8 = 3;
+pub const OE_IGNORE: u8 = 4;
+pub const OE_REPLACE: u8 = 5;
+pub const OE_RESTRICT: u8 = 7;
+pub const OE_SETNULL: u8 = 8;
+pub const OE_SETDFLT: u8 = 9;
+pub const OE_CASCADE: u8 = 10;
+pub const OE_DEFAULT: u8 = 11;
+
+#[derive(Debug, Clone, Default)]
+pub struct Column {
+    pub name: String,
+    pub typ: Option<String>, // COLFLAG_HASTYPE text
+    pub ectype: u8,          // 1..=6 standard type, 0 custom/none
+    pub affinity: u8,
+    pub notnull: u8,
+    pub dflt: Option<String>,
+    pub primkey: bool,
+    pub generated: u8, // 0, 2 virtual, 3 stored
+    pub hidden: bool,
+    pub coll: Option<String>,
+}
+
+impl Column {
+    /// sqlite3ColumnType(pCol, zDflt)
+    pub fn decltype(&self) -> Option<String> {
+        if let Some(t) = &self.typ { return Some(t.clone()); }
+        if self.ectype > 0 { return Some(STD_TYPE[self.ectype as usize - 1].to_string()); }
+        None
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Index {
+    pub name: String,
+    pub cols: Vec<i32>, // aiColumn of the key columns: >=0 column, -1 rowid, -2 expression
+    pub colls: Vec<String>,
+    pub on_error: u8,
+    pub idx_type: u8, // 0 c (APPDEF), 1 u (UNIQUE), 2 pk (PRIMARYKEY)
+    pub partial: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct Fk {
+    pub to: String,
+    pub cols: Vec<(usize, Option<String>)>,
+    pub on_delete: u8,
+    pub on_update: u8,
+}
+
+#[derive(Debug, Clone)]
+pub enum Kind {
+    Table,
+    View { sql: String },
+    Virtual { module: String, args: Vec<String> },
+}
+
+#[derive(Debug, Clone)]
+pub struct Table {
+    pub name: String,
+    pub kind: Kind,
+    pub cols: Vec<Column>,
+    pub ipkey: i32,
+    pub has_pk: bool,
+    pub without_rowid: bool,
+    pub indexes: Vec<Index>, // linked-list order (head first)
+    pub fks: Vec<Fk>,        // linked-list order (head first)
+}
+
+pub fn stricmp(a: &str, b: &str) -> bool { a.eq_ignore_ascii_case(b) }
+
+/// sqlite3AffinityType
+pub fn affinity_type(z: &str) -> u8 {
+    let mut h: u32 = 0;
+    let mut aff = AFF_NUMERIC;
+    let b = z.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        h = (h << 8).wrapping_add(b[i].to_ascii_lowercase() as u32);
+        i += 1;
+        let w = |s: &[u8; 4]| ((s[0] as u32) << 24) | ((s[1] as u32) << 16) | ((s[2] as u32) << 8) | s[3] as u32;
+        if h == w(b"char") || h == w(b"clob") || h == w(b"text") {
+            aff = AFF_TEXT;
+        } else if h == w(b"blob") && (aff == AFF_NUMERIC || aff == AFF_REAL) {
+            aff = AFF_BLOB;
+        } else if (h == w(b"real") || h == w(b"floa") || h == w(b"doub")) && aff == AFF_NUMERIC {
+            aff = AFF_REAL;
+        } else if h & 0x00FFFFFF == (('i' as u32) << 16) + (('n' as u32) << 8) + 't' as u32 {
+            aff = AFF_INTEGER;
+            break;
+        }
+    }
+    aff
+}
+
+impl Table {
+    pub fn col_index(&self, name: &str) -> Option<usize> {
+        self.cols.iter().position(|c| stricmp(&c.name, name))
+    }
+    pub fn pk_index(&self) -> Option<&Index> { self.indexes.iter().find(|i| i.idx_type == 2) }
+    fn new(name: String, kind: Kind) -> Table {
+        Table { name, kind, cols: vec![], ipkey: -1, has_pk: false, without_rowid: false, indexes: vec![], fks: vec![] }
+    }
+}
+
+/// A parse cursor over the non-space tokens of one statement.
+pub struct P<'a> {
+    pub src: &'a str,
+    pub t: Vec<Tok>,
+    pub i: usize,
+}
+
+impl<'a> P<'a> {
+    pub fn new(src: &'a str) -> Self { P { src, t: tokenize(src), i: 0 } }
+    pub fn peek(&self) -> Option<&Tok> { self.t.get(self.i) }
+    pub fn peek_at(&self, k: usize) -> Option<&Tok> { self.t.get(self.i + k) }
+    pub fn text(&self, k: usize) -> &'a str { self.t.get(self.i + k).map(|t| t.text(self.src)).unwrap_or("") }
+    pub fn is_kw(&self, k: usize, kw: &str) -> bool { self.t.get(self.i + k).is_some_and(|t| t.kw == Some(kw)) }
+    pub fn is_p(&self, k: usize, p: &str) -> bool {
+        self.t.get(self.i + k).is_some_and(|t| t.t == T::Punct && t.text(self.src) == p)
+    }
+    pub fn eat_kw(&mut self, kw: &str) -> bool { if self.is_kw(0, kw) { self.i += 1; true } else { false } }
+    pub fn eat_p(&mut self, p: &str) -> bool { if self.is_p(0, p) { self.i += 1; true } else { false } }
+    pub fn at_end(&self) -> bool { self.i >= self.t.len() || self.is_p(0, ";") }
+    pub fn pos(&self) -> usize { self.t.get(self.i).map(|t| t.s).unwrap_or(self.src.len()) }
+    /// `nm`/`ids`: an identifier, a string, or a keyword the grammar lets fall back to ID.
+    pub fn is_name(&self, k: usize) -> bool {
+        match self.t.get(self.i + k) {
+            Some(t) => match t.t {
+                T::Id => t.kw.is_none() || FALLBACK.contains(&t.kw.unwrap()) || t.kw == Some("INDEXED") || JOIN_KW.contains(&t.kw.unwrap()),
+                T::Str => true,
+                _ => false,
+            },
+            None => false,
+        }
+    }
+    /// Skip a balanced (...) group starting at '(' ; returns the index of the matching ')'.
+    pub fn skip_parens(&mut self) -> usize {
+        let mut depth = 0;
+        while let Some(t) = self.t.get(self.i) {
+            if t.t == T::Punct {
+                match t.text(self.src) { "(" => depth += 1, ")" => { depth -= 1; if depth == 0 { let k = self.i; self.i += 1; return k; } } _ => {} }
+            }
+            self.i += 1;
+        }
+        self.i
+    }
+}
+
+/// sqlite3DequoteToken applied to a type span, then sqlite3Dequote on the copy.
+fn dequote_token(s: &str) -> &str {
+    let b = s.as_bytes();
+    if b.len() < 2 || !is_quote(b[0]) { return s; }
+    for &c in &b[1..b.len() - 1] { if is_quote(c) { return s; } }
+    &s[1..s.len() - 1]
+}
+
+pub struct Builder<'a> {
+    pub tab: Table,
+    pub src: &'a str,
+    in_vtab_decl: bool,
+}
+
+impl<'a> Builder<'a> {
+    /// sqlite3AddColumn(pParse, sName, sType)
+    fn add_column(&mut self, name_tok: &str, typ: Option<&str>) {
+        let mut st: &str = typ.unwrap_or("");
+        let lower = st.to_ascii_lowercase();
+        if st.len() >= 16 && lower.ends_with("always") {
+            st = st[..st.len() - 6].trim_end_matches(|c: char| c.is_ascii_whitespace());
+            if st.len() >= 9 && st.to_ascii_lowercase().ends_with("generated") {
+                st = st[..st.len() - 9].trim_end_matches(|c: char| c.is_ascii_whitespace());
+            }
+        }
+        let mut ectype = 0u8;
+        let mut affinity = AFF_BLOB;
+        if st.len() >= 3 {
+            st = dequote_token(st);
+            for (i, s) in STD_TYPE.iter().enumerate() {
+                if stricmp(st, s) { st = ""; ectype = i as u8 + 1; affinity = STD_AFF[i]; break; }
+            }
+        }
+        let name = dequote(name_tok);
+        let mut col = Column { name, ectype, affinity, ..Default::default() };
+        if !st.is_empty() {
+            let t = dequote(st);
+            col.affinity = affinity_type(&t);
+            col.typ = Some(t);
+        }
+        self.tab.cols.push(col);
+    }
+
+    /// sqlite3CreateIndex for PRIMARY KEY / UNIQUE constraints (pTblName == 0).
+    /// `list`: (column name or None for the last column, collation, sort order).
+    fn create_auto_index(&mut self, list: Option<Vec<(String, Option<String>)>>, on_error: u8, idx_type: u8) {
+        if self.in_vtab_decl && idx_type != 2 { return; }
+        let n = self.tab.indexes.len() + 1;
+        let name = format!("sqlite_autoindex_{}_{}", self.tab.name, n);
+        let list = match list {
+            Some(l) => l,
+            None => vec![(self.tab.cols.last().map(|c| c.name.clone()).unwrap_or_default(), None)],
+        };
+        let mut cols = vec![];
+        let mut colls = vec![];
+        for (cname, coll) in &list {
+            let j = self.tab.col_index(cname).map(|j| j as i32).unwrap_or(-1);
+            let j = if j < 0 { self.tab.ipkey } else { j };
+            cols.push(j);
+            let c = coll.clone().or_else(|| if j >= 0 { self.tab.cols[j as usize].coll.clone() } else { None });
+            colls.push(c.unwrap_or_else(|| "BINARY".into()));
+        }
+        // An identical index from an earlier constraint absorbs this one.
+        for idx in self.tab.indexes.iter_mut() {
+            if idx.cols.len() != cols.len() { continue; }
+            if idx.cols.iter().zip(&cols).all(|(a, b)| a == b)
+                && idx.colls.iter().zip(&colls).all(|(a, b)| stricmp(a, b))
+            {
+                if idx.on_error != on_error && idx.on_error == OE_DEFAULT { idx.on_error = on_error; }
+                if idx_type == 2 { idx.idx_type = 2; }
+                return;
+            }
+        }
+        if list.is_empty() { return; }
+        self.tab.indexes.insert(0, Index { name, cols, colls, on_error, idx_type, partial: false });
+        reorder_replace(&mut self.tab.indexes);
+    }
+
+    /// sqlite3AddPrimaryKey
+    fn add_primary_key(&mut self, list: Option<Vec<(String, Option<String>, bool)>>, on_error: u8, autoinc: bool, desc: bool) {
+        let _ = autoinc;
+        if self.tab.has_pk { return; }
+        self.tab.has_pk = true;
+        let mut icol: i32 = -1;
+        let n_term;
+        match &list {
+            None => {
+                icol = self.tab.cols.len() as i32 - 1;
+                self.tab.cols[icol as usize].primkey = true;
+                n_term = 1;
+            }
+            Some(l) => {
+                n_term = l.len();
+                for (c, _, _) in l {
+                    if let Some(j) = self.tab.col_index(c) {
+                        icol = j as i32;
+                        self.tab.cols[j].primkey = true;
+                    }
+                }
+            }
+        }
+        let desc_ok = !desc;
+        if n_term == 1 && icol >= 0 && self.tab.cols[icol as usize].ectype == 4 && desc_ok {
+            self.tab.ipkey = icol;
+        } else {
+            let l = list.map(|l| l.into_iter().map(|(c, coll, _)| (c, coll)).collect());
+            self.create_auto_index(l, on_error, 2);
+        }
+    }
+}
+
+/// "Ensure all REPLACE indexes on pTab are at the end of the pIndex list."
+fn reorder_replace(v: &mut Vec<Index>) {
+    if let Some(p) = v.iter().position(|i| i.on_error == OE_REPLACE) {
+        let mut j = p;
+        while j + 1 < v.len() && v[j + 1].on_error != OE_REPLACE {
+            v.swap(j, j + 1);
+            j += 1;
+        }
+    }
+}
+
+fn onconf(p: &mut P) -> u8 {
+    if p.is_kw(0, "ON") && p.is_kw(1, "CONFLICT") {
+        p.i += 2;
+        let r = match p.peek().and_then(|t| t.kw) {
+            Some("ROLLBACK") => OE_ROLLBACK, Some("ABORT") => OE_ABORT, Some("FAIL") => OE_FAIL,
+            Some("IGNORE") => OE_IGNORE, Some("REPLACE") => OE_REPLACE, _ => OE_DEFAULT,
+        };
+        p.i += 1;
+        return r;
+    }
+    OE_DEFAULT
+}
+
+fn refact(p: &mut P) -> u8 {
+    let r = match p.peek().and_then(|t| t.kw) {
+        Some("SET") => { p.i += 1; if p.is_kw(0, "NULL") { OE_SETNULL } else { OE_SETDFLT } }
+        Some("CASCADE") => OE_CASCADE,
+        Some("RESTRICT") => OE_RESTRICT,
+        Some("NO") => { p.i += 1; OE_NONE }
+        _ => OE_NONE,
+    };
+    p.i += 1;
+    r
+}
+
+/// refargs: returns (on_delete, on_update)
+fn refargs(p: &mut P) -> (u8, u8) {
+    let (mut del, mut upd) = (OE_NONE, OE_NONE);
+    loop {
+        if p.is_kw(0, "MATCH") { p.i += 2; continue; }
+        if p.is_kw(0, "ON") {
+            if p.is_kw(1, "DELETE") { p.i += 2; del = refact(p); continue; }
+            if p.is_kw(1, "UPDATE") { p.i += 2; upd = refact(p); continue; }
+            if p.is_kw(1, "INSERT") { p.i += 2; refact(p); continue; }
+        }
+        break;
+    }
+    (del, upd)
+}
+
+fn defer_subclause(p: &mut P) -> bool {
+    let start = p.i;
+    if p.is_kw(0, "NOT") && p.is_kw(1, "DEFERRABLE") { p.i += 2; } else if p.is_kw(0, "DEFERRABLE") { p.i += 1; } else { return false; }
+    if p.is_kw(0, "INITIALLY") { p.i += 2; }
+    p.i > start
+}
+
+/// eidlist: nm collate sortorder, ... inside ( ). Returns dequoted names.
+fn eidlist(p: &mut P) -> Vec<String> {
+    let mut out = vec![];
+    if !p.eat_p("(") { return out; }
+    loop {
+        let name = dequote(p.text(0));
+        p.i += 1;
+        if p.eat_kw("COLLATE") { p.i += 1; }
+        if p.is_kw(0, "ASC") || p.is_kw(0, "DESC") { p.i += 1; }
+        out.push(name);
+        if p.eat_p(",") { continue; }
+        p.eat_p(")");
+        break;
+    }
+    out
+}
+
+/// sortlist inside ( ) for PRIMARY KEY / UNIQUE / CREATE INDEX: each item as
+/// (column name if the term is a bare identifier or string, collation, desc, is_expr).
+pub struct SortItem { pub name: Option<String>, pub coll: Option<String>, pub desc: bool }
+
+pub fn sortlist(p: &mut P) -> Vec<SortItem> {
+    let mut out = vec![];
+    if !p.eat_p("(") { return out; }
+    loop {
+        // collect tokens of this item up to a top-level ',' or ')'
+        let start = p.i;
+        let mut depth = 0;
+        while let Some(t) = p.peek() {
+            if t.t == T::Punct {
+                let s = t.text(p.src);
+                if s == "(" { depth += 1; } else if s == ")" { if depth == 0 { break; } depth -= 1; } else if s == "," && depth == 0 { break; }
+            }
+            p.i += 1;
+        }
+        let mut end = p.i;
+        let mut desc = false;
+        let mut coll = None;
+        let kwat = |k: usize, w: &str| p.t[k].kw == Some(w);
+        // trailing NULLS FIRST/LAST, ASC/DESC, COLLATE x
+        if end >= start + 3 && kwat(end - 2, "NULLS") { end -= 2; }
+        if end > start + 1 && (kwat(end - 1, "ASC") || kwat(end - 1, "DESC")) { desc = kwat(end - 1, "DESC"); end -= 1; }
+        if end >= start + 3 && kwat(end - 2, "COLLATE") { coll = Some(dequote(p.t[end - 1].text(p.src))); end -= 2; }
+        // strip one level of parentheses around a single term: (x)
+        let (mut s, mut e) = (start, end);
+        while e >= s + 3 && p.t[s].text(p.src) == "(" && p.t[e - 1].text(p.src) == ")" { s += 1; e -= 1; }
+        let name = if e == s + 1 && matches!(p.t[s].t, T::Id | T::Str) && (p.t[s].kw.is_none() || FALLBACK.contains(&p.t[s].kw.unwrap())) {
+            Some(dequote(p.t[s].text(p.src)))
+        } else { None };
+        out.push(SortItem { name, coll, desc });
+        if p.eat_p(",") { continue; }
+        p.eat_p(")");
+        break;
+    }
+    out
+}
+
+/// Parse "CREATE TABLE ..." (also the declarations given to sqlite3_declare_vtab).
+pub fn parse_create_table(sql: &str, in_vtab_decl: bool) -> Result<Table, String> {
+    let mut p = P::new(sql);
+    if !p.eat_kw("CREATE") { return Err("malformed".into()); }
+    if p.is_kw(0, "TEMP") || p.is_kw(0, "TEMPORARY") { p.i += 1; }
+    if !p.eat_kw("TABLE") { return Err("malformed".into()); }
+    if p.is_kw(0, "IF") { p.i += 3; }
+    let mut name = dequote(p.text(0));
+    p.i += 1;
+    if p.eat_p(".") { name = dequote(p.text(0)); p.i += 1; }
+    let mut b = Builder { tab: Table::new(name, Kind::Table), src: sql, in_vtab_decl };
+    if !p.eat_p("(") { return Err("CREATE TABLE AS is not supported by this prototype".into()); }
+    let mut tcons = false;
+    let mut fk_pending: Vec<Fk> = vec![];
+    loop {
+        if p.at_end() { break; }
+        if p.is_p(0, ")") { p.i += 1; break; }
+        let first_kw = p.peek().and_then(|t| t.kw);
+        if !tcons && matches!(first_kw, Some("CONSTRAINT" | "PRIMARY" | "UNIQUE" | "CHECK" | "FOREIGN")) { tcons = true; }
+        if !tcons {
+            // columnname ::= nm typetoken
+            let name_tok = p.text(0).to_string();
+            p.i += 1;
+            let tstart = p.i;
+            while p.is_name(0) && !p.is_p(0, "(") { p.i += 1; }
+            let mut typ: Option<String> = None;
+            if p.i > tstart {
+                let s = p.t[tstart].s;
+                let mut e = p.t[p.i - 1].e;
+                if p.is_p(0, "(") { let close = p.skip_parens(); e = p.t[close].e; }
+                typ = Some(sql[s..e].to_string());
+            }
+            b.add_column(&name_tok, typ.as_deref());
+            // carglist
+            loop {
+                if p.at_end() || p.is_p(0, ",") || p.is_p(0, ")") { break; }
+                let kw = p.peek().and_then(|t| t.kw);
+                match kw {
+                    Some("CONSTRAINT") => { p.i += 2; }
+                    Some("DEFAULT") => {
+                        p.i += 1;
+                        let d = if p.is_p(0, "(") {
+                            let s = p.t[p.i].e;
+                            let close = p.skip_parens();
+                            span(sql, s, p.t[close].s)
+                        } else if p.is_p(0, "+") || p.is_p(0, "-") {
+                            let s = p.t[p.i].s;
+                            let e = p.t[p.i + 1].e;
+                            p.i += 2;
+                            span(sql, s, e)
+                        } else {
+                            let t = &p.t[p.i];
+                            p.i += 1;
+                            span(sql, t.s, t.e)
+                        };
+                        if let Some(c) = b.tab.cols.last_mut() { if c.generated == 0 { c.dflt = Some(d); } }
+                    }
+                    Some("NULL") => { p.i += 1; onconf(&mut p); }
+                    Some("NOT") if p.is_kw(1, "NULL") => {
+                        p.i += 2;
+                        let oc = onconf(&mut p);
+                        if let Some(c) = b.tab.cols.last_mut() { c.notnull = oc; }
+                    }
+                    Some("PRIMARY") => {
+                        p.i += 2;
+                        let desc = p.is_kw(0, "DESC");
+                        if p.is_kw(0, "ASC") || p.is_kw(0, "DESC") { p.i += 1; }
+                        let oc = onconf(&mut p);
+                        let ai = p.eat_kw("AUTOINCREMENT");
+                        b.add_primary_key(None, oc, ai, desc);
+                    }
+                    Some("UNIQUE") => {
+                        p.i += 1;
+                        let oc = onconf(&mut p);
+                        b.create_auto_index(None, oc, 1);
+                    }
+                    Some("CHECK") => { p.i += 1; p.skip_parens(); }
+                    Some("REFERENCES") => {
+                        p.i += 1;
+                        let to = dequote(p.text(0));
+                        p.i += 1;
+                        let to_cols = if p.is_p(0, "(") { Some(eidlist(&mut p)) } else { None };
+                        let (del, upd) = refargs(&mut p);
+                        let from = b.tab.cols.len() - 1;
+                        let c = to_cols.and_then(|v| v.into_iter().next());
+                        b.tab.fks.insert(0, Fk { to, cols: vec![(from, c)], on_delete: del, on_update: upd });
+                    }
+                    Some("NOT") | Some("DEFERRABLE") => { defer_subclause(&mut p); }
+                    Some("COLLATE") => {
+                        p.i += 1;
+                        let c = dequote(p.text(0));
+                        p.i += 1;
+                        if let Some(col) = b.tab.cols.last_mut() { col.coll = Some(c); }
+                    }
+                    Some("GENERATED") | Some("AS") => {
+                        if p.eat_kw("GENERATED") { p.i += 1; }
+                        p.eat_kw("AS");
+                        p.skip_parens();
+                        let mut g = 2; // VIRTUAL
+                        if p.peek().is_some_and(|t| t.t == T::Id) && !p.is_p(0, ",") {
+                            let w = p.text(0).to_ascii_lowercase();
+                            if w == "stored" { g = 3; p.i += 1; } else if w == "virtual" { p.i += 1; }
+                        }
+                        if let Some(c) = b.tab.cols.last_mut() { c.generated = g; c.dflt = None; }
+                    }
+                    _ => { p.i += 1; } // unknown: skip
+                }
+            }
+            if !p.eat_p(",") { continue; }
+        } else {
+            match p.peek().and_then(|t| t.kw) {
+                Some("CONSTRAINT") => { p.i += 2; continue; }
+                Some("PRIMARY") => {
+                    p.i += 2;
+                    let l = sortlist(&mut p);
+                    let oc = onconf(&mut p);
+                    let list = l.into_iter().map(|s| (s.name.unwrap_or_default(), s.coll, s.desc)).collect();
+                    b.add_primary_key(Some(list), oc, false, false);
+                }
+                Some("UNIQUE") => {
+                    p.i += 1;
+                    let l = sortlist(&mut p);
+                    let oc = onconf(&mut p);
+                    let list = l.into_iter().map(|s| (s.name.unwrap_or_default(), s.coll)).collect();
+                    b.create_auto_index(Some(list), oc, 1);
+                }
+                Some("CHECK") => { p.i += 1; p.skip_parens(); onconf(&mut p); }
+                Some("FOREIGN") => {
+                    p.i += 2;
+                    let from = eidlist(&mut p);
+                    p.eat_kw("REFERENCES");
+                    let to = dequote(p.text(0));
+                    p.i += 1;
+                    let to_cols = if p.is_p(0, "(") { Some(eidlist(&mut p)) } else { None };
+                    let (del, upd) = refargs(&mut p);
+                    defer_subclause(&mut p);
+                    let cols = from.iter().enumerate().map(|(k, f)| {
+                        (b.tab.col_index(f).unwrap_or(0), to_cols.as_ref().and_then(|v| v.get(k).cloned()))
+                    }).collect();
+                    b.tab.fks.insert(0, Fk { to, cols, on_delete: del, on_update: upd });
+                }
+                _ => { p.i += 1; }
+            }
+            p.eat_p(",");
+        }
+    }
+    let _ = &mut fk_pending;
+    // table options
+    let mut strict = false;
+    loop {
+        if p.at_end() { break; }
+        if p.eat_kw("WITHOUT") { p.i += 1; b.tab.without_rowid = true; continue; }
+        if p.text(0).eq_ignore_ascii_case("strict") { strict = true; }
+        p.i += 1;
+    }
+    if strict {
+        // sqlite3EndTable: in a STRICT table every PRIMARY KEY column but the rowid alias is NOT NULL
+        let ipk = b.tab.ipkey;
+        for (k, c) in b.tab.cols.iter_mut().enumerate() {
+            if c.ectype == 1 { c.affinity = AFF_BLOB; } // ANY in a STRICT table
+            if c.primkey && ipk != k as i32 && c.notnull == OE_NONE { c.notnull = OE_ABORT; }
+        }
+    }
+    if b.tab.without_rowid { convert_to_without_rowid(&mut b); }
+    Ok(b.tab)
+}
+
+/// convertToWithoutRowidTable
+fn convert_to_without_rowid(b: &mut Builder) {
+    for c in b.tab.cols.iter_mut() {
+        if c.primkey && c.notnull == OE_NONE { c.notnull = OE_ABORT; }
+    }
+    if b.tab.ipkey >= 0 {
+        let name = b.tab.cols[b.tab.ipkey as usize].name.clone();
+        b.tab.ipkey = -1;
+        b.create_auto_index(Some(vec![(name, None)]), OE_DEFAULT, 2);
+    } else if let Some(pk) = b.tab.indexes.iter_mut().find(|i| i.idx_type == 2) {
+        // remove duplicate columns from the PRIMARY KEY
+        let mut cols: Vec<i32> = vec![];
+        let mut colls: Vec<String> = vec![];
+        for (k, c) in pk.cols.iter().enumerate() {
+            if !cols.iter().zip(&colls).any(|(x, cl)| x == c && stricmp(cl, &pk.colls[k])) {
+                cols.push(*c);
+                colls.push(pk.colls[k].clone());
+            }
+        }
+        pk.cols = cols;
+        pk.colls = colls;
+    }
+}
+
+/// The top-level comma-separated arguments of a CREATE VIRTUAL TABLE, as SQLite collects them
+/// (each the text from its first to its last token).
+pub fn parse_create_vtab(sql: &str) -> Result<(String, String, Vec<String>), String> {
+    let mut p = P::new(sql);
+    p.eat_kw("CREATE");
+    p.eat_kw("VIRTUAL");
+    p.eat_kw("TABLE");
+    if p.is_kw(0, "IF") { p.i += 3; }
+    let mut name = dequote(p.text(0));
+    p.i += 1;
+    if p.eat_p(".") { name = dequote(p.text(0)); p.i += 1; }
+    p.eat_kw("USING");
+    let module = dequote(p.text(0));
+    p.i += 1;
+    let mut args = vec![];
+    if p.eat_p("(") {
+        let mut first: Option<usize> = None;
+        let mut last = 0;
+        let mut depth = 0;
+        while let Some(t) = p.peek().cloned() {
+            let s = t.text(sql);
+            if t.t == T::Punct && depth == 0 && (s == "," || s == ")") {
+                args.push(first.map(|f| sql[f..last].to_string()).unwrap_or_default());
+                first = None;
+                p.i += 1;
+                if s == ")" { break; }
+                continue;
+            }
+            if t.t == T::Punct && s == "(" { depth += 1; }
+            if t.t == T::Punct && s == ")" { depth -= 1; }
+            if first.is_none() { first = Some(t.s); }
+            last = t.e;
+            p.i += 1;
+        }
+    }
+    Ok((name, module, args))
+}
+
+/// %Q
+fn q(s: &str) -> String { format!("'{}'", s.replace('\'', "''")) }
+
+/// First token of an argument (fts3 column names, rtree column names), as written.
+fn first_token(s: &str) -> String {
+    let t = tokenize(s);
+    t.first().map(|t| t.text(s).to_string()).unwrap_or_default()
+}
+
+/// What the module's xConnect passes to sqlite3_declare_vtab, or the error SQLite reports.
+pub fn vtab_declaration(table: &str, module: &str, args: &[String]) -> Result<String, String> {
+    match module.to_ascii_lowercase().as_str() {
+        "fts5" => {
+            let mut cols = vec![];
+            for a in args {
+                // an option is "key = value"; a column is a name optionally followed by UNINDEXED
+                let toks = tokenize(a);
+                if toks.len() >= 2 && toks[1].text(a) == "=" { continue; }
+                cols.push(dequote(toks.first().map(|t| t.text(a)).unwrap_or("")));
+            }
+            let mut s = String::from("CREATE TABLE x(");
+            for (i, c) in cols.iter().enumerate() { if i > 0 { s.push_str(", "); } s.push_str(&q(c)); }
+            s.push_str(&format!(", {} HIDDEN, rank HIDDEN)", q(table)));
+            Ok(s)
+        }
+        "fts3" | "fts4" => {
+            let mut cols = vec![];
+            let mut langid: Option<String> = None;
+            for a in args {
+                let toks = tokenize(a);
+                if toks.len() >= 2 && toks[1].text(a) == "=" {
+                    if toks[0].text(a).eq_ignore_ascii_case("languageid") {
+                        langid = Some(dequote(&a[toks[2].s..]));
+                    }
+                    continue;
+                }
+                if toks.first().is_some_and(|t| t.text(a).eq_ignore_ascii_case("tokenize")) { continue; }
+                cols.push(dequote(&first_token(a)));
+            }
+            if cols.is_empty() { cols.push("content".into()); }
+            let mut zc = String::new();
+            for c in &cols { zc.push_str(&q(c)); zc.push_str(", "); }
+            Ok(format!("CREATE TABLE x({zc} {} HIDDEN, docid HIDDEN, {} HIDDEN)", q(table), q(langid.as_deref().unwrap_or("__langid"))))
+        }
+        "fts5vocab" => {
+            let ty = args.last().map(|a| dequote(a.trim())).unwrap_or_default().to_ascii_lowercase();
+            match ty.as_str() {
+                "col" => Ok("CREATE TABlE vocab(term, col, doc, cnt)".into()),
+                "row" => Ok("CREATE TABlE vocab(term, doc, cnt)".into()),
+                "instance" => Ok("CREATE TABlE vocab(term, doc, col, offset)".into()),
+                _ => Err(format!("fts5vocab: unknown table type: {ty}")),
+            }
+        }
+        "rtree" | "rtree_i32" => {
+            let int = module.eq_ignore_ascii_case("rtree_i32");
+            let mut s = format!("CREATE TABLE x({} INT", first_token(&args[0]));
+            for a in &args[1..] {
+                if let Some(r) = a.strip_prefix('+') {
+                    s.push_str(&format!(",{}", first_token(r)));
+                } else {
+                    s.push_str(&format!(",{} {}", first_token(a), if int { "INT" } else { "REAL" }));
+                }
+            }
+            s.push_str(");");
+            Ok(s)
+        }
+        _ => Err(format!("no such module: {module}")),
+    }
+}
+
+/// Columns of a virtual table: the declaration parsed, HIDDEN words taken out of the types
+/// (vtabCallConstructor).
+pub fn vtab_columns(table: &str, module: &str, args: &[String]) -> Result<Vec<Column>, String> {
+    let decl = vtab_declaration(table, module, args)?;
+    let t = parse_create_table(&decl, true)?;
+    let mut cols = t.cols;
+    for c in cols.iter_mut() {
+        let ty = c.decltype().unwrap_or_default();
+        let lower = ty.to_ascii_lowercase();
+        let b = lower.as_bytes();
+        let mut found = None;
+        for i in 0..b.len() {
+            if lower[i..].starts_with("hidden") && (i == 0 || b[i - 1] == b' ') && (i + 6 == b.len() || b[i + 6] == b' ') {
+                found = Some(i);
+                break;
+            }
+        }
+        if let Some(i) = found {
+            let mut nt = ty.clone();
+            let ndel = 6 + if i + 6 < ty.len() { 1 } else { 0 };
+            nt.replace_range(i..i + ndel, "");
+            if nt.len() == i && i > 0 { nt.truncate(i - 1); }
+            c.hidden = true;
+            c.typ = if nt.is_empty() && c.ectype == 0 { None } else { Some(nt) };
+            c.ectype = 0;
+        }
+    }
+    Ok(cols)
+}
+
+/// Apply one CREATE INDEX from sqlite_schema to its table (sqlite3CreateIndex during init).
+pub fn apply_create_index(tables: &mut [Table], sql: &str) -> Result<(), String> {
+    let mut p = P::new(sql);
+    p.eat_kw("CREATE");
+    let unique = p.eat_kw("UNIQUE");
+    p.eat_kw("INDEX");
+    if p.is_kw(0, "IF") { p.i += 3; }
+    let mut name = dequote(p.text(0));
+    p.i += 1;
+    if p.eat_p(".") { name = dequote(p.text(0)); p.i += 1; }
+    p.eat_kw("ON");
+    let tname = dequote(p.text(0));
+    p.i += 1;
+    let items = sortlist(&mut p);
+    let partial = p.is_kw(0, "WHERE");
+    let Some(tab) = tables.iter_mut().find(|t| stricmp(&t.name, &tname)) else { return Ok(()) };
+    let mut cols = vec![];
+    let mut colls = vec![];
+    for it in &items {
+        let j = match &it.name {
+            Some(n) => match tab.col_index(n) {
+                Some(j) => j as i32,
+                None if ["rowid", "oid", "_rowid_"].iter().any(|r| stricmp(r, n)) && !tab.without_rowid => tab.ipkey,
+                None => -2,
+            },
+            None => -2,
+        };
+        cols.push(j);
+        let c = it.coll.clone().or_else(|| if j >= 0 { tab.cols[j as usize].coll.clone() } else { None });
+        colls.push(c.unwrap_or_else(|| "BINARY".into()));
+    }
+    let on_error = if unique { OE_ABORT } else { OE_NONE };
+    tab.indexes.insert(0, Index { name, cols, colls, on_error, idx_type: 0, partial });
+    reorder_replace(&mut tab.indexes);
+    Ok(())
+}

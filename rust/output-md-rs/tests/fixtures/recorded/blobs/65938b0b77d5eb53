@@ -1,0 +1,1032 @@
+diff 'tbls doc pg://postgres:*****@localhost:55418/testdb?sslmode=disable' 'tbls doc pg://postgres:*****@localhost:55413/testdb?sslmode=disable'
+--- tbls doc pg://postgres:*****@localhost:55418/testdb?sslmode=disable
++++ tbls doc pg://postgres:*****@localhost:55413/testdb?sslmode=disable
+@@ -4,225 +4,46 @@
+ 
+ | Name | Columns | Comment | Type |
+ | ---- | ------- | ------- | ---- |
+-| [public.rooms](public.rooms.md) | 3 | Rooms with a temporal primary key | BASE TABLE |
+-| [public.reservations](public.reservations.md) | 3 | Reservations with a temporal foreign key | BASE TABLE |
++| [public.users](public.users.md) | 6 | Users table | BASE TABLE |
++| [public.user_options](public.user_options.md) | 4 | User options table | BASE TABLE |
++| [public.user_access_logs](public.user_access_logs.md) | 3 |  | BASE TABLE |
++| [public.posts](public.posts.md) | 8 | Posts table | BASE TABLE |
++| [public.comments](public.comments.md) | 7 | Comments<br />Multi-line<br />table<br />comment | BASE TABLE |
++| [public.comment_stars](public.comment_stars.md) | 6 |  | BASE TABLE |
++| [public.logs](public.logs.md) | 7 |  | BASE TABLE |
++| [public.post_comments](public.post_comments.md) | 7 |  | VIEW |
++| [public.post_comment_stars](public.post_comment_stars.md) | 5 |  | MATERIALIZED VIEW |
++| [public.CamelizeTable](public.CamelizeTable.md) | 2 |  | BASE TABLE |
++| [public.hyphen-table](public.hyphen-table.md) | 4 |  | BASE TABLE |
++| [administrator.blogs](administrator.blogs.md) | 6 |  | BASE TABLE |
++| [backup.blogs](backup.blogs.md) | 5 |  | BASE TABLE |
++| [backup.blog_options](backup.blog_options.md) | 4 |  | BASE TABLE |
++| [time.bar](time.bar.md) | 1 |  | BASE TABLE |
++| [time.hyphenated-table](time.hyphenated-table.md) | 1 |  | BASE TABLE |
++| [time.referencing](time.referencing.md) | 3 |  | BASE TABLE |
+ 
+ ## Stored procedures and functions
+ 
+ | Name | ReturnType | Arguments | Type |
+ | ---- | ------- | ------- | ---- |
+-| public.gbtreekey4_in | gbtreekey4 | cstring | FUNCTION |
+-| public.gbtreekey4_out | cstring | gbtreekey4 | FUNCTION |
+-| public.gbtreekey8_in | gbtreekey8 | cstring | FUNCTION |
+-| public.gbtreekey8_out | cstring | gbtreekey8 | FUNCTION |
+-| public.gbtreekey16_in | gbtreekey16 | cstring | FUNCTION |
+-| public.gbtreekey16_out | cstring | gbtreekey16 | FUNCTION |
+-| public.gbtreekey32_in | gbtreekey32 | cstring | FUNCTION |
+-| public.gbtreekey32_out | cstring | gbtreekey32 | FUNCTION |
+-| public.gbtreekey_var_in | gbtreekey_var | cstring | FUNCTION |
+-| public.gbtreekey_var_out | cstring | gbtreekey_var | FUNCTION |
+-| public.cash_dist | money | money, money | FUNCTION |
+-| public.date_dist | int4 | date, date | FUNCTION |
+-| public.float4_dist | float4 | real, real | FUNCTION |
+-| public.float8_dist | float8 | double precision, double precision | FUNCTION |
+-| public.int2_dist | int2 | smallint, smallint | FUNCTION |
+-| public.int4_dist | int4 | integer, integer | FUNCTION |
+-| public.int8_dist | int8 | bigint, bigint | FUNCTION |
+-| public.interval_dist | interval | interval, interval | FUNCTION |
+-| public.oid_dist | oid | oid, oid | FUNCTION |
+-| public.time_dist | interval | time without time zone, time without time zone | FUNCTION |
+-| public.ts_dist | interval | timestamp without time zone, timestamp without time zone | FUNCTION |
+-| public.tstz_dist | interval | timestamp with time zone, timestamp with time zone | FUNCTION |
+-| public.gbt_oid_consistent | bool | internal, oid, smallint, oid, internal | FUNCTION |
+-| public.gbt_oid_distance | float8 | internal, oid, smallint, oid, internal | FUNCTION |
+-| public.gbt_oid_fetch | internal | internal | FUNCTION |
+-| public.gbt_oid_compress | internal | internal | FUNCTION |
+-| public.gbt_decompress | internal | internal | FUNCTION |
+-| public.gbt_var_decompress | internal | internal | FUNCTION |
+-| public.gbt_var_fetch | internal | internal | FUNCTION |
+-| public.gbt_oid_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_oid_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_oid_union | gbtreekey8 | internal, internal | FUNCTION |
+-| public.gbt_oid_same | internal | gbtreekey8, gbtreekey8, internal | FUNCTION |
+-| public.gbt_int2_consistent | bool | internal, smallint, smallint, oid, internal | FUNCTION |
+-| public.gbt_int2_distance | float8 | internal, smallint, smallint, oid, internal | FUNCTION |
+-| public.gbt_int2_compress | internal | internal | FUNCTION |
+-| public.gbt_int2_fetch | internal | internal | FUNCTION |
+-| public.gbt_int2_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_int2_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_int2_union | gbtreekey4 | internal, internal | FUNCTION |
+-| public.gbt_int2_same | internal | gbtreekey4, gbtreekey4, internal | FUNCTION |
+-| public.gbt_int4_consistent | bool | internal, integer, smallint, oid, internal | FUNCTION |
+-| public.gbt_int4_distance | float8 | internal, integer, smallint, oid, internal | FUNCTION |
+-| public.gbt_int4_compress | internal | internal | FUNCTION |
+-| public.gbt_int4_fetch | internal | internal | FUNCTION |
+-| public.gbt_int4_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_int4_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_int4_union | gbtreekey8 | internal, internal | FUNCTION |
+-| public.gbt_int4_same | internal | gbtreekey8, gbtreekey8, internal | FUNCTION |
+-| public.gbt_int8_consistent | bool | internal, bigint, smallint, oid, internal | FUNCTION |
+-| public.gbt_int8_distance | float8 | internal, bigint, smallint, oid, internal | FUNCTION |
+-| public.gbt_int8_compress | internal | internal | FUNCTION |
+-| public.gbt_int8_fetch | internal | internal | FUNCTION |
+-| public.gbt_int8_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_int8_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_int8_union | gbtreekey16 | internal, internal | FUNCTION |
+-| public.gbt_int8_same | internal | gbtreekey16, gbtreekey16, internal | FUNCTION |
+-| public.gbt_float4_consistent | bool | internal, real, smallint, oid, internal | FUNCTION |
+-| public.gbt_float4_distance | float8 | internal, real, smallint, oid, internal | FUNCTION |
+-| public.gbt_float4_compress | internal | internal | FUNCTION |
+-| public.gbt_float4_fetch | internal | internal | FUNCTION |
+-| public.gbt_float4_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_float4_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_float4_union | gbtreekey8 | internal, internal | FUNCTION |
+-| public.gbt_float4_same | internal | gbtreekey8, gbtreekey8, internal | FUNCTION |
+-| public.gbt_float8_consistent | bool | internal, double precision, smallint, oid, internal | FUNCTION |
+-| public.gbt_float8_distance | float8 | internal, double precision, smallint, oid, internal | FUNCTION |
+-| public.gbt_float8_compress | internal | internal | FUNCTION |
+-| public.gbt_float8_fetch | internal | internal | FUNCTION |
+-| public.gbt_float8_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_float8_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_float8_union | gbtreekey16 | internal, internal | FUNCTION |
+-| public.gbt_float8_same | internal | gbtreekey16, gbtreekey16, internal | FUNCTION |
+-| public.gbt_ts_consistent | bool | internal, timestamp without time zone, smallint, oid, internal | FUNCTION |
+-| public.gbt_ts_distance | float8 | internal, timestamp without time zone, smallint, oid, internal | FUNCTION |
+-| public.gbt_tstz_consistent | bool | internal, timestamp with time zone, smallint, oid, internal | FUNCTION |
+-| public.gbt_tstz_distance | float8 | internal, timestamp with time zone, smallint, oid, internal | FUNCTION |
+-| public.gbt_ts_compress | internal | internal | FUNCTION |
+-| public.gbt_tstz_compress | internal | internal | FUNCTION |
+-| public.gbt_ts_fetch | internal | internal | FUNCTION |
+-| public.gbt_ts_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_ts_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_ts_union | gbtreekey16 | internal, internal | FUNCTION |
+-| public.gbt_ts_same | internal | gbtreekey16, gbtreekey16, internal | FUNCTION |
+-| public.gbt_time_consistent | bool | internal, time without time zone, smallint, oid, internal | FUNCTION |
+-| public.gbt_time_distance | float8 | internal, time without time zone, smallint, oid, internal | FUNCTION |
+-| public.gbt_timetz_consistent | bool | internal, time with time zone, smallint, oid, internal | FUNCTION |
+-| public.gbt_time_compress | internal | internal | FUNCTION |
+-| public.gbt_timetz_compress | internal | internal | FUNCTION |
+-| public.gbt_time_fetch | internal | internal | FUNCTION |
+-| public.gbt_time_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_time_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_time_union | gbtreekey16 | internal, internal | FUNCTION |
+-| public.gbt_time_same | internal | gbtreekey16, gbtreekey16, internal | FUNCTION |
+-| public.gbt_date_consistent | bool | internal, date, smallint, oid, internal | FUNCTION |
+-| public.gbt_date_distance | float8 | internal, date, smallint, oid, internal | FUNCTION |
+-| public.gbt_date_compress | internal | internal | FUNCTION |
+-| public.gbt_date_fetch | internal | internal | FUNCTION |
+-| public.gbt_date_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_date_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_date_union | gbtreekey8 | internal, internal | FUNCTION |
+-| public.gbt_date_same | internal | gbtreekey8, gbtreekey8, internal | FUNCTION |
+-| public.gbt_intv_consistent | bool | internal, interval, smallint, oid, internal | FUNCTION |
+-| public.gbt_intv_distance | float8 | internal, interval, smallint, oid, internal | FUNCTION |
+-| public.gbt_intv_compress | internal | internal | FUNCTION |
+-| public.gbt_intv_decompress | internal | internal | FUNCTION |
+-| public.gbt_intv_fetch | internal | internal | FUNCTION |
+-| public.gbt_intv_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_intv_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_intv_union | gbtreekey32 | internal, internal | FUNCTION |
+-| public.gbt_intv_same | internal | gbtreekey32, gbtreekey32, internal | FUNCTION |
+-| public.gbt_cash_consistent | bool | internal, money, smallint, oid, internal | FUNCTION |
+-| public.gbt_cash_distance | float8 | internal, money, smallint, oid, internal | FUNCTION |
+-| public.gbt_cash_compress | internal | internal | FUNCTION |
+-| public.gbt_cash_fetch | internal | internal | FUNCTION |
+-| public.gbt_cash_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_cash_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_cash_union | gbtreekey16 | internal, internal | FUNCTION |
+-| public.gbt_cash_same | internal | gbtreekey16, gbtreekey16, internal | FUNCTION |
+-| public.gbt_macad_consistent | bool | internal, macaddr, smallint, oid, internal | FUNCTION |
+-| public.gbt_macad_compress | internal | internal | FUNCTION |
+-| public.gbt_macad_fetch | internal | internal | FUNCTION |
+-| public.gbt_macad_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_macad_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_macad_union | gbtreekey16 | internal, internal | FUNCTION |
+-| public.gbt_macad_same | internal | gbtreekey16, gbtreekey16, internal | FUNCTION |
+-| public.gbt_text_consistent | bool | internal, text, smallint, oid, internal | FUNCTION |
+-| public.gbt_bpchar_consistent | bool | internal, character, smallint, oid, internal | FUNCTION |
+-| public.gbt_text_compress | internal | internal | FUNCTION |
+-| public.gbt_bpchar_compress | internal | internal | FUNCTION |
+-| public.gbt_text_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_text_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_text_union | gbtreekey_var | internal, internal | FUNCTION |
+-| public.gbt_text_same | internal | gbtreekey_var, gbtreekey_var, internal | FUNCTION |
+-| public.gbt_bytea_consistent | bool | internal, bytea, smallint, oid, internal | FUNCTION |
+-| public.gbt_bytea_compress | internal | internal | FUNCTION |
+-| public.gbt_bytea_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_bytea_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_bytea_union | gbtreekey_var | internal, internal | FUNCTION |
+-| public.gbt_bytea_same | internal | gbtreekey_var, gbtreekey_var, internal | FUNCTION |
+-| public.gbt_numeric_consistent | bool | internal, numeric, smallint, oid, internal | FUNCTION |
+-| public.gbt_numeric_compress | internal | internal | FUNCTION |
+-| public.gbt_numeric_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_numeric_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_numeric_union | gbtreekey_var | internal, internal | FUNCTION |
+-| public.gbt_numeric_same | internal | gbtreekey_var, gbtreekey_var, internal | FUNCTION |
+-| public.gbt_bit_consistent | bool | internal, bit, smallint, oid, internal | FUNCTION |
+-| public.gbt_bit_compress | internal | internal | FUNCTION |
+-| public.gbt_bit_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_bit_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_bit_union | gbtreekey_var | internal, internal | FUNCTION |
+-| public.gbt_bit_same | internal | gbtreekey_var, gbtreekey_var, internal | FUNCTION |
+-| public.gbt_inet_consistent | bool | internal, inet, smallint, oid, internal | FUNCTION |
+-| public.gbt_inet_compress | internal | internal | FUNCTION |
+-| public.gbt_inet_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_inet_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_inet_union | gbtreekey16 | internal, internal | FUNCTION |
+-| public.gbt_inet_same | internal | gbtreekey16, gbtreekey16, internal | FUNCTION |
+-| public.gbt_uuid_consistent | bool | internal, uuid, smallint, oid, internal | FUNCTION |
+-| public.gbt_uuid_fetch | internal | internal | FUNCTION |
+-| public.gbt_uuid_compress | internal | internal | FUNCTION |
+-| public.gbt_uuid_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_uuid_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_uuid_union | gbtreekey32 | internal, internal | FUNCTION |
+-| public.gbt_uuid_same | internal | gbtreekey32, gbtreekey32, internal | FUNCTION |
+-| public.gbt_macad8_consistent | bool | internal, macaddr8, smallint, oid, internal | FUNCTION |
+-| public.gbt_macad8_compress | internal | internal | FUNCTION |
+-| public.gbt_macad8_fetch | internal | internal | FUNCTION |
+-| public.gbt_macad8_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_macad8_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_macad8_union | gbtreekey16 | internal, internal | FUNCTION |
+-| public.gbt_macad8_same | internal | gbtreekey16, gbtreekey16, internal | FUNCTION |
+-| public.gbt_enum_consistent | bool | internal, anyenum, smallint, oid, internal | FUNCTION |
+-| public.gbt_enum_compress | internal | internal | FUNCTION |
+-| public.gbt_enum_fetch | internal | internal | FUNCTION |
+-| public.gbt_enum_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_enum_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_enum_union | gbtreekey8 | internal, internal | FUNCTION |
+-| public.gbt_enum_same | internal | gbtreekey8, gbtreekey8, internal | FUNCTION |
+-| public.gbtreekey2_in | gbtreekey2 | cstring | FUNCTION |
+-| public.gbtreekey2_out | cstring | gbtreekey2 | FUNCTION |
+-| public.gbt_bool_consistent | bool | internal, boolean, smallint, oid, internal | FUNCTION |
+-| public.gbt_bool_compress | internal | internal | FUNCTION |
+-| public.gbt_bool_fetch | internal | internal | FUNCTION |
+-| public.gbt_bool_penalty | internal | internal, internal, internal | FUNCTION |
+-| public.gbt_bool_picksplit | internal | internal, internal | FUNCTION |
+-| public.gbt_bool_union | gbtreekey2 | internal, internal | FUNCTION |
+-| public.gbt_bool_same | internal | gbtreekey2, gbtreekey2, internal | FUNCTION |
+-| public.gbt_bit_sortsupport | void | internal | FUNCTION |
+-| public.gbt_varbit_sortsupport | void | internal | FUNCTION |
+-| public.gbt_bool_sortsupport | void | internal | FUNCTION |
+-| public.gbt_bytea_sortsupport | void | internal | FUNCTION |
+-| public.gbt_cash_sortsupport | void | internal | FUNCTION |
+-| public.gbt_date_sortsupport | void | internal | FUNCTION |
+-| public.gbt_enum_sortsupport | void | internal | FUNCTION |
+-| public.gbt_float4_sortsupport | void | internal | FUNCTION |
+-| public.gbt_float8_sortsupport | void | internal | FUNCTION |
+-| public.gbt_inet_sortsupport | void | internal | FUNCTION |
+-| public.gbt_int2_sortsupport | void | internal | FUNCTION |
+-| public.gbt_int4_sortsupport | void | internal | FUNCTION |
+-| public.gbt_int8_sortsupport | void | internal | FUNCTION |
+-| public.gbt_intv_sortsupport | void | internal | FUNCTION |
+-| public.gbt_macaddr_sortsupport | void | internal | FUNCTION |
+-| public.gbt_macad8_sortsupport | void | internal | FUNCTION |
+-| public.gbt_numeric_sortsupport | void | internal | FUNCTION |
+-| public.gbt_oid_sortsupport | void | internal | FUNCTION |
+-| public.gbt_text_sortsupport | void | internal | FUNCTION |
+-| public.gbt_bpchar_sortsupport | void | internal | FUNCTION |
+-| public.gbt_time_sortsupport | void | internal | FUNCTION |
+-| public.gbt_ts_sortsupport | void | internal | FUNCTION |
+-| public.gbt_uuid_sortsupport | void | internal | FUNCTION |
+-| public.gist_translate_cmptype_btree | int2 | integer | FUNCTION |
++| public.uuid_nil | uuid |  | FUNCTION |
++| public.uuid_ns_dns | uuid |  | FUNCTION |
++| public.uuid_ns_url | uuid |  | FUNCTION |
++| public.uuid_ns_oid | uuid |  | FUNCTION |
++| public.uuid_ns_x500 | uuid |  | FUNCTION |
++| public.uuid_generate_v1 | uuid |  | FUNCTION |
++| public.uuid_generate_v1mc | uuid |  | FUNCTION |
++| public.uuid_generate_v3 | uuid | namespace uuid, name text | FUNCTION |
++| public.uuid_generate_v4 | uuid |  | FUNCTION |
++| public.uuid_generate_v5 | uuid | namespace uuid, name text | FUNCTION |
++| public.update_updated | trigger |  | FUNCTION |
++| public.reset_comment | void | IN comment_id integer | PROCEDURE |
++
++## Enums
++
++| Name | Values |
++| ---- | ------- |
++| public.post_types | public, private, draft |
+ 
+ ## Relations
+ 
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.rooms' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.rooms'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.rooms
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.rooms
+@@ -1,37 +1 @@
+-# public.rooms
+ 
+-## Description
+-
+-Rooms with a temporal primary key
+-
+-## Columns
+-
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| id | integer |  | false | [public.reservations](public.reservations.md) |  |  |
+-| valid_at | daterange |  | false | [public.reservations](public.reservations.md) |  |  |
+-| name | text |  | false |  |  |  |
+-
+-## Constraints
+-
+-| Name | Type | Definition |
+-| ---- | ---- | ---------- |
+-| rooms_id_not_null | n | NOT NULL id |
+-| rooms_name_not_null | n | NOT NULL name |
+-| rooms_valid_at_not_null | n | NOT NULL valid_at |
+-| rooms_pk | PRIMARY KEY | PRIMARY KEY (id, valid_at WITHOUT OVERLAPS) |
+-
+-## Indexes
+-
+-| Name | Definition |
+-| ---- | ---------- |
+-| rooms_pk | CREATE UNIQUE INDEX rooms_pk ON public.rooms USING gist (id, valid_at) |
+-
+-## Relations
+-
+-![er](public.rooms.svg)
+-
+----
+-
+-> Generated by [tbls](https://github.com/k1LoW/tbls)
+-
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.reservations' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.reservations'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.reservations
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.reservations
+@@ -1,38 +1 @@
+-# public.reservations
+ 
+-## Description
+-
+-Reservations with a temporal foreign key
+-
+-## Columns
+-
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| id | integer |  | false |  |  |  |
+-| room_id | integer |  | false |  | [public.rooms](public.rooms.md) |  |
+-| during | daterange |  | false |  | [public.rooms](public.rooms.md) |  |
+-
+-## Constraints
+-
+-| Name | Type | Definition |
+-| ---- | ---- | ---------- |
+-| reservations_during_not_null | n | NOT NULL during |
+-| reservations_id_not_null | n | NOT NULL id |
+-| reservations_room_id_not_null | n | NOT NULL room_id |
+-| reservations_room_id_fk | FOREIGN KEY | FOREIGN KEY (room_id, PERIOD during) REFERENCES rooms(id, PERIOD valid_at) |
+-| reservations_pk | PRIMARY KEY | PRIMARY KEY (id, during WITHOUT OVERLAPS) |
+-
+-## Indexes
+-
+-| Name | Definition |
+-| ---- | ---------- |
+-| reservations_pk | CREATE UNIQUE INDEX reservations_pk ON public.reservations USING gist (id, during) |
+-
+-## Relations
+-
+-![er](public.reservations.svg)
+-
+----
+-
+-> Generated by [tbls](https://github.com/k1LoW/tbls)
+-
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.users' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.users'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.users
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.users
+@@ -1 +1,48 @@
++# public.users
+ 
++## Description
++
++Users table
++
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | integer | nextval('users_id_seq'::regclass) | false | [public.user_options](public.user_options.md) [public.user_access_logs](public.user_access_logs.md) [public.posts](public.posts.md) [public.comments](public.comments.md) [public.comment_stars](public.comment_stars.md) [administrator.blogs](administrator.blogs.md) |  |  |
++| username | varchar(50) |  | false |  |  |  |
++| password | varchar(50) |  | false |  |  |  |
++| email | varchar(355) |  | false |  |  | ex. user@example.com |
++| created | timestamp without time zone |  | false |  |  |  |
++| updated | timestamp without time zone |  | true |  |  |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| users_username_check | CHECK | CHECK ((char_length((username)::text) > 4)) |
++| users_pkey | PRIMARY KEY | PRIMARY KEY (id) |
++| users_username_key | UNIQUE | UNIQUE (username) |
++| users_email_key | UNIQUE | UNIQUE (email) |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| users_pkey | CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id) |
++| users_username_key | CREATE UNIQUE INDEX users_username_key ON public.users USING btree (username) |
++| users_email_key | CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email) |
++
++## Triggers
++
++| Name | Definition | Comment |
++| ---- | ---------- | ------- |
++| update_users_updated | CREATE TRIGGER update_users_updated AFTER INSERT OR UPDATE ON public.users FOR EACH ROW EXECUTE FUNCTION update_updated() | Update updated when users insert or update |
++
++## Relations
++
++![er](public.users.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.user_options' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.user_options'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.user_options
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.user_options
+@@ -1 +1,36 @@
++# public.user_options
+ 
++## Description
++
++User options table
++
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| user_id | integer |  | false |  | [public.users](public.users.md) |  |
++| show_email | boolean | false | false |  |  |  |
++| created | timestamp without time zone |  | false |  |  |  |
++| updated | timestamp without time zone |  | true |  |  |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| user_options_user_id_fk | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE |
++| user_options_pkey | PRIMARY KEY | PRIMARY KEY (user_id) |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| user_options_pkey | CREATE UNIQUE INDEX user_options_pkey ON public.user_options USING btree (user_id) |
++
++## Relations
++
++![er](public.user_options.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.user_access_logs' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.user_access_logs'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.user_access_logs
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.user_access_logs
+@@ -1 +1,31 @@
++# public.user_access_logs
+ 
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| user_id | integer |  | false |  | [public.users](public.users.md) |  |
++| ua | text |  | true |  |  |  |
++| created | timestamp without time zone |  | false |  |  |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| user_access_log_user_id_fk | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE |
++| user_access_logs_pkey | PRIMARY KEY | PRIMARY KEY (user_id) |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| user_access_logs_pkey | CREATE UNIQUE INDEX user_access_logs_pkey ON public.user_access_logs USING btree (user_id) |
++
++## Relations
++
++![er](public.user_access_logs.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.posts' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.posts'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.posts
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.posts
+@@ -1 +1,50 @@
++# public.posts
+ 
++## Description
++
++Posts table
++
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | bigint | nextval('posts_id_seq'::regclass) | false | [public.comments](public.comments.md) |  |  |
++| user_id | integer |  | false |  | [public.users](public.users.md) |  |
++| title | varchar(255) | 'Untitled'::character varying | false |  |  |  |
++| body | text |  | false |  |  |  |
++| post_type | post_types |  | false |  |  | public/private/draft |
++| labels | varchar(50)[] |  | true |  |  |  |
++| created | timestamp without time zone |  | false |  |  |  |
++| updated | timestamp without time zone |  | true |  |  |  |
++
++## Constraints
++
++| Name | Type | Definition | Comment |
++| ---- | ---- | ---------- | ------- |
++| update_posts_updated | TRIGGER | CREATE CONSTRAINT TRIGGER update_posts_updated AFTER INSERT OR UPDATE ON public.posts NOT DEFERRABLE INITIALLY IMMEDIATE FOR EACH ROW EXECUTE FUNCTION update_updated() |  |
++| posts_user_id_fk | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL (user_id) | posts -> users |
++| posts_id_pk | PRIMARY KEY | PRIMARY KEY (id) |  |
++| posts_user_id_title_key | UNIQUE | UNIQUE (user_id, title) |  |
++
++## Indexes
++
++| Name | Definition | Comment |
++| ---- | ---------- | ------- |
++| posts_id_pk | CREATE UNIQUE INDEX posts_id_pk ON public.posts USING btree (id) |  |
++| posts_user_id_title_key | CREATE UNIQUE INDEX posts_user_id_title_key ON public.posts USING btree (user_id, title) |  |
++| posts_user_id_idx | CREATE INDEX posts_user_id_idx ON public.posts USING btree (user_id) | posts.user_id index |
++
++## Triggers
++
++| Name | Definition |
++| ---- | ---------- |
++| update_posts_updated | CREATE CONSTRAINT TRIGGER update_posts_updated AFTER INSERT OR UPDATE ON public.posts NOT DEFERRABLE INITIALLY IMMEDIATE FOR EACH ROW EXECUTE FUNCTION update_updated() |
++
++## Relations
++
++![er](public.posts.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.comments' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.comments'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.comments
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.comments
+@@ -1 +1,46 @@
++# public.comments
+ 
++## Description
++
++Comments  
++Multi-line  
++table  
++comment
++
++## Columns
++
++| Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- |
++| id | bigint | nextval('comments_id_seq'::regclass) | false |  |  |  |  |
++| post_id | bigint |  | false |  | [public.comment_stars](public.comment_stars.md) | [public.posts](public.posts.md) |  |
++| user_id | integer |  | false |  | [public.comment_stars](public.comment_stars.md) | [public.users](public.users.md) |  |
++| comment | text |  | false |  |  |  | Comment<br />Multi-line<br />column<br />comment |
++| post_id_desc | bigint |  | true | GENERATED ALWAYS AS (post_id * '-1'::integer) STORED |  |  |  |
++| created | timestamp without time zone |  | false |  |  |  |  |
++| updated | timestamp without time zone |  | true |  |  |  |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| comments_user_id_fk | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users(id) |
++| comments_post_id_fk | FOREIGN KEY | FOREIGN KEY (post_id) REFERENCES posts(id) |
++| comments_id_pk | PRIMARY KEY | PRIMARY KEY (id) |
++| comments_post_id_user_id_key | UNIQUE | UNIQUE (post_id, user_id) |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| comments_id_pk | CREATE UNIQUE INDEX comments_id_pk ON public.comments USING btree (id) |
++| comments_post_id_user_id_key | CREATE UNIQUE INDEX comments_post_id_user_id_key ON public.comments USING btree (post_id, user_id) |
++| comments_post_id_user_id_idx | CREATE INDEX comments_post_id_user_id_idx ON public.comments USING btree (post_id, user_id) |
++
++## Relations
++
++![er](public.comments.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.comment_stars' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.comment_stars'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.comment_stars
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.comment_stars
+@@ -1 +1,35 @@
++# public.comment_stars
+ 
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | uuid | uuid_generate_v4() | false |  |  |  |
++| user_id | integer |  | false |  |  |  |
++| comment_post_id | bigint |  | false |  | [public.comments](public.comments.md) |  |
++| comment_user_id | integer |  | false |  | [public.users](public.users.md) [public.comments](public.comments.md) |  |
++| created | timestamp without time zone |  | false |  |  |  |
++| updated | timestamp without time zone |  | true |  |  |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| comment_stars_user_id_fk | FOREIGN KEY | FOREIGN KEY (comment_user_id) REFERENCES users(id) |
++| comment_stars_user_id_post_id_fk | FOREIGN KEY | FOREIGN KEY (comment_post_id, comment_user_id) REFERENCES comments(post_id, user_id) |
++| comment_stars_user_id_comment_post_id_comment_user_id_key | UNIQUE | UNIQUE (user_id, comment_post_id, comment_user_id) |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| comment_stars_user_id_comment_post_id_comment_user_id_key | CREATE UNIQUE INDEX comment_stars_user_id_comment_post_id_comment_user_id_key ON public.comment_stars USING btree (user_id, comment_post_id, comment_user_id) |
++
++## Relations
++
++![er](public.comment_stars.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.logs' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.logs'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.logs
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.logs
+@@ -1 +1,22 @@
++# public.logs
+ 
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | uuid | uuid_generate_v4() | false |  |  |  |
++| user_id | integer |  | false |  |  |  |
++| post_id | bigint |  | true |  |  |  |
++| comment_id | bigint |  | true |  |  |  |
++| comment_star_id | uuid |  | true |  |  |  |
++| payload | text |  | true |  |  |  |
++| created | timestamp without time zone |  | false |  |  |  |
++
++## Relations
++
++![er](public.logs.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.post_comments' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.post_comments'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.post_comments
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.post_comments
+@@ -1 +1,53 @@
++# public.post_comments
+ 
++## Description
++
++<details>
++<summary><strong>Table Definition</strong></summary>
++
++```sql
++CREATE VIEW post_comments AS (
++ SELECT c.id,
++    p.title,
++    u.username AS post_user,
++    c.comment,
++    u2.username AS comment_user,
++    c.created,
++    c.updated
++   FROM (((posts p
++     LEFT JOIN comments c ON ((p.id = c.post_id)))
++     LEFT JOIN users u ON ((u.id = p.user_id)))
++     LEFT JOIN users u2 ON ((u2.id = c.user_id)))
++)
++```
++
++</details>
++
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | bigint |  | true |  |  |  |
++| title | varchar(255) |  | true |  |  |  |
++| post_user | varchar(50) |  | true |  |  |  |
++| comment | text |  | true |  |  |  |
++| comment_user | varchar(50) |  | true |  |  |  |
++| created | timestamp without time zone |  | true |  |  |  |
++| updated | timestamp without time zone |  | true |  |  |  |
++
++## Referenced Tables
++
++| Name | Columns | Comment | Type |
++| ---- | ------- | ------- | ---- |
++| [public.posts](public.posts.md) | 8 | Posts table | BASE TABLE |
++| [public.comments](public.comments.md) | 7 | Comments<br />Multi-line<br />table<br />comment | BASE TABLE |
++| [public.users](public.users.md) | 6 | Users table | BASE TABLE |
++
++## Relations
++
++![er](public.post_comments.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.post_comment_stars' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.post_comment_stars'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.post_comment_stars
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.post_comment_stars
+@@ -1 +1,49 @@
++# public.post_comment_stars
+ 
++## Description
++
++<details>
++<summary><strong>Table Definition</strong></summary>
++
++```sql
++CREATE MATERIALIZED VIEW post_comment_stars AS (
++ SELECT cs.id,
++    cu.username AS comment_user,
++    csu.username AS comment_star_user,
++    cs.created,
++    cs.updated
++   FROM (((comments c
++     LEFT JOIN comment_stars cs ON (((cs.comment_post_id = c.id) AND (cs.comment_user_id = c.user_id))))
++     LEFT JOIN users cu ON ((cu.id = cs.comment_user_id)))
++     LEFT JOIN users csu ON ((csu.id = cs.user_id)))
++)
++```
++
++</details>
++
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | uuid |  | true |  |  |  |
++| comment_user | varchar(50) |  | true |  |  |  |
++| comment_star_user | varchar(50) |  | true |  |  |  |
++| created | timestamp without time zone |  | true |  |  |  |
++| updated | timestamp without time zone |  | true |  |  |  |
++
++## Referenced Tables
++
++| Name | Columns | Comment | Type |
++| ---- | ------- | ------- | ---- |
++| [public.comments](public.comments.md) | 7 | Comments<br />Multi-line<br />table<br />comment | BASE TABLE |
++| [public.comment_stars](public.comment_stars.md) | 6 |  | BASE TABLE |
++| [public.users](public.users.md) | 6 | Users table | BASE TABLE |
++
++## Relations
++
++![er](public.post_comment_stars.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.CamelizeTable' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.CamelizeTable'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.CamelizeTable
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.CamelizeTable
+@@ -1 +1,29 @@
++# public.CamelizeTable
+ 
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | uuid | uuid_generate_v4() | false | [public.hyphen-table](public.hyphen-table.md) |  |  |
++| created | timestamp without time zone |  | false |  |  |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| CamelizeTable_id_key | UNIQUE | UNIQUE (id) |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| CamelizeTable_id_key | CREATE UNIQUE INDEX "CamelizeTable_id_key" ON public."CamelizeTable" USING btree (id) |
++
++## Relations
++
++![er](public.CamelizeTable.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.hyphen-table' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.hyphen-table'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable public.hyphen-table
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable public.hyphen-table
+@@ -1 +1,32 @@
++# public.hyphen-table
+ 
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | uuid | uuid_generate_v4() | false |  |  |  |
++| hyphen-column | text |  | false |  |  |  |
++| CamelizeTableId | uuid |  | false |  | [public.CamelizeTable](public.CamelizeTable.md) |  |
++| created | timestamp without time zone |  | false |  |  |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| hyphen-table_CamelizeTableId_fk | FOREIGN KEY | FOREIGN KEY ("CamelizeTableId") REFERENCES "CamelizeTable"(id) ON DELETE CASCADE |
++| hyphen-table_hyphen-column_key | UNIQUE | UNIQUE ("hyphen-column") |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| hyphen-table_hyphen-column_key | CREATE UNIQUE INDEX "hyphen-table_hyphen-column_key" ON public."hyphen-table" USING btree ("hyphen-column") |
++
++## Relations
++
++![er](public.hyphen-table.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable administrator.blogs' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable administrator.blogs'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable administrator.blogs
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable administrator.blogs
+@@ -1 +1,34 @@
++# administrator.blogs
+ 
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | integer | nextval('administrator.blogs_id_seq'::regclass) | false |  |  |  |
++| user_id | integer |  | false |  | [public.users](public.users.md) |  |
++| name | text |  | false |  |  |  |
++| description | text |  | true |  |  |  |
++| created | timestamp without time zone |  | false |  |  |  |
++| updated | timestamp without time zone |  | true |  |  |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| blogs_user_id_fk | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE |
++| blogs_pkey | PRIMARY KEY | PRIMARY KEY (id) |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| blogs_pkey | CREATE UNIQUE INDEX blogs_pkey ON administrator.blogs USING btree (id) |
++
++## Relations
++
++![er](administrator.blogs.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable backup.blogs' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable backup.blogs'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable backup.blogs
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable backup.blogs
+@@ -1 +1,32 @@
++# backup.blogs
+ 
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | integer | nextval('blogs_id_seq'::regclass) | false | [backup.blog_options](backup.blog_options.md) |  |  |
++| user_id | integer |  | false |  |  |  |
++| dump | text |  | false |  |  |  |
++| created | timestamp without time zone |  | false |  |  |  |
++| updated | timestamp without time zone |  | true |  |  |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| blogs_pkey | PRIMARY KEY | PRIMARY KEY (id) |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| blogs_pkey | CREATE UNIQUE INDEX blogs_pkey ON backup.blogs USING btree (id) |
++
++## Relations
++
++![er](backup.blogs.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable backup.blog_options' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable backup.blog_options'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable backup.blog_options
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable backup.blog_options
+@@ -1 +1,32 @@
++# backup.blog_options
+ 
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | integer | nextval('blog_options_id_seq'::regclass) | false |  |  |  |
++| blog_id | integer |  | false |  | [backup.blogs](backup.blogs.md) |  |
++| label | text |  | true |  |  |  |
++| updated | timestamp without time zone |  | true |  |  |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| blog_options_blog_id_fk | FOREIGN KEY | FOREIGN KEY (blog_id) REFERENCES blogs(id) ON DELETE CASCADE |
++| blog_options_pkey | PRIMARY KEY | PRIMARY KEY (id) |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| blog_options_pkey | CREATE UNIQUE INDEX blog_options_pkey ON backup.blog_options USING btree (id) |
++
++## Relations
++
++![er](backup.blog_options.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable time.bar' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable time.bar'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable time.bar
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable time.bar
+@@ -1 +1,28 @@
++# time.bar
+ 
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | integer |  | false | [time.referencing](time.referencing.md) |  |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| bar_pkey | PRIMARY KEY | PRIMARY KEY (id) |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| bar_pkey | CREATE UNIQUE INDEX bar_pkey ON "time".bar USING btree (id) |
++
++## Relations
++
++![er](time.bar.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable time.hyphenated-table' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable time.hyphenated-table'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable time.hyphenated-table
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable time.hyphenated-table
+@@ -1 +1,28 @@
++# time.hyphenated-table
+ 
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | integer |  | false | [time.referencing](time.referencing.md) |  |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| hyphenated-table_pkey | PRIMARY KEY | PRIMARY KEY (id) |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| hyphenated-table_pkey | CREATE UNIQUE INDEX "hyphenated-table_pkey" ON "time"."hyphenated-table" USING btree (id) |
++
++## Relations
++
++![er](time.hyphenated-table.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++
+diff 'pg://postgres:*****@localhost:55418/testdb?sslmode=disable time.referencing' 'pg://postgres:*****@localhost:55413/testdb?sslmode=disable time.referencing'
+--- pg://postgres:*****@localhost:55418/testdb?sslmode=disable time.referencing
++++ pg://postgres:*****@localhost:55413/testdb?sslmode=disable time.referencing
+@@ -1 +1,32 @@
++# time.referencing
+ 
++## Columns
++
++| Name | Type | Default | Nullable | Children | Parents | Comment |
++| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
++| id | integer |  | false |  |  |  |
++| bar_id | integer |  | false |  | [time.bar](time.bar.md) |  |
++| ht_id | integer |  | false |  | [time.hyphenated-table](time.hyphenated-table.md) |  |
++
++## Constraints
++
++| Name | Type | Definition |
++| ---- | ---- | ---------- |
++| referencing_bar_id | FOREIGN KEY | FOREIGN KEY (bar_id) REFERENCES "time".bar(id) |
++| referencing_ht_id | FOREIGN KEY | FOREIGN KEY (ht_id) REFERENCES "time"."hyphenated-table"(id) |
++| referencing_pkey | PRIMARY KEY | PRIMARY KEY (id) |
++
++## Indexes
++
++| Name | Definition |
++| ---- | ---------- |
++| referencing_pkey | CREATE UNIQUE INDEX referencing_pkey ON "time".referencing USING btree (id) |
++
++## Relations
++
++![er](time.referencing.svg)
++
++---
++
++> Generated by [tbls](https://github.com/k1LoW/tbls)
++

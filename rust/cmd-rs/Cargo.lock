@@ -34,7 +34,9 @@ dependencies = [
  "config-rs",
  "datasource-rs",
  "drivers-sqlite-rs",
+ "output-md-rs",
  "output-rs",
+ "output-yaml-rs",
  "schema-rs",
  "serde_json",
  "tbls-expr",
@@ -107,7 +109,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "output-md-rs"
+version = "0.1.0"
+dependencies = [
+ "config-rs",
+ "output-rs",
+ "schema-rs",
+]
+
+[[package]]
 name = "output-rs"
+version = "0.1.0"
+dependencies = [
+ "config-rs",
+ "schema-rs",
+]
+
+[[package]]
+name = "output-yaml-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",

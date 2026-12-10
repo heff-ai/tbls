@@ -1,0 +1,126 @@
+[
+ {},
+ {
+  "adjust": true
+ },
+ {
+  "number": true
+ },
+ {
+  "adjust": true,
+  "number": true
+ },
+ {
+  "hide": [
+   "ExtraDef",
+   "Occurrences",
+   "Percents",
+   "Children",
+   "Parents",
+   "Comment",
+   "Labels"
+  ]
+ },
+ {
+  "sofp": true
+ },
+ {
+  "erFormat": "mermaid"
+ },
+ {
+  "erFormat": "mermaid",
+  "comment": true,
+  "sct": {
+   "Related": true,
+   "Primary": false
+  }
+ },
+ {
+  "skip": true
+ },
+ {
+  "erFormat": "png",
+  "baseUrl": "https://example.com/docs/"
+ },
+ {
+  "adjust": true,
+  "dict": {
+   "#": "番号",
+   "Arguments": "引数",
+   "Children": "子テーブル",
+   "Columns": "カラム一覧",
+   "Comment": "コメント",
+   "Constraints": "制約",
+   "Default": "デフォルト値",
+   "Definition": "定義",
+   "Description": "説明 ±°α",
+   "Enums": "列挙型",
+   "Extra Definition": "その他",
+   "Functions": "関数",
+   "Indexes": "インデックス",
+   "Labels": "ラベル",
+   "Name": "名前",
+   "Nullable": "NULL許可",
+   "Parents": "親テーブル",
+   "Referenced Tables": "参照テーブル",
+   "Relations": "ER図",
+   "ReturnType": "戻り値の型",
+   "Table Definition": "テーブル定義",
+   "Tables": "テーブル一覧",
+   "Triggers": "トリガー",
+   "Type": "タイプ",
+   "Values": "値",
+   "Viewpoints": "ビューポイント"
+  }
+ },
+ {
+  "adjust": true,
+  "number": true,
+  "dict": {
+   "#": "番号",
+   "Arguments": "引数",
+   "Children": "子テーブル",
+   "Columns": "カラム一覧",
+   "Comment": "コメント",
+   "Constraints": "制約",
+   "Default": "デフォルト値",
+   "Definition": "定義",
+   "Description": "説明 ±°α",
+   "Enums": "列挙型",
+   "Extra Definition": "その他",
+   "Functions": "関数",
+   "Indexes": "インデックス",
+   "Labels": "ラベル",
+   "Name": "名前",
+   "Nullable": "NULL許可",
+   "Parents": "親テーブル",
+   "Referenced Tables": "参照テーブル",
+   "Relations": "ER図",
+   "ReturnType": "戻り値の型",
+   "Table Definition": "テーブル定義",
+   "Tables": "テーブル一覧",
+   "Triggers": "トリガー",
+   "Type": "タイプ",
+   "Values": "値",
+   "Viewpoints": "ビューポイント"
+  },
+  "ea": true
+ },
+ {
+  "adjust": true,
+  "number": true,
+  "hide": [
+   "Comment",
+   "Children"
+  ],
+  "sofp": true,
+  "erFormat": "mermaid",
+  "sort": true
+ },
+ {
+  "adjust": true,
+  "erFormat": "mermaid",
+  "ea": true,
+  "distance": 2
+ }
+]

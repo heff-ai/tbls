@@ -1,0 +1,16 @@
+digraph "hyphen-table" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "hyphen-table" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">hyphen-table</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[BASIC TABLE]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[int]</font></td></tr>
+                 <tr><td port="hyphen-column" align="left">hyphen-column <font color="#666666">[text]</font></td></tr>
+                 <tr><td port="created" align="left">created <font color="#666666">[date]</font></td></tr>
+              </table>>];
+
+  // Relations
+}

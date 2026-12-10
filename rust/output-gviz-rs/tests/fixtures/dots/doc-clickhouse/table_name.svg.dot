@@ -1,0 +1,21 @@
+digraph "table_name" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "table_name" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">table_name</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[MergeTree]</font></td></tr>
+                 <tr><td port="name1" align="left">name1 <font color="#666666">[UInt64]</font></td></tr>
+                 <tr><td port="name2" align="left">name2 <font color="#666666">[Nullable(String)]</font></td></tr>
+                 <tr><td port="name3" align="left">name3 <font color="#666666">[LowCardinality(String)]</font></td></tr>
+                 <tr><td port="name4" align="left">name4 <font color="#666666">[SimpleAggregateFunction(sum, Float64)]</font></td></tr>
+                 <tr><td port="name5" align="left">name5 <font color="#666666">[DateTime]</font></td></tr>
+                 <tr><td port="name6" align="left">name6 <font color="#666666">[String]</font></td></tr>
+                 <tr><td port="name7" align="left">name7 <font color="#666666">[String]</font></td></tr>
+                 <tr><td port="name8" align="left">name8 <font color="#666666">[FixedString(4)]</font></td></tr>
+              </table>>];
+
+  // Relations
+}

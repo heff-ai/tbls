@@ -1,0 +1,496 @@
+{
+  "name": "tbls_rs_my8_unicode",
+  "tables": [
+    {
+      "name": "Upper",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (id) USING BTREE",
+          "table": "Upper",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "Upper",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `Upper` (\n  `id` int NOT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "name": "dot.table",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (id) USING BTREE",
+          "table": "dot.table",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "dot.table",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `dot.table` (\n  `id` int NOT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "name": "emoji?",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "?",
+          "type": "int",
+          "nullable": false,
+          "comment": "??"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (?) USING BTREE",
+          "table": "emoji?",
+          "columns": [
+            "?"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (?)",
+          "table": "emoji?",
+          "columns": [
+            "?"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `emoji?` (\n  `?` int NOT NULL COMMENT '??',\n  PRIMARY KEY (`?`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "name": "hyphen-table",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "hyphen-column",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (hyphen-column) USING BTREE",
+          "table": "hyphen-table",
+          "columns": [
+            "hyphen-column"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (hyphen-column)",
+          "table": "hyphen-table",
+          "columns": [
+            "hyphen-column"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `hyphen-table` (\n  `hyphen-column` int NOT NULL,\n  PRIMARY KEY (`hyphen-column`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "name": "my table",
+      "type": "BASE TABLE",
+      "comment": "spaces",
+      "columns": [
+        {
+          "name": "my col",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "col\"dq",
+          "type": "int",
+          "nullable": true
+        },
+        {
+          "name": "col'sq",
+          "type": "int",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (my col) USING BTREE",
+          "table": "my table",
+          "columns": [
+            "my col"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (my col)",
+          "table": "my table",
+          "columns": [
+            "my col"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `my table` (\n  `my col` int NOT NULL,\n  `col\"dq` int DEFAULT NULL,\n  `col'sq` int DEFAULT NULL,\n  PRIMARY KEY (`my col`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='spaces'"
+    },
+    {
+      "name": "upper",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "up_id",
+          "type": "int",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "up_id",
+          "def": "KEY up_id (up_id) USING BTREE",
+          "table": "upper",
+          "columns": [
+            "up_id"
+          ]
+        },
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (id) USING BTREE",
+          "table": "upper",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "upper",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "upper_ibfk_1",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (up_id) REFERENCES Upper (id)",
+          "table": "upper",
+          "referenced_table": "Upper",
+          "columns": [
+            "up_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `upper` (\n  `id` int NOT NULL,\n  `up_id` int DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `up_id` (`up_id`),\n  CONSTRAINT `upper_ibfk_1` FOREIGN KEY (`up_id`) REFERENCES `Upper` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "name": "v_db_qualified",
+      "type": "VIEW",
+      "comment": "VIEW",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE VIEW v_db_qualified AS (select `tbls_rs_my8_unicode`.`Upper`.`id` AS `id` from `tbls_rs_my8_unicode`.`Upper`)",
+      "referenced_tables": [
+        "Upper"
+      ]
+    },
+    {
+      "name": "v_dot",
+      "type": "VIEW",
+      "comment": "VIEW",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE VIEW v_dot AS (select `tbls_rs_my8_unicode`.`dot.table`.`id` AS `id` from `tbls_rs_my8_unicode`.`dot.table`)",
+      "referenced_tables": [
+        "dot.table"
+      ]
+    },
+    {
+      "name": "view with space",
+      "type": "VIEW",
+      "comment": "VIEW",
+      "columns": [
+        {
+          "name": "my col",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE VIEW view with space AS (select `tbls_rs_my8_unicode`.`my table`.`my col` AS `my col` from `tbls_rs_my8_unicode`.`my table`)",
+      "referenced_tables": [
+        "my table"
+      ]
+    },
+    {
+      "name": "ビュー",
+      "type": "VIEW",
+      "comment": "VIEW",
+      "columns": [
+        {
+          "name": "名前",
+          "type": "varchar(20)",
+          "nullable": false,
+          "default": "名無し",
+          "comment": "名前 ?\n2行目"
+        },
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE VIEW ビュー AS (select `u`.`名前` AS `名前`,`o`.`id` AS `id` from (`tbls_rs_my8_unicode`.`ユーザー` `u` join `tbls_rs_my8_unicode`.`注文` `o` on((`o`.`ユーザーID` = `u`.`ID`))))",
+      "referenced_tables": [
+        "ユーザー",
+        "注文"
+      ]
+    },
+    {
+      "name": "ユーザー",
+      "type": "BASE TABLE",
+      "comment": "ユーザー ?\r\nCRLF",
+      "columns": [
+        {
+          "name": "ID",
+          "type": "int",
+          "nullable": false,
+          "extra_def": "auto_increment"
+        },
+        {
+          "name": "名前",
+          "type": "varchar(20)",
+          "nullable": false,
+          "default": "名無し",
+          "comment": "名前 ?\n2行目"
+        },
+        {
+          "name": "e-mail",
+          "type": "varchar(100)",
+          "nullable": true,
+          "comment": "tab\there"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (ID) USING BTREE",
+          "table": "ユーザー",
+          "columns": [
+            "ID"
+          ]
+        },
+        {
+          "name": "名前_一意",
+          "def": "UNIQUE KEY 名前_一意 (名前) USING BTREE",
+          "table": "ユーザー",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (ID)",
+          "table": "ユーザー",
+          "columns": [
+            "ID"
+          ]
+        },
+        {
+          "name": "名前_一意",
+          "type": "UNIQUE",
+          "def": "UNIQUE KEY 名前_一意 (名前)",
+          "table": "ユーザー",
+          "columns": [
+            "名前"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "トリガー",
+          "def": "CREATE TRIGGER トリガー BEFORE INSERT ON ユーザー\nFOR EACH ROW\nSET NEW.`名前` = CONCAT(NEW.`名前`, '様')"
+        }
+      ],
+      "def": "CREATE TABLE `ユーザー` (\n  `ID` int NOT NULL AUTO_INCREMENT,\n  `名前` varchar(20) NOT NULL DEFAULT '名無し' COMMENT '名前 ?\\n2行目',\n  `e-mail` varchar(100) DEFAULT NULL COMMENT 'tab\there',\n  PRIMARY KEY (`ID`),\n  UNIQUE KEY `名前_一意` (`名前`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ユーザー ?\\r\\nCRLF'"
+    },
+    {
+      "name": "注文",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "ユーザーID",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "my col",
+          "type": "int",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "索引",
+          "def": "KEY 索引 (ユーザーID, my col) USING BTREE",
+          "table": "注文",
+          "columns": [
+            "ユーザーID",
+            "my col"
+          ]
+        },
+        {
+          "name": "PRIMARY",
+          "def": "PRIMARY KEY (id) USING BTREE",
+          "table": "注文",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "注文",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "注文_fk",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (ユーザーID) REFERENCES ユーザー (ID)",
+          "table": "注文",
+          "referenced_table": "ユーザー",
+          "columns": [
+            "ユーザーID"
+          ],
+          "referenced_columns": [
+            "ID"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE `注文` (\n  `id` int NOT NULL,\n  `ユーザーID` int NOT NULL,\n  `my col` int DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `索引` (`ユーザーID`,`my col`),\n  CONSTRAINT `注文_fk` FOREIGN KEY (`ユーザーID`) REFERENCES `ユーザー` (`ID`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    }
+  ],
+  "relations": [
+    {
+      "table": "upper",
+      "columns": [
+        "up_id"
+      ],
+      "parent_table": "Upper",
+      "parent_columns": [
+        "id"
+      ],
+      "def": "FOREIGN KEY (up_id) REFERENCES Upper (id)"
+    },
+    {
+      "table": "注文",
+      "columns": [
+        "ユーザーID"
+      ],
+      "parent_table": "ユーザー",
+      "parent_columns": [
+        "ID"
+      ],
+      "def": "FOREIGN KEY (ユーザーID) REFERENCES ユーザー (ID)"
+    }
+  ],
+  "functions": [
+    {
+      "name": "CustomerLevel",
+      "return_type": "varchar",
+      "arguments": "credit decimal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "GetAllComments",
+      "return_type": "",
+      "arguments": "",
+      "type": "PROCEDURE"
+    }
+  ],
+  "driver": {
+    "name": "mysql",
+    "database_version": "8.4.13",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

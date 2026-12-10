@@ -1,0 +1,4484 @@
+{
+  "name": "information_schema",
+  "tables": [
+    {
+      "name": "ADMINISTRABLE_ROLE_AUTHORIZATIONS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "USER",
+          "type": "varchar(97)",
+          "nullable": true
+        },
+        {
+          "name": "HOST",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "GRANTEE",
+          "type": "varchar(97)",
+          "nullable": true
+        },
+        {
+          "name": "GRANTEE_HOST",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "ROLE_NAME",
+          "type": "varchar(255)",
+          "nullable": true
+        },
+        {
+          "name": "ROLE_HOST",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "IS_GRANTABLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_DEFAULT",
+          "type": "varchar(3)",
+          "nullable": true
+        },
+        {
+          "name": "IS_MANDATORY",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "APPLICABLE_ROLES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "USER",
+          "type": "varchar(97)",
+          "nullable": true
+        },
+        {
+          "name": "HOST",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "GRANTEE",
+          "type": "varchar(97)",
+          "nullable": true
+        },
+        {
+          "name": "GRANTEE_HOST",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "ROLE_NAME",
+          "type": "varchar(255)",
+          "nullable": true
+        },
+        {
+          "name": "ROLE_HOST",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "IS_GRANTABLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_DEFAULT",
+          "type": "varchar(3)",
+          "nullable": true
+        },
+        {
+          "name": "IS_MANDATORY",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "CHARACTER_SETS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "CHARACTER_SET_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "DEFAULT_COLLATE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "DESCRIPTION",
+          "type": "varchar(2048)",
+          "nullable": false
+        },
+        {
+          "name": "MAXLEN",
+          "type": "int unsigned",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "CHECK_CONSTRAINTS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "CONSTRAINT_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CONSTRAINT_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CONSTRAINT_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CHECK_CLAUSE",
+          "type": "longtext",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "COLLATIONS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "COLLATION_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CHARACTER_SET_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "IS_DEFAULT",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_COMPILED",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SORTLEN",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "PAD_ATTRIBUTE",
+          "type": "enum('PAD SPACE','NO PAD')",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "COLLATION_CHARACTER_SET_APPLICABILITY",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "COLLATION_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CHARACTER_SET_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "COLUMNS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "COLUMN_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "ORDINAL_POSITION",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "COLUMN_DEFAULT",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "IS_NULLABLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "DATA_TYPE",
+          "type": "longtext",
+          "nullable": true
+        },
+        {
+          "name": "CHARACTER_MAXIMUM_LENGTH",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "CHARACTER_OCTET_LENGTH",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "NUMERIC_PRECISION",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "NUMERIC_SCALE",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "DATETIME_PRECISION",
+          "type": "int unsigned",
+          "nullable": true
+        },
+        {
+          "name": "CHARACTER_SET_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "COLLATION_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "COLUMN_TYPE",
+          "type": "mediumtext",
+          "nullable": false
+        },
+        {
+          "name": "COLUMN_KEY",
+          "type": "enum('','PRI','UNI','MUL')",
+          "nullable": false
+        },
+        {
+          "name": "EXTRA",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "PRIVILEGES",
+          "type": "varchar(154)",
+          "nullable": true
+        },
+        {
+          "name": "COLUMN_COMMENT",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "GENERATION_EXPRESSION",
+          "type": "longtext",
+          "nullable": false
+        },
+        {
+          "name": "SRS_ID",
+          "type": "int unsigned",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "COLUMNS_EXTENSIONS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "COLUMN_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "ENGINE_ATTRIBUTE",
+          "type": "json",
+          "nullable": true
+        },
+        {
+          "name": "SECONDARY_ENGINE_ATTRIBUTE",
+          "type": "json",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "COLUMN_PRIVILEGES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "GRANTEE",
+          "type": "varchar(292)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(512)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "COLUMN_NAME",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PRIVILEGE_TYPE",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_GRANTABLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "COLUMN_STATISTICS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "SCHEMA_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "COLUMN_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "HISTOGRAM",
+          "type": "json",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "ENABLED_ROLES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "ROLE_NAME",
+          "type": "varchar(255)",
+          "nullable": true
+        },
+        {
+          "name": "ROLE_HOST",
+          "type": "varchar(255)",
+          "nullable": true
+        },
+        {
+          "name": "IS_DEFAULT",
+          "type": "varchar(3)",
+          "nullable": true
+        },
+        {
+          "name": "IS_MANDATORY",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "ENGINES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "ENGINE",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SUPPORT",
+          "type": "varchar(8)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "COMMENT",
+          "type": "varchar(80)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TRANSACTIONS",
+          "type": "varchar(3)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "XA",
+          "type": "varchar(3)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "SAVEPOINTS",
+          "type": "varchar(3)",
+          "nullable": true,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "EVENTS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "EVENT_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "EVENT_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "EVENT_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "DEFINER",
+          "type": "varchar(288)",
+          "nullable": false
+        },
+        {
+          "name": "TIME_ZONE",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "EVENT_BODY",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "EVENT_DEFINITION",
+          "type": "longtext",
+          "nullable": false
+        },
+        {
+          "name": "EVENT_TYPE",
+          "type": "varchar(9)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "EXECUTE_AT",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "INTERVAL_VALUE",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "INTERVAL_FIELD",
+          "type": "enum('YEAR','QUARTER','MONTH','DAY','HOUR','MINUTE','WEEK','SECOND','MICROSECOND','YEAR_MONTH','DAY_HOUR','DAY_MINUTE','DAY_SECOND','HOUR_MINUTE','HOUR_SECOND','MINUTE_SECOND','DAY_MICROSECOND','HOUR_MICROSECOND','MINUTE_MICROSECOND','SECOND_MICROSECOND')",
+          "nullable": true
+        },
+        {
+          "name": "SQL_MODE",
+          "type": "set('REAL_AS_FLOAT','PIPES_AS_CONCAT','ANSI_QUOTES','IGNORE_SPACE','NOT_USED','ONLY_FULL_GROUP_BY','NO_UNSIGNED_SUBTRACTION','NO_DIR_IN_CREATE','NOT_USED_9','NOT_USED_10','NOT_USED_11','NOT_USED_12','NOT_USED_13','NOT_USED_14','NOT_USED_15','NOT_USED_16','NOT_USED_17','NOT_USED_18','ANSI','NO_AUTO_VALUE_ON_ZERO','NO_BACKSLASH_ESCAPES','STRICT_TRANS_TABLES','STRICT_ALL_TABLES','NO_ZERO_IN_DATE','NO_ZERO_DATE','ALLOW_INVALID_DATES','ERROR_FOR_DIVISION_BY_ZERO','TRADITIONAL','NOT_USED_29','HIGH_NOT_PRECEDENCE','NO_ENGINE_SUBSTITUTION','PAD_CHAR_TO_FULL_LENGTH','TIME_TRUNCATE_FRACTIONAL')",
+          "nullable": false
+        },
+        {
+          "name": "STARTS",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "ENDS",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "STATUS",
+          "type": "varchar(21)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ON_COMPLETION",
+          "type": "varchar(12)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "CREATED",
+          "type": "timestamp",
+          "nullable": false
+        },
+        {
+          "name": "LAST_ALTERED",
+          "type": "timestamp",
+          "nullable": false
+        },
+        {
+          "name": "LAST_EXECUTED",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "EVENT_COMMENT",
+          "type": "varchar(2048)",
+          "nullable": false
+        },
+        {
+          "name": "ORIGINATOR",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "CHARACTER_SET_CLIENT",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "COLLATION_CONNECTION",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "DATABASE_COLLATION",
+          "type": "varchar(64)",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "FILES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "FILE_ID",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "FILE_NAME",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "FILE_TYPE",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "TABLESPACE_NAME",
+          "type": "varchar(268)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(0)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "LOGFILE_GROUP_NAME",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "LOGFILE_GROUP_NUMBER",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "ENGINE",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "FULLTEXT_KEYS",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "DELETED_ROWS",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "UPDATE_COUNT",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "FREE_EXTENTS",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "TOTAL_EXTENTS",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "EXTENT_SIZE",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "INITIAL_SIZE",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "MAXIMUM_SIZE",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "AUTOEXTEND_SIZE",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "CREATION_TIME",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "LAST_UPDATE_TIME",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "LAST_ACCESS_TIME",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "RECOVER_TIME",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "TRANSACTION_COUNTER",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "VERSION",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "ROW_FORMAT",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "TABLE_ROWS",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "AVG_ROW_LENGTH",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "DATA_LENGTH",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "MAX_DATA_LENGTH",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "INDEX_LENGTH",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "DATA_FREE",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "CREATE_TIME",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "UPDATE_TIME",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "CHECK_TIME",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "CHECKSUM",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "STATUS",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "EXTRA",
+          "type": "varchar(256)",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "INNODB_BUFFER_PAGE",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "POOL_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "BLOCK_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SPACE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGE_NUMBER",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGE_TYPE",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "FLUSH_TYPE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "FIX_COUNT",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_HASHED",
+          "type": "varchar(3)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "NEWEST_MODIFICATION",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "OLDEST_MODIFICATION",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ACCESS_TIME",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(1024)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "INDEX_NAME",
+          "type": "varchar(1024)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "NUMBER_RECORDS",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "DATA_SIZE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "COMPRESSED_SIZE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGE_STATE",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "IO_FIX",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "IS_OLD",
+          "type": "varchar(3)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "FREE_PAGE_CLOCK",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_STALE",
+          "type": "varchar(3)",
+          "nullable": true,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_BUFFER_PAGE_LRU",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "POOL_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "LRU_POSITION",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SPACE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGE_NUMBER",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGE_TYPE",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "FLUSH_TYPE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "FIX_COUNT",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_HASHED",
+          "type": "varchar(3)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "NEWEST_MODIFICATION",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "OLDEST_MODIFICATION",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ACCESS_TIME",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(1024)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "INDEX_NAME",
+          "type": "varchar(1024)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "NUMBER_RECORDS",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "DATA_SIZE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "COMPRESSED_SIZE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "COMPRESSED",
+          "type": "varchar(3)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "IO_FIX",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "IS_OLD",
+          "type": "varchar(3)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "FREE_PAGE_CLOCK",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_BUFFER_POOL_STATS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "POOL_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "POOL_SIZE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "FREE_BUFFERS",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "DATABASE_PAGES",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "OLD_DATABASE_PAGES",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "MODIFIED_DATABASE_PAGES",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PENDING_DECOMPRESS",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PENDING_READS",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PENDING_FLUSH_LRU",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PENDING_FLUSH_LIST",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGES_MADE_YOUNG",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGES_NOT_MADE_YOUNG",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGES_MADE_YOUNG_RATE",
+          "type": "float(12,0)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGES_MADE_NOT_YOUNG_RATE",
+          "type": "float(12,0)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NUMBER_PAGES_READ",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NUMBER_PAGES_CREATED",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NUMBER_PAGES_WRITTEN",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGES_READ_RATE",
+          "type": "float(12,0)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGES_CREATE_RATE",
+          "type": "float(12,0)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGES_WRITTEN_RATE",
+          "type": "float(12,0)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NUMBER_PAGES_GET",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "HIT_RATE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "YOUNG_MAKE_PER_THOUSAND_GETS",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NOT_YOUNG_MAKE_PER_THOUSAND_GETS",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NUMBER_PAGES_READ_AHEAD",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NUMBER_READ_AHEAD_EVICTED",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "READ_AHEAD_RATE",
+          "type": "float(12,0)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "READ_AHEAD_EVICTED_RATE",
+          "type": "float(12,0)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "LRU_IO_TOTAL",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "LRU_IO_CURRENT",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "UNCOMPRESS_TOTAL",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "UNCOMPRESS_CURRENT",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_CACHED_INDEXES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "SPACE_ID",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "INDEX_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "N_CACHED_PAGES",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_CMP",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "page_size",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "compress_ops",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "compress_ops_ok",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "compress_time",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "uncompress_ops",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "uncompress_time",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_CMPMEM",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "page_size",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "buffer_pool_instance",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "pages_used",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "pages_free",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "relocation_ops",
+          "type": "bigint",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "relocation_time",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_CMPMEM_RESET",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "page_size",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "buffer_pool_instance",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "pages_used",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "pages_free",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "relocation_ops",
+          "type": "bigint",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "relocation_time",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_CMP_PER_INDEX",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "database_name",
+          "type": "varchar(192)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "table_name",
+          "type": "varchar(192)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "index_name",
+          "type": "varchar(192)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "compress_ops",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "compress_ops_ok",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "compress_time",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "uncompress_ops",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "uncompress_time",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_CMP_PER_INDEX_RESET",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "database_name",
+          "type": "varchar(192)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "table_name",
+          "type": "varchar(192)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "index_name",
+          "type": "varchar(192)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "compress_ops",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "compress_ops_ok",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "compress_time",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "uncompress_ops",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "uncompress_time",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_CMP_RESET",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "page_size",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "compress_ops",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "compress_ops_ok",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "compress_time",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "uncompress_ops",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "uncompress_time",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_COLUMNS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NAME",
+          "type": "varchar(193)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "POS",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "MTYPE",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PRTYPE",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "LEN",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "HAS_DEFAULT",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "DEFAULT_VALUE",
+          "type": "text",
+          "nullable": true,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_DATAFILES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "SPACE",
+          "type": "varbinary(256)",
+          "nullable": true
+        },
+        {
+          "name": "PATH",
+          "type": "varchar(512)",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "INNODB_FIELDS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "INDEX_ID",
+          "type": "varbinary(256)",
+          "nullable": true
+        },
+        {
+          "name": "NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "POS",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "name": "INNODB_FOREIGN",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "ID",
+          "type": "varchar(129)",
+          "nullable": true
+        },
+        {
+          "name": "FOR_NAME",
+          "type": "varchar(129)",
+          "nullable": true
+        },
+        {
+          "name": "REF_NAME",
+          "type": "varchar(129)",
+          "nullable": true
+        },
+        {
+          "name": "N_COLS",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "TYPE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "name": "INNODB_FOREIGN_COLS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "ID",
+          "type": "varchar(129)",
+          "nullable": true
+        },
+        {
+          "name": "FOR_COL_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "REF_COL_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "POS",
+          "type": "int unsigned",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "INNODB_FT_BEING_DELETED",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "DOC_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_FT_CONFIG",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "KEY",
+          "type": "varchar(193)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "VALUE",
+          "type": "varchar(193)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_FT_DEFAULT_STOPWORD",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "value",
+          "type": "varchar(18)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_FT_DELETED",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "DOC_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_FT_INDEX_CACHE",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "WORD",
+          "type": "varchar(337)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "FIRST_DOC_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "LAST_DOC_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "DOC_COUNT",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "DOC_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "POSITION",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_FT_INDEX_TABLE",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "WORD",
+          "type": "varchar(337)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "FIRST_DOC_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "LAST_DOC_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "DOC_COUNT",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "DOC_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "POSITION",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_INDEXES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "INDEX_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NAME",
+          "type": "varchar(193)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TYPE",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "N_FIELDS",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PAGE_NO",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SPACE",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "MERGE_THRESHOLD",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_METRICS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "NAME",
+          "type": "varchar(193)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SUBSYSTEM",
+          "type": "varchar(193)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "COUNT",
+          "type": "bigint",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "MAX_COUNT",
+          "type": "bigint",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "MIN_COUNT",
+          "type": "bigint",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "AVG_COUNT",
+          "type": "float(12,0)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "COUNT_RESET",
+          "type": "bigint",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "MAX_COUNT_RESET",
+          "type": "bigint",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "MIN_COUNT_RESET",
+          "type": "bigint",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "AVG_COUNT_RESET",
+          "type": "float(12,0)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "TIME_ENABLED",
+          "type": "datetime",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "TIME_DISABLED",
+          "type": "datetime",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "TIME_ELAPSED",
+          "type": "bigint",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "TIME_RESET",
+          "type": "datetime",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "STATUS",
+          "type": "varchar(193)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TYPE",
+          "type": "varchar(193)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "COMMENT",
+          "type": "varchar(193)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_SESSION_TEMP_TABLESPACES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "ID",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SPACE",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PATH",
+          "type": "varchar(4001)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SIZE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "STATE",
+          "type": "varchar(192)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PURPOSE",
+          "type": "varchar(192)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_TABLES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NAME",
+          "type": "varchar(655)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "FLAG",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "N_COLS",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SPACE",
+          "type": "bigint",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ROW_FORMAT",
+          "type": "varchar(12)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "ZIP_PAGE_SIZE",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SPACE_TYPE",
+          "type": "varchar(10)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "INSTANT_COLS",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TOTAL_ROW_VERSIONS",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_TABLESPACES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "SPACE",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NAME",
+          "type": "varchar(655)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "FLAG",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ROW_FORMAT",
+          "type": "varchar(22)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "PAGE_SIZE",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ZIP_PAGE_SIZE",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SPACE_TYPE",
+          "type": "varchar(10)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "FS_BLOCK_SIZE",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "FILE_SIZE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ALLOCATED_SIZE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "AUTOEXTEND_SIZE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SERVER_VERSION",
+          "type": "varchar(10)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "SPACE_VERSION",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ENCRYPTION",
+          "type": "varchar(1)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "STATE",
+          "type": "varchar(10)",
+          "nullable": true,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_TABLESPACES_BRIEF",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "SPACE",
+          "type": "varbinary(256)",
+          "nullable": true
+        },
+        {
+          "name": "NAME",
+          "type": "varchar(268)",
+          "nullable": false
+        },
+        {
+          "name": "PATH",
+          "type": "varchar(512)",
+          "nullable": false
+        },
+        {
+          "name": "FLAG",
+          "type": "varbinary(256)",
+          "nullable": true
+        },
+        {
+          "name": "SPACE_TYPE",
+          "type": "varchar(7)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_TABLESTATS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NAME",
+          "type": "varchar(193)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "STATS_INITIALIZED",
+          "type": "varchar(193)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NUM_ROWS",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "CLUST_INDEX_SIZE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "OTHER_INDEX_SIZE",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "MODIFIED_COUNTER",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "AUTOINC",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "REF_COUNT",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_TEMP_TABLE_INFO",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "NAME",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "N_COLS",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SPACE",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_TRX",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "trx_id",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_state",
+          "type": "varchar(13)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_started",
+          "type": "datetime",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_requested_lock_id",
+          "type": "varchar(126)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "trx_wait_started",
+          "type": "datetime",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "trx_weight",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_mysql_thread_id",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_query",
+          "type": "varchar(1024)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "trx_operation_state",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "trx_tables_in_use",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_tables_locked",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_lock_structs",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_lock_memory_bytes",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_rows_locked",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_rows_modified",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_concurrency_tickets",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_isolation_level",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_unique_checks",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_foreign_key_checks",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_last_foreign_key_error",
+          "type": "varchar(256)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "trx_adaptive_hash_latched",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_adaptive_hash_timeout",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_is_read_only",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_autocommit_non_locking",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "trx_schedule_weight",
+          "type": "bigint unsigned",
+          "nullable": true,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "INNODB_VIRTUAL",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "POS",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "BASE_POS",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "KEYWORDS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "WORD",
+          "type": "varchar(128)",
+          "nullable": true
+        },
+        {
+          "name": "RESERVED",
+          "type": "int",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "KEY_COLUMN_USAGE",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "CONSTRAINT_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CONSTRAINT_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CONSTRAINT_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "COLUMN_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "ORDINAL_POSITION",
+          "type": "int unsigned",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "POSITION_IN_UNIQUE_CONSTRAINT",
+          "type": "int unsigned",
+          "nullable": true
+        },
+        {
+          "name": "REFERENCED_TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "REFERENCED_TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "REFERENCED_COLUMN_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "OPTIMIZER_TRACE",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "QUERY",
+          "type": "varchar(65535)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TRACE",
+          "type": "varchar(65535)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "MISSING_BYTES_BEYOND_MAX_MEM_SIZE",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "INSUFFICIENT_PRIVILEGES",
+          "type": "tinyint(1)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "PARAMETERS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "SPECIFIC_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "SPECIFIC_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "SPECIFIC_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "ORDINAL_POSITION",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "PARAMETER_MODE",
+          "type": "varchar(5)",
+          "nullable": true
+        },
+        {
+          "name": "PARAMETER_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "DATA_TYPE",
+          "type": "longtext",
+          "nullable": true
+        },
+        {
+          "name": "CHARACTER_MAXIMUM_LENGTH",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "CHARACTER_OCTET_LENGTH",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "NUMERIC_PRECISION",
+          "type": "int unsigned",
+          "nullable": true
+        },
+        {
+          "name": "NUMERIC_SCALE",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "DATETIME_PRECISION",
+          "type": "int unsigned",
+          "nullable": true
+        },
+        {
+          "name": "CHARACTER_SET_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "COLLATION_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "DTD_IDENTIFIER",
+          "type": "mediumtext",
+          "nullable": false
+        },
+        {
+          "name": "ROUTINE_TYPE",
+          "type": "enum('FUNCTION','PROCEDURE')",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "PARTITIONS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "PARTITION_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "SUBPARTITION_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "PARTITION_ORDINAL_POSITION",
+          "type": "int unsigned",
+          "nullable": true
+        },
+        {
+          "name": "SUBPARTITION_ORDINAL_POSITION",
+          "type": "int unsigned",
+          "nullable": true
+        },
+        {
+          "name": "PARTITION_METHOD",
+          "type": "varchar(13)",
+          "nullable": true
+        },
+        {
+          "name": "SUBPARTITION_METHOD",
+          "type": "varchar(13)",
+          "nullable": true
+        },
+        {
+          "name": "PARTITION_EXPRESSION",
+          "type": "varchar(2048)",
+          "nullable": true
+        },
+        {
+          "name": "SUBPARTITION_EXPRESSION",
+          "type": "varchar(2048)",
+          "nullable": true
+        },
+        {
+          "name": "PARTITION_DESCRIPTION",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "TABLE_ROWS",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "AVG_ROW_LENGTH",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "DATA_LENGTH",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "MAX_DATA_LENGTH",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "INDEX_LENGTH",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "DATA_FREE",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "CREATE_TIME",
+          "type": "timestamp",
+          "nullable": false
+        },
+        {
+          "name": "UPDATE_TIME",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "CHECK_TIME",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "CHECKSUM",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "PARTITION_COMMENT",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "NODEGROUP",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "TABLESPACE_NAME",
+          "type": "varchar(268)",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "PLUGINS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "PLUGIN_NAME",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PLUGIN_VERSION",
+          "type": "varchar(20)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PLUGIN_STATUS",
+          "type": "varchar(10)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PLUGIN_TYPE",
+          "type": "varchar(80)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PLUGIN_TYPE_VERSION",
+          "type": "varchar(20)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PLUGIN_LIBRARY",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "PLUGIN_LIBRARY_VERSION",
+          "type": "varchar(20)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "PLUGIN_AUTHOR",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "PLUGIN_DESCRIPTION",
+          "type": "varchar(65535)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "PLUGIN_LICENSE",
+          "type": "varchar(80)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "LOAD_OPTION",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "PROCESSLIST",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "ID",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "USER",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "HOST",
+          "type": "varchar(261)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "DB",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "COMMAND",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TIME",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "STATE",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "INFO",
+          "type": "varchar(65535)",
+          "nullable": true,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "PROFILING",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "QUERY_ID",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SEQ",
+          "type": "int",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "STATE",
+          "type": "varchar(30)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "DURATION",
+          "type": "decimal(905,0)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "CPU_USER",
+          "type": "decimal(905,0)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "CPU_SYSTEM",
+          "type": "decimal(905,0)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "CONTEXT_VOLUNTARY",
+          "type": "int",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "CONTEXT_INVOLUNTARY",
+          "type": "int",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "BLOCK_OPS_IN",
+          "type": "int",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "BLOCK_OPS_OUT",
+          "type": "int",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "MESSAGES_SENT",
+          "type": "int",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "MESSAGES_RECEIVED",
+          "type": "int",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "PAGE_FAULTS_MAJOR",
+          "type": "int",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "PAGE_FAULTS_MINOR",
+          "type": "int",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "SWAPS",
+          "type": "int",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "SOURCE_FUNCTION",
+          "type": "varchar(30)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "SOURCE_FILE",
+          "type": "varchar(20)",
+          "nullable": true,
+          "default": ""
+        },
+        {
+          "name": "SOURCE_LINE",
+          "type": "int",
+          "nullable": true,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "REFERENTIAL_CONSTRAINTS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "CONSTRAINT_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CONSTRAINT_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CONSTRAINT_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "UNIQUE_CONSTRAINT_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "UNIQUE_CONSTRAINT_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "UNIQUE_CONSTRAINT_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "MATCH_OPTION",
+          "type": "enum('NONE','PARTIAL','FULL')",
+          "nullable": false
+        },
+        {
+          "name": "UPDATE_RULE",
+          "type": "enum('NO ACTION','RESTRICT','CASCADE','SET NULL','SET DEFAULT')",
+          "nullable": false
+        },
+        {
+          "name": "DELETE_RULE",
+          "type": "enum('NO ACTION','RESTRICT','CASCADE','SET NULL','SET DEFAULT')",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "REFERENCED_TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "RESOURCE_GROUPS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "RESOURCE_GROUP_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "RESOURCE_GROUP_TYPE",
+          "type": "enum('SYSTEM','USER')",
+          "nullable": false
+        },
+        {
+          "name": "RESOURCE_GROUP_ENABLED",
+          "type": "tinyint(1)",
+          "nullable": false
+        },
+        {
+          "name": "VCPU_IDS",
+          "type": "blob",
+          "nullable": true
+        },
+        {
+          "name": "THREAD_PRIORITY",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "ROLE_COLUMN_GRANTS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "GRANTOR",
+          "type": "varchar(97)",
+          "nullable": true
+        },
+        {
+          "name": "GRANTOR_HOST",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "GRANTEE",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "GRANTEE_HOST",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "COLUMN_NAME",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PRIVILEGE_TYPE",
+          "type": "set('Select','Insert','Update','References')",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_GRANTABLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "ROLE_ROUTINE_GRANTS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "GRANTOR",
+          "type": "varchar(97)",
+          "nullable": true
+        },
+        {
+          "name": "GRANTOR_HOST",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "GRANTEE",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "GRANTEE_HOST",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SPECIFIC_CATALOG",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SPECIFIC_SCHEMA",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SPECIFIC_NAME",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ROUTINE_CATALOG",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ROUTINE_SCHEMA",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ROUTINE_NAME",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PRIVILEGE_TYPE",
+          "type": "set('Execute','Alter Routine','Grant')",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_GRANTABLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "ROLE_TABLE_GRANTS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "GRANTOR",
+          "type": "varchar(97)",
+          "nullable": true
+        },
+        {
+          "name": "GRANTOR_HOST",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "GRANTEE",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "GRANTEE_HOST",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "char(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PRIVILEGE_TYPE",
+          "type": "set('Select','Insert','Update','Delete','Create','Drop','Grant','References','Index','Alter','Create View','Show view','Trigger')",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_GRANTABLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "ROUTINES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "SPECIFIC_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "ROUTINE_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "ROUTINE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "ROUTINE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "ROUTINE_TYPE",
+          "type": "enum('FUNCTION','PROCEDURE')",
+          "nullable": false
+        },
+        {
+          "name": "DATA_TYPE",
+          "type": "longtext",
+          "nullable": true
+        },
+        {
+          "name": "CHARACTER_MAXIMUM_LENGTH",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "CHARACTER_OCTET_LENGTH",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "NUMERIC_PRECISION",
+          "type": "int unsigned",
+          "nullable": true
+        },
+        {
+          "name": "NUMERIC_SCALE",
+          "type": "int unsigned",
+          "nullable": true
+        },
+        {
+          "name": "DATETIME_PRECISION",
+          "type": "int unsigned",
+          "nullable": true
+        },
+        {
+          "name": "CHARACTER_SET_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "COLLATION_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "DTD_IDENTIFIER",
+          "type": "longtext",
+          "nullable": true
+        },
+        {
+          "name": "ROUTINE_BODY",
+          "type": "varchar(8)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ROUTINE_DEFINITION",
+          "type": "longtext",
+          "nullable": true
+        },
+        {
+          "name": "EXTERNAL_NAME",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "EXTERNAL_LANGUAGE",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": "SQL"
+        },
+        {
+          "name": "PARAMETER_STYLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_DETERMINISTIC",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "SQL_DATA_ACCESS",
+          "type": "enum('CONTAINS SQL','NO SQL','READS SQL DATA','MODIFIES SQL DATA')",
+          "nullable": false
+        },
+        {
+          "name": "SQL_PATH",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "SECURITY_TYPE",
+          "type": "enum('DEFAULT','INVOKER','DEFINER')",
+          "nullable": false
+        },
+        {
+          "name": "CREATED",
+          "type": "timestamp",
+          "nullable": false
+        },
+        {
+          "name": "LAST_ALTERED",
+          "type": "timestamp",
+          "nullable": false
+        },
+        {
+          "name": "SQL_MODE",
+          "type": "set('REAL_AS_FLOAT','PIPES_AS_CONCAT','ANSI_QUOTES','IGNORE_SPACE','NOT_USED','ONLY_FULL_GROUP_BY','NO_UNSIGNED_SUBTRACTION','NO_DIR_IN_CREATE','NOT_USED_9','NOT_USED_10','NOT_USED_11','NOT_USED_12','NOT_USED_13','NOT_USED_14','NOT_USED_15','NOT_USED_16','NOT_USED_17','NOT_USED_18','ANSI','NO_AUTO_VALUE_ON_ZERO','NO_BACKSLASH_ESCAPES','STRICT_TRANS_TABLES','STRICT_ALL_TABLES','NO_ZERO_IN_DATE','NO_ZERO_DATE','ALLOW_INVALID_DATES','ERROR_FOR_DIVISION_BY_ZERO','TRADITIONAL','NOT_USED_29','HIGH_NOT_PRECEDENCE','NO_ENGINE_SUBSTITUTION','PAD_CHAR_TO_FULL_LENGTH','TIME_TRUNCATE_FRACTIONAL')",
+          "nullable": false
+        },
+        {
+          "name": "ROUTINE_COMMENT",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "DEFINER",
+          "type": "varchar(288)",
+          "nullable": false
+        },
+        {
+          "name": "CHARACTER_SET_CLIENT",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "COLLATION_CONNECTION",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "DATABASE_COLLATION",
+          "type": "varchar(64)",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "SCHEMATA",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "CATALOG_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "SCHEMA_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "DEFAULT_CHARACTER_SET_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "DEFAULT_COLLATION_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "SQL_PATH",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "DEFAULT_ENCRYPTION",
+          "type": "enum('NO','YES')",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "SCHEMATA_EXTENSIONS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "CATALOG_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "SCHEMA_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "OPTIONS",
+          "type": "varchar(256)",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "SCHEMA_PRIVILEGES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "GRANTEE",
+          "type": "varchar(292)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(512)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PRIVILEGE_TYPE",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_GRANTABLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "STATISTICS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "NON_UNIQUE",
+          "type": "int",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "INDEX_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "INDEX_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "SEQ_IN_INDEX",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "COLUMN_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "COLLATION",
+          "type": "varchar(1)",
+          "nullable": true
+        },
+        {
+          "name": "CARDINALITY",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "SUB_PART",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "PACKED",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "NULLABLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "INDEX_TYPE",
+          "type": "varchar(11)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "COMMENT",
+          "type": "varchar(8)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "INDEX_COMMENT",
+          "type": "varchar(2048)",
+          "nullable": false
+        },
+        {
+          "name": "IS_VISIBLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "EXPRESSION",
+          "type": "longtext",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "ST_GEOMETRY_COLUMNS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "COLUMN_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "SRS_NAME",
+          "type": "varchar(80)",
+          "nullable": true
+        },
+        {
+          "name": "SRS_ID",
+          "type": "int unsigned",
+          "nullable": true
+        },
+        {
+          "name": "GEOMETRY_TYPE_NAME",
+          "type": "longtext",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "ST_SPATIAL_REFERENCE_SYSTEMS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "SRS_NAME",
+          "type": "varchar(80)",
+          "nullable": false
+        },
+        {
+          "name": "SRS_ID",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "ORGANIZATION",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "ORGANIZATION_COORDSYS_ID",
+          "type": "int unsigned",
+          "nullable": true
+        },
+        {
+          "name": "DEFINITION",
+          "type": "varchar(4096)",
+          "nullable": false
+        },
+        {
+          "name": "DESCRIPTION",
+          "type": "varchar(2048)",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "ST_UNITS_OF_MEASURE",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "UNIT_NAME",
+          "type": "varchar(255)",
+          "nullable": true
+        },
+        {
+          "name": "UNIT_TYPE",
+          "type": "varchar(7)",
+          "nullable": true
+        },
+        {
+          "name": "CONVERSION_FACTOR",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "DESCRIPTION",
+          "type": "varchar(255)",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "TABLES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_TYPE",
+          "type": "enum('BASE TABLE','VIEW','SYSTEM VIEW')",
+          "nullable": false
+        },
+        {
+          "name": "ENGINE",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "VERSION",
+          "type": "int",
+          "nullable": true
+        },
+        {
+          "name": "ROW_FORMAT",
+          "type": "enum('Fixed','Dynamic','Compressed','Redundant','Compact','Paged')",
+          "nullable": true
+        },
+        {
+          "name": "TABLE_ROWS",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "AVG_ROW_LENGTH",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "DATA_LENGTH",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "MAX_DATA_LENGTH",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "INDEX_LENGTH",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "DATA_FREE",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "AUTO_INCREMENT",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "CREATE_TIME",
+          "type": "timestamp",
+          "nullable": false
+        },
+        {
+          "name": "UPDATE_TIME",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "CHECK_TIME",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "TABLE_COLLATION",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "CHECKSUM",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "CREATE_OPTIONS",
+          "type": "varchar(256)",
+          "nullable": true
+        },
+        {
+          "name": "TABLE_COMMENT",
+          "type": "text",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "TABLESPACES_EXTENSIONS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLESPACE_NAME",
+          "type": "varchar(268)",
+          "nullable": false
+        },
+        {
+          "name": "ENGINE_ATTRIBUTE",
+          "type": "json",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "TABLES_EXTENSIONS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "ENGINE_ATTRIBUTE",
+          "type": "json",
+          "nullable": true
+        },
+        {
+          "name": "SECONDARY_ENGINE_ATTRIBUTE",
+          "type": "json",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "TABLE_CONSTRAINTS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "CONSTRAINT_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CONSTRAINT_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CONSTRAINT_NAME",
+          "type": "varchar(64)",
+          "nullable": true
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CONSTRAINT_TYPE",
+          "type": "varchar(11)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ENFORCED",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "TABLE_CONSTRAINTS_EXTENSIONS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "CONSTRAINT_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CONSTRAINT_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "CONSTRAINT_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "ENGINE_ATTRIBUTE",
+          "type": "json",
+          "nullable": true
+        },
+        {
+          "name": "SECONDARY_ENGINE_ATTRIBUTE",
+          "type": "json",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "TABLE_PRIVILEGES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "GRANTEE",
+          "type": "varchar(292)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(512)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PRIVILEGE_TYPE",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_GRANTABLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "TRIGGERS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TRIGGER_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TRIGGER_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TRIGGER_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "EVENT_MANIPULATION",
+          "type": "enum('INSERT','UPDATE','DELETE')",
+          "nullable": false
+        },
+        {
+          "name": "EVENT_OBJECT_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "EVENT_OBJECT_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "EVENT_OBJECT_TABLE",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "ACTION_ORDER",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "ACTION_CONDITION",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "ACTION_STATEMENT",
+          "type": "longtext",
+          "nullable": false
+        },
+        {
+          "name": "ACTION_ORIENTATION",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ACTION_TIMING",
+          "type": "enum('BEFORE','AFTER')",
+          "nullable": false
+        },
+        {
+          "name": "ACTION_REFERENCE_OLD_TABLE",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "ACTION_REFERENCE_NEW_TABLE",
+          "type": "varbinary(0)",
+          "nullable": true
+        },
+        {
+          "name": "ACTION_REFERENCE_OLD_ROW",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ACTION_REFERENCE_NEW_ROW",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "CREATED",
+          "type": "timestamp(2)",
+          "nullable": false
+        },
+        {
+          "name": "SQL_MODE",
+          "type": "set('REAL_AS_FLOAT','PIPES_AS_CONCAT','ANSI_QUOTES','IGNORE_SPACE','NOT_USED','ONLY_FULL_GROUP_BY','NO_UNSIGNED_SUBTRACTION','NO_DIR_IN_CREATE','NOT_USED_9','NOT_USED_10','NOT_USED_11','NOT_USED_12','NOT_USED_13','NOT_USED_14','NOT_USED_15','NOT_USED_16','NOT_USED_17','NOT_USED_18','ANSI','NO_AUTO_VALUE_ON_ZERO','NO_BACKSLASH_ESCAPES','STRICT_TRANS_TABLES','STRICT_ALL_TABLES','NO_ZERO_IN_DATE','NO_ZERO_DATE','ALLOW_INVALID_DATES','ERROR_FOR_DIVISION_BY_ZERO','TRADITIONAL','NOT_USED_29','HIGH_NOT_PRECEDENCE','NO_ENGINE_SUBSTITUTION','PAD_CHAR_TO_FULL_LENGTH','TIME_TRUNCATE_FRACTIONAL')",
+          "nullable": false
+        },
+        {
+          "name": "DEFINER",
+          "type": "varchar(288)",
+          "nullable": false
+        },
+        {
+          "name": "CHARACTER_SET_CLIENT",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "COLLATION_CONNECTION",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "DATABASE_COLLATION",
+          "type": "varchar(64)",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "USER_ATTRIBUTES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "USER",
+          "type": "char(32)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "HOST",
+          "type": "char(255)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "ATTRIBUTE",
+          "type": "longtext",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "USER_PRIVILEGES",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "GRANTEE",
+          "type": "varchar(292)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(512)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "PRIVILEGE_TYPE",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default": ""
+        },
+        {
+          "name": "IS_GRANTABLE",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "VIEWS",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "VIEW_DEFINITION",
+          "type": "longtext",
+          "nullable": true
+        },
+        {
+          "name": "CHECK_OPTION",
+          "type": "enum('NONE','LOCAL','CASCADED')",
+          "nullable": true
+        },
+        {
+          "name": "IS_UPDATABLE",
+          "type": "enum('NO','YES')",
+          "nullable": true
+        },
+        {
+          "name": "DEFINER",
+          "type": "varchar(288)",
+          "nullable": true
+        },
+        {
+          "name": "SECURITY_TYPE",
+          "type": "varchar(7)",
+          "nullable": true
+        },
+        {
+          "name": "CHARACTER_SET_CLIENT",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "COLLATION_CONNECTION",
+          "type": "varchar(64)",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "VIEW_ROUTINE_USAGE",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "SPECIFIC_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "SPECIFIC_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "SPECIFIC_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "VIEW_TABLE_USAGE",
+      "type": "SYSTEM VIEW",
+      "columns": [
+        {
+          "name": "VIEW_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "VIEW_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "VIEW_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_CATALOG",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_SCHEMA",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME",
+          "type": "varchar(64)",
+          "nullable": false
+        }
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "name": "CustomerLevel",
+      "return_type": "varchar",
+      "arguments": "credit decimal",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "GetAllComments",
+      "return_type": "",
+      "arguments": "",
+      "type": "PROCEDURE"
+    }
+  ],
+  "driver": {
+    "name": "mysql",
+    "database_version": "8.4.13",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

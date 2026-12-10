@@ -20,13 +20,8 @@ use std::io::Write;
 /// effect.
 pub trait ErImageWriter {
     /// Go `gviz.Output(s, c, force)`; paths it prints go to `stdout`.
-    fn output(
-        &mut self,
-        s: &Schema,
-        c: &Config,
-        force: bool,
-        stdout: &mut dyn Write,
-    ) -> Result<()>;
+    fn output(&mut self, s: &Schema, c: &Config, force: bool, stdout: &mut dyn Write)
+    -> Result<()>;
 }
 
 /// A page of the document: its file name and its rendering (Go stops at the first error).
@@ -70,12 +65,9 @@ fn output_exists(env: &GoEnv, s: &Schema, path: &str) -> bool {
     if gofs::lstat_ok(env, &gopath::join(path, "README.md")) {
         return true;
     }
-    s.tables.iter().any(|&t| {
-        gofs::lstat_ok(
-            env,
-            &gopath::join(path, &format!("{}.md", s.table(t).name)),
-        )
-    })
+    s.tables
+        .iter()
+        .any(|&t| gofs::lstat_ok(env, &gopath::join(path, &format!("{}.md", s.table(t).name))))
 }
 
 fn write_all(f: &mut std::fs::File, path: &str, body: &str) -> Result<()> {
@@ -270,7 +262,12 @@ fn base(p: &str) -> String {
 }
 
 /// Go `md.DiffSchemaAndDocs(docPath, s, c)`: the text `tbls diff DSN DOC_PATH` prints.
-pub fn diff_schema_and_docs(doc_path: &str, s: &Schema, c: &Config, env: &GoEnv) -> Result<Vec<u8>> {
+pub fn diff_schema_and_docs(
+    doc_path: &str,
+    s: &Schema,
+    c: &Config,
+    env: &GoEnv,
+) -> Result<Vec<u8>> {
     let md = Md::with_east_asian(c, env.east_asian);
     let mut diff = Vec::new();
     let full_path = env.abs(doc_path)?;

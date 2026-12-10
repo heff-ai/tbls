@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Generate drivers-mysql-rs expected outputs with the Go probe.
+
+usage: python3 gen.py <crate dir> [case-name-prefix ...]
+
+For every case of tests/fixtures/cases.json: run the setup script (probe exec), analyze
+each URL in its own process (probe analyze), drop the case's databases. Sequences analyze
+their URLs in ONE process. Writes tests/fixtures/expected/<case><suffix>.golden,
+.inline.golden, or .error.
+"""
+import json, os, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROBE = os.path.join(HERE, "probe")
+
+def run(*args):
+    out = subprocess.run([PROBE, *args], check=True, capture_output=True, text=True).stdout
+    return json.loads(out)
+
+def write(exp, stem, r):
+    for suffix in (".golden", ".inline.golden", ".error"):
+        p = os.path.join(exp, stem + suffix)
+        if os.path.exists(p):
+            os.remove(p)
+    if r["error"] is not None:
+        open(os.path.join(exp, stem + ".error"), "w").write(r["error"])
+    else:
+        open(os.path.join(exp, stem + ".golden"), "w").write(r["json"])
+        open(os.path.join(exp, stem + ".inline.golden"), "w").write(r["json_inline"])
+
+def drop(c):
+    if not c["drop"] and not c.get("drop_users"):
+        return
+    with tempfile.NamedTemporaryFile("w", suffix=".sql", delete=False) as f:
+        for d in c["drop"]:
+            f.write(f"DROP DATABASE IF EXISTS `{d}`;\n")
+        for u in c.get("drop_users", []):
+            f.write(f"DROP USER IF EXISTS '{u}'@'%';\n")
+    try:
+        r = run("exec", c["admin_url"], f.name)
+        if r["error"]:
+            raise SystemExit(f"{c['name']}: drop failed: {r}")
+    finally:
+        os.remove(f.name)
+
+def main():
+    crate = sys.argv[1]
+    only = sys.argv[2:]
+    fx = os.path.join(crate, "tests", "fixtures")
+    exp = os.path.join(fx, "expected")
+    os.makedirs(exp, exist_ok=True)
+    spec = json.load(open(os.path.join(fx, "cases.json")))
+    for c in spec["cases"]:
+        if only and not any(c["name"].startswith(o) for o in only):
+            continue
+        if c["setup"]:
+            r = run("exec", c["admin_url"], os.path.join(fx, "sql", c["setup"]))
+            if r["error"]:
+                drop(c)
+                raise SystemExit(f"{c['name']}: setup failed: {r}")
+        try:
+            for suffix, url, *_ in c["urls"]:
+                (r,) = run("analyze", url)
+                write(exp, c["name"] + suffix, r)
+                print(c["name"] + suffix, "error: " + r["error"] if r["error"] else "ok")
+        finally:
+            drop(c)
+    for s in spec["sequences"]:
+        if only and not any(s["name"].startswith(o) for o in only):
+            continue
+        rs = run("analyze", *s["urls"])
+        for i, r in enumerate(rs):
+            write(exp, f"{s['name']}-{i}", r)
+            print(f"{s['name']}-{i}", "error: " + r["error"] if r["error"] else "ok")
+
+main()

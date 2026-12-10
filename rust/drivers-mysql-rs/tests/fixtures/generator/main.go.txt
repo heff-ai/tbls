@@ -1,0 +1,128 @@
+// Probe for the drivers-mysql-rs crate: runs tbls' real datasource.Analyze (dburl, the
+// go-sql-driver/mysql connection, drivers/mysql or drivers/mariadb Analyze) and dumps the
+// schema through output/json, before any config modification.
+//
+//	probe analyze <dsn> [<dsn> ...]   -> analyzes each DSN in turn in ONE process (the
+//	                                     package-level supportGeneratedColumn /
+//	                                     supportCheckConstraint flags leak, as in Go);
+//	                                     prints a JSON array of {"dsn","error","json","json_inline"}
+//	probe exec <dsn> <script.sql>     -> runs the script's statements (mysql client
+//	                                     DELIMITER syntax) one by one on one connection;
+//	                                     prints {"error": ...}
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"strings"
+
+	_ "github.com/go-sql-driver/mysql"
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	jsonout "github.com/k1LoW/tbls/output/json"
+	"github.com/xo/dburl"
+)
+
+func errStr(err error) any {
+	if err == nil {
+		return nil
+	}
+	return err.Error()
+}
+
+func emit(v any) {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		panic(err)
+	}
+}
+
+// split splits a script like the mysql client: `DELIMITER x` lines change the delimiter, a
+// statement ends at a line whose right-trimmed text ends with the delimiter.
+func split(script string) []string {
+	delim := ";"
+	stmts := []string{}
+	cur := []string{}
+	for _, line := range strings.Split(script, "\n") {
+		if strings.HasPrefix(line, "DELIMITER ") {
+			delim = strings.TrimSpace(strings.TrimPrefix(line, "DELIMITER "))
+			continue
+		}
+		t := strings.TrimRight(line, " \t\r")
+		if strings.HasSuffix(t, delim) {
+			cur = append(cur, strings.TrimSuffix(t, delim))
+			stmt := strings.TrimSpace(strings.Join(cur, "\n"))
+			if stmt != "" {
+				stmts = append(stmts, stmt)
+			}
+			cur = []string{}
+			continue
+		}
+		cur = append(cur, line)
+	}
+	if stmt := strings.TrimSpace(strings.Join(cur, "\n")); stmt != "" && !onlyComments(stmt) {
+		stmts = append(stmts, stmt)
+	}
+	return stmts
+}
+
+func onlyComments(s string) bool {
+	for _, l := range strings.Split(s, "\n") {
+		l = strings.TrimSpace(l)
+		if l != "" && !strings.HasPrefix(l, "--") {
+			return false
+		}
+	}
+	return true
+}
+
+func main() {
+	switch os.Args[1] {
+	case "analyze":
+		out := []map[string]any{}
+		for _, dsn := range os.Args[2:] {
+			res := map[string]any{"dsn": dsn}
+			s, err := datasource.Analyze(config.DSN{URL: dsn})
+			res["error"] = errStr(err)
+			if err == nil {
+				for _, inline := range []bool{false, true} {
+					buf := &bytes.Buffer{}
+					if err := jsonout.New(inline).OutputSchema(buf, s); err != nil {
+						res["error"] = "OUTPUT: " + err.Error()
+						break
+					}
+					if inline {
+						res["json_inline"] = buf.String()
+					} else {
+						res["json"] = buf.String()
+					}
+				}
+			}
+			out = append(out, res)
+		}
+		emit(out)
+	case "exec":
+		script, err := os.ReadFile(os.Args[3])
+		if err != nil {
+			panic(err)
+		}
+		db, err := dburl.Open(os.Args[2])
+		if err != nil {
+			emit(map[string]any{"error": errStr(err)})
+			return
+		}
+		defer db.Close()
+		db.SetMaxOpenConns(1)
+		for _, stmt := range split(string(script)) {
+			if _, err := db.Exec(stmt); err != nil {
+				emit(map[string]any{"error": errStr(err), "stmt": stmt})
+				return
+			}
+		}
+		emit(map[string]any{"error": nil})
+	default:
+		panic("unknown mode")
+	}
+}

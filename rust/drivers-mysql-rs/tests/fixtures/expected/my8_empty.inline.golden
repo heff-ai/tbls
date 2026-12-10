@@ -1,0 +1,1 @@
+{"name":"tbls_rs_my8_empty","tables":null,"functions":[{"name":"CustomerLevel","return_type":"varchar","arguments":"credit decimal","type":"FUNCTION"},{"name":"GetAllComments","return_type":"","arguments":"","type":"PROCEDURE"}],"driver":{"name":"mysql","database_version":"8.4.13","meta":{"dict":{"Functions":"Stored procedures and functions"}}}}

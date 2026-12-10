@@ -1,0 +1,78 @@
+query               total  match mismatch  reasons
+sqlite_version        197      0      197  {'rows differ': 197}
+master_tables         197    197        0  {}
+table_xinfo          2201      0     2201  {'error differs': 2201}
+foreign_key_list     2201   1047     1154  {'rows differ': 1153, 'error differs': 1}
+index_list           2201    548     1653  {'rows differ': 255, 'error differs': 1398}
+master_triggers      2201   2201        0  {}
+index_info           2770      0     2770  {'error differs': 2770}
+master_index_sql      840    840        0  {}
+pk_columns             76     67        9  {'rows differ': 9}
+ALL                 12884   4900     7984
+databases with every query identical: 0/197; ignoring sqlite_version(): 1/197
+
+## sqlite_version
+- testdb [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.45.1"]]}
+- autoincrement_only [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.45.1"]]}
+- backtick_index [] 'SELECT sqlite_version();' []: rows differ
+    rusqlite: {"err": null, "rows": [["3.54.1"]]}
+    candidate: {"err": null, "rows": [["3.45.1"]]}
+
+## table_xinfo
+- testdb [table search_posts] 'PRAGMA table_xinfo(`search_posts`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "title", "", "0", null, "0", "0"], ["1", "body", "", "0", null, "0", "0"], ["2", "search_posts", "", "0", null, "0", "1"], ["3", "rank", "", "0", null, "0", "1"]]}
+    candidate: {"err": "Parse error: Not a valid pragma name", "rows": []}
+- testdb [table search_posts_data] 'PRAGMA table_xinfo(`search_posts_data`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "id", "INTEGER", "0", null, "1", "0"], ["1", "block", "BLOB", "0", null, "0", "0"]]}
+    candidate: {"err": "Parse error: Not a valid pragma name", "rows": []}
+- testdb [table search_posts_idx] 'PRAGMA table_xinfo(`search_posts_idx`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "segid", "", "1", null, "1", "0"], ["1", "term", "", "1", null, "2", "0"], ["2", "pgno", "", "0", null, "0", "0"]]}
+    candidate: {"err": "Parse error: Not a valid pragma name", "rows": []}
+
+## index_list
+- testdb [table search_posts_idx] 'PRAGMA index_list(`search_posts_idx`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "sqlite_autoindex_search_posts_idx_1", "1", "pk", "0"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_posts_config] 'PRAGMA index_list(`search_posts_config`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "sqlite_autoindex_search_posts_config_1", "1", "pk", "0"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table search_comments_idx] 'PRAGMA index_list(`search_comments_idx`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "sqlite_autoindex_search_comments_idx_1", "1", "pk", "0"]]}
+    candidate: {"err": null, "rows": []}
+
+## index_info
+- testdb [table search_posts_idx index sqlite_autoindex_search_posts_idx_1] 'PRAGMA index_info(`sqlite_autoindex_search_posts_idx_1`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "0", "segid"], ["1", "1", "term"]]}
+    candidate: {"err": "Parse error: PRAGMA index_info requires the `index_experimental` feature to enumerate index columns", "rows": []}
+- testdb [table search_posts_config index sqlite_autoindex_search_posts_config_1] 'PRAGMA index_info(`sqlite_autoindex_search_posts_config_1`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "0", "k"]]}
+    candidate: {"err": "Parse error: PRAGMA index_info requires the `index_experimental` feature to enumerate index columns", "rows": []}
+- testdb [table search_comments_idx index sqlite_autoindex_search_comments_idx_1] 'PRAGMA index_info(`sqlite_autoindex_search_comments_idx_1`)' []: error differs
+    rusqlite: {"err": null, "rows": [["0", "0", "segid"], ["1", "1", "term"]]}
+    candidate: {"err": "Parse error: PRAGMA index_info requires the `index_experimental` feature to enumerate index columns", "rows": []}
+
+## foreign_key_list
+- testdb [table user_options] 'PRAGMA foreign_key_list(`user_options`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "users", "user_id", "id", "NO ACTION", "CASCADE", "NONE"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table posts] 'PRAGMA foreign_key_list(`posts`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "users", "user_id", "id", "NO ACTION", "CASCADE", "NONE"]]}
+    candidate: {"err": null, "rows": []}
+- testdb [table comments] 'PRAGMA foreign_key_list(`comments`)' []: rows differ
+    rusqlite: {"err": null, "rows": [["0", "0", "users", "user_id", "id", "NO ACTION", "NO ACTION", "NONE"], ["1", "0", "posts", "post_id", "id", "NO ACTION", "NO ACTION", "NONE"]]}
+    candidate: {"err": null, "rows": []}
+
+## pk_columns
+- synth_000 [table Ünï] 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;' ['notes']: rows differ
+    rusqlite: {"err": null, "rows": [["data"], ["post_id"]]}
+    candidate: {"err": null, "rows": [["post_id"], ["data"]]}
+- synth_032 [table hyphen-t] 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;' ['Ünï']: rows differ
+    rusqlite: {"err": null, "rows": [["name"], ["e"]]}
+    candidate: {"err": null, "rows": [["e"], ["name"]]}
+- synth_052 [table t2] 'SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;' ['docs']: rows differ
+    rusqlite: {"err": null, "rows": [["Title"]]}
+    candidate: {"err": null, "rows": [["title"]]}

@@ -1,0 +1,15 @@
+digraph "id_value_dictionary" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "id_value_dictionary" [shape=none, label=<<table border="3" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">id_value_dictionary</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[Dictionary]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[UInt64]</font></td></tr>
+                 <tr><td port="value" align="left">value <font color="#666666">[String]</font></td></tr>
+              </table>>];
+
+  // Relations
+}

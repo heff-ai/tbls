@@ -1,0 +1,31 @@
+[package]
+name = "drivers-mssql-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Rust port of tbls `drivers/mssql` (with the parts of go-mssqldb it relies on): analyze a SQL Server database into a schema_rs::Schema"
+
+[lib]
+name = "drivers_mssql_rs"
+crate-type = ["rlib"]
+
+[dependencies]
+schema-rs = { path = "../schema-rs" }
+datasource-rs = { path = "../datasource-rs" }
+regex = "1"
+# TLS (login packet, or the whole session with encrypt=true): rustls without its default
+# aws-lc-rs provider, on the pure-Rust RustCrypto provider. No ring, no aws-lc, no C.
+rustls = { version = "=0.23.48", default-features = false, features = ["std", "tls12"] }
+rustls-rustcrypto = { version = "=0.1.0-pre.0", default-features = false, features = ["std", "tls12"] }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"

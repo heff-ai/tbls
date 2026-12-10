@@ -4,7 +4,11 @@ use crate::pq::quote;
 use schema_rs::Result;
 
 /// Go `strconv.ParseUint(s, 10, bit_size)`; the error is `*NumError.Error()`.
-pub(crate) fn parse_uint(func: &str, s: &str, bit_size: u32) -> Result<std::result::Result<u64, String>> {
+pub(crate) fn parse_uint(
+    func: &str,
+    s: &str,
+    bit_size: u32,
+) -> Result<std::result::Result<u64, String>> {
     let max: u64 = if bit_size >= 64 {
         u64::MAX
     } else {

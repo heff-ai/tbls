@@ -1,0 +1,84 @@
+// Records go-difflib unified diffs (Context 3, as tbls) of generated text pairs, including
+// long texts with frequent lines (the autojunk "popular" path needs >= 200 lines).
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"math/rand"
+	"os"
+	"strings"
+
+	"github.com/pmezard/go-difflib/difflib"
+)
+
+func main() {
+	r := rand.New(rand.NewSource(42))
+	vocab := []string{"", "a", "b", "c", "| x |", "---", "## T", "same", "z"}
+	gen := func(n int, k int) string {
+		var lines []string
+		for i := 0; i < n; i++ {
+			lines = append(lines, vocab[r.Intn(k)])
+		}
+		s := strings.Join(lines, "\n")
+		if r.Intn(2) == 0 {
+			s += "\n"
+		}
+		return s
+	}
+	mutate := func(s string) string {
+		lines := strings.Split(s, "\n")
+		for i := 0; i < 1+r.Intn(6); i++ {
+			if len(lines) == 0 {
+				break
+			}
+			j := r.Intn(len(lines))
+			switch r.Intn(3) {
+			case 0:
+				lines = append(lines[:j], lines[j+1:]...)
+			case 1:
+				lines = append(lines[:j], append([]string{vocab[r.Intn(len(vocab))] + "!"}, lines[j:]...)...)
+			case 2:
+				lines[j] = lines[j] + "?"
+			}
+		}
+		return strings.Join(lines, "\n")
+	}
+	type C struct {
+		A, B, From, To string
+		Sha            string `json:"sha"`
+		Len            int    `json:"len"`
+	}
+	var out []C
+	for i := 0; i < 600; i++ {
+		var a, b string
+		n := r.Intn(30)
+		if i%3 == 0 {
+			n = 150 + r.Intn(300)
+		}
+		k := 2 + r.Intn(len(vocab)-1)
+		a = gen(n, k)
+		switch i % 4 {
+		case 0, 1:
+			b = mutate(a)
+		case 2:
+			b = gen(r.Intn(n+1)+r.Intn(250), k)
+		case 3:
+			b = ""
+			if r.Intn(2) == 0 {
+				a, b = b, a
+			}
+		}
+		from, to := "from file", "to file"
+		if i%7 == 0 {
+			from, to = "", ""
+		}
+		d := difflib.UnifiedDiff{A: difflib.SplitLines(a), B: difflib.SplitLines(b), FromFile: from, ToFile: to, Context: 3}
+		text, _ := difflib.GetUnifiedDiffString(d)
+		h := sha256.Sum256([]byte(text))
+		out = append(out, C{a, b, from, to, hex.EncodeToString(h[:])[:16], len(text)})
+	}
+	bs, _ := json.Marshal(out)
+	os.WriteFile(os.Args[1]+"/difflib.json", bs, 0644)
+}

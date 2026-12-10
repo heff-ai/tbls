@@ -14,10 +14,10 @@ fn sent_to_original(unit: &str) -> bool {
 
 pub fn dispatch(command: &str, matches: &ArgMatches) -> Option<ExitCode> {
     match command {
-        "version" | "out" | "ls" if !sent_to_original("CMD") => Some(cmd::run(command, matches)),
-        "doc" | "lint" | "diff" | "coverage" if !sent_to_original("CMDUTIL") => {
-            Some(cmdutil::run(command, matches))
+        "version" | "out" | "ls" | "doc" | "lint" | "diff" if !sent_to_original("CMD") => {
+            Some(cmd::run(command, matches))
         }
+        "coverage" if !sent_to_original("CMDUTIL") => Some(cmdutil::run(command, matches)),
         _ => None,
     }
 }

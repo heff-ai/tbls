@@ -1,0 +1,58 @@
+[
+ {
+  "name": "fake__rs_scheme",
+  "dsn": "rs://awsuser:secret@127.0.0.1:{port}/dev?sslmode=disable"
+ },
+ {
+  "name": "fake__redshift_scheme",
+  "dsn": "redshift://awsuser:secret@127.0.0.1:{port}/dev?sslmode=disable"
+ },
+ {
+  "name": "fake__rs_sslmode_prefer",
+  "dsn": "rs://awsuser:secret@127.0.0.1:{port}/dev?sslmode=prefer"
+ },
+ {
+  "name": "fake__rs_sslmode_default",
+  "dsn": "rs://awsuser:secret@127.0.0.1:{port}/dev"
+ },
+ {
+  "name": "fake__pg_scheme_queries_triggers",
+  "dsn": "pg://awsuser:secret@127.0.0.1:{port}/dev?sslmode=disable"
+ },
+ {
+  "name": "fake__rs_quoteduser",
+  "dsn": "rs://awsuser:secret@127.0.0.1:{port}/quoteduser?sslmode=disable"
+ },
+ {
+  "name": "fake__rs_pos",
+  "dsn": "rs://awsuser:secret@127.0.0.1:{port}/pos?sslmode=disable"
+ },
+ {
+  "name": "fake__rs_midtables",
+  "dsn": "rs://awsuser:secret@127.0.0.1:{port}/midtables?sslmode=disable"
+ },
+ {
+  "name": "fake__rs_midversion",
+  "dsn": "rs://awsuser:secret@127.0.0.1:{port}/midversion?sslmode=disable"
+ },
+ {
+  "name": "fake__rs_nullname",
+  "dsn": "rs://awsuser:secret@127.0.0.1:{port}/nullname?sslmode=disable"
+ },
+ {
+  "name": "fake__rs_badarray",
+  "dsn": "rs://awsuser:secret@127.0.0.1:{port}/badarray?sslmode=disable"
+ },
+ {
+  "name": "fake__rs_multidim",
+  "dsn": "rs://awsuser:secret@127.0.0.1:{port}/multidim?sslmode=disable"
+ },
+ {
+  "name": "fake__rs_noversion",
+  "dsn": "rs://awsuser:secret@127.0.0.1:{port}/noversion?sslmode=disable"
+ },
+ {
+  "name": "fake__pg_pos",
+  "dsn": "pg://awsuser:secret@127.0.0.1:{port}/pos?sslmode=disable"
+ }
+]
