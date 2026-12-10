@@ -51,6 +51,8 @@ pub struct Config {
     pub no_trace_id: bool,
     /// `tlsmin=1.3`: TLS 1.3 only.
     pub tls13_only: bool,
+    /// `multiSubnetFailover` (default true): dial every address of the host at once.
+    pub multi_subnet_failover: bool,
 }
 
 /// Go `strconv.Quote`, as `datasource_rs` reproduces it.
@@ -361,15 +363,19 @@ pub fn parse(dsn: &str) -> Result<Config> {
     if get("columnencryption").is_some() {
         return Err(unsupported_param("columnencryption"));
     }
-    if let Some(m) = get("multisubnetfailover")
-        && let Err(e) = parse_bool_param(m)?
-        && !m.eq_ignore_ascii_case("enabled")
-        && !m.eq_ignore_ascii_case("disabled")
-    {
-        // Go prints the zero bool, not the text.
-        return Err(Error::Go(format!(
-            "invalid multiSubnetFailover value 'false': {e}"
-        )));
+    let mut multi_subnet_failover = true;
+    if let Some(m) = get("multisubnetfailover") {
+        multi_subnet_failover = match parse_bool_param(m)? {
+            Ok(b) => b,
+            Err(_) if m.eq_ignore_ascii_case("enabled") => true,
+            Err(_) if m.eq_ignore_ascii_case("disabled") => false,
+            Err(e) => {
+                // Go prints the zero bool, not the text.
+                return Err(Error::Go(format!(
+                    "invalid multiSubnetFailover value 'false': {e}"
+                )));
+            }
+        };
     }
     let no_trace_id = match get("notraceid") {
         Some(n) => parse_bool_param(n)?.unwrap_or(false),
@@ -424,6 +430,7 @@ pub fn parse(dsn: &str) -> Result<Config> {
         keep_alive,
         no_trace_id,
         tls13_only,
+        multi_subnet_failover,
     })
 }
 

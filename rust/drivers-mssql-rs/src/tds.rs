@@ -13,7 +13,7 @@
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::TcpStream;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -615,35 +615,84 @@ fn query_result(toks: Vec<Token>) -> Result<Rows> {
     Ok(rows)
 }
 
+/// go-mssqldb `tcpDialer.DialSqlConnection` with the `dial timeout` context: the host as
+/// an IP (`net.ParseIP`) or `net.LookupIP` (its `DNSError` returned as is), then each
+/// address with `net.Dialer.DialContext` (in turn, or all at once with
+/// `multiSubnetFailover` and several addresses); failure is `wrapConnErr`. Resolver,
+/// dialer and error texts come from gonet.
+fn dial(cfg: &Config) -> Result<TcpStream> {
+    let port = if cfg.port == 0 { 1433 } else { cfg.port };
+    let timeout = if cfg.dial_timeout.is_zero() {
+        Duration::from_secs(15)
+    } else {
+        cfg.dial_timeout
+    };
+    let deadline = std::time::Instant::now() + timeout;
+    let gonet_err = |e: gonet::Error| match e {
+        gonet::Error::Go(t) => Error::Go(t),
+        gonet::Error::Unsupported(t) => Error::Unsupported(t),
+    };
+    let ips = match gonet::ip::parse_addr(&cfg.host) {
+        Some((ip, zone)) if zone.is_empty() => vec![ip],
+        _ => gonet::Dialer::default()
+            .lookup_ip(&cfg.host)
+            .map_err(gonet_err)?,
+    };
+    let dialer = || gonet::Dialer {
+        timeout: Some(deadline.saturating_duration_since(std::time::Instant::now())),
+        ..gonet::Dialer::default()
+    };
+    let addr = |ip: &gonet::ip::Ip| gonet::ip::join_host_port(&ip.go_string(), &port.to_string());
+    let wrap = |t: &str| {
+        Error::Go(format!(
+            "unable to open tcp connection with host '{}:{port}': {t}",
+            cfg.host
+        ))
+    };
+    if ips.len() <= 1 || !cfg.multi_subnet_failover {
+        // (No address: Go's parallel branch runs no dial and wraps the nil error too.)
+        let mut last = None;
+        for ip in &ips {
+            match dialer().dial("tcp", &addr(ip)) {
+                Ok(s) => return Ok(s),
+                Err(gonet::Error::Go(t)) => last = Some(t),
+                Err(gonet::Error::Unsupported(t)) => return Err(Error::Unsupported(t)),
+            }
+        }
+        // `%w` of a nil error when there was no address.
+        return Err(wrap(last.as_deref().unwrap_or("%!w(<nil>)")));
+    }
+    // Parallel dials: the first connection wins; Go reports the error that arrives last,
+    // so only an outcome every order agrees on is reproduced.
+    let (tx, rx) = std::sync::mpsc::channel();
+    for ip in &ips {
+        let (tx, d, a) = (tx.clone(), dialer(), addr(ip));
+        std::thread::spawn(move || {
+            let _ = tx.send(d.dial("tcp", &a));
+        });
+    }
+    drop(tx);
+    let mut errs = Vec::new();
+    for r in rx {
+        match r {
+            Ok(s) => return Ok(s),
+            Err(e) => errs.push(e),
+        }
+    }
+    match errs.first() {
+        Some(gonet::Error::Go(t)) if errs.iter().all(|e| e == &gonet::Error::Go(t.clone())) => {
+            Err(wrap(t))
+        }
+        _ => Err(Error::Unsupported(
+            "parallel dials (multiSubnetFailover) failed differently: Go reports the last".into(),
+        )),
+    }
+}
+
 impl Conn {
     /// Dial, PRELOGIN, TLS, LOGIN7 (go-mssqldb `connect`), then `select 1;` (`db.Ping()`).
     pub fn connect(cfg: &Config) -> Result<Conn> {
-        let port = if cfg.port == 0 { 1433 } else { cfg.port };
-        let addrs: Vec<_> = (cfg.host.as_str(), port)
-            .to_socket_addrs()
-            .map_err(|e| Error::Unsupported(format!("resolving {}: {e}", cfg.host)))?
-            .collect();
-        let mut stream = None;
-        let mut last = None;
-        for a in addrs {
-            let timeout = if cfg.dial_timeout.is_zero() {
-                Duration::from_secs(15)
-            } else {
-                cfg.dial_timeout
-            };
-            match TcpStream::connect_timeout(&a, timeout) {
-                Ok(s) => {
-                    stream = Some(s);
-                    break;
-                }
-                Err(e) => last = Some(e),
-            }
-        }
-        let Some(stream) = stream else {
-            return Err(Error::Unsupported(format!(
-                "dial error (Go prints a net.OpError): {last:?}"
-            )));
-        };
+        let stream = dial(cfg)?;
         let _ = stream.set_nodelay(true);
         if !cfg.conn_timeout.is_zero() {
             stream

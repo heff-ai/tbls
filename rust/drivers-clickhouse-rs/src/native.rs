@@ -7,7 +7,7 @@
 //! (clickhouse-go's default for the native protocol), no TLS.
 
 use std::io::Write;
-use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
+use std::net::TcpStream;
 use std::time::Duration;
 
 use schema_rs::{Error, Result};
@@ -138,54 +138,13 @@ pub struct Conn {
     local_addr: String,
 }
 
-/// Go's text for an errno `connect` reports (`syscall.Errno.Error()`), for the errors a
-/// local connection gives.
-fn errno_text(e: &std::io::Error) -> Option<&'static str> {
-    match e.raw_os_error()? {
-        111 => Some("connection refused"),
-        101 => Some("network is unreachable"),
-        113 => Some("no route to host"),
-        _ => None,
-    }
-}
-
-/// `net.DialTimeout("tcp", addr, 30s)`.
+/// `net.DialTimeout("tcp", addr, 30s)`: Go's resolver, dialer and `net.OpError` texts
+/// (gonet).
 fn dial(addr: &str) -> Result<TcpStream> {
-    let mut addrs: Vec<SocketAddr> = Vec::new();
-    for a in addr
-        .to_socket_addrs()
-        .map_err(|e| unsupported(format!("resolving {addr}: {e}")))?
-    {
-        if !addrs.contains(&a) {
-            addrs.push(a);
-        }
-    }
-    let mut first_err = None;
-    for a in &addrs {
-        match TcpStream::connect_timeout(a, DIAL_TIMEOUT) {
-            Ok(s) => {
-                let _ = s.set_nodelay(true);
-                return Ok(s);
-            }
-            Err(e) => {
-                if first_err.is_none() {
-                    first_err = Some(e);
-                }
-            }
-        }
-    }
-    // Go's resolver and dialer pick and report addresses in their own order; only the
-    // single-address case is certain.
-    match (addrs.as_slice(), first_err) {
-        ([a], Some(e)) => match (a, errno_text(&e)) {
-            (SocketAddr::V6(v6), _) if v6.scope_id() != 0 => {
-                Err(unsupported(format!("dial tcp {a}: {e}")))
-            }
-            (_, Some(t)) => Err(Error::Go(format!("dial tcp {a}: connect: {t}"))),
-            _ => Err(unsupported(format!("dial tcp {a}: {e}"))),
-        },
-        (_, e) => Err(unsupported(format!("dial tcp {addr}: {e:?}"))),
-    }
+    gonet::dial_tcp(addr, Some(DIAL_TIMEOUT)).map_err(|e| match e {
+        gonet::Error::Go(t) => Error::Go(t),
+        gonet::Error::Unsupported(t) => unsupported(t),
+    })
 }
 
 /// `os.Hostname()` on Linux.

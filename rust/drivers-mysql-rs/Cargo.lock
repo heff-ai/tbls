@@ -97,6 +97,7 @@ name = "drivers-mysql-rs"
 version = "0.1.0"
 dependencies = [
  "datasource-rs",
+ "gonet",
  "rand_core",
  "regex",
  "rsa",
@@ -138,6 +139,10 @@ dependencies = [
  "libc",
  "wasi",
 ]
+
+[[package]]
+name = "gonet"
+version = "0.1.0"
 
 [[package]]
 name = "hashbrown"

@@ -12,6 +12,8 @@ crate-type = ["rlib"]
 
 [dependencies]
 schema-rs = { path = "../schema-rs" }
+# Go's resolver and dialer (connection error texts), pure Rust.
+gonet = { path = "../crates/gonet" }
 regex = "1"
 sha1 = { version = "0.10", default-features = false }
 sha2 = { version = "0.10", default-features = false }

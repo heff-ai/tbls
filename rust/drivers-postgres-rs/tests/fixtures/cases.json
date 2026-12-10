@@ -828,13 +828,13 @@
    "name": "conn__dns_failure",
    "dsn": "pg://postgres:pgpass@nonexistent.invalid:5432/testdb?sslmode=disable",
    "setup": null,
-   "unsupported": true
+   "unsupported": false
   },
   {
    "name": "conn__ipv6_unavailable",
    "dsn": "pg://postgres:pgpass@[::1]:55413/testdb?sslmode=disable",
    "setup": null,
-   "unsupported": true
+   "unsupported": false
   },
   {
    "name": "conn__cockroach_scheme",

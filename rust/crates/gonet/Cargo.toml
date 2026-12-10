@@ -1,0 +1,27 @@
+[package]
+name = "gonet"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Pure-Rust port of the parts of Go's net package (Go 1.27.3, linux) whose behavior shows in tbls' connection errors: the pure-Go resolver (resolv.conf, nsswitch.conf, /etc/hosts, DNS over UDP/TCP), the cgo/go resolver choice, RFC 6724 address sorting and net.Dialer (Happy Eyeballs), with Go's exact error texts"
+license = "MIT"
+
+[lib]
+name = "gonet"
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"

@@ -278,16 +278,15 @@ impl Drop for Conn {
 }
 
 impl Conn {
-    /// `connector.Connect`: dial, handshake, authenticate. Dial errors are `Unsupported`
-    /// (Go's `net.OpError` text depends on the resolver and the address family tried).
+    /// `connector.Connect`: dial (`net.Dialer{}.DialContext(ctx, "tcp", addr)`, through
+    /// gonet: Go's resolver and `net.OpError` texts), handshake, authenticate.
     pub fn connect(cfg: &Config) -> Result<Conn> {
-        let (host, port) = split_host_port(&cfg.addr)
+        let stream = gonet::dial_tcp(&cfg.addr, None).map_err(|e| match e {
+            gonet::Error::Go(t) => Error::Go(t),
+            gonet::Error::Unsupported(t) => Error::Unsupported(t),
+        })?;
+        let (host, _) = split_host_port(&cfg.addr)
             .ok_or_else(|| Error::Unsupported(format!("address {:?}", cfg.addr)))?;
-        let port: u16 = port
-            .parse()
-            .map_err(|_| Error::Unsupported(format!("port in address {:?}", cfg.addr)))?;
-        let stream = TcpStream::connect((host.as_str(), port))
-            .map_err(|e| Error::Unsupported(format!("dial tcp {}: {e}", cfg.addr)))?;
         let _ = stream.set_nodelay(true);
         let mut mc = Conn {
             stream,

@@ -127,8 +127,7 @@
     ],
     [
      "-refused",
-     "ms://SA:MSSQLServer-Passw0rd@localhost:11434/testdb",
-     "unsupported"
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11434/testdb"
     ],
     [
      "-fedauth",

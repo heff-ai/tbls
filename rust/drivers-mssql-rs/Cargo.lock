@@ -269,6 +269,7 @@ name = "drivers-mssql-rs"
 version = "0.1.0"
 dependencies = [
  "datasource-rs",
+ "gonet",
  "regex",
  "rustls",
  "rustls-rustcrypto",
@@ -403,6 +404,10 @@ checksum = "2eecf2d5dc9b66b732b97707a0210906b1d30523eb773193ab777c0c84b3e8d5"
 dependencies = [
  "polyval",
 ]
+
+[[package]]
+name = "gonet"
+version = "0.1.0"
 
 [[package]]
 name = "group"

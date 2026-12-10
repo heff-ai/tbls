@@ -99,7 +99,10 @@ driver.analyze(&mut s)?;
   `change password`, `packet size` not in plain decimal, ADO / ODBC connection strings,
   connection-string keys that differ only in case or several duplicate keys (Go reports one
   at random).
-- Dial and I/O errors (Go prints `net.OpError` texts), malformed or unexpected TDS streams,
+- Dial errors gonet declines (Go's cgo resolver, ...; others print go-mssqldb's
+  `unable to open tcp connection with host '<host>:<port>': <net.OpError>` or the bare
+  `lookup ...` DNS error through `crates/gonet`), parallel `multiSubnetFailover` dials that
+  fail with different texts (Go reports the last to arrive), I/O errors, malformed or unexpected TDS streams,
   RETURNVALUE / SSPI tokens, non-ASCII `varchar` values (go-mssqldb decodes them with the
   collation's code page), `text` / `ntext` / `image` / `sql_variant` result columns (none of
   `drivers/mssql`'s queries returns them), login strings outside the BMP (go-mssqldb writes

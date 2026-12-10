@@ -118,6 +118,7 @@ name = "drivers-postgres-rs"
 version = "0.1.0"
 dependencies = [
  "datasource-rs",
+ "gonet",
  "postgres-protocol",
  "regex",
  "schema-rs",
@@ -154,6 +155,10 @@ dependencies = [
  "r-efi",
  "rand_core",
 ]
+
+[[package]]
+name = "gonet"
+version = "0.1.0"
 
 [[package]]
 name = "hashbrown"

@@ -4,7 +4,7 @@
 //! text format, exactly as lib/pq sends and reads them.
 
 use std::io::{BufReader, Read, Write};
-use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
+use std::net::TcpStream;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
@@ -187,17 +187,9 @@ pub struct Conn {
     r: BufReader<Stream>,
 }
 
-/// Go `net.OpError` text for a failed connect, when the errno is one this port knows.
-fn errno_text(e: &std::io::Error) -> Option<&'static str> {
-    Some(match e.raw_os_error()? {
-        2 => "no such file or directory",
-        13 => "permission denied",
-        101 => "network is unreachable",
-        110 => "connection timed out",
-        111 => "connection refused",
-        113 => "no route to host",
-        _ => return None,
-    })
+/// Go `net.OpError` text for a failed connect (`syscall.Errno` text, from gonet).
+fn errno_text(e: &std::io::Error) -> Option<String> {
+    e.raw_os_error().map(gonet::errno::errno_text)
 }
 
 fn home(env: &Env) -> Result<String> {
@@ -304,44 +296,12 @@ fn dial(cfg: &Config) -> Result<Stream> {
             },
         };
     }
-    let mut addrs: Vec<SocketAddr> = Vec::new();
-    for a in address
-        .to_socket_addrs()
-        .map_err(|e| unsupported(format!("resolving {address}: {e}")))?
-    {
-        if !addrs.contains(&a) {
-            addrs.push(a);
-        }
-    }
-    let mut first_err = None;
-    for a in &addrs {
-        let r = match timeout {
-            Some(t) => TcpStream::connect_timeout(a, t),
-            None => TcpStream::connect(a),
-        };
-        match r {
-            Ok(s) => {
-                let _ = s.set_nodelay(true);
-                return Ok(Stream::Tcp(s));
-            }
-            Err(e) => {
-                if first_err.is_none() {
-                    first_err = Some(e);
-                }
-            }
-        }
-    }
-    // Go's resolver and dialer pick and report addresses in their own order; only the
-    // single-address case is certain.
-    match (addrs.as_slice(), first_err) {
-        ([a], Some(e)) => match (a, errno_text(&e)) {
-            (SocketAddr::V6(v6), _) if v6.scope_id() != 0 => {
-                Err(unsupported(format!("dial tcp {a}: {e}")))
-            }
-            (_, Some(t)) => Err(go(format!("dial tcp {a}: connect: {t}"))),
-            _ => Err(unsupported(format!("dial tcp {a}: {e}"))),
-        },
-        (_, e) => Err(unsupported(format!("dial tcp {address}: {e:?}"))),
+    // `net.Dialer{}.DialContext` (with the `connect_timeout` context): Go's resolver,
+    // address order and `net.OpError` texts, from gonet.
+    match gonet::dial_tcp(&address, timeout) {
+        Ok(s) => Ok(Stream::Tcp(s)),
+        Err(gonet::Error::Go(t)) => Err(go(t)),
+        Err(gonet::Error::Unsupported(t)) => Err(unsupported(t)),
     }
 }
 

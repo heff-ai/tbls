@@ -97,7 +97,8 @@ driver.analyze(&mut s)?;
 - Every other go-sql-driver DSN parameter except `parseTime` (`charset`, `collation`,
   `interpolateParams`, timeouts, `allowCleartextPasswords`, system variables, ...), networks
   other than `tcp` (unix sockets), a database name containing `%`.
-- Dial errors (Go's `net.OpError` text), I/O errors, malformed packets, packets out of
+- Dial errors gonet declines (Go's cgo resolver, ...; other dial errors print Go's
+  `net.OpError` text through `crates/gonet`), I/O errors, malformed packets, packets out of
   sequence, LOCAL INFILE requests, multiple result sets.
 - Auth plugins other than `mysql_native_password`, `caching_sha2_password` and
   `sha256_password` (`client_ed25519`, `mysql_clear_password`, old passwords, ...).

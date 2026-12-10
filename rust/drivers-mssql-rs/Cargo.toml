@@ -11,6 +11,8 @@ name = "drivers_mssql_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Go's resolver and dialer (connection error texts), pure Rust.
+gonet = { path = "../crates/gonet" }
 schema-rs = { path = "../schema-rs" }
 datasource-rs = { path = "../datasource-rs" }
 regex = "1"

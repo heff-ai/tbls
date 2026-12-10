@@ -64,8 +64,11 @@ driver.analyze(&mut s)?;
   `*__sql_ascii_mid_stream_error`). `QueryRow` (`version()`) does report it.
 - `.pgpass` (or `passfile`) when no password is given; `$USER`, else the uid's
   `/etc/passwd` name, when no user is given.
-- Connect errors: `dial tcp <ip>:<port>: connect: <errno text>` when the host resolves to a
-  single address; `dial unix <path>/.s.PGSQL.<port>: connect: ...` for UNIX sockets.
+- Connect errors: TCP dials go through `crates/gonet` (Go's resolver: `/etc/hosts`,
+  `resolv.conf`, `nsswitch.conf`, DNS over UDP/TCP; Go's address order and dialer), so DNS
+  failures (`dial tcp: lookup <host> on <server>:53: no such host`), refused connections
+  (`dial tcp <ip>:<port>: connect: connection refused`), several addresses and `socket:`
+  errors print Go's text; `dial unix <path>/.s.PGSQL.<port>: connect: ...` for UNIX sockets.
 
 ## Go behavior kept (driver)
 
@@ -96,8 +99,8 @@ driver.analyze(&mut s)?;
   Unsupported; SCRAM with a password that SASLprep would change (lib/pq does not SASLprep).
 - A `.pgpass` with group/world permissions (lib/pq prints a warning), a missing `$HOME`
   where lib/pq needs it, a uid not in `/etc/passwd`.
-- Connect errors other than the single-address errno cases above (DNS failures, several
-  addresses, `socket:` errors), I/O errors, FATAL errors after connecting (database/sql
+- Connect errors gonet declines (Go's cgo resolver, named ports, ...: see its docs), I/O
+  errors, FATAL errors after connecting (database/sql
   would retry on a new connection), protocol surprises.
 - Values lib/pq would decode as non-text types into string destinations, non-UTF-8 text.
 

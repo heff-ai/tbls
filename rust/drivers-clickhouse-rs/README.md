@@ -61,8 +61,8 @@ driver.analyze(&mut s)?;
 - Constraints come in the order partition, sorting, primary, sampling key (Go ranges over
   four maps, but each table has at most one entry in each).
 - Errors: server exceptions as `code: <code>, message: <message>` (first exception of the
-  chain, `<name>:` prefix removed, trimmed); `dial tcp <ip>:<port>: connect: <errno text>`
-  when the host resolves to one address; `clickhouse [dsn parse]: https without TLS` for
+  chain, `<name>:` prefix removed, trimmed); dial errors as Go's `net.OpError` texts (DNS
+  failures, refused connections, ...) through `crates/gonet` (Go's resolver and dialer); `clickhouse [dsn parse]: https without TLS` for
   `ch+https://` without `secure`; `not found table '<name>'`.
 
 ## Unsupported (falls back to Go)
@@ -82,8 +82,7 @@ driver.analyze(&mut s)?;
   several entries failing on different missing names (fixtures `09_cross_db_random`).
 - An exception after the first result block (Go's `rows.Next` then picks at random between
   the error and the buffered blocks), totals/extremes, I/O errors and timeouts (Go's texts
-  carry connection ids and addresses), connection errors other than a refused/unreachable
-  single address, non-UTF-8 strings, column types `src/column.rs` does not know.
+  carry connection ids and addresses), connection errors gonet declines (Go's cgo resolver, ...), non-UTF-8 strings, column types `src/column.rs` does not know.
 
 ## Proof
 
