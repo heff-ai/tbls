@@ -55,6 +55,11 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   values tbls passes: `*schema.Schema`, `*schema.Table`, ... with Go's type names, fields
   and method sets). A template Go cannot parse still declines (Go panics in
   `template.Must`); see the two READMEs for the rest.
+- `http(s)://` with `dsn.headers` (`datasource-http-rs`) and `dsn.tls` for PostgreSQL,
+  MySQL/MariaDB and SQL Server run in Rust (wave 4, 2026-12-10); json/v2 error texts are exact
+  (`crates/gojson`). SQL-driver wave 7 (PostgreSQL sslmode/params, MySQL params/auth, SQL
+  Server verification/NTLM + `azuresql://` Azure AD, ClickHouse TLS/HTTP/types, SQLite open
+  params/WAL) is in progress.
 - Remaining before `app lift`: fallback closures, and the obligation registry (189 items, user
   review).
 - Old note, done: output formats (`output/yaml`, `output/config`, `output/dot`, `output/mermaid`,
