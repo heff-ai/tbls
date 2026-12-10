@@ -1,0 +1,36 @@
+{
+  "comment": "Key schemas, LSIs and GSIs with every projection type, binary and number attributes, unusual table and attribute names.",
+  "access_key": "tblsd_kinds",
+  "region": "ap-northeast-1",
+  "tables": [
+    {"TableName": "a.b-c_d", "AttributeDefinitions": [{"AttributeName": "pk", "AttributeType": "B"}],
+     "KeySchema": [{"AttributeName": "pk", "KeyType": "HASH"}], "BillingMode": "PAY_PER_REQUEST"},
+    {"TableName": "Events", "AttributeDefinitions": [
+        {"AttributeName": "id", "AttributeType": "S"}, {"AttributeName": "ts", "AttributeType": "N"},
+        {"AttributeName": "kind", "AttributeType": "S"}, {"AttributeName": "user", "AttributeType": "S"},
+        {"AttributeName": "score", "AttributeType": "N"}, {"AttributeName": "blob", "AttributeType": "B"}],
+     "KeySchema": [{"AttributeName": "id", "KeyType": "HASH"}, {"AttributeName": "ts", "KeyType": "RANGE"}],
+     "LocalSecondaryIndexes": [
+        {"IndexName": "lsi-all", "KeySchema": [{"AttributeName": "id", "KeyType": "HASH"}, {"AttributeName": "kind", "KeyType": "RANGE"}], "Projection": {"ProjectionType": "ALL"}},
+        {"IndexName": "lsi.include", "KeySchema": [{"AttributeName": "id", "KeyType": "HASH"}, {"AttributeName": "score", "KeyType": "RANGE"}], "Projection": {"ProjectionType": "INCLUDE", "NonKeyAttributes": ["user", "x"]}}],
+     "GlobalSecondaryIndexes": [
+        {"IndexName": "gsi_keys", "KeySchema": [{"AttributeName": "user", "KeyType": "HASH"}], "Projection": {"ProjectionType": "KEYS_ONLY"}},
+        {"IndexName": "gsi-composite", "KeySchema": [{"AttributeName": "kind", "KeyType": "HASH"}, {"AttributeName": "ts", "KeyType": "RANGE"}], "Projection": {"ProjectionType": "INCLUDE", "NonKeyAttributes": ["score"]}},
+        {"IndexName": "gsi-blob", "KeySchema": [{"AttributeName": "blob", "KeyType": "HASH"}], "Projection": {"ProjectionType": "ALL"}}],
+     "BillingMode": "PAY_PER_REQUEST"},
+    {"TableName": "Unicode", "AttributeDefinitions": [
+        {"AttributeName": "名前 😀", "AttributeType": "S"}, {"AttributeName": "quote\"d \\ <b>&", "AttributeType": "N"},
+        {"AttributeName": "tab\tnew\nline", "AttributeType": "S"}],
+     "KeySchema": [{"AttributeName": "名前 😀", "KeyType": "HASH"}, {"AttributeName": "quote\"d \\ <b>&", "KeyType": "RANGE"}],
+     "GlobalSecondaryIndexes": [
+        {"IndexName": "by-tab", "KeySchema": [{"AttributeName": "tab\tnew\nline", "KeyType": "HASH"}], "Projection": {"ProjectionType": "KEYS_ONLY"}}],
+     "BillingMode": "PAY_PER_REQUEST"},
+    {"TableName": "0_streams", "AttributeDefinitions": [{"AttributeName": "k", "AttributeType": "N"}],
+     "KeySchema": [{"AttributeName": "k", "KeyType": "HASH"}], "BillingMode": "PROVISIONED",
+     "ProvisionedThroughput": {"ReadCapacityUnits": 5, "WriteCapacityUnits": 5},
+     "StreamSpecification": {"StreamEnabled": true, "StreamViewType": "NEW_AND_OLD_IMAGES"}}
+  ],
+  "dsns": [
+    {"dsn": "dynamodb://ap-northeast-1"}
+  ]
+}

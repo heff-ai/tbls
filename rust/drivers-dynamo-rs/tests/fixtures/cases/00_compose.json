@@ -1,0 +1,15 @@
+{
+  "comment": "The compose tables (testdata/ddl/dynamodb.sh, access key dummy); read only.",
+  "access_key": "dummy",
+  "region": "ap-northeast-1",
+  "tables": [],
+  "dsns": [
+    {"dsn": "dynamodb://ap-northeast-1"},
+    {"dsn": "dynamo://ap-northeast-1"},
+    {"dsn": "dynamodb://ap-northeast-1?aws_endpoint_url=http://localhost:18000", "unset": ["AWS_ENDPOINT_URL"]},
+    {"dsn": "dynamodb://ap-northeast-1?aws_access_key_id=dummy", "env": {"AWS_ACCESS_KEY_ID": "someone-else"}},
+    {"dsn": "dynamodb://ap-northeast-1", "env": {"AWS_SESSION_TOKEN": "session-token", "AWS_REGION": "eu-west-1", "AWS_DEFAULT_REGION": "eu-west-1"}},
+    {"dsn": "dynamodb://ap-northeast-1", "env": {"AWS_ENDPOINT_URL": "http://127.0.0.1:18000/"}},
+    {"dsn": "dynamodb://ap-northeast-1", "env": {"AWS_ACCESS_KEY_ID": "", "AWS_ACCESS_KEY": "dummy", "AWS_SECRET_ACCESS_KEY": "", "AWS_SECRET_KEY": "x"}}
+  ]
+}

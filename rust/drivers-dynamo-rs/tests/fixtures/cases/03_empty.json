@@ -1,0 +1,21 @@
+{
+  "comment": "No tables (a region/access key DynamoDB Local has never seen), and an exact page of 100 tables.",
+  "access_key": "tblsd_empty",
+  "region": "eu-central-1",
+  "tables": [],
+  "dsns": [
+    {
+      "dsn": "dynamodb://eu-central-1"
+    },
+    {
+      "dsn": "dynamodb://sa-east-1"
+    }
+  ],
+  "generate": [
+    {
+      "region": "sa-east-1",
+      "count": 100,
+      "prefix": "p"
+    }
+  ]
+}

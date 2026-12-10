@@ -42,7 +42,8 @@ func main() {
 	}
 }
 
-// extra: one line per column: "<table>\t<column>\t<occurrences or ->\t<percents bits or ->".
+// extra: one JSON array per column and line: [table, column, occurrences or "-", percents
+// as IEEE-754 bits in hex or "-"].
 func extra(s *schema.Schema) string {
 	var b strings.Builder
 	for _, t := range s.Tables {
@@ -54,7 +55,12 @@ func extra(s *schema.Schema) string {
 			if c.Percents.Valid {
 				pct = fmt.Sprintf("%016x", math.Float64bits(c.Percents.Float64))
 			}
-			fmt.Fprintf(&b, "%s\t%s\t%s\t%s\n", t.Name, c.Name, occ, pct)
+			line, err := json.Marshal([]string{t.Name, c.Name, occ, pct})
+			if err != nil {
+				panic(err)
+			}
+			b.Write(line)
+			b.WriteByte('\n')
 		}
 	}
 	return b.String()

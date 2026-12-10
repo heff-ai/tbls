@@ -486,13 +486,88 @@ pub fn go_value_string(v: &Bson) -> Result<String> {
         Bson::Int32(i) => format!("{{\"$numberInt\":\"{i}\"}}"),
         Bson::Timestamp(t, i) => format!("{{\"$timestamp\":{{\"t\":{t},\"i\":{i}}}}}"),
         Bson::Int64(i) => format!("{{\"$numberLong\":\"{i}\"}}"),
-        Bson::Decimal128(_) => {
-            return Err(Error::Unsupported(
-                "Decimal128 in an index key document (primitive.Decimal128.String)".to_string(),
-            ));
-        }
+        Bson::Decimal128(b) => format!("{{\"$numberDecimal\":\"{}\"}}", go_decimal128_string(b)?),
         Bson::MinKey => "{\"$minKey\":1}".to_string(),
         Bson::MaxKey => "{\"$maxKey\":1}".to_string(),
+    })
+}
+
+/// Go `primitive.Decimal128.String()` (the BSON bytes are little-endian: low word first).
+pub fn go_decimal128_string(b: &[u8; 16]) -> Result<String> {
+    let mut lo = [0u8; 8];
+    let mut hi = [0u8; 8];
+    lo.copy_from_slice(&b[..8]);
+    hi.copy_from_slice(&b[8..]);
+    let h = u64::from_le_bytes(hi);
+    let l = u64::from_le_bytes(lo);
+    let pos_sign = usize::from(h >> 63 & 1 == 0);
+    match h >> 58 & 0x1F {
+        0x1F => return Ok("NaN".to_string()),
+        0x1E => return Ok("-Infinity"[pos_sign..].to_string()),
+        _ => {}
+    }
+    let (mut exp, mut sig): (i64, u128);
+    if h >> 61 & 3 == 3 {
+        exp = (h >> 47 & ((1 << 14) - 1)) as i64;
+        sig = 0;
+    } else {
+        exp = (h >> 49 & ((1 << 14) - 1)) as i64;
+        sig = u128::from(h & ((1 << 49) - 1)) << 64 | u128::from(l);
+    }
+    exp -= 6176; // MinDecimal128Exp
+    if sig == 0 && exp == 0 {
+        return Ok("-0"[pos_sign..].to_string());
+    }
+    let bad = || Error::Unsupported("Decimal128 formatting out of range".to_string());
+    const N: i64 = 48;
+    let mut repr = [0u8; 48];
+    let mut last: i64 = N;
+    let mut i: i64 = N;
+    let mut dot: i64 = N + exp;
+    let set = |repr: &mut [u8; 48], at: i64, c: u8| -> Result<()> {
+        *usize::try_from(at)
+            .ok()
+            .and_then(|a| repr.get_mut(a))
+            .ok_or_else(bad)? = c;
+        Ok(())
+    };
+    'outer: for _ in 0..5 {
+        let mut rem = (sig % 1_000_000_000) as u32;
+        sig /= 1_000_000_000;
+        for _ in 0..9 {
+            if i < N && (dot == i || sig == 0 && rem > 0 && rem < 10 && (dot < i - 6 || exp > 0)) {
+                exp += N - i;
+                i -= 1;
+                set(&mut repr, i, b'.')?;
+                last = i - 1;
+                dot = N;
+            }
+            let c = b'0' + (rem % 10) as u8;
+            rem /= 10;
+            i -= 1;
+            set(&mut repr, i, c)?;
+            if sig == 0 && rem == 0 && i == N - 1 && (dot < i - 5 || exp > 0) {
+                last = i;
+                break 'outer;
+            }
+            if c != b'0' {
+                last = i;
+            }
+            if dot > i && sig == 0 && rem == 0 {
+                break 'outer;
+            }
+        }
+    }
+    set(&mut repr, last - 1, b'-')?;
+    last -= 1;
+    let start = usize::try_from(last).map_err(|_| bad())? + pos_sign;
+    let body = std::str::from_utf8(repr.get(start..).ok_or_else(bad)?)
+        .map_err(|_| bad())?
+        .to_string();
+    Ok(match exp {
+        e if e > 0 => format!("{body}E+{e}"),
+        e if e < 0 => format!("{body}E{e}"),
+        _ => body,
     })
 }
 
@@ -639,7 +714,7 @@ mod tests {
 
     #[test]
     fn format_double_like_go() {
-        // Expected values: strconv.FormatFloat(f, 'G', -1, 64) (+ ".0" without a '.').
+        // Checked against Go strconv.FormatFloat(f, 'G', -1, 64), + ".0" without a '.'.
         let cases: &[(f64, &str)] = &[
             (1.0, "1.0"),
             (-1.0, "-1.0"),
@@ -664,6 +739,39 @@ mod tests {
         ];
         for (f, want) in cases {
             assert_eq!(go_format_double(*f), *want, "{f}");
+        }
+    }
+
+    fn dec(h: u64, l: u64) -> [u8; 16] {
+        let mut b = [0u8; 16];
+        b[..8].copy_from_slice(&l.to_le_bytes());
+        b[8..].copy_from_slice(&h.to_le_bytes());
+        b
+    }
+
+    #[test]
+    fn decimal128_like_go() {
+        // Checked against Go primitive.NewDecimal128(h, l).String() (mongo-driver v1.17.10).
+        let e = |exp: i64| ((exp + 6176) as u64) << 49;
+        let cases: &[([u8; 16], &str)] = &[
+            (dec(e(0), 1), "1"),
+            (dec(1 << 63 | e(0), 1), "-1"),
+            (dec(e(-1), 15), "1.5"),
+            (dec(e(0), 0), "0"),
+            (dec(1 << 63 | e(0), 0), "-0"),
+            (dec(e(-3), 1234), "1.234"),
+            (dec(e(3), 1), "1E+3"),
+            (dec(e(-8), 123), "0.00000123"),
+            (dec(e(-10), 123), "1.23E-8"),
+            (dec(e(2), 0), "0E+2"),
+            (dec(e(-2), 0), "0.00"),
+            (dec(0x1F << 58, 0), "NaN"),
+            (dec(0x1E << 58, 0), "Infinity"),
+            (dec(0x3E << 58, 0), "-Infinity"),
+            (dec(e(0), u64::MAX), "18446744073709551615"),
+        ];
+        for (b, want) in cases {
+            assert_eq!(go_decimal128_string(b).unwrap(), *want);
         }
     }
 
@@ -720,8 +828,14 @@ mod tests {
         let d = Document::new()
             .with("dbl", Bson::Double(1.5))
             .with("str", Bson::String(b"s".to_vec()))
-            .with("doc", Bson::Document(Document::new().with("a", Bson::Int32(1))))
-            .with("arr", Bson::Array(Document::new().with("0", Bson::Int32(1))))
+            .with(
+                "doc",
+                Bson::Document(Document::new().with("a", Bson::Int32(1))),
+            )
+            .with(
+                "arr",
+                Bson::Array(Document::new().with("0", Bson::Int32(1))),
+            )
             .with("bin", Bson::Binary(0, vec![1, 2]))
             .with("undef", Bson::Undefined)
             .with("oid", Bson::ObjectId([7; 12]))

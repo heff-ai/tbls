@@ -24,6 +24,9 @@ TEARDOWN = """
 db.adminCommand({listDatabases: 1, nameOnly: true}).databases.forEach(function (x) {
   if (x.name.indexOf('tblsm_') === 0) { db.getSiblingDB(x.name).dropDatabase(); }
 });
+['tblsm_auth'].forEach(function (n) {
+  db.getSiblingDB(n).runCommand({dropAllUsersFromDatabase: 1});
+});
 """
 
 

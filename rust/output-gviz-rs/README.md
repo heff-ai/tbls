@@ -24,8 +24,12 @@ Gviz::{schema_image, table_image, viewpoint_image} -> Result<Vec<u8>>
 
 pub fn image_files(s: &Schema, er_format: &str) -> Vec<ImageFile>;  // names, Go order
 pub mod render;   // render(dot, ImageFormat, Option<&CustomFont>), render_svg, render_raster,
-                  // *_with(.., fix_labels), moved_labels, label_stats
-pub mod fonts;    // resolve_er_font(keyword) (Go getFaceFunc), database(..)
+                  // *_with(.., fix_labels), render_raster_svg, moved_labels, label_stats,
+                  // raster_label_stats
+pub mod fonts;    // resolve_er_font(keyword) (Go getFaceFunc), drawing(..), database(..),
+                  // style_text(svg, Bold), usvg_options(..)
+pub mod measure;  // Measurer: graphviz-pure TextMeasurer with the drawing fonts (ADR-014)
+pub mod textfit;  // check(dot, fmt, font): each drawn text against its cell/label box
 pub mod labels;   // keep_labels_off_tables(&mut Graph), stats(&Graph)
 pub use schema_rs::{Error, Result};
 ```
@@ -59,25 +63,32 @@ parsable: Go resolves the font for every format, SVG included).
   Graphviz placed over a table's text is moved to the first free position among Graphviz's
   own candidates around its port. 37 labels in 35 of the 306 recorded diagrams; every
   other diagram is byte identical to graphviz-pure's output.
-- PNG/JPG: Graphviz's cairo SVG (`GraphJobs::render_raster_svg_as`) drawn with resvg 0.48
-  and this crate's fonts. Size: the page (drawing + `pad`) at 96 dpi, rounded from the
-  unrounded page as Graphviz does (equal to go-graphviz's PNG on all 22 recorded PNGs;
-  graphviz-pure-raster is off by one pixel on 14 of them). PNG over 32767 px is scaled
-  down like cairo; JPG is quality 90 on white.
-- Fonts (`fonts.rs`, `fonts/`): `Arial` with Arimo Regular, table names (`Arial Bold`) with
-  Arimo Bold (Pango's reading of that name), condensed (`textLength`) when a long name
-  would run into the `[TYPE]` after it, because Graphviz measures `Arial Bold` with Times'
-  metrics (`fit.rs`). `er.font` (path, or a system font keyword matched as
-  `k1LoW/ffff` does: `fontdir` directories, `sahilm/fuzzy` with Go's `sort.Stable`) draws
-  every character the bundled faces lack (CJK, ...), table names included; Latin, Greek
-  and Cyrillic keep the Arial-metric faces, which is what the layout measured.
+- PNG/JPG: Graphviz's cairo SVG (`GraphJobs::render_raster_svg_as`) of a layout whose text
+  is measured with the fonts it is drawn with, drawn with resvg 0.48 (ADR-014). Size: the
+  page (drawing + `pad`) at 96 dpi, rounded from the unrounded page as Graphviz does; PNG
+  over 32767 px is scaled down like cairo; JPG is quality 90 on white.
+- Measured layout (`measure.rs`): graphviz-pure-core 1.2.0 is vendored with one patch, a
+  pluggable text measurer (`rust/vendor/PATCHES.md`, wired with `[patch.crates-io]` here, in
+  `rust/cmd-rs` and in `rust/app`). Parse, layout, label fix and rendering of a raster image
+  run under a `Measurer`, which lays each span out with usvg exactly as it will be drawn
+  (Graphviz's `<text>` attributes and escaping, the same fontdb, fallback and harfrust
+  shaping with kerning) and returns its advance width. The SVG path installs no measurer:
+  its output is graphviz-pure's, byte for byte as before (284/284 recorded SVGs).
+- Fonts (`fonts.rs`, `fonts/`): without `er.font`, `Arial`/`Helvetica`/`Times`/generic
+  families are Arimo Regular or Bold by weight, `Arial Bold` (table names) Arimo Bold
+  (Pango's reading of that name). With `er.font` (path, or a system font keyword matched as
+  `k1LoW/ffff` does: `fontdir` directories, `sahilm/fuzzy` with Go's `sort.Stable`) every
+  family is drawn with that font, as go-graphviz did; the bundled faces only draw the
+  characters it lacks. Bold text uses the font itself when it is bold, its `wght` axis when
+  it is variable, else a synthetic bold like FreeType's (stroke and advance + 1/24 em),
+  measured the same way. SVG output does not depend on `er.font` (as in Go).
 
 Bundled fonts: Arimo 1.341 Regular and Bold (static instances of Arimo[wght], subset,
 2 x 146 KB), SIL OFL 1.1: [fonts/OFL.txt](fonts/OFL.txt), provenance and commands in
 [fonts/SOURCES.txt](fonts/SOURCES.txt). The crate's license expression is `MIT AND
 OFL-1.1` for that reason.
 
-Pure Rust: the dependency tree (68 crates) has no `*-sys`, `cc`, `bindgen`, `links =`,
+Pure Rust: the dependency tree (67 crates, no crate added by the measured layout) has no `*-sys`, `cc`, `bindgen`, `links =`,
 C/C++/assembly or WASM; the 5 build scripts (crc32fast, libm, slotmap, proc-macro2,
 quote) only ask `rustc` for its version. fontdb is built without fontconfig or memmap.
 
@@ -104,8 +115,15 @@ databases):
   306; with it, only the moved edge-label `<text>` lines differ (35 images, 37 labels,
   including the two regressions of ADR-012); no image gets more labels over a table, over
   another label or crossed by an edge (totals 193 -> 156 over table text, 254 -> 239
-  crossed, 0 -> 0 over labels, of 620 labels with text); the 22 PNG have go-graphviz's
-  sizes; JPG has the PNG's size.
+  crossed, 0 -> 0 over labels, of 620 labels with text); the 22 PNG are their page at 96
+  dpi and have go-graphviz's heights (widths follow the measured text); JPG has the PNG's
+  size.
+- `tests/raster.rs`: every drawn text of the 22 recorded PNG diagrams, with their own font
+  setting and with the other one (M+ 1p for `doc-png`, the bundled faces for `doc-font`),
+  lies inside its table cell or head/tail label box (advance box horizontally, ink
+  vertically, 0.02 pt tolerance) and texts on one cell line do not overlap; `er.font`
+  serves every family; synthetic bold markup; the 284 SVG equal the pre-patch output
+  (`tests/fixtures/svg-fnv64.txt`) with and without `er.font`.
 - `tests/output.rs`: `output` in the 12 Go scenarios: same stdout, same error text, same
   files (and the same empty files where Go failed after creating one).
 - Unit tests: fuzzy matcher and Go's `sort.Stable` with a `>=` Less, freetype's parse

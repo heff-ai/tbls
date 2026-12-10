@@ -1,0 +1,9 @@
+include:
+  - "t1*"
+  - "*users*"
+  - "*.blog*"
+  - "ユーザー"
+exclude:
+  - "t16_*"
+format:
+  sort: true

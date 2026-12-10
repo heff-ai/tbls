@@ -1,25 +1,25 @@
-tblsm_types.alltypes	_id	2	4059000000000000
-tblsm_types.alltypes	arr	1	4049000000000000
-tblsm_types.alltypes	bin	1	4049000000000000
-tblsm_types.alltypes	binold	1	4049000000000000
-tblsm_types.alltypes	bool	1	4049000000000000
-tblsm_types.alltypes	code	1	4049000000000000
-tblsm_types.alltypes	codews	1	4049000000000000
-tblsm_types.alltypes	date	1	4049000000000000
-tblsm_types.alltypes	dbl	1	4049000000000000
-tblsm_types.alltypes	dbptr	1	4049000000000000
-tblsm_types.alltypes	dec	1	4049000000000000
-tblsm_types.alltypes	doc	1	4049000000000000
-tblsm_types.alltypes	emptyarr	1	4049000000000000
-tblsm_types.alltypes	emptydoc	1	4049000000000000
-tblsm_types.alltypes	i32	1	4049000000000000
-tblsm_types.alltypes	i64	1	4049000000000000
-tblsm_types.alltypes	maxkey	1	4049000000000000
-tblsm_types.alltypes	minkey	1	4049000000000000
-tblsm_types.alltypes	nul	1	4049000000000000
-tblsm_types.alltypes	oid	1	4049000000000000
-tblsm_types.alltypes	re	1	4049000000000000
-tblsm_types.alltypes	str	1	4049000000000000
-tblsm_types.alltypes	ts	1	4049000000000000
-tblsm_types.alltypes	undef	1	4049000000000000
-tblsm_types.alltypes	uuid	1	4049000000000000
+["tblsm_types.alltypes","_id","2","4059000000000000"]
+["tblsm_types.alltypes","arr","1","4049000000000000"]
+["tblsm_types.alltypes","bin","1","4049000000000000"]
+["tblsm_types.alltypes","binold","1","4049000000000000"]
+["tblsm_types.alltypes","bool","1","4049000000000000"]
+["tblsm_types.alltypes","code","1","4049000000000000"]
+["tblsm_types.alltypes","codews","1","4049000000000000"]
+["tblsm_types.alltypes","date","1","4049000000000000"]
+["tblsm_types.alltypes","dbl","1","4049000000000000"]
+["tblsm_types.alltypes","dbptr","1","4049000000000000"]
+["tblsm_types.alltypes","dec","1","4049000000000000"]
+["tblsm_types.alltypes","doc","1","4049000000000000"]
+["tblsm_types.alltypes","emptyarr","1","4049000000000000"]
+["tblsm_types.alltypes","emptydoc","1","4049000000000000"]
+["tblsm_types.alltypes","i32","1","4049000000000000"]
+["tblsm_types.alltypes","i64","1","4049000000000000"]
+["tblsm_types.alltypes","maxkey","1","4049000000000000"]
+["tblsm_types.alltypes","minkey","1","4049000000000000"]
+["tblsm_types.alltypes","nul","1","4049000000000000"]
+["tblsm_types.alltypes","oid","1","4049000000000000"]
+["tblsm_types.alltypes","re","1","4049000000000000"]
+["tblsm_types.alltypes","str","1","4049000000000000"]
+["tblsm_types.alltypes","ts","1","4049000000000000"]
+["tblsm_types.alltypes","undef","1","4049000000000000"]
+["tblsm_types.alltypes","uuid","1","4049000000000000"]

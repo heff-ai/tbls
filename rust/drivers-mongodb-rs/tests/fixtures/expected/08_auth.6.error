@@ -1,0 +1,1 @@
+(Unauthorized) not authorized on test to execute command { listCollections: 1, filter: {}, cursor: {}, lsid: { id: UUID("f009c5e1-d3a0-49b0-89b0-3b5a42c70016") }, $db: "test" }

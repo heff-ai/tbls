@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Regenerate tests/fixtures/expected from the Go probe (main.go.txt built as ./probe).
+
+usage: python3 gen.py <path to rust/drivers-dynamo-rs> [case ...]
+
+DynamoDB Local (compose, -inMemory without -sharedDb) keeps one database per access key and
+region, so each case uses its own access key. For each cases/<case>.json: delete every table of
+the case's access key (in every region it names), create its tables (CreateTable inputs, plus
+`generate` blocks of N generated tables), analyze each DSN RUNS times with the real Go
+datasource.Analyze (environment: AWS_ACCESS_KEY_ID=<access key>, AWS_SECRET_ACCESS_KEY=dummy,
+AWS_ENDPOINT_URL=http://localhost:18000, then the DSN's `env`, minus its `unset`), write
+expected/<case>.<i>.{golden,inline.golden,error}, and delete the tables again.
+"""
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+
+RUNS = 3
+ENDPOINT = "http://localhost:18000/"
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROBE = os.path.join(HERE, "probe")
+
+
+def call(key, region, op, body):
+    # DynamoDB Local takes the access key and region from the credential scope and does not
+    # check the signature.
+    auth = f"AWS4-HMAC-SHA256 Credential={key}/20200101/{region}/dynamodb/aws4_request, SignedHeaders=host, Signature=00"
+    req = urllib.request.Request(ENDPOINT, data=json.dumps(body).encode(), method="POST", headers={
+        "Content-Type": "application/x-amz-json-1.0",
+        "X-Amz-Target": f"DynamoDB_20120810.{op}",
+        "Authorization": auth,
+    })
+    with urllib.request.urlopen(req) as r:
+        return json.loads(r.read())
+
+
+def regions(c):
+    return sorted({c["region"]} | {g["region"] for g in c.get("generate", [])})
+
+
+def teardown(c):
+    if c["access_key"] == "dummy":
+        return  # the compose tables: never touched
+    for region in regions(c):
+        start = None
+        while True:
+            body = {} if start is None else {"ExclusiveStartTableName": start}
+            r = call(c["access_key"], region, "ListTables", body)
+            for t in r.get("TableNames", []):
+                call(c["access_key"], region, "DeleteTable", {"TableName": t})
+            start = r.get("LastEvaluatedTableName")
+            if start is None:
+                break
+
+
+def setup(c):
+    for t in c.get("tables", []):
+        call(c["access_key"], c["region"], "CreateTable", t)
+    for g in c.get("generate", []):
+        for i in range(g["count"]):
+            call(c["access_key"], g["region"], "CreateTable", {
+                "TableName": f"{g['prefix']}{i:03d}",
+                "AttributeDefinitions": [{"AttributeName": "id", "AttributeType": "S"}],
+                "KeySchema": [{"AttributeName": "id", "KeyType": "HASH"}],
+                "BillingMode": "PAY_PER_REQUEST",
+            })
+
+
+def env_for(c, d):
+    env = dict(os.environ)
+    env.update({"AWS_ACCESS_KEY_ID": c["access_key"], "AWS_SECRET_ACCESS_KEY": "dummy",
+                "AWS_ENDPOINT_URL": "http://localhost:18000"})
+    env.update(d.get("env", {}))
+    for k in d.get("unset", []):
+        env.pop(k, None)
+    return env
+
+
+def main():
+    crate = sys.argv[1]
+    fx = os.path.join(crate, "tests", "fixtures")
+    only = set(sys.argv[2:])
+    varying = []
+    for f in sorted(os.listdir(os.path.join(fx, "cases"))):
+        case = f[:-5]
+        if only and case not in only:
+            continue
+        c = json.load(open(os.path.join(fx, "cases", f), encoding="utf-8"))
+        teardown(c)
+        setup(c)
+        for i, d in enumerate(c["dsns"]):
+            outs = [json.loads(subprocess.check_output([PROBE, "analyze", d["dsn"]], env=env_for(c, d)))[0]
+                    for _ in range(RUNS)]
+            first = outs[0]
+            if any(o != first for o in outs):
+                varying.append(f"{case}.{i}")
+            stem = os.path.join(fx, "expected", f"{case}.{i}")
+            for ext in ("golden", "inline.golden", "error"):
+                if os.path.exists(f"{stem}.{ext}"):
+                    os.remove(f"{stem}.{ext}")
+            if first["error"] is not None:
+                open(f"{stem}.error", "w", encoding="utf-8").write(first["error"])
+            else:
+                open(f"{stem}.golden", "w", encoding="utf-8").write(first["json"])
+                open(f"{stem}.inline.golden", "w", encoding="utf-8").write(first["json_inline"])
+            print(case, i, d, "error" if first["error"] else "ok",
+                  "VARIES" if f"{case}.{i}" in varying else "")
+        teardown(c)
+    print("varying:", varying)
+
+
+main()

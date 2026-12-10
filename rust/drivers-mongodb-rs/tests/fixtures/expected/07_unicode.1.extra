@@ -1,18 +1,17 @@
-tblsm_unicode.a.b "c" 'd'	B	1	4059000000000000
-tblsm_unicode.a.b "c" 'd'	Z	1	4059000000000000
-tblsm_unicode.a.b "c" 'd'	_	1	4059000000000000
-tblsm_unicode.a.b "c" 'd'	_id	1	4059000000000000
-tblsm_unicode.a.b "c" 'd'	a	1	4059000000000000
-tblsm_unicode.a.b "c" 'd'	e	1	4059000000000000
-tblsm_unicode.a.b "c" 'd'	é	1	4059000000000000
-tblsm_unicode.日本語 コレクション	 lead	1	4059000000000000
-tblsm_unicode.日本語 コレクション	<html>&	1	4059000000000000
-tblsm_unicode.日本語 コレクション	_id	1	4059000000000000
-tblsm_unicode.日本語 コレクション	back\slash	1	4059000000000000
-tblsm_unicode.日本語 コレクション	emoji😀	1	4059000000000000
-tblsm_unicode.日本語 コレクション	new
-line	1	4059000000000000
-tblsm_unicode.日本語 コレクション	quote"d	1	4059000000000000
-tblsm_unicode.日本語 コレクション	sep 	1	4059000000000000
-tblsm_unicode.日本語 コレクション	tab		1	4059000000000000
-tblsm_unicode.日本語 コレクション	名前	1	4059000000000000
+["tblsm_unicode.a.b \"c\" 'd'","B","1","4059000000000000"]
+["tblsm_unicode.a.b \"c\" 'd'","Z","1","4059000000000000"]
+["tblsm_unicode.a.b \"c\" 'd'","_","1","4059000000000000"]
+["tblsm_unicode.a.b \"c\" 'd'","_id","1","4059000000000000"]
+["tblsm_unicode.a.b \"c\" 'd'","a","1","4059000000000000"]
+["tblsm_unicode.a.b \"c\" 'd'","e","1","4059000000000000"]
+["tblsm_unicode.a.b \"c\" 'd'","é","1","4059000000000000"]
+["tblsm_unicode.日本語 コレクション"," lead","1","4059000000000000"]
+["tblsm_unicode.日本語 コレクション","\u003chtml\u003e\u0026","1","4059000000000000"]
+["tblsm_unicode.日本語 コレクション","_id","1","4059000000000000"]
+["tblsm_unicode.日本語 コレクション","back\\slash","1","4059000000000000"]
+["tblsm_unicode.日本語 コレクション","emoji😀","1","4059000000000000"]
+["tblsm_unicode.日本語 コレクション","new\nline","1","4059000000000000"]
+["tblsm_unicode.日本語 コレクション","quote\"d","1","4059000000000000"]
+["tblsm_unicode.日本語 コレクション","sep\u2028","1","4059000000000000"]
+["tblsm_unicode.日本語 コレクション","tab\t","1","4059000000000000"]
+["tblsm_unicode.日本語 コレクション","名前","1","4059000000000000"]

@@ -1,0 +1,799 @@
+{
+ "name": "wide <&> \"schema\"",
+ "desc": "has desc",
+ "tables": [
+  {
+   "name": "ユーザー",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    }
+   ],
+   "indexes": [],
+   "constraints": [
+    {
+     "name": "ユーザー_c0",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "ユーザー",
+     "columns": [
+      "c0"
+     ],
+     "comment": "pk doc"
+    }
+   ],
+   "triggers": []
+  },
+  {
+   "name": "注文明細_テーブル",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "c1",
+     "type": "int",
+     "nullable": false,
+     "comment": "doc"
+    }
+   ],
+   "comment": "table comment required.",
+   "indexes": [
+    {
+     "name": "注文明細_テーブル_i0",
+     "def": "INDEX",
+     "table": "注文明細_テーブル",
+     "columns": [
+      "c0"
+     ]
+    }
+   ],
+   "constraints": [
+    {
+     "name": "注文明細_テーブル_c0",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "注文明細_テーブル",
+     "columns": [
+      "c0"
+     ],
+     "comment": "pk doc"
+    },
+    {
+     "name": "注文明細_テーブル_c1",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "注文明細_テーブル",
+     "columns": [
+      "c0"
+     ]
+    }
+   ],
+   "triggers": [
+    {
+     "name": "注文明細_テーブル_t0",
+     "def": "TRIGGER"
+    }
+   ]
+  },
+  {
+   "name": "α_β",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "c1",
+     "type": "int",
+     "nullable": false,
+     "comment": "doc"
+    },
+    {
+     "name": "c2",
+     "type": "int",
+     "nullable": false,
+     "comment": "column comment required."
+    }
+   ],
+   "comment": "commented",
+   "indexes": [
+    {
+     "name": "α_β_i0",
+     "def": "INDEX",
+     "table": "α_β",
+     "columns": [
+      "c0"
+     ]
+    },
+    {
+     "name": "α_β_i1",
+     "def": "INDEX",
+     "table": "α_β",
+     "columns": [
+      "c0"
+     ],
+     "comment": "idx doc"
+    }
+   ],
+   "constraints": [],
+   "triggers": [
+    {
+     "name": "α_β_t0",
+     "def": "TRIGGER"
+    },
+    {
+     "name": "α_β_t1",
+     "def": "TRIGGER",
+     "comment": "trig doc"
+    }
+   ]
+  },
+  {
+   "name": "①②③",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "c1",
+     "type": "int",
+     "nullable": false,
+     "comment": "doc"
+    },
+    {
+     "name": "c2",
+     "type": "int",
+     "nullable": false,
+     "comment": "column comment required."
+    },
+    {
+     "name": "c3",
+     "type": "int",
+     "nullable": false,
+     "comment": " "
+    }
+   ],
+   "comment": "Table Comment Required.",
+   "indexes": [],
+   "constraints": [
+    {
+     "name": "①②③_c0",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "①②③",
+     "columns": [
+      "c0"
+     ],
+     "comment": "pk doc"
+    }
+   ],
+   "triggers": [
+    {
+     "name": "①②③_t0",
+     "def": "TRIGGER"
+    },
+    {
+     "name": "①②③_t1",
+     "def": "TRIGGER",
+     "comment": "trig doc"
+    },
+    {
+     "name": "①②③_t2",
+     "def": "TRIGGER",
+     "comment": "t"
+    }
+   ]
+  },
+  {
+   "name": "°C",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "c1",
+     "type": "int",
+     "nullable": false,
+     "comment": "doc"
+    },
+    {
+     "name": "c2",
+     "type": "int",
+     "nullable": false,
+     "comment": "column comment required."
+    },
+    {
+     "name": "c3",
+     "type": "int",
+     "nullable": false,
+     "comment": " "
+    },
+    {
+     "name": "c4",
+     "type": "int",
+     "nullable": false
+    }
+   ],
+   "indexes": [
+    {
+     "name": "°C_i0",
+     "def": "INDEX",
+     "table": "°C",
+     "columns": [
+      "c0"
+     ]
+    }
+   ],
+   "constraints": [
+    {
+     "name": "°C_c0",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "°C",
+     "columns": [
+      "c0"
+     ],
+     "comment": "pk doc"
+    },
+    {
+     "name": "°C_c1",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "°C",
+     "columns": [
+      "c0"
+     ]
+    }
+   ],
+   "triggers": []
+  },
+  {
+   "name": "<b>&amp;</b>",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    }
+   ],
+   "comment": "table comment required.",
+   "indexes": [
+    {
+     "name": "<b>&amp;</b>_i0",
+     "def": "INDEX",
+     "table": "<b>&amp;</b>",
+     "columns": [
+      "c0"
+     ]
+    },
+    {
+     "name": "<b>&amp;</b>_i1",
+     "def": "INDEX",
+     "table": "<b>&amp;</b>",
+     "columns": [
+      "c0"
+     ],
+     "comment": "idx doc"
+    }
+   ],
+   "constraints": [],
+   "triggers": [
+    {
+     "name": "<b>&amp;</b>_t0",
+     "def": "TRIGGER"
+    }
+   ]
+  },
+  {
+   "name": "line sep",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "c1",
+     "type": "int",
+     "nullable": false,
+     "comment": "doc"
+    }
+   ],
+   "comment": "commented",
+   "indexes": [],
+   "constraints": [
+    {
+     "name": "line sep_c0",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "line sep",
+     "columns": [
+      "c0"
+     ],
+     "comment": "pk doc"
+    }
+   ],
+   "triggers": [
+    {
+     "name": "line sep_t0",
+     "def": "TRIGGER"
+    },
+    {
+     "name": "line sep_t1",
+     "def": "TRIGGER",
+     "comment": "trig doc"
+    }
+   ]
+  },
+  {
+   "name": "éclair",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "c1",
+     "type": "int",
+     "nullable": false,
+     "comment": "doc"
+    },
+    {
+     "name": "c2",
+     "type": "int",
+     "nullable": false,
+     "comment": "column comment required."
+    }
+   ],
+   "comment": "Table Comment Required.",
+   "indexes": [
+    {
+     "name": "éclair_i0",
+     "def": "INDEX",
+     "table": "éclair",
+     "columns": [
+      "c0"
+     ]
+    }
+   ],
+   "constraints": [
+    {
+     "name": "éclair_c0",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "éclair",
+     "columns": [
+      "c0"
+     ],
+     "comment": "pk doc"
+    },
+    {
+     "name": "éclair_c1",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "éclair",
+     "columns": [
+      "c0"
+     ]
+    }
+   ],
+   "triggers": [
+    {
+     "name": "éclair_t0",
+     "def": "TRIGGER"
+    },
+    {
+     "name": "éclair_t1",
+     "def": "TRIGGER",
+     "comment": "trig doc"
+    },
+    {
+     "name": "éclair_t2",
+     "def": "TRIGGER",
+     "comment": "t"
+    }
+   ]
+  },
+  {
+   "name": "👨‍👩‍👧 family",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "c1",
+     "type": "int",
+     "nullable": false,
+     "comment": "doc"
+    },
+    {
+     "name": "c2",
+     "type": "int",
+     "nullable": false,
+     "comment": "column comment required."
+    },
+    {
+     "name": "c3",
+     "type": "int",
+     "nullable": false,
+     "comment": " "
+    }
+   ],
+   "indexes": [
+    {
+     "name": "👨‍👩‍👧 family_i0",
+     "def": "INDEX",
+     "table": "👨‍👩‍👧 family",
+     "columns": [
+      "c0"
+     ]
+    },
+    {
+     "name": "👨‍👩‍👧 family_i1",
+     "def": "INDEX",
+     "table": "👨‍👩‍👧 family",
+     "columns": [
+      "c0"
+     ],
+     "comment": "idx doc"
+    }
+   ],
+   "constraints": [],
+   "triggers": []
+  },
+  {
+   "name": "tab\tname",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "c1",
+     "type": "int",
+     "nullable": false,
+     "comment": "doc"
+    },
+    {
+     "name": "c2",
+     "type": "int",
+     "nullable": false,
+     "comment": "column comment required."
+    },
+    {
+     "name": "c3",
+     "type": "int",
+     "nullable": false,
+     "comment": " "
+    },
+    {
+     "name": "c4",
+     "type": "int",
+     "nullable": false
+    }
+   ],
+   "comment": "table comment required.",
+   "indexes": [],
+   "constraints": [
+    {
+     "name": "tab\tname_c0",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "tab\tname",
+     "columns": [
+      "c0"
+     ],
+     "comment": "pk doc"
+    }
+   ],
+   "triggers": [
+    {
+     "name": "tab\tname_t0",
+     "def": "TRIGGER"
+    }
+   ]
+  },
+  {
+   "name": "Ω",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    }
+   ],
+   "comment": "commented",
+   "indexes": [
+    {
+     "name": "Ω_i0",
+     "def": "INDEX",
+     "table": "Ω",
+     "columns": [
+      "c0"
+     ]
+    }
+   ],
+   "constraints": [
+    {
+     "name": "Ω_c0",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "Ω",
+     "columns": [
+      "c0"
+     ],
+     "comment": "pk doc"
+    },
+    {
+     "name": "Ω_c1",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "Ω",
+     "columns": [
+      "c0"
+     ]
+    }
+   ],
+   "triggers": [
+    {
+     "name": "Ω_t0",
+     "def": "TRIGGER"
+    },
+    {
+     "name": "Ω_t1",
+     "def": "TRIGGER",
+     "comment": "trig doc"
+    }
+   ]
+  },
+  {
+   "name": "ｶﾀｶﾅ",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "c1",
+     "type": "int",
+     "nullable": false,
+     "comment": "doc"
+    }
+   ],
+   "comment": "Table Comment Required.",
+   "indexes": [
+    {
+     "name": "ｶﾀｶﾅ_i0",
+     "def": "INDEX",
+     "table": "ｶﾀｶﾅ",
+     "columns": [
+      "c0"
+     ]
+    },
+    {
+     "name": "ｶﾀｶﾅ_i1",
+     "def": "INDEX",
+     "table": "ｶﾀｶﾅ",
+     "columns": [
+      "c0"
+     ],
+     "comment": "idx doc"
+    }
+   ],
+   "constraints": [],
+   "triggers": [
+    {
+     "name": "ｶﾀｶﾅ_t0",
+     "def": "TRIGGER"
+    },
+    {
+     "name": "ｶﾀｶﾅ_t1",
+     "def": "TRIGGER",
+     "comment": "trig doc"
+    },
+    {
+     "name": "ｶﾀｶﾅ_t2",
+     "def": "TRIGGER",
+     "comment": "t"
+    }
+   ]
+  },
+  {
+   "name": "x",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "c1",
+     "type": "int",
+     "nullable": false,
+     "comment": "doc"
+    },
+    {
+     "name": "c2",
+     "type": "int",
+     "nullable": false,
+     "comment": "column comment required."
+    }
+   ],
+   "indexes": [],
+   "constraints": [
+    {
+     "name": "x_c0",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "x",
+     "columns": [
+      "c0"
+     ],
+     "comment": "pk doc"
+    }
+   ],
+   "triggers": []
+  },
+  {
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "c1",
+     "type": "int",
+     "nullable": false,
+     "comment": "doc"
+    },
+    {
+     "name": "c2",
+     "type": "int",
+     "nullable": false,
+     "comment": "column comment required."
+    },
+    {
+     "name": "c3",
+     "type": "int",
+     "nullable": false,
+     "comment": " "
+    }
+   ],
+   "comment": "table comment required.",
+   "indexes": [
+    {
+     "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_i0",
+     "def": "INDEX",
+     "table": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "columns": [
+      "c0"
+     ]
+    }
+   ],
+   "constraints": [
+    {
+     "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_c0",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "columns": [
+      "c0"
+     ],
+     "comment": "pk doc"
+    },
+    {
+     "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_c1",
+     "type": "PRIMARY KEY",
+     "def": "PK",
+     "table": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "columns": [
+      "c0"
+     ]
+    }
+   ],
+   "triggers": [
+    {
+     "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_t0",
+     "def": "TRIGGER"
+    }
+   ]
+  },
+  {
+   "name": "中文表名很长很长很长很长",
+   "type": "TABLE",
+   "columns": [
+    {
+     "name": "c0",
+     "type": "int",
+     "nullable": false
+    },
+    {
+     "name": "c1",
+     "type": "int",
+     "nullable": false,
+     "comment": "doc"
+    },
+    {
+     "name": "c2",
+     "type": "int",
+     "nullable": false,
+     "comment": "column comment required."
+    },
+    {
+     "name": "c3",
+     "type": "int",
+     "nullable": false,
+     "comment": " "
+    },
+    {
+     "name": "c4",
+     "type": "int",
+     "nullable": false
+    }
+   ],
+   "comment": "commented",
+   "indexes": [
+    {
+     "name": "中文表名很长很长很长很长_i0",
+     "def": "INDEX",
+     "table": "中文表名很长很长很长很长",
+     "columns": [
+      "c0"
+     ]
+    },
+    {
+     "name": "中文表名很长很长很长很长_i1",
+     "def": "INDEX",
+     "table": "中文表名很长很长很长很长",
+     "columns": [
+      "c0"
+     ],
+     "comment": "idx doc"
+    }
+   ],
+   "constraints": [],
+   "triggers": [
+    {
+     "name": "中文表名很长很长很长很长_t0",
+     "def": "TRIGGER"
+    },
+    {
+     "name": "中文表名很长很长很长很长_t1",
+     "def": "TRIGGER",
+     "comment": "trig doc"
+    }
+   ]
+  }
+ ]
+}

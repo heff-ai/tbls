@@ -15,3 +15,9 @@ cmd-rs = { path = "../cmd-rs" }
 cmdutil-rs = { path = "../cmdutil-rs" }
 
 [workspace]
+
+# graphviz-pure-core 1.2.0 with the text-measurer patch output-gviz-rs needs (ADR-014,
+# rust/vendor/PATCHES.md). Cargo reads [patch] only from the root manifest of the build,
+# so every root that builds output-gviz-rs carries it.
+[patch.crates-io]
+graphviz-pure-core = { path = "../vendor/graphviz-pure-core-1.2.0" }

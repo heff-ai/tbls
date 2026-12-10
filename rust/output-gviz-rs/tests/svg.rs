@@ -5,7 +5,9 @@
 //! - with the fix (what tbls writes), the SVG is the same except for the edge labels the fix
 //!   moved: 37 labels in 35 images, every one off the tables' text, and no image has more
 //!   labels over a table, over another label or crossed by an edge than before;
-//! - the 22 PNG are as large as the PNG go-graphviz wrote (Graphviz's 96 dpi rounding).
+//! - the 22 PNG are as large as their page at 96 dpi (Graphviz's rounding); their height is
+//!   the height of the PNG go-graphviz wrote (the raster layout measures text with the
+//!   drawing fonts, ADR-014, which changes widths but not line heights).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -130,7 +132,7 @@ fn png_size(b: &[u8]) -> (u32, u32) {
 }
 
 #[test]
-fn png_size_is_go_graphvizs() {
+fn png_size_is_the_page_at_96_dpi() {
     let font = fonts::resolve_er_font(
         repo_testdata("mplus-1p-light.ttf")
             .to_str()
@@ -146,11 +148,20 @@ fn png_size_is_go_graphvizs() {
         for img in images(&c) {
             let dot = read_str(img["dot"].as_str().expect("dot"));
             let png = render::render(&dot, ImageFormat::Png, f).expect("png");
+            let page = render::render_raster_svg(&dot, ImageFormat::Png, f, true)
+                .expect("raster svg")
+                .page;
             let want = (
-                img["width"].as_u64().expect("w") as u32,
-                img["height"].as_u64().expect("h") as u32,
+                (page.0 * 96.0 / 72.0).round() as u32,
+                (page.1 * 96.0 / 72.0).round() as u32,
             );
             assert_eq!(png_size(&png), want, "{}", img["file"]);
+            assert_eq!(
+                png_size(&png).1,
+                img["height"].as_u64().expect("h") as u32,
+                "{}: go-graphviz's height",
+                img["file"]
+            );
             n += 1;
         }
     }

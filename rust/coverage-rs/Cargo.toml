@@ -1,0 +1,28 @@
+[package]
+name = "coverage-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Rust port of tbls `coverage/` (Measure) and the output of `cmd/coverage.go` (`tbls coverage`)"
+
+[lib]
+name = "coverage_rs"
+crate-type = ["rlib"]
+
+[dependencies]
+schema-rs = { path = "../schema-rs" }
+config-rs = { path = "../config-rs" }
+output-md-rs = { path = "../output-md-rs" }
+
+[dev-dependencies]
+datasource-rs = { path = "../datasource-rs" }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"

@@ -1,0 +1,7 @@
+docPath: rust/coverage-rs/tests/fixtures/docpath
+exclude:
+  - "x"
+  - "ｶﾀｶﾅ"
+comments:
+  - table: Ω
+    tableComment: omega

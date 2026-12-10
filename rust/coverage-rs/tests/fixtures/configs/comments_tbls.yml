@@ -1,0 +1,21 @@
+name: "renamed <schema>"
+desc: Desc from config.
+comments:
+  - table: ユーザー
+    tableComment: now documented
+    columnComments:
+      c0: column doc
+  - table: α_β
+    tableComment: table comment required.
+    indexComments:
+      α_β_i0: index doc
+    constraintComments:
+      α_β_c0: constraint doc
+    triggerComments:
+      α_β_t0: trigger doc
+  - table: users
+    tableComment: users table
+    columnComments:
+      id: the id
+  - table: public.users
+    tableComment: users table

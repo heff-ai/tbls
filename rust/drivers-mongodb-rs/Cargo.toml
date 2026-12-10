@@ -24,6 +24,7 @@ getrandom = { version = "0.2", default-features = false }
 
 [dev-dependencies]
 datasource-rs = { path = "../datasource-rs" }
+serde_json = "1"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

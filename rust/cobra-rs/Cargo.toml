@@ -1,0 +1,26 @@
+[package]
+name = "cobra-rs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Rust port of what spf13/cobra v1.10.2 + spf13/pflag v1.0.9 do for tbls' command tree"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+config-rs = { path = "../config-rs" }
+datasource-rs = { path = "../datasource-rs" }
+schema-rs = { path = "../schema-rs" }
+tbls-expr = { path = "../crates/tbls-expr" }
+serde_json = "1"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"

@@ -280,6 +280,17 @@ fn labels(g: &Graph) -> Vec<Label> {
     out
 }
 
+/// The box of every head/tail label with text, as `[llx, lly, urx, ury]` in Graphviz's
+/// coordinates (y up), measured like the layout measured it (call it under the same text
+/// measurer).
+pub(crate) fn label_boxes(g: &Graph) -> Vec<[f64; 4]> {
+    labels(g)
+        .into_iter()
+        .filter(|l| !l.empty)
+        .map(|l| [l.rect.llx, l.rect.lly, l.rect.urx, l.rect.ury])
+        .collect()
+}
+
 /// The positions Graphviz's `xladjust` tries for a label of size `w` x `h` at a point
 /// anchor, as label centers, in its order: left of the anchor (above, beside, below),
 /// right of it (the same), then sliding along the top edge and back along the bottom

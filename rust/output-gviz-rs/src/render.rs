@@ -14,12 +14,12 @@ use crate::measure::Measurer;
 use graphviz_pure_core::charset::{self, Decoded};
 use graphviz_pure_core::font::with_text_measurer;
 use graphviz_pure_core::{GraphvizError, diag};
-use std::rc::Rc;
 use graphviz_pure_layout::{LayoutEngine, LayoutOptions};
 use graphviz_pure_render::OutputFormat;
 use graphviz_pure_render::decoded;
 use resvg::{tiny_skia, usvg};
 use schema_rs::{Error, Result};
+use std::rc::Rc;
 
 /// An image format tbls writes (`er.format`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,12 +47,12 @@ fn gv_error(e: GraphvizError) -> Error {
     Error::Unsupported(format!("graphviz-pure: {e}"))
 }
 
-/// The laid-out graph with the label fix applied, and the number of labels it moved. With
-/// `fonts`, text is measured with them (the raster layout), else with Graphviz's tables.
+/// The laid-out graph with the label fix applied, and the number of labels it moved. Text
+/// is measured with Graphviz's tables, or with the measurer the caller installed (the
+/// raster path: [`raster_svg`]).
 fn layout(
     dot: &str,
     fix_labels: bool,
-    fonts: Option<&Drawing>,
 ) -> std::result::Result<(graphviz_pure_core::Graph, usize), GraphvizError> {
     graphviz_pure_render::reset_render_state();
     let mut g = decoded::parse_dot(&Decoded::from_text(dot))?;
@@ -60,18 +60,11 @@ fn layout(
         Some(name) if !name.trim().is_empty() => LayoutEngine::parse(name.trim())?,
         _ => LayoutEngine::Dot,
     };
-    let mut run = || -> std::result::Result<usize, GraphvizError> {
-        decoded::layout_graph_in_run(&mut g, engine, &mut LayoutOptions::default())?;
-        // The label fix measures the labels again: with the same fonts.
-        Ok(if fix_labels {
-            labels::keep_labels_off_tables(&mut g)
-        } else {
-            0
-        })
-    };
-    let moved = match fonts {
-        Some(f) => with_text_measurer(Rc::new(Measurer::new(f)), run)?,
-        None => run()?,
+    decoded::layout_graph_in_run(&mut g, engine, &mut LayoutOptions::default())?;
+    let moved = if fix_labels {
+        labels::keep_labels_off_tables(&mut g)
+    } else {
+        0
     };
     Ok((g, moved))
 }
@@ -92,7 +85,7 @@ pub fn render_svg(dot: &str) -> Result<String> {
 /// SVG is `graphviz_pure::render_dot(dot, "dot", "svg")`'s).
 pub fn render_svg_with(dot: &str, fix_labels: bool) -> Result<String> {
     let (r, _diagnostics) = diag::capture(|| -> std::result::Result<String, GraphvizError> {
-        let (g, _) = layout(dot, fix_labels, None)?;
+        let (g, _) = layout(dot, fix_labels)?;
         decoded::render_graph_named(&g, OutputFormat::Svg, "svg").map(text)
     });
     r.map_err(gv_error)
@@ -100,13 +93,28 @@ pub fn render_svg_with(dot: &str, fix_labels: bool) -> Result<String> {
 
 /// The number of head/tail labels the label fix moves in `dot` (for reports and tests).
 pub fn moved_labels(dot: &str) -> Result<usize> {
-    let (r, _) = diag::capture(|| layout(dot, true, None).map(|(_, n)| n));
+    let (r, _) = diag::capture(|| layout(dot, true).map(|(_, n)| n));
     r.map_err(gv_error)
 }
 
 /// [`labels::LabelStats`] of `dot`'s layout, with or without the label fix.
 pub fn label_stats(dot: &str, fix_labels: bool) -> Result<labels::LabelStats> {
-    let (r, _) = diag::capture(|| layout(dot, fix_labels, None).map(|(g, _)| labels::stats(&g)));
+    let (r, _) = diag::capture(|| layout(dot, fix_labels).map(|(g, _)| labels::stats(&g)));
+    r.map_err(gv_error)
+}
+
+/// [`label_stats`] of the PNG/JPG layout of `dot` drawn with `font` (or the bundled faces).
+pub fn raster_label_stats(
+    dot: &str,
+    font: Option<&CustomFont>,
+    fix_labels: bool,
+) -> Result<labels::LabelStats> {
+    let measurer = Rc::new(Measurer::new(&fonts::drawing(font)));
+    let (r, _) = diag::capture(|| {
+        with_text_measurer(measurer, || {
+            layout(dot, fix_labels).map(|(g, _)| labels::stats(&g))
+        })
+    });
     r.map_err(gv_error)
 }
 
@@ -141,36 +149,42 @@ pub(crate) fn raster_svg(
         ImageFormat::Jpg => "jpg",
         _ => "png",
     };
-    let (r, _diagnostics) = diag::capture(
-        || -> std::result::Result<(RasterSvg, graphviz_pure_core::Graph), GraphvizError> {
-            let (g, _) = layout(dot, fix_labels, Some(fonts))?;
-            let explicit_dpi = graphviz_pure_core::cnum::drawing_dpi(&g.graph_attrs) > 0.0;
-            let pad = g
-                .graph_attrs
-                .get("pad")
-                .and_then(|p| p.split(',').next())
-                .and_then(|p| p.trim().parse::<f64>().ok())
-                .filter(|p| p.is_finite() && *p >= 0.0)
-                .map_or(4.0, |p| p * 72.0);
-            let page = (
-                g.bb.ur.x - g.bb.ll.x + 2.0 * pad,
-                g.bb.ur.y - g.bb.ll.y + 2.0 * pad,
-            );
-            let svg = {
-                let mut jobs = graphviz_pure_render::GraphJobs::new(&g);
-                jobs.render_raster_svg_as(0, name).map(text)?
-            };
-            let svg = fonts::style_text(&svg, fonts.bold).into_owned();
-            Ok((
-                RasterSvg {
-                    svg,
-                    page,
-                    explicit_dpi,
-                },
-                g,
-            ))
-        },
-    );
+    // Layout, label fix and rendering (which lays the HTML labels out again) all measure
+    // text with the fonts the image is drawn with.
+    let measurer = Rc::new(Measurer::new(fonts));
+    let (r, _diagnostics) = diag::capture(|| {
+        with_text_measurer(
+            measurer,
+            || -> std::result::Result<(RasterSvg, graphviz_pure_core::Graph), GraphvizError> {
+                let (g, _) = layout(dot, fix_labels)?;
+                let explicit_dpi = graphviz_pure_core::cnum::drawing_dpi(&g.graph_attrs) > 0.0;
+                let pad = g
+                    .graph_attrs
+                    .get("pad")
+                    .and_then(|p| p.split(',').next())
+                    .and_then(|p| p.trim().parse::<f64>().ok())
+                    .filter(|p| p.is_finite() && *p >= 0.0)
+                    .map_or(4.0, |p| p * 72.0);
+                let page = (
+                    g.bb.ur.x - g.bb.ll.x + 2.0 * pad,
+                    g.bb.ur.y - g.bb.ll.y + 2.0 * pad,
+                );
+                let svg = {
+                    let mut jobs = graphviz_pure_render::GraphJobs::new(&g);
+                    jobs.render_raster_svg_as(0, name).map(text)?
+                };
+                let svg = fonts::style_text(&svg, fonts.bold).into_owned();
+                Ok((
+                    RasterSvg {
+                        svg,
+                        page,
+                        explicit_dpi,
+                    },
+                    g,
+                ))
+            },
+        )
+    });
     r.map_err(gv_error)
 }
 

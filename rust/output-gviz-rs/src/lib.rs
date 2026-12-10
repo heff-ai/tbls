@@ -9,8 +9,9 @@
 //!
 //! - [`labels`]: a tail label Graphviz 16 places on a table's text is moved next to its port
 //!   (the DOT is not changed);
-//! - [`fonts`]: PNG/JPG text is drawn with bundled Arimo (Arial metrics), table names
-//!   (`Arial Bold`) with Arimo Bold, and `er.font` (a path or a system font keyword) is used.
+//! - [`fonts`], [`measure`]: PNG/JPG text is drawn with bundled Arimo (Regular, and Bold for
+//!   the `Arial Bold` table names) or, when `er.font` (a path or a system font keyword) is
+//!   set, with that font (ADR-014), and the raster layout measures text with the same fonts.
 //!
 //! File names, paths, the lines printed on stdout, the order of side effects and the error
 //! messages are Go's. Anything this crate cannot reproduce is [`Error::Unsupported`], which
@@ -23,6 +24,7 @@ mod gostd;
 pub mod labels;
 pub mod measure;
 pub mod render;
+pub mod textfit;
 
 pub use render::ImageFormat;
 pub use schema_rs::{Error, Result};

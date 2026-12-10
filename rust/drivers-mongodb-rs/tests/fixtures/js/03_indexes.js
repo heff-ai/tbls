@@ -21,3 +21,7 @@ d.c.createIndex({t: 1, a: 1}, {v: 1, name: "v1"});
 d.c.createIndex({a: 2.5}, {name: "fractional"});
 d.c.createIndex({b: -1.0, "n.m": 1e+21}, {name: "big_double"});
 d.c.createIndex({ts: NumberDecimal("-1")}, {name: "decimal_key"});
+d.c.createIndex({t: NumberDecimal("1.50")}, {name: "decimal_frac"});
+d.c.createIndex({"n.m": NumberDecimal("1E+3")}, {name: "decimal_exp"});
+d.c.createIndex({b: 1, t: -1}, {unique: 1, name: "unique_int"});
+d.c.createIndex({b: 1, ts: -1}, {unique: false, sparse: 1, name: "sparse_int"});

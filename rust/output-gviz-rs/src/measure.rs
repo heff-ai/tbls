@@ -51,7 +51,37 @@ impl Measurer {
         bold: bool,
         italic: bool,
     ) -> Option<f64> {
-        let svg = probe_svg(text, font_name, font_size, bold, italic);
+        if text.chars().all(char::is_whitespace) {
+            // usvg drops a text without ink; nothing of it is drawn either, its width only
+            // places what follows: the advances of its characters, measured after a digit
+            // without kerning.
+            let with = self.probe(
+                &format!("0{text}"),
+                font_name,
+                font_size,
+                bold,
+                italic,
+                false,
+            )?;
+            let without = self.probe("0", font_name, font_size, bold, italic, false)?;
+            return Some((with - without).max(0.0));
+        }
+        self.probe(text, font_name, font_size, bold, italic, true)
+    }
+
+    fn probe(
+        &self,
+        text: &str,
+        font_name: &str,
+        font_size: f64,
+        bold: bool,
+        italic: bool,
+        kerning: bool,
+    ) -> Option<f64> {
+        let mut svg = probe_svg(text, font_name, font_size, bold, italic);
+        if !kerning {
+            svg = svg.replacen("<text ", "<text font-kerning=\"none\" ", 1);
+        }
         let svg = fonts::style_text(&svg, self.bold);
         let tree = usvg::Tree::from_str(&svg, &self.opt).ok()?;
         let width = first_text(tree.root())?.bounding_box().width();
@@ -177,7 +207,9 @@ mod tests {
         assert!((w4 - 4.0 * 14.0 * 0.278).abs() < 0.05, "{w4}");
         // Bold is wider than regular, and `Arial Bold` is Arimo Bold.
         let r = m.text_width("users", "Arial", 18.0, false, false).unwrap();
-        let b = m.text_width("users", "Arial Bold", 18.0, false, false).unwrap();
+        let b = m
+            .text_width("users", "Arial Bold", 18.0, false, false)
+            .unwrap();
         let b2 = m.text_width("users", "Arial", 18.0, true, false).unwrap();
         assert!(b > r, "{b} {r}");
         assert!((b - b2).abs() < 1e-6, "{b} {b2}");

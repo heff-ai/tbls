@@ -186,6 +186,34 @@
           "table": null,
           "columns": null,
           "comment": "Non-unique, Version 2"
+        },
+        {
+          "name": "decimal_frac",
+          "def": "{\"t\": {\"$numberDecimal\":\"1.50\"}}",
+          "table": null,
+          "columns": null,
+          "comment": "Non-unique, Version 2"
+        },
+        {
+          "name": "decimal_exp",
+          "def": "{\"n.m\": {\"$numberDecimal\":\"1E+3\"}}",
+          "table": null,
+          "columns": null,
+          "comment": "Non-unique, Version 2"
+        },
+        {
+          "name": "unique_int",
+          "def": "{\"b\": {\"$numberDouble\":\"1.0\"},\"t\": {\"$numberDouble\":\"-1.0\"}}",
+          "table": null,
+          "columns": null,
+          "comment": "Unique, Version 2"
+        },
+        {
+          "name": "sparse_int",
+          "def": "{\"b\": {\"$numberDouble\":\"1.0\"},\"ts\": {\"$numberDouble\":\"-1.0\"}}",
+          "table": null,
+          "columns": null,
+          "comment": "Non-unique, Version 2"
         }
       ]
     }

@@ -172,8 +172,8 @@ impl Client {
 }
 
 fn hmac_of<M: Mac + hmac::digest::KeyInit>(key: &[u8], data: &[u8]) -> Result<Vec<u8>> {
-    let mut m = <M as hmac::digest::KeyInit>::new_from_slice(key)
-        .map_err(|_| unsupported("HMAC key"))?;
+    let mut m =
+        <M as hmac::digest::KeyInit>::new_from_slice(key).map_err(|_| unsupported("HMAC key"))?;
     m.update(data);
     Ok(m.finalize().into_bytes().to_vec())
 }

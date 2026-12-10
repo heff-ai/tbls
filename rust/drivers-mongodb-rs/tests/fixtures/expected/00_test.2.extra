@@ -1,7 +1,7 @@
-test.restaurants	_id	10	4059000000000000
-test.restaurants	address	10	4059000000000000
-test.restaurants	borough	10	4059000000000000
-test.restaurants	cuisine	10	4059000000000000
-test.restaurants	grades	10	4059000000000000
-test.restaurants	name	10	4059000000000000
-test.restaurants	restaurant_id	10	4059000000000000
+["test.restaurants","_id","10","4059000000000000"]
+["test.restaurants","address","10","4059000000000000"]
+["test.restaurants","borough","10","4059000000000000"]
+["test.restaurants","cuisine","10","4059000000000000"]
+["test.restaurants","grades","10","4059000000000000"]
+["test.restaurants","name","10","4059000000000000"]
+["test.restaurants","restaurant_id","10","4059000000000000"]

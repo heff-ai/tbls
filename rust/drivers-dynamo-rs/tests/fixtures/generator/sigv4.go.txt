@@ -1,0 +1,31 @@
+// Signs the request of drivers-dynamo-rs's sigv4 unit test with aws-sdk-go-v2's own signer.
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
+)
+
+func main() {
+	body := []byte(`{"TableName":"Forum"}`)
+	sum := sha256.Sum256(body)
+	for _, token := range []string{"", "session-token"} {
+		req, _ := http.NewRequest("POST", "http://localhost:18000/", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/x-amz-json-1.0")
+		req.Header.Set("X-Amz-Target", "DynamoDB_20120810.DescribeTable")
+		creds := aws.Credentials{AccessKeyID: "AKIDEXAMPLE", SecretAccessKey: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", SessionToken: token}
+		t := time.Date(2015, 8, 30, 12, 36, 0, 0, time.UTC)
+		if err := v4.NewSigner().SignHTTP(context.Background(), creds, req, hex.EncodeToString(sum[:]), "dynamodb", "ap-northeast-1", t); err != nil {
+			panic(err)
+		}
+		fmt.Println(req.Header.Get("Authorization"))
+	}
+}

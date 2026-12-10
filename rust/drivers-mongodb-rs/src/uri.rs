@@ -110,7 +110,9 @@ fn unescape(s: &str, plus: bool) -> Result<String> {
                     b.get(i + 1).copied().and_then(unhex),
                     b.get(i + 2).copied().and_then(unhex),
                 ) else {
-                    return Err(unsupported("an invalid URL escape in the connection string"));
+                    return Err(unsupported(
+                        "an invalid URL escape in the connection string",
+                    ));
                 };
                 out.push(h << 4 | l);
                 i += 3;
@@ -190,7 +192,9 @@ pub fn parse(original: &str) -> Result<ConnString> {
     let mut query = "";
     if !rest.is_empty() {
         if !rest.starts_with('/') {
-            return Err(parse_error("must have a / separator between hosts and path"));
+            return Err(parse_error(
+                "must have a / separator between hosts and path",
+            ));
         }
         let r = &rest[1..];
         let (db, q) = match r.find('?') {
@@ -231,7 +235,9 @@ pub fn parse(original: &str) -> Result<ConnString> {
             }
         }
     } else if !query.is_empty() {
-        return Err(parse_error("must have a ? separator between path and query"));
+        return Err(parse_error(
+            "must have a ? separator between path and query",
+        ));
     }
     if auth_source.as_deref() == Some("") {
         return Err(unsupported("an empty authSource"));
@@ -308,8 +314,9 @@ mod tests {
 
     #[test]
     fn compose_dsn() {
-        let c = parse("mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin&sampleSize=3")
-            .unwrap();
+        let c =
+            parse("mongodb://mongoadmin:secret@localhost:27017/test?authSource=admin&sampleSize=3")
+                .unwrap();
         assert_eq!(c.host, "localhost");
         assert_eq!(c.port, 27017);
         let a = c.auth.unwrap();
@@ -344,9 +351,18 @@ mod tests {
             e("mongo://a/b"),
             r#"error parsing uri: scheme must be "mongodb" or "mongodb+srv""#
         );
-        assert_eq!(e("mongodb://a/b:c@h/d"), "error parsing uri: unescaped slash in username");
-        assert_eq!(e("mongodb://a:b:c@h/d"), "error parsing uri: unescaped colon in password");
-        assert_eq!(e("mongodb://h?x=1"), "error parsing uri: must have a / before the query ?");
+        assert_eq!(
+            e("mongodb://a/b:c@h/d"),
+            "error parsing uri: unescaped slash in username"
+        );
+        assert_eq!(
+            e("mongodb://a:b:c@h/d"),
+            "error parsing uri: unescaped colon in password"
+        );
+        assert_eq!(
+            e("mongodb://h?x=1"),
+            "error parsing uri: must have a / before the query ?"
+        );
         assert_eq!(e("mongodb://h/d?x"), "error parsing uri: invalid option");
     }
 

@@ -105,6 +105,9 @@ pixels 0.77% to 1.42%); the overlap counts above are the readability measure. Si
 
 ### PNG/JPG fonts and size: fix
 
+(The `er.font` and bold-name parts of this section are superseded by ADR-014: see
+"er.font measured layout" below.)
+
 - Drawing: `GraphJobs::render_raster_svg_as` (Graphviz's cairo-job SVG) rasterized with
   resvg 0.48.1 and a fontdb holding only the crate's faces: Arimo 1.341 Regular for `Arial`
   (as graphviz-pure-raster) and Arimo Bold for `Arial Bold` (Pango's reading of that name:
@@ -153,6 +156,142 @@ go-graphviz | graphviz-pure-raster | output-gviz-rs):
   12 scenarios (stdout, error text, files left).
 - Visual rerun: render every DOT with `cargo run --release --example render` into a copy of
   the manifest's dirs (`.rs.svg`, `.rs.png`), then the review harness `visual` mode.
+
+## er.font measured layout (2026-12-10, ADR-014)
+
+The user's decision (ADR-014): with `er.font`, every text of a PNG/JPG is drawn with that
+font, as Go does, and the layout measures text with it so text fits its cells. Done in
+pure Rust; SVG output unchanged.
+
+### Design
+
+- **Hook in graphviz-pure.** graphviz-pure 1.2.0 sizes every text span with Graphviz's
+  built-in metric tables (`graphviz-pure-core` `font::estimate_text_size_styled`, C's
+  `estimate_textspan_size`), the only path all sizes go through (table cells and other
+  HTML spans in `graphviz-pure-geom`, plain node/edge/head/tail/x labels through
+  `make_simple_label`, xdot text). `graphviz-pure-core` 1.2.0 is vendored in
+  `rust/vendor/graphviz-pure-core-1.2.0` with one patch (`rust/vendor/PATCHES.md`): a trait
+  `font::TextMeasurer` and `font::with_text_measurer(Rc<dyn TextMeasurer>, f)`, a scoped
+  thread-local that gives the width when set and falls back to the tables otherwise (the
+  height stays `1.2 * size`, which the HTML-label code needs). No measurer, no change:
+  the 284 recorded SVG diagrams are byte identical to the pre-patch output. Wired with
+  `[patch.crates-io]` in `rust/output-gviz-rs`, `rust/cmd-rs` and `rust/app` (cargo reads
+  `[patch]` only from the root manifest of a build).
+- **Measurer** (`output-gviz-rs` `measure.rs`): lays each span out with usvg exactly as resvg
+  will draw it: a `<text>` with the attributes Graphviz's SVG renderer writes for that font,
+  size (two decimals) and `<B>`/`<I>` flags, the content escaped the same way (a space after
+  a space becomes U+00A0), restyled for bold like the drawing, with the same fontdb,
+  font fallback and harfrust shaping (kerning on). The width is the sum of the advances
+  (usvg's text bounding box). Spans of only spaces (usvg drops them) are measured as the
+  difference after a digit without kerning. Cached per span. No crate was added: usvg is
+  already resvg's.
+- **Where it is installed:** around parse, layout, label fix and rendering of a raster
+  image (graphviz-pure lays HTML labels out again when it renders; the label fix measures
+  labels again). The SVG path installs nothing.
+- **Fonts** (`fonts.rs`): with `er.font`, the font is registered for `Arial`, `Arial Bold`,
+  `Helvetica`, `Times`, `Times-Roman`, `Times New Roman` and the generic families (also
+  usvg's serif fallback), and bundled Arimo Regular/Bold only under their own name, as
+  per-glyph fallback (usvg takes the first face that has the character). Bold text
+  (`Arial Bold`, `font-weight` bold): the font's own face if it is bold (weight >= 600),
+  its `wght` axis if it is variable (`font-weight="bold"` is added, usvg maps it to
+  `wght` 700), else a **synthetic bold like FreeType's/cairo's**: stroke in the text colour
+  of 1/24 em and `letter-spacing` 1/24 em (usvg adds it after every cluster but the last).
+  Chosen over regular so table names stay distinguishable, as in the default rendering.
+  The measurer goes through the same restyling, so bold is measured as drawn.
+- **Default path (no `er.font`) changed deliberately:** it is measured with Arimo too. The
+  `Arial Bold` names had been measured with Times' metrics (no table of that name) and were
+  condensed with `textLength` when they overran (`fit.rs`); `fit.rs` is removed. `Arial` is
+  now Arimo with kerning instead of Arial's table without, so widths shift by fractions of a
+  point. `Arimo Bold` is also registered for `Arial`/`Helvetica`/`Times` at weight 700, so
+  an HTML `<B>` would be drawn bold (tbls does not emit one).
+- **Line height** (ascent/descent): kept at Graphviz's 1.2 em (changing it needs a patch of
+  graphviz-pure-geom's HTML layout too). Checked instead: the ink of every drawn text stays
+  inside its cell vertically for every recorded PNG and every font tried (below). The only
+  near-contacts are the 18 pt bold name and the 14 pt table comment under it in a header
+  cell: with fonts that have deep descenders (M+ 1p, Inter) the ink boxes of `p` in
+  `user_options` and the comment line below overlap by under 0.5 pt without the glyphs
+  touching (checked by eye); Graphviz places those two lines, as it did in Go.
+
+### Results
+
+Images (recorded go-graphviz | ADR-013 output | ADR-014 output where relevant):
+
+| PNG case | images | change |
+|---|---:|---|
+| `doc-font` (M+ 1p Light) | 11 | all text in M+ 1p, table names synthetic bold; widths follow M+ (schema 3248 -> 3421 px wide), heights unchanged |
+| `doc-png` (default) | 11 | measured with Arimo: no condensed names, widths -3..+82 px (schema 2548 -> 2630), heights unchanged |
+| SVG (all cases) | 284 | none (byte identical, with and without `er.font`) |
+
+Text fit (output-gviz-rs `textfit::check`: each drawn text's advance box horizontally and
+ink box vertically against its table cell, or its head/tail label box; plus texts on one
+cell line not overlapping), all 22 recorded PNG diagrams (`doc-font` and `doc-png` DOTs):
+
+| font | texts | out of their box | worst | edge labels over table text (raster layout vs SVG layout) |
+|---|---:|---:|---:|---|
+| recorded settings (M+ for doc-font, Arimo for doc-png) | 1078 | 0 | 0.000 pt | 16 vs 16, crossed 21 vs 21 |
+| M+ 1p Light for all | 1078 | 0 | 0.000 pt | 16 vs 16 |
+| IPAGothic (wide, CJK) | 1078 | 0 | 0.000 pt | 16 vs 16 |
+| Carlito (narrow, no CJK: Japanese is tofu, as in Go with that font) | 1078 | 0 | 0.000 pt | 16 vs 16 |
+| Arimo[wght] (variable: real bold) | 1078 | 0 | 0.000 pt | 16 vs 16 |
+| Inter Bold (.otf, bold face) | 1078 | 0 | 0.000 pt | 16 vs 16, crossed 22 vs 21 |
+| DejaVu Sans Mono (very wide) | 1078 | 0 | 0.000 pt | 21 vs 16 (wider tables leave the label placer fewer free spots; cosmetic) |
+
+Before (ADR-013 output with M+): `doc-font` Latin text in Arimo, so `er.font` did not
+draw it; drawn in M+ with the old layout, text overran its cells (first trial of ADR-013).
+The PNGs `tbls doc` writes through `rust/app` equal the crate's renders byte for byte
+(checked on `doc-font` and `doc-png` against the compose MySQL).
+
+Checked by eye: `doc-font` `posts.png`, `schema.png`, `user_options.png` (header crop),
+`doc-png` `schema.png`, `long_long_..._table_name.png`, and `posts.png` in IPAGothic,
+Carlito, Arimo[wght], DejaVu Sans Mono: no text runs out of its cell or into the next
+text, Japanese is drawn in M+/IPAGothic, every Latin text is in the selected font. Side by
+side:
+[11-erfont-measured-doc-font-posts.png](graphviz-pure-review/11-erfont-measured-doc-font-posts.png)
+(ADR-013 | ADR-014),
+[12-erfont-other-fonts-doc-font-posts.png](graphviz-pure-review/12-erfont-other-fonts-doc-font-posts.png)
+(IPAGothic | Carlito | Arimo[wght] | DejaVu Sans Mono),
+[13-default-png-measured-long-table-name.png](graphviz-pure-review/13-default-png-measured-long-table-name.png)
+(ADR-013 condensed | ADR-014 measured).
+
+Tests (`cargo test` in `rust/output-gviz-rs`): `tests/raster.rs` (every text of the 22
+PNG within its box, with the recorded and the other font setting; `er.font` serves every
+family; synthetic-bold markup; the 284 SVG equal the pre-patch digests
+`tests/fixtures/svg-fnv64.txt`, with and without `er.font`), `tests/svg.rs` (PNG size is
+the page at 96 dpi with go-graphviz's height), unit tests of the measurer.
+
+Re-recording: the recorded `doc-font` and `doc-png` cases (22 PNG files) hold the ADR-013
+images; they change under ADR-014 and must be re-recorded (only those image files).
+
+### Feature request for graphviz-pure (draft)
+
+> **Title:** Pluggable text measurement (a `gvtextlayout` equivalent) for callers that
+> draw with real fonts
+>
+> graphviz-pure sizes every text span with the built-in metric tables of
+> `lib/common/textspan_lut.c` (`estimate_textspan_size`), as C Graphviz does without a
+> text-layout plugin. Applications that rasterize the output themselves (we draw the
+> cairo-job SVG from `GraphJobs::render_raster_svg_as` with resvg and our own fonts) need
+> the layout to measure with those fonts, as C Graphviz does with the Pango plugin:
+> otherwise text drawn with a wider font, a font for an unknown face name (measured with
+> Times' metrics) or CJK text (each UTF-8 byte measured as a space) overruns its HTML
+> table cell.
+>
+> Request: a public hook that replaces the width (ideally the full `textspan_t` result:
+> width, height, `yoffset_layout`, `yoffset_centerline`, like `gvtextlayout_engine_t`)
+> for a span given its text, font name, size and flags, used everywhere `textspan_size`
+> is used: plain labels (`storeline`), HTML labels both when the layout sizes them and
+> when the renderer lays them out again, and xdot text. Without a hook the output must
+> stay byte identical. For example a `TextMeasurer` trait object in `LayoutOptions` (and
+> in the render job), or a scoped setter.
+>
+> We carry a minimal patch of `graphviz-pure-core` 1.2.0 that does this for the width
+> only: a trait `font::TextMeasurer { fn text_width(&self, text, font_name, font_size,
+> bold, italic) -> Option<f64> }` and `font::with_text_measurer(Rc<dyn TextMeasurer>, f)`
+> (a thread-local restored on exit), consulted in `estimate_text_size_styled` with the
+> tables as the fallback (about 60 lines, diff attached). Height and baseline offsets
+> would need `graphviz-pure-geom`'s `html_label.rs` to take them from the measurer instead
+> of `size * LINESPACING`, `size` and `0.1 * size` (and its `debug_assert` on the height).
+> Happy to send a PR in whichever shape you prefer.
 
 ## Result
 
