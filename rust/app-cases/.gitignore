@@ -2,3 +2,7 @@
 !files/**/*.sqlite3
 !files/**/tbls.yml
 !files/**/.tbls.yml
+!dbdoc/
+!**/dbdoc/
+!dist/
+!**/dist/
