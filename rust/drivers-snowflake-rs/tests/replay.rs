@@ -175,6 +175,7 @@ fn run_rust(dsn: &str, transport: Option<Arc<dyn Transport>>) -> Outcome {
         platforms: Some(vec!["disabled".to_string()]),
         logger,
         transport,
+        ..Default::default()
     };
     let r = (|| -> drivers_snowflake_rs::Result<schema_rs::Schema> {
         let t = match datasource_rs::analyze(&datasource_rs::Dsn::new(dsn)) {

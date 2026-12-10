@@ -38,11 +38,16 @@ pub use transport::{GoHttp, HttpRequest, HttpResponse, PlainHttp, Transport, Tra
 ///
 /// `transport: None` builds gosnowflake's transport for every connection, as Go does
 /// ([`transport::GoHttp`]: HTTP and HTTPS through `crates/gohttp`).
+///
+/// `skip_telemetry: true` never sends gosnowflake's client telemetry (`/telemetry/send`:
+/// connection shape and parameters, `client_sql_exception`), even when the server enables
+/// it (ADR-019; the tbls front door sets it). `false` (default) behaves as Go.
 #[derive(Clone, Default)]
 pub struct Options {
     pub transport: Option<Arc<dyn Transport>>,
     pub platforms: Option<Vec<String>>,
     pub logger: log::Logger,
+    pub skip_telemetry: bool,
 }
 
 /// `datasource.Analyze` for a Snowflake DSN after `datasource_rs::analyze` returned an

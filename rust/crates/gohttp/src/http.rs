@@ -273,6 +273,10 @@ pub struct Transport {
     pub proxy_connect_header: Header,
     /// Idle keep-alive connections (shared by clones; `ConnPool::default()` for a new one).
     pub pool: ConnPool,
+    /// Offer ALPN `h2`, `http/1.1` as `DefaultTransport` does (HTTP/2 enabled) and decline
+    /// (`Unsupported`) when the server picks `h2`, which this transport does not speak.
+    /// Off: offer `http/1.1` only (servers answer in HTTP/1.1, where Go would use HTTP/2).
+    pub decline_h2: bool,
 }
 
 impl Default for Transport {
@@ -289,6 +293,7 @@ impl Default for Transport {
             max_idle_conns_per_host: 2,
             proxy_connect_header: Header::new(),
             pool: ConnPool::default(),
+            decline_h2: false,
         }
     }
 }
@@ -1592,12 +1597,21 @@ impl Transport {
             cfg.next_protos = vec!["http/1.1".into()];
         }
         cfg.next_protos.retain(|p| p != "h2");
+        if self.decline_h2 && self.tls_client_config.is_none() {
+            cfg.next_protos = vec!["h2".into(), "http/1.1".into()];
+        }
         let hs_deadline = self.tls_handshake_timeout.map(|d| Instant::now() + d);
         let d = match (hs_deadline, deadline) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
         };
         match tls::client_detailed(conn, &cfg, d) {
+            Ok(c) if self.decline_h2 && c.negotiated_protocol().as_deref() == Some("h2") => {
+                Err(tls::HandshakeError {
+                    error: unsupported("the server negotiated HTTP/2, which is not spoken"),
+                    record_header: None,
+                })
+            }
             Ok(c) => Ok(Box::new(c)),
             Err(mut h) => {
                 if h.error == Error::Go("context deadline exceeded".into())
@@ -2317,7 +2331,10 @@ pub fn analyze_http_resource_get(url: &str, headers: &[(String, String)]) -> Res
         req.header.add(k, v);
     }
     let client = Client {
-        transport: Transport::default(),
+        transport: Transport {
+            decline_h2: true,
+            ..Transport::default()
+        },
         timeout: Some(Duration::from_secs(10)),
     };
     client.do_request(req)

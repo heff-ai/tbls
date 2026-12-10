@@ -1,5 +1,6 @@
 //! The scripted Snowflake endpoint of the tests, for the Go probe:
-//! `cargo run --example mock -- <scenario.json> <port-file> <log-file>` (runs until killed).
+//! `cargo run --example mock -- <scenario.json> <port-file> <log-file> [port]` (runs until
+//! killed; port 0 or none: any free port).
 
 #[path = "../tests/common/mock.rs"]
 mod mock;
@@ -18,7 +19,8 @@ fn main() {
                 std::process::exit(2);
             }
         };
-    let m = mock::Mock::start_logging(scenario, 0, Some(args[3].clone().into()));
+    let port = args.get(4).and_then(|p| p.parse().ok()).unwrap_or(0);
+    let m = mock::Mock::start_logging(scenario, port, Some(args[3].clone().into()));
     if std::fs::write(&args[2], m.port.to_string()).is_err() {
         std::process::exit(2);
     }

@@ -81,7 +81,12 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
                     drivers_clickhouse_rs::ClickHouse::open_target(&t)?.analyze(&mut s)?
                 }
                 DriverKind::Snowflake => {
-                    drivers_snowflake_rs::Snowflake::open_target(&t)?.analyze(&mut s)?
+                    // ADR-019: gosnowflake's client telemetry upload is not reproduced.
+                    let opts = drivers_snowflake_rs::Options {
+                        skip_telemetry: true,
+                        ..Default::default()
+                    };
+                    drivers_snowflake_rs::Snowflake::open(&t.driver_dsn, opts)?.analyze(&mut s)?
                 }
             }
         }

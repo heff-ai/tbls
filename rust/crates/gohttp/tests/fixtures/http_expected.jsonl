@@ -106,7 +106,7 @@
 {"name":"close-on-connect","out":"ERR Get \"http://127.0.0.1:{close}/\": EOF"}
 {"name":"reset-on-request","out":"ERR Get \"http://127.0.0.1:{reset}/\": read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
 {"name":"https-reset","out":"ERR Get \"https://127.0.0.1:{reset}/\": read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
-{"name":"garbage-server","out":"ERR Get \"http://127.0.0.1:{garbage}/\": malformed HTTP response \"SSH-2.0-OpenSSH_9.0\""}
+{"name":"garbage-server","out":"ERR Get \"http://127.0.0.1:{garbage}/\": net/http: HTTP/1.x transport connection broken: malformed HTTP response \"SSH-2.0-OpenSSH_9.0\""}
 {"name":"bad-port","out":"ERR Get \"http://127.0.0.1:{eph}/\": dial tcp: address 99999: invalid port"}
 {"name":"method-lower","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY get /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
 {"name":"timeout-headers","out":"ERR Get \"http://127.0.0.1:{plain}/slow-headers\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)"}
@@ -212,3 +212,10 @@
 {"name":"tls-reset","out":"ERR read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
 {"name":"tls-refused","out":"ERR dial tcp 127.0.0.1:{refused}: connect: connection refused"}
 {"name":"tls-missing-port","out":"ERR dial tcp: address 127.0.0.1: missing port in address"}
+{"name":"state-echo","out":"ALPN \nVERSION 304\nOCSP \nCHAIN 12034b2c7854 f8f109e4cef1\nREAD echo: ping\\x0a"}
+{"name":"state-ocsp13","out":"ALPN \nVERSION 304\nOCSP 0\\x03\\x0a\\x01\\x06stapled-by-gohttp-tests\nCHAIN 12034b2c7854 f8f109e4cef1\nREAD echo: ping\\x0a"}
+{"name":"state-ocsp12","out":"ALPN \nVERSION 303\nOCSP 0\\x03\\x0a\\x01\\x06stapled-by-gohttp-tests\nCHAIN 12034b2c7854 f8f109e4cef1\nREAD echo: ping\\x0a"}
+{"name":"state-ocsp-chain","out":"ALPN \nVERSION 304\nOCSP 0\\x03\\x0a\\x01\\x06stapled-by-gohttp-tests\nCHAIN 9bf2eb63cba9 ff0d90951a73 f8f109e4cef1\nREAD echo: ping\\x0a"}
+{"name":"state-ocsp-chain-both-roots","out":"ALPN \nVERSION 304\nOCSP 0\\x03\\x0a\\x01\\x06stapled-by-gohttp-tests\nCHAIN 9bf2eb63cba9 ff0d90951a73\nCHAIN 9bf2eb63cba9 ff0d90951a73 f8f109e4cef1\nREAD echo: ping\\x0a"}
+{"name":"state-ocsp-insecure","out":"ALPN \nVERSION 304\nOCSP 0\\x03\\x0a\\x01\\x06stapled-by-gohttp-tests\nREAD echo: ping\\x0a"}
+{"name":"state-inter-root","out":"ALPN \nVERSION 304\nOCSP 0\\x03\\x0a\\x01\\x06stapled-by-gohttp-tests\nCHAIN 9bf2eb63cba9 ff0d90951a73\nREAD echo: ping\\x0a"}

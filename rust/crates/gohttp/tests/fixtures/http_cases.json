@@ -4294,7 +4294,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo-localhost",
@@ -4308,7 +4309,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo-v6",
@@ -4322,7 +4324,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo-wrongname",
@@ -4336,7 +4339,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo-insecure-noname",
@@ -4350,7 +4354,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo-system",
@@ -4362,7 +4367,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo-alpn",
@@ -4379,7 +4385,8 @@
    "proto-a"
   ],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo-alpn-none",
@@ -4395,7 +4402,8 @@
    "x"
   ],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo-alpn-client-only",
@@ -4411,7 +4419,8 @@
    "mongodb"
   ],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo-clientauth-none",
@@ -4425,7 +4434,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo-clientauth-ok",
@@ -4439,7 +4449,8 @@
   "client_cert": "client",
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo-clientauth-other",
@@ -4453,7 +4464,8 @@
   "client_cert": "client_other",
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo12",
@@ -4467,7 +4479,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-echo12-max12",
@@ -4481,7 +4494,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 771
+  "max": 771,
+  "state": false
  },
  {
   "name": "tls-echo-min13-on12",
@@ -4495,7 +4509,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 772,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-plain",
@@ -4509,7 +4524,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-garbage",
@@ -4523,7 +4539,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-alert",
@@ -4537,7 +4554,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-close",
@@ -4551,7 +4569,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-reset",
@@ -4565,7 +4584,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-refused",
@@ -4579,7 +4599,8 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
  },
  {
   "name": "tls-missing-port",
@@ -4593,6 +4614,114 @@
   "client_cert": null,
   "alpn": [],
   "min": 0,
-  "max": 0
+  "max": 0,
+  "state": false
+ },
+ {
+  "name": "state-echo",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0,
+  "state": true
+ },
+ {
+  "name": "state-ocsp13",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls_ocsp}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0,
+  "state": true
+ },
+ {
+  "name": "state-ocsp12",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls12_ocsp}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0,
+  "state": true
+ },
+ {
+  "name": "state-ocsp-chain",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls_chain_ocsp}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0,
+  "state": true
+ },
+ {
+  "name": "state-ocsp-chain-both-roots",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls_chain_ocsp}",
+  "roots": [
+   "decoy_ca.pem",
+   "ca.pem",
+   "inter.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0,
+  "state": true
+ },
+ {
+  "name": "state-ocsp-insecure",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls_ocsp}",
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": true,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0,
+  "state": true
+ },
+ {
+  "name": "state-inter-root",
+  "kind": "tls",
+  "addr": "127.0.0.1:{echo_tls_chain_ocsp}",
+  "roots": [
+   "inter.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "alpn": [],
+  "min": 0,
+  "max": 0,
+  "state": true
  }
 ]

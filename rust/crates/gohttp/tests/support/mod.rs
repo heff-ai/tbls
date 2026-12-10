@@ -44,12 +44,26 @@ fn provider() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls_rustcrypto::provider())
 }
 
+/// The OCSP response the `*_ocsp` servers staple (the bytes are passed through unchecked).
+pub const STAPLE: &[u8] = b"\x30\x03\x0a\x01\x06stapled-by-gohttp-tests";
+
 fn server_config(
     dir: &str,
     name: &str,
     client_auth: bool,
     tls12_only: bool,
     alpn: &[&str],
+) -> Arc<rustls::ServerConfig> {
+    server_config_ocsp(dir, name, client_auth, tls12_only, alpn, None)
+}
+
+fn server_config_ocsp(
+    dir: &str,
+    name: &str,
+    client_auth: bool,
+    tls12_only: bool,
+    alpn: &[&str],
+    ocsp: Option<&[u8]>,
 ) -> Arc<rustls::ServerConfig> {
     let certs: Vec<CertificateDer<'static>> =
         pem_blocks(&format!("{dir}/{name}.pem"), "CERTIFICATE")
@@ -84,7 +98,10 @@ fn server_config(
     } else {
         b.with_no_client_auth()
     };
-    let mut c = b.with_single_cert(certs, key).unwrap();
+    let mut c = match ocsp {
+        Some(o) => b.with_single_cert_with_ocsp(certs, key, o.to_vec()).unwrap(),
+        None => b.with_single_cert(certs, key).unwrap(),
+    };
     c.alpn_protocols = alpn.iter().map(|p| p.as_bytes().to_vec()).collect();
     Arc::new(c)
 }
@@ -587,6 +604,9 @@ pub fn start(dir: &str) -> Servers {
         "echo_tls_alpn",
         "echo_tls_clientauth",
         "echo_tls12",
+        "echo_tls_ocsp",
+        "echo_tls12_ocsp",
+        "echo_tls_chain_ocsp",
         "echo_plain",
         "garbage",
         "alert",
@@ -642,6 +662,11 @@ pub fn start(dir: &str) -> Servers {
                     "echo_tls_alpn" => tls("good", false, false, &["proto-a", "mongodb"]),
                     "echo_tls_clientauth" => tls("good", true, false, &[]),
                     "echo_tls12" => tls("good", false, true, &[]),
+                    "echo_tls_ocsp" => server_config_ocsp(dir, "good", false, false, &[], Some(STAPLE)),
+                    "echo_tls12_ocsp" => server_config_ocsp(dir, "good", false, true, &[], Some(STAPLE)),
+                    "echo_tls_chain_ocsp" => {
+                        server_config_ocsp(dir, "chain", false, false, &[], Some(STAPLE))
+                    }
                     _ => tls("good", false, false, &[]),
                 };
                 spawn_accept(l, move |s, _| {

@@ -37,7 +37,15 @@ fn from_http(e: gohttp::Error) -> Error {
 /// `headers` (the caller has already done `Analyze`'s `dsn.tls` checks).
 pub fn analyze_http_resource(url: &str, headers: &BTreeMap<String, String>) -> Result<Schema> {
     // Go ranges over a map: when two keys canonicalize to the same header, the order of
-    // their values is random in Go; any order is one of Go's.
+    // their values on the wire is random.
+    let mut seen = std::collections::BTreeSet::new();
+    for k in headers.keys() {
+        if !seen.insert(gohttp::http::canonical_header_key(k)) {
+            return Err(Error::Unsupported(format!(
+                "dsn.headers keys that canonicalize alike ({k}): Go adds them in random order"
+            )));
+        }
+    }
     let headers: Vec<(String, String)> = headers
         .iter()
         .map(|(k, v)| (k.clone(), v.clone()))

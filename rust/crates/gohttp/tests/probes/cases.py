@@ -16,7 +16,7 @@ def tlsc(name, addr, **kw):
     c = {"name": name, "kind": "tls", "addr": addr, "roots": kw.pop("roots", ["ca.pem"]),
          "insecure": kw.pop("insecure", False), "server_name": kw.pop("server_name", ""),
          "client_cert": kw.pop("client_cert", None), "alpn": kw.pop("alpn", []),
-         "min": kw.pop("min", 0), "max": kw.pop("max", 0)}
+         "min": kw.pop("min", 0), "max": kw.pop("max", 0), "state": kw.pop("state", False)}
     assert not kw, kw
     cases.append(c)
 
@@ -202,4 +202,12 @@ tlsc("tls-close", "127.0.0.1:{close}")
 tlsc("tls-reset", "127.0.0.1:{reset}")
 tlsc("tls-refused", "127.0.0.1:{refused}")
 tlsc("tls-missing-port", "127.0.0.1")
+# --- ConnectionState: stapled OCSP response and verified chains
+tlsc("state-echo", E, state=True)
+tlsc("state-ocsp13", "127.0.0.1:{echo_tls_ocsp}", state=True)
+tlsc("state-ocsp12", "127.0.0.1:{echo_tls12_ocsp}", state=True)
+tlsc("state-ocsp-chain", "127.0.0.1:{echo_tls_chain_ocsp}", state=True)
+tlsc("state-ocsp-chain-both-roots", "127.0.0.1:{echo_tls_chain_ocsp}", roots=["decoy_ca.pem", "ca.pem", "inter.pem"], state=True)
+tlsc("state-ocsp-insecure", "127.0.0.1:{echo_tls_ocsp}", insecure=True, state=True)
+tlsc("state-inter-root", "127.0.0.1:{echo_tls_chain_ocsp}", roots=["inter.pem"], state=True)
 json.dump(cases, sys.stdout, indent=1)

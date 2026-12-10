@@ -259,8 +259,9 @@ impl Conn {
             heartbeat: None,
         };
         conn.populate_session_parameters(&data.parameters);
-        // configureTelemetry
-        if conn.param("client_telemetry_enabled").as_deref() == Some("true") {
+        // configureTelemetry (never enabled with `skip_telemetry`, ADR-019)
+        if !opts.skip_telemetry && conn.param("client_telemetry_enabled").as_deref() == Some("true")
+        {
             conn.telemetry.enabled = true;
         }
         conn.connection_identifier_shape_telemetry();

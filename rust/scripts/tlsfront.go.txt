@@ -1,0 +1,144 @@
+// tlsfront: an HTTP CONNECT proxy in front of a TLS terminator in front of a plain-HTTP
+// scripted server, for the front-door harnesses (Go `./tbls` and the Rust front door run
+// with HTTPS_PROXY=http://<proxy> and SSL_CERT_FILE=<ca>; every CONNECT, whatever its
+// target, reaches the terminator, which forwards the decrypted HTTP/1.1 bytes upstream).
+//
+// Build (Go stdlib only): cp tlsfront.go.txt <dir>/main.go && cd <dir> && go mod init tlsfront && go build
+//
+//	tlsfront -upstream 127.0.0.1:PORT -ca ca.pem -addr addr.txt -log connects.log \
+//	         [-names "*.cloud.databricks.com,localhost"]
+//
+// addr.txt gets "proxy=HOST:PORT tls=HOST:PORT" once listening; connects.log one line per
+// CONNECT request line ("CONNECT host:port HTTP/1.1"). Runs until killed.
+package main
+
+import (
+	"bufio"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"flag"
+	"io"
+	"math/big"
+	"net"
+	"os"
+	"strings"
+	"sync"
+	"time"
+)
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func pipe(a, b net.Conn) {
+	go func() { _, _ = io.Copy(a, b); a.Close() }()
+	_, _ = io.Copy(b, a)
+	b.Close()
+}
+
+func main() {
+	upstream := flag.String("upstream", "", "plain HTTP server host:port")
+	caPath := flag.String("ca", "ca.pem", "CA certificate output")
+	addrPath := flag.String("addr", "addr.txt", "address file output")
+	logPath := flag.String("log", "", "CONNECT log")
+	names := flag.String("names", "*.cloud.databricks.com,*.azuredatabricks.net,*.gcp.databricks.com,*.snowflakecomputing.com,*.amazonaws.com,localhost,*.example.com", "leaf DNS names")
+	flag.Parse()
+
+	caKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	caTpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "tlsfront CA"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTpl, caTpl, &caKey.PublicKey, caKey)
+	must(err)
+	caCert, _ := x509.ParseCertificate(caDER)
+	leafKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	leafTpl := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "mock"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
+		DNSNames:    strings.Split(*names, ","),
+		IPAddresses: []net.IP{net.ParseIP("127.0.0.1")},
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, KeyUsage: x509.KeyUsageDigitalSignature}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leafTpl, caCert, &leafKey.PublicKey, caKey)
+	must(err)
+	must(os.WriteFile(*caPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}), 0o600))
+
+	tlsCfg := &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{leafDER}, PrivateKey: leafKey}},
+		NextProtos: []string{"http/1.1"}}
+	term, err := tls.Listen("tcp", "127.0.0.1:0", tlsCfg)
+	must(err)
+	go func() {
+		for {
+			c, err := term.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				m, err := net.Dial("tcp", *upstream)
+				if err != nil {
+					c.Close()
+					return
+				}
+				pipe(c, m)
+			}()
+		}
+	}()
+	var mu sync.Mutex
+	proxy, err := net.Listen("tcp", "127.0.0.1:0")
+	must(err)
+	go func() {
+		for {
+			c, err := proxy.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				br := bufio.NewReader(c)
+				line, err := br.ReadString('\n')
+				if err != nil || !strings.HasPrefix(line, "CONNECT ") {
+					c.Close()
+					return
+				}
+				if *logPath != "" {
+					mu.Lock()
+					f, err := os.OpenFile(*logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+					if err == nil {
+						_, _ = f.WriteString(strings.TrimRight(line, "\r\n") + "\n")
+						f.Close()
+					}
+					mu.Unlock()
+				}
+				for {
+					l, err := br.ReadString('\n')
+					if err != nil {
+						c.Close()
+						return
+					}
+					if l == "\r\n" {
+						break
+					}
+				}
+				t, err := net.Dial("tcp", term.Addr().String())
+				if err != nil {
+					c.Close()
+					return
+				}
+				_, _ = c.Write([]byte("HTTP/1.1 200 Connection established\r\n\r\n"))
+				if br.Buffered() > 0 {
+					b, _ := br.Peek(br.Buffered())
+					_, _ = t.Write(b)
+				}
+				pipe(c, t)
+			}()
+		}
+	}()
+	tmp := *addrPath + ".tmp"
+	must(os.WriteFile(tmp, []byte("proxy="+proxy.Addr().String()+" tls="+term.Addr().String()+"\n"), 0o600))
+	must(os.Rename(tmp, *addrPath))
+	select {}
+}

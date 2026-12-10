@@ -250,6 +250,17 @@ fn run_tls(ctx: &Ctx, c: &Value) -> std::result::Result<String, String> {
         conn.negotiated_protocol().unwrap_or_default(),
         conn.version()
     );
+    if c["state"].as_bool().unwrap_or(false) {
+        out.push_str(&format!("OCSP {}\n", enc(&conn.ocsp_response())));
+        for ch in conn.verified_chains() {
+            out.push_str("CHAIN");
+            for cert in ch {
+                let h = <sha2::Sha256 as sha2::Digest>::digest(&cert);
+                out.push_str(&format!(" {}", h[..6].iter().map(|b| format!("{b:02x}")).collect::<String>()));
+            }
+            out.push('\n');
+        }
+    }
     if let Err(e) = conn.write_all(b"ping\n").and_then(|()| conn.flush()) {
         return match go_error_of(&e) {
             Error::Go(g) => Ok(out + "WRITEERR " + &g),

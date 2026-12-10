@@ -5,6 +5,7 @@ package main
 
 import (
 	"bufio"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -53,6 +54,7 @@ type Case struct {
 	Min                uint16      `json:"min"`
 	Max                uint16      `json:"max"`
 	RHTMs              int         `json:"rht_ms"`
+	State              bool        `json:"state"`
 }
 
 var ports map[string]int
@@ -189,6 +191,17 @@ func runTLS(c *Case) string {
 	defer conn.Close()
 	st := conn.ConnectionState()
 	out := fmt.Sprintf("ALPN %s\nVERSION %x\n", st.NegotiatedProtocol, st.Version)
+	if c.State {
+		out += fmt.Sprintf("OCSP %s\n", enc(st.OCSPResponse))
+		for _, ch := range st.VerifiedChains {
+			out += "CHAIN"
+			for _, cert := range ch {
+				h := sha256.Sum256(cert.Raw)
+				out += fmt.Sprintf(" %x", h[:6])
+			}
+			out += "\n"
+		}
+	}
 	if _, err := conn.Write([]byte("ping\n")); err != nil {
 		return out + "WRITEERR " + err.Error()
 	}
