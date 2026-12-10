@@ -91,17 +91,10 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
                 DriverKind::Clickhouse => {
                     drivers_clickhouse_rs::ClickHouse::open_target(&t)?.analyze(&mut s)?
                 }
+                // ADR-019: the driver sends no client telemetry and runs no cloud platform
+                // detection (the login says `"PLATFORM":["disabled"]`).
                 DriverKind::Snowflake => {
-                    // ADR-019: gosnowflake's client telemetry upload is not reproduced, nor
-                    // its platform detection (cloud metadata probes and a signed STS call
-                    // whose only use is the login request's PLATFORM list): the login
-                    // says `["disabled"]`, as Go with SNOWFLAKE_DISABLE_PLATFORM_DETECTION.
-                    let opts = drivers_snowflake_rs::Options {
-                        skip_telemetry: true,
-                        platforms: Some(vec!["disabled".to_string()]),
-                        ..Default::default()
-                    };
-                    drivers_snowflake_rs::Snowflake::open(&t.driver_dsn, opts)?.analyze(&mut s)?
+                    drivers_snowflake_rs::Snowflake::open_target(&t)?.analyze(&mut s)?
                 }
             }
         }

@@ -22,6 +22,13 @@ OFF = {'SNOWFLAKE_DISABLE_PLATFORM_DETECTION': 'true'}
 # (name, scenario, dsn, env, https)
 V = [
     ('platform_env_detectors', 'tpch_json.json', LOCAL, {'GITHUB_ACTIONS': 'true', 'LAMBDA_TASK_ROOT': '/var/task'}, None),
+    # Platform detection settings that made the port decline before ADR-019 dropped detection
+    # (Go's outcome needed aws-sdk-go-v2): Go detects (endpoints refused locally), the front
+    # door sends ["disabled"]; everything else must be identical.
+    ('platform_aws_imds_endpoint', 'tpch_json.json', LOCAL, {'AWS_EC2_METADATA_SERVICE_ENDPOINT': 'http://127.0.0.1:1'}, None),
+    ('platform_aws_endpoint_url', 'tpch_json.json', LOCAL, {'AWS_ENDPOINT_URL': 'http://127.0.0.1:1'}, None),
+    ('platform_aws_creds_region', 'tpch_json.json', LOCAL, {'AWS_ACCESS_KEY_ID': 'AKIDEXAMPLE', 'AWS_SECRET_ACCESS_KEY': 'x',
+                                                           'AWS_REGION': 'us-east-1', 'AWS_ENDPOINT_URL_STS': 'http://127.0.0.1:1'}, None),
     ('platform_disable_upper', 'tpch_json.json', LOCAL, {'SNOWFLAKE_DISABLE_PLATFORM_DETECTION': 'TRUE'}, None),
     ('platform_disable_other', 'tpch_json.json', LOCAL, {'SNOWFLAKE_DISABLE_PLATFORM_DETECTION': '1',
                                                         'K_SERVICE': 's', 'K_REVISION': 'r', 'K_CONFIGURATION': 'c'}, None),

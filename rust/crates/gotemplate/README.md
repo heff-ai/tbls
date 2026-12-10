@@ -81,3 +81,9 @@ fields (promoted fields/methods), `fmt.Formatter`/`GoStringer`, `html/template`.
   `python3 tests/e2e/e2e.py BASE ./tbls rust/app/target/debug/tbls OUT` where `BASE` is a
   copy of `tests/e2e/base` with `@BASE@` replaced by its path and `db.sqlite3` a copy of
   `testdata/testdb.sqlite3`.
+
+Regenerating the fixtures: copy `tests/probes/corpus_*.go.txt` to `*.go` in a Go 1.27.3
+module whose `go.mod` has `replace github.com/k1LoW/tbls => <repo>` and run
+`go run . tests/fixtures` (writes `data.json` and `corpus.jsonl`).
+`tests/probes/typedump.go.txt` prints the field lists and method sets of the tbls types
+that `output-rs/src/tmpl.rs` models; `unigen.go.txt` regenerates `src/unicode_tables.rs`.
