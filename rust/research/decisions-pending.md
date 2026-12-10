@@ -23,5 +23,14 @@ applied until approved. Approved items become ADRs in [../DECISIONS.md](../DECIS
 | D16 | Obligation families (export, command, flag, route, env, error-path) | Attest each once D13-D15 land, with the stated reason (route: tbls serves no routes) | obligations-review.md C8-C13 |
 
 Already resolved, no decision needed: C4 (cloud drivers are now proven against emulators and
-scripted servers), C5 (github:// is being ported in wave 4), C6 (azuresql:// will be ported in
-pure Rust in the SQL-driver wave; the user asked that nothing be dropped).
+scripted servers), C5 (github:// is ported, wave 4), C6 (azuresql:// is being ported in pure
+Rust in the SQL-driver wave 7; the user asked that nothing be dropped).
+
+Added since the list was written (no new decision; they fall under existing items):
+- Wave 6 found more Go panics in go-yaml on malformed configs (`labels: !!str x`, `[- a]`, alias
+  recursion in a dsn/format/dict value, `${VAR:0:9223372036854775807}`): covered by D7.
+- Wave 6 proposed further recording inputs (config `${VAR}` expansion, `ls -l` with Unicode
+  names and `RUNEWIDTH_EASTASIAN`, missing external driver): covered by D14.
+- `crates/goexec` (external drivers) uses the libc and nix OS bindings with two small `unsafe`
+  calls, like `crates/gonet` and `crates/gosys`. This is within the existing rule (OS bindings
+  allowed) and is recorded under ADR-011 exception 2.
