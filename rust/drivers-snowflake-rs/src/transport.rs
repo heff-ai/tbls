@@ -1,0 +1,509 @@
+//! The HTTP round trip gosnowflake's `http.Client` makes, behind a trait.
+//!
+//! [`PlainHttp`] speaks HTTP/1.1 over `std::net` for `http://` URLs (local servers,
+//! `protocol=http`), the way Go's `http.Transport` does for what gosnowflake sends:
+//! header order, `Accept-Encoding: gzip` with transparent decompression, Go's dial error
+//! texts (through `gonet`) and `*url.Error` wrapping. `https://` needs TLS, which
+//! [`PlainHttp`] does not have: it answers `Unsupported` (see the crate README).
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::time::{Duration, Instant};
+
+use crate::errors::{Error, Result, go, unsupported};
+
+/// One request as `http.NewRequest` + gosnowflake's headers build it.
+#[derive(Debug, Clone)]
+pub struct HttpRequest {
+    pub method: String,
+    /// The absolute URL (`url.URL.String()`).
+    pub url: String,
+    /// Headers as set with `req.Header.Set` (names as gosnowflake writes them).
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+    /// `http.Client.Timeout` (zero: none).
+    pub timeout: Duration,
+}
+
+/// A response with its body read in full (gzip already undone when Go would).
+#[derive(Debug, Clone, Default)]
+pub struct HttpResponse {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+impl HttpResponse {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// What `client.Do` failing looks like.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TransportError {
+    /// The `err.Error()` text of the `*url.Error` (`Post "<url>": <cause>`), and whether
+    /// the cause is a timeout.
+    Go { text: String, timeout: bool },
+    /// Not reproduced.
+    Unsupported(String),
+}
+
+impl From<TransportError> for Error {
+    fn from(e: TransportError) -> Self {
+        match e {
+            TransportError::Go { text, .. } => go(text),
+            TransportError::Unsupported(r) => unsupported(r),
+        }
+    }
+}
+
+/// An `http.RoundTripper` (plus `http.Client` timeout and `*url.Error` wrapping).
+pub trait Transport: Send + Sync {
+    fn round_trip(&self, req: &HttpRequest) -> std::result::Result<HttpResponse, TransportError>;
+}
+
+/// `urlErrorOp`: "Post", "Get", ...
+pub fn url_error_op(method: &str) -> String {
+    let mut c = method.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().collect::<String>() + &c.as_str().to_lowercase(),
+        None => String::new(),
+    }
+}
+
+/// `*url.Error.Error()`: `Op "URL": err`.
+pub fn url_error(method: &str, url: &str, cause: &str) -> String {
+    let quoted = datasource_rs::goquote::go_quote(url).unwrap_or_else(|_| format!("\"{url}\""));
+    format!("{} {}: {}", url_error_op(method), quoted, cause)
+}
+
+/// Parsed `scheme://host[:port]/path?query` of the URLs gosnowflake builds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Target {
+    pub scheme: String,
+    pub host: String,
+    pub port: u16,
+    /// `host:port` as written in the URL (the `Host` header).
+    pub authority: String,
+    /// Path and query (`RequestURI`).
+    pub request_uri: String,
+}
+
+pub fn parse_target(url: &str) -> Result<Target> {
+    let (scheme, rest) = url
+        .split_once("://")
+        .ok_or_else(|| unsupported(format!("URL without a scheme: {url}")))?;
+    let (authority, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => match rest.find('?') {
+            Some(i) => (&rest[..i], &rest[i..]),
+            None => (rest, ""),
+        },
+    };
+    if authority.contains('@') || authority.starts_with('[') {
+        return Err(unsupported(format!("URL host form not handled: {authority}")));
+    }
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((h, p)) => (
+            h.to_string(),
+            p.parse::<u16>()
+                .map_err(|_| unsupported(format!("URL port not handled: {authority}")))?,
+        ),
+        None => (
+            authority.to_string(),
+            match scheme {
+                "http" => 80,
+                "https" => 443,
+                _ => return Err(unsupported(format!("URL scheme {scheme}"))),
+            },
+        ),
+    };
+    let request_uri = if path.is_empty() {
+        "/".to_string()
+    } else if path.starts_with('?') {
+        format!("/{path}")
+    } else {
+        path.to_string()
+    };
+    Ok(Target {
+        scheme: scheme.to_string(),
+        host,
+        port,
+        authority: authority.to_string(),
+        request_uri,
+    })
+}
+
+/// Go's `http.ProxyFromEnvironment` decision for an `http://` target: only "no proxy" is
+/// reproduced (loopback and `localhost` never use one; otherwise no `HTTP_PROXY` may be
+/// set).
+fn check_no_proxy(t: &Target) -> std::result::Result<(), TransportError> {
+    let host = t.host.to_ascii_lowercase();
+    let loopback = host == "localhost"
+        || host.ends_with(".localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback());
+    if loopback {
+        return Ok(());
+    }
+    for k in ["HTTP_PROXY", "http_proxy", "REQUEST_METHOD"] {
+        if std::env::var_os(k).is_some_and(|v| !v.is_empty()) {
+            return Err(TransportError::Unsupported(format!(
+                "{k} is set: Go's ProxyFromEnvironment (with NO_PROXY) is not reproduced for http:// URLs"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// HTTP/1.1 without TLS on `std::net`, one connection per request.
+#[derive(Debug, Clone, Default)]
+pub struct PlainHttp {
+    /// `net.Dialer.Timeout` of gosnowflake's Snowflake transport (30 s).
+    pub dial_timeout: Option<Duration>,
+}
+
+impl PlainHttp {
+    pub fn new() -> Self {
+        PlainHttp {
+            dial_timeout: Some(Duration::from_secs(30)),
+        }
+    }
+}
+
+/// The request bytes Go's `http.Request.Write` + `Transport` put on the wire.
+pub fn wire_request(req: &HttpRequest, t: &Target) -> Vec<u8> {
+    let mut out = format!("{} {} HTTP/1.1\r\nHost: {}\r\n", req.method, t.request_uri, t.authority);
+    let ua = req
+        .headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("User-Agent"))
+        .map(|(_, v)| v.clone())
+        .unwrap_or_else(|| "Go-http-client/1.1".to_string());
+    out.push_str(&format!("User-Agent: {ua}\r\n"));
+    if req.method != "GET" || !req.body.is_empty() {
+        out.push_str(&format!("Content-Length: {}\r\n", req.body.len()));
+    }
+    let mut hs: Vec<(String, String)> = req
+        .headers
+        .iter()
+        .filter(|(k, _)| !k.eq_ignore_ascii_case("User-Agent") && !k.eq_ignore_ascii_case("Host"))
+        .map(|(k, v)| (canonical_header_key(k), v.clone()))
+        .collect();
+    hs.sort_by(|a, b| a.0.cmp(&b.0));
+    for (k, v) in hs {
+        out.push_str(&format!("{k}: {v}\r\n"));
+    }
+    out.push_str("Accept-Encoding: gzip\r\n\r\n");
+    let mut bytes = out.into_bytes();
+    bytes.extend_from_slice(&req.body);
+    bytes
+}
+
+/// `textproto.CanonicalMIMEHeaderKey`.
+pub fn canonical_header_key(k: &str) -> String {
+    if !k
+        .bytes()
+        .all(|c| c.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&c))
+    {
+        return k.to_string();
+    }
+    let mut upper = true;
+    k.chars()
+        .map(|c| {
+            let r = if upper {
+                c.to_ascii_uppercase()
+            } else {
+                c.to_ascii_lowercase()
+            };
+            upper = c == '-';
+            r
+        })
+        .collect()
+}
+
+fn timeout_error(req: &HttpRequest) -> TransportError {
+    TransportError::Go {
+        text: url_error(
+            &req.method,
+            &req.url,
+            "context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+        ),
+        timeout: true,
+    }
+}
+
+impl Transport for PlainHttp {
+    fn round_trip(&self, req: &HttpRequest) -> std::result::Result<HttpResponse, TransportError> {
+        let t = parse_target(&req.url).map_err(|e| TransportError::Unsupported(e.to_string()))?;
+        if t.scheme != "http" {
+            return Err(TransportError::Unsupported(format!(
+                "{}:// needs TLS, which this transport does not have",
+                t.scheme
+            )));
+        }
+        check_no_proxy(&t)?;
+        let start = Instant::now();
+        let deadline = (!req.timeout.is_zero()).then(|| start + req.timeout);
+        let dial_timeout = match (self.dial_timeout, req.timeout.is_zero()) {
+            (Some(d), true) => Some(d),
+            (Some(d), false) => Some(d.min(req.timeout)),
+            (None, false) => Some(req.timeout),
+            (None, true) => None,
+        };
+        let addr = format!("{}:{}", t.host, t.port);
+        let mut stream = match gonet::dial_tcp(&addr, dial_timeout) {
+            Ok(s) => s,
+            Err(gonet::Error::Go(m)) => {
+                if deadline.is_some_and(|d| Instant::now() >= d) {
+                    return Err(timeout_error(req));
+                }
+                return Err(TransportError::Go {
+                    text: url_error(&req.method, &req.url, &m),
+                    timeout: m.ends_with("i/o timeout"),
+                });
+            }
+            Err(gonet::Error::Unsupported(r)) => return Err(TransportError::Unsupported(r)),
+        };
+        let remaining = |d: Option<Instant>| d.map(|d| d.saturating_duration_since(Instant::now()));
+        let set_timeouts = |s: &TcpStream, d: Option<Instant>| -> std::result::Result<(), TransportError> {
+            if let Some(r) = remaining(d) {
+                if r.is_zero() {
+                    return Err(timeout_error(req));
+                }
+                s.set_read_timeout(Some(r))
+                    .and_then(|_| s.set_write_timeout(Some(r)))
+                    .map_err(|e| TransportError::Unsupported(format!("socket timeout: {e}")))?;
+            }
+            Ok(())
+        };
+        set_timeouts(&stream, deadline)?;
+        let bytes = wire_request(req, &t);
+        stream.write_all(&bytes).map_err(|e| io_error(req, &e))?;
+        stream.flush().map_err(|e| io_error(req, &e))?;
+        let mut r = BufReader::new(stream);
+        let resp = read_response(&mut r, req, deadline)?;
+        Ok(resp)
+    }
+}
+
+fn io_error(req: &HttpRequest, e: &std::io::Error) -> TransportError {
+    if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) {
+        return timeout_error(req);
+    }
+    TransportError::Unsupported(format!("I/O error on {} (Go's text names local addresses): {e}", req.url))
+}
+
+fn read_line(r: &mut BufReader<TcpStream>, req: &HttpRequest) -> std::result::Result<Option<String>, TransportError> {
+    let mut line = Vec::new();
+    let n = r.read_until(b'\n', &mut line).map_err(|e| io_error(req, &e))?;
+    if n == 0 {
+        return Ok(None);
+    }
+    while line.last().is_some_and(|b| *b == b'\n' || *b == b'\r') {
+        line.pop();
+    }
+    String::from_utf8(line)
+        .map(Some)
+        .map_err(|_| TransportError::Unsupported("non-UTF-8 response header".into()))
+}
+
+fn read_response(
+    r: &mut BufReader<TcpStream>,
+    req: &HttpRequest,
+    _deadline: Option<Instant>,
+) -> std::result::Result<HttpResponse, TransportError> {
+    let status_line = match read_line(r, req)? {
+        Some(l) => l,
+        None => {
+            return Err(TransportError::Go {
+                text: url_error(&req.method, &req.url, "EOF"),
+                timeout: false,
+            });
+        }
+    };
+    let mut parts = status_line.splitn(3, ' ');
+    let proto = parts.next().unwrap_or("");
+    let code = parts.next().unwrap_or("");
+    if !proto.starts_with("HTTP/1.") || code.len() != 3 {
+        return Err(TransportError::Unsupported(format!(
+            "malformed HTTP status line: {status_line:?}"
+        )));
+    }
+    let status: u16 = code
+        .parse()
+        .map_err(|_| TransportError::Unsupported(format!("malformed status: {status_line:?}")))?;
+    let mut headers = Vec::new();
+    loop {
+        let Some(line) = read_line(r, req)? else {
+            return Err(TransportError::Go {
+                text: url_error(&req.method, &req.url, "unexpected EOF"),
+                timeout: false,
+            });
+        };
+        if line.is_empty() {
+            break;
+        }
+        let Some((k, v)) = line.split_once(':') else {
+            return Err(TransportError::Unsupported(format!("malformed header {line:?}")));
+        };
+        headers.push((canonical_header_key(k.trim()), v.trim().to_string()));
+    }
+    if (100..200).contains(&status) {
+        return Err(TransportError::Unsupported("1xx responses".into()));
+    }
+    let header = |n: &str| {
+        headers
+            .iter()
+            .find(|(k, _): &&(String, String)| k.eq_ignore_ascii_case(n))
+            .map(|(_, v)| v.clone())
+    };
+    let chunked = header("Transfer-Encoding").is_some_and(|v| v.eq_ignore_ascii_case("chunked"));
+    let mut body = Vec::new();
+    if status == 204 || status == 304 || req.method == "HEAD" {
+    } else if chunked {
+        loop {
+            let Some(line) = read_line(r, req)? else {
+                return Err(unexpected_eof_body(req));
+            };
+            let size_str = line.split(';').next().unwrap_or("").trim();
+            let size = usize::from_str_radix(size_str, 16)
+                .map_err(|_| TransportError::Unsupported(format!("bad chunk size {line:?}")))?;
+            if size == 0 {
+                // trailers
+                loop {
+                    match read_line(r, req)? {
+                        Some(l) if !l.is_empty() => {}
+                        _ => break,
+                    }
+                }
+                break;
+            }
+            let mut chunk = vec![0u8; size];
+            r.read_exact(&mut chunk).map_err(|_| unexpected_eof_body(req))?;
+            body.extend_from_slice(&chunk);
+            let _ = read_line(r, req)?;
+        }
+    } else if let Some(cl) = header("Content-Length") {
+        let n: usize = cl
+            .parse()
+            .map_err(|_| TransportError::Unsupported(format!("bad Content-Length {cl:?}")))?;
+        body.resize(n, 0);
+        r.read_exact(&mut body).map_err(|_| unexpected_eof_body(req))?;
+    } else {
+        r.read_to_end(&mut body).map_err(|e| io_error(req, &e))?;
+    }
+    // Go's transport undoes gzip when it asked for it and removes the header.
+    if header("Content-Encoding").is_some_and(|v| v.eq_ignore_ascii_case("gzip")) {
+        body = gunzip(&body).map_err(|e| TransportError::Unsupported(format!("gzip body: {e}")))?;
+        headers.retain(|(k, _)| !k.eq_ignore_ascii_case("Content-Encoding") && !k.eq_ignore_ascii_case("Content-Length"));
+    }
+    Ok(HttpResponse { status, headers, body })
+}
+
+fn unexpected_eof_body(_req: &HttpRequest) -> TransportError {
+    // Go returns the response and fails while the caller reads the body ("unexpected EOF"),
+    // which the callers report differently: not reproduced.
+    TransportError::Unsupported("response body shorter than announced".into())
+}
+
+/// Decode a gzip member (RFC 1952) with miniz_oxide.
+pub fn gunzip(data: &[u8]) -> std::result::Result<Vec<u8>, String> {
+    if data.len() < 18 || data[0] != 0x1f || data[1] != 0x8b || data[2] != 8 {
+        return Err("not a gzip stream".into());
+    }
+    let flags = data[3];
+    let mut pos = 10usize;
+    if flags & 0x04 != 0 {
+        let xlen = data
+            .get(pos..pos + 2)
+            .map(|b| u16::from_le_bytes([b[0], b[1]]) as usize)
+            .ok_or("truncated gzip header")?;
+        pos += 2 + xlen;
+    }
+    for bit in [0x08u8, 0x10] {
+        if flags & bit != 0 {
+            let end = data
+                .get(pos..)
+                .and_then(|s| s.iter().position(|&b| b == 0))
+                .ok_or("truncated gzip header")?;
+            pos += end + 1;
+        }
+    }
+    if flags & 0x02 != 0 {
+        pos += 2;
+    }
+    let payload = data.get(pos..).ok_or("truncated gzip header")?;
+    let (out, consumed) = inflate_with_len(payload)?;
+    let trailer = payload
+        .get(consumed..consumed + 8)
+        .ok_or("truncated gzip trailer")?;
+    let crc = u32::from_le_bytes([trailer[0], trailer[1], trailer[2], trailer[3]]);
+    let isize = u32::from_le_bytes([trailer[4], trailer[5], trailer[6], trailer[7]]);
+    if crc32(&out) != crc || (out.len() as u32) != isize {
+        return Err("gzip checksum mismatch".into());
+    }
+    Ok(out)
+}
+
+fn inflate_with_len(data: &[u8]) -> std::result::Result<(Vec<u8>, usize), String> {
+    use miniz_oxide::inflate::core::{DecompressorOxide, decompress, inflate_flags};
+    use miniz_oxide::inflate::TINFLStatus;
+    let mut d = DecompressorOxide::new();
+    let mut out = vec![0u8; data.len().saturating_mul(4).max(1024)];
+    let mut in_pos = 0;
+    let mut out_pos = 0;
+    loop {
+        let flags = inflate_flags::TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF
+            | inflate_flags::TINFL_FLAG_HAS_MORE_INPUT;
+        let (status, n_in, n_out) = decompress(&mut d, &data[in_pos..], &mut out, out_pos, flags);
+        in_pos += n_in;
+        out_pos += n_out;
+        match status {
+            TINFLStatus::Done => {
+                out.truncate(out_pos);
+                return Ok((out, in_pos));
+            }
+            TINFLStatus::HasMoreOutput => {
+                let n = out.len() * 2;
+                out.resize(n, 0);
+            }
+            TINFLStatus::NeedsMoreInput if in_pos >= data.len() => {
+                return Err("truncated deflate stream".into());
+            }
+            TINFLStatus::NeedsMoreInput => {}
+            s => return Err(format!("inflate: {s:?}")),
+        }
+    }
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xffff_ffffu32;
+    for &b in data {
+        crc ^= u32::from(b);
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 { (crc >> 1) ^ 0xedb8_8320 } else { crc >> 1 };
+        }
+    }
+    !crc
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn targets() {
+        let t = parse_target("http://localhost:8080/session/v1/login-request?a=b").unwrap();
+        assert_eq!(t.authority, "localhost:8080");
+        assert_eq!(t.request_uri, "/session/v1/login-request?a=b");
+        assert_eq!(canonical_header_key("CLIENT_APP_ID"), "Client_app_id");
+        assert_eq!(canonical_header_key("accept"), "Accept");
+        assert_eq!(url_error("POST", "http://h/x", "EOF"), "Post \"http://h/x\": EOF");
+    }
+}
