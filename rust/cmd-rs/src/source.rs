@@ -58,6 +58,30 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
                 _ => return decline("driver not ported yet"),
             }
         }
+        Analysis::Mongodb {
+            uri,
+            db_name,
+            sample_size,
+            multiple_field_type,
+        } => {
+            return Ok(drivers_mongodb_rs::analyze_mongodb(
+                &uri,
+                &db_name,
+                sample_size,
+                multiple_field_type,
+            )?);
+        }
+        Analysis::Dynamodb {
+            region,
+            schema_name,
+            env,
+        } => {
+            return Ok(drivers_dynamo_rs::analyze_dynamodb(
+                &region,
+                &schema_name,
+                &env,
+            )?);
+        }
         _ => return decline("data source not ported yet"),
     }
     Ok(s)

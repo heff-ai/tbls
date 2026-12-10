@@ -1,0 +1,569 @@
+//! `sqlite-catalog`: a read-only, pure-Rust reader of SQLite database files that answers the
+//! catalog statements the tbls SQLite driver sends exactly as SQLite 3.54.1 (the SQLite of
+//! tbls' Go build, mattn/go-sqlite3 v1.14.53) answers them.
+//!
+//! It is not an SQL engine. It reads `sqlite_schema`, rebuilds the in-memory schema the way
+//! SQLite does when it loads a database (a port of the parser and build.c), and answers:
+//!
+//! | statement | method |
+//! | --- | --- |
+//! | `SELECT sqlite_version();` | [`Database::sqlite_version`] (always [`SQLITE_VERSION`]) |
+//! | `SELECT name, type, sql FROM sqlite_master WHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');` | [`Database::master_tables`] |
+//! | ``PRAGMA table_xinfo(`T`)`` / `table_info` | [`Database::table_xinfo`], [`Database::table_info`] |
+//! | ``PRAGMA foreign_key_list(`T`)`` | [`Database::foreign_key_list`] |
+//! | ``PRAGMA index_list(`T`)`` | [`Database::index_list`] |
+//! | ``PRAGMA index_info(`I`)`` | [`Database::index_info`] |
+//! | `SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;` | [`Database::index_sql`] |
+//! | `SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;` | [`Database::triggers`] |
+//! | `SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;` | [`Database::pk_columns`] |
+//!
+//! [`Database::query`] accepts exactly those statement texts. Every answer is either the rows
+//! SQLite returns, the error message SQLite reports ([`Error::Sqlite`]), or
+//! [`Error::Unsupported`] when this crate cannot be sure to answer like SQLite: a corrupt or
+//! unexpected file, a hot rollback journal, a schema SQLite would refuse to load, or a view
+//! whose columns depend on name-resolution rules this port does not model. Callers fall back
+//! to real SQLite (for tbls: the Go original) on `Unsupported`.
+//!
+//! # Compatibility target
+//!
+//! The behavior reproduced is SQLite 3.54.1 built with the options of tbls' Go build (tags
+//! `sqlite_fts5 sqlite_json1`): FTS3/FTS4/FTS5/R*Tree modules, the function list of that build
+//! (math functions and `soundex()` are not compiled in; go-sqlite3 adds the `auth_*`
+//! functions). `sqlite_version()` reports `3.54.1`, the version that build bundles, because the
+//! answers are that version's.
+//!
+//! # Files
+//!
+//! Page sizes 512..65536, reserved bytes, UTF-8 and UTF-16le/be databases, auto-vacuum
+//! (pointer-map pages are never part of the schema B-tree), overflow pages and multi-level
+//! B-trees are read. A `-wal` file is recovered the way `walIndexRecover` does (salt and
+//! checksum chain, frames up to the last commit frame); uncommitted frames are ignored. A
+//! `-journal` file whose first byte is not zero (a hot journal, or a writer in progress) is
+//! `Unsupported`: SQLite would roll it back before reading. The reader takes no file locks; it
+//! re-reads the header change counter and the WAL size after loading and answers
+//! `Unsupported` if a writer changed them meanwhile.
+
+#![forbid(unsafe_code)]
+
+mod ast;
+mod file;
+mod functions;
+mod parser;
+mod resolve;
+mod schema;
+mod token;
+mod vtab;
+
+use std::collections::HashMap;
+use std::fmt;
+use std::path::Path;
+
+pub use file::{MasterRow, Value};
+
+use file::Pager;
+use schema::{Column, IDX_APPDEF, IDX_PK, IDX_UNIQUE, Schema, TabKind, Table, stricmp};
+
+/// The SQLite version whose behavior this crate reproduces (and `sqlite_version()` reports).
+pub const SQLITE_VERSION: &str = "3.54.1";
+
+/// Why a statement has no rows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Error {
+    /// The error SQLite reports for the statement (`sqlite3_errmsg`), e.g. `no such column: x`.
+    Sqlite(String),
+    /// This crate cannot answer exactly like SQLite; ask SQLite (the reason is diagnostic).
+    Unsupported(String),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::Sqlite(m) => f.write_str(m),
+            Error::Unsupported(m) => write!(f, "unsupported: {m}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// The answer to one statement: column names (as SQLite names them) and rows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rows {
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<Value>>,
+}
+
+impl Rows {
+    fn new(columns: &[&str], rows: Vec<Vec<Value>>) -> Rows {
+        Rows {
+            columns: columns.iter().map(|c| (*c).to_string()).collect(),
+            rows,
+        }
+    }
+}
+
+/// The statements of the tbls SQLite driver, verbatim.
+pub mod sql {
+    pub const VERSION: &str = "SELECT sqlite_version();";
+    pub const MASTER_TABLES: &str = "\nSELECT name, type, sql\nFROM sqlite_master\nWHERE name != 'sqlite_sequence' AND (type = 'table' OR type = 'view');";
+    pub const INDEX_SQL: &str =
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;\n";
+    pub const TRIGGERS: &str = "\nSELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY rowid;\n";
+    pub const PK_COLUMNS: &str = "SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;";
+}
+
+/// A snapshot of a database's schema, loaded once.
+#[derive(Debug, Clone)]
+pub struct Database {
+    master: Vec<MasterRow>,
+    schema: Schema,
+    /// xConnect result of every virtual table (lower-case name).
+    vtabs: HashMap<String, Result<Vec<Column>>>,
+}
+
+struct PagerRows<'a>(std::cell::RefCell<&'a mut Pager>);
+
+impl vtab::RowReader for PagerRows<'_> {
+    fn rows(&self, table: &Table) -> Result<Vec<(i64, Vec<Value>)>> {
+        let mut pager = self.0.borrow_mut();
+        let pager: &mut Pager = &mut pager;
+        let mut out = Vec::new();
+        if table.without_rowid {
+            // Records hold the PRIMARY KEY columns, then the other non-VIRTUAL columns.
+            let Some(pk) = table.pk_index() else {
+                return Err(Error::Unsupported("WITHOUT ROWID table without PRIMARY KEY".into()));
+            };
+            let mut order: Vec<usize> = Vec::new();
+            for &c in &pk.cols {
+                let c = usize::try_from(c).map_err(|_| Error::Unsupported("PK column".into()))?;
+                order.push(c);
+            }
+            for (i, c) in table.cols.iter().enumerate() {
+                if !order.contains(&i) && c.generated != 2 {
+                    order.push(i);
+                }
+            }
+            for rec in pager.index_rows(table.tnum)? {
+                let vals = pager.record(&rec)?;
+                let mut row = vec![Value::Null; table.cols.len()];
+                for (v, &c) in vals.into_iter().zip(order.iter()) {
+                    if let Some(slot) = row.get_mut(c) {
+                        *slot = v;
+                    }
+                }
+                out.push((0, row));
+            }
+        } else {
+            for (rowid, rec) in pager.table_rows(table.tnum)? {
+                let mut vals = pager.record(&rec)?.into_iter();
+                let mut row = Vec::with_capacity(table.cols.len());
+                for (i, c) in table.cols.iter().enumerate() {
+                    if c.generated == 2 {
+                        row.push(Value::Null);
+                        continue;
+                    }
+                    let v = vals.next().unwrap_or(Value::Null);
+                    if i32::try_from(i).ok() == Some(table.ipkey) {
+                        row.push(Value::Integer(rowid));
+                    } else {
+                        row.push(v);
+                    }
+                }
+                out.push((rowid, row));
+            }
+        }
+        Ok(out)
+    }
+}
+
+impl Database {
+    /// Open the database at `path` read-only (with its `-wal`) and load its schema.
+    pub fn open(path: impl AsRef<Path>) -> Result<Database> {
+        let path = path.as_ref();
+        for _ in 0..3 {
+            let mut pager = Pager::open(path)?;
+            let db = Database::load(&mut pager)?;
+            if Pager::current_fingerprint(path) == pager.fingerprint || pager.n_pages == 0 {
+                return Ok(db);
+            }
+        }
+        Err(Error::Unsupported("the database changed while it was read".into()))
+    }
+
+    /// Load from in-memory images of the database file and its `-wal` file.
+    pub fn from_bytes(db: &[u8], wal: Option<&[u8]>) -> Result<Database> {
+        let mut pager = Pager::from_bytes(db.to_vec(), wal.map(<[u8]>::to_vec))?;
+        Database::load(&mut pager)
+    }
+
+    fn load(pager: &mut Pager) -> Result<Database> {
+        let master = pager.master()?;
+        let schema = schema::load(&master, pager.n_pages)?;
+        let mut vtabs = HashMap::new();
+        {
+            let reader = PagerRows(std::cell::RefCell::new(pager));
+            for t in &schema.tables {
+                if let TabKind::Virtual { module, args } = &t.kind {
+                    vtabs.insert(t.name.to_ascii_lowercase(), vtab::connect(&schema, t, module, args, &reader));
+                }
+            }
+        }
+        Ok(Database {
+            master,
+            schema,
+            vtabs,
+        })
+    }
+
+    /// The rows of `sqlite_schema` in rowid order.
+    pub fn schema_rows(&self) -> &[MasterRow] {
+        &self.master
+    }
+
+    /// `SELECT sqlite_version();`
+    pub fn sqlite_version(&self) -> Rows {
+        Rows::new(&["sqlite_version()"], vec![vec![Value::Text(SQLITE_VERSION.into())]])
+    }
+
+    /// `SELECT name, type, sql FROM sqlite_master WHERE name != 'sqlite_sequence' AND (type =
+    /// 'table' OR type = 'view');`
+    pub fn master_tables(&self) -> Rows {
+        let rows = self
+            .master
+            .iter()
+            .filter(|m| {
+                !matches!(&m.name, Value::Null) && m.name != Value::Text("sqlite_sequence".into())
+            })
+            .filter(|m| matches!(&m.typ, Value::Text(t) if t == "table" || t == "view"))
+            .map(|m| vec![m.name.clone(), m.typ.clone(), m.sql.clone()])
+            .collect();
+        Rows::new(&["name", "type", "sql"], rows)
+    }
+
+    /// `SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?;`
+    pub fn index_sql(&self, tbl_name: &str, name: &str) -> Rows {
+        let rows = self
+            .master
+            .iter()
+            .filter(|m| {
+                m.typ == Value::Text("index".into())
+                    && m.tbl_name == Value::Text(tbl_name.into())
+                    && m.name == Value::Text(name.into())
+            })
+            .map(|m| vec![m.sql.clone()])
+            .collect();
+        Rows::new(&["sql"], rows)
+    }
+
+    /// `SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY
+    /// rowid;`
+    pub fn triggers(&self, tbl_name: &str) -> Rows {
+        let rows = self
+            .master
+            .iter()
+            .filter(|m| m.typ == Value::Text("trigger".into()) && m.tbl_name == Value::Text(tbl_name.into()))
+            .map(|m| vec![m.name.clone(), m.sql.clone()])
+            .collect();
+        Rows::new(&["name", "sql"], rows)
+    }
+
+    /// `sqlite3LocateTable(LOCATE_NOERR)` for the pragmas: a schema table, the schema table
+    /// itself, or None.
+    fn locate(&self, name: &str) -> Lookup {
+        if let Some(t) = self.schema.find_table(name) {
+            return Lookup::Table(t.clone());
+        }
+        let l = name.to_ascii_lowercase();
+        if matches!(l.as_str(), "sqlite_master" | "sqlite_schema" | "sqlite_temp_master" | "sqlite_temp_schema") {
+            return Lookup::Table(std::sync::Arc::new(schema::schema_table()));
+        }
+        if l.starts_with("pragma_")
+            || matches!(l.as_str(), "json_each" | "json_tree" | "jsonb_each" | "jsonb_tree" | "fts3tokenize")
+        {
+            return Lookup::Eponymous;
+        }
+        Lookup::None
+    }
+
+    /// The columns of a table, view or virtual table as `PRAGMA table_xinfo` lists them:
+    /// (column, hidden code, pk position).
+    fn xinfo_cols(&self, t: &Table) -> Result<Vec<(Column, i64, i64)>> {
+        match &t.kind {
+            TabKind::Ordinary => {
+                let pk = t.pk_index();
+                let mut out = Vec::new();
+                for (i, c) in t.cols.iter().enumerate() {
+                    let hidden = if c.generated != 0 { i64::from(c.generated) } else { i64::from(c.hidden) };
+                    let k = if !c.primkey {
+                        0
+                    } else if let Some(pk) = pk {
+                        let pos = pk.cols.iter().position(|&x| usize::try_from(x).ok() == Some(i));
+                        match pos {
+                            Some(p) => i64::try_from(p + 1).unwrap_or(0),
+                            None => return Err(Error::Unsupported("PRIMARY KEY column outside the key".into())),
+                        }
+                    } else {
+                        1
+                    };
+                    let mut c = c.clone();
+                    if hidden >= 2 {
+                        c.dflt = None;
+                    }
+                    out.push((c, hidden, k));
+                }
+                Ok(out)
+            }
+            TabKind::Virtual { .. } => {
+                let cols = self
+                    .vtabs
+                    .get(&t.name.to_ascii_lowercase())
+                    .cloned()
+                    .unwrap_or_else(|| Err(Error::Unsupported("virtual table not connected".into())))?;
+                Ok(cols
+                    .into_iter()
+                    .map(|c| {
+                        let h = i64::from(c.hidden);
+                        (c, h, 0)
+                    })
+                    .collect())
+            }
+            TabKind::View { .. } | TabKind::Ephemeral => {
+                if let Some((_, why)) = self.schema.opaque_views.iter().find(|(n, _)| stricmp(n, &t.name)) {
+                    return Err(Error::Unsupported(format!("view {}: {why}", t.name)));
+                }
+                let cols = resolve::view_columns(&self.schema, &self.vtabs, t)?;
+                Ok(cols
+                    .into_iter()
+                    .map(|(name, decl)| {
+                        let c = Column {
+                            name,
+                            typ: decl,
+                            ..Default::default()
+                        };
+                        (c, 0, 0)
+                    })
+                    .collect())
+            }
+        }
+    }
+
+    fn table_info_rows(&self, name: &str, x: bool) -> Result<Rows> {
+        let mut cols = vec!["cid", "name", "type", "notnull", "dflt_value", "pk"];
+        if x {
+            cols.push("hidden");
+        }
+        let t = match self.locate(name) {
+            Lookup::Table(t) => t,
+            Lookup::Eponymous => {
+                return Err(Error::Unsupported(format!("eponymous virtual table {name}")));
+            }
+            Lookup::None => return Ok(Rows::new(&cols, Vec::new())),
+        };
+        let mut rows = Vec::new();
+        let mut n_hidden = 0i64;
+        for (i, (c, hidden, pk)) in self.xinfo_cols(&t)?.into_iter().enumerate() {
+            if hidden != 0 && !x {
+                n_hidden += 1;
+                continue;
+            }
+            let mut r = vec![
+                Value::Integer(i64::try_from(i).unwrap_or(0) - n_hidden),
+                Value::Text(c.name.clone()),
+                Value::Text(c.decltype().unwrap_or_default()),
+                Value::Integer(i64::from(c.notnull != 0)),
+                c.dflt.clone().map(Value::Text).unwrap_or(Value::Null),
+                Value::Integer(pk),
+            ];
+            if x {
+                r.push(Value::Integer(hidden));
+            }
+            rows.push(r);
+        }
+        Ok(Rows::new(&cols, rows))
+    }
+
+    /// ``PRAGMA table_xinfo(`T`)``.
+    pub fn table_xinfo(&self, table: &str) -> Result<Rows> {
+        self.table_info_rows(table, true)
+    }
+
+    /// ``PRAGMA table_info(`T`)``.
+    pub fn table_info(&self, table: &str) -> Result<Rows> {
+        self.table_info_rows(table, false)
+    }
+
+    /// `SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk;`
+    pub fn pk_columns(&self, table: &str) -> Result<Rows> {
+        if matches!(self.locate(table), Lookup::Eponymous) {
+            // Columns of eponymous virtual tables are never part of a PRIMARY KEY.
+            return Ok(Rows::new(&["name"], Vec::new()));
+        }
+        let info = self.table_info(table)?;
+        let mut keyed: Vec<(i64, Value)> = Vec::new();
+        for r in info.rows {
+            if let (Some(Value::Integer(pk)), Some(name)) = (r.get(5), r.get(1))
+                && *pk > 0
+            {
+                keyed.push((*pk, name.clone()));
+            }
+        }
+        let mut pks: Vec<i64> = keyed.iter().map(|(k, _)| *k).collect();
+        pks.sort_unstable();
+        if pks.windows(2).any(|w| w.first() == w.get(1)) {
+            return Err(Error::Unsupported("PRIMARY KEY positions tie (sorter order)".into()));
+        }
+        keyed.sort_by_key(|(k, _)| *k);
+        Ok(Rows::new(&["name"], keyed.into_iter().map(|(_, n)| vec![n]).collect()))
+    }
+
+    /// ``PRAGMA foreign_key_list(`T`)``.
+    pub fn foreign_key_list(&self, table: &str) -> Result<Rows> {
+        let cols = ["id", "seq", "table", "from", "to", "on_update", "on_delete", "match"];
+        let mut rows = Vec::new();
+        if let Some(t) = self.schema.find_table(table)
+            && matches!(t.kind, TabKind::Ordinary)
+        {
+            for (id, fk) in t.fks.iter().enumerate() {
+                for (seq, (from, to)) in fk.cols.iter().enumerate() {
+                    let from = t.cols.get(*from).map(|c| c.name.clone()).unwrap_or_default();
+                    rows.push(vec![
+                        Value::Integer(i64::try_from(id).unwrap_or(0)),
+                        Value::Integer(i64::try_from(seq).unwrap_or(0)),
+                        Value::Text(fk.to.clone()),
+                        Value::Text(from),
+                        to.clone().map(Value::Text).unwrap_or(Value::Null),
+                        Value::Text(action(fk.on_update).into()),
+                        Value::Text(action(fk.on_delete).into()),
+                        Value::Text("NONE".into()),
+                    ]);
+                }
+            }
+        }
+        Ok(Rows::new(&cols, rows))
+    }
+
+    /// ``PRAGMA index_list(`T`)``.
+    pub fn index_list(&self, table: &str) -> Result<Rows> {
+        let cols = ["seq", "name", "unique", "origin", "partial"];
+        let mut rows = Vec::new();
+        if let Some(t) = self.schema.find_table(table) {
+            for (k, ix) in t.indexes.iter().enumerate() {
+                let origin = match ix.idx_type {
+                    IDX_APPDEF => "c",
+                    IDX_UNIQUE => "u",
+                    _ => "pk",
+                };
+                rows.push(vec![
+                    Value::Integer(i64::try_from(k).unwrap_or(0)),
+                    Value::Text(ix.name.clone()),
+                    Value::Integer(i64::from(ix.on_error != parser::oe::NONE)),
+                    Value::Text(origin.into()),
+                    Value::Integer(i64::from(ix.partial)),
+                ]);
+            }
+        }
+        Ok(Rows::new(&cols, rows))
+    }
+
+    /// ``PRAGMA index_info(`I`)``.
+    pub fn index_info(&self, index: &str) -> Result<Rows> {
+        let cols = ["seqno", "cid", "name"];
+        let found = match self.schema.find_index(index) {
+            Some((t, ix)) => Some((t.clone(), ix.clone())),
+            None => match self.locate(index) {
+                Lookup::Table(t) if t.without_rowid => t.pk_index().cloned().map(|ix| (t.clone(), ix)),
+                _ => None,
+            },
+        };
+        let mut rows = Vec::new();
+        if let Some((t, ix)) = found {
+            for (k, &c) in ix.cols.iter().enumerate() {
+                let name = usize::try_from(c)
+                    .ok()
+                    .and_then(|c| t.cols.get(c))
+                    .map(|c| Value::Text(c.name.clone()))
+                    .unwrap_or(Value::Null);
+                rows.push(vec![Value::Integer(i64::try_from(k).unwrap_or(0)), Value::Integer(i64::from(c)), name]);
+            }
+            let _ = IDX_PK;
+        }
+        Ok(Rows::new(&cols, rows))
+    }
+
+    /// Answer one of the driver's statements (see the crate documentation). Any other
+    /// statement is `Unsupported`.
+    pub fn query(&self, sql: &str, params: &[&str]) -> Result<Rows> {
+        let p = |i: usize| params.get(i).copied();
+        let n = params.len();
+        if sql == sql::VERSION && n == 0 {
+            return Ok(self.sqlite_version());
+        }
+        if sql == sql::MASTER_TABLES && n == 0 {
+            return Ok(self.master_tables());
+        }
+        if sql == sql::INDEX_SQL && n == 2 {
+            return Ok(self.index_sql(p(0).unwrap_or(""), p(1).unwrap_or("")));
+        }
+        if sql == sql::TRIGGERS && n == 1 {
+            return Ok(self.triggers(p(0).unwrap_or("")));
+        }
+        if sql == sql::PK_COLUMNS && n == 1 {
+            return self.pk_columns(p(0).unwrap_or(""));
+        }
+        if n == 0
+            && let Some((pragma, arg)) = parse_pragma(sql)
+        {
+            return match pragma.as_str() {
+                "table_xinfo" => self.table_xinfo(&arg),
+                "table_info" => self.table_info(&arg),
+                "foreign_key_list" => self.foreign_key_list(&arg),
+                "index_list" => self.index_list(&arg),
+                "index_info" => self.index_info(&arg),
+                _ => Err(Error::Unsupported(format!("statement not ported: {sql}"))),
+            };
+        }
+        Err(Error::Unsupported(format!("statement not ported: {sql}")))
+    }
+}
+
+enum Lookup {
+    Table(std::sync::Arc<Table>),
+    Eponymous,
+    None,
+}
+
+/// `actionName`.
+fn action(a: u8) -> &'static str {
+    match a {
+        parser::oe::SET_NULL => "SET NULL",
+        parser::oe::SET_DFLT => "SET DEFAULT",
+        parser::oe::CASCADE => "CASCADE",
+        parser::oe::RESTRICT => "RESTRICT",
+        _ => "NO ACTION",
+    }
+}
+
+/// `PRAGMA name(arg)` with a name-like argument: (lower-case pragma name, dequoted argument).
+fn parse_pragma(sql: &str) -> Option<(String, String)> {
+    use token::tk;
+    let toks = token::tokenize(sql).ok()?;
+    let text = |i: usize| toks.get(i).and_then(|t| sql.get(t.s..t.e));
+    let kind = |i: usize| toks.get(i).map(|t| t.t);
+    let is_nm = |t: Option<u8>| {
+        t.is_some_and(|t| {
+            t == tk::ID || t == tk::STRING || t == tk::INDEXED || t == tk::JOIN_KW || token::falls_back_to_id(t)
+        })
+    };
+    if kind(0) != Some(tk::PRAGMA) || !is_nm(kind(1)) || kind(2) != Some(tk::LP) || !is_nm(kind(3)) || kind(4) != Some(tk::RP) {
+        return None;
+    }
+    match toks.len() {
+        5 if sql.get(toks.get(4)?.e..)?.trim().is_empty() => {}
+        6 if kind(5) == Some(tk::SEMI) && sql.get(toks.get(5)?.e..)?.trim().is_empty() => {}
+        _ => return None,
+    }
+    let name = token::dequote(text(1)?).to_ascii_lowercase();
+    Some((name, token::dequote(text(3)?)))
+}

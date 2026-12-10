@@ -18,6 +18,8 @@ drivers-postgres-rs = { path = "../drivers-postgres-rs" }
 drivers-mysql-rs = { path = "../drivers-mysql-rs" }
 drivers-mssql-rs = { path = "../drivers-mssql-rs" }
 drivers-clickhouse-rs = { path = "../drivers-clickhouse-rs" }
+drivers-mongodb-rs = { path = "../drivers-mongodb-rs" }
+drivers-dynamo-rs = { path = "../drivers-dynamo-rs" }
 schema-rs = { path = "../schema-rs" }
 output-rs = { path = "../output-rs" }
 output-md-rs = { path = "../output-md-rs" }

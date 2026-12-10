@@ -1,7 +1,7 @@
 //! Parse trees, shaped like SQLite's `Expr`, `ExprList`, `Select` and `SrcList` so that the
 //! resolver can follow sqliteInt.h / resolve.c / select.c closely.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::schema::Table;
 
@@ -38,7 +38,7 @@ pub mod ep {
 pub struct ColRef {
     pub cursor: i32,
     pub icol: i32,
-    pub table: Rc<Table>,
+    pub table: Arc<Table>,
 }
 
 /// SQLite's `Window`.
@@ -174,7 +174,7 @@ pub struct SrcItem {
     /// A parenthesized join `(a JOIN b)` kept as a nested FROM.
     pub nested_from: bool,
     // name resolution
-    pub tab: Option<Rc<Table>>,
+    pub tab: Option<Arc<Table>>,
     pub cursor: i32,
     pub is_cte: bool,
     pub is_recursive: bool,

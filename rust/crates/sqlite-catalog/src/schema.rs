@@ -3,7 +3,7 @@
 //! `sqlite3AddPrimaryKey`, `sqlite3CreateIndex`, `sqlite3CreateForeignKey`, `sqlite3EndTable`
 //! and `convertToWithoutRowidTable`, with the consistency checks of schema loading.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::Error;
 use crate::ast::{Expr, Select, SortItem};
@@ -698,7 +698,7 @@ pub struct Trigger {
 #[derive(Debug, Clone, Default)]
 pub struct Schema {
     /// Tables, views and virtual tables in load order.
-    pub tables: Vec<Rc<Table>>,
+    pub tables: Vec<Arc<Table>>,
     pub triggers: Vec<Trigger>,
     /// Views whose SELECT uses a construct this port does not model (name -> reason).
     pub opaque_views: Vec<(String, String)>,
@@ -706,12 +706,12 @@ pub struct Schema {
 
 impl Schema {
     /// `sqlite3FindTable` in the main schema (the temp schema is empty).
-    pub fn find_table(&self, name: &str) -> Option<&Rc<Table>> {
+    pub fn find_table(&self, name: &str) -> Option<&Arc<Table>> {
         self.tables.iter().find(|t| stricmp(&t.name, name))
     }
 
     /// `sqlite3FindIndex`.
-    pub fn find_index(&self, name: &str) -> Option<(&Rc<Table>, &Index)> {
+    pub fn find_index(&self, name: &str) -> Option<(&Arc<Table>, &Index)> {
         for t in &self.tables {
             if let Some(i) = t.indexes.iter().find(|i| stricmp(&i.name, name)) {
                 return Some((t, i));
@@ -724,7 +724,7 @@ impl Schema {
         self.tables
             .iter_mut()
             .find(|t| stricmp(&t.name, name))
-            .map(Rc::make_mut)
+            .map(Arc::make_mut)
     }
 
     fn name_taken(&self, name: &str) -> bool {
@@ -792,7 +792,7 @@ pub fn load(rows: &[MasterRow], mx_page: u32) -> Result<Schema, Error> {
                 else {
                     return Err(corrupt(name, "orphan index"));
                 };
-                let t = Rc::make_mut(t);
+                let t = Arc::make_mut(t);
                 if root < 2 || root > mx_page || t.indexes.iter().any(|i| i.tnum == root) {
                     return Err(corrupt(name, "invalid rootpage"));
                 }
@@ -822,7 +822,7 @@ fn load_stmt(schema: &mut Schema, ty: &str, name: &str, tbl: &str, root: u32, sq
             }
             let mut t = Table::new(name.to_string(), TabKind::Ephemeral);
             t.no_visible_rowid = true;
-            schema.tables.push(Rc::new(t));
+            schema.tables.push(Arc::new(t));
             schema.opaque_views.push((name.to_ascii_lowercase(), e));
             return Ok(());
         }
@@ -846,7 +846,7 @@ fn load_stmt(schema: &mut Schema, ty: &str, name: &str, tbl: &str, root: u32, sq
                 return Err(corrupt(name, format!("table {} already exists", def.name)));
             }
             let t = build_table(&def, false, root).map_err(|e| corrupt(name, e))?;
-            schema.tables.push(Rc::new(t));
+            schema.tables.push(Arc::new(t));
         }
         Stmt::Virtual {
             name: vname,
@@ -865,7 +865,7 @@ fn load_stmt(schema: &mut Schema, ty: &str, name: &str, tbl: &str, root: u32, sq
                 return Err(corrupt(name, format!("table {vname} already exists")));
             }
             let t = Table::new(vname, TabKind::Virtual { module, args });
-            schema.tables.push(Rc::new(t));
+            schema.tables.push(Arc::new(t));
         }
         Stmt::View {
             name: vname,
@@ -887,7 +887,7 @@ fn load_stmt(schema: &mut Schema, ty: &str, name: &str, tbl: &str, root: u32, sq
             crate::resolve::check_view_fix(&select).map_err(|e| corrupt(name, format!("view {vname} {e}")))?;
             let mut t = Table::new(vname, TabKind::View { select, cols });
             t.no_visible_rowid = true;
-            schema.tables.push(Rc::new(t));
+            schema.tables.push(Arc::new(t));
         }
         Stmt::Index {
             name: iname,
