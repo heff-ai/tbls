@@ -41,3 +41,9 @@ trivial_numeric_casts = "warn"
 # graphviz-pure and resvg are slow unoptimized; the tests render 306 diagrams several times.
 [profile.dev.package."*"]
 opt-level = 3
+
+# graphviz-pure-core 1.2.0 with a pluggable text measurer (rust/vendor/PATCHES.md), so the
+# PNG/JPG layout measures text with the fonts it is drawn with (ADR-014). [patch] is read
+# only from the manifest cargo is run on: rust/cmd-rs and rust/app carry the same entry.
+[patch.crates-io]
+graphviz-pure-core = { path = "../vendor/graphviz-pure-core-1.2.0" }

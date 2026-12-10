@@ -17,11 +17,11 @@
 //! [`output`] returns before any side effect (no line printed, no file created), so the
 //! caller can still fall back to the Go original.
 
-mod fit;
 pub mod fonts;
 mod fuzzy;
 mod gostd;
 pub mod labels;
+pub mod measure;
 pub mod render;
 
 pub use render::ImageFormat;

@@ -179,8 +179,6 @@ dependencies = [
 [[package]]
 name = "graphviz-pure-core"
 version = "1.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a5b0fee6128fbeb44cace660cc8bc6ce9465575f8ade4cd60cb750faca4dc6b"
 dependencies = [
  "libm",
 ]
