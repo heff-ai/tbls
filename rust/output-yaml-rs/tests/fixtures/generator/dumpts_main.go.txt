@@ -1,0 +1,18 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"testing"
+
+	"github.com/k1LoW/tbls/testutil"
+)
+
+func main() {
+	s := testutil.NewSchema(&testing.T{})
+	b, err := json.Marshal(s)
+	if err != nil {
+		panic(err)
+	}
+	os.Stdout.Write(b)
+}

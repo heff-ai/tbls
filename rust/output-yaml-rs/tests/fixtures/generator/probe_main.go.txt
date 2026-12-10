@@ -1,0 +1,144 @@
+// Probe for rust/output-yaml-rs: runs the real tbls output/yaml and output/config.
+// Input: JSONL on stdin, one case per line:
+//   {"id":"..","schema":"<schema json text>","config":"<path or empty>","dsn":"..","modify":true,
+//    "yaml":true,"cfg":true,"table":"<name or empty>"}
+// Output: JSONL {"id","yaml_out","yaml_err","cfg_out","cfg_err","cfg_crash","load_err","modify_err","table_out","table_err"}
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"github.com/k1LoW/tbls/config"
+	oc "github.com/k1LoW/tbls/output/config"
+	oy "github.com/k1LoW/tbls/output/yaml"
+	"github.com/k1LoW/tbls/schema"
+)
+
+type in struct {
+	ID     string `json:"id"`
+	Schema string `json:"schema"`
+	Config string `json:"config"`
+	UseCfg bool   `json:"use_config"`
+	DSN    string `json:"dsn"`
+	Modify bool   `json:"modify"`
+	Yaml   bool   `json:"yaml"`
+	Cfg    bool   `json:"cfg"`
+	Table  string `json:"table"`
+}
+
+type out struct {
+	ID        string  `json:"id"`
+	LoadErr   *string `json:"load_err,omitempty"`
+	SchemaErr *string `json:"schema_err,omitempty"`
+	ModifyErr *string `json:"modify_err,omitempty"`
+	YamlOut   *string `json:"yaml_out,omitempty"`
+	YamlErr   *string `json:"yaml_err,omitempty"`
+	CfgOut    *string `json:"cfg_out,omitempty"`
+	CfgErr    *string `json:"cfg_err,omitempty"`
+	CfgCrash  bool    `json:"cfg_crash,omitempty"`
+	TableOut  *string `json:"table_out,omitempty"`
+	TableErr  *string `json:"table_err,omitempty"`
+}
+
+func sp(s string) *string { return &s }
+
+func run(c in) (o out) {
+	o.ID = c.ID
+	defer func() {
+		if r := recover(); r != nil {
+			o.LoadErr = sp(fmt.Sprintf("PANIC: %v", r))
+		}
+	}()
+	cfg, err := config.New()
+	if err != nil {
+		o.LoadErr = sp(err.Error())
+		return
+	}
+	if c.UseCfg {
+		opts := []config.Option{config.Distance(0), config.Include([]string{}), config.Exclude([]string{}), config.IncludeLabels([]string{})}
+		if c.DSN != "" {
+			opts = append(opts, config.DSNURL(c.DSN))
+		}
+		if err := cfg.Load(c.Config, opts...); err != nil {
+			o.LoadErr = sp(err.Error())
+			return
+		}
+	}
+	s := &schema.Schema{}
+	sb, err := os.ReadFile(c.Schema)
+	if err != nil {
+		o.SchemaErr = sp("READ: " + err.Error())
+		return
+	}
+	dec := json.NewDecoder(bytes.NewReader(sb))
+	if err := dec.Decode(s); err != nil {
+		o.SchemaErr = sp(err.Error())
+		return
+	}
+	if err := s.Repair(); err != nil {
+		o.SchemaErr = sp(err.Error())
+		return
+	}
+	if c.Modify {
+		if err := cfg.ModifySchema(s); err != nil {
+			o.ModifyErr = sp(err.Error())
+			return
+		}
+	}
+	if c.Yaml {
+		buf := &bytes.Buffer{}
+		if err := new(oy.YAML).OutputSchema(buf, s); err != nil {
+			o.YamlErr = sp(err.Error())
+		} else {
+			o.YamlOut = sp(buf.String())
+		}
+	}
+	if c.Table != "" {
+		t, err := s.FindTableByName(c.Table)
+		if err == nil {
+			buf := &bytes.Buffer{}
+			if err := new(oy.YAML).OutputTable(buf, t); err != nil {
+				o.TableErr = sp(err.Error())
+			} else {
+				o.TableOut = sp(buf.String())
+			}
+		}
+	}
+	if c.Cfg {
+		if len(cfg.Format.HideColumnsWithoutValues) > 0 || len(cfg.DSN.Headers) > 0 || cfg.DSN.TLS != nil {
+			o.CfgCrash = true
+			return
+		}
+		buf := &bytes.Buffer{}
+		if err := oc.New(cfg).OutputSchema(buf, s); err != nil {
+			o.CfgErr = sp(err.Error())
+		} else {
+			o.CfgOut = sp(buf.String())
+		}
+	}
+	return
+}
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 64<<20), 64<<20)
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	for sc.Scan() {
+		var c in
+		if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
+			fmt.Fprintln(os.Stderr, "bad input:", err)
+			os.Exit(2)
+		}
+		if err := enc.Encode(run(c)); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+	}
+}

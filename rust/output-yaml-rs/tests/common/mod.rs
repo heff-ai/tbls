@@ -8,7 +8,12 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+/// `tests/fixtures`, or the directory in `OUTPUT_YAML_FIXTURES` (a scratch corpus made
+/// by the generator in `tests/fixtures/generator/`).
 pub fn fixtures_dir() -> PathBuf {
+    if let Ok(d) = std::env::var("OUTPUT_YAML_FIXTURES") {
+        return PathBuf::from(d);
+    }
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 

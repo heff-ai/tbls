@@ -1,0 +1,27 @@
+[package]
+name = "output-md-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Rust port of tbls `output/md` (Markdown documents, doc file writer, tbls diff text) with its embedded templates, go-runewidth and go-difflib"
+
+[lib]
+name = "output_md_rs"
+crate-type = ["rlib"]
+
+[dependencies]
+schema-rs = { path = "../schema-rs" }
+config-rs = { path = "../config-rs" }
+output-rs = { path = "../output-rs" }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"

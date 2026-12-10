@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""Generate the output-yaml-rs differential corpus.
+
+Writes inputs into the crate's tests/fixtures/inputs and the case list
+tests/fixtures/cases.jsonl. Run the Go probe with run.py afterwards.
+"""
+import glob, hashlib, json, os, random, copy
+
+REPO = "/home/user/tbls"
+CRATE = REPO + "/rust/output-yaml-rs"
+FIX = CRATE + "/tests/fixtures"
+os.makedirs(FIX + "/inputs/schemas", exist_ok=True)
+os.makedirs(FIX + "/inputs/configs", exist_ok=True)
+
+cases = []
+schema_files = {}  # content hash -> relative file
+
+
+def add_schema(text, hint):
+    if isinstance(text, str):
+        text = text.encode()
+    h = hashlib.sha1(text).hexdigest()[:12]
+    if h in schema_files:
+        return schema_files[h]
+    name = f"inputs/schemas/{hint}-{h}.json"
+    with open(FIX + "/" + name, "wb") as f:
+        f.write(text)
+    schema_files[h] = name
+    return name
+
+
+def add_config(text, name):
+    rel = f"inputs/configs/{name}"
+    with open(FIX + "/" + rel, "w") as f:
+        f.write(text)
+    return rel
+
+
+def case(cid, schema, config=None, dsn="", modify=False, yaml=True, cfg=False, table=""):
+    cases.append(dict(id=cid, schema=schema, config=config, dsn=dsn, modify=modify,
+                      yaml=yaml, cfg=cfg, table=table))
+
+
+# ---------------------------------------------------------------- real schemas
+real = []
+for p in sorted(glob.glob(REPO + "/sample/*/schema.json")):
+    real.append((p.split("/")[-2], open(p).read()))
+for p in sorted(glob.glob(REPO + "/rust/app-cases/*.stdout")):
+    t = open(p).read()
+    if t.startswith("{"):
+        real.append(("case-" + os.path.basename(p)[:-7], t))
+for p in sorted(glob.glob(REPO + "/testdata/*.json")):
+    real.append(("testdata-" + os.path.basename(p)[:-5], open(p).read()))
+for p in sorted(glob.glob(REPO + "/rust/schema-rs/tests/fixtures/roundtrip/*.input.json")):
+    real.append(("rt-" + os.path.basename(p)[:-11], open(p, "rb").read()))
+for p in sorted(glob.glob(REPO + "/rust/config-rs/tests/fixtures/schemas/*.json")):
+    real.append(("cfgrs-" + os.path.basename(p)[:-5], open(p).read()))
+seen = set()
+real_files = []
+hint_map = {}
+for hint, t in real:
+    f = add_schema(t, hint[:40])
+    hint_map[hint] = f
+    if f in seen:
+        continue
+    seen.add(f)
+    real_files.append((hint, f))
+    first_table = ""
+    try:
+        j = json.loads(t.decode() if isinstance(t, bytes) else t)
+        if j.get("tables"):
+            first_table = j["tables"][0].get("name", "")
+    except Exception:
+        pass
+    case("real-" + hint, f, table=first_table)
+
+# ---------------------------------------------------------------- configs
+configs = []
+for p in sorted(glob.glob(REPO + "/testdata/*.yml")):
+    configs.append(add_config(open(p).read(), os.path.basename(p)))
+
+def by_hint(h):
+    return hint_map[h]
+
+combo_schemas = [by_hint("testdata-test_schema"), by_hint("case-out-postgres-json"),
+                 by_hint("case-out-mysql-json"), by_hint("case-out-sqlite-json"),
+                 by_hint("case-out-mssql-json"), by_hint("case-out-dynamodb-json")]
+dsns = ["", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "json://a#b c",
+        "my://u:p@h:3306/d", "sq://yes"]
+for ci, cf in enumerate(configs):
+    for si, sf in enumerate(combo_schemas):
+        for di, d in enumerate(dsns):
+            if di > 1 and si > 0:
+                continue
+            case(f"cfg-{os.path.basename(cf)}-{si}-{di}", sf, config=cf, dsn=d, modify=True,
+                 yaml=True, cfg=True)
+
+# ---------------------------------------------------------------- tricky strings
+T = [
+    "", " ", "a", "a ", " a", "a  b", "\t", "a\tb", "\ta", "a\t", "a \tb", "#", "a#b", "a #b",
+    "a# b", "- a", "-a", "a - b", "a -b", "a- b", ":", "a:", "a:b", "a: b", "a :b", "?", "? a",
+    "?a", ":a", "-", "--", "---", "...", "....", "--- a", "<<", "<<: a", "<< ", "=", "~", "null",
+    "Null", "NULL", "true", "false", "True", "TRUE", "yes", "no", "on", "off", "y", "n", "Y",
+    "N", "Yes", "OFF", "0", "1", "-1", "+1", "-0", "01", "0123", "08", "0x1F", "0x", "0xZZ",
+    "0o17", "0b101", "0b2", "1_000", "_1", "1_", "1e3", "1E3", "1.5", ".5", "5.", "-.5",
+    "1.0.0", "1.5e400", "1.5e-400", "0X1.8P3", "inf", ".inf", "-.inf", ".Inf", ".nan", "NaN",
+    "99999999999999999999", "99999999999999999999x", "-9223372036854775809",
+    "-9223372036854775808", "18446744073709551615", "18446744073709551616", "12:30", "1:2",
+    "24:00", "23:59", "1:60", "12:3x", "2020-01-01", "2020-02-30", "2020-02-29", "2019-02-29",
+    "2020-01-01 12:00:00", "2020-01-01  1:02:03", "2020-01-01 12:00:00.5",
+    "2020-01-01T12:00:00Z", "2020-01-01t12:00:00+09:00", "2020-01-01T12:00:00.123+24:00",
+    "2020-01-01T12:00:00,5Z", "2020-01-01T12:00:00", "2020-1-01",
+    "'", "\"", "a'b", "a\"b", "'a'", "\"a\"", "\\", "a\\b", "\\n", "[", "]", "{", "}", "[a]",
+    "{a}", "a[b]", "a{b}", ",", "a,b", "!", "!a", "&a", "*a", "|", ">", "%", "@", "`", "a|b",
+    "a>b", "a!", "a&", "a*", "é", "日本語", "😀", "a😀b", " ", "a b", " ",
+    "a b", "\u0085", "a\u0085b", "﻿", "﻿a", "​", "a­b", "\u0007",
+    "a\u0000b", "\u001b[0m", "\u007f", "a\u0001b", "　", "a　",
+    "\n", "a\n", "a\nb", "a\n\n", "a\n\nb", "\na", "\n a", "\n  indented", "a\n b",
+    "a\n  b\n", "a\r\nb", "a\rb", "a\r", "\r", "a\r\n", "a\r\n\r\n", "\r\n", "a\r\nb\r\n",
+    "a\nb\r\nc", "Comment\nMulti-line\r\ncolumn\rcomment", "a\rb\rc", "a\r\rb", "a\n\r",
+    "a\n\tb", "a\n#b", "a\n- b", "a\n-b", "a\nb:", "a\nb: c", "a\nb:c", "a\n---", "a\n...",
+    "a\n  ", "a  \nb", "a\n \nb", "a\n\n\n", "a\n\n\nb", "a \n b \n c", "a\n'b", "a\n\"b",
+    "a\n[b", "a\n{b", "a\n&b", "a\n*b", "a\n!b", "a\n|b", "a\n>b", "a\n%b", "a\n@b", "a\n`b",
+    "a\n?b", "a\n? b", "a\n<<", "a\n:b", "a\n,b", "a\n]b", "a\n}b", "a\n~", "a\nnull",
+    "a\n-", "-\na", "a\n- ", "a\n\n- b", "a\nb\n\n", "a\nb\n\n\n",
+    "a\r-b\nc", "a\r&b\nc", "a\r*b\nc", "a\r!b\nc", "a\r%b\nc", "a\r|b\nc", "a\r>b\nc",
+    "a\r?b\nc", "a\r'b\nc", "a\r\"b\nc", "a\r[b\nc", "a\r{b\nc", "a\r---\nc", "a\r...\nc",
+    "a\r<<:\nc", "a\rb:\nc", "a\r@b\nc", "a\r`b\nc", "a\r  b\nc", "a\r\tb\nc", "a\rb\nc",
+    "a\r\"b", "a\r'b", "a\r]b\nc", "a\r}b\nc", "a\r,b\nc", "a\r-\nc", "a\rx:\ny",
+    "a\r  - b\nc", "a\r|-\nc", "a\r|\n  x\ny", "x\ry", "x\r\ny\rz", "x\n\ry",
+    "x" * 200, ("word " * 60) + "end", "a" * 81,
+    "CREATE VIEW v AS\n  SELECT a,\n    b\n  FROM t", " SELECT a,\n    b\n   FROM t;",
+    "SELECT *\nFROM t\nWHERE a = 'x';\n", "{\"a\": 1}", "[1, 2]", "nextval('a_id_seq'::regclass)",
+    "''::character varying", "CURRENT_TIMESTAMP", "(now())", "-1.5", "PRIMARY KEY (id)",
+    "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+    "CREATE TRIGGER update_posts_updated AFTER UPDATE ON posts FOR EACH ROW\nBEGIN\n  UPDATE posts SET updated = current_timestamp WHERE id = OLD.id;\nEND",
+    "http://example.com/a?b=c#d", "user@example.com", "a/b", "$user", "${HOME}", "%d",
+    "a\tb\nc\td", "\tx\ny", "x\n\ty", "é\nè", "😀\n😀", "a\n b", "a \nb",
+    "  \n  ", "a\n  \n", "a\n\t\n", "multi\nwith: colon", "x\n# y", "x\n-- y",
+]
+rnd = random.Random(20261210)
+alphabet = ["a", "b", " ", " ", "\n", "\n", "\r", "\t", ":", "-", "#", "\"", "'", "\\", "[",
+            "{", "|", ">", "?", "&", "*", "!", "%", "@", "`", ",", ".", "0", "1", "é",
+            " ", " ", "~", "<", "=", "]", "}"]
+fuzz = []
+for _ in range(1500):
+    n = rnd.randint(1, 10)
+    fuzz.append("".join(rnd.choice(alphabet) for _ in range(n)))
+# structured fuzz: lines with indentation
+for _ in range(500):
+    lines = []
+    for _ in range(rnd.randint(2, 5)):
+        ind = " " * rnd.choice([0, 0, 1, 2, 4])
+        body = "".join(rnd.choice(["a", "b", "c", " ", "-", ":", "x", "'", "(", ")", "\t"])
+                       for _ in range(rnd.randint(0, 6)))
+        lines.append(ind + body)
+    sep = rnd.choice(["\n", "\n", "\n", "\r\n", "\r"])
+    s = sep.join(lines) + rnd.choice(["", "", sep, sep + sep])
+    fuzz.append(s)
+
+
+PH = "@@V@@"
+
+
+def base_schema(v=None, slot=None):
+    """A schema touching every YAML field; `slot` gets the placeholder (or `v`)."""
+    def g(name, default):
+        return (PH if v is None else v) if slot == name or slot == "*" else default
+    t1 = g("table.name", "users")
+    t2 = g("table2.name", "user_view")
+    if t1 == t2:
+        t2 = t2 + "_2"
+    c1 = g("column.name", "id")
+    c2 = "name" if c1 != "name" else "name_2"
+    s = {
+        "name": g("schema.name", "testdb"),
+        "desc": g("schema.desc", "Test database"),
+        "tables": [
+            {
+                "name": t1, "type": g("table.type", "BASE TABLE"),
+                "comment": g("table.comment", "Users table"),
+                "columns": [
+                    {"name": c1, "type": g("column.type", "integer"), "nullable": False,
+                     "default": g("column.default", None),
+                     "comment": g("column.comment", "ID"),
+                     "extra_def": g("column.extra_def", ""),
+                     "labels": [{"name": g("column.label", "pk"), "virtual": True}]},
+                    {"name": c2, "type": "text", "nullable": True,
+                     "comment": g("column2.comment", "")},
+                ],
+                "indexes": [{"name": g("index.name", "users_pkey"),
+                             "def": g("index.def", "CREATE UNIQUE INDEX users_pkey ON users (id)"),
+                             "table": t1, "columns": [c1, g("index.column", "x")],
+                             "comment": g("index.comment", "")}],
+                "constraints": [{"name": g("constraint.name", "users_pkey"),
+                                 "type": g("constraint.type", "PRIMARY KEY"),
+                                 "def": g("constraint.def", "PRIMARY KEY (id)"),
+                                 "table": t1,
+                                 "referenced_table": g("constraint.referenced_table", None),
+                                 "columns": [c1, g("constraint.column", "id2")],
+                                 "comment": g("constraint.comment", "")}],
+                "triggers": [{"name": g("trigger.name", "trg"),
+                              "def": g("trigger.def", "CREATE TRIGGER trg"),
+                              "comment": g("trigger.comment", "")}],
+                "def": g("table.def", ""),
+                "labels": [{"name": g("table.label", "blue")}, {"name": "green", "virtual": True}],
+            },
+            {
+                "name": t2, "type": "VIEW", "comment": "",
+                "columns": [{"name": "uid", "type": "integer", "nullable": True}],
+                "def": g("view.def", "CREATE VIEW user_view AS SELECT id FROM users"),
+                "referenced_tables": [t1],
+            },
+        ],
+        "relations": [{"table": t2, "columns": ["uid"], "parent_table": t1,
+                       "parent_columns": [c1], "cardinality": "zero_or_more",
+                       "parent_cardinality": "exactly_one",
+                       "def": g("relation.def", "FOREIGN KEY (uid) REFERENCES users(id)"),
+                       "virtual": True}],
+        "functions": [{"name": g("function.name", "f"), "return_type": g("function.return_type", "int"),
+                       "arguments": g("function.arguments", ""), "type": g("function.type", "FUNCTION")}],
+        "enums": [{"name": g("enum.name", "mood"), "values": ["a", g("enum.value", "b")]}],
+        "driver": {"name": g("driver.name", "postgres"),
+                   "database_version": g("driver.database_version", "16.1"),
+                   "meta": {"current_schema": g("driver.current_schema", "public"),
+                            "search_paths": [g("driver.search_path", "public")], "dict": {"a": "b"}}},
+        "labels": [{"name": g("schema.label", "core")}],
+        "viewpoints": [{"name": g("viewpoint.name", "vp"), "desc": g("viewpoint.desc", "a viewpoint"),
+                        "tables": [t1],
+                        "labels": [g("viewpoint.label", "blue")],
+                        "groups": [{"name": g("group.name", "g"), "desc": g("group.desc", "group"),
+                                    "tables": [t1], "color": g("group.color", "#fff")}]}],
+    }
+    return json.dumps(s, ensure_ascii=False)
+
+
+slots = ["schema.name", "schema.desc", "table.name", "table.type", "table.comment", "table.def",
+         "column.name", "column.type", "column.comment", "column.default", "column.extra_def",
+         "column.label", "column2.comment", "index.name", "index.def", "index.column",
+         "index.comment", "constraint.name", "constraint.def", "constraint.referenced_table",
+         "constraint.column", "constraint.comment", "trigger.name", "trigger.def",
+         "trigger.comment", "table.label", "view.def", "relation.def", "function.name",
+         "function.arguments", "enum.value", "driver.name", "driver.database_version",
+         "driver.current_schema", "driver.search_path", "schema.label", "viewpoint.name",
+         "viewpoint.desc", "viewpoint.label", "group.desc", "group.color"]
+case("synth-base", add_schema(base_schema("x", "none"), "synth-base"), table="users")
+os.makedirs(FIX + "/inputs/templates", exist_ok=True)
+for sl in ["*"] + slots:
+    name = "all" if sl == "*" else sl
+    with open(FIX + f"/inputs/templates/{name}.json", "w") as f:
+        f.write(base_schema(None, sl))
+
+
+def tcase(cid, sl, v, **kw):
+    c = dict(id=cid, template=("all" if sl == "*" else sl), value=v, config=None, dsn="",
+             modify=False, yaml=True, cfg=False, table="", hashed=True)
+    c.update(kw)
+    cases.append(c)
+
+
+for i, v in enumerate(T):
+    tcase(f"str-{i}-all", "*", v, table=v, hashed=False)
+    for sl in slots:
+        tcase(f"str-{i}-{sl}", sl, v)
+key_slots = ["table.comment", "column.comment", "schema.desc", "table.def"]
+for i, v in enumerate(fuzz):
+    tcase(f"fuzz-{i}-all", "*", v)
+    for sl in key_slots:
+        tcase(f"fuzz-{i}-{sl}", sl, v)
+
+# ---------------------------------------------------------------- synthetic configs
+def q(s):
+    return json.dumps(s, ensure_ascii=False)
+
+cfg_strings = [v for v in T if "\r" not in v and " " not in v and "\u0085" not in v][:200] + fuzz[:200]
+base_syn = add_schema(base_schema("x", "none"), "synth-base")
+for i, v in enumerate(cfg_strings):
+    y = []
+    y.append(f"name: {q(v)}")
+    y.append(f"desc: {q(v)}")
+    y.append(f"labels: [{q(v)}, {q('x')}]")
+    y.append("format:\n  adjust: true\n  number: true" if i % 3 == 0 else "")
+    y.append("er:\n  format: png\n  comment: true\n  hideDef: true\n  showColumnTypes:\n    related: true\n  distance: 2\n  font: " + q(v) if i % 4 == 1 else "")
+    y.append(f"include:\n  - {q('users')}\n  - {q(v)}" if i % 5 == 2 else "")
+    y.append(f"lint:\n  requireTableComment:\n    enabled: true\n    exclude: [{q(v)}]\n  requireColumnComment:\n    enabled: {'true' if i % 2 else 'false'}\n    exclude: [{q(v)}]\n    excludeTables: [{q(v)}]\n  columnCount:\n    enabled: true\n    max: 3" if i % 2 == 0 else "")
+    y.append(f"viewpoints:\n  - name: {q(v)}\n    desc: {q(v)}\n    tables: [users]\n    groups:\n      - name: {q(v)}\n        desc: {q(v)}\n        tables: [users]\n        color: {q(v)}")
+    y.append(f"relations:\n  - table: user_view\n    columns: [uid]\n    parentTable: users\n    parentColumns: [id]\n    def: {q(v)}")
+    y.append(f"comments:\n  - table: users\n    tableComment: {q(v)}\n    columnComments:\n      {q(v if v else 'k')}: {q(v)}\n      id: {q(v)}\n    columnLabels:\n      {q(v if v else 'k')}: [{q(v)}]\n    indexComments:\n      {q(v if v else 'k')}: {q(v)}\n    labels: [{q(v)}]")
+    y.append(f"baseUrl: {q(v)}" if i % 6 == 0 else "")
+    y.append(f"detectVirtualRelations:\n  enabled: true\n  strategy: default" if i % 7 == 0 else "")
+    y.append("templates:\n  md:\n    index: " + q(v) if i % 8 == 0 else "")
+    text = "\n".join(x for x in y if x) + "\n"
+    cf = add_config(text, f"syn{i}.yml")
+    case(f"syncfg-{i}", base_syn, config=cf, dsn=(v if i % 2 else ""), modify=True, yaml=True, cfg=True)
+    # The DSN as given on the command line (any string).
+    case(f"syndsn-{i}", base_syn, config=configs[0], dsn=v, modify=False, yaml=False, cfg=True)
+
+# Every tricky and fuzz string as the DSN argument (DSN.MarshalYAML re-parse).
+for i, v in enumerate(T + fuzz[:800]):
+    cases.append(dict(id=f"dsnfuzz-{i}", schema=base_syn, config=configs[0], dsn=v, modify=False,
+                      yaml=False, cfg=True, table="", hashed=True))
+
+with open(FIX + "/cases.jsonl", "w") as f:
+    for c in cases:
+        f.write(json.dumps(c, ensure_ascii=False) + "\n")
+print(len(cases), "cases,", len(schema_files), "schemas,", len(configs), "testdata configs")

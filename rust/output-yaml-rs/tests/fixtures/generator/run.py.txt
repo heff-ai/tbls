@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Run the Go probe over tests/fixtures/cases.jsonl and write tests/fixtures/expected.jsonl
+and tests/fixtures/blobs.jsonl (outputs stored whole, keyed by FNV-1a 64) ."""
+import json, os, subprocess, sys
+
+P = os.path.dirname(os.path.abspath(__file__))
+FIX = os.environ.get("FIX", "/home/user/tbls/rust/output-yaml-rs/tests/fixtures")
+WORK = P + "/work"
+os.makedirs(WORK, exist_ok=True)
+
+
+def fnv(b):
+    h = 0xcbf29ce484222325
+    for x in b:
+        h ^= x
+        h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    return f"{h:016x}-{len(b)}"
+
+
+cases = [json.loads(l) for l in open(FIX + "/cases.jsonl")]
+templates = {}
+inp = []
+for i, c in enumerate(cases):
+    if "template" in c:
+        t = c["template"]
+        if t not in templates:
+            templates[t] = open(FIX + f"/inputs/templates/{t}.json").read()
+        text = templates[t].replace('"@@V@@"', json.dumps(c["value"], ensure_ascii=False))
+        path = f"{WORK}/s{i}.json"
+        with open(path, "w") as f:
+            f.write(text)
+    else:
+        path = FIX + "/" + c["schema"]
+    inp.append(json.dumps(dict(id=c["id"], schema=path,
+                               config=(FIX + "/" + c["config"]) if c.get("config") else "",
+                               use_config=bool(c.get("config")), dsn=c["dsn"],
+                               modify=c["modify"], yaml=c["yaml"], cfg=c["cfg"],
+                               table=c.get("table", "")), ensure_ascii=False))
+res = subprocess.run([P + "/probe/probe"], input=("\n".join(inp) + "\n").encode(),
+                     capture_output=True, env={"PATH": "/usr/bin:/bin"}, cwd=WORK)
+if res.returncode != 0:
+    sys.stderr.write(res.stderr.decode()[-3000:])
+    sys.exit(1)
+outs = [json.loads(l) for l in res.stdout.split(b"\n") if l]
+assert len(outs) == len(cases)
+blobs = {}
+exp = []
+for c, o in zip(cases, outs):
+    assert c["id"] == o["id"]
+    e = {"id": c["id"]}
+    for k in ("load_err", "schema_err", "modify_err"):
+        if k in o:
+            e[k] = o[k]
+    for k in ("yaml", "table", "cfg"):
+        if k + "_out" in o:
+            b = o[k + "_out"].encode()
+            h = fnv(b)
+            if not c.get("hashed"):
+                blobs[h] = o[k + "_out"]
+            e[k] = {"h": h}
+        elif k + "_err" in o:
+            e[k] = {"e": o[k + "_err"]}
+    if o.get("cfg_crash"):
+        e["cfg"] = {"crash": True}
+    exp.append(e)
+with open(FIX + "/expected.jsonl", "w") as f:
+    for e in exp:
+        f.write(json.dumps(e, ensure_ascii=False) + "\n")
+with open(FIX + "/blobs.jsonl", "w") as f:
+    for h in sorted(blobs):
+        f.write(json.dumps({"h": h, "text": blobs[h]}, ensure_ascii=False) + "\n")
+st = {}
+for e in exp:
+    for k in ("load_err", "schema_err", "modify_err"):
+        if k in e:
+            st[k] = st.get(k, 0) + 1
+    for k in ("yaml", "table", "cfg"):
+        if k in e:
+            kind = list(e[k].keys())[0]
+            st[k + "." + kind] = st.get(k + "." + kind, 0) + 1
+print(json.dumps(st, indent=1), len(blobs), "blobs")

@@ -35,5 +35,7 @@ fn differential_against_go() {
         eprintln!("MISMATCH {m}");
     }
     assert!(mismatches.is_empty(), "{} mismatches", mismatches.len());
-    assert!(tally.compared > 20_000, "too few comparisons: {tally:?}");
+    if std::env::var("OUTPUT_YAML_FIXTURES").is_err() {
+        assert!(tally.compared > 20_000, "too few comparisons: {tally:?}");
+    }
 }

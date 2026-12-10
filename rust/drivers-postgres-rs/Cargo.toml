@@ -1,0 +1,30 @@
+[package]
+name = "drivers-postgres-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Rust port of tbls `drivers/postgres` and `drivers/redshift` (with the parts of lib/pq they rely on): analyze a PostgreSQL database into a schema_rs::Schema"
+
+[lib]
+name = "drivers_postgres_rs"
+crate-type = ["rlib"]
+
+[dependencies]
+schema-rs = { path = "../schema-rs" }
+datasource-rs = { path = "../datasource-rs" }
+regex = "1"
+# Only the SCRAM-SHA-256 client and the MD5 password hash are used (pure Rust: RustCrypto
+# sha2/hmac/md-5, base64, rand); the wire protocol itself is written in src/pq.
+postgres-protocol = { version = "=0.6.13", default-features = false }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"

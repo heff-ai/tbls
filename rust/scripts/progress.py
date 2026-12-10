@@ -17,7 +17,13 @@ if '--json' in argv_in:
     i = argv_in.index('--json')
     out_json = argv_in[i + 1]
     del argv_in[i:i + 2]
-binary = os.path.abspath(argv_in[0]) if argv_in else os.path.join(root, 'rust/app/target/release/tbls')
+if argv_in:
+    binary = os.path.abspath(argv_in[0])
+else:
+    # The newest front-door build: `app replay`/`app wire` build debug, `cargo build --release` release.
+    builds = [os.path.join(root, 'rust/app/target', p, 'tbls') for p in ('debug', 'release')]
+    binary = max((b for b in builds if os.path.exists(b)), key=os.path.getmtime)
+print(f'front door: {os.path.relpath(binary, root)}')
 cases_dir = os.path.join(root, 'rust/app-cases')
 rows = []
 with tempfile.TemporaryDirectory() as tmp:
