@@ -104,7 +104,8 @@ pub fn unescape(s: &str, mode: Mode) -> Result<String> {
                 i += 1;
             }
             c => {
-                if (mode == Mode::Host || mode == Mode::Zone) && c < 0x80 && should_escape(c, mode) {
+                if (mode == Mode::Host || mode == Mode::Zone) && c < 0x80 && should_escape(c, mode)
+                {
                     let q = go_quote_bytes(&b[i..i + 1])?;
                     return Err(Error::go(format!("invalid character {q} in host name")));
                 }
@@ -115,7 +116,11 @@ pub fn unescape(s: &str, mode: Mode) -> Result<String> {
     if n == 0 && !has_plus {
         return Ok(s.to_string());
     }
-    let plus = if mode == Mode::QueryComponent { b' ' } else { b'+' };
+    let plus = if mode == Mode::QueryComponent {
+        b' '
+    } else {
+        b'+'
+    };
     let mut t: Vec<u8> = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
@@ -129,8 +134,9 @@ pub fn unescape(s: &str, mode: Mode) -> Result<String> {
         }
         i += 1;
     }
-    String::from_utf8(t)
-        .map_err(|_| Error::unsupported("percent-decoding produced invalid UTF-8 (Go keeps raw bytes)"))
+    String::from_utf8(t).map_err(|_| {
+        Error::unsupported("percent-decoding produced invalid UTF-8 (Go keeps raw bytes)")
+    })
 }
 
 const UPPERHEX: &[u8; 16] = b"0123456789ABCDEF";
@@ -216,7 +222,10 @@ pub type Values = BTreeMap<String, Vec<String>>;
 
 /// `Values.Get`.
 pub fn values_get<'a>(v: &'a Values, key: &str) -> &'a str {
-    v.get(key).and_then(|x| x.first()).map(|s| s.as_str()).unwrap_or("")
+    v.get(key)
+        .and_then(|x| x.first())
+        .map(|s| s.as_str())
+        .unwrap_or("")
 }
 
 /// `Values.Set`.
@@ -226,7 +235,9 @@ pub fn values_set(v: &mut Values, key: &str, value: &str) {
 
 /// `Values.Add`.
 pub fn values_add(v: &mut Values, key: &str, value: &str) {
-    v.entry(key.to_string()).or_default().push(value.to_string());
+    v.entry(key.to_string())
+        .or_default()
+        .push(value.to_string());
 }
 
 /// `Values.Encode`.
@@ -252,7 +263,10 @@ pub fn parse_query(query: &str) -> Result<(Values, Option<String>)> {
     let mut m = Values::new();
     let mut err: Option<String> = None;
     if query.matches('&').count() + 1 > 10000 {
-        return Ok((m, Some("number of URL query parameters exceeded limit".to_string())));
+        return Ok((
+            m,
+            Some("number of URL query parameters exceeded limit".to_string()),
+        ));
     }
     let mut q = query;
     while !q.is_empty() {
@@ -380,7 +394,10 @@ fn parse_host(scheme: &str, host: &str) -> Result<String> {
         };
         let colon_port = &host[close + 1..];
         if !valid_optional_port(colon_port) {
-            return Err(Error::go(format!("invalid port {} after host", go_quote(colon_port)?)));
+            return Err(Error::go(format!(
+                "invalid port {} after host",
+                go_quote(colon_port)?
+            )));
         }
         let unescaped_colon_port = unescape(colon_port, Mode::Host)?;
         let hostname = &host[1..close];
@@ -411,7 +428,10 @@ fn parse_host(scheme: &str, host: &str) -> Result<String> {
         }
         let colon_port = &host[i..];
         if !valid_optional_port(colon_port) {
-            return Err(Error::go(format!("invalid port {} after host", go_quote(colon_port)?)));
+            return Err(Error::go(format!(
+                "invalid port {} after host",
+                go_quote(colon_port)?
+            )));
         }
     }
     unescape(host, Mode::Host)
@@ -536,11 +556,7 @@ fn parse_ipv6(input: &str) -> bool {
     if !s.is_empty() {
         return false;
     }
-    if i < 16 {
-        ellipsis >= 0
-    } else {
-        ellipsis < 0
-    }
+    if i < 16 { ellipsis >= 0 } else { ellipsis < 0 }
 }
 
 fn parse_authority(scheme: &str, authority: &str) -> Result<(Option<Userinfo>, String)> {
@@ -717,7 +733,10 @@ impl Url {
                 }
             }
             let mut path = self.escaped_path();
-            if self.omit_host && self.host.is_empty() && self.user.is_none() && path.starts_with("//")
+            if self.omit_host
+                && self.host.is_empty()
+                && self.user.is_none()
+                && path.starts_with("//")
             {
                 buf.push_str("%2F");
                 path = path[1..].to_string();
@@ -761,7 +780,10 @@ impl Url {
 
     /// `u.User.Username()` (empty when `User` is nil).
     pub fn username(&self) -> &str {
-        self.user.as_ref().map(|u| u.username.as_str()).unwrap_or("")
+        self.user
+            .as_ref()
+            .map(|u| u.username.as_str())
+            .unwrap_or("")
     }
 }
 

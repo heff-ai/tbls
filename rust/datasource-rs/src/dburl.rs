@@ -8,8 +8,8 @@
 //! with it, tbls sends it to the external-driver path.
 
 use crate::error::{Error, Result};
-use crate::goquote::go_quote;
 use crate::gopath::{self, FileKind};
+use crate::goquote::go_quote;
 use crate::neturl::{self, Url, Values, values_get, values_set};
 
 /// dburl transport bits.
@@ -67,69 +67,411 @@ const fn h(
 /// The scheme table after tbls' `internal/dburlscheme` init (from `dburl.Protocols` and
 /// `dburl.ShortAlias`, recorded by the probe).
 static SCHEMES: &[SchemeDef] = &[
-    SchemeDef { name: "arangodb", protocols: &["arangodb", "ar", "arango"], short: "ar", handled: None },
-    SchemeDef { name: "athena", protocols: &["athena", "s3", "aws", "awsathena"], short: "s3", handled: None },
-    SchemeDef { name: "avatica", protocols: &["avatica", "av", "phoenix"], short: "av", handled: None },
-    SchemeDef { name: "bigquery", protocols: &["bigquery", "bq"], short: "bq", handled: None },
-    SchemeDef { name: "cassandra", protocols: &["cassandra", "ca", "scy", "cql", "cass", "scylla", "datastax"], short: "ca", handled: None },
-    SchemeDef { name: "chai", protocols: &["chai", "ci", "genji", "chaisql"], short: "ci", handled: None },
-    SchemeDef { name: "clickhouse", protocols: &["clickhouse", "ch"], short: "ch", handled: h(Gen::Clickhouse, TRANSPORT_ANY, false, &[], "clickhouse") },
-    SchemeDef { name: "cockroachdb", protocols: &["cockroachdb", "cr", "cdb", "crdb", "cockroach"], short: "cr", handled: h(Gen::FromUrlPostgres("postgres://localhost:26257/?sslmode=disable"), TRANSPORT_NONE, false, &[], "cockroachdb") },
-    SchemeDef { name: "cosmos", protocols: &["cosmos", "cm"], short: "cm", handled: None },
-    SchemeDef { name: "couchbase", protocols: &["couchbase", "n1", "n1ql"], short: "n1", handled: None },
-    SchemeDef { name: "cratedb", protocols: &["cratedb", "ct", "crate"], short: "ct", handled: None },
-    SchemeDef { name: "csvq", protocols: &["csvq", "cs", "tsv", "csv", "json"], short: "cs", handled: None },
-    SchemeDef { name: "databend", protocols: &["databend", "dd", "bend"], short: "dd", handled: None },
-    SchemeDef { name: "databricks", protocols: &["databricks", "br", "brick", "bricks", "databrick"], short: "br", handled: None },
-    SchemeDef { name: "drill", protocols: &["drill", "dl"], short: "dl", handled: None },
-    SchemeDef { name: "druid", protocols: &["druid", "dr"], short: "dr", handled: None },
-    SchemeDef { name: "duckdb", protocols: &["duckdb", "dk", "ddb", "duck"], short: "dk", handled: None },
-    SchemeDef { name: "dynamodb", protocols: &["dynamodb", "dy", "dyn", "dynamo"], short: "dy", handled: None },
-    SchemeDef { name: "elasticsearch", protocols: &["elasticsearch", "es", "elastic"], short: "es", handled: None },
-    SchemeDef { name: "exasol", protocols: &["exasol", "ex", "exa"], short: "ex", handled: None },
-    SchemeDef { name: "file", protocols: &["file", "fi"], short: "fi", handled: h(Gen::Opaque, TRANSPORT_NONE, true, &[], "") },
-    SchemeDef { name: "firebirdsql", protocols: &["firebirdsql", "fb", "firebird"], short: "fb", handled: None },
-    SchemeDef { name: "flightsql", protocols: &["flightsql", "fl", "flight"], short: "fl", handled: None },
-    SchemeDef { name: "hdb", protocols: &["hdb", "sa", "sap", "hana", "saphana"], short: "sa", handled: None },
-    SchemeDef { name: "hive", protocols: &["hive", "hi", "hive2"], short: "hi", handled: None },
-    SchemeDef { name: "impala", protocols: &["impala", "im"], short: "im", handled: None },
-    SchemeDef { name: "influxdb", protocols: &["influxdb", "in", "influx"], short: "in", handled: None },
-    SchemeDef { name: "influxql", protocols: &["influxql", "iq"], short: "iq", handled: None },
-    SchemeDef { name: "k8s", protocols: &["k8s", "k", "k8", "kc", "kube", "kubernetes"], short: "k", handled: None },
-    SchemeDef { name: "libsql", protocols: &["libsql", "ls", "turso"], short: "ls", handled: None },
-    SchemeDef { name: "maxcompute", protocols: &["maxcompute", "mc"], short: "mc", handled: None },
-    SchemeDef { name: "memsql", protocols: &["memsql", "me"], short: "me", handled: h(Gen::Mysql, TRANSPORT_NONE, false, &[], "memsql") },
-    SchemeDef { name: "moderncsqlite", protocols: &["moderncsqlite", "mq", "modernsqlite"], short: "mq", handled: None },
-    SchemeDef { name: "mysql", protocols: &["mysql", "my", "maria", "aurora", "mariadb", "percona"], short: "my", handled: h(Gen::Mysql, TRANSPORT_TCP | TRANSPORT_UDP | TRANSPORT_UNIX, false, &[], "mysql") },
-    SchemeDef { name: "neo4j", protocols: &["neo4j", "nj", "n4j", "neo"], short: "nj", handled: None },
-    SchemeDef { name: "odbc", protocols: &["odbc", "od"], short: "od", handled: None },
-    SchemeDef { name: "opensearch", protocols: &["opensearch", "os", "open"], short: "os", handled: None },
-    SchemeDef { name: "oracle", protocols: &["oracle", "or", "oci", "ora", "odpi", "oci8", "odpi-c"], short: "or", handled: None },
-    SchemeDef { name: "pgx", protocols: &["pgx", "px"], short: "px", handled: None },
-    SchemeDef { name: "pinot", protocols: &["pinot", "pi"], short: "pi", handled: None },
-    SchemeDef { name: "postgres", protocols: &["postgres", "pg", "pgsql", "postgresql"], short: "pg", handled: h(Gen::Pq, TRANSPORT_UNIX, false, &[], "postgres") },
-    SchemeDef { name: "pq", protocols: &["pq", "libpq"], short: "pq", handled: h(Gen::Pq, TRANSPORT_UNIX, false, &[], "postgres") },
-    SchemeDef { name: "presto", protocols: &["presto", "pr", "prestodb"], short: "pr", handled: None },
-    SchemeDef { name: "questdb", protocols: &["questdb", "qs"], short: "qs", handled: None },
-    SchemeDef { name: "redshift", protocols: &["redshift", "rs"], short: "rs", handled: h(Gen::FromUrlPostgres("postgres://localhost:5439/"), TRANSPORT_NONE, false, &[], "redshift") },
-    SchemeDef { name: "rqlite", protocols: &["rqlite", "rq"], short: "rq", handled: None },
-    SchemeDef { name: "snowflake", protocols: &["snowflake", "sf"], short: "sf", handled: h(Gen::Snowflake, TRANSPORT_NONE, false, &[], "snowflake") },
-    SchemeDef { name: "solr", protocols: &["solr", "so"], short: "so", handled: None },
-    SchemeDef { name: "spanner", protocols: &["spanner", "sp"], short: "sp", handled: None },
-    SchemeDef { name: "sqlite3", protocols: &["sqlite3", "sq", "sqlite"], short: "sq", handled: h(Gen::Opaque, TRANSPORT_NONE, true, &[("_loc", "auto")], "sqlite3") },
-    SchemeDef { name: "sqlserver", protocols: &["sqlserver", "ms", "mssql", "azuresql"], short: "ms", handled: h(Gen::Sqlserver, TRANSPORT_NONE, false, &[], "sqlserver") },
-    SchemeDef { name: "surrealdb", protocols: &["surrealdb", "sr", "sur", "surreal"], short: "sr", handled: None },
-    SchemeDef { name: "tablestore", protocols: &["tablestore", "ot", "ots"], short: "ot", handled: None },
-    SchemeDef { name: "tidb", protocols: &["tidb", "ti"], short: "ti", handled: h(Gen::Mysql, TRANSPORT_NONE, false, &[], "tidb") },
-    SchemeDef { name: "trino", protocols: &["trino", "tr"], short: "tr", handled: None },
-    SchemeDef { name: "vertica", protocols: &["vertica", "ve"], short: "ve", handled: None },
-    SchemeDef { name: "vitess", protocols: &["vitess", "vt"], short: "vt", handled: h(Gen::Mysql, TRANSPORT_NONE, false, &[], "vitess") },
-    SchemeDef { name: "voltdb", protocols: &["voltdb", "vo", "vdb", "volt"], short: "vo", handled: None },
-    SchemeDef { name: "ydb", protocols: &["ydb", "yd"], short: "yd", handled: None },
+    SchemeDef {
+        name: "arangodb",
+        protocols: &["arangodb", "ar", "arango"],
+        short: "ar",
+        handled: None,
+    },
+    SchemeDef {
+        name: "athena",
+        protocols: &["athena", "s3", "aws", "awsathena"],
+        short: "s3",
+        handled: None,
+    },
+    SchemeDef {
+        name: "avatica",
+        protocols: &["avatica", "av", "phoenix"],
+        short: "av",
+        handled: None,
+    },
+    SchemeDef {
+        name: "bigquery",
+        protocols: &["bigquery", "bq"],
+        short: "bq",
+        handled: None,
+    },
+    SchemeDef {
+        name: "cassandra",
+        protocols: &[
+            "cassandra",
+            "ca",
+            "scy",
+            "cql",
+            "cass",
+            "scylla",
+            "datastax",
+        ],
+        short: "ca",
+        handled: None,
+    },
+    SchemeDef {
+        name: "chai",
+        protocols: &["chai", "ci", "genji", "chaisql"],
+        short: "ci",
+        handled: None,
+    },
+    SchemeDef {
+        name: "clickhouse",
+        protocols: &["clickhouse", "ch"],
+        short: "ch",
+        handled: h(Gen::Clickhouse, TRANSPORT_ANY, false, &[], "clickhouse"),
+    },
+    SchemeDef {
+        name: "cockroachdb",
+        protocols: &["cockroachdb", "cr", "cdb", "crdb", "cockroach"],
+        short: "cr",
+        handled: h(
+            Gen::FromUrlPostgres("postgres://localhost:26257/?sslmode=disable"),
+            TRANSPORT_NONE,
+            false,
+            &[],
+            "cockroachdb",
+        ),
+    },
+    SchemeDef {
+        name: "cosmos",
+        protocols: &["cosmos", "cm"],
+        short: "cm",
+        handled: None,
+    },
+    SchemeDef {
+        name: "couchbase",
+        protocols: &["couchbase", "n1", "n1ql"],
+        short: "n1",
+        handled: None,
+    },
+    SchemeDef {
+        name: "cratedb",
+        protocols: &["cratedb", "ct", "crate"],
+        short: "ct",
+        handled: None,
+    },
+    SchemeDef {
+        name: "csvq",
+        protocols: &["csvq", "cs", "tsv", "csv", "json"],
+        short: "cs",
+        handled: None,
+    },
+    SchemeDef {
+        name: "databend",
+        protocols: &["databend", "dd", "bend"],
+        short: "dd",
+        handled: None,
+    },
+    SchemeDef {
+        name: "databricks",
+        protocols: &["databricks", "br", "brick", "bricks", "databrick"],
+        short: "br",
+        handled: None,
+    },
+    SchemeDef {
+        name: "drill",
+        protocols: &["drill", "dl"],
+        short: "dl",
+        handled: None,
+    },
+    SchemeDef {
+        name: "druid",
+        protocols: &["druid", "dr"],
+        short: "dr",
+        handled: None,
+    },
+    SchemeDef {
+        name: "duckdb",
+        protocols: &["duckdb", "dk", "ddb", "duck"],
+        short: "dk",
+        handled: None,
+    },
+    SchemeDef {
+        name: "dynamodb",
+        protocols: &["dynamodb", "dy", "dyn", "dynamo"],
+        short: "dy",
+        handled: None,
+    },
+    SchemeDef {
+        name: "elasticsearch",
+        protocols: &["elasticsearch", "es", "elastic"],
+        short: "es",
+        handled: None,
+    },
+    SchemeDef {
+        name: "exasol",
+        protocols: &["exasol", "ex", "exa"],
+        short: "ex",
+        handled: None,
+    },
+    SchemeDef {
+        name: "file",
+        protocols: &["file", "fi"],
+        short: "fi",
+        handled: h(Gen::Opaque, TRANSPORT_NONE, true, &[], ""),
+    },
+    SchemeDef {
+        name: "firebirdsql",
+        protocols: &["firebirdsql", "fb", "firebird"],
+        short: "fb",
+        handled: None,
+    },
+    SchemeDef {
+        name: "flightsql",
+        protocols: &["flightsql", "fl", "flight"],
+        short: "fl",
+        handled: None,
+    },
+    SchemeDef {
+        name: "hdb",
+        protocols: &["hdb", "sa", "sap", "hana", "saphana"],
+        short: "sa",
+        handled: None,
+    },
+    SchemeDef {
+        name: "hive",
+        protocols: &["hive", "hi", "hive2"],
+        short: "hi",
+        handled: None,
+    },
+    SchemeDef {
+        name: "impala",
+        protocols: &["impala", "im"],
+        short: "im",
+        handled: None,
+    },
+    SchemeDef {
+        name: "influxdb",
+        protocols: &["influxdb", "in", "influx"],
+        short: "in",
+        handled: None,
+    },
+    SchemeDef {
+        name: "influxql",
+        protocols: &["influxql", "iq"],
+        short: "iq",
+        handled: None,
+    },
+    SchemeDef {
+        name: "k8s",
+        protocols: &["k8s", "k", "k8", "kc", "kube", "kubernetes"],
+        short: "k",
+        handled: None,
+    },
+    SchemeDef {
+        name: "libsql",
+        protocols: &["libsql", "ls", "turso"],
+        short: "ls",
+        handled: None,
+    },
+    SchemeDef {
+        name: "maxcompute",
+        protocols: &["maxcompute", "mc"],
+        short: "mc",
+        handled: None,
+    },
+    SchemeDef {
+        name: "memsql",
+        protocols: &["memsql", "me"],
+        short: "me",
+        handled: h(Gen::Mysql, TRANSPORT_NONE, false, &[], "memsql"),
+    },
+    SchemeDef {
+        name: "moderncsqlite",
+        protocols: &["moderncsqlite", "mq", "modernsqlite"],
+        short: "mq",
+        handled: None,
+    },
+    SchemeDef {
+        name: "mysql",
+        protocols: &["mysql", "my", "maria", "aurora", "mariadb", "percona"],
+        short: "my",
+        handled: h(
+            Gen::Mysql,
+            TRANSPORT_TCP | TRANSPORT_UDP | TRANSPORT_UNIX,
+            false,
+            &[],
+            "mysql",
+        ),
+    },
+    SchemeDef {
+        name: "neo4j",
+        protocols: &["neo4j", "nj", "n4j", "neo"],
+        short: "nj",
+        handled: None,
+    },
+    SchemeDef {
+        name: "odbc",
+        protocols: &["odbc", "od"],
+        short: "od",
+        handled: None,
+    },
+    SchemeDef {
+        name: "opensearch",
+        protocols: &["opensearch", "os", "open"],
+        short: "os",
+        handled: None,
+    },
+    SchemeDef {
+        name: "oracle",
+        protocols: &["oracle", "or", "oci", "ora", "odpi", "oci8", "odpi-c"],
+        short: "or",
+        handled: None,
+    },
+    SchemeDef {
+        name: "pgx",
+        protocols: &["pgx", "px"],
+        short: "px",
+        handled: None,
+    },
+    SchemeDef {
+        name: "pinot",
+        protocols: &["pinot", "pi"],
+        short: "pi",
+        handled: None,
+    },
+    SchemeDef {
+        name: "postgres",
+        protocols: &["postgres", "pg", "pgsql", "postgresql"],
+        short: "pg",
+        handled: h(Gen::Pq, TRANSPORT_UNIX, false, &[], "postgres"),
+    },
+    SchemeDef {
+        name: "pq",
+        protocols: &["pq", "pq", "libpq"],
+        short: "pq",
+        handled: h(Gen::Pq, TRANSPORT_UNIX, false, &[], "postgres"),
+    },
+    SchemeDef {
+        name: "presto",
+        protocols: &["presto", "pr", "prestodb"],
+        short: "pr",
+        handled: None,
+    },
+    SchemeDef {
+        name: "questdb",
+        protocols: &["questdb", "qs"],
+        short: "qs",
+        handled: None,
+    },
+    SchemeDef {
+        name: "redshift",
+        protocols: &["redshift", "rs"],
+        short: "rs",
+        handled: h(
+            Gen::FromUrlPostgres("postgres://localhost:5439/"),
+            TRANSPORT_NONE,
+            false,
+            &[],
+            "redshift",
+        ),
+    },
+    SchemeDef {
+        name: "rqlite",
+        protocols: &["rqlite", "rq"],
+        short: "rq",
+        handled: None,
+    },
+    SchemeDef {
+        name: "snowflake",
+        protocols: &["snowflake", "sf"],
+        short: "sf",
+        handled: h(Gen::Snowflake, TRANSPORT_NONE, false, &[], "snowflake"),
+    },
+    SchemeDef {
+        name: "solr",
+        protocols: &["solr", "so"],
+        short: "so",
+        handled: None,
+    },
+    SchemeDef {
+        name: "spanner",
+        protocols: &["spanner", "sp"],
+        short: "sp",
+        handled: None,
+    },
+    SchemeDef {
+        name: "sqlite3",
+        protocols: &["sqlite3", "sq", "sqlite"],
+        short: "sq",
+        handled: h(
+            Gen::Opaque,
+            TRANSPORT_NONE,
+            true,
+            &[("_loc", "auto")],
+            "sqlite3",
+        ),
+    },
+    SchemeDef {
+        name: "sqlserver",
+        protocols: &["sqlserver", "ms", "mssql", "azuresql"],
+        short: "ms",
+        handled: h(Gen::Sqlserver, TRANSPORT_NONE, false, &[], "sqlserver"),
+    },
+    SchemeDef {
+        name: "surrealdb",
+        protocols: &["surrealdb", "sr", "sur", "surreal"],
+        short: "sr",
+        handled: None,
+    },
+    SchemeDef {
+        name: "tablestore",
+        protocols: &["tablestore", "ot", "ots"],
+        short: "ot",
+        handled: None,
+    },
+    SchemeDef {
+        name: "tidb",
+        protocols: &["tidb", "ti"],
+        short: "ti",
+        handled: h(Gen::Mysql, TRANSPORT_NONE, false, &[], "tidb"),
+    },
+    SchemeDef {
+        name: "trino",
+        protocols: &["trino", "tr"],
+        short: "tr",
+        handled: None,
+    },
+    SchemeDef {
+        name: "vertica",
+        protocols: &["vertica", "ve"],
+        short: "ve",
+        handled: None,
+    },
+    SchemeDef {
+        name: "vitess",
+        protocols: &["vitess", "vt"],
+        short: "vt",
+        handled: h(Gen::Mysql, TRANSPORT_NONE, false, &[], "vitess"),
+    },
+    SchemeDef {
+        name: "voltdb",
+        protocols: &["voltdb", "vo", "vdb", "volt"],
+        short: "vo",
+        handled: None,
+    },
+    SchemeDef {
+        name: "ydb",
+        protocols: &["ydb", "yd"],
+        short: "yd",
+        handled: None,
+    },
 ];
 
 fn lookup(scheme: &str) -> Option<&'static SchemeDef> {
     SCHEMES.iter().find(|s| s.protocols.contains(&scheme))
+}
+
+/// Go `dburl.Protocols(name)`: the scheme name followed by its aliases.
+pub fn protocols(name: &str) -> Option<&'static [&'static str]> {
+    lookup(name).map(|s| s.protocols)
+}
+
+/// Go `dburl.ShortAlias(name)`.
+pub fn short_alias(name: &str) -> &'static str {
+    lookup(name).map(|s| s.short).unwrap_or("")
+}
+
+/// Every registered scheme name, sorted.
+pub fn scheme_names() -> Vec<&'static str> {
+    SCHEMES.iter().map(|s| s.name).collect()
 }
 
 /// The dburl scheme name registered for `scheme` (a name or alias), if any.
@@ -317,7 +659,9 @@ fn generate(g: Gen, u: &mut DbUrl) -> Result<(String, String)> {
         Gen::Sqlserver => gen_sqlserver(u),
         Gen::Snowflake => gen_snowflake(u),
         Gen::Clickhouse => match u.transport.to_lowercase().as_str() {
-            "" | "tcp" => gen_from_url("clickhouse://localhost:9000/", u).map(|d| (d, String::new())),
+            "" | "tcp" => {
+                gen_from_url("clickhouse://localhost:9000/", u).map(|d| (d, String::new()))
+            }
             "http" => gen_from_url("http://localhost/", u).map(|d| (d, String::new())),
             "https" => gen_from_url("https://localhost/", u).map(|d| (d, String::new())),
             _ => Err(Error::go("invalid transport protocol")),
@@ -385,7 +729,9 @@ fn gen_from_url(defaults: &str, u: &DbUrl) -> Result<String> {
         ..Default::default()
     };
     let s = y.string();
-    Ok(s.strip_prefix("truncate://").map(str::to_string).unwrap_or(s))
+    Ok(s.strip_prefix("truncate://")
+        .map(str::to_string)
+        .unwrap_or(s))
 }
 
 fn quote_postgres(s: &str) -> String {
@@ -795,33 +1141,121 @@ mod tests {
     fn dburlscheme_test_table() {
         // internal/dburlscheme/dburlscheme_test.go
         let tests = [
-            ("pg://dbuser:dbpass@hostname:5432/dbname?sslmode=disable", "postgres", "dbname=dbname host=hostname password=dbpass port=5432 sslmode=disable user=dbuser"),
-            ("postgres://dbuser:dbpass@hostname:5432/dbname", "postgres", "dbname=dbname host=hostname password=dbpass port=5432 user=dbuser"),
-            ("postgresql://u:p@h/db", "postgres", "dbname=db host=h password=p user=u"),
-            ("rs://dbuser:dbpass@hostname:5439/dbname", "postgres", "postgres://dbuser:dbpass@hostname:5439/dbname"),
-            ("redshift://dbuser:dbpass@hostname:5432/dbname?sslmode=require", "postgres", "postgres://dbuser:dbpass@hostname:5432/dbname?sslmode=require"),
-            ("my://dbuser:dbpass@hostname:3306/dbname", "mysql", "dbuser:dbpass@tcp(hostname:3306)/dbname"),
-            ("mysql://dbuser:dbpass@hostname:3306/dbname?hide_auto_increment", "mysql", "dbuser:dbpass@tcp(hostname:3306)/dbname?hide_auto_increment="),
-            ("maria://dbuser:dbpass@hostname:3306/dbname", "mysql", "dbuser:dbpass@tcp(hostname:3306)/dbname"),
-            ("mariadb://dbuser:dbpass@hostname:3306/dbname?parseTime=true", "mysql", "dbuser:dbpass@tcp(hostname:3306)/dbname?parseTime=true"),
-            ("clickhouse://default@localhost/testdb", "clickhouse", "clickhouse://default@localhost:9000/testdb"),
-            ("ch://u:p@h:9000/db", "clickhouse", "clickhouse://u:p@h:9000/db"),
-            ("ch+http://u:p@h:8123/db", "clickhouse", "http://u:p@h:8123/db"),
+            (
+                "pg://dbuser:dbpass@hostname:5432/dbname?sslmode=disable",
+                "postgres",
+                "dbname=dbname host=hostname password=dbpass port=5432 sslmode=disable user=dbuser",
+            ),
+            (
+                "postgres://dbuser:dbpass@hostname:5432/dbname",
+                "postgres",
+                "dbname=dbname host=hostname password=dbpass port=5432 user=dbuser",
+            ),
+            (
+                "postgresql://u:p@h/db",
+                "postgres",
+                "dbname=db host=h password=p user=u",
+            ),
+            (
+                "rs://dbuser:dbpass@hostname:5439/dbname",
+                "postgres",
+                "postgres://dbuser:dbpass@hostname:5439/dbname",
+            ),
+            (
+                "redshift://dbuser:dbpass@hostname:5432/dbname?sslmode=require",
+                "postgres",
+                "postgres://dbuser:dbpass@hostname:5432/dbname?sslmode=require",
+            ),
+            (
+                "my://dbuser:dbpass@hostname:3306/dbname",
+                "mysql",
+                "dbuser:dbpass@tcp(hostname:3306)/dbname",
+            ),
+            (
+                "mysql://dbuser:dbpass@hostname:3306/dbname?hide_auto_increment",
+                "mysql",
+                "dbuser:dbpass@tcp(hostname:3306)/dbname?hide_auto_increment=",
+            ),
+            (
+                "maria://dbuser:dbpass@hostname:3306/dbname",
+                "mysql",
+                "dbuser:dbpass@tcp(hostname:3306)/dbname",
+            ),
+            (
+                "mariadb://dbuser:dbpass@hostname:3306/dbname?parseTime=true",
+                "mysql",
+                "dbuser:dbpass@tcp(hostname:3306)/dbname?parseTime=true",
+            ),
+            (
+                "clickhouse://default@localhost/testdb",
+                "clickhouse",
+                "clickhouse://default@localhost:9000/testdb",
+            ),
+            (
+                "ch://u:p@h:9000/db",
+                "clickhouse",
+                "clickhouse://u:p@h:9000/db",
+            ),
+            (
+                "ch+http://u:p@h:8123/db",
+                "clickhouse",
+                "http://u:p@h:8123/db",
+            ),
             ("ch+https://u:p@h/db", "clickhouse", "https://u:p@h/db"),
-            ("rs://u:p@h:5439/db?options=-c%20a%3D1&options=-c%20b%3D2", "postgres", "postgres://u:p@h:5439/db?options=-c+a%3D1+-c+b%3D2"),
-            ("cockroachdb://u:p@h:26257/db?sslmode=disable", "postgres", "postgres://u:p@h:26257/db?sslmode=disable"),
-            ("cr://u@h/db?options=-c%20a%3D1&options=-c%20b%3D2", "postgres", "postgres://u@h:26257/db?options=-c+a%3D1+-c+b%3D2&sslmode=disable"),
+            (
+                "rs://u:p@h:5439/db?options=-c%20a%3D1&options=-c%20b%3D2",
+                "postgres",
+                "postgres://u:p@h:5439/db?options=-c+a%3D1+-c+b%3D2",
+            ),
+            (
+                "cockroachdb://u:p@h:26257/db?sslmode=disable",
+                "postgres",
+                "postgres://u:p@h:26257/db?sslmode=disable",
+            ),
+            (
+                "cr://u@h/db?options=-c%20a%3D1&options=-c%20b%3D2",
+                "postgres",
+                "postgres://u@h:26257/db?options=-c+a%3D1+-c+b%3D2&sslmode=disable",
+            ),
             ("memsql://u:p@h/db", "mysql", "u:p@tcp(h)/db"),
             ("tidb://u:p@h/db", "mysql", "u:p@tcp(h)/db"),
-            ("ti://u:p@h:4000/db?parseTime=false", "mysql", "u:p@tcp(h:4000)/db?parseTime=false"),
+            (
+                "ti://u:p@h:4000/db?parseTime=false",
+                "mysql",
+                "u:p@tcp(h:4000)/db?parseTime=false",
+            ),
             ("vitess://u:p@h/db", "mysql", "u:p@tcp(h)/db"),
             ("vt://u:p@h:3306/db", "mysql", "u:p@tcp(h:3306)/db"),
-            ("ms://u:p@h/db", "sqlserver", "sqlserver://u:p@h/?database=db"),
-            ("ms://u:p@h/db?fedauth=ActiveDirectoryDefault", "azuresql", "sqlserver://u:p@h/?database=db&fedauth=ActiveDirectoryDefault"),
-            ("azuresql://cid:secret@host/mydb", "azuresql", "sqlserver://cid:secret@host/?database=mydb"),
-            ("sf://alice:secret@myaccount/mydb/myschema", "snowflake", "alice:secret@myaccount/mydb/myschema"),
-            ("sf://alice@myaccount/mydb/myschema?authenticator=externalbrowser", "snowflake", "alice@myaccount/mydb/myschema?authenticator=externalbrowser"),
-            ("snowflake://alice@myaccount/mydb/myschema?authenticator=SNOWFLAKE_JWT&privateKey=abc", "snowflake", "alice@myaccount/mydb/myschema?authenticator=SNOWFLAKE_JWT&privateKey=abc"),
+            (
+                "ms://u:p@h/db",
+                "sqlserver",
+                "sqlserver://u:p@h/?database=db",
+            ),
+            (
+                "ms://u:p@h/db?fedauth=ActiveDirectoryDefault",
+                "azuresql",
+                "sqlserver://u:p@h/?database=db&fedauth=ActiveDirectoryDefault",
+            ),
+            (
+                "azuresql://cid:secret@host/mydb",
+                "azuresql",
+                "sqlserver://cid:secret@host/?database=mydb",
+            ),
+            (
+                "sf://alice:secret@myaccount/mydb/myschema",
+                "snowflake",
+                "alice:secret@myaccount/mydb/myschema",
+            ),
+            (
+                "sf://alice@myaccount/mydb/myschema?authenticator=externalbrowser",
+                "snowflake",
+                "alice@myaccount/mydb/myschema?authenticator=externalbrowser",
+            ),
+            (
+                "snowflake://alice@myaccount/mydb/myschema?authenticator=SNOWFLAKE_JWT&privateKey=abc",
+                "snowflake",
+                "alice@myaccount/mydb/myschema?authenticator=SNOWFLAKE_JWT&privateKey=abc",
+            ),
         ];
         for (input, driver, want) in tests {
             let (d, s) = dsn(input);

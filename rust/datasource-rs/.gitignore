@@ -1,0 +1,3 @@
+/target
+# fixture files the repository-wide .gitignore would drop
+!/tests/fixtures/fs/**/*.sqlite3

@@ -1,0 +1,1 @@
+{"name": "x", "tables": [{"name": "a", "columns": [{"name": "id", "type": "int"}]}], "relations": [{"table": "a", "columns": ["id"], "parent_table": "a", "parent_columns": ["id"], "cardinality": "lots"}]}

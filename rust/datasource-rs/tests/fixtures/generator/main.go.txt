@@ -1,0 +1,218 @@
+// Probe for rust/datasource-rs: runs the real Go net/url, dburl (with tbls'
+// internal/dburlscheme registrations) and datasource code over a corpus and prints
+// one JSON object per input line.
+//
+// usage: dsprobe dsn <corpus.jsonl>   (lines: {"url": "...", "tls": {...}|null})
+//
+//	dsprobe esc <strings.jsonl>  (lines: "string")
+//	dsprobe json <inputs.jsonl>  (lines: "strOrPath")
+//	dsprobe schemes
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"os"
+	"reflect"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	"github.com/xo/dburl"
+)
+
+var supported = map[string]bool{
+	"file": true, "postgres": true, "pq": true, "redshift": true, "cockroachdb": true,
+	"mysql": true, "memsql": true, "tidb": true, "vitess": true, "sqlite3": true,
+	"sqlserver": true, "snowflake": true, "clickhouse": true,
+}
+
+var ptrRe = regexp.MustCompile(`\(\*url\.Userinfo\)\(0x[0-9a-f]+\)`)
+
+func normPtr(s string) string { return ptrRe.ReplaceAllString(s, "(*url.Userinfo)(PTR)") }
+
+type userInfo struct {
+	Username    string `json:"username"`
+	Password    string `json:"password"`
+	PasswordSet bool   `json:"password_set"`
+	String      string `json:"string"`
+}
+
+func urlInfo(u *url.URL) map[string]any {
+	m := map[string]any{
+		"scheme":       u.Scheme,
+		"opaque":       u.Opaque,
+		"host":         u.Host,
+		"path":         u.Path,
+		"raw_path":     u.RawPath,
+		"fragment":     u.Fragment,
+		"raw_fragment": u.RawFragment,
+		"raw_query":    u.RawQuery,
+		"force_query":  u.ForceQuery,
+		"omit_host":    u.OmitHost,
+		"string":       u.String(),
+		"hostname":     u.Hostname(),
+		"port":         u.Port(),
+		"escaped_path": u.EscapedPath(),
+		"query":        u.Query(),
+		"encode":       u.Query().Encode(),
+	}
+	if u.User != nil {
+		p, set := u.User.Password()
+		m["user"] = userInfo{u.User.Username(), p, set, u.User.String()}
+	} else {
+		m["user"] = nil
+	}
+	return m
+}
+
+func dburlInfo(in string) map[string]any {
+	u, err := dburl.Parse(in)
+	if err != nil {
+		if v, perr := url.Parse(in); perr == nil && v.Scheme != "" {
+			scheme, _, _ := strings.Cut(v.Scheme, "+")
+			if name, _ := dburl.SchemeNameAndAliases(scheme); name != "" && !supported[name] {
+				return map[string]any{"foreign": name}
+			}
+		}
+		return map[string]any{"err": err.Error()}
+	}
+	if !supported[u.SchemeName] {
+		return map[string]any{"foreign": u.SchemeName}
+	}
+	m := urlInfo(&u.URL)
+	m["original_scheme"] = u.OriginalScheme
+	m["transport"] = u.Transport
+	m["scheme_name"] = u.SchemeName
+	m["driver"] = u.Driver
+	m["dialect"] = u.Dialect
+	m["dsn"] = u.DSN
+	m["short"] = u.Short()
+	m["dburl_string"] = u.String()
+	hp := reflect.ValueOf(u).Elem().FieldByName("hostPortDB")
+	if hp.IsNil() {
+		m["host_port_db"] = nil
+	} else {
+		var v []string
+		for i := 0; i < hp.Len(); i++ {
+			v = append(v, hp.Index(i).String())
+		}
+		m["host_port_db"] = v
+	}
+	m["gosyntax"] = normPtr(fmt.Sprintf("%#v", u))
+	return m
+}
+
+type dsnIn struct {
+	URL string      `json:"url"`
+	TLS *config.TLS `json:"tls"`
+}
+
+func errString(err error) *string {
+	if err == nil {
+		return nil
+	}
+	s := normPtr(err.Error())
+	return &s
+}
+
+func main() {
+	mode := os.Args[1]
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	if mode == "schemes" {
+		var names []string
+		for _, s := range dburl.BaseSchemes() {
+			names = append(names, s.Name)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			_ = enc.Encode(map[string]any{"name": n, "protocols": dburl.Protocols(n), "short": dburl.ShortAlias(n)})
+		}
+		return
+	}
+	f, err := os.Open(os.Args[2])
+	if err != nil {
+		panic(err)
+	}
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 1<<20), 1<<26)
+	for sc.Scan() {
+		line := sc.Bytes()
+		if len(line) == 0 {
+			continue
+		}
+		switch mode {
+		case "dsn":
+			var in dsnIn
+			if err := json.Unmarshal(line, &in); err != nil {
+				panic(err)
+			}
+			out := map[string]any{"in": in}
+			if v, err := url.Parse(in.URL); err != nil {
+				out["url"] = map[string]any{"err": err.Error()}
+			} else {
+				out["url"] = urlInfo(v)
+			}
+			out["dburl"] = dburlInfo(in.URL)
+			dsn := config.DSN{URL: in.URL, TLS: in.TLS}
+			dry := datasource.DryAnalyze(dsn)
+			if dry.Err != nil {
+				s := normPtr(*dry.Err)
+				dry.Err = &s
+			}
+			out["dry"] = dry
+			if !dry.Panic && (dry.Err != nil || dry.Kind == "json" || dry.Kind == "ext") {
+				s, err := datasource.Analyze(dsn)
+				if err != nil {
+					out["real_err"] = errString(err)
+				} else {
+					b, _ := json.Marshal(s)
+					out["real_schema"] = string(b)
+				}
+			}
+			_ = enc.Encode(out)
+		case "esc":
+			var s string
+			if err := json.Unmarshal(line, &s); err != nil {
+				panic(err)
+			}
+			out := map[string]any{"in": s, "query_escape": url.QueryEscape(s), "path_escape": url.PathEscape(s)}
+			if v, err := url.QueryUnescape(s); err != nil {
+				out["query_unescape_err"] = err.Error()
+			} else {
+				out["query_unescape"] = v
+			}
+			if v, err := url.PathUnescape(s); err != nil {
+				out["path_unescape_err"] = err.Error()
+			} else {
+				out["path_unescape"] = v
+			}
+			q, err := url.ParseQuery(s)
+			out["parse_query"] = q
+			out["parse_query_encode"] = q.Encode()
+			if err != nil {
+				out["parse_query_err"] = err.Error()
+			}
+			_ = enc.Encode(out)
+		case "json":
+			var s string
+			if err := json.Unmarshal(line, &s); err != nil {
+				panic(err)
+			}
+			out := map[string]any{"in": s}
+			sch, err := datasource.AnalyzeJSONStringOrFile(s)
+			if err != nil {
+				out["err"] = err.Error()
+			} else {
+				b, _ := json.Marshal(sch)
+				out["schema"] = string(b)
+			}
+			_ = enc.Encode(out)
+		}
+	}
+}

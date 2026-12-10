@@ -21,9 +21,8 @@ pub fn clean(path: &str) -> String {
         dotdot = 1;
     }
     while r < n {
-        if p[r] == b'/' {
-            r += 1;
-        } else if p[r] == b'.' && (r + 1 == n || p[r + 1] == b'/') {
+        if p[r] == b'/' || (p[r] == b'.' && (r + 1 == n || p[r + 1] == b'/')) {
+            // empty path element, or a . element
             r += 1;
         } else if p[r] == b'.' && p.get(r + 1) == Some(&b'.') && (r + 2 == n || p[r + 2] == b'/') {
             r += 2;
@@ -116,7 +115,8 @@ fn valid_path(name: &str) -> bool {
     if name == "." {
         return true;
     }
-    name.split('/').all(|e| !e.is_empty() && e != "." && e != "..")
+    name.split('/')
+        .all(|e| !e.is_empty() && e != "." && e != "..")
 }
 
 /// What `os.Stat` reports about a path.

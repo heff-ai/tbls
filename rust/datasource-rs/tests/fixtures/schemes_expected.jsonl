@@ -1,0 +1,59 @@
+{"name": "arangodb", "protocols": ["arangodb", "ar", "arango"], "short": "ar"}
+{"name": "athena", "protocols": ["athena", "s3", "aws", "awsathena"], "short": "s3"}
+{"name": "avatica", "protocols": ["avatica", "av", "phoenix"], "short": "av"}
+{"name": "bigquery", "protocols": ["bigquery", "bq"], "short": "bq"}
+{"name": "cassandra", "protocols": ["cassandra", "ca", "scy", "cql", "cass", "scylla", "datastax"], "short": "ca"}
+{"name": "chai", "protocols": ["chai", "ci", "genji", "chaisql"], "short": "ci"}
+{"name": "clickhouse", "protocols": ["clickhouse", "ch"], "short": "ch"}
+{"name": "cockroachdb", "protocols": ["cockroachdb", "cr", "cdb", "crdb", "cockroach"], "short": "cr"}
+{"name": "cosmos", "protocols": ["cosmos", "cm"], "short": "cm"}
+{"name": "couchbase", "protocols": ["couchbase", "n1", "n1ql"], "short": "n1"}
+{"name": "cratedb", "protocols": ["cratedb", "ct", "crate"], "short": "ct"}
+{"name": "csvq", "protocols": ["csvq", "cs", "tsv", "csv", "json"], "short": "cs"}
+{"name": "databend", "protocols": ["databend", "dd", "bend"], "short": "dd"}
+{"name": "databricks", "protocols": ["databricks", "br", "brick", "bricks", "databrick"], "short": "br"}
+{"name": "drill", "protocols": ["drill", "dl"], "short": "dl"}
+{"name": "druid", "protocols": ["druid", "dr"], "short": "dr"}
+{"name": "duckdb", "protocols": ["duckdb", "dk", "ddb", "duck"], "short": "dk"}
+{"name": "dynamodb", "protocols": ["dynamodb", "dy", "dyn", "dynamo"], "short": "dy"}
+{"name": "elasticsearch", "protocols": ["elasticsearch", "es", "elastic"], "short": "es"}
+{"name": "exasol", "protocols": ["exasol", "ex", "exa"], "short": "ex"}
+{"name": "file", "protocols": ["file", "fi"], "short": "fi"}
+{"name": "firebirdsql", "protocols": ["firebirdsql", "fb", "firebird"], "short": "fb"}
+{"name": "flightsql", "protocols": ["flightsql", "fl", "flight"], "short": "fl"}
+{"name": "hdb", "protocols": ["hdb", "sa", "sap", "hana", "saphana"], "short": "sa"}
+{"name": "hive", "protocols": ["hive", "hi", "hive2"], "short": "hi"}
+{"name": "impala", "protocols": ["impala", "im"], "short": "im"}
+{"name": "influxdb", "protocols": ["influxdb", "in", "influx"], "short": "in"}
+{"name": "influxql", "protocols": ["influxql", "iq"], "short": "iq"}
+{"name": "k8s", "protocols": ["k8s", "k", "k8", "kc", "kube", "kubernetes"], "short": "k"}
+{"name": "libsql", "protocols": ["libsql", "ls", "turso"], "short": "ls"}
+{"name": "maxcompute", "protocols": ["maxcompute", "mc"], "short": "mc"}
+{"name": "memsql", "protocols": ["memsql", "me"], "short": "me"}
+{"name": "moderncsqlite", "protocols": ["moderncsqlite", "mq", "modernsqlite"], "short": "mq"}
+{"name": "mysql", "protocols": ["mysql", "my", "maria", "aurora", "mariadb", "percona"], "short": "my"}
+{"name": "neo4j", "protocols": ["neo4j", "nj", "n4j", "neo"], "short": "nj"}
+{"name": "odbc", "protocols": ["odbc", "od"], "short": "od"}
+{"name": "opensearch", "protocols": ["opensearch", "os", "open"], "short": "os"}
+{"name": "oracle", "protocols": ["oracle", "or", "oci", "ora", "odpi", "oci8", "odpi-c"], "short": "or"}
+{"name": "pgx", "protocols": ["pgx", "px"], "short": "px"}
+{"name": "pinot", "protocols": ["pinot", "pi"], "short": "pi"}
+{"name": "postgres", "protocols": ["postgres", "pg", "pgsql", "postgresql"], "short": "pg"}
+{"name": "pq", "protocols": ["pq", "pq", "libpq"], "short": "pq"}
+{"name": "presto", "protocols": ["presto", "pr", "prestodb"], "short": "pr"}
+{"name": "questdb", "protocols": ["questdb", "qs"], "short": "qs"}
+{"name": "redshift", "protocols": ["redshift", "rs"], "short": "rs"}
+{"name": "rqlite", "protocols": ["rqlite", "rq"], "short": "rq"}
+{"name": "snowflake", "protocols": ["snowflake", "sf"], "short": "sf"}
+{"name": "solr", "protocols": ["solr", "so"], "short": "so"}
+{"name": "spanner", "protocols": ["spanner", "sp"], "short": "sp"}
+{"name": "sqlite3", "protocols": ["sqlite3", "sq", "sqlite"], "short": "sq"}
+{"name": "sqlserver", "protocols": ["sqlserver", "ms", "mssql", "azuresql"], "short": "ms"}
+{"name": "surrealdb", "protocols": ["surrealdb", "sr", "sur", "surreal"], "short": "sr"}
+{"name": "tablestore", "protocols": ["tablestore", "ot", "ots"], "short": "ot"}
+{"name": "tidb", "protocols": ["tidb", "ti"], "short": "ti"}
+{"name": "trino", "protocols": ["trino", "tr"], "short": "tr"}
+{"name": "vertica", "protocols": ["vertica", "ve"], "short": "ve"}
+{"name": "vitess", "protocols": ["vitess", "vt"], "short": "vt"}
+{"name": "voltdb", "protocols": ["voltdb", "vo", "vdb", "volt"], "short": "vo"}
+{"name": "ydb", "protocols": ["ydb", "yd"], "short": "yd"}

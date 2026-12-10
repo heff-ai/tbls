@@ -1,0 +1,307 @@
+package datasource
+
+// Probe-only file, injected with `go build -overlay` (never written into the repo).
+// DryAnalyze is datasource.Analyze copied verbatim up to the point where it would
+// connect (dburl.Open / client constructors); it reports what would be opened.
+
+import (
+	"fmt"
+	"net/url"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/cli/safeexec"
+	"github.com/k1LoW/tbls/config"
+	"github.com/xo/dburl"
+)
+
+type DryResult struct {
+	Kind       string            `json:"kind"`
+	Err        *string           `json:"err"`
+	Panic      bool              `json:"panic,omitempty"`
+	URL        string            `json:"url,omitempty"`
+	SQLDriver  string            `json:"sql_driver,omitempty"`
+	DriverDSN  string            `json:"driver_dsn,omitempty"`
+	Driver     string            `json:"driver,omitempty"`
+	SchemaName string            `json:"schema_name,omitempty"`
+	Opts       []string          `json:"opts,omitempty"`
+	Params     map[string]string `json:"params,omitempty"`
+}
+
+func errp(err error) *string {
+	s := err.Error()
+	return &s
+}
+
+func DryAnalyze(dsn config.DSN) (r DryResult) {
+	defer func() {
+		if p := recover(); p != nil {
+			r.Panic = true
+			s := fmt.Sprint(p)
+			r.Err = &s
+		}
+	}()
+	urlstr := dsn.URL
+	hasTLS := dsn.TLS != nil
+	if hasTLS {
+		if *dsn.TLS == (config.TLS{}) {
+			return DryResult{Kind: "error", Err: errp(fmt.Errorf("dsn.tls: at least one of ca, cert, key, verify must be set (check that env vars referenced under dsn.tls are set)"))}
+		}
+		if u, err := dburl.Parse(urlstr); err != nil || !slices.Contains(tlsSupportedDrivers, u.Driver) {
+			return DryResult{Kind: "error", Err: errp(fmt.Errorf("dsn.tls is not supported for this datasource"))}
+		}
+	}
+	if strings.HasPrefix(urlstr, "https://") || strings.HasPrefix(urlstr, "http://") {
+		return DryResult{Kind: "http"}
+	}
+	if strings.HasPrefix(urlstr, "github://") {
+		return DryResult{Kind: "github"}
+	}
+	if strings.HasPrefix(urlstr, "json://") {
+		return DryResult{Kind: "json"}
+	}
+	if strings.HasPrefix(urlstr, "bq://") || strings.HasPrefix(urlstr, "bigquery://") {
+		return dryBigquery(urlstr)
+	}
+	if strings.HasPrefix(urlstr, "span://") || strings.HasPrefix(urlstr, "spanner://") {
+		return drySpanner(urlstr)
+	}
+	if strings.HasPrefix(urlstr, "dynamodb://") || strings.HasPrefix(urlstr, "dynamo://") {
+		return dryDynamodb(urlstr)
+	}
+	if strings.HasPrefix(urlstr, "mongodb://") || strings.HasPrefix(urlstr, "mongo://") {
+		return dryMongodb(urlstr)
+	}
+	if strings.HasPrefix(urlstr, "databricks://") {
+		return dryDatabricks(urlstr)
+	}
+	if strings.HasPrefix(urlstr, "azuresql://") {
+		connURL, dbName, err := prepareAzureSQLURL(dsn.URL, dsn.TLS)
+		if err != nil {
+			return DryResult{Kind: "azuresql", Err: errp(err)}
+		}
+		return DryResult{Kind: "azuresql", URL: connURL, SchemaName: dbName, SQLDriver: "azuresql"}
+	}
+	u, err := dburl.Parse(urlstr)
+	if err != nil || !slices.Contains(supportDriversWithDburl, u.Driver) {
+		// Try ext driver
+		return dryExt(urlstr)
+	}
+	splitted := strings.Split(u.Short(), "/")
+	if len(splitted) < 2 {
+		return DryResult{Kind: "sql", Err: errp(fmt.Errorf("invalid DSN: parse %s -> %#v", urlstr, u))}
+	}
+
+	if hasTLS {
+		if err := applyTLSConfig(u, *dsn.TLS); err != nil {
+			return DryResult{Kind: "sql", Err: errp(err)}
+		}
+		urlstr = u.String()
+	}
+
+	opts := []string{}
+	switch u.Driver {
+	case "mysql":
+		values := u.Query()
+		for k := range values {
+			if k == "show_auto_increment" {
+				opts = append(opts, "show_auto_increment")
+				values.Del(k)
+			}
+			if k == "hide_auto_increment" {
+				opts = append(opts, "hide_auto_increment")
+				values.Del(k)
+			}
+		}
+		u.RawQuery = values.Encode()
+		urlstr = u.String()
+	case "sqlserver", "azuresql":
+		values := u.Query()
+		dbname := strings.TrimPrefix(u.Path, "/")
+		values.Add("database", dbname)
+		u.RawQuery = values.Encode()
+		urlstr = u.String()
+	}
+	slices.Sort(opts)
+
+	// dburl.Open(urlstr) == Parse + sql.Open(u.Driver, u.DSN)
+	ou, err := dburl.Parse(urlstr)
+	if err != nil {
+		return DryResult{Kind: "sql", URL: urlstr, Err: errp(err)}
+	}
+	r = DryResult{Kind: "sql", URL: urlstr, SQLDriver: ou.Driver, DriverDSN: ou.DSN, Opts: opts}
+
+	switch u.Driver {
+	case "postgres":
+		r.SchemaName = splitted[1]
+		if u.Scheme == "rs" || u.Scheme == "redshift" {
+			r.Driver = "redshift"
+		} else {
+			r.Driver = "postgres"
+		}
+	case "mysql":
+		r.SchemaName = splitted[1]
+		if u.Scheme == "maria" || u.Scheme == "mariadb" {
+			r.Driver = "mariadb"
+		} else {
+			r.Driver = "mysql"
+		}
+	case "sqlite3":
+		r.SchemaName = splitted[len(splitted)-1]
+		r.Driver = "sqlite"
+	case "sqlserver", "azuresql":
+		r.SchemaName = splitted[1]
+		r.Driver = "mssql"
+	case "snowflake":
+		r.Driver = "snowflake"
+		if len(splitted) < 3 {
+			// Go panics here, after a successful ping.
+			r.Panic = true
+			return r
+		}
+		r.SchemaName = splitted[2]
+	case "clickhouse":
+		r.SchemaName = splitted[1]
+		r.Driver = "clickhouse"
+	default:
+		return DryResult{Kind: "sql", Err: errp(fmt.Errorf("unsupported driver '%s'", u.Driver))}
+	}
+	return r
+}
+
+func dryExt(urlstr string) DryResult {
+	u, err := url.Parse(urlstr)
+	if err != nil {
+		return DryResult{Kind: "ext", Err: errp(err)}
+	}
+	scheme := u.Scheme
+	bin, err := safeexec.LookPath(fmt.Sprintf("tbls-driver-%s", scheme))
+	if err != nil {
+		return DryResult{Kind: "ext", Err: errp(fmt.Errorf("unsupported driver '%s'", scheme))}
+	}
+	return DryResult{Kind: "ext", Params: map[string]string{"bin": bin, "scheme": scheme}}
+}
+
+func dryBigquery(urlstr string) DryResult {
+	u, err := url.Parse(urlstr)
+	if err != nil {
+		return DryResult{Kind: "bigquery", Err: errp(err)}
+	}
+	splitted := strings.Split(u.Path, "/")
+	projectID := u.Host
+	datasetID := splitted[1]
+	p := map[string]string{"project_id": projectID, "dataset_id": datasetID}
+	values := u.Query()
+	if err := setEnvGoogleApplicationCredentials(values); err != nil {
+		return DryResult{Kind: "bigquery", Err: errp(err)}
+	}
+	_ = os.Unsetenv("GOOGLE_APPLICATION_CREDENTIALS")
+	for _, k := range []string{"google_application_credentials", "credentials", "creds"} {
+		if values.Get(k) != "" {
+			p["GOOGLE_APPLICATION_CREDENTIALS"] = values.Get(k)
+			break
+		}
+	}
+	return DryResult{Kind: "bigquery", SchemaName: fmt.Sprintf("%s:%s", projectID, datasetID), Params: p}
+}
+
+func drySpanner(urlstr string) DryResult {
+	u, err := url.Parse(urlstr)
+	if err != nil {
+		return DryResult{Kind: "spanner", Err: errp(err)}
+	}
+	splitted := strings.Split(u.Path, "/")
+	projectID := u.Host
+	instanceID := splitted[1]
+	databaseID := splitted[2]
+	db := fmt.Sprintf("projects/%s/instances/%s/databases/%s", projectID, instanceID, databaseID)
+	p := map[string]string{"project_id": projectID, "instance_id": instanceID, "database_id": databaseID}
+	values := u.Query()
+	if err := setEnvGoogleApplicationCredentials(values); err != nil {
+		return DryResult{Kind: "spanner", Err: errp(err)}
+	}
+	_ = os.Unsetenv("GOOGLE_APPLICATION_CREDENTIALS")
+	for _, k := range []string{"google_application_credentials", "credentials", "creds"} {
+		if values.Get(k) != "" {
+			p["GOOGLE_APPLICATION_CREDENTIALS"] = values.Get(k)
+			break
+		}
+	}
+	return DryResult{Kind: "spanner", SchemaName: db, Params: p}
+}
+
+func dryDynamodb(urlstr string) DryResult {
+	u, err := url.Parse(urlstr)
+	if err != nil {
+		return DryResult{Kind: "dynamodb", Err: errp(err)}
+	}
+	values := u.Query()
+	if err := setEnvAWSCredentials(values); err != nil {
+		return DryResult{Kind: "dynamodb", Err: errp(err)}
+	}
+	p := map[string]string{"region": u.Host}
+	n := 0
+	for k := range values {
+		if strings.HasPrefix(k, "aws_") {
+			n++
+			p["env:"+strings.ToUpper(k)] = values.Get(k)
+			_ = os.Unsetenv(strings.ToUpper(k))
+		}
+	}
+	p["aws_keys"] = strconv.Itoa(n)
+	return DryResult{Kind: "dynamodb", SchemaName: fmt.Sprintf("Amazon DynamoDB (%s)", u.Host), Params: p}
+}
+
+func dryMongodb(urlstr string) DryResult {
+	u, err := url.Parse(urlstr)
+	if err != nil {
+		return DryResult{Kind: "mongodb", Err: errp(err)}
+	}
+	values := u.Query()
+	parsedPath := strings.Split(u.Path, "/")
+	if len(parsedPath) != 2 {
+		return DryResult{Kind: "mongodb", Err: errp(fmt.Errorf("no database name in the connection string"))}
+	}
+	dbName := parsedPath[1]
+	sampleSize, err := strconv.ParseInt(values.Get("sampleSize"), 10, 0)
+	if err != nil {
+		sampleSize = defaultSampleSize
+	}
+	multipleFieldType, err := strconv.ParseBool(values.Get("multipleFieldType"))
+	if err != nil {
+		multipleFieldType = defaultMultipleFieldType
+	}
+	return DryResult{Kind: "mongodb", URL: urlstr, Params: map[string]string{
+		"db_name": dbName, "sample_size": strconv.FormatInt(sampleSize, 10), "multiple_field_type": strconv.FormatBool(multipleFieldType),
+	}}
+}
+
+func dryDatabricks(urlstr string) DryResult {
+	u, err := url.Parse(urlstr)
+	if err != nil {
+		return DryResult{Kind: "databricks", Err: errp(err)}
+	}
+	catalogName := u.Query().Get("catalog")
+	if catalogName == "" {
+		return DryResult{Kind: "databricks", Err: errp(fmt.Errorf("no catalog name in the connection string"))}
+	}
+	schemaName := u.Query().Get("schema")
+	token := u.Query().Get("token")
+	clientID := u.Query().Get("client_id")
+	clientSecret := u.Query().Get("client_secret")
+	if err := validateDatabricksAuth(token, clientID, clientSecret); err != nil {
+		return DryResult{Kind: "databricks", Err: errp(err)}
+	}
+	name := catalogName
+	if schemaName != "" {
+		name = fmt.Sprintf("%s.%s", catalogName, schemaName)
+	}
+	workspaceURL := fmt.Sprintf("https://%s", u.Host)
+	return DryResult{Kind: "databricks", SchemaName: name, DriverDSN: buildDatabricksDSN(u.Host, u.Path, catalogName, schemaName, token, clientID, clientSecret), Params: map[string]string{
+		"workspace_url": workspaceURL, "catalog": catalogName, "schema": schemaName, "token": token, "client_id": clientID, "client_secret": clientSecret,
+	}}
+}
+
+var _ = os.Getenv
