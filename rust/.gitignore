@@ -1,0 +1,2 @@
+# Build output of every crate under rust/, including crates added later without their own .gitignore
+target/
