@@ -83,8 +83,7 @@ are run on them by hand at each checkpoint, and the recorded CLI cases are the b
 The user may prefer to record more cases (e.g. Go test tables through a test harness) first.
 
 ## ADR-009: Render ER diagrams with graphviz-pure and regenerate the SVGs once at cutover
-Status: proposed (2026-12-10), awaiting the user's decision; would supersede ADR-003 for SVG,
-PNG and JPG ER diagrams only
+Status: accepted (2026-12-10, by the user); supersedes ADR-003 for SVG, PNG and JPG ER diagrams
 Context: [research/graphviz-pure.md](research/graphviz-pure.md). graphviz-pure 1.2.0 (Graphviz
 16.1.0) gave 0/24 byte-identical SVGs against go-graphviz (Graphviz 12.1.2); after allowing
 version-level renderer changes (banner, `xml:space`, `viewBox` rounding, edge-label baseline,
@@ -95,7 +94,10 @@ tbls writes are regenerated once at cutover, reviewed by a person, and the recor
 hold them are re-recorded from the Rust build. Markdown output stays byte for byte (ADR-003).
 Consequences: every user's committed diagrams change once on upgrade (`tbls diff` checks only
 Markdown, so CI keeps passing); no WASM runtime in the binary; same bytes on every platform.
-Rejected alternative stays open: the WASM route (ADR-003 unchanged).
+Rejected: embedding go-graphviz's `graphviz.wasm` (byte identical, but not pure Rust; ADR-011).
+Acceptance: the regenerated diagrams are checked for semantic equivalence (same graphs, nodes,
+edges, labels, ports, colours and styles) and visual equivalence (rasterized side by side) before
+the affected recorded fixtures are re-recorded; the review is kept in `research/`.
 
 ## ADR-010: The SQLite build flags live in the repository's root `.cargo/config.toml`
 Status: accepted (2026-12-10)
@@ -108,3 +110,33 @@ Decision: one `.cargo/config.toml` at the repository root carries `LIBSQLITE3_FL
 cargo build in the repository. It is the only file of the port outside `rust/`.
 Consequences: any cargo build started outside the repository (e.g. `cargo install --path`) must
 set the variable itself; the lift checklist must keep it in the packaged build.
+
+## ADR-011: Pure Rust first
+Status: accepted (2026-12-10, by the user); refines ADR-003, ADR-004 and ADR-008
+Context: the user stated the primary objective: a pure Rust implementation of tbls, not only an
+app without the Go executable.
+Decision:
+- Pure Rust takes precedence over byte-for-byte compatibility where the differences are cosmetic
+  or come from a dependency upgrade (for example a newer Graphviz). Each such difference is
+  shown to be cosmetic or upgrade-related, reviewed, recorded in an ADR, and the affected
+  recorded cases are re-recorded after the review. Behavior differences (data, structure,
+  errors, exit codes, CLI and config compatibility) still follow ADR-003 and ADR-004.
+- Native Rust implementations are preferred over embedded WASM, C libraries, FFI and external
+  executables wherever reasonably possible.
+- Unavoidable exceptions are listed below and each needs the user's approval.
+Consequences: dependency choices are checked for C, FFI, WASM and spawned programs before use.
+Temporary scaffolding that the lift removes (the Go fallback in `rust/app`, the cgo bindings of
+bridged units, ADR-002) is not an exception.
+
+### Exceptions awaiting the user's approval
+1. `drivers-sqlite-rs` links C SQLite 3.54.1 through `rusqlite` (`libsqlite3-sys`, bundled, FFI).
+   It is the same SQLite library the Go build bundles. Pure-Rust alternatives either
+   reimplement SQLite (e.g. Limbo/turso) or parse the file format, and neither reproduces
+   `sqlite_master` text, pragmas and the SQL parser that the driver relies on. Proposal: keep
+   C SQLite (approval needed), or evaluate a pure-Rust engine and accept the differences it brings.
+2. tbls features that run external programs by design, kept because they are the user-facing
+   contract (ADR-004): external subcommands (`tbls-<name>` on `PATH`, `cmd/root.go`) and external
+   drivers (`tbls-driver-<name>`, `datasource`). Proposal: keep (approval needed).
+3. To be flagged when reached: TLS for database connections (rustls needs a crypto provider;
+   `ring` and `aws-lc-rs` contain C and assembly, `rustls-rustcrypto` is pure Rust) and the cloud
+   SDKs (AWS, Google, Databricks, Snowflake).

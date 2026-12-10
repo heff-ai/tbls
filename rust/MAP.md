@@ -62,15 +62,12 @@ pipeline (datasource + a driver + schema + config + output) is ported for at lea
 
 ## Open questions (for the user)
 
-1. ADR-002, ADR-003, ADR-004, ADR-006 were taken as defaults overnight: confirm or change.
+1. ADR-002, ADR-003, ADR-004, ADR-006, ADR-008 were taken as defaults overnight: confirm or change.
 2. Cloud drivers (BigQuery, Spanner, Snowflake, Databricks, Redshift): how to prove them
    (recorded fixtures, emulators, or keep falling back / waive)?
-3. ER diagrams ([research](research/github.com-goccy-go-graphviz.md)): SVG can be byte
-   identical by embedding go-graphviz's own `graphviz.wasm` (Graphviz 12.1.2) and running it with
-   wasmi (checked on all 10 dot goldens). PNG/JPG are drawn and encoded by Go libraries whose
-   bytes change with the Go version (1.26 vs 1.27 differ), so exact PNG bytes would mean porting
-   ~20k lines. Proposed bar: identical decoded pixels against a pinned linux/amd64 Go 1.27.3
-   reference. Needs the user's decision.
+3. Resolved 2026-12-10: ER diagrams use graphviz-pure (ADR-009, accepted); pure Rust first
+   (ADR-011). Open: the ADR-011 exceptions (C SQLite in `drivers-sqlite-rs`; external
+   subcommands and drivers), awaiting the user's approval.
 
 ## Out of scope
 
