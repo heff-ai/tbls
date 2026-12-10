@@ -81,3 +81,18 @@ them; their proof is `app replay` at 100% on the recorded CLI cases, plus Rust u
 Consequences: `gate` does not cover these crates; fmt, clippy `-D warnings` and `cargo test`
 are run on them by hand at each checkpoint, and the recorded CLI cases are the behavioral bar.
 The user may prefer to record more cases (e.g. Go test tables through a test harness) first.
+
+## ADR-009: Render ER diagrams with graphviz-pure and regenerate the SVGs once at cutover
+Status: proposed (2026-12-10), awaiting the user's decision; would supersede ADR-003 for SVG,
+PNG and JPG ER diagrams only
+Context: [research/graphviz-pure.md](research/graphviz-pure.md). graphviz-pure 1.2.0 (Graphviz
+16.1.0) gave 0/24 byte-identical SVGs against go-graphviz (Graphviz 12.1.2); after allowing
+version-level renderer changes (banner, `xml:space`, `viewBox` rounding, edge-label baseline,
+border draw order) 23/24 match, and one tail label is placed differently. Embedding go-graphviz's
+`graphviz.wasm` instead keeps the SVGs byte identical.
+Decision (if accepted): ER diagrams are rendered with graphviz-pure; the SVG, PNG and JPG files
+tbls writes are regenerated once at cutover, reviewed by a person, and the recorded cases that
+hold them are re-recorded from the Rust build. Markdown output stays byte for byte (ADR-003).
+Consequences: every user's committed diagrams change once on upgrade (`tbls diff` checks only
+Markdown, so CI keeps passing); no WASM runtime in the binary; same bytes on every platform.
+Rejected alternative stays open: the WASM route (ADR-003 unchanged).
