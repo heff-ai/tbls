@@ -1,0 +1,155 @@
+{"fn": "PickOption", "args": [[], []]}
+{"fn": "PickOption", "args": [["-a", "-b", "B", "-c"], ["-b"]]}
+{"fn": "PickOption", "args": [["-a", "-b=B", "-c"], ["-b"]]}
+{"fn": "PickOption", "args": [["-a", "-b=B", "-c"], ["-b", "--bbb"]]}
+{"fn": "PickOption", "args": [["-a", "-b=B", "-c"], ["-d"]]}
+{"fn": "PickOption", "args": [["-b=B"], ["-b"]]}
+{"fn": "PickOption", "args": [["-b", "B"], ["-b"]]}
+{"fn": "PickOption", "args": [["-b"], ["-b"]]}
+{"fn": "PickOption", "args": [["-a", "-b"], ["-b"]]}
+{"fn": "PickOption", "args": [["-b=B=BB"], ["-b"]]}
+{"fn": "PickOption", "args": [["-a", "--dsn=postgres://u:p@h/db?a=1&b=2", "-c"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["-c", "x.yml", "echo"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["-c", "x.yml", "echo"], ["--when"]]}
+{"fn": "PickOption", "args": [["-c", "x.yml", "echo"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["-c", "x.yml", "echo"], []]}
+{"fn": "PickOption", "args": [["-c", "x.yml", "echo"], ["-c"]]}
+{"fn": "PickOption", "args": [["-c", "x.yml", "echo"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["-c", "x.yml", "echo"], [""]]}
+{"fn": "PickOption", "args": [["-c", "x.yml", "echo"], ["="]]}
+{"fn": "PickOption", "args": [["--config=x.yml", "echo", "a"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["--config=x.yml", "echo", "a"], ["--when"]]}
+{"fn": "PickOption", "args": [["--config=x.yml", "echo", "a"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["--config=x.yml", "echo", "a"], []]}
+{"fn": "PickOption", "args": [["--config=x.yml", "echo", "a"], ["-c"]]}
+{"fn": "PickOption", "args": [["--config=x.yml", "echo", "a"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["--config=x.yml", "echo", "a"], [""]]}
+{"fn": "PickOption", "args": [["--config=x.yml", "echo", "a"], ["="]]}
+{"fn": "PickOption", "args": [["--when", "false", "doc"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["--when", "false", "doc"], ["--when"]]}
+{"fn": "PickOption", "args": [["--when", "false", "doc"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["--when", "false", "doc"], []]}
+{"fn": "PickOption", "args": [["--when", "false", "doc"], ["-c"]]}
+{"fn": "PickOption", "args": [["--when", "false", "doc"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["--when", "false", "doc"], [""]]}
+{"fn": "PickOption", "args": [["--when", "false", "doc"], ["="]]}
+{"fn": "PickOption", "args": [["--when=$CI == 'x'", "doc"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["--when=$CI == 'x'", "doc"], ["--when"]]}
+{"fn": "PickOption", "args": [["--when=$CI == 'x'", "doc"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["--when=$CI == 'x'", "doc"], []]}
+{"fn": "PickOption", "args": [["--when=$CI == 'x'", "doc"], ["-c"]]}
+{"fn": "PickOption", "args": [["--when=$CI == 'x'", "doc"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["--when=$CI == 'x'", "doc"], [""]]}
+{"fn": "PickOption", "args": [["--when=$CI == 'x'", "doc"], ["="]]}
+{"fn": "PickOption", "args": [["--dsn", "pg://h/db", "ls"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["--dsn", "pg://h/db", "ls"], ["--when"]]}
+{"fn": "PickOption", "args": [["--dsn", "pg://h/db", "ls"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["--dsn", "pg://h/db", "ls"], []]}
+{"fn": "PickOption", "args": [["--dsn", "pg://h/db", "ls"], ["-c"]]}
+{"fn": "PickOption", "args": [["--dsn", "pg://h/db", "ls"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["--dsn", "pg://h/db", "ls"], [""]]}
+{"fn": "PickOption", "args": [["--dsn", "pg://h/db", "ls"], ["="]]}
+{"fn": "PickOption", "args": [["-c", "-c", "x"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["-c", "-c", "x"], ["--when"]]}
+{"fn": "PickOption", "args": [["-c", "-c", "x"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["-c", "-c", "x"], []]}
+{"fn": "PickOption", "args": [["-c", "-c", "x"], ["-c"]]}
+{"fn": "PickOption", "args": [["-c", "-c", "x"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["-c", "-c", "x"], [""]]}
+{"fn": "PickOption", "args": [["-c", "-c", "x"], ["="]]}
+{"fn": "PickOption", "args": [["-c", "--config=a", "b"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["-c", "--config=a", "b"], ["--when"]]}
+{"fn": "PickOption", "args": [["-c", "--config=a", "b"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["-c", "--config=a", "b"], []]}
+{"fn": "PickOption", "args": [["-c", "--config=a", "b"], ["-c"]]}
+{"fn": "PickOption", "args": [["-c", "--config=a", "b"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["-c", "--config=a", "b"], [""]]}
+{"fn": "PickOption", "args": [["-c", "--config=a", "b"], ["="]]}
+{"fn": "PickOption", "args": [["--config", "a", "--config", "b"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["--config", "a", "--config", "b"], ["--when"]]}
+{"fn": "PickOption", "args": [["--config", "a", "--config", "b"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["--config", "a", "--config", "b"], []]}
+{"fn": "PickOption", "args": [["--config", "a", "--config", "b"], ["-c"]]}
+{"fn": "PickOption", "args": [["--config", "a", "--config", "b"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["--config", "a", "--config", "b"], [""]]}
+{"fn": "PickOption", "args": [["--config", "a", "--config", "b"], ["="]]}
+{"fn": "PickOption", "args": [["-c"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["-c"], ["--when"]]}
+{"fn": "PickOption", "args": [["-c"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["-c"], []]}
+{"fn": "PickOption", "args": [["-c"], ["-c"]]}
+{"fn": "PickOption", "args": [["-c"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["-c"], [""]]}
+{"fn": "PickOption", "args": [["-c"], ["="]]}
+{"fn": "PickOption", "args": [["--config=", "x"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["--config=", "x"], ["--when"]]}
+{"fn": "PickOption", "args": [["--config=", "x"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["--config=", "x"], []]}
+{"fn": "PickOption", "args": [["--config=", "x"], ["-c"]]}
+{"fn": "PickOption", "args": [["--config=", "x"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["--config=", "x"], [""]]}
+{"fn": "PickOption", "args": [["--config=", "x"], ["="]]}
+{"fn": "PickOption", "args": [["-c=", "y"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["-c=", "y"], ["--when"]]}
+{"fn": "PickOption", "args": [["-c=", "y"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["-c=", "y"], []]}
+{"fn": "PickOption", "args": [["-c=", "y"], ["-c"]]}
+{"fn": "PickOption", "args": [["-c=", "y"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["-c=", "y"], [""]]}
+{"fn": "PickOption", "args": [["-c=", "y"], ["="]]}
+{"fn": "PickOption", "args": [["-cx"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["-cx"], ["--when"]]}
+{"fn": "PickOption", "args": [["-cx"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["-cx"], []]}
+{"fn": "PickOption", "args": [["-cx"], ["-c"]]}
+{"fn": "PickOption", "args": [["-cx"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["-cx"], [""]]}
+{"fn": "PickOption", "args": [["-cx"], ["="]]}
+{"fn": "PickOption", "args": [["--configx=1"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["--configx=1"], ["--when"]]}
+{"fn": "PickOption", "args": [["--configx=1"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["--configx=1"], []]}
+{"fn": "PickOption", "args": [["--configx=1"], ["-c"]]}
+{"fn": "PickOption", "args": [["--configx=1"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["--configx=1"], [""]]}
+{"fn": "PickOption", "args": [["--configx=1"], ["="]]}
+{"fn": "PickOption", "args": [["", "-c", ""], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["", "-c", ""], ["--when"]]}
+{"fn": "PickOption", "args": [["", "-c", ""], ["--dsn"]]}
+{"fn": "PickOption", "args": [["", "-c", ""], []]}
+{"fn": "PickOption", "args": [["", "-c", ""], ["-c"]]}
+{"fn": "PickOption", "args": [["", "-c", ""], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["", "-c", ""], [""]]}
+{"fn": "PickOption", "args": [["", "-c", ""], ["="]]}
+{"fn": "PickOption", "args": [["\u00e9", "-c", "\u00fc"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["\u00e9", "-c", "\u00fc"], ["--when"]]}
+{"fn": "PickOption", "args": [["\u00e9", "-c", "\u00fc"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["\u00e9", "-c", "\u00fc"], []]}
+{"fn": "PickOption", "args": [["\u00e9", "-c", "\u00fc"], ["-c"]]}
+{"fn": "PickOption", "args": [["\u00e9", "-c", "\u00fc"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["\u00e9", "-c", "\u00fc"], [""]]}
+{"fn": "PickOption", "args": [["\u00e9", "-c", "\u00fc"], ["="]]}
+{"fn": "PickOption", "args": [["--", "-c", "z"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["--", "-c", "z"], ["--when"]]}
+{"fn": "PickOption", "args": [["--", "-c", "z"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["--", "-c", "z"], []]}
+{"fn": "PickOption", "args": [["--", "-c", "z"], ["-c"]]}
+{"fn": "PickOption", "args": [["--", "-c", "z"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["--", "-c", "z"], [""]]}
+{"fn": "PickOption", "args": [["--", "-c", "z"], ["="]]}
+{"fn": "PickOption", "args": [["-c", "--when", "--dsn"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["-c", "--when", "--dsn"], ["--when"]]}
+{"fn": "PickOption", "args": [["-c", "--when", "--dsn"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["-c", "--when", "--dsn"], []]}
+{"fn": "PickOption", "args": [["-c", "--when", "--dsn"], ["-c"]]}
+{"fn": "PickOption", "args": [["-c", "--when", "--dsn"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["-c", "--when", "--dsn"], [""]]}
+{"fn": "PickOption", "args": [["-c", "--when", "--dsn"], ["="]]}
+{"fn": "PickOption", "args": [["--when", "--dsn", "d", "x"], ["-c", "--config"]]}
+{"fn": "PickOption", "args": [["--when", "--dsn", "d", "x"], ["--when"]]}
+{"fn": "PickOption", "args": [["--when", "--dsn", "d", "x"], ["--dsn"]]}
+{"fn": "PickOption", "args": [["--when", "--dsn", "d", "x"], []]}
+{"fn": "PickOption", "args": [["--when", "--dsn", "d", "x"], ["-c"]]}
+{"fn": "PickOption", "args": [["--when", "--dsn", "d", "x"], ["--config", "-c"]]}
+{"fn": "PickOption", "args": [["--when", "--dsn", "d", "x"], [""]]}
+{"fn": "PickOption", "args": [["--when", "--dsn", "d", "x"], ["="]]}

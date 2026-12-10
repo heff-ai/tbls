@@ -1,0 +1,62 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "cmdutil/",
+  "language": "go",
+  "kind": "ffi",
+  "crate_name": "cmdutil-rs",
+  "exports": [
+    {
+      "name": "PickOption",
+      "file": "cmdutil/option.go",
+      "line": 8,
+      "params": [
+        {
+          "name": "args",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "[]string"
+        },
+        {
+          "name": "opts",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "[]string"
+        }
+      ],
+      "returns": "[string, string[]]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "(string, []string)",
+      "prototype": "func PickOption(args []string, opts []string) (string, []string)"
+    },
+    {
+      "name": "IsAllowedToExecute",
+      "file": "cmdutil/when.go",
+      "line": 37,
+      "params": [
+        {
+          "name": "when",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "string"
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "(bool, error)",
+      "prototype": "func IsAllowedToExecute(when string) (bool, error)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "scaffold"
+}

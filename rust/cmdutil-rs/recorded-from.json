@@ -1,0 +1,15 @@
+{
+  "unit": "cmdutil/",
+  "files": 4,
+  "fingerprint": "6f67a9f2974f55c5",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 570,
+  "cases_hash": "a8d29c0503a08be0",
+  "generated": 570,
+  "dropped": 0,
+  "inapplicable": 0
+}
