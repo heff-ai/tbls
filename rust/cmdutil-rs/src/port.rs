@@ -7,6 +7,8 @@
 
 #![forbid(unsafe_code)]
 
+use std::collections::BTreeMap;
+
 /// Port of `PickOption` (`cmdutil/option.go:8`).
 pub fn pick_option(args: Vec<String>, opts: Vec<String>) -> Result<serde_json::Value, String> {
     let (v, remains) = pick(&args, &opts);
@@ -29,7 +31,10 @@ pub fn pick(args: &[String], opts: &[String]) -> (String, Vec<String>) {
             }
             if a.starts_with(&format!("{opt}=")) {
                 // strings.Cut(a, "="): everything after the first '='.
-                v = a.split_once('=').map(|(_, rest)| rest.to_string()).unwrap_or_default();
+                v = a
+                    .split_once('=')
+                    .map(|(_, rest)| rest.to_string())
+                    .unwrap_or_default();
                 continue 'args;
             }
         }
@@ -44,6 +49,78 @@ pub fn pick(args: &[String], opts: &[String]) -> (String, Vec<String>) {
 
 /// Port of `IsAllowedToExecute` (`cmdutil/when.go:37`).
 pub fn is_allowed_to_execute(when: String) -> Result<bool, String> {
-    let _ = &when;
-    unimplemented!("port `IsAllowedToExecute` from cmdutil/when.go")
+    match when_outcome(&when) {
+        Outcome::Bool(allowed) => Ok(allowed),
+        Outcome::Error(message) => Err(message),
+        // The glue falls back to the original before reaching here; through the bindings an
+        // unported construct is an error rather than a guess.
+        Outcome::Unsupported(reason) => Err(format!("Unsupported: {reason}")),
+    }
+}
+
+pub use tbls_expr::Outcome;
+
+/// `IsAllowedToExecute` with the outcome the front door needs: `Unsupported` sends the
+/// command line to the original.
+pub fn when_outcome(when: &str) -> Outcome {
+    tbls_expr::is_allowed_to_execute(when, &env_map())
+}
+
+/// `envMap`: every `KEY=VALUE` of the environment; a later duplicate wins.
+fn env_map() -> BTreeMap<String, String> {
+    std::env::vars_os()
+        .map(|(k, v)| {
+            (
+                k.to_string_lossy().into_owned(),
+                v.to_string_lossy().into_owned(),
+            )
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(words: &[&str]) -> Vec<String> {
+        words.iter().map(|w| w.to_string()).collect()
+    }
+
+    #[test]
+    fn pick_option_go_table() {
+        assert_eq!(
+            pick(&args(&["-a", "-b", "B", "-c"]), &args(&["-b"])),
+            ("B".into(), args(&["-a", "-c"]))
+        );
+        assert_eq!(
+            pick(&args(&["-b"]), &args(&["-b"])),
+            (String::new(), args(&["-b"]))
+        );
+        assert_eq!(
+            pick(&args(&["-b=B=BB"]), &args(&["-b"])),
+            ("B=BB".into(), args(&[]))
+        );
+        // A matched `opt=value` keeps a pending skip, so the next word is dropped.
+        assert_eq!(
+            pick(
+                &args(&["-c", "--config=a", "b"]),
+                &args(&["-c", "--config"])
+            ),
+            ("a".into(), args(&[]))
+        );
+    }
+
+    #[test]
+    fn when_basics() {
+        assert_eq!(is_allowed_to_execute(String::new()), Ok(true));
+        assert_eq!(is_allowed_to_execute("false".into()), Ok(false));
+        assert_eq!(
+            is_allowed_to_execute("$TBLS_NO_SUCH_VAR_X == ''".into()),
+            Ok(true)
+        );
+        assert_eq!(
+            is_allowed_to_execute("123".into()),
+            Err("expected bool, but got int".into())
+        );
+    }
 }

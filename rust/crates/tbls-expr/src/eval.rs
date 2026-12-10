@@ -16,10 +16,14 @@ const MEMORY_BUDGET: u64 = 1_000_000;
 
 pub enum Fault {
     /// A Go panic recovered by the VM, attributed to a node location.
-    Panic { loc: usize, msg: String },
+    Panic {
+        loc: usize,
+        msg: String,
+    },
     Unsup(String),
-    /// An optional member hit a nil base: jump to the end of the chain.
-    ChainNil,
+    /// An optional member hit a nil base: jump to the end of the chain,
+    /// leaving the (possibly typed) nil base value on the stack.
+    ChainNil(Value),
 }
 
 type R = Result<Value, Fault>;
@@ -59,10 +63,7 @@ pub fn run(tree: &Node, env: &Env) -> Result<bool, Fault> {
     match v {
         Value::Nil => Ok(false),
         Value::Bool(b) => Ok(b),
-        other => panic_at(
-            0,
-            format!("invalid operation: bool({})", other.type_name()),
-        ),
+        other => panic_at(0, format!("invalid operation: bool({})", other.type_name())),
     }
 }
 
@@ -90,14 +91,31 @@ impl Ctx<'_> {
         Ok(())
     }
 
+    /// A chain without the trailing nil normalization (used when the
+    /// parent is `??`).
+    fn eval_chain(&mut self, inner: &Node) -> R {
+        self.chains += 1;
+        let r = self.eval(inner);
+        self.chains -= 1;
+        match r {
+            Err(Fault::ChainNil(v)) => Ok(v),
+            r => r,
+        }
+    }
+
+    /// Operand of `??`: chains keep typed nils.
+    fn eval_d_nullish(&mut self, n: &Node) -> R {
+        let v = match &n.kind {
+            NodeKind::Chain(inner) => self.eval_chain(inner)?,
+            _ => self.eval(n)?,
+        };
+        if needs_deref(n) { Ok(v.deref()) } else { Ok(v) }
+    }
+
     /// compile(node) followed by derefInNeeded(node).
     fn eval_d(&mut self, n: &Node) -> R {
         let v = self.eval(n)?;
-        if needs_deref(n) {
-            Ok(v.deref())
-        } else {
-            Ok(v)
-        }
+        if needs_deref(n) { Ok(v.deref()) } else { Ok(v) }
     }
 
     fn eval(&mut self, node: &Node) -> R {
@@ -119,7 +137,10 @@ impl Ctx<'_> {
                     "$env" => Ok(Value::EnvPtr),
                     "Env" => Ok(Value::EnvMap),
                     // OpLoadConst: runtime.Fetch(env, name)
-                    _ => panic_at(loc, format!("cannot fetch {name} from {}", Value::EnvPtr.type_name())),
+                    _ => panic_at(
+                        loc,
+                        format!("cannot fetch {name} from {}", Value::EnvPtr.type_name()),
+                    ),
                 }
             }
             NodeKind::Unary { op, node: inner } => {
@@ -134,24 +155,17 @@ impl Ctx<'_> {
                         Value::Int(i) => Ok(Value::Int(i.wrapping_neg())),
                         Value::U8(u) => Ok(Value::U8(u.wrapping_neg())),
                         Value::Float(f) => Ok(Value::Float(-f)),
-                        other => panic_at(
-                            loc,
-                            format!("invalid operation: - {}", other.type_name()),
-                        ),
+                        other => {
+                            panic_at(loc, format!("invalid operation: - {}", other.type_name()))
+                        }
                     },
                     _ => unsup("unknown unary operator"),
                 }
             }
             NodeKind::Binary { op, left, right } => self.binary(op, left, right, loc),
             NodeKind::Chain(inner) => {
-                self.chains += 1;
-                let r = self.eval(inner);
-                self.chains -= 1;
-                let v = match r {
-                    Ok(v) => v,
-                    Err(Fault::ChainNil) => Value::Nil,
-                    Err(e) => return Err(e),
-                };
+                let v = self.eval_chain(inner)?;
+                // OpJumpIfNotNil / OpPop / OpNil: typed nils become nil.
                 if v.is_nil() { Ok(Value::Nil) } else { Ok(v) }
             }
             NodeKind::Member {
@@ -162,7 +176,7 @@ impl Ctx<'_> {
             } => {
                 let b = self.eval(base)?;
                 if *optional && self.chains > 0 && b.is_nil() {
-                    return Err(Fault::ChainNil);
+                    return Err(Fault::ChainNil(b));
                 }
                 let p = self.eval(prop)?;
                 let mut deref = true;
@@ -177,10 +191,18 @@ impl Ctx<'_> {
                         deref = false;
                     }
                 }
-                let p = if deref && needs_deref(prop) { p.deref() } else { p };
+                let p = if deref && needs_deref(prop) {
+                    p.deref()
+                } else {
+                    p
+                };
                 self.fetch(b, p, loc)
             }
-            NodeKind::Slice { node: base, from, to } => {
+            NodeKind::Slice {
+                node: base,
+                from,
+                to,
+            } => {
                 let b = self.eval(base)?;
                 let t = match to {
                     Some(t) => self.eval_d(t)?,
@@ -344,7 +366,9 @@ impl Ctx<'_> {
             }
             Value::IntSet(_) | Value::StrSet(_) => unsup("fetch from optimizer constant"),
             Value::EnvPtr | Value::EnvStruct => match &i {
-                Value::Str(k) if k.as_slice() == b"Env" => Ok(Value::EnvMap),
+                // FieldByNameFunc matches the untagged field when the name is
+                // empty (`Tag.Get("expr") == fieldName`).
+                Value::Str(k) if k.as_slice() == b"Env" || k.is_empty() => Ok(Value::EnvMap),
                 Value::Str(_) => cannot(&i, &from),
                 other => at(loc, Err(assert_fail(other, "string"))),
             },
@@ -387,11 +411,18 @@ impl Ctx<'_> {
         }
         let (a, e) = (a as usize, e as usize);
         match b {
-            Value::Str(s) => Ok(Value::Str(s.get(a..e).map(<[u8]>::to_vec).unwrap_or_default())),
-            Value::Arr { kind, items, .. } => Ok(Value::Arr {
+            Value::Str(s) => Ok(Value::Str(
+                s.get(a..e).map(<[u8]>::to_vec).unwrap_or_default(),
+            )),
+            // Slicing a nil slice yields a nil slice (nil data pointer).
+            Value::Arr {
+                kind,
+                items,
+                is_nil,
+            } => Ok(Value::Arr {
                 kind,
                 items: items.get(a..e).map(<[Value]>::to_vec).unwrap_or_default(),
-                is_nil: false,
+                is_nil,
             }),
             _ => unsup("unreachable"),
         }
@@ -458,10 +489,7 @@ impl Ctx<'_> {
                         return Ok(Value::Bool(false));
                     }
                     return match &a {
-                        Value::Str(s) => match std::str::from_utf8(s) {
-                            Ok(s) => Ok(Value::Bool(re.is_match(s))),
-                            Err(_) => unsup("regexp on invalid UTF-8"),
-                        },
+                        Value::Str(s) => Ok(Value::Bool(re.is_match(&go_runes(s)))),
                         other => at(loc, Err(assert_fail(other, "[]uint8"))),
                     };
                 }
@@ -484,10 +512,7 @@ impl Ctx<'_> {
                     Err(regex_go::Checked::Unsupported(u)) => return unsup(&u),
                     Err(regex_go::Checked::Ok) => return unsup("unreachable"),
                 };
-                match std::str::from_utf8(subject) {
-                    Ok(s) => Ok(Value::Bool(re.is_match(s))),
-                    Err(_) => unsup("regexp on invalid UTF-8"),
-                }
+                Ok(Value::Bool(re.is_match(&go_runes(subject))))
             }
             "contains" | "startsWith" | "endsWith" => {
                 let a = self.eval_d(left)?;
@@ -525,11 +550,11 @@ impl Ctx<'_> {
                 })
             }
             "??" => {
-                let a = self.eval_d(left)?;
+                let a = self.eval_d_nullish(left)?;
                 if !a.is_nil() {
                     return Ok(a);
                 }
-                self.eval_d(right)
+                self.eval_d_nullish(right)
             }
             _ => unsup("unknown binary operator"),
         }
@@ -589,10 +614,7 @@ impl Ctx<'_> {
             "len" => {
                 let v = arg(0)?;
                 match v {
-                    Value::Str(s) => match std::str::from_utf8(s) {
-                        Ok(s) => Ok(Value::Int(s.chars().count() as i64)),
-                        Err(_) => unsup("len of invalid UTF-8"),
-                    },
+                    Value::Str(s) => Ok(Value::Int(go_runes(s).chars().count() as i64)),
                     Value::Arr { items, .. } => Ok(Value::Int(items.len() as i64)),
                     Value::MapAny(m) => Ok(Value::Int(m.len() as i64)),
                     Value::EnvMap => Ok(Value::Int(self.env.len() as i64)),
@@ -619,7 +641,10 @@ impl Ctx<'_> {
                     loc,
                     "reflect: call of reflect.Value.Type on zero Value".into(),
                 ),
-                other => panic_at(loc, format!("invalid operation: int({})", other.type_name())),
+                other => panic_at(
+                    loc,
+                    format!("invalid operation: int({})", other.type_name()),
+                ),
             },
             "float" => match arg(0)? {
                 Value::Str(s) => {
@@ -647,10 +672,8 @@ impl Ctx<'_> {
                 Err(Fail::Unsup(u)) | Err(Fail::Panic(u)) => Err(Fault::Unsup(u)),
             },
             "upper" | "lower" => {
-                let s = s_arg(0)?;
-                let Ok(s) = std::str::from_utf8(s) else {
-                    return unsup("case mapping of invalid UTF-8");
-                };
+                // strings.ToUpper/ToLower map invalid bytes to U+FFFD.
+                let s = go_runes(s_arg(0)?);
                 let out: String = if name == "upper" {
                     s.chars().map(to_upper).collect()
                 } else {
@@ -705,6 +728,21 @@ impl Ctx<'_> {
             _ => unsup("builtin not supported"),
         }
     }
+}
+
+/// Decode like Go's `range` over a string: each invalid byte is one U+FFFD.
+fn go_runes(b: &[u8]) -> std::borrow::Cow<'_, str> {
+    if let Ok(s) = std::str::from_utf8(b) {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    let mut out = String::with_capacity(b.len() + 8);
+    for chunk in b.utf8_chunks() {
+        out.push_str(chunk.valid());
+        for _ in chunk.invalid() {
+            out.push('\u{FFFD}');
+        }
+    }
+    std::borrow::Cow::Owned(out)
 }
 
 fn contains(x: &[u8], y: &[u8]) -> bool {
@@ -762,11 +800,7 @@ fn split(s: &[u8], sep: &[u8], n: i64) -> R {
         }
         return Ok(str_arr(out, false));
     }
-    let mut n = if n < 0 {
-        count(s, sep) as i64 + 1
-    } else {
-        n
-    };
+    let mut n = if n < 0 { count(s, sep) as i64 + 1 } else { n };
     if n > s.len() as i64 + 1 {
         n = s.len() as i64 + 1;
     }

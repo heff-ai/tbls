@@ -93,7 +93,7 @@ pub fn format_float(f: f64) -> String {
         out.push('-');
     }
     let x = dp - 1;
-    if x < -4 || x >= 6 {
+    if !(-4..6).contains(&x) {
         // %e with nd-1 fraction digits
         let mut it = digits.chars();
         if let Some(c0) = it.next() {
@@ -121,7 +121,12 @@ pub fn format_float(f: f64) -> String {
             out.push('0');
         } else {
             for i in 0..dp {
-                out.push(digits.as_bytes().get(i as usize).map_or('0', |b| *b as char));
+                out.push(
+                    digits
+                        .as_bytes()
+                        .get(i as usize)
+                        .map_or('0', |b| *b as char),
+                );
             }
         }
         let frac = (nd - dp).max(0);
@@ -132,7 +137,12 @@ pub fn format_float(f: f64) -> String {
                 if idx < 0 {
                     out.push('0');
                 } else {
-                    out.push(digits.as_bytes().get(idx as usize).map_or('0', |b| *b as char));
+                    out.push(
+                        digits
+                            .as_bytes()
+                            .get(idx as usize)
+                            .map_or('0', |b| *b as char),
+                    );
                 }
             }
         }

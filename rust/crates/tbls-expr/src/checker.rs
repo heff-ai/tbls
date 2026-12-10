@@ -136,7 +136,11 @@ impl Checker {
                 let method = *method;
                 self.member(base, prop, optional, method, loc)
             }
-            NodeKind::Slice { node: base, from, to } => {
+            NodeKind::Slice {
+                node: base,
+                from,
+                to,
+            } => {
                 let nt = self.visit(base)?;
                 if nt.is_unknown() {
                     return Ok(Nature::unknown());
@@ -578,7 +582,9 @@ impl Checker {
                     ),
                 };
                 if !ok {
-                    return Ok(self.error(loc, format!("invalid argument for {name} (type {tname})")));
+                    return Ok(
+                        self.error(loc, format!("invalid argument for {name} (type {tname})"))
+                    );
                 }
                 Ok(Nature::of(match name {
                     "float" => Ty::Float,

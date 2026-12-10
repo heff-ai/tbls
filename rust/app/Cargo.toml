@@ -12,5 +12,6 @@ path = "src/main.rs"
 [dependencies]
 clap = "4"
 cmd-rs = { path = "../cmd-rs" }
+cmdutil-rs = { path = "../cmdutil-rs" }
 
 [workspace]

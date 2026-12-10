@@ -36,7 +36,7 @@ State: `open`, `claimed by <session> <date>`, `done` (gate + replay results).
 | Wave | Unit | State | Notes |
 | ---: | --- | --- | --- |
 | 0 | `ddl/` | done (gate pass, 256/256 exact; not wired: helper, wired with the first command that reads views) | rust/ddl-rs |
-| 0 | `cmdutil/` | open | `--when` expression (expr-lang) |
+| 0 | `cmdutil/` | done: gate pass 570/570 exact; wired doc/out/lint/diff/coverage (false or failing `--when` answered in Rust); replay 545/545, fallback 97.2% | `crates/tbls-expr`: expr-lang v1.17.8 engine, 15,831 Go-checked cases |
 | 0 | `dict/` | folded into schema (ADR-008) | only export is an opaque constructor |
 | 0 | `internal/dburlscheme/` | folded into the DSN layer (ADR-008) | `init()` only, no exports |
 | 0 | `version/` | done: `rust/cmd-rs`, wired `version`; replay 545/545, fallback 99.8% | constants only (ADR-008) |

@@ -41,6 +41,35 @@ pub fn is_allowed_to_execute(when: &str, env: &BTreeMap<String, String>) -> Outc
     if when.is_empty() {
         return Outcome::Bool(true);
     }
+    // The pipeline recurses over the syntax tree (up to 10000 nodes deep, as
+    // in Go), so it runs on a thread with a generous stack.
+    std::thread::scope(|scope| {
+        let worker = std::thread::Builder::new()
+            .name("tbls-expr".into())
+            .stack_size(STACK_SIZE)
+            .spawn_scoped(scope, || evaluate(when, env));
+        match worker {
+            Ok(handle) => handle
+                .join()
+                .unwrap_or_else(|_| Outcome::Unsupported("internal error".into())),
+            // Short inputs cannot nest deeply; evaluate them in place.
+            Err(_) if when.len() <= INLINE_MAX_LEN => evaluate(when, env),
+            Err(e) => Outcome::Unsupported(format!("cannot start evaluation thread: {e}")),
+        }
+    })
+}
+
+/// Inputs this short are evaluated on the caller's stack if no thread can
+/// be started.
+const INLINE_MAX_LEN: usize = 256;
+
+/// Stack for the evaluation thread (reserved lazily by the OS).
+const STACK_SIZE: usize = 256 * 1024 * 1024;
+
+fn evaluate(when: &str, env: &BTreeMap<String, String>) -> Outcome {
+    if when.is_empty() {
+        return Outcome::Bool(true);
+    }
     let mut tree = match parser::parse(when) {
         Err(parser::Unsup(u)) => return Outcome::Unsupported(u),
         Ok(Err(e)) => return Outcome::Error(bind(when, e.from, &e.message)),
@@ -62,7 +91,9 @@ pub fn is_allowed_to_execute(when: &str, env: &BTreeMap<String, String>) -> Outc
         Ok(b) => Outcome::Bool(b),
         Err(eval::Fault::Panic { loc, msg }) => Outcome::Error(bind(when, loc, &msg)),
         Err(eval::Fault::Unsup(u)) => Outcome::Unsupported(u),
-        Err(eval::Fault::ChainNil) => Outcome::Unsupported("optional chain outside chain".into()),
+        Err(eval::Fault::ChainNil(_)) => {
+            Outcome::Unsupported("optional chain outside chain".into())
+        }
     }
 }
 

@@ -312,28 +312,26 @@ fn fold(node: &mut Node) -> Result<Option<bool>, FoldErr> {
                 _ => {}
             }
         }
-        NodeKind::Array(items) => {
-            if !items.is_empty() {
-                let mut vals = Vec::with_capacity(items.len());
-                for a in items.iter() {
-                    match &a.kind {
-                        NodeKind::Int(i) => vals.push(Value::Int(*i)),
-                        NodeKind::Float(f) => vals.push(Value::Float(*f)),
-                        NodeKind::Str(s) => vals.push(Value::s(s)),
-                        NodeKind::Bool(b) => vals.push(Value::Bool(*b)),
-                        _ => return Ok(None),
-                    }
+        NodeKind::Array(items) if !items.is_empty() => {
+            let mut vals = Vec::with_capacity(items.len());
+            for a in items.iter() {
+                match &a.kind {
+                    NodeKind::Int(i) => vals.push(Value::Int(*i)),
+                    NodeKind::Float(f) => vals.push(Value::Float(*f)),
+                    NodeKind::Str(s) => vals.push(Value::s(s)),
+                    NodeKind::Bool(b) => vals.push(Value::Bool(*b)),
+                    _ => return Ok(None),
                 }
-                patch(
-                    node,
-                    NodeKind::Const(Value::Arr {
-                        kind: ArrKind::Any,
-                        items: vals,
-                        is_nil: false,
-                    }),
-                );
-                return Ok(Some(true));
             }
+            patch(
+                node,
+                NodeKind::Const(Value::Arr {
+                    kind: ArrKind::Any,
+                    items: vals,
+                    is_nil: false,
+                }),
+            );
+            return Ok(Some(true));
         }
         _ => {}
     }

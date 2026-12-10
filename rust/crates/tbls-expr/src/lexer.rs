@@ -67,7 +67,11 @@ impl Token {
         if self.value.is_empty() {
             return Some(self.kind.name().to_string());
         }
-        Some(format!("{}({})", self.kind.name(), quote_bytes(&self.value)))
+        Some(format!(
+            "{}({})",
+            self.kind.name(),
+            quote_bytes(&self.value)
+        ))
     }
 }
 
@@ -102,7 +106,6 @@ pub enum Next {
     Token(Token),
     Eof,
     Err(LexError),
-    Unsupported(String),
 }
 
 pub struct Lexer<'a> {
@@ -110,7 +113,6 @@ pub struct Lexer<'a> {
     state: Option<State>,
     tokens: VecDeque<Token>,
     err: Option<LexError>,
-    unsupported: Option<String>,
     start: Pos,
     end: Pos,
     eof: bool,
@@ -125,7 +127,6 @@ impl<'a> Lexer<'a> {
             state: Some(State::Root),
             tokens: VecDeque::new(),
             err: None,
-            unsupported: None,
             start: Pos::default(),
             end: Pos::default(),
             eof: false,
@@ -134,13 +135,10 @@ impl<'a> Lexer<'a> {
 
     pub fn next_token(&mut self) -> Next {
         while let Some(st) = self.state {
-            if self.err.is_some() || !self.tokens.is_empty() || self.unsupported.is_some() {
+            if self.err.is_some() || !self.tokens.is_empty() {
                 break;
             }
             self.state = self.run(st);
-        }
-        if let Some(u) = &self.unsupported {
-            return Next::Unsupported(u.clone());
         }
         if let Some(e) = &self.err {
             return Next::Err(e.clone());
@@ -241,11 +239,11 @@ impl<'a> Lexer<'a> {
     fn backup(&mut self) {
         if self.eof {
             self.eof = false;
-        } else if self.end.rune > 0 {
-            if let Some(r) = self.src[..self.end.byte].chars().next_back() {
-                self.end.byte -= r.len_utf8();
-                self.end.rune -= 1;
-            }
+        } else if self.end.rune > 0
+            && let Some(r) = self.src[..self.end.byte].chars().next_back()
+        {
+            self.end.byte -= r.len_utf8();
+            self.end.rune -= 1;
         }
     }
 
@@ -468,9 +466,7 @@ impl<'a> Lexer<'a> {
             }
         }
         match self.word() {
-            "in" | "matches" | "contains" | "startsWith" | "endsWith" => {
-                self.emit(Kind::Operator)
-            }
+            "in" | "matches" | "contains" | "startsWith" | "endsWith" => self.emit(Kind::Operator),
             _ => self.end = end,
         }
         Some(State::Root)
@@ -490,7 +486,9 @@ impl<'a> Lexer<'a> {
     fn scan_escape(&mut self, quote: char) -> Option<char> {
         let ch = self.next();
         match ch {
-            Some(c) if matches!(c, 'a' | 'b' | 'f' | 'n' | 'r' | 't' | 'v' | '\\') || c == quote => {
+            Some(c)
+                if matches!(c, 'a' | 'b' | 'f' | 'n' | 'r' | 't' | 'v' | '\\') || c == quote =>
+            {
                 self.next()
             }
             Some('0'..='7') => self.scan_digits(ch, 8, 3),
@@ -623,10 +621,9 @@ impl std::fmt::Display for UnescapeError {
         match self {
             UnescapeError::Generic => write!(f, "unable to unescape string"),
             UnescapeError::Octal => write!(f, "unable to unescape octal sequence in string"),
-            UnescapeError::TrailingBackslash => write!(
-                f,
-                "unable to unescape string, found '\\' as last character"
-            ),
+            UnescapeError::TrailingBackslash => {
+                write!(f, "unable to unescape string, found '\\' as last character")
+            }
         }
     }
 }
@@ -829,7 +826,8 @@ pub fn unescape_bytes(value: &str) -> Result<Vec<u8>, UnescapeError> {
                 if !(b'0'..=b'7').contains(&s[0]) || !(b'0'..=b'7').contains(&s[1]) {
                     return Err(UnescapeError::Octal);
                 }
-                let v = u32::from(c - b'0') * 64 + u32::from(s[0] - b'0') * 8 + u32::from(s[1] - b'0');
+                let v =
+                    u32::from(c - b'0') * 64 + u32::from(s[0] - b'0') * 8 + u32::from(s[1] - b'0');
                 if v > 255 {
                     return Err(UnescapeError::Generic);
                 }

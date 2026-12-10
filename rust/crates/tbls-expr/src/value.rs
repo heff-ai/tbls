@@ -153,7 +153,7 @@ pub fn assert_fail(v: &Value, want: &str) -> Fail {
     ))
 }
 
-pub fn as_str<'a>(v: &'a Value) -> VResult<&'a [u8]> {
+pub fn as_str(v: &Value) -> VResult<&[u8]> {
     match v {
         Value::Str(s) => Ok(s),
         _ => Err(assert_fail(v, "string")),
@@ -455,7 +455,7 @@ pub fn to_float64(v: &Value) -> VResult<f64> {
 
 /// Go `int(f)` conversion; only the well-defined range is reproduced.
 pub fn go_f64_to_int(f: f64) -> VResult<i64> {
-    if f.is_finite() && f > -9.223_372_036_854_775_808e18 && f < 9.223_372_036_854_775_807e18 {
+    if f.is_finite() && f >= i64::MIN as f64 && f < -(i64::MIN as f64) {
         Ok(f.trunc() as i64)
     } else {
         unsup("float to int conversion out of range")

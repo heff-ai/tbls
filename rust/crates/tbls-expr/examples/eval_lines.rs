@@ -7,7 +7,9 @@ use std::io::{BufRead, Write};
 use tbls_expr::{Outcome, is_allowed_to_execute};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let path = std::env::args().nth(1).ok_or("usage: eval_lines ENV.json")?;
+    let path = std::env::args()
+        .nth(1)
+        .ok_or("usage: eval_lines ENV.json")?;
     let env: BTreeMap<String, String> = serde_json::from_str(&std::fs::read_to_string(path)?)?;
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();

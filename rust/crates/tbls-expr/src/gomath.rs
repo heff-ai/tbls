@@ -64,6 +64,9 @@ fn is_odd_int(x: f64) -> bool {
     xf == 0.0 && (xi as i64) & 1 == 1
 }
 
+/// 2^63 as f64.
+const TWO_63: f64 = 9_223_372_036_854_775_808_f64;
+
 pub fn pow(x: f64, y: f64) -> VResult<f64> {
     if y == 0.0 || x == 1.0 {
         return Ok(1.0);
@@ -120,7 +123,7 @@ pub fn pow(x: f64, y: f64) -> VResult<f64> {
     if yf != 0.0 && x < 0.0 {
         return Ok(f64::NAN);
     }
-    if yi >= 9.223_372_036_854_775_808e18 {
+    if yi >= TWO_63 {
         if x == -1.0 {
             return Ok(1.0);
         }

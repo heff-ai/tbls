@@ -109,40 +109,83 @@ fn posix_class(name: &str) -> Option<&'static str> {
 /// parseEscape for a single-character escape; `s` starts at the backslash.
 /// Returns (rune, bytes consumed).
 fn parse_escape(s: &str) -> Result<(char, usize), E> {
-    let mut it = s[1..].chars();
-    let Some(c) = it.next() else {
+    let mut t = &s[1..];
+    let Some(c) = t.chars().next() else {
         return Err(go_err("trailing backslash at end of expression", ""));
     };
-    let used = 1 + c.len_utf8();
-    if c.is_ascii() && !c.is_ascii_alphanumeric() {
-        return Ok((c, used));
-    }
+    t = &t[c.len_utf8()..];
+    let consumed = |t: &str| &s[..s.len() - t.len()];
     match c {
+        '1'..='7' if !t.starts_with(|d: char| ('0'..='7').contains(&d)) => {}
         '0'..='7' => {
-            let next = s[used..].chars().next();
-            if c == '0' || next.is_some_and(|d| ('0'..='7').contains(&d)) {
-                return Err(E::Unsup("octal escape".into()));
+            let mut r = c as u32 - '0' as u32;
+            for _ in 1..3 {
+                match t.as_bytes().first() {
+                    Some(&d) if (b'0'..=b'7').contains(&d) => {
+                        r = r * 8 + u32::from(d - b'0');
+                        t = &t[1..];
+                    }
+                    _ => break,
+                }
             }
+            let ch = char::from_u32(r).ok_or_else(|| E::Unsup("octal".into()))?;
+            return Ok((ch, s.len() - t.len()));
         }
         'x' => {
-            let rest = &s[used..];
-            let b = rest.as_bytes();
-            if b.len() >= 2 && b[0].is_ascii_hexdigit() && b[1].is_ascii_hexdigit() {
-                let v = u32::from_str_radix(&rest[..2], 16).map_err(|_| E::Unsup("hex".into()))?;
-                let ch = char::from_u32(v).ok_or_else(|| E::Unsup("hex".into()))?;
-                return Ok((ch, used + 2));
+            let Some(c) = t.chars().next() else {
+                return Err(go_err("invalid escape sequence", consumed(t)));
+            };
+            t = &t[c.len_utf8()..];
+            if c == '{' {
+                let mut nhex = 0;
+                let mut r: u32 = 0;
+                loop {
+                    let Some(c) = t.chars().next() else {
+                        return Err(go_err("invalid escape sequence", consumed(t)));
+                    };
+                    t = &t[c.len_utf8()..];
+                    if c == '}' {
+                        break;
+                    }
+                    let Some(v) = c.to_digit(16) else {
+                        return Err(go_err("invalid escape sequence", consumed(t)));
+                    };
+                    r = r * 16 + v;
+                    if r > 0x10FFFF {
+                        return Err(go_err("invalid escape sequence", consumed(t)));
+                    }
+                    nhex += 1;
+                }
+                if nhex == 0 {
+                    return Err(go_err("invalid escape sequence", consumed(t)));
+                }
+                // Surrogates are valid runes for the Go parser.
+                let ch = char::from_u32(r).ok_or_else(|| E::Unsup("surrogate escape".into()))?;
+                return Ok((ch, s.len() - t.len()));
             }
-            return Err(E::Unsup("hex escape form".into()));
+            let x = c.to_digit(16);
+            let y = match t.chars().next() {
+                Some(c2) => {
+                    t = &t[c2.len_utf8()..];
+                    c2.to_digit(16)
+                }
+                None => None,
+            };
+            if let (Some(x), Some(y)) = (x, y) {
+                let ch = char::from_u32(x * 16 + y).ok_or_else(|| E::Unsup("hex".into()))?;
+                return Ok((ch, s.len() - t.len()));
+            }
         }
-        'a' => return Ok(('\u{7}', used)),
-        'f' => return Ok(('\u{c}', used)),
-        'n' => return Ok(('\n', used)),
-        'r' => return Ok(('\r', used)),
-        't' => return Ok(('\t', used)),
-        'v' => return Ok(('\u{b}', used)),
+        'a' => return Ok(('\u{7}', s.len() - t.len())),
+        'f' => return Ok(('\u{c}', s.len() - t.len())),
+        'n' => return Ok(('\n', s.len() - t.len())),
+        'r' => return Ok(('\r', s.len() - t.len())),
+        't' => return Ok(('\t', s.len() - t.len())),
+        'v' => return Ok(('\u{b}', s.len() - t.len())),
+        c if c.is_ascii() && !c.is_ascii_alphanumeric() => return Ok((c, s.len() - t.len())),
         _ => {}
     }
-    Err(go_err("invalid escape sequence", &s[..used]))
+    Err(go_err("invalid escape sequence", consumed(t)))
 }
 
 fn parse_repeat_spec(s: &str) -> Option<(i64, i64, usize)> {
@@ -232,11 +275,9 @@ fn translate(pat: &str) -> Result<String, E> {
                         if !valid {
                             return Err(go_err("invalid named capture", &t[..=end]));
                         }
-                        if name.as_bytes()[0].is_ascii_digit() {
-                            return Err(E::Unsup("capture name starting with digit".into()));
-                        }
                         frames.push(Frame {
-                            open: format!("(?P<{name}>"),
+                            // Names do not affect matching (and Go allows duplicates).
+                            open: "(".to_string(),
                             alts: Vec::new(),
                             items: Vec::new(),
                             saved_ci: ci,
@@ -400,7 +441,7 @@ fn translate(pat: &str) -> Result<String, E> {
                             continue;
                         }
                         Some((min, max, used)) => {
-                            if min < 0 || min > 1000 || max > 1000 || (max >= 0 && min > max) {
+                            if !(0..=1000).contains(&min) || max > 1000 || (max >= 0 && min > max) {
                                 return Err(go_err("invalid repeat count", &t[..used]));
                             }
                             (min, max, &t[used..], &t[..used])
@@ -427,12 +468,12 @@ fn translate(pat: &str) -> Result<String, E> {
                         &before[..used],
                     ));
                 }
-                let Some(sub) = frame.items.pop() else {
+                // Flag groups such as `(?i)` push nothing in Go, so the
+                // operator applies to the last real operand before them.
+                let Some(idx) = frame.items.iter().rposition(|p| !p.is_flag) else {
                     return Err(E::Unsup("internal".into()));
                 };
-                if sub.is_flag {
-                    return Err(E::Unsup("repetition after flag group".into()));
-                }
+                let sub = frame.items.remove(idx);
                 let node = if c0 == '{' {
                     RNode::Repeat(min, max, Box::new(sub.node))
                 } else {
@@ -441,11 +482,14 @@ fn translate(pat: &str) -> Result<String, E> {
                 if c0 == '{' && (min >= 2 || max >= 2) && !repeat_is_valid(&node, 1000) {
                     return Err(go_err("invalid repeat count", &before[..used]));
                 }
-                frame.items.push(Piece {
-                    text: format!("{}{}{}", sub.text, op_text, lazy),
-                    node,
-                    is_flag: false,
-                });
+                frame.items.insert(
+                    idx,
+                    Piece {
+                        text: format!("(?:{}){}{}", sub.text, op_text, lazy),
+                        node,
+                        is_flag: false,
+                    },
+                );
                 repeat = Some(before);
                 t = after;
             }
@@ -471,7 +515,24 @@ fn translate(pat: &str) -> Result<String, E> {
                     }
                     match b[1] {
                         b'C' => return Err(go_err("invalid escape sequence", &t[..2])),
-                        b'Q' => return Err(E::Unsup("\\Q".into())),
+                        b'Q' => {
+                            // \Q...\E: everything up to \E is literal.
+                            let rest = &t[2..];
+                            let (lit, after) = match rest.find("\\E") {
+                                Some(i) => (&rest[..i], &rest[i + 2..]),
+                                None => (rest, ""),
+                            };
+                            for c in lit.chars() {
+                                frame.items.push(Piece {
+                                    text: esc(c),
+                                    node: RNode::Leaf,
+                                    is_flag: false,
+                                });
+                            }
+                            t = after;
+                            last_repeat = None;
+                            continue;
+                        }
                         b'p' | b'P' => return Err(E::Unsup("unicode class".into())),
                         _ => {}
                     }
@@ -563,7 +624,8 @@ fn parse_class(s: &str) -> Result<(String, usize), E> {
         if t.starts_with("\\p") || t.starts_with("\\P") {
             return Err(E::Unsup("unicode class".into()));
         }
-        if t.len() >= 2 && t.starts_with('\\')
+        if t.len() >= 2
+            && t.starts_with('\\')
             && let Some((set, neg)) = perl_class(t.as_bytes()[1] as char)
         {
             if neg {

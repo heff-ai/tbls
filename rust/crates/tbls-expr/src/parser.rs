@@ -21,7 +21,7 @@ type N = Option<Box<Node>>;
 
 const MAX_NODES: usize = 10_000;
 /// Recursion guard so deeply nested input cannot overflow the Rust stack.
-const MAX_DEPTH: usize = 150;
+const MAX_DEPTH: usize = 6000;
 
 const PREDICATES: &[&str] = &[
     "all",
@@ -145,7 +145,10 @@ fn is_comparison(op: &str) -> bool {
 }
 
 fn allowed_negate_suffix(op: &str) -> bool {
-    matches!(op, "contains" | "matches" | "startsWith" | "endsWith" | "in")
+    matches!(
+        op,
+        "contains" | "matches" | "startsWith" | "endsWith" | "in"
+    )
 }
 
 fn is_valid_identifier(s: &str) -> bool {
@@ -232,7 +235,6 @@ impl<'a> Parser<'a> {
                     message: e.message,
                 })
             }
-            Next::Unsupported(u) => return Err(Unsup(u)),
         }
         Ok(())
     }
@@ -527,7 +529,14 @@ impl<'a> Parser<'a> {
                 node = match (node.take(), e2) {
                     (Some(c), Some(b)) => {
                         let a = c.clone();
-                        self.create(NodeKind::Cond { cond: c, e1: a, e2: b }, loc)
+                        self.create(
+                            NodeKind::Cond {
+                                cond: c,
+                                e1: a,
+                                e2: b,
+                            },
+                            loc,
+                        )
                     }
                     _ => {
                         self.create_nil();
@@ -597,7 +606,8 @@ impl<'a> Parser<'a> {
                         if self.current.is_v(Kind::Bracket, "(") {
                             node = self.parse_call(token, vec![], true)?;
                         } else {
-                            node = self.create(NodeKind::Ident(token.val().to_string()), token.from);
+                            node =
+                                self.create(NodeKind::Ident(token.val().to_string()), token.from);
                             if node.is_none() {
                                 return Ok(None);
                             }
@@ -701,29 +711,35 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_call(&mut self, token: Token, mut arguments: Vec<N>, check_overrides: bool) -> PResult<N> {
+    fn parse_call(
+        &mut self,
+        token: Token,
+        mut arguments: Vec<N>,
+        check_overrides: bool,
+    ) -> PResult<N> {
         let name = token.val().to_string();
         // Config.IsOverridden: only `Env` (a field of the environment struct).
         let is_overridden = check_overrides && name == "Env";
         if PREDICATES.contains(&name.as_str()) && !is_overridden {
             return Err(Unsup(format!("predicate builtin {name}")));
         }
-        let node;
         if BUILTINS.contains(&name.as_str()) && !is_overridden {
             let args = self.parse_arguments(arguments)?;
-            node = self.make_with_args(args, |args| NodeKind::Builtin {
-                name: name.clone(),
+            return Ok(self.make_with_args(
                 args,
-            }, token.from);
-        } else {
-            let callee = self.create(NodeKind::Ident(name.clone()), token.from);
-            let Some(callee) = callee else {
-                return Ok(None);
-            };
-            let args = self.parse_arguments(std::mem::take(&mut arguments))?;
-            node = self.make_with_args(args, |args| NodeKind::Call { callee, args }, token.from);
+                |args| NodeKind::Builtin {
+                    name: name.clone(),
+                    args,
+                },
+                token.from,
+            ));
         }
-        Ok(node)
+        let callee = self.create(NodeKind::Ident(name.clone()), token.from);
+        let Some(callee) = callee else {
+            return Ok(None);
+        };
+        let args = self.parse_arguments(std::mem::take(&mut arguments))?;
+        Ok(self.make_with_args(args, |args| NodeKind::Call { callee, args }, token.from))
     }
 
     fn make_with_args(
@@ -794,7 +810,10 @@ impl<'a> Parser<'a> {
                 }
             }
             let key: N;
-            if self.current.is(Kind::Number) || self.current.is(Kind::String) || self.current.is(Kind::Identifier) {
+            if self.current.is(Kind::Number)
+                || self.current.is(Kind::String)
+                || self.current.is(Kind::Identifier)
+            {
                 let s = self.current.val().to_string();
                 let loc = self.current.from;
                 key = self.create(NodeKind::Str(s), loc);
@@ -854,7 +873,8 @@ impl<'a> Parser<'a> {
                 {
                     self.error("expected name".into());
                 }
-                let property = self.create(NodeKind::Str(prop_token.val().to_string()), prop_token.from);
+                let property =
+                    self.create(NodeKind::Str(prop_token.val().to_string()), prop_token.from);
                 let Some(property) = property else {
                     return Ok(None);
                 };
@@ -868,7 +888,9 @@ impl<'a> Parser<'a> {
                 // createMemberNode
                 self.node_count += 1;
                 if self.node_count > MAX_NODES {
-                    self.error("compilation failed: expression exceeds maximum allowed nodes".into());
+                    self.error(
+                        "compilation failed: expression exceeds maximum allowed nodes".into(),
+                    );
                     return Ok(None);
                 }
                 if self.err.is_some() {
@@ -938,7 +960,14 @@ impl<'a> Parser<'a> {
                         self.create_nil();
                         None
                     } else {
-                        self.create(NodeKind::Slice { node: n, from: None, to }, postfix.from)
+                        self.create(
+                            NodeKind::Slice {
+                                node: n,
+                                from: None,
+                                to,
+                            },
+                            postfix.from,
+                        )
                     }
                 }
                 None => {
@@ -960,9 +989,14 @@ impl<'a> Parser<'a> {
                 to = self.parse_expression(0)?;
             }
             let made = match (node, from) {
-                (Some(n), Some(f)) if self.err.is_none() => {
-                    self.create(NodeKind::Slice { node: n, from: Some(f), to }, postfix.from)
-                }
+                (Some(n), Some(f)) if self.err.is_none() => self.create(
+                    NodeKind::Slice {
+                        node: n,
+                        from: Some(f),
+                        to,
+                    },
+                    postfix.from,
+                ),
                 _ => {
                     self.create_nil();
                     None

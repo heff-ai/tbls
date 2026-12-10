@@ -21,6 +21,19 @@
         "version"
       ],
       "switch": "RUST_ANYTHING_UNIT_CMD"
+    },
+    {
+      "name": "cmdutil",
+      "crate": "cmdutil-rs",
+      "path": "../cmdutil-rs",
+      "commands": [
+        "doc",
+        "out",
+        "lint",
+        "diff",
+        "coverage"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_CMDUTIL"
     }
   ]
 }
