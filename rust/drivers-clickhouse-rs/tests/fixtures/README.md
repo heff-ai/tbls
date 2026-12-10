@@ -43,6 +43,6 @@ then `probe analyze clickhouse://default@127.0.0.1:19000/testdb`; the proxy writ
   with two missing views.
 - ClickHouse 24.4 checks the hello's default database after the addendum: the exception
   arrives in answer to the ping, then the server closes the connection.
-- The driver's results come in one block each (ClickHouse merges sorted results; 10,000
+- The driver's results come in one block each (ClickHouse merges sorted results; the 2,500
   column rows of `14_many` included); `tests/live.rs` checks a streamed multi-block result
   separately.
