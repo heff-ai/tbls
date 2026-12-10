@@ -64,8 +64,12 @@ pipeline (datasource + a driver + schema + config + output) is ported for at lea
 1. ADR-002, ADR-003, ADR-004, ADR-006 were taken as defaults overnight: confirm or change.
 2. Cloud drivers (BigQuery, Spanner, Snowflake, Databricks, Redshift): how to prove them
    (recorded fixtures, emulators, or keep falling back / waive)?
-3. SVG/PNG ER diagrams come from Graphviz (go-graphviz, WASM). A Rust port needs a Graphviz
-   that renders byte-identical SVG: link the C library, or shell out to `dot`?
+3. ER diagrams ([research](research/github.com-goccy-go-graphviz.md)): SVG can be byte
+   identical by embedding go-graphviz's own `graphviz.wasm` (Graphviz 12.1.2) and running it with
+   wasmi (checked on all 10 dot goldens). PNG/JPG are drawn and encoded by Go libraries whose
+   bytes change with the Go version (1.26 vs 1.27 differ), so exact PNG bytes would mean porting
+   ~20k lines. Proposed bar: identical decoded pixels against a pinned linux/amd64 Go 1.27.3
+   reference. Needs the user's decision.
 
 ## Out of scope
 
