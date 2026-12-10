@@ -29,8 +29,10 @@ db.adminCommand({listDatabases: 1, nameOnly: true}).databases.forEach(function (
 
 def shell(script):
     r = subprocess.run(MONGO, input=script.encode(), capture_output=True)
-    if r.returncode != 0 or r.stderr.strip():
-        sys.exit(f"mongo shell failed: {r.stdout.decode()} {r.stderr.decode()}")
+    out = r.stdout.decode()
+    bad = ("uncaught exception", '"ok" : 0', "WriteError", "Error:")
+    if r.returncode != 0 or r.stderr.strip() or any(b in out for b in bad):
+        sys.exit(f"mongo shell failed: {out} {r.stderr.decode()}")
 
 
 def main():

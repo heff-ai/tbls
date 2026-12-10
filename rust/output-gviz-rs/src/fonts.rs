@@ -1,27 +1,24 @@
-//! Fonts of the PNG/JPG images: the bundled faces and `er.font`.
+//! Fonts of the PNG/JPG images: the bundled faces and `er.font` (ADR-014).
 //!
-//! The layout measures text with Graphviz's built-in metric tables (as C Graphviz built
-//! without Pango, and as go-graphviz did): `Arial` with Arial's metrics, `Arial Bold` (no
-//! table of that name) with Times'. The drawing uses metric-compatible faces bundled in the
-//! crate, Arimo Regular and Arimo Bold (SIL OFL 1.1, `fonts/OFL.txt`):
+//! The raster layout measures every text with the faces it is drawn with
+//! ([`crate::measure`]), so text fits its cells whatever the font. SVG output keeps
+//! Graphviz's built-in metric tables and is not affected by anything here.
 //!
-//! - `Arial`, `Helvetica` and the generic families: Arimo Regular (Arial's metrics, the
-//!   same face graphviz-pure-raster draws `Arial` with);
-//! - `Arial Bold` (the face tbls' templates give table names): Arimo Bold, which is how
-//!   Pango (cairo/Pango Graphviz builds) reads the name `Arial Bold`: family Arial, weight
-//!   bold.
-//!
-//! `er.font` (Go `getFaceFunc`): a font file path, or a keyword matched against the system
-//! fonts (`ffff.FuzzyFindPath`), resolved with Go's rules and error messages. It draws
-//! every character the bundled faces lack (Japanese, Chinese, Korean, ...), in table names
-//! too. go-graphviz's font loader drew all text with it; here Latin, Greek and Cyrillic
-//! text keeps the Arial-metric faces, because the layout measured it with Arial's metrics:
-//! drawn with the custom font (M+ 1p in `testdata/font_test_tbls.yml` is wider), it ran
-//! past its cell and over the next text.
+//! - Without `er.font`: bundled Arimo Regular and Bold (SIL OFL 1.1, `fonts/OFL.txt`,
+//!   Arial's metrics). `Arial`, `Helvetica`, `Times` and the generic families resolve to
+//!   Arimo, regular or bold by weight; `Arial Bold` (the face tbls' templates give table
+//!   names) to Arimo Bold, which is how Pango reads that name: family Arial, weight bold.
+//! - With `er.font` (Go `getFaceFunc`: a font file path, or a keyword matched against the
+//!   system fonts, `ffff.FuzzyFindPath`, resolved with Go's rules and error messages):
+//!   every family the DOT names (`Arial`, `Arial Bold`, the PostScript and generic names)
+//!   resolves to that font, as go-graphviz's font loader drew all text with it. The
+//!   bundled faces only draw characters the font lacks. Bold text (`Arial Bold`,
+//!   `font-weight` bold) uses the font's own weight when it is bold, its `wght` axis when
+//!   it is a variable font, else a synthetic bold ([`Bold::Synthetic`]).
 
 use crate::fuzzy;
 use crate::gostd::{self, go_err};
-use resvg::usvg::fontdb;
+use resvg::usvg::{self, fontdb};
 use schema_rs::{Error, Result};
 use std::sync::Arc;
 
@@ -30,18 +27,44 @@ const ARIMO_REGULAR: &[u8] = include_bytes!("../fonts/Arimo-Regular.ttf");
 /// Arimo Bold (wght 700 instance of Arimo[wght].ttf 1.341, subset), SIL OFL 1.1.
 const ARIMO_BOLD: &[u8] = include_bytes!("../fonts/Arimo-Bold.ttf");
 
-/// Family names that resolve to Arimo Regular.
-const REGULAR_ALIASES: &[&str] = &[
+/// Family names the bundled faces are drawn for without `er.font`, and `er.font` with it
+/// (with [`BOLD_FAMILY`]).
+const ALIASES: &[&str] = &[
     "Arial",
     "Helvetica",
     "Times",
     "Times-Roman",
     "Times New Roman",
 ];
-/// Family name of the bundled bold face (tbls' `<font face="Arial Bold">`).
+/// Family name of the bold face (tbls' `<font face="Arial Bold">`).
 pub const BOLD_FAMILY: &str = "Arial Bold";
 /// The family the custom font is registered under.
 pub const CUSTOM_FAMILY: &str = "tbls er.font";
+/// The family of the bundled faces (their own name).
+const BUNDLED_FAMILY: &str = "Arimo";
+
+/// How bold text is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bold {
+    /// A bold face of the family: bundled Arimo Bold, or an `er.font` that is bold itself.
+    Face,
+    /// `er.font` is a variable font with a `wght` axis: bold text gets `font-weight="bold"`
+    /// and resvg draws the font's weight-700 instance.
+    Variable,
+    /// `er.font` has one static, non-bold face: bold text is emboldened as FreeType (and so
+    /// cairo/Pango) does, the outline thickened by 1/24 em (a stroke of that width in the
+    /// text's colour) and every advance but the last widened by it (`letter-spacing`).
+    Synthetic,
+}
+
+/// The fonts a raster image is drawn and measured with.
+#[derive(Debug, Clone)]
+pub struct Drawing {
+    pub db: Arc<fontdb::Database>,
+    pub bold: Bold,
+    /// The family of text without a `font-family`.
+    pub default_family: &'static str,
+}
 
 /// The font `er.font` named, read from disk.
 #[derive(Debug, Clone)]
@@ -88,49 +111,70 @@ fn loads(data: &[u8]) -> bool {
 
 /// The font database the raster images are drawn with.
 pub fn database(custom: Option<&CustomFont>) -> Arc<fontdb::Database> {
-    let mut db = fontdb::Database::new();
-    let add =
-        |db: &mut fontdb::Database, data: Arc<Vec<u8>>, aliases: &[&str], first_only: bool| {
-            let ids = db.load_font_source(fontdb::Source::Binary(data));
-            for (n, id) in ids.into_iter().enumerate() {
-                let Some(mut info) = db.face(id).cloned() else {
-                    continue;
-                };
-                db.remove_face(id);
-                if first_only && n > 0 {
-                    // freetype's truetype.Parse reads the first font of a collection only.
-                    continue;
-                }
-                let lang = info
-                    .families
-                    .first()
-                    .map_or(fontdb::Language::English_UnitedStates, |f| f.1);
-                // The aliases go first: fontdb matches a family by any of its names, and the
-                // first one is what usvg reports.
-                let mut families: Vec<(String, fontdb::Language)> =
-                    aliases.iter().map(|a| ((*a).to_string(), lang)).collect();
-                families.append(&mut info.families);
-                info.families = families;
-                db.push_face_info(info);
-            }
+    drawing(custom).db
+}
+
+/// Adds the faces of `data` to `db` with `aliases` before their own family names (fontdb
+/// matches a family by any of its names; the first one is what usvg reports). Returns the
+/// ids and face indexes added.
+fn add_faces(
+    db: &mut fontdb::Database,
+    data: Arc<Vec<u8>>,
+    aliases: &[&str],
+    first_only: bool,
+) -> Vec<(fontdb::ID, u32)> {
+    let mut added = Vec::new();
+    let ids = db.load_font_source(fontdb::Source::Binary(data));
+    for (n, id) in ids.into_iter().enumerate() {
+        let Some(mut info) = db.face(id).cloned() else {
+            continue;
         };
-    add(
-        &mut db,
-        Arc::new(ARIMO_REGULAR.to_vec()),
-        REGULAR_ALIASES,
-        false,
-    );
-    add(
-        &mut db,
-        Arc::new(ARIMO_BOLD.to_vec()),
-        &[BOLD_FAMILY],
-        false,
-    );
-    if let Some(c) = custom {
-        // Last, so it is the face usvg's fallback finds for a character the bundled
-        // faces lack.
-        add(&mut db, c.data.clone(), &[CUSTOM_FAMILY], true);
+        db.remove_face(id);
+        if first_only && n > 0 {
+            // freetype's truetype.Parse reads the first font of a collection only.
+            continue;
+        }
+        let lang = info
+            .families
+            .first()
+            .map_or(fontdb::Language::English_UnitedStates, |f| f.1);
+        let mut families: Vec<(String, fontdb::Language)> =
+            aliases.iter().map(|a| ((*a).to_string(), lang)).collect();
+        families.append(&mut info.families);
+        info.families = families;
+        let index = info.index;
+        added.push((db.push_face_info(info), index));
     }
+    added
+}
+
+/// The fonts of a raster image: the bundled faces, and `er.font` for every family when it
+/// is set (the bundled faces then only draw what it lacks: usvg's fallback takes the
+/// first face, in this order, that has the character).
+pub fn drawing(custom: Option<&CustomFont>) -> Drawing {
+    let mut db = fontdb::Database::new();
+    let (bold, default_family) = match custom {
+        None => {
+            let mut bold_aliases = ALIASES.to_vec();
+            bold_aliases.insert(0, BOLD_FAMILY);
+            add_faces(&mut db, Arc::new(ARIMO_REGULAR.to_vec()), ALIASES, false);
+            add_faces(&mut db, Arc::new(ARIMO_BOLD.to_vec()), &bold_aliases, false);
+            (Bold::Face, BUNDLED_FAMILY)
+        }
+        Some(c) => {
+            let mut aliases = vec![CUSTOM_FAMILY, BOLD_FAMILY];
+            aliases.extend_from_slice(ALIASES);
+            let faces = add_faces(&mut db, c.data.clone(), &aliases, true);
+            add_faces(&mut db, Arc::new(ARIMO_REGULAR.to_vec()), &[], false);
+            add_faces(&mut db, Arc::new(ARIMO_BOLD.to_vec()), &[], false);
+            let bold = match faces.first() {
+                Some((id, _)) if db.face(*id).is_some_and(|f| f.weight.0 >= 600) => Bold::Face,
+                Some((_, index)) if has_wght_axis(&c.data, *index) => Bold::Variable,
+                _ => Bold::Synthetic,
+            };
+            (bold, CUSTOM_FAMILY)
+        }
+    };
     for set in [
         fontdb::Database::set_serif_family,
         fontdb::Database::set_sans_serif_family,
@@ -138,9 +182,116 @@ pub fn database(custom: Option<&CustomFont>) -> Arc<fontdb::Database> {
         fontdb::Database::set_cursive_family,
         fontdb::Database::set_fantasy_family,
     ] {
-        set(&mut db, "Arimo".to_string());
+        set(&mut db, default_family.to_string());
     }
-    Arc::new(db)
+    Drawing {
+        db: Arc::new(db),
+        bold,
+        default_family,
+    }
+}
+
+/// Whether the face `index` of `data` is a variable font whose `wght` axis reaches bold
+/// (600 or more): its `fvar` table (OpenType 1.9 `fvar`, axis records of `axisSize` bytes:
+/// tag, minValue, defaultValue, maxValue as 16.16 fixed).
+fn has_wght_axis(data: &[u8], index: u32) -> bool {
+    let wght = || -> Option<bool> {
+        let start = if u32_at(data, 0)? == 0x7474_6366 {
+            u32_at(data, 12 + 4 * usize::try_from(index).ok()?)? as usize
+        } else {
+            0
+        };
+        let tables = usize::from(u16_at(data, start + 4)?);
+        let fvar = (0..tables).find_map(|i| {
+            let rec = start + 12 + 16 * i;
+            (data.get(rec..rec + 4)? == b"fvar").then(|| u32_at(data, rec + 8))?
+        })? as usize;
+        let axes = fvar + usize::from(u16_at(data, fvar + 4)?);
+        let count = usize::from(u16_at(data, fvar + 8)?);
+        let size = usize::from(u16_at(data, fvar + 10)?);
+        Some((0..count).any(|i| {
+            let a = axes + i * size;
+            data.get(a..a + 4) == Some(b"wght".as_slice())
+                && u32_at(data, a + 12).is_some_and(|max| (max >> 16) >= 600)
+        }))
+    };
+    wght().unwrap_or(false)
+}
+
+/// Whether a `<text>` with these `font-family` and `font-weight` values is bold.
+fn is_bold(family: Option<&str>, weight: Option<&str>) -> bool {
+    let first = family.and_then(|f| f.split(',').next()).map(str::trim);
+    first.is_some_and(|f| f.eq_ignore_ascii_case(BOLD_FAMILY))
+        || match weight.map(str::trim) {
+            Some("bold" | "bolder") => true,
+            Some(w) => w.parse::<u16>().is_ok_and(|w| w >= 600),
+            None => false,
+        }
+}
+
+/// The value of attribute `name` in the start tag `tag`.
+pub(crate) fn tag_attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    let k = format!(" {name}=\"");
+    let i = tag.find(&k)? + k.len();
+    let j = tag[i..].find('"')? + i;
+    Some(&tag[i..j])
+}
+
+/// The SVG Graphviz wrote with the attributes [`Bold::Variable`] and [`Bold::Synthetic`]
+/// add to its bold `<text>` elements. The layout measures text through the same function
+/// ([`crate::measure`]), so what is drawn is what was measured.
+pub fn style_text(svg: &str, bold: Bold) -> std::borrow::Cow<'_, str> {
+    if bold == Bold::Face || !svg.contains("<text") {
+        return std::borrow::Cow::Borrowed(svg);
+    }
+    let mut out = String::with_capacity(svg.len() + 256);
+    let mut last = 0;
+    let mut from = 0;
+    while let Some(i) = svg[from..].find("<text").map(|i| i + from) {
+        let Some(close) = svg[i..].find('>').map(|j| j + i) else {
+            break;
+        };
+        from = close;
+        let tag = &svg[i..close];
+        let weight = tag_attr(tag, "font-weight");
+        if !is_bold(tag_attr(tag, "font-family"), weight) {
+            continue;
+        }
+        let at = i + "<text".len();
+        out.push_str(&svg[last..at]);
+        last = at;
+        match bold {
+            Bold::Variable if weight.is_none() => out.push_str(" font-weight=\"bold\""),
+            Bold::Synthetic => {
+                let size = tag_attr(tag, "font-size")
+                    .and_then(|s| s.trim().parse::<f64>().ok())
+                    .filter(|s| s.is_finite() && *s > 0.0)
+                    .unwrap_or(14.0);
+                let colour = tag_attr(tag, "fill").unwrap_or("#000000");
+                let w = size / 24.0;
+                out.push_str(&format!(
+                    " stroke=\"{colour}\" stroke-width=\"{w:.4}\" stroke-linejoin=\"round\" letter-spacing=\"{w:.4}\""
+                ));
+            }
+            _ => {}
+        }
+    }
+    out.push_str(&svg[last..]);
+    std::borrow::Cow::Owned(out)
+}
+
+/// usvg's options for drawing (and measuring) with `fonts`: no `<image>` is resolved,
+/// neither a file nor a `data:` URL.
+pub fn usvg_options(fonts: &Drawing) -> usvg::Options<'static> {
+    usvg::Options {
+        fontdb: fonts.db.clone(),
+        font_family: fonts.default_family.to_string(),
+        image_href_resolver: usvg::ImageHrefResolver {
+            resolve_data: Box::new(|_, _, _| None),
+            resolve_string: Box::new(|_, _| None),
+        },
+        ..usvg::Options::default()
+    }
 }
 
 // ------------------------------------------------------------------ ffff.FuzzyFindPath

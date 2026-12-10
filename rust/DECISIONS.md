@@ -204,6 +204,9 @@ Decisions:
 Consequences: `rust-anything app replay .` (no `--build`) now replays the front door. The
 `doc` cases for the other databases, PNG and font still hold go-graphviz images until their drivers
 are wired; they are re-recorded then, under the same check.
+Re-record log: (2) 2026-12-10, after wiring the Postgres/MySQL/MSSQL/ClickHouse drivers: against
+commit 35f6442, only 246 ER image files changed (22 `doc` cases incl. PNG and font), replay 545/545,
+no noise. The PNG cases change once more when ADR-014 (er.font measured layout) lands.
 
 ## ADR-014: `er.font` draws all text, and the layout is measured with it
 Status: accepted (2026-12-10, by the user); supersedes the `er.font` part of ADR-013

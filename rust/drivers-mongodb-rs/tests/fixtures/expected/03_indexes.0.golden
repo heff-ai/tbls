@@ -179,6 +179,13 @@
           "table": null,
           "columns": null,
           "comment": "Non-unique, Version 2"
+        },
+        {
+          "name": "decimal_key",
+          "def": "{\"ts\": {\"$numberDecimal\":\"-1\"}}",
+          "table": null,
+          "columns": null,
+          "comment": "Non-unique, Version 2"
         }
       ]
     }

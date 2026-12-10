@@ -23,9 +23,3 @@ tblsm_types.alltypes	str	1	4049000000000000
 tblsm_types.alltypes	ts	1	4049000000000000
 tblsm_types.alltypes	undef	1	4049000000000000
 tblsm_types.alltypes	uuid	1	4049000000000000
-tblsm_types.mixed	_id	4	4059000000000000
-tblsm_types.mixed	v	4	4059000000000000
-tblsm_types.mixed	w	3	4052c00000000000
-tblsm_types.mixed	x	2	4049000000000000
-tblsm_types.mixed	y	2	4049000000000000
-tblsm_types.mixed	z	1	4039000000000000

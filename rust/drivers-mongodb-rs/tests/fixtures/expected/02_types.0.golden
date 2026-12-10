@@ -140,52 +140,6 @@
           "comment": "Non-unique, Version 2"
         }
       ]
-    },
-    {
-      "name": "tblsm_types.mixed",
-      "type": "collection",
-      "comment": "Count of documents is 4",
-      "columns": [
-        {
-          "name": "_id",
-          "type": "string",
-          "nullable": false
-        },
-        {
-          "name": "v",
-          "type": "array",
-          "nullable": false
-        },
-        {
-          "name": "w",
-          "type": "document",
-          "nullable": false
-        },
-        {
-          "name": "x",
-          "type": "float64",
-          "nullable": false
-        },
-        {
-          "name": "y",
-          "type": "bool",
-          "nullable": false
-        },
-        {
-          "name": "z",
-          "type": "datetime",
-          "nullable": false
-        }
-      ],
-      "indexes": [
-        {
-          "name": "_id_",
-          "def": "{\"_id\": {\"$numberInt\":\"1\"}}",
-          "table": null,
-          "columns": null,
-          "comment": "Non-unique, Version 2"
-        }
-      ]
     }
   ],
   "driver": {

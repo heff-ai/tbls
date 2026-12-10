@@ -20,4 +20,4 @@ d.c.createIndex({a: 1, n: 1}, {hidden: true, name: "hidden"});
 d.c.createIndex({t: 1, a: 1}, {v: 1, name: "v1"});
 d.c.createIndex({a: 2.5}, {name: "fractional"});
 d.c.createIndex({b: -1.0, "n.m": 1e+21}, {name: "big_double"});
-d.c.createIndex({a: NumberDecimal("1")}, {name: "decimal_key"});
+d.c.createIndex({ts: NumberDecimal("-1")}, {name: "decimal_key"});

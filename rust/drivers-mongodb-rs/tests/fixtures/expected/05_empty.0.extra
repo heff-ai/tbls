@@ -1,4 +1,4 @@
-tblsm_empty.validated	_id	1	4059000000000000
-tblsm_empty.validated	a	1	4059000000000000
 tblsm_empty.capped	_id	2	4059000000000000
 tblsm_empty.capped	a	2	4059000000000000
+tblsm_empty.validated	_id	1	4059000000000000
+tblsm_empty.validated	a	1	4059000000000000

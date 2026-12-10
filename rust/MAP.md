@@ -44,12 +44,13 @@ State: `open`, `claimed by <session> <date>`, `done` (gate + replay results).
 | 2 | `config/` | done incl. lint: `rust/config-rs` (0 mismatches vs Go); wired | |
 | 2 | `drivers/` | open | |
 | 2 | `drivers/sqlite/` | done: `rust/drivers-sqlite-rs` (0 mismatches vs Go, same SQLite 3.54.1 and options, ADR-010), used by wired `out`/`ls` | |
-| 2 | `drivers/postgres/`, `drivers/mssql/`, `drivers/mongodb/`, `drivers/dynamo/`, `drivers/clickhouse/` | open | recorded DBs |
+| 2 | `drivers/postgres/` (+ `drivers/redshift/`), `drivers/mssql/`, `drivers/clickhouse/` | done: own pure-Rust protocol clients, 0 mismatches vs Go on the live servers; wired | Redshift has no local server |
+| 2 | `drivers/mongodb/`, `drivers/dynamo/` | in progress | |
 | 2 | `drivers/bq/`, `drivers/spanner/`, `drivers/snowflake/`, `drivers/databricks/` | open | cloud only, ADR-006 |
 | 2 | `output/`, `output/json/`, `output/yaml/` | done: `rust/output-rs` (Funcs), json in schema-rs, `rust/output-yaml-rs`; wired | 0 mismatches vs Go |
 | 2 | `testutil/` | out of scope | test helpers |
 | 2 | `scripts/jsonschema/main.go` | out of scope | ADR-001 |
-| 3 | `drivers/mysql/`, `drivers/redshift/` | open | redshift cloud only |
+| 3 | `drivers/mysql/` (+ `drivers/mariadb/`) | done: own pure-Rust protocol client, 0 mismatches vs Go on 5.6, 8, MariaDB 10.5; wired | |
 | 3 | `output/config/`, `output/dot/`, `output/mermaid/`, `output/plantuml/` | done: `output-yaml-rs` (config), `output-rs`; wired | 0 mismatches vs Go |
 | 3 | `output/xlsx/` | open | |
 | 4 | `output/md/` | done: `rust/output-md-rs` (incl. diff, go-difflib, go-runewidth); wired | 0 mismatches vs Go |

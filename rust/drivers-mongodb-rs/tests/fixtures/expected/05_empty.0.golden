@@ -1,6 +1,32 @@
 {
   "tables": [
     {
+      "name": "tblsm_empty.capped",
+      "type": "collection",
+      "comment": "Count of documents is 2",
+      "columns": [
+        {
+          "name": "_id",
+          "type": "float64",
+          "nullable": false
+        },
+        {
+          "name": "a",
+          "type": "float64",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "_id_",
+          "def": "{\"_id\": {\"$numberInt\":\"1\"}}",
+          "table": null,
+          "columns": null,
+          "comment": "Non-unique, Version 2"
+        }
+      ]
+    },
+    {
       "name": "tblsm_empty.validated",
       "type": "collection",
       "comment": "Count of documents is 1",
@@ -31,32 +57,6 @@
       "type": "collection",
       "comment": "Count of documents is 0",
       "columns": null,
-      "indexes": [
-        {
-          "name": "_id_",
-          "def": "{\"_id\": {\"$numberInt\":\"1\"}}",
-          "table": null,
-          "columns": null,
-          "comment": "Non-unique, Version 2"
-        }
-      ]
-    },
-    {
-      "name": "tblsm_empty.capped",
-      "type": "collection",
-      "comment": "Count of documents is 2",
-      "columns": [
-        {
-          "name": "_id",
-          "type": "float64",
-          "nullable": false
-        },
-        {
-          "name": "a",
-          "type": "float64",
-          "nullable": false
-        }
-      ],
       "indexes": [
         {
           "name": "_id_",

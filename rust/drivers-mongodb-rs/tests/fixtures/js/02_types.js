@@ -1,6 +1,7 @@
 // Every BSON type, and fields whose type changes between documents.
 // dsn: mongodb://mongoadmin:secret@localhost:27017/tblsm_types?authSource=admin
 // dsn: mongodb://mongoadmin:secret@localhost:27017/tblsm_types?authSource=admin&multipleFieldType=true
+// dsn: mongodb://mongoadmin:secret@localhost:27017/tblsm_mixed?authSource=admin&multipleFieldType=true
 var d = db.getSiblingDB('tblsm_types');
 d.alltypes.insertOne({
   _id: 1,
@@ -28,9 +29,10 @@ d.alltypes.insertOne({
   maxkey: MaxKey
 });
 d.alltypes.insertOne({_id: 2, emptydoc: {}, emptyarr: []});
-// one collection per field type mix; only analyzed with multipleFieldType=true is
-// deterministic (without it the type comes from the first document $sample returns).
-d.mixed.insertMany([
+// Fields whose type changes between documents. Only multipleFieldType=true is deterministic:
+// without it a column's type comes from the first document $sample returns (random order).
+var m = db.getSiblingDB('tblsm_mixed');
+m.mixed.insertMany([
   {_id: 1, v: 1, w: "a", x: NumberLong(1), y: null},
   {_id: 2, v: "a", w: "b", x: 2.5},
   {_id: "three", v: [1], w: {a: 1}, y: true},

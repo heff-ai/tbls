@@ -1,0 +1,34 @@
+[package]
+name = "drivers-mongodb-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Rust port of tbls `drivers/mongodb`: analyze a MongoDB database into a schema_rs::Schema over a pure-Rust minimal wire protocol client"
+
+[lib]
+name = "drivers_mongodb_rs"
+crate-type = ["rlib"]
+
+[dependencies]
+schema-rs = { path = "../schema-rs" }
+# SCRAM-SHA-1 / SCRAM-SHA-256 (pure Rust RustCrypto; the optional `asm` features, which build
+# C/assembly, stay off). PBKDF2 is written in src/scram.rs on top of hmac.
+sha1 = { version = "0.10", default-features = false }
+sha2 = { version = "0.10", default-features = false }
+hmac = { version = "0.12", default-features = false }
+md-5 = { version = "0.10", default-features = false }
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+# Client nonce and session id (OS random source through std/libc syscalls; no C build).
+getrandom = { version = "0.2", default-features = false }
+
+[dev-dependencies]
+datasource-rs = { path = "../datasource-rs" }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"

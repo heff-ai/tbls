@@ -1,0 +1,21 @@
+[package]
+name = "graphviz-pure-core"
+version.workspace = true
+edition.workspace = true
+license = "EPL-2.0 AND MIT"
+repository.workspace = true
+categories.workspace = true
+keywords.workspace = true
+readme.workspace = true
+homepage.workspace = true
+description = "Graph model, attributes, font metric tables, colour tables and the portable math library for graphviz-pure"
+
+[features]
+# Logs the arguments of every `math` call to `$GV_MATH_TRACE/` (see docs/porting/libm.md).
+math-trace = []
+
+[dependencies]
+libm.workspace = true
+
+[lints]
+workspace = true
