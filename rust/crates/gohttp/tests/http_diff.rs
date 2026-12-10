@@ -141,6 +141,10 @@ fn run_http(ctx: &Ctx, c: &Value) -> std::result::Result<String, String> {
         disable_compression: c["disable_compression"].as_bool().unwrap(),
         disable_keep_alives: c["disable_keep_alives"].as_bool().unwrap(),
         proxy: Proxy::None,
+        response_header_timeout: c["rht_ms"]
+            .as_u64()
+            .filter(|&n| n > 0)
+            .map(Duration::from_millis),
         ..Transport::default()
     };
     if let Some(p) = c["proxy"].as_object() {
@@ -293,11 +297,20 @@ fn http_and_tls_match_go() {
                 )
             })
             .collect();
+    // Cases whose Go output races (any listed text is one Go prints).
+    let alts: Value = serde_json::from_str(
+        &std::fs::read_to_string(format!("{dir}/tests/fixtures/http_go_alternatives.json"))
+            .unwrap(),
+    )
+    .unwrap();
     let only = std::env::var("GOHTTP_CASE").ok();
     let (mut same, mut declined, mut diffs) = (0, Vec::new(), Vec::new());
     for c in &cases {
         let name = c["name"].as_str().unwrap();
-        if only.as_deref().is_some_and(|o| o != name) {
+        if only
+            .as_deref()
+            .is_some_and(|o| !o.split(',').any(|x| x == name))
+        {
             continue;
         }
         let r = if c["kind"] == "tls" {
@@ -309,7 +322,10 @@ fn http_and_tls_match_go() {
             Ok(out) => {
                 let out = ctx.norm(&out);
                 let want = &expected[name];
-                if &out == want {
+                let alt = alts["cases"][name]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|v| v.as_str() == Some(out.as_str())));
+                if &out == want || alt {
                     same += 1;
                 } else {
                     diffs.push(format!("--- {name}\n go: {want:?}\n rs: {out:?}"));

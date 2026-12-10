@@ -2,39 +2,60 @@
 //!
 //! tbls prints the error a database driver's dial returns, so a port has to produce the same
 //! text Go does: `dial tcp: lookup db on 10.0.0.2:53: no such host`,
+//! `dial tcp: lookup db: Temporary failure in name resolution`,
 //! `dial tcp 127.0.0.1:5432: connect: connection refused`, ... That text depends on how Go
 //! resolves names and dials addresses, which this crate reproduces:
 //!
-//! - [`conf`]: which resolver Go uses (`conf.go`: the pure-Go one, or cgo's `getaddrinfo`,
-//!   which this crate does not reproduce), from `GODEBUG`, the environment,
-//!   `/etc/resolv.conf` (`dnsconfig_unix.go`) and `/etc/nsswitch.conf` (`nss.go`), and the
-//!   `/etc/hosts` lookup (`hosts.go`);
+//! - [`conf`]: which resolver Go uses (`conf.go`: the pure-Go one, or cgo's `getaddrinfo`),
+//!   from `GODEBUG`, the environment, `/etc/resolv.conf` (`dnsconfig_unix.go`) and
+//!   `/etc/nsswitch.conf` (`nss.go`), and the `/etc/hosts` lookup (`hosts.go`);
 //! - [`dns`]: the pure-Go DNS client (`dnsclient_unix.go`) with the subset of
-//!   `golang.org/x/net/dns/dnsmessage` it uses ([`dnsmsg`]);
+//!   `golang.org/x/net/dns/dnsmessage` it uses ([`dnsmsg`]), including `rotate`;
+//! - [`cgo`]: Go's cgo resolver (`cgo_unix.go`): what Go makes of `getaddrinfo`'s results
+//!   and `EAI_*` errors, and service-port lookups (`lookupPort`, `goLookupPort`);
+//! - [`glibc`]: glibc 2.39's `getaddrinfo` reproduced without calling libc's resolver:
+//!   `resolv.conf` with `LOCALDOMAIN`/`RES_OPTIONS`/`HOSTALIASES`, `host.conf`,
+//!   `nsswitch.conf` actions, the `files` and `dns` modules (`res_send`'s UDP/TCP state
+//!   machine, search lists, `errno`/`h_errno` mapping), modules `dlopen` cannot find, the
+//!   `myhostname` and nss-mdns modules, RFC 3484 sorting with `/etc/gai.conf`, and
+//!   `/etc/services`;
 //! - [`addrselect`]: RFC 6724 destination address sorting (`addrselect.go`);
-//! - [`dial`]: `net.Dialer.DialContext` for TCP (`dial.go`, `ipsock.go`): address list,
-//!   primaries and fallbacks, `dialParallel`/`dialSerial`, `net.OpError` texts;
+//! - [`dial`]: `net.Dialer.DialContext` for TCP (`dial.go`, `ipsock.go`): named ports,
+//!   address list, primaries and fallbacks, `dialParallel`/`dialSerial`, `socket:` versus
+//!   `connect:` errors (separate system calls), `net.OpError` texts;
 //! - [`ip`]: `net.IP`/`netip.Addr` parsing and formatting; [`errno`]: `syscall.Errno` texts.
 //!
 //! Whatever this crate cannot reproduce exactly answers [`Error::Unsupported`] (the caller
-//! then declines, and the Go original runs): the cgo resolver, named ports, IPv6 zones,
-//! `rotate` with several name servers, debug output (`GODEBUG=netdns=1`), ...
+//! then declines, and the Go original runs): NSS modules glibc would load other than
+//! `myhostname` and nss-mdns (`resolve`, `sss`, `winbind`, `ldap`, ...), a running nscd,
+//! `myhostname`'s `_outbound`, multipath default routes for `_gateway`, `host.conf` `trim`,
+//! `resolv.conf` `no-aaaa` with an AAAA query, `gai.conf` prefixes without `/bits` (glibc
+//! reads an uninitialized pointer), debug output (`GODEBUG=netdns=1`), IPv6 zones in a few
+//! places, configuration files that are directories, and responses glibc would read past
+//! their end.
 //!
-//! Proof: a differential run against Go 1.27.3 (a cgo-enabled `net` probe, like tbls)
-//! with the same `/etc/resolv.conf`, `/etc/hosts`, `/etc/nsswitch.conf`, host name,
-//! environment and scripted DNS servers in mount/UTS namespaces (`examples/probe.rs` is
-//! the Rust side): 189 dials and lookups over 66 configurations (rcodes, lame referrals,
-//! EDNS, truncation and TCP, timeouts, search lists, ndots, hosts entries, nsswitch
-//! orders, address forms, dual-stack and multi-address dials), 180 identical and 9
-//! declined, none different. `tests/go_texts.rs` keeps Go's texts with given files and a
-//! local scripted server, so it runs anywhere.
+//! Proof: a differential run against Go 1.27.3 (a cgo-enabled `net` probe, like tbls, on
+//! Ubuntu's glibc 2.39) with the same `/etc` files, host name, environment, NSS modules
+//! (`LD_LIBRARY_PATH`), scripted DNS servers and a scripted avahi-daemon socket in
+//! mount/UTS namespaces (`examples/probe.rs` is the Rust side): 1,146 dials and lookups
+//! over 241 configurations against the reference build (pure-Go and cgo paths: every pure-Go
+//! scenario again under `netdns=cgo`, glibc-only literals, `nsswitch.conf` actions and
+//! missing modules, `host.conf`, `LOCALDOMAIN`/`RES_OPTIONS`/`HOSTALIASES`, resolv.conf
+//! options, response quirks, `sortlist`/`gai.conf` sorting, named ports, `rotate`,
+//! `myhostname` and the six nss-mdns modules), 1,141 identical, 5 declined, none different;
+//! and 164 against a `netgo` build with `System::netgo`, all identical. Go races its A and
+//! AAAA goroutines under `rotate`; there every outcome Go showed in 8 runs counts.
+//! `tests/go_texts.rs` keeps Go's texts with given files and a local scripted server, so it
+//! runs anywhere.
 
 pub mod addrselect;
+pub mod cgo;
 pub mod conf;
 pub mod dial;
 pub mod dns;
 pub mod dnsmsg;
 pub mod errno;
+pub mod glibc;
 pub mod ip;
 
 pub use dial::{Dialer, dial_tcp};

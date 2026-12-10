@@ -5,6 +5,8 @@
 
 pub mod h2;
 pub mod http;
+pub mod kx;
+pub mod ocsp;
 pub mod pem;
 pub mod proxy;
 pub mod tls;

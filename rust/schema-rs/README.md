@@ -39,11 +39,25 @@ derived `Clone` copies the arena.
   `go_wildcard_match`.
 - YAML: `to_yaml_output`, `table_to_yaml_output`, `unmarshal_yaml` always return `Unsupported`.
 
+## JSON decoding: Go 1.27.3 `encoding/json` is json/v2 underneath
+
+tbls is built with Go 1.27.3, whose `encoding/json` is the v1 API implemented on
+`encoding/json/v2` (GOEXPERIMENT=jsonv2 is on by default; the reference binary contains
+`encoding/json.transformSyntacticError` and jsontext, no v1 `decodeState`). So the texts are
+v2's, rewritten for v1: syntax errors from jsontext (via the shared `crates/gojson`: every
+truncation is `unexpected EOF` from `Decoder.Decode` / `unexpected end of JSON input` from
+`Unmarshal`, `invalid escape sequence `\q` in string`, runes cut by the decoder's 64, 128, ...
+byte read buffer quoted as `'\xe2'`), and `*UnmarshalTypeError` with the root type name and
+the JSON pointer of the value (`json: cannot unmarshal number into Go struct field
+Schema.viewpoints.0.distance of type int`, `... into .columns.0 of type string` inside a
+`Table.UnmarshalJSON`, `number 1.5` for a non-integral int). Decoding keeps v1's legacy
+merge semantics for duplicate keys (see `src/json/decode.rs`).
+
 ## Unsupported (fall back to Go)
 
-YAML (goccy/go-yaml); JSON syntax errors other than `EOF` / `unexpected EOF` /
-`unexpected end of JSON input`; JSON type mismatches; a key given twice for one struct field;
-`null` elements in slices of objects; JSON nested deeper than 500; and
+YAML (goccy/go-yaml); `null` elements in slices of pointers (Go keeps a nil pointer, then
+panics or prints `null`); a duplicate key whose array is longer than the slice it merges into
+inside a value decoded before (Go's backing array may hold elements this port dropped); and
 `CollectTablesAndRelations` recursing deeper than 256 (Go overflows its stack on a negative
 distance).
 
@@ -55,6 +69,11 @@ distance).
   every `sample/*/schema.json`, testdata JSON, 67 synthetic edge cases) decoded, repaired and
   re-encoded indented and inline, compared byte for byte with the Go probe, plus the pointer
   graph and every viewpoint schema; error messages compared exactly.
+- `tests/json_errors.rs`: 12,455 mutations of `json://` schema files (truncations, byte
+  substitutions, bad escapes, invalid UTF-8, wrong types at every path, case-folded and
+  duplicate keys, unknown fields, trailing data, huge numbers, nesting to 10,001) against Go
+  1.27.3 `Decoder.Decode` + `Repair` + `output/json`: 12,422 identical, 33 declined, 0
+  mismatched (`tests/fixtures/jsonerr/README.md`).
 - `tests/ops.rs`: 27,694 checks of Sort / Filter / Separate* / CollectTablesAndRelations /
   Find* / MatchTablesByName / ShowColumn / FindRelation / Clone / Repair / OutputTable.
 - `tests/wildcard.rs`: 38,269 go-wildcard `Match` results.

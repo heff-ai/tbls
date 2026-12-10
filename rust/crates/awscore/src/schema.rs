@@ -2,7 +2,7 @@
 //! `DescribeTable` / `DescribeEndpoints`, STS `AssumeRole` / `AssumeRoleWithWebIdentity`, SSO
 //! `GetRoleCredentials`, SSO OIDC `CreateToken`, and every modeled error of those services),
 //! dumped from the Go SDK's generated schema values (`data/schemas.json`, see
-//! `tests/fixtures/README.md`). The deserializers walk them as the generated Go code does.
+//! `drivers-dynamo-rs/tests/fixtures/README.md`). The deserializers walk them as the generated Go code does.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;

@@ -1,0 +1,89 @@
+// Probe: Go json.NewDecoder(r).Decode(&schema.Schema{}) + Repair + output/json (compact),
+// exactly what datasource.AnalyzeJSON / AnalyzeJSONStringOrFile / AnalyzeWithExtDriver do.
+// stdin: one base64 input per line; stdout: one JSON object per line.
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+
+	jsonout "github.com/k1LoW/tbls/output/json"
+	"github.com/k1LoW/tbls/schema"
+)
+
+type res struct {
+	D   *string `json:"d"`
+	R   *string `json:"r"`
+	P   *string `json:"p"`
+	Out *string `json:"out"`
+}
+
+func sp(s string) *string { return &s }
+
+func run(b []byte) (r res) {
+	defer func() {
+		if x := recover(); x != nil {
+			r = res{P: sp(fmt.Sprint(x))}
+		}
+	}()
+	s := &schema.Schema{}
+	if err := json.NewDecoder(bytes.NewReader(b)).Decode(s); err != nil {
+		return res{D: sp(err.Error())}
+	}
+	for _, v := range s.Viewpoints {
+		if v != nil && v.Distance < 0 {
+			if os.Getenv("PROBE_CHILD") == "" {
+				return child(b)
+			}
+		}
+	}
+	if err := s.Repair(); err != nil {
+		return res{R: sp(err.Error())}
+	}
+	buf := &bytes.Buffer{}
+	if err := jsonout.New(true).OutputSchema(buf, s); err != nil {
+		return res{P: sp("output: " + err.Error())}
+	}
+	return res{Out: sp(buf.String())}
+}
+
+// child runs one input in a subprocess (a negative viewpoint distance can make Repair
+// overflow Go's stack, which is fatal).
+func child(b []byte) res {
+	cmd := exec.Command(os.Args[0])
+	cmd.Env = append(os.Environ(), "PROBE_CHILD=1")
+	cmd.Stdin = strings.NewReader(base64.StdEncoding.EncodeToString(b) + "\n")
+	out, err := cmd.Output()
+	if err != nil {
+		return res{P: sp("fatal: Go overflows its stack in Repair")}
+	}
+	var r res
+	if err := json.Unmarshal(out, &r); err != nil {
+		panic(err)
+	}
+	return r
+}
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 64<<20), 64<<20)
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	for sc.Scan() {
+		b, err := base64.StdEncoding.DecodeString(sc.Text())
+		if err != nil {
+			panic(err)
+		}
+		if err := enc.Encode(run(b)); err != nil {
+			panic(err)
+		}
+	}
+}

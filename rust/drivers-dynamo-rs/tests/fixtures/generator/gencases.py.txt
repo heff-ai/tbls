@@ -526,6 +526,11 @@ case("error_code_from_header_and_code_key", [ddb_server("ddb", p[0], [{"target":
 p = ports(1)
 case("error_type_wrong_json_type", [ddb_server("ddb", p[0], [{"target": "ListTables", "replies": [ddb_reply({"__type": 5, "message": "m"}, status=400, rid="X")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0]})
 
+# IMDS slower than the client's 500 ms ResponseHeaderTimeout (`hang`: no answer for 15 s).
+imds_case("imds_token_slow", imds_routes(token=[{"hang": True}]))
+imds_case("imds_role_list_slow", imds_routes(extra=[{"method": "GET", "path": "/latest/meta-data/iam/security-credentials/", "replies": [{"hang": True}]}]))
+imds_case("imds_creds_slow_then_ok", imds_routes(creds=[{"hang": True}, {"status": 200, "body": json.dumps(IMDS_CREDS)}]))
+
 os.makedirs(out_dir, exist_ok=True)
 for n, c in cases.items():
     with open(os.path.join(out_dir, n + ".json"), "w") as f:

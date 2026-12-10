@@ -3,10 +3,13 @@
 //! cluster time gossip and `$readPreference`, cursors, and `Disconnect` (`endSessions`).
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
+use awscore::env::Env;
 use schema_rs::{Error, Result};
 
 use crate::auth;
+use crate::awscreds::AwsHttp;
 use crate::bson::{Bson, Document};
 use crate::options::{self, ClientOptions, Mechanism};
 use crate::readpref::{Mode, ReadPref};
@@ -53,6 +56,8 @@ pub struct Client {
     lsid: [u8; 16],
     session_used: bool,
     dialer: gonet::Dialer,
+    /// The environment and HTTP client of the MONGODB-AWS credential providers.
+    aws_http: Arc<AwsHttp>,
 }
 
 fn random_bytes<const N: usize>() -> Result<[u8; N]> {
@@ -98,6 +103,13 @@ impl Client {
 
     /// `mongo.Connect` with a given DNS resolver (tests).
     pub fn connect_with(uri: &str, dns: &srv::Resolver) -> Result<Client> {
+        Client::connect_env(uri, dns, Env::process(&[]))
+    }
+
+    /// `mongo.Connect` with a given DNS resolver and the environment Go's `os.Getenv` sees in
+    /// the MONGODB-AWS credential providers (the process environment plus what earlier
+    /// `datasource` calls `os.Setenv`, or a fixed one in tests).
+    pub fn connect_env(uri: &str, dns: &srv::Resolver, env: Env) -> Result<Client> {
         check_environment()?;
         let (opts, mech) = options::new_client(uri, dns)?;
         if opts.cs.timeout.is_some() {
@@ -137,6 +149,7 @@ impl Client {
             lsid: uuid,
             session_used: false,
             dialer: dns.dialer(),
+            aws_http: AwsHttp::new(env),
         })
     }
 
@@ -283,6 +296,7 @@ impl Client {
                 spec,
                 spec_reply.as_ref(),
                 mechs.as_deref(),
+                &self.aws_http,
             )
             .map_err(|e| {
                 handshake_err(match e {

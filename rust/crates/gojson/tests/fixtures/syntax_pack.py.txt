@@ -1,0 +1,28 @@
+# Packs the syntax corpus: "<input>\t<unmarshal>\t<decoder: bytes.Reader>\t<decoder:
+# bytes.Buffer>" per line; bytes written as
+# printable ASCII, "\\\\", "\\xNN", or "\\r<count>*<byte>" runs; results "ok", "ok <start> <end>"
+# or "err <text>" (text escaped the same way).
+import base64, sys
+def bx1(c):
+    if c == 0x5C: return "\\\\"
+    if 0x20 <= c < 0x7F: return chr(c)
+    return "\\x%02x" % c
+def enc(b):
+    out, i = [], 0
+    while i < len(b):
+        j = i
+        while j < len(b) and b[j] == b[i]: j += 1
+        if j - i >= 8:
+            out.append("\\r%d*%s" % (j - i, bx1(b[i])))
+        else:
+            out.extend(bx1(c) for c in b[i:j])
+        i = j
+    return "".join(out)
+def res(r):
+    if r.startswith("err "):
+        return "err " + enc(bytes.fromhex(r[4:]))
+    return r
+with open(sys.argv[3], "w") as f:
+    for l, g in zip(open(sys.argv[1]), open(sys.argv[2])):
+        u, d, d3 = g.rstrip("\n").split("\t")
+        f.write(enc(base64.b64decode(l)) + "\t" + res(u) + "\t" + res(d) + "\t" + res(d3) + "\n")

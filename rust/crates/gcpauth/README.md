@@ -119,7 +119,7 @@ a `certificate_config.json` or `.secureConnect` file, `EXPERIMENTAL_GOOGLE_API_U
 `GOOGLE_API_GO_EXPERIMENTAL_{ENABLE,DISABLE}_NEW_AUTH_LIB`; Regional Access Boundary
 (`GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED`); external_account/impersonated/gdch types through
 x/oauth2 (impersonation base credentials); `GOOGLE_CLOUD_UNIVERSE_DOMAIN` with impersonation;
-`%q`/rune quoting of characters beyond Latin-1 in error texts; non-UTF-8 env values, bodies or
+non-UTF-8 env values, bodies or
 form values inside error texts; `HOME` unset (Go uses `user.Current`); metadata suffixes /
 impersonation principals with `%`, `?`, `#`; token lifetimes overflowing `time.Duration`.
 
@@ -154,3 +154,6 @@ credentials): `GCPAUTH_LIVE=bigquery|spanner cargo test --features gohttp live -
   BigQuery `runWithRetry`), never texts. Exact classification needs gohttp to expose error kinds.
 - RS256 signing uses RustCrypto `rsa` 0.9 with blinding (`sign_with_rng`); PKCS#1 v1.5
   signatures are deterministic, so they equal Go's for the same key and claims.
+- `gojson` / `goquote` re-export the shared `crates/gojson` (Go 1.27.3 syntax check, value
+  tree, `json.Decoder` read-buffer model, `strconv.Quote`/`IsPrint` with Go's tables); the
+  typed decoding into the credential structs stays here.

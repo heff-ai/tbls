@@ -324,3 +324,49 @@ Proposal: 2 and 3 run programs the user chose and configured, the same reasoning
 `tbls-<name>` subcommands and external drivers: allow them, only where Go runs them. For 1, launch
 the platform's browser opener as Go does, and print the sign-in URL to stderr if it fails, as Go
 does. For 4, allow OS keychain bindings (OS bindings like `libc`, no C compiled).
+
+## ADR-021 (proposed, awaiting the user's approval): Go's cgo resolver without libc's resolver; NSS modules glibc would load
+
+Context: the reference build the cases were recorded with (`go build`, cgo enabled by
+go-sqlite3) sends some lookups to libc's `getaddrinfo` (`GODEBUG=netdns=cgo`, `LOCALDOMAIN`,
+`RES_OPTIONS`, `HOSTALIASES`, unknown `resolv.conf` options, `nsswitch.conf` sources other than
+`files`/`dns`, `myhostname`/`mdns*` for local and `.local` names, `%`/`\` in names) and named
+ports (`host:postgresql`) to libc's service lookup; their error texts differ from Go's resolver
+(`lookup db: no such host` without a server, `Temporary failure in name resolution`, errno texts
+for `EAI_SYSTEM`). `crates/gonet` now reproduces this in Rust without calling libc's resolver
+(only OS bindings via `nix`: sockets, `IP_RECVERR`, poll, netlink): glibc 2.39's `getaddrinfo`,
+`res_send`/`res_query`/`res_search`, `nss_files`, `nss_dns`, `nsswitch.conf` actions, `host.conf`
+(its warnings printed to stderr as glibc does), RFC 3484 sorting with `gai.conf`, `/etc/services`,
+modules `dlopen` cannot find (`UNAVAIL`, `EBUSY`), and the `myhostname` (systemd 255) and nss-mdns
+0.15.1 modules. Proof: differential runs against the Go original with the real glibc and the real
+module libraries (see the crate docs), 0 mismatches.
+
+Open points for the user:
+
+1. Other NSS modules glibc would `dlopen` for `hosts` (`resolve`, `mymachines`, `sss`,
+   `winbind`, `ldap`, `nis`, `wins`, `libvirt`, ...) talk to a daemon over a private protocol;
+   gonet declines when such a module is installed (Go runs). Options per module: (a) a Rust client
+   of the daemon's protocol, checked against the real module library with a scripted daemon
+   (feasible for `resolve`: JSON varlink `io.systemd.Resolve.ResolveHostname` on
+   `/run/systemd/resolve/io.systemd.Resolve`, the default on Fedora and Arch:
+   `hosts: files myhostname resolve [!UNAVAIL=return] dns`; also `mymachines`); (b) behave as if
+   the module were not installed (glibc's `dlopen` failure: `UNAVAIL`, then the next source),
+   exact whenever the daemon does not know the name, different when it does; (c) keep declining.
+   Proposal: (a) for `resolve`, (b) for the rest.
+2. Which build is the original: tbls' release binaries (goreleaser, tag `netgo`) never use the
+   cgo resolver: Go's resolver only, `GODEBUG=netdns=cgo` ignored, ports from Go's table and
+   `/etc/services` only. gonet reproduces the recorded reference build by default and the
+   release builds with `System::netgo = true`. Proposal: keep the reference build's behavior
+   (the recordings), and decide whether the front door should switch to `netgo` to match the
+   released binaries.
+3. Version drift: the Go original's cgo path follows whatever glibc and NSS modules the machine
+   has; gonet follows glibc 2.39 (Ubuntu 24.04), systemd 255 and nss-mdns 0.15.1. Proposal:
+   accept (differences between glibc versions in these paths are rare: error texts are glibc's
+   `gai_strerror` texts and `no such host`).
+4. Remaining declines: a running nscd (its cache answers first), `myhostname`'s `_outbound`
+   (interface-bound sockets), multipath default routes for `_gateway`, `host.conf` `trim`,
+   `no-aaaa` with an AAAA query, `gai.conf` prefixes without `/bits` (glibc reads an
+   uninitialized pointer), `GODEBUG=netdns=1` debug output, configuration files that are
+   directories, DNS responses glibc would read past their end. Proposal: keep declining until
+   one is seen in practice; for the lift, map each to the closest behavior (nscd: ignore it, as
+   when it is not running).

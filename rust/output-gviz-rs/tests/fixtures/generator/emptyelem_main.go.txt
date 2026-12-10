@@ -1,0 +1,55 @@
+// emptyelem: renders DOT files with go-graphviz v0.2.10 the way tbls' output/gviz does
+// (New, ParseBytes, Render, Close) and prints each error; shows that an empty HTML text
+// element (<font ...></font>, <b></b>, ...) fails in Graphviz 12.1.2 (render::empty_html_text_element).
+// Build in a scratch module whose go.mod is tbls' (module renamed).
+package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/goccy/go-graphviz"
+)
+
+func step(name string, f func() error) {
+	if err := f(); err != nil {
+		fmt.Printf("  %s err=%q\n", name, err.Error())
+	}
+}
+
+func main() {
+	for _, p := range os.Args[1:] {
+		b, _ := os.ReadFile(p)
+		ctx := context.Background()
+		fmt.Println(p)
+		g, err := graphviz.New(ctx)
+		if err != nil {
+			panic(err)
+		}
+		graph, err := graphviz.ParseBytes(b)
+		if err != nil {
+			fmt.Printf("  parse err=%q\n", err.Error())
+			continue
+		}
+		var buf bytes.Buffer
+		step("render", func() error { return g.Render(ctx, graph, graphviz.SVG, &buf) })
+		fmt.Println("  bytes", buf.Len())
+		step("gviz.Close", g.Close)
+		step("graph.Close", graph.Close)
+	}
+}
+
+func init() {
+	if os.Getenv("DUMP") != "" {
+		b, _ := os.ReadFile(os.Getenv("DUMP"))
+		ctx := context.Background()
+		g, _ := graphviz.New(ctx)
+		graph, _ := graphviz.ParseBytes(b)
+		var buf bytes.Buffer
+		g.Render(ctx, graph, graphviz.SVG, &buf)
+		os.Stdout.Write(buf.Bytes())
+		os.Exit(0)
+	}
+}

@@ -1,6 +1,9 @@
 #[test]
 fn deep_nesting() {
-    for (n, want) in [(10000usize, Ok(())), (10001, Err("exceeded max depth".to_string()))] {
+    for (n, want) in [
+        (10000usize, Ok(())),
+        (10001, Err("exceeded max depth".to_string())),
+    ] {
         let mut b = vec![b'['; n];
         b.extend(vec![b']'; n]);
         assert_eq!(gojson::check_valid(&b), want, "{n}");

@@ -214,7 +214,7 @@ impl<'s> Decoder<'s> {
 
     /// Run an `UnmarshalJSON` method's own `json.Unmarshal` (root type name "").
     fn method<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
-        let root = std::mem::replace(&mut self.root, "");
+        let root = std::mem::take(&mut self.root);
         let path = std::mem::take(&mut self.path);
         let out = f(self);
         self.root = root;
@@ -655,7 +655,10 @@ impl<'s> Decoder<'s> {
     }
 
     fn index(&mut self, v: &Value, x: &mut Index) {
-        let mut columns = x.columns.take().map_or_else(Slice::default, |c| Slice::from_vec(c, self.reused > 0));
+        let mut columns = x
+            .columns
+            .take()
+            .map_or_else(Slice::default, |c| Slice::from_vec(c, self.reused > 0));
         fields!(
             self,
             v,
@@ -676,7 +679,8 @@ impl<'s> Decoder<'s> {
 
     fn constraint(&mut self, v: &Value, x: &mut Constraint) {
         let mut columns = Slice::from_vec(std::mem::take(&mut x.columns), self.reused > 0);
-        let mut referenced_columns = Slice::from_vec(std::mem::take(&mut x.referenced_columns), self.reused > 0);
+        let mut referenced_columns =
+            Slice::from_vec(std::mem::take(&mut x.referenced_columns), self.reused > 0);
         fields!(
             self,
             v,
@@ -742,7 +746,10 @@ impl<'s> Decoder<'s> {
     }
 
     fn enum_(&mut self, v: &Value, x: &mut Enum) {
-        let mut values = x.values.take().map_or_else(Slice::default, |c| Slice::from_vec(c, self.reused > 0));
+        let mut values = x
+            .values
+            .take()
+            .map_or_else(Slice::default, |c| Slice::from_vec(c, self.reused > 0));
         fields!(self, v, "schema.Enum", ["name", "values"], |i, val| {
             match i {
                 0 => self.string(val, &mut x.name),

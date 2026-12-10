@@ -1,0 +1,215 @@
+// kxprobe is the Go oracle for gohttp's TLS key-exchange parity (tests/kx_parity.rs).
+//
+//	kxprobe hello <max>      Go's ClientHello (crypto/tls defaults, MaxVersion <max> hex or 0):
+//	                         supported_groups and key_share entries as JSON.
+//	kxprobe serve <certdir>  TLS servers, one per key exchange (CurvePreferences = [it]),
+//	                         answering each line with the negotiated group; prints the ports.
+//	kxprobe client <certdir> <ports-json>  Go's client against each server: the expected lines.
+package main
+
+import (
+	"bufio"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"time"
+)
+
+var groups = map[string]tls.CurveID{
+	"X25519MLKEM768":     tls.X25519MLKEM768,
+	"SecP256r1MLKEM768":  tls.SecP256r1MLKEM768,
+	"SecP384r1MLKEM1024": tls.SecP384r1MLKEM1024,
+	"X25519":             tls.X25519,
+	"P256":               tls.CurveP256,
+	"P384":               tls.CurveP384,
+	"P521":               tls.CurveP521,
+}
+
+type share struct {
+	Group uint16 `json:"group"`
+	Len   int    `json:"len"`
+}
+
+type hello struct {
+	Groups    []uint16 `json:"groups"`
+	KeyShares []share  `json:"key_shares"`
+	Versions  []uint16 `json:"versions"`
+	Suites    []uint16 `json:"suites"`
+	SigAlgs   []uint16 `json:"sig_algs"`
+	ALPN      []string `json:"alpn"`
+}
+
+// parseHello summarizes a ClientHello handshake message body.
+func parseHello(b []byte) hello {
+	var h hello
+	p := b[4:] // type + length
+	p = p[2+32:]
+	sl := int(p[0])
+	p = p[1+sl:]
+	cl := int(binary.BigEndian.Uint16(p))
+	for i := 0; i < cl; i += 2 {
+		h.Suites = append(h.Suites, binary.BigEndian.Uint16(p[2+i:]))
+	}
+	p = p[2+cl:]
+	p = p[1+int(p[0]):]
+	el := int(binary.BigEndian.Uint16(p))
+	ext := p[2 : 2+el]
+	for len(ext) >= 4 {
+		t := binary.BigEndian.Uint16(ext)
+		l := int(binary.BigEndian.Uint16(ext[2:]))
+		d := ext[4 : 4+l]
+		ext = ext[4+l:]
+		switch t {
+		case 10:
+			n := int(binary.BigEndian.Uint16(d))
+			for i := 0; i < n; i += 2 {
+				h.Groups = append(h.Groups, binary.BigEndian.Uint16(d[2+i:]))
+			}
+		case 51:
+			q := d[2:]
+			for len(q) >= 4 {
+				g := binary.BigEndian.Uint16(q)
+				kl := int(binary.BigEndian.Uint16(q[2:]))
+				h.KeyShares = append(h.KeyShares, share{g, kl})
+				q = q[4+kl:]
+			}
+		case 43:
+			for i := 1; i < len(d); i += 2 {
+				h.Versions = append(h.Versions, binary.BigEndian.Uint16(d[i:]))
+			}
+		case 13:
+			n := int(binary.BigEndian.Uint16(d))
+			for i := 0; i < n; i += 2 {
+				h.SigAlgs = append(h.SigAlgs, binary.BigEndian.Uint16(d[2+i:]))
+			}
+		case 16:
+			q := d[2:]
+			for len(q) > 0 {
+				n := int(q[0])
+				h.ALPN = append(h.ALPN, string(q[1:1+n]))
+				q = q[1+n:]
+			}
+		}
+	}
+	return h
+}
+
+func readHello(c net.Conn) []byte {
+	var msg []byte
+	for {
+		hdr := make([]byte, 5)
+		if _, err := io.ReadFull(c, hdr); err != nil {
+			panic(err)
+		}
+		rec := make([]byte, binary.BigEndian.Uint16(hdr[3:]))
+		io.ReadFull(c, rec)
+		msg = append(msg, rec...)
+		if len(msg) >= 4 && len(msg) >= 4+int(msg[1])<<16|int(msg[2])<<8|int(msg[3]) {
+			return msg
+		}
+	}
+}
+
+func certPool(dir string) *x509.CertPool {
+	p := x509.NewCertPool()
+	b, _ := os.ReadFile(filepath.Join(dir, "ca.pem"))
+	p.AppendCertsFromPEM(b)
+	return p
+}
+
+func main() {
+	switch os.Args[1] {
+	case "hello":
+		max, _ := strconv.ParseUint(os.Args[2], 16, 16)
+		l, _ := net.Listen("tcp", "127.0.0.1:0")
+		go func() {
+			c, err := net.Dial("tcp", l.Addr().String())
+			if err != nil {
+				panic(err)
+			}
+			tc := tls.Client(c, &tls.Config{ServerName: "example.test", MaxVersion: uint16(max)})
+			tc.SetDeadline(time.Now().Add(2 * time.Second))
+			tc.Handshake()
+		}()
+		c, _ := l.Accept()
+		h := parseHello(readHello(c))
+		json.NewEncoder(os.Stdout).Encode(h)
+	case "serve":
+		dir := os.Args[2]
+		cert, err := tls.LoadX509KeyPair(filepath.Join(dir, "good.pem"), filepath.Join(dir, "good.key"))
+		if err != nil {
+			panic(err)
+		}
+		ports := map[string]int{}
+		for name, g := range groups {
+			for _, v := range []string{"13", "12"} {
+				cfg := &tls.Config{Certificates: []tls.Certificate{cert}, CurvePreferences: []tls.CurveID{g}}
+				if v == "12" {
+					cfg.MaxVersion = tls.VersionTLS12
+				}
+				l, err := tls.Listen("tcp", "127.0.0.1:0", cfg)
+				if err != nil {
+					panic(err)
+				}
+				ports[name+"_"+v] = l.Addr().(*net.TCPAddr).Port
+				go func() {
+					for {
+						c, err := l.Accept()
+						if err != nil {
+							return
+						}
+						go func() {
+							defer c.Close()
+							tc := c.(*tls.Conn)
+							if err := tc.Handshake(); err != nil {
+								return
+							}
+							st := tc.ConnectionState()
+							r := bufio.NewReader(tc)
+							if _, err := r.ReadString('\n'); err != nil {
+								return
+							}
+							fmt.Fprintf(tc, "group=%d version=%x\n", st.CurveID, st.Version)
+						}()
+					}
+				}()
+			}
+		}
+		json.NewEncoder(os.Stdout).Encode(ports)
+		io.ReadAll(os.Stdin)
+	case "client":
+		dir := os.Args[2]
+		var ports map[string]int
+		json.Unmarshal([]byte(os.Args[3]), &ports)
+		names := make([]string, 0, len(ports))
+		for k := range ports {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		out := map[string]string{}
+		for _, n := range names {
+			c, err := tls.Dial("tcp", "127.0.0.1:"+strconv.Itoa(ports[n]), &tls.Config{RootCAs: certPool(dir), ServerName: "127.0.0.1"})
+			if err != nil {
+				out[n] = "ERR " + err.Error()
+				continue
+			}
+			c.Write([]byte("ping\n"))
+			line, err := bufio.NewReader(c).ReadString('\n')
+			c.Close()
+			if err != nil {
+				out[n] = "READERR " + err.Error()
+				continue
+			}
+			out[n] = line
+		}
+		json.NewEncoder(os.Stdout).Encode(out)
+	}
+}

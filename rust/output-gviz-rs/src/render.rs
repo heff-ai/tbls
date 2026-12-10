@@ -301,8 +301,118 @@ fn encode_jpeg(pixmap: &tiny_skia::Pixmap) -> Result<Vec<u8>> {
 
 /// Render `dot` in `format`.
 pub fn render(dot: &str, format: ImageFormat, font: Option<&CustomFont>) -> Result<Vec<u8>> {
+    if let Some(tag) = empty_html_text_element(dot) {
+        return Err(Error::Unsupported(format!(
+            "an empty <{tag}> element in an HTML label: Graphviz 12.1.2 (go-graphviz) rejects it \
+             as a syntax error and tbls fails with go-graphviz's buffered message"
+        )));
+    }
     match format {
         ImageFormat::Svg => render_svg(dot).map(String::into_bytes),
         _ => render_raster(dot, format, font),
+    }
+}
+
+/// The HTML text elements Graphviz 12.1.2's `htmlparse.y` only accepts around text
+/// (`textitem: font text n_font | bold text n_bold | ...`).
+const TEXT_ELEMENTS: [&str; 8] = ["font", "b", "i", "u", "o", "s", "sub", "sup"];
+
+/// The first text element with no content (`<font ...></font>`, `<b/>`; control characters
+/// in between are dropped by `htmllex.c`'s `characters`), as tbls' templates write for an
+/// empty table name. Graphviz 16 / graphviz-pure accept it; go-graphviz's Graphviz 12 fails
+/// the render with `syntax error in line ...` (or an earlier buffered warning), which tbls
+/// prints. Scans the whole DOT: a match outside an HTML label only makes the caller decline.
+pub fn empty_html_text_element(dot: &str) -> Option<&'static str> {
+    let b = dot.as_bytes();
+    let mut i = 0;
+    while let Some(off) = b[i..].iter().position(|&c| c == b'<') {
+        let start = i + off + 1;
+        i = start;
+        let name_len = b[start..]
+            .iter()
+            .take_while(|c| c.is_ascii_alphabetic())
+            .count();
+        let name = &b[start..start + name_len];
+        let Some(tag) = TEXT_ELEMENTS
+            .iter()
+            .find(|t| t.as_bytes().eq_ignore_ascii_case(name))
+        else {
+            continue;
+        };
+        let mut j = start + name_len;
+        if !matches!(b.get(j), Some(b'>' | b'/' | b' ' | b'\t' | b'\n' | b'\r')) {
+            continue;
+        }
+        // The rest of the start tag; quoted attribute values may hold `>`.
+        let mut quote = None;
+        while let Some(&c) = b.get(j) {
+            match quote {
+                Some(q) if c == q => quote = None,
+                Some(_) => {}
+                None if c == b'"' || c == b'\'' => quote = Some(c),
+                None if c == b'>' => break,
+                None => {}
+            }
+            j += 1;
+        }
+        if j >= b.len() {
+            return None;
+        }
+        if b[j - 1] == b'/' {
+            return Some(tag);
+        }
+        let mut k = j + 1;
+        while b.get(k).is_some_and(|&c| c < b' ') {
+            k += 1;
+        }
+        let close = &b[k..];
+        if close.starts_with(b"</") && close.len() >= 2 + name_len {
+            let n = &close[2..2 + name_len];
+            let rest = &close[2 + name_len..];
+            let after = rest
+                .iter()
+                .position(|c| !c.is_ascii_whitespace())
+                .map(|p| rest[p]);
+            if n.eq_ignore_ascii_case(name) && after == Some(b'>') {
+                return Some(tag);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod empty_element_tests {
+    use super::empty_html_text_element as f;
+
+    #[test]
+    fn graphviz_12_syntax_errors() {
+        // Each of these made go-graphviz v0.2.10 fail (Go probe, 2026-12-10).
+        assert_eq!(f(r#"<td><font color="x"></font></td>"#), Some("font"));
+        assert_eq!(f("<td>a<b></b></td>"), Some("b"));
+        assert_eq!(f("<td><FONT></FONT>x</td>"), Some("font"));
+        assert_eq!(f("<td>x<i></i></td>"), Some("i"));
+        assert_eq!(f("<td>x<sub></sub></td>"), Some("sub"));
+        assert_eq!(f("<td>x<font>y<b></b></font></td>"), Some("b"));
+        assert_eq!(
+            f(r#"<font face="Arial Bold" point-size="18"></font>&nbsp;"#),
+            Some("font")
+        );
+        assert_eq!(f("<b>\n</b>"), Some("b"));
+        assert_eq!(f(r#"<font a=">"></font>"#), Some("font"));
+    }
+
+    #[test]
+    fn accepted() {
+        assert_eq!(f("<td><font> </font></td>"), None);
+        assert_eq!(f("<td>x</td>"), None);
+        assert_eq!(
+            f(r#"<font face="Arial Bold" point-size="18">b</font>"#),
+            None
+        );
+        assert_eq!(f("<table><tr><td><br/></td></tr></table>"), None);
+        assert_eq!(f("<bold></bold> <fontx></fontx>"), None);
+        assert_eq!(f("<font><br/></font>"), None);
+        assert_eq!(f("<b"), None);
     }
 }

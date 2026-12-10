@@ -25,6 +25,10 @@ getrandom = { version = "0.2", default-features = false }
 # crypto/x509, net/http (pure Rust: rustls + RustCrypto, see their READMEs).
 gonet = { path = "../crates/gonet" }
 gohttp = { path = "../crates/gohttp" }
+# MONGODB-AWS credential providers: the environment view, os.ReadFile texts and RFC 3339
+# parsing shared with the AWS SDK port (crates/awscore), Go's encoding/json texts (gcpauth).
+awscore = { path = "../crates/awscore" }
+gcpauth = { path = "../crates/gcpauth" }
 # The Azure identity provider's JSON reply (MONGODB-OIDC).
 serde_json = { version = "1", default-features = false, features = ["std"] }
 

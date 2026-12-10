@@ -3,6 +3,7 @@
 
 use std::sync::Mutex;
 
+use awscore::env::Env;
 use schema_rs::{Column, Dict, Driver, DriverMeta, Error, Index, Result, Schema, Table};
 
 use crate::bson::{Bson, Document, go_document_string, go_type_name, utf8};
@@ -33,7 +34,27 @@ pub fn analyze_mongodb(
     sample_size: i64,
     multiple_field_type: bool,
 ) -> Result<Schema> {
-    let m = Mongodb::open(uri, db_name, sample_size, multiple_field_type)?;
+    analyze_mongodb_env(
+        uri,
+        db_name,
+        sample_size,
+        multiple_field_type,
+        Env::process(&[]),
+    )
+}
+
+/// [`analyze_mongodb`] with the environment the MONGODB-AWS credential providers read (Go's
+/// `os.Getenv`): `Env::process(overlay)` for the process environment plus what earlier
+/// `datasource` calls `os.Setenv` (cmd-rs keeps that overlay), `Env::with_base` in tests.
+pub fn analyze_mongodb_env(
+    uri: &str,
+    db_name: &str,
+    sample_size: i64,
+    multiple_field_type: bool,
+    env: Env,
+) -> Result<Schema> {
+    let client = Client::connect_env(uri, &crate::srv::Resolver::system(), env)?;
+    let m = Mongodb::open_client(client, db_name, sample_size, multiple_field_type)?;
     let mut s = Schema::new();
     let r = m.analyze(&mut s);
     m.close();

@@ -84,6 +84,11 @@ impl HttpClient {
         self.transport.dial_timeout = Some(t);
     }
 
+    /// `WithTransportOptions(func(tr) { tr.ResponseHeaderTimeout = t })`.
+    pub fn set_response_header_timeout(&mut self, t: Duration) {
+        self.transport.response_header_timeout = Some(t);
+    }
+
     /// `client.Do(req)`: transport errors become `*url.Error` texts wrapped in
     /// `smithyhttp.RequestSendError`.
     pub fn send(&self, req: Request) -> std::result::Result<Response, SendError> {

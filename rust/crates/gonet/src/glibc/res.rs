@@ -82,13 +82,22 @@ fn rcode(m: &[u8]) -> u8 {
     m.get(3).map_or(0, |b| b & 0x0f)
 }
 fn ancount(m: &[u8]) -> u16 {
-    u16::from_be_bytes([m.get(6).copied().unwrap_or(0), m.get(7).copied().unwrap_or(0)])
+    u16::from_be_bytes([
+        m.get(6).copied().unwrap_or(0),
+        m.get(7).copied().unwrap_or(0),
+    ])
 }
 fn arcount(m: &[u8]) -> u16 {
-    u16::from_be_bytes([m.get(10).copied().unwrap_or(0), m.get(11).copied().unwrap_or(0)])
+    u16::from_be_bytes([
+        m.get(10).copied().unwrap_or(0),
+        m.get(11).copied().unwrap_or(0),
+    ])
 }
 fn id(m: &[u8]) -> u16 {
-    u16::from_be_bytes([m.first().copied().unwrap_or(0), m.get(1).copied().unwrap_or(0)])
+    u16::from_be_bytes([
+        m.first().copied().unwrap_or(0),
+        m.get(1).copied().unwrap_or(0),
+    ])
 }
 
 /// The first answer buffer of `nss_dns`: the caller's stack buffer, replaced by a heap
@@ -324,7 +333,11 @@ impl<'a> Res<'a> {
             .unwrap_or(PollTimeout::MAX);
         match poll(&mut fds, t) {
             Ok(0) => Polled::Timeout,
-            Ok(_) => Polled::Ready(fds.first().and_then(PollFd::revents).unwrap_or(PollFlags::empty())),
+            Ok(_) => Polled::Ready(
+                fds.first()
+                    .and_then(PollFd::revents)
+                    .unwrap_or(PollFlags::empty()),
+            ),
             Err(e) => Polled::Err(e as i32),
         }
     }
@@ -527,11 +540,8 @@ impl<'a> Res<'a> {
                         let flags2 = msg.get(3).copied().unwrap_or(0);
                         let (aa, tc) = (flags & 0x04 != 0, flags & 0x02 != 0);
                         let ra = flags2 & 0x80 != 0;
-                        let lame = rc == NOERROR
-                            && ancount(&msg) == 0
-                            && !aa
-                            && !ra
-                            && arcount(&msg) == 0;
+                        let lame =
+                            rc == NOERROR && ancount(&msg) == 0 && !aa && !ra && arcount(&msg) == 0;
                         if rc == SERVFAIL || rc == NOTIMP || rc == REFUSED || lame {
                             // next_ns:
                             if recvresp1 || (q2.is_some() && recvresp2) {
@@ -782,7 +792,15 @@ impl<'a> Res<'a> {
                             break;
                         }
                     } else {
-                        n = self.send_dg(q1, q2, a, &mut terrno, ns, &mut v_circuit, &mut gotsomewhere)?;
+                        n = self.send_dg(
+                            q1,
+                            q2,
+                            a,
+                            &mut terrno,
+                            ns,
+                            &mut v_circuit,
+                            &mut gotsomewhere,
+                        )?;
                         if n < 0 {
                             return Ok(-1);
                         }
@@ -855,7 +873,13 @@ impl<'a> Res<'a> {
 
     /// `__res_context_query`: the response length (n), or -1 with `h_errno` set. `qtype`
     /// `None` is `T_QUERY_A_AND_AAAA`.
-    fn res_query(&mut self, name: &[u8], qtype: Option<u16>, a: &mut Answers, answer_heap: bool) -> Result<i32> {
+    fn res_query(
+        &mut self,
+        name: &[u8],
+        qtype: Option<u16>,
+        a: &mut Answers,
+        answer_heap: bool,
+    ) -> Result<i32> {
         a.a1.reset_rcode(answer_heap);
         let (q1, q2) = match qtype {
             None => {
@@ -892,12 +916,11 @@ impl<'a> Res<'a> {
         let (hp, hp2): (Vec<u8>, Vec<u8>) = if !a.pair || a.resplen2 < HFIXEDSZ as i32 {
             (hp1.clone(), hp1)
         } else {
-            let h2: Vec<u8> = a
-                .a2
-                .as_deref()
-                .and_then(|b| b.get(..HFIXEDSZ))
-                .unwrap_or_default()
-                .to_vec();
+            let h2: Vec<u8> =
+                a.a2.as_deref()
+                    .and_then(|b| b.get(..HFIXEDSZ))
+                    .unwrap_or_default()
+                    .to_vec();
             if n < HFIXEDSZ as i32 {
                 (h2.clone(), h2)
             } else {
@@ -905,7 +928,9 @@ impl<'a> Res<'a> {
             }
         };
         let ok = |h: &[u8]| rcode(h) == NOERROR && ancount(h) != 0;
-        if (rcode(&hp) != NOERROR || ancount(&hp) == 0) && (rcode(&hp2) != NOERROR || ancount(&hp2) == 0) {
+        if (rcode(&hp) != NOERROR || ancount(&hp) == 0)
+            && (rcode(&hp2) != NOERROR || ancount(&hp2) == 0)
+        {
             let rc = if rcode(&hp) == NOERROR {
                 rcode(&hp2)
             } else {
@@ -936,6 +961,11 @@ impl<'a> Res<'a> {
             return Ok(-1);
         }
         Ok(n)
+    }
+
+    /// `res_nquery (statp, name, C_IN, qtype, answer, anslen)`.
+    pub fn query(&mut self, name: &[u8], qtype: u16, a: &mut Answers) -> Result<i32> {
+        self.res_query(name, Some(qtype), a, false)
     }
 
     /// `__res_context_querydomain`.
@@ -1096,7 +1126,8 @@ impl<'a> Res<'a> {
                 }
             }
         }
-        if (dots > 0 || !searched || opts & opt::NOTLDQUERY == 0) && !(tried_as_is || root_on_list) {
+        if (dots > 0 || !searched || opts & opt::NOTLDQUERY == 0) && !(tried_as_is || root_on_list)
+        {
             let ret = self.querydomain(name, None, qtype, a, answer_heap)?;
             if ret > 0 || (ret == 0 && a.pair && a.resplen2 > 0) {
                 return Ok(ret);
@@ -1122,6 +1153,17 @@ fn nameserver_offset(conf: &ResConf, nscount: usize) -> usize {
     usize::from(crate::dns::random_id()) % nscount
 }
 
+/// A question: name (wire), type, class.
+type Question = (Vec<u8>, u16, u16);
+
+/// A big-endian `u16` from the first two bytes (0 when short).
+fn be16(b: &[u8]) -> u16 {
+    u16::from_be_bytes([
+        b.first().copied().unwrap_or(0),
+        b.get(1).copied().unwrap_or(0),
+    ])
+}
+
 /// `__libc_res_queriesmatch(buf1, ..., buf2, ...)`: every question of the query is in the
 /// response, with the same question count.
 fn queries_match(q: &[u8], r: &[u8]) -> Result<bool> {
@@ -1134,8 +1176,11 @@ fn queries_match(q: &[u8], r: &[u8]) -> Result<bool> {
     if qd(q) != qd(r) {
         return Ok(false);
     }
-    let count = u16::from_be_bytes([q.get(4).copied().unwrap_or(0), q.get(5).copied().unwrap_or(0)]);
-    let questions = |m: &[u8]| -> Result<Option<Vec<(Vec<u8>, u16, u16)>>> {
+    let count = u16::from_be_bytes([
+        q.get(4).copied().unwrap_or(0),
+        q.get(5).copied().unwrap_or(0),
+    ]);
+    let questions = |m: &[u8]| -> Result<Option<Vec<Question>>> {
         let mut out = Vec::new();
         let mut p = HFIXEDSZ;
         for _ in 0..count {
@@ -1150,7 +1195,7 @@ fn queries_match(q: &[u8], r: &[u8]) -> Result<bool> {
             let (Some(t), Some(c)) = (m.get(p..p + 2), m.get(p + 2..p + 4)) else {
                 return Err(unsupported("DNS response question past its end"));
             };
-            out.push((name, u16::from_be_bytes([t[0], t[1]]), u16::from_be_bytes([c[0], c[1]])));
+            out.push((name, be16(t), be16(c)));
             p += 4;
         }
         Ok(Some(out))

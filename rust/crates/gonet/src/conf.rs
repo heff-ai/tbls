@@ -74,7 +74,45 @@ pub struct System {
     pub res_options: String,
     /// `HOSTALIASES`.
     pub hostaliases: String,
+    /// `/etc/resolv.conf` is a directory (glibc fails to read it).
+    pub resolv_conf_is_dir: bool,
+    /// `/etc/nsswitch.conf` is a directory.
+    pub nsswitch_conf_is_dir: bool,
+    /// `/etc/host.conf` (or `$RESOLV_HOST_CONF`), read by glibc.
+    pub host_conf: FileState,
+    /// `/etc/gai.conf`, read by glibc's `getaddrinfo` sorting.
+    pub gai_conf: FileState,
+    /// `/etc/services`.
+    pub services: FileState,
+    /// The file `$HOSTALIASES` names (`None`: the variable is unset).
+    pub hostaliases_file: Option<FileState>,
+    /// `/etc/mdns.allow` (nss-mdns reads it; `None`: it cannot be opened).
+    pub mdns_allow_file: Option<FileState>,
+    /// `/var/run/nscd/socket` exists (glibc would ask nscd first).
+    pub nscd_socket: bool,
+    /// The environment variables glibc's resolver reads (name, raw bytes).
+    pub env: Vec<(String, Vec<u8>)>,
+    /// NSS module availability decided by the caller (tests) instead of a library search.
+    pub module_override: Vec<(Vec<u8>, crate::glibc::conf::Module)>,
+    /// Behave as a binary built with the `netgo` tag (tbls' goreleaser builds): Go's own
+    /// resolver and service table only. `false` is the reference build (`go build`, cgo
+    /// enabled by go-sqlite3), whose behavior the recorded cases hold.
+    pub netgo: bool,
 }
+
+/// The environment variables glibc's resolver and NSS read.
+const GLIBC_ENV: [&str; 10] = [
+    "LOCALDOMAIN",
+    "RES_OPTIONS",
+    "HOSTALIASES",
+    "RESOLV_HOST_CONF",
+    "RESOLV_MULTI",
+    "RESOLV_REORDER",
+    "RESOLV_ADD_TRIM_DOMAINS",
+    "RESOLV_OVERRIDE_TRIM_DOMAINS",
+    "LD_LIBRARY_PATH",
+    "LOCPATH",
+];
 
 impl System {
     /// The running system's files and environment.
@@ -89,6 +127,16 @@ impl System {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => StatState::NotExist,
             Err(_) => StatState::Other,
         };
+        use std::os::unix::ffi::OsStringExt;
+        let env: Vec<(String, Vec<u8>)> = GLIBC_ENV
+            .iter()
+            .filter_map(|k| std::env::var_os(k).map(|v| (k.to_string(), v.into_vec())))
+            .collect();
+        let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
+        let host_conf_path = get("RESOLV_HOST_CONF")
+            .map(|v| String::from_utf8_lossy(&v).into_owned())
+            .unwrap_or_else(|| "/etc/host.conf".to_string());
+        let is_dir = |p: &str| std::fs::metadata(p).is_ok_and(|m| m.is_dir());
         System {
             resolv_conf: FileState::read("/etc/resolv.conf"),
             nsswitch_conf: FileState::read("/etc/nsswitch.conf"),
@@ -99,6 +147,21 @@ impl System {
             localdomain_defined: std::env::var_os("LOCALDOMAIN").is_some(),
             res_options: var("RES_OPTIONS"),
             hostaliases: var("HOSTALIASES"),
+            resolv_conf_is_dir: is_dir("/etc/resolv.conf"),
+            nsswitch_conf_is_dir: is_dir("/etc/nsswitch.conf"),
+            host_conf: FileState::read(&host_conf_path),
+            gai_conf: FileState::read("/etc/gai.conf"),
+            services: FileState::read("/etc/services"),
+            hostaliases_file: get("HOSTALIASES")
+                .map(|p| FileState::read(&String::from_utf8_lossy(&p))),
+            mdns_allow_file: match FileState::read("/etc/mdns.allow") {
+                FileState::Data(d) => Some(FileState::Data(d)),
+                _ => None,
+            },
+            nscd_socket: std::fs::symlink_metadata("/var/run/nscd/socket").is_ok(),
+            env,
+            module_override: Vec::new(),
+            netgo: false,
         }
     }
 
@@ -115,7 +178,26 @@ impl System {
             localdomain_defined: false,
             res_options: String::new(),
             hostaliases: String::new(),
+            resolv_conf_is_dir: false,
+            nsswitch_conf_is_dir: false,
+            host_conf: FileState::text("multi on\n"),
+            gai_conf: FileState::NotExist,
+            services: FileState::NotExist,
+            hostaliases_file: None,
+            mdns_allow_file: None,
+            nscd_socket: false,
+            env: Vec::new(),
+            module_override: Vec::new(),
+            netgo: false,
         }
+    }
+
+    /// The raw value of an environment variable glibc reads.
+    pub fn env_bytes(&self, name: &str) -> Option<Vec<u8>> {
+        self.env
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.clone())
     }
 }
 
@@ -595,7 +677,7 @@ fn parse_criteria(x: &[u8]) -> Option<Vec<Criterion>> {
 /// `hostLookupOrder`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Order {
-    /// The cgo resolver (`getaddrinfo`): not reproduced.
+    /// The cgo resolver (`getaddrinfo`), reproduced by [`crate::glibc`].
     Cgo,
     /// `/etc/hosts`, then DNS.
     FilesDns,
@@ -666,13 +748,16 @@ pub struct Resolv {
     pub hosts: Hosts,
     /// `GODEBUG=netedns0=0`.
     pub no_edns0: bool,
+    /// The inputs (for the cgo resolver).
+    pub sys: System,
 }
 
 /// `conf.lookupOrder` for a binary built with cgo (tbls is: go-sqlite3), on Linux, with a
 /// nil `*Resolver` (drivers use the default resolver).
 pub fn lookup_order(sys: &System, hostname: &str) -> (Order, DnsConfig) {
     let dbg = parse_godebug(&sys.godebug);
-    let net_go = dbg.dns_mode == "go";
+    // A `netgo` build (tbls' release binaries) has no cgo resolver at all.
+    let net_go = dbg.dns_mode == "go" || sys.netgo;
     let net_cgo = dbg.dns_mode == "cgo";
     let prefer_cgo =
         sys.localdomain_defined || !sys.res_options.is_empty() || !sys.hostaliases.is_empty();
@@ -850,6 +935,7 @@ pub fn resolv(sys: &System, host: &str) -> Resolv {
         dns,
         hosts: read_hosts(&sys.hosts),
         no_edns0: dbg.netedns0 == "0",
+        sys: sys.clone(),
     }
 }
 

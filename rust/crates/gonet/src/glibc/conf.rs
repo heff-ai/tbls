@@ -433,6 +433,7 @@ pub fn if_nametoindex(name: &[u8]) -> Option<u32> {
 /// Lines glibc would warn about on stderr (the Go original prints them) are declined.
 pub fn host_conf_multi(sys: &System) -> Result<bool> {
     let mut multi = false;
+    let mut warnings: Vec<Vec<u8>> = Vec::new();
     let name = sys
         .env_bytes("RESOLV_HOST_CONF")
         .map(|v| String::from_utf8_lossy(&v).into_owned())
@@ -449,13 +450,13 @@ pub fn host_conf_multi(sys: &System) -> Result<bool> {
                 }
                 pieces.push(rest);
             }
-            for p in pieces {
+            for (n, p) in pieces.into_iter().enumerate() {
                 let p = cstr(p);
                 let p = match p.iter().position(|&b| b == b'\n') {
                     Some(i) => p.get(..i).unwrap_or_default(),
                     None => p,
                 };
-                hconf_line(&name, p, &mut multi)?;
+                hconf_line(&name, n + 1, p, &mut multi, &mut warnings)?;
             }
         }
         FileState::NotExist | FileState::Permission => {}
@@ -465,9 +466,7 @@ pub fn host_conf_multi(sys: &System) -> Result<bool> {
         if let Some(v) = sys.env_bytes(var) {
             let mut dummy = false;
             let target = if flag_multi { &mut multi } else { &mut dummy };
-            if arg_bool(&v, target).is_none() {
-                return Err(unsupported(format!("{var}: glibc prints a warning")));
-            }
+            arg_bool(var, 1, cstr(&v), target, &mut warnings);
         }
     }
     for var in ["RESOLV_ADD_TRIM_DOMAINS", "RESOLV_OVERRIDE_TRIM_DOMAINS"] {
@@ -475,10 +474,32 @@ pub fn host_conf_multi(sys: &System) -> Result<bool> {
             return Err(unsupported(format!("{var} (trim domains)")));
         }
     }
+    print_once(&warnings);
     Ok(multi)
 }
 
-fn arg_bool(args: &[u8], flag: &mut bool) -> Option<usize> {
+/// glibc reads `/etc/host.conf` once per process and prints its complaints to stderr then.
+fn print_once(warnings: &[Vec<u8>]) {
+    use std::io::Write;
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if warnings.is_empty() || DONE.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let mut e = std::io::stderr().lock();
+    for w in warnings {
+        let _ = e.write_all(w);
+    }
+    let _ = e.flush();
+}
+
+/// `arg_bool`: the bytes consumed, or `None` after a warning.
+fn arg_bool(
+    fname: &str,
+    line: usize,
+    args: &[u8],
+    flag: &mut bool,
+    warnings: &mut Vec<Vec<u8>>,
+) -> Option<usize> {
     let lower = |n: usize| args.get(..n).map(<[u8]>::to_ascii_lowercase);
     if lower(2).as_deref() == Some(b"on") {
         *flag = true;
@@ -487,13 +508,22 @@ fn arg_bool(args: &[u8], flag: &mut bool) -> Option<usize> {
         *flag = false;
         Some(3)
     } else {
+        let mut w = format!("{fname}: line {line}: expected `on' or `off', found `").into_bytes();
+        w.extend_from_slice(args);
+        w.extend_from_slice(b"'\n");
+        warnings.push(w);
         None
     }
 }
 
 /// `parse_line` of `res_hconf.c`.
-fn hconf_line(fname: &str, s: &[u8], multi: &mut bool) -> Result<()> {
-    let warn = || Err(unsupported(format!("{fname}: glibc prints a warning")));
+fn hconf_line(
+    fname: &str,
+    line: usize,
+    s: &[u8],
+    multi: &mut bool,
+    warnings: &mut Vec<Vec<u8>>,
+) -> Result<()> {
     let mut i = 0;
     while s.get(i).is_some_and(|&b| isspace(b)) {
         i += 1;
@@ -520,23 +550,34 @@ fn hconf_line(fname: &str, s: &[u8], multi: &mut bool) -> Result<()> {
                 return Err(unsupported("host.conf trim"));
             }
         }
-        b"multi" => match arg_bool(args, multi) {
+        b"multi" => match arg_bool(fname, line, args, multi, warnings) {
             Some(n) => n,
-            None => return warn(),
+            None => return Ok(()),
         },
         b"reorder" => {
             let mut dummy = false;
-            match arg_bool(args, &mut dummy) {
+            match arg_bool(fname, line, args, &mut dummy, warnings) {
                 Some(n) => n,
-                None => return warn(),
+                None => return Ok(()),
             }
         }
-        _ => return warn(),
+        _ => {
+            let mut w = format!("{fname}: line {line}: bad command `").into_bytes();
+            w.extend_from_slice(s.get(start..).unwrap_or_default());
+            w.extend_from_slice(b"'\n");
+            warnings.push(w);
+            return Ok(());
+        }
     };
-    for &b in args.get(consumed..).unwrap_or_default() {
+    let rest = args.get(consumed..).unwrap_or_default();
+    for (k, &b) in rest.iter().enumerate() {
         if !isspace(b) {
             if b != b'#' {
-                return warn();
+                let mut w =
+                    format!("{fname}: line {line}: ignoring trailing garbage `").into_bytes();
+                w.extend_from_slice(rest.get(k..).unwrap_or_default());
+                w.extend_from_slice(b"'\n");
+                warnings.push(w);
             }
             break;
         }
@@ -661,7 +702,12 @@ pub fn action_parse(line: &[u8]) -> Option<Vec<NssAction>> {
                 while at(i) != 0 && !isspace(at(i)) && at(i) != b'=' && at(i) != b']' {
                     i += 1;
                 }
-                let action = match line.get(vs..i).unwrap_or_default().to_ascii_uppercase().as_slice() {
+                let action = match line
+                    .get(vs..i)
+                    .unwrap_or_default()
+                    .to_ascii_uppercase()
+                    .as_slice()
+                {
                     b"RETURN" => Action::Return,
                     b"CONTINUE" => Action::Continue,
                     b"MERGE" => Action::Merge,
@@ -737,10 +783,7 @@ pub fn nsswitch(sys: &System) -> Result<Option<Nsswitch>> {
                     i += 1;
                 }
                 let ns = i;
-                while line
-                    .get(i)
-                    .is_some_and(|&b| !isspace(b) && b != b':')
-                {
+                while line.get(i).is_some_and(|&b| !isspace(b) && b != b':') {
                     i += 1;
                 }
                 if i >= line.len() || i == ns {
@@ -840,7 +883,8 @@ fn ld_cache_has(cache: &[u8], file: &[u8]) -> bool {
     let u32_at = |o: usize| {
         cache
             .get(o..o + 4)
-            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .and_then(|b| <[u8; 4]>::try_from(b).ok())
+            .map(u32::from_le_bytes)
     };
     let Some(nlibs) = u32_at(start + 20) else {
         return false;
@@ -898,10 +942,19 @@ mod tests {
     fn nss_actions() {
         let a = action_parse(b"files mdns4_minimal [NOTFOUND=return] dns\n").unwrap_or_default();
         assert_eq!(a.len(), 3);
-        assert_eq!(a.get(1).map(|x| x.next(Status::NotFound)), Some(Action::Return));
+        assert_eq!(
+            a.get(1).map(|x| x.next(Status::NotFound)),
+            Some(Action::Return)
+        );
         let b = action_parse(b"files resolve [!UNAVAIL=return] dns").unwrap_or_default();
-        assert_eq!(b.get(1).map(|x| x.next(Status::NotFound)), Some(Action::Return));
-        assert_eq!(b.get(1).map(|x| x.next(Status::Unavail)), Some(Action::Continue));
+        assert_eq!(
+            b.get(1).map(|x| x.next(Status::NotFound)),
+            Some(Action::Return)
+        );
+        assert_eq!(
+            b.get(1).map(|x| x.next(Status::Unavail)),
+            Some(Action::Continue)
+        );
         assert!(action_parse(b"files [bogus=return]").is_none());
     }
 }

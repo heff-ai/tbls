@@ -29,11 +29,8 @@ fn unesc(s: &str) -> String {
     out
 }
 
-/// Fixture bytes: printable ASCII, `\\`, `\xNN`, `\r<count>*<byte>`.
+/// Fixture bytes: printable ASCII, `\\`, `\xNN`, `\r<count>*<byte>` (empty: no bytes).
 fn bytes(s: &str) -> Vec<u8> {
-    if s == "_" {
-        return Vec::new();
-    }
     let b = s.as_bytes();
     let mut out = Vec::new();
     let mut i = 0;
@@ -42,8 +39,8 @@ fn bytes(s: &str) -> Vec<u8> {
             *i += 2;
             b'\\'
         } else if b[*i] == b'\\' && b[*i + 1] == b'x' {
-            let v = u8::from_str_radix(std::str::from_utf8(&b[*i + 2..*i + 4]).unwrap(), 16)
-                .unwrap();
+            let v =
+                u8::from_str_radix(std::str::from_utf8(&b[*i + 2..*i + 4]).unwrap(), 16).unwrap();
             *i += 4;
             v
         } else {
@@ -54,7 +51,10 @@ fn bytes(s: &str) -> Vec<u8> {
     while i < b.len() {
         if b[i] == b'\\' && b[i + 1] == b'r' {
             let star = i + 2 + b[i + 2..].iter().position(|&c| c == b'*').unwrap();
-            let n: usize = std::str::from_utf8(&b[i + 2..star]).unwrap().parse().unwrap();
+            let n: usize = std::str::from_utf8(&b[i + 2..star])
+                .unwrap()
+                .parse()
+                .unwrap();
             i = star + 1;
             let v = one(&mut i);
             out.extend(std::iter::repeat_n(v, n));
@@ -126,7 +126,8 @@ fn json_error_corpus_matches_go() {
             mismatches.push(format!(
                 "{name}: input {:?}\n   go {kind} {w:?}\n   rust {:?}",
                 String::from_utf8_lossy(&input[..input.len().min(300)]),
-                got.as_ref().map(|s| String::from_utf8_lossy(&s.to_json_output(true)).into_owned())
+                got.as_ref()
+                    .map(|s| String::from_utf8_lossy(&s.to_json_output(true)).into_owned())
             ));
         }
     }

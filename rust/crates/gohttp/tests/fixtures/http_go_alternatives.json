@@ -1,0 +1,10 @@
+{
+ "_note": "Go's output for these cases races between its read loop and roundTrip (30 runs of cmd/httpclient on garbage-server: 16/12/2); every listed text is a Go output.",
+ "cases": {
+  "garbage-server": [
+   "ERR Get \"http://127.0.0.1:{garbage}/\": net/http: HTTP/1.x transport connection broken: malformed HTTP response \"SSH-2.0-OpenSSH_9.0\"",
+   "ERR Get \"http://127.0.0.1:{garbage}/\": malformed HTTP response \"SSH-2.0-OpenSSH_9.0\"",
+   "ERR Get \"http://127.0.0.1:{garbage}/\": readLoopPeekFailLocked: %!w(<nil>)"
+  ]
+ }
+}

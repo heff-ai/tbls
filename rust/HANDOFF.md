@@ -19,7 +19,16 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
 - Library crates compile a bridge unit's `port.rs` through `#[path]` (see `cmd-rs/src/lib.rs`,
   `drivers-sqlite-rs/src/lib.rs`): two bridge crates in one binary clash on their FFI symbols.
 - SQLite is read by the pure-Rust `crates/sqlite-catalog` (ADR-016); no C anywhere in the build.
-- Connection errors: `crates/gonet` ports Go's resolver and dialer texts (pure Go resolver path).
+- Connection errors: `crates/gonet` ports Go's resolver and dialer texts: the pure Go resolver
+  and the cgo path (glibc's `getaddrinfo`, NSS modules, named ports) without libc's resolver
+  (ADR-021, open points for the user).
+- JSON: Go 1.27.3's `encoding/json` is json/v2 underneath (GOEXPERIMENT=jsonv2 is on by
+  default; the reference binary has `transformSyntacticError`, no v1 `decodeState`), so its
+  error texts are v2's (`unexpected EOF` for every truncation, ``invalid escape sequence `\q`
+  in string``, type errors with root type and JSON path). `crates/gojson` holds the shared
+  syntax check, `json.Decoder` read-buffer model and `strconv.IsPrint` tables; `schema-rs`
+  reproduces `json://` decode errors and duplicate-key merges (0 mismatches over 12,455
+  mutations, see its README).
 - BigQuery (`drivers-bq-rs`) and Spanner (`drivers-spanner-rs`) are wired (2026-12-10), over
   `crates/gohttp` (pure-Rust TLS/HTTP/1.1/HTTP/2) and `crates/gcpauth` (Google credentials).
   Proved against the Go driver on scripted servers and the local emulators; live-account checks

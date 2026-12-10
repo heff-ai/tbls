@@ -1,0 +1,616 @@
+// ocspcorpus is the Go oracle for gohttp's OCSP module (tests/ocsp_corpus.rs): it builds a
+// PKI and OCSP requests/responses (valid ones, structural variants, wrong signers, and random
+// byte mutations described as ops so the Rust test can replay them), then prints what
+// golang.org/x/crypto/ocsp v0.58.0 and crypto/x509 return.
+//
+//	ocspcorpus <seed> <mutations-per-base>  > corpus.json
+package main
+
+import (
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/asn1"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"math/big"
+	mrand "math/rand"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/crypto/ocsp"
+)
+
+type certID struct {
+	HashAlgorithm pkix.AlgorithmIdentifier
+	NameHash      []byte
+	IssuerKeyHash []byte
+	SerialNumber  *big.Int
+}
+type responseASN1 struct {
+	Status   asn1.Enumerated
+	Response responseBytes `asn1:"explicit,tag:0,optional"`
+}
+type responseBytes struct {
+	ResponseType asn1.ObjectIdentifier
+	Response     []byte
+}
+type basicResponse struct {
+	TBSResponseData    asn1.RawValue
+	SignatureAlgorithm pkix.AlgorithmIdentifier
+	Signature          asn1.BitString
+	Certificates       []asn1.RawValue `asn1:"explicit,tag:0,optional"`
+}
+type responseData struct {
+	Version        int `asn1:"optional,default:0,explicit,tag:0"`
+	RawResponderID asn1.RawValue
+	ProducedAt     time.Time `asn1:"generalized"`
+	Responses      []asn1.RawValue
+}
+type singleGeneralized struct {
+	CertID           certID
+	Good             asn1.Flag        `asn1:"tag:0,optional"`
+	Revoked          revokedInfo      `asn1:"tag:1,optional"`
+	Unknown          asn1.Flag        `asn1:"tag:2,optional"`
+	ThisUpdate       time.Time        `asn1:"generalized"`
+	NextUpdate       time.Time        `asn1:"generalized,explicit,tag:0,optional"`
+	SingleExtensions []pkix.Extension `asn1:"explicit,tag:1,optional"`
+}
+type singleUTC struct {
+	CertID           certID
+	Good             asn1.Flag        `asn1:"tag:0,optional"`
+	Revoked          revokedInfo      `asn1:"tag:1,optional"`
+	Unknown          asn1.Flag        `asn1:"tag:2,optional"`
+	ThisUpdate       time.Time        `asn1:"utc"`
+	NextUpdate       time.Time        `asn1:"utc,explicit,tag:0,optional"`
+	SingleExtensions []pkix.Extension `asn1:"explicit,tag:1,optional"`
+}
+type revokedInfo struct {
+	RevocationTime time.Time       `asn1:"generalized"`
+	Reason         asn1.Enumerated `asn1:"explicit,tag:0,optional"`
+}
+
+var (
+	oidBasic = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 48, 1, 1}
+	hashOIDs = map[crypto.Hash]asn1.ObjectIdentifier{
+		crypto.SHA1:   {1, 3, 14, 3, 2, 26},
+		crypto.SHA256: {2, 16, 840, 1, 101, 3, 4, 2, 1},
+		crypto.SHA384: {2, 16, 840, 1, 101, 3, 4, 2, 2},
+		crypto.SHA512: {2, 16, 840, 1, 101, 3, 4, 2, 3},
+	}
+	sigOIDs = map[string]asn1.ObjectIdentifier{
+		"MD2-RSA":      {1, 2, 840, 113549, 1, 1, 2},
+		"MD5-RSA":      {1, 2, 840, 113549, 1, 1, 4},
+		"SHA1-RSA":     {1, 2, 840, 113549, 1, 1, 5},
+		"SHA256-RSA":   {1, 2, 840, 113549, 1, 1, 11},
+		"SHA384-RSA":   {1, 2, 840, 113549, 1, 1, 12},
+		"SHA512-RSA":   {1, 2, 840, 113549, 1, 1, 13},
+		"DSA-SHA1":     {1, 2, 840, 10040, 4, 3},
+		"ECDSA-SHA1":   {1, 2, 840, 10045, 4, 1},
+		"ECDSA-SHA256": {1, 2, 840, 10045, 4, 3, 2},
+		"ECDSA-SHA384": {1, 2, 840, 10045, 4, 3, 3},
+		"ECDSA-SHA512": {1, 2, 840, 10045, 4, 3, 4},
+		"Ed25519":      {1, 3, 101, 112},
+		"PSS":          {1, 2, 840, 113549, 1, 1, 10},
+		"unknown":      {1, 2, 3, 4},
+	}
+	sigHash = map[string]crypto.Hash{
+		"MD5-RSA": crypto.MD5, "SHA1-RSA": crypto.SHA1, "SHA256-RSA": crypto.SHA256, "SHA384-RSA": crypto.SHA384,
+		"SHA512-RSA": crypto.SHA512, "ECDSA-SHA1": crypto.SHA1, "ECDSA-SHA256": crypto.SHA256,
+		"ECDSA-SHA384": crypto.SHA384, "ECDSA-SHA512": crypto.SHA512, "DSA-SHA1": crypto.SHA1,
+	}
+)
+
+type key struct {
+	name string
+	priv crypto.Signer
+}
+
+type entity struct {
+	Name string `json:"name"`
+	DER  string `json:"der"`
+	cert *x509.Certificate
+	key  crypto.Signer
+}
+
+var rng *mrand.Rand
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+func newKey(kind string) crypto.Signer {
+	switch kind {
+	case "rsa1024":
+		return must(rsa.GenerateKey(rand.Reader, 1024))
+	case "rsa2048":
+		return must(rsa.GenerateKey(rand.Reader, 2048))
+	case "p256":
+		return must(ecdsa.GenerateKey(elliptic.P256(), rand.Reader))
+	case "p384":
+		return must(ecdsa.GenerateKey(elliptic.P384(), rand.Reader))
+	case "p521":
+		return must(ecdsa.GenerateKey(elliptic.P521(), rand.Reader))
+	case "ed25519":
+		_, k, _ := ed25519.GenerateKey(rand.Reader)
+		return k
+	}
+	panic(kind)
+}
+
+var serial int64 = 1000
+
+func mkCert(name string, k crypto.Signer, parent *entity, ca bool, eku []x509.ExtKeyUsage, ocspURLs []string, mustStaple bool) *entity {
+	serial += int64(rng.Intn(1000) + 1)
+	sn := big.NewInt(serial)
+	if rng.Intn(3) == 0 {
+		sn = new(big.Int).Lsh(sn, 100)
+	}
+	t := &x509.Certificate{
+		SerialNumber:          sn,
+		Subject:               pkix.Name{CommonName: name, Organization: []string{"gohttp ocsp"}},
+		NotBefore:             time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
+		NotAfter:              time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC),
+		BasicConstraintsValid: true,
+		IsCA:                  ca,
+		ExtKeyUsage:           eku,
+		OCSPServer:            ocspURLs,
+		IssuingCertificateURL: []string{"http://ca.example/" + name + ".crt"},
+	}
+	if ca {
+		t.KeyUsage = x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature
+	}
+	if mustStaple {
+		v, _ := asn1.Marshal([]int{5})
+		t.ExtraExtensions = append(t.ExtraExtensions, pkix.Extension{Id: asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 1, 24}, Value: v})
+	}
+	pt, pk := t, k
+	if parent != nil {
+		pt, pk = parent.cert, parent.key
+	}
+	der := must(x509.CreateCertificate(rand.Reader, t, pt, k.Public(), pk))
+	c := must(x509.ParseCertificate(der))
+	return &entity{Name: name, DER: hex.EncodeToString(der), cert: c, key: k}
+}
+
+func sign(k crypto.Signer, alg string, data []byte) []byte {
+	h := sigHash[alg]
+	var digest []byte
+	opts := crypto.SignerOpts(h)
+	if _, ok := k.(ed25519.PrivateKey); ok {
+		digest = data
+		opts = crypto.Hash(0)
+	} else {
+		if h == 0 {
+			h = crypto.SHA256
+			opts = h
+		}
+		hh := h.New()
+		hh.Write(data)
+		digest = hh.Sum(nil)
+	}
+	// RSA keys sign PKCS#1 v1.5 for any hash; ECDSA keys sign the digest.
+	if alg == "MD5-RSA" {
+		if rk, ok := k.(*rsa.PrivateKey); ok {
+			s, err := rsa.SignPKCS1v15(rand.Reader, rk, crypto.MD5, digest)
+			if err == nil {
+				return s
+			}
+			return []byte("md5-unsupported")
+		}
+	}
+	s, err := k.Sign(rand.Reader, digest, opts)
+	if err != nil {
+		return []byte("sign-error")
+	}
+	return s
+}
+
+type spec struct {
+	Status      int
+	Reason      int
+	Hash        crypto.Hash
+	SigAlg      string
+	Signer      *entity // key that signs
+	Embed       *entity // embedded responder certificate
+	ResponderID string  // name, keyhash, badtag, rawname, emptyname
+	UTC         bool
+	NextUpdate  bool
+	Frac        bool
+	Exts        []pkix.Extension
+	Serials     []*big.Int // multiple single responses
+	Issuer      *entity
+	Version     int
+	Trailing    bool
+	TrailingIn  bool
+	BadType     bool
+	ErrStatus   int
+	NoResponse  bool
+}
+
+func build(s spec) []byte {
+	if s.ErrStatus != 0 || s.NoResponse {
+		r := responseASN1{Status: asn1.Enumerated(s.ErrStatus)}
+		return must(asn1.Marshal(r))
+	}
+	iss := s.Issuer
+	h := s.Hash
+	var pki struct {
+		Algorithm pkix.AlgorithmIdentifier
+		PublicKey asn1.BitString
+	}
+	asn1.Unmarshal(iss.cert.RawSubjectPublicKeyInfo, &pki)
+	hk := h.New()
+	hk.Write(pki.PublicKey.RightAlign())
+	keyHash := hk.Sum(nil)
+	hn := h.New()
+	hn.Write(iss.cert.RawSubject)
+	nameHash := hn.Sum(nil)
+	this := time.Date(2026, 12, 1, 10, 30, 0, 0, time.UTC)
+	if s.Frac {
+		this = this.Add(250 * time.Millisecond)
+	}
+	next := time.Time{}
+	if s.NextUpdate {
+		next = time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	}
+	var singles []asn1.RawValue
+	for _, sn := range s.Serials {
+		id := certID{pkix.AlgorithmIdentifier{Algorithm: hashOIDs[h], Parameters: asn1.RawValue{Tag: 5}}, nameHash, keyHash, sn}
+		var good, unknown asn1.Flag
+		var rev revokedInfo
+		switch s.Status {
+		case 0:
+			good = true
+		case 2:
+			unknown = true
+		case 1:
+			rev = revokedInfo{time.Date(2026, 11, 5, 8, 0, 0, 0, time.UTC), asn1.Enumerated(s.Reason)}
+		}
+		var b []byte
+		if s.UTC {
+			b = must(asn1.Marshal(singleUTC{id, good, rev, unknown, this, next, s.Exts}))
+		} else {
+			b = must(asn1.Marshal(singleGeneralized{id, good, rev, unknown, this, next, s.Exts}))
+		}
+		singles = append(singles, asn1.RawValue{FullBytes: b})
+	}
+	responderSubject := s.Signer.cert.RawSubject
+	if s.Embed != nil {
+		responderSubject = s.Embed.cert.RawSubject
+	}
+	var rid asn1.RawValue
+	switch s.ResponderID {
+	case "keyhash":
+		kh := sha256.Sum256(pki.PublicKey.RightAlign())
+		inner := must(asn1.Marshal(kh[:20]))
+		rid = asn1.RawValue{Class: 2, Tag: 2, IsCompound: true, Bytes: inner}
+	case "badtag":
+		rid = asn1.RawValue{Class: 2, Tag: 3, IsCompound: true, Bytes: responderSubject}
+	case "badname":
+		rid = asn1.RawValue{Class: 2, Tag: 1, IsCompound: true, Bytes: []byte{0x30, 0x03, 0x31, 0x01, 0x00}}
+	case "badkeyhash":
+		rid = asn1.RawValue{Class: 2, Tag: 2, IsCompound: true, Bytes: []byte{0x02, 0x01, 0x05}}
+	default:
+		rid = asn1.RawValue{Class: 2, Tag: 1, IsCompound: true, Bytes: responderSubject}
+	}
+	tbs := must(asn1.Marshal(responseData{Version: s.Version, RawResponderID: rid, ProducedAt: time.Date(2026, 12, 1, 10, 31, 0, 0, time.UTC), Responses: singles}))
+	if s.TrailingIn {
+		// an extra element inside responseData (responseExtensions [1]) Go ignores
+		tbs2 := append([]byte{}, tbs...)
+		ext := must(asn1.Marshal(asn1.RawValue{Class: 2, Tag: 1, IsCompound: true, Bytes: must(asn1.Marshal([]pkix.Extension{{Id: asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 48, 1, 2}, Value: []byte{4, 2, 1, 2}}}))}))
+		inner := tbs2[2:]
+		if tbs2[1]&0x80 != 0 {
+			inner = tbs2[2+int(tbs2[1]&0x7f):]
+		}
+		tbs = must(asn1.Marshal(asn1.RawValue{Tag: 16, IsCompound: true, Bytes: append(append([]byte{}, inner...), ext...)}))
+	}
+	sig := sign(s.Signer.key, s.SigAlg, tbs)
+	alg := pkix.AlgorithmIdentifier{Algorithm: sigOIDs[s.SigAlg]}
+	if strings.HasSuffix(s.SigAlg, "-RSA") {
+		alg.Parameters = asn1.RawValue{Tag: 5}
+	}
+	br := basicResponse{TBSResponseData: asn1.RawValue{FullBytes: tbs}, SignatureAlgorithm: alg, Signature: asn1.BitString{Bytes: sig, BitLength: 8 * len(sig)}}
+	if s.Embed != nil {
+		br.Certificates = []asn1.RawValue{{FullBytes: must(hex.DecodeString(s.Embed.DER))}}
+	}
+	brDER := must(asn1.Marshal(br))
+	typ := oidBasic
+	if s.BadType {
+		typ = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 48, 1, 9}
+	}
+	out := must(asn1.Marshal(responseASN1{Status: 0, Response: responseBytes{typ, brDER}}))
+	if s.Trailing {
+		out = append(out, 0x05, 0x00)
+	}
+	return out
+}
+
+func tstr(t time.Time) string { return t.String() }
+
+func summarize(r *ocsp.Response) string {
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "status=%d serial=%x produced=%s this=%s next=%s nextzero=%v revoked=%s reason=%d", r.Status, r.SerialNumber.Bytes(), tstr(r.ProducedAt), tstr(r.ThisUpdate), tstr(r.NextUpdate), r.NextUpdate.IsZero(), tstr(r.RevokedAt), r.RevocationReason)
+	if r.SerialNumber.Sign() < 0 {
+		sb.WriteString(" negative")
+	}
+	fmt.Fprintf(&sb, " sigalg=%d issuerhash=%d", int(r.SignatureAlgorithm), int(r.IssuerHash))
+	if r.RawResponderName != nil {
+		fmt.Fprintf(&sb, " name=%x", r.RawResponderName)
+	} else {
+		sb.WriteString(" name=nil")
+	}
+	if r.ResponderKeyHash != nil {
+		fmt.Fprintf(&sb, " keyhash=%x", r.ResponderKeyHash)
+	} else {
+		sb.WriteString(" keyhash=nil")
+	}
+	if r.Certificate != nil {
+		s := sha256.Sum256(r.Certificate.Raw)
+		fmt.Fprintf(&sb, " cert=%x", s[:8])
+	}
+	t := sha256.Sum256(r.TBSResponseData)
+	g := sha256.Sum256(r.Signature)
+	fmt.Fprintf(&sb, " tbs=%x sig=%x", t[:8], g[:8])
+	for _, e := range r.Extensions {
+		fmt.Fprintf(&sb, " ext=%s/%v/%x", e.Id, e.Critical, e.Value)
+	}
+	return sb.String()
+}
+
+type rcase struct {
+	Name   string     `json:"name"`
+	Base   int        `json:"base"`
+	Ops    [][]int    `json:"ops,omitempty"`
+	Cert   string     `json:"cert"`
+	Issuer string     `json:"issuer"`
+	Out    string     `json:"out"`
+}
+
+func applyOps(b []byte, ops [][]int) []byte {
+	out := append([]byte{}, b...)
+	for _, op := range ops {
+		switch op[0] {
+		case 0: // xor byte
+			if op[1] < len(out) {
+				out[op[1]] ^= byte(op[2])
+			}
+		case 1: // truncate
+			if op[1] < len(out) {
+				out = out[:op[1]]
+			}
+		case 2: // insert byte
+			if op[1] <= len(out) {
+				out = append(out[:op[1]], append([]byte{byte(op[2])}, out[op[1]:]...)...)
+			}
+		case 3: // delete byte
+			if op[1] < len(out) {
+				out = append(out[:op[1]], out[op[1]+1:]...)
+			}
+		}
+	}
+	return out
+}
+
+func randomOps(n int) [][]int {
+	k := rng.Intn(3) + 1
+	var ops [][]int
+	for i := 0; i < k; i++ {
+		switch rng.Intn(10) {
+		case 0:
+			ops = append(ops, []int{1, rng.Intn(n + 1)})
+		case 1:
+			ops = append(ops, []int{2, rng.Intn(n + 1), rng.Intn(256)})
+		case 2:
+			ops = append(ops, []int{3, rng.Intn(n)})
+		default:
+			// bias towards the structure (first 200 bytes) and small bit flips
+			pos := rng.Intn(n)
+			if rng.Intn(2) == 0 && n > 0 {
+				pos = rng.Intn(min(n, 200))
+			}
+			ops = append(ops, []int{0, pos, 1 << rng.Intn(8)})
+		}
+	}
+	return ops
+}
+
+func run(b []byte, cert, issuer *entity) string {
+	var c, i *x509.Certificate
+	if cert != nil {
+		c = cert.cert
+	}
+	if issuer != nil {
+		i = issuer.cert
+	}
+	r, err := ocsp.ParseResponseForCert(b, c, i)
+	if err != nil {
+		return "ERR " + err.Error()
+	}
+	return summarize(r)
+}
+
+func main() {
+	seed, _ := strconv.ParseInt(os.Args[1], 10, 64)
+	nmut, _ := strconv.Atoi(os.Args[2])
+	rng = mrand.New(mrand.NewSource(seed))
+	ents := map[string]*entity{}
+	var order []*entity
+	add := func(e *entity) *entity { ents[e.Name] = e; order = append(order, e); return e }
+	caKinds := []string{"rsa2048", "p256", "p384", "p521", "ed25519", "rsa1024"}
+	var cas []*entity
+	for _, k := range caKinds {
+		cas = append(cas, add(mkCert("ca-"+k, newKey(k), nil, true, nil, nil, false)))
+	}
+	var leaves, responders []*entity
+	for _, ca := range cas {
+		leaves = append(leaves, add(mkCert("leaf-"+ca.Name, newKey("p256"), ca, false, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, []string{"http://ocsp.example/" + ca.Name, "http://ocsp2.example/"}, rng.Intn(2) == 0)))
+		for _, rk := range []string{"rsa2048", "p256", "p384"} {
+			responders = append(responders, add(mkCert("resp-"+rk+"-"+ca.Name, newKey(rk), ca, false, []x509.ExtKeyUsage{x509.ExtKeyUsageOCSPSigning}, nil, false)))
+		}
+	}
+	other := add(mkCert("ca-other", newKey("rsa2048"), nil, true, nil, nil, false))
+	otherResp := add(mkCert("resp-other", newKey("p256"), other, false, []x509.ExtKeyUsage{x509.ExtKeyUsageOCSPSigning}, nil, false))
+
+	var bases []string
+	var cases []rcase
+	addBase := func(name string, b []byte, cert, issuer *entity) {
+		bases = append(bases, hex.EncodeToString(b))
+		idx := len(bases) - 1
+		cn, in := "", ""
+		if cert != nil {
+			cn = cert.Name
+		}
+		if issuer != nil {
+			in = issuer.Name
+		}
+		cases = append(cases, rcase{Name: name, Base: idx, Cert: cn, Issuer: in, Out: run(b, cert, issuer)})
+		// the same bytes without cert / without issuer
+		cases = append(cases, rcase{Name: name + "/nocert", Base: idx, Issuer: in, Out: run(b, nil, issuer)})
+		cases = append(cases, rcase{Name: name + "/noissuer", Base: idx, Cert: cn, Out: run(b, cert, nil)})
+		for m := 0; m < nmut; m++ {
+			ops := randomOps(len(b))
+			mb := applyOps(b, ops)
+			cases = append(cases, rcase{Name: fmt.Sprintf("%s/mut%d", name, m), Base: idx, Ops: ops, Cert: cn, Issuer: in, Out: run(mb, cert, issuer)})
+		}
+	}
+	sigFor := func(k crypto.Signer) []string {
+		switch kk := k.(type) {
+		case *rsa.PrivateKey:
+			return []string{"SHA256-RSA", "SHA1-RSA", "SHA384-RSA", "SHA512-RSA", "MD5-RSA", "ECDSA-SHA256", "unknown", "MD2-RSA", "DSA-SHA1"}
+		case *ecdsa.PrivateKey:
+			_ = kk
+			return []string{"ECDSA-SHA256", "ECDSA-SHA1", "ECDSA-SHA384", "ECDSA-SHA512", "SHA256-RSA", "Ed25519"}
+		default:
+			return []string{"Ed25519", "SHA256-RSA", "ECDSA-SHA256"}
+		}
+	}
+	hashes := []crypto.Hash{crypto.SHA1, crypto.SHA256, crypto.SHA384, crypto.SHA512}
+	for ci, ca := range cas {
+		leaf := leaves[ci]
+		for _, alg := range sigFor(ca.key) {
+			s := spec{Status: rng.Intn(3), Reason: rng.Intn(11), Hash: hashes[rng.Intn(4)], SigAlg: alg, Signer: ca, Serials: []*big.Int{leaf.cert.SerialNumber}, Issuer: ca, NextUpdate: rng.Intn(2) == 0}
+			addBase(fmt.Sprintf("%s/%s", ca.Name, alg), build(s), leaf, ca)
+		}
+		for ri := 0; ri < 3; ri++ {
+			resp := responders[ci*3+ri]
+			for _, alg := range sigFor(resp.key)[:2] {
+				s := spec{Status: rng.Intn(3), Reason: rng.Intn(11), Hash: hashes[rng.Intn(4)], SigAlg: alg, Signer: resp, Embed: resp, Serials: []*big.Int{leaf.cert.SerialNumber}, Issuer: ca, NextUpdate: true}
+				addBase(fmt.Sprintf("%s/delegated-%s/%s", ca.Name, resp.Name, alg), build(s), leaf, ca)
+			}
+		}
+		// delegated responder from another CA, embedded cert not matching signer
+		s := spec{Status: 0, Hash: crypto.SHA1, SigAlg: "ECDSA-SHA256", Signer: otherResp, Embed: otherResp, Serials: []*big.Int{leaf.cert.SerialNumber}, Issuer: ca}
+		addBase(ca.Name+"/foreign-responder", build(s), leaf, ca)
+		s = spec{Status: 0, Hash: crypto.SHA1, SigAlg: "SHA256-RSA", Signer: other, Embed: responders[ci*3], Serials: []*big.Int{leaf.cert.SerialNumber}, Issuer: ca}
+		addBase(ca.Name+"/embedded-not-signer", build(s), leaf, ca)
+	}
+	ca := cas[0]
+	leaf := leaves[0]
+	base := spec{Status: 0, Hash: crypto.SHA1, SigAlg: "SHA256-RSA", Signer: ca, Serials: []*big.Int{leaf.cert.SerialNumber}, Issuer: ca, NextUpdate: true}
+	variants := map[string]func(s *spec){
+		"utc":            func(s *spec) { s.UTC = true },
+		"frac":           func(s *spec) { s.Frac = true },
+		"keyhash":        func(s *spec) { s.ResponderID = "keyhash" },
+		"badtag":         func(s *spec) { s.ResponderID = "badtag" },
+		"badname":        func(s *spec) { s.ResponderID = "badname" },
+		"badkeyhash":     func(s *spec) { s.ResponderID = "badkeyhash" },
+		"multi":          func(s *spec) { s.Serials = []*big.Int{big.NewInt(7), leaf.cert.SerialNumber, big.NewInt(9)} },
+		"multi-nomatch":  func(s *spec) { s.Serials = []*big.Int{big.NewInt(7), big.NewInt(9)} },
+		"negative":       func(s *spec) { s.Serials = []*big.Int{big.NewInt(-5)} },
+		"noresponses":    func(s *spec) { s.Serials = nil },
+		"critical-ext":   func(s *spec) { s.Exts = []pkix.Extension{{Id: asn1.ObjectIdentifier{1, 2, 3}, Critical: true, Value: []byte{1}}} },
+		"ext":            func(s *spec) { s.Exts = []pkix.Extension{{Id: asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 48, 1, 6}, Value: []byte{5, 0}}} },
+		"version1":       func(s *spec) { s.Version = 1 },
+		"trailing":       func(s *spec) { s.Trailing = true },
+		"trailing-in":    func(s *spec) { s.TrailingIn = true },
+		"badtype":        func(s *spec) { s.BadType = true },
+		"revoked":        func(s *spec) { s.Status = 1; s.Reason = 4 },
+		"unknown":        func(s *spec) { s.Status = 2 },
+		"wrong-issuer":   func(s *spec) { s.Issuer = other },
+		"wrong-signer":   func(s *spec) { s.Signer = other },
+		"md5":            func(s *spec) { s.SigAlg = "MD5-RSA" },
+	}
+	for st := -1; st <= 8; st++ {
+		addBase(fmt.Sprintf("errstatus-%d", st), build(spec{ErrStatus: st, NoResponse: st == 0}), leaf, ca)
+	}
+	names := make([]string, 0, len(variants))
+	for k := range variants {
+		names = append(names, k)
+	}
+	// stable order
+	for i := 0; i < len(names); i++ {
+		for j := i + 1; j < len(names); j++ {
+			if names[j] < names[i] {
+				names[i], names[j] = names[j], names[i]
+			}
+		}
+	}
+	for _, n := range names {
+		s := base
+		variants[n](&s)
+		addBase("variant-"+n, build(s), leaf, ca)
+	}
+	// requests
+	type reqCase struct {
+		Cert   string `json:"cert"`
+		Issuer string `json:"issuer"`
+		Hash   int    `json:"hash"`
+		DER    string `json:"der"`
+		Parse  string `json:"parse"`
+		Ops    [][]int `json:"ops,omitempty"`
+	}
+	var reqs []reqCase
+	for ci, ca := range cas {
+		for _, h := range []crypto.Hash{0, crypto.SHA1, crypto.SHA256, crypto.SHA384, crypto.SHA512} {
+			var opts *ocsp.RequestOptions
+			if h != 0 {
+				opts = &ocsp.RequestOptions{Hash: h}
+			}
+			der, err := ocsp.CreateRequest(leaves[ci].cert, ca.cert, opts)
+			if err != nil {
+				panic(err)
+			}
+			pr := func(b []byte) string {
+				r, err := ocsp.ParseRequest(b)
+				if err != nil {
+					return "ERR " + err.Error()
+				}
+				return fmt.Sprintf("hash=%d name=%x key=%x serial=%x", int(r.HashAlgorithm), r.IssuerNameHash, r.IssuerKeyHash, r.SerialNumber.Bytes())
+			}
+			reqs = append(reqs, reqCase{leaves[ci].Name, ca.Name, int(h), hex.EncodeToString(der), pr(der), nil})
+			for m := 0; m < nmut; m++ {
+				ops := randomOps(len(der))
+				reqs = append(reqs, reqCase{leaves[ci].Name, ca.Name, int(h), hex.EncodeToString(der), pr(applyOps(der, ops)), ops})
+			}
+		}
+	}
+	// certificate fields mongo/snowflake read
+	type certInfo struct {
+		Name       string   `json:"name"`
+		OCSPServer []string `json:"ocsp_server"`
+		Issuing    []string `json:"issuing"`
+		Exts       []string `json:"exts"`
+	}
+	var infos []certInfo
+	for _, e := range order {
+		ci := certInfo{Name: e.Name, OCSPServer: e.cert.OCSPServer, Issuing: e.cert.IssuingCertificateURL}
+		for _, x := range e.cert.Extensions {
+			ci.Exts = append(ci.Exts, fmt.Sprintf("%x/%v/%x", must(asn1.Marshal(x.Id))[2:], x.Critical, x.Value))
+		}
+		infos = append(infos, ci)
+	}
+	json.NewEncoder(os.Stdout).Encode(map[string]any{"certs": order, "bases": bases, "cases": cases, "requests": reqs, "cert_info": infos})
+}

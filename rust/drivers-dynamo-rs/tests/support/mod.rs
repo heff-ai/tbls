@@ -31,6 +31,8 @@ pub struct Reply {
     pub body: Vec<u8>,
     /// Close the connection without answering.
     pub close: bool,
+    /// Answer nothing for 15 s, then close (slower than any client timeout under test).
+    pub hang: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -101,6 +103,7 @@ pub fn parse_servers(case: &Value) -> Vec<ServerDef> {
                         .collect(),
                     body: s(x, "body").unwrap_or_default().into_bytes(),
                     close: x["close"].as_bool().unwrap_or(false),
+                    hang: x["hang"].as_bool().unwrap_or(false),
                 })
                 .collect();
             routes.push(Route {
@@ -262,8 +265,13 @@ fn serve(conn: Box<dyn Conn>, name: &str, routes: &[Route], log: &Arc<Mutex<Vec<
             headers: Vec::new(),
             body: b"no route".to_vec(),
             close: false,
+            hang: false,
         });
         if reply.close {
+            return;
+        }
+        if reply.hang {
+            thread::sleep(Duration::from_secs(15));
             return;
         }
         let mut out = format!("HTTP/1.1 {} {}\r\n", reply.status, reply.reason).into_bytes();

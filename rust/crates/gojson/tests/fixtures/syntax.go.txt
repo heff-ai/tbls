@@ -1,0 +1,53 @@
+// Probe: Go 1.27.3 encoding/json syntax errors, as tbls is built (v1 API on json/v2).
+// stdin: one base64 input per line; stdout per line: "<Unmarshal>\t<Decoder over a
+// bytes.Reader>\t<Decoder over a bytes.Buffer>",
+// each "ok" or "err <hex of err.Error()>"; the Decoder result also gives the byte range of
+// the first value as "ok <start> <end>" (json.NewDecoder(r).Decode(&raw) then InputOffset).
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+)
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 64<<20), 64<<20)
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	for sc.Scan() {
+		b, err := base64.StdEncoding.DecodeString(sc.Text())
+		if err != nil {
+			panic(err)
+		}
+		var raw json.RawMessage
+		u := "ok"
+		if err := json.Unmarshal(b, &raw); err != nil {
+			u = "err " + hex.EncodeToString([]byte(err.Error()))
+		}
+		var raw2 json.RawMessage
+		dec := json.NewDecoder(bytes.NewReader(b))
+		d := ""
+		if err := dec.Decode(&raw2); err != nil {
+			d = "err " + hex.EncodeToString([]byte(err.Error()))
+		} else {
+			end := int(dec.InputOffset())
+			d = fmt.Sprintf("ok %d %d", end-len(raw2), end)
+		}
+		var raw3 json.RawMessage
+		dec3 := json.NewDecoder(bytes.NewBuffer(b))
+		d3 := ""
+		if err := dec3.Decode(&raw3); err != nil {
+			d3 = "err " + hex.EncodeToString([]byte(err.Error()))
+		} else {
+			end := int(dec3.InputOffset())
+			d3 = fmt.Sprintf("ok %d %d", end-len(raw3), end)
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\n", u, d, d3)
+	}
+}

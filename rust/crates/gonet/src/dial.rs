@@ -2,6 +2,14 @@
 //! `fd_unix.go`) with Go's `net.OpError` texts.
 
 use std::net::{SocketAddr, TcpStream, UdpSocket};
+use std::os::fd::{AsFd, AsRawFd, OwnedFd};
+
+use nix::errno::Errno;
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
+use nix::sys::socket::{
+    AddressFamily, SockFlag, SockType, SockaddrStorage, connect, getsockopt, setsockopt, socket,
+    sockopt,
+};
 use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -55,82 +63,120 @@ pub fn split_host_port(hostport: &str) -> std::result::Result<(String, String), 
     ))
 }
 
-/// `parsePort`: the port and whether it needs a service lookup.
-fn parse_port(service: &str) -> (i64, bool) {
-    if service.is_empty() {
-        return (0, false);
-    }
-    const MAX: u32 = u32::MAX;
-    const CUTOFF: u32 = 1 << 30;
-    let (neg, s) = match service.as_bytes().first() {
-        Some(b'+') => (false, service.get(1..).unwrap_or_default()),
-        Some(b'-') => (true, service.get(1..).unwrap_or_default()),
-        _ => (false, service),
-    };
-    let mut n: u32 = 0;
-    for d in s.chars() {
-        let Some(d) = d.to_digit(10).filter(|_| d.is_ascii_digit()) else {
-            return (0, true);
-        };
-        if n >= CUTOFF {
-            n = MAX;
-            break;
-        }
-        n *= 10;
-        let nn = n.wrapping_add(d);
-        if nn < n {
-            n = MAX;
-            break;
-        }
-        n = nn;
-    }
-    let port = if !neg && n >= CUTOFF {
-        i64::from(CUTOFF - 1)
-    } else if neg && n > CUTOFF {
-        i64::from(CUTOFF)
-    } else {
-        i64::from(n)
-    };
-    (if neg { -port } else { port }, false)
+/// The `OpError` text of an errno from the named system call (`connect: ...`).
+fn syscall_text(call: &str, e: nix::errno::Errno) -> String {
+    format!("{call}: {}", errno_text(e as i32))
 }
 
-/// What a failed socket operation reports inside the `OpError` (`connect: ...`,
-/// `socket: ...`, `i/o timeout`); `None` when the failure is not one Go shows this way.
-fn connect_err_text(e: &std::io::Error) -> Option<String> {
-    match e.raw_os_error() {
-        // socket(2) failures (std does not say which call failed; these come only from it).
-        Some(n @ (23 | 24 | 93 | 94 | 97)) => Some(format!("socket: {}", errno_text(n))),
-        Some(n) => Some(format!("connect: {}", errno_text(n))),
-        None if e.kind() == std::io::ErrorKind::TimedOut => Some("i/o timeout".to_string()),
-        None => None,
-    }
-}
-
-/// A `dial` whose outcome is Go's error text (`Ok(Err(text))`) or a connection.
+/// A dial outcome: Go's error text (`Ok(Err(text))`) or a connection.
 pub(crate) type Dialed<T> = Result<std::result::Result<T, String>>;
 
-/// `dialSingle` for TCP to `ra` (printed as `ra_text`) until `deadline`.
-fn dial_single(ra: SocketAddr, ra_text: &str, deadline: Option<Instant>) -> Dialed<TcpStream> {
-    let r = match deadline {
-        Some(d) => {
-            let now = Instant::now();
-            if d <= now {
-                return Ok(Err(format!("dial tcp {ra_text}: i/o timeout")));
-            }
-            TcpStream::connect_timeout(&ra, d - now)
-        }
-        None => TcpStream::connect(ra),
+/// `sysSocket` + `setDefaultSockopts` for a stream or datagram socket to `ra`: the socket,
+/// or the failing call's text.
+fn go_socket(
+    ra: &SocketAddr,
+    stream: bool,
+    ipv6only: bool,
+) -> std::result::Result<OwnedFd, String> {
+    let family = match ra {
+        SocketAddr::V4(_) => AddressFamily::Inet,
+        SocketAddr::V6(_) => AddressFamily::Inet6,
     };
-    match r {
-        Ok(s) => {
-            let _ = s.set_nodelay(true);
-            Ok(Ok(s))
-        }
-        Err(e) => match connect_err_text(&e) {
-            Some(t) => Ok(Err(format!("dial tcp {ra_text}: {t}"))),
-            None => Err(unsupported(format!("dial tcp {ra_text}: {e}"))),
-        },
+    let ty = if stream {
+        SockType::Stream
+    } else {
+        SockType::Datagram
+    };
+    let fd = socket(
+        family,
+        ty,
+        SockFlag::SOCK_NONBLOCK | SockFlag::SOCK_CLOEXEC,
+        None,
+    )
+    .map_err(|e| syscall_text("socket", e))?;
+    if ra.is_ipv6() {
+        setsockopt(&fd, sockopt::Ipv6V6Only, &ipv6only)
+            .map_err(|e| syscall_text("setsockopt", e))?;
     }
+    if !stream && ra.is_ipv4() {
+        setsockopt(&fd, sockopt::Broadcast, &true).map_err(|e| syscall_text("setsockopt", e))?;
+    }
+    Ok(fd)
+}
+
+/// `netFD.connect`: a non-blocking `connect`, then waiting for writability until
+/// `deadline` and reading `SO_ERROR`.
+fn go_connect(
+    fd: &OwnedFd,
+    ra: &SocketAddr,
+    deadline: Option<Instant>,
+) -> std::result::Result<(), String> {
+    let sa = SockaddrStorage::from(*ra);
+    match connect(fd.as_raw_fd(), &sa) {
+        Ok(()) | Err(Errno::EISCONN) => return Ok(()),
+        Err(Errno::EINPROGRESS | Errno::EALREADY | Errno::EINTR) => {}
+        Err(e) => return Err(syscall_text("connect", e)),
+    }
+    loop {
+        let wait = match deadline {
+            Some(d) => {
+                let now = Instant::now();
+                if d <= now {
+                    return Err("i/o timeout".to_string());
+                }
+                let ms = (d - now).as_micros().div_ceil(1000).min(i32::MAX as u128) as u32;
+                PollTimeout::try_from(ms).unwrap_or(PollTimeout::MAX)
+            }
+            None => PollTimeout::NONE,
+        };
+        let mut fds = [PollFd::new(fd.as_fd(), PollFlags::POLLOUT)];
+        match poll(&mut fds, wait) {
+            Ok(0) => continue,
+            Ok(_) => {}
+            Err(Errno::EINTR) => continue,
+            Err(e) => return Err(syscall_text("poll", e)),
+        }
+        match getsockopt(fd, sockopt::SocketError) {
+            Ok(0) => {
+                if nix::sys::socket::getpeername::<SockaddrStorage>(fd.as_raw_fd()).is_ok() {
+                    return Ok(());
+                }
+            }
+            Ok(n) => match Errno::from_raw(n) {
+                Errno::EINPROGRESS | Errno::EALREADY | Errno::EINTR => {}
+                Errno::EISCONN => return Ok(()),
+                e => return Err(syscall_text("connect", e)),
+            },
+            Err(e) => return Err(syscall_text("getsockopt", e)),
+        }
+    }
+}
+
+/// `dialSingle` for TCP to `ra` (printed as `ra_text`) until `deadline`.
+fn dial_single(
+    ra: SocketAddr,
+    ra_text: &str,
+    deadline: Option<Instant>,
+    ipv6only: bool,
+) -> Dialed<TcpStream> {
+    if let Some(d) = deadline
+        && d <= Instant::now()
+    {
+        return Ok(Err(format!("dial tcp {ra_text}: i/o timeout")));
+    }
+    let fd = match go_socket(&ra, true, ipv6only) {
+        Ok(fd) => fd,
+        Err(t) => return Ok(Err(format!("dial tcp {ra_text}: {t}"))),
+    };
+    if let Err(t) = go_connect(&fd, &ra, deadline) {
+        return Ok(Err(format!("dial tcp {ra_text}: {t}")));
+    }
+    let s = TcpStream::from(fd);
+    if let Err(e) = s.set_nonblocking(false) {
+        return Err(unsupported(format!("dial tcp {ra_text}: {e}")));
+    }
+    let _ = s.set_nodelay(true);
+    Ok(Ok(s))
 }
 
 /// `Dialer.DialContext("tcp", server)` to an IP literal address (the resolver's TCP
@@ -140,7 +186,7 @@ pub(crate) fn dial_tcp_addr(
     addr: SocketAddr,
     deadline: Option<Instant>,
 ) -> Dialed<TcpStream> {
-    dial_single(addr, text, deadline)
+    dial_single(addr, text, deadline, false)
 }
 
 /// `Dialer.DialContext("udp", server)` to an IP literal address: socket + connect.
@@ -148,28 +194,22 @@ pub(crate) fn dial_udp(text: &str, addr: SocketAddr, deadline: Instant) -> Diale
     if Instant::now() >= deadline {
         return Ok(Err(format!("dial udp {text}: i/o timeout")));
     }
-    let bind = match addr {
-        SocketAddr::V4(_) => SocketAddr::from(([0, 0, 0, 0], 0)),
-        SocketAddr::V6(_) => SocketAddr::from(([0u16; 8], 0)),
+    let fd = match go_socket(&addr, false, false) {
+        Ok(fd) => fd,
+        Err(t) => return Ok(Err(format!("dial udp {text}: {t}"))),
     };
-    let s = match UdpSocket::bind(bind) {
-        Ok(s) => s,
-        Err(e) => {
-            return match e.raw_os_error() {
-                Some(n @ (23 | 24 | 93 | 94 | 97)) => {
-                    Ok(Err(format!("dial udp {text}: socket: {}", errno_text(n))))
-                }
-                _ => Err(unsupported(format!("dial udp {text}: {e}"))),
-            };
-        }
-    };
-    match s.connect(addr) {
-        Ok(()) => Ok(Ok(s)),
-        Err(e) => match e.raw_os_error() {
-            Some(n) => Ok(Err(format!("dial udp {text}: connect: {}", errno_text(n)))),
-            None => Err(unsupported(format!("dial udp {text}: {e}"))),
-        },
+    let sa = SockaddrStorage::from(addr);
+    if let Err(e) = connect(fd.as_raw_fd(), &sa) {
+        return Ok(Err(format!(
+            "dial udp {text}: {}",
+            syscall_text("connect", e)
+        )));
     }
+    let s = UdpSocket::from(fd);
+    if let Err(e) = s.set_nonblocking(false) {
+        return Err(unsupported(format!("dial udp {text}: {e}")));
+    }
+    Ok(Ok(s))
 }
 
 /// `partialDeadline`.
@@ -188,7 +228,11 @@ fn partial_deadline(now: Instant, deadline: Instant, addrs_remaining: usize) -> 
 }
 
 /// `dialSerial`.
-fn dial_serial(ras: &[(SocketAddr, String)], deadline: Option<Instant>) -> Dialed<TcpStream> {
+fn dial_serial(
+    ras: &[(SocketAddr, String)],
+    deadline: Option<Instant>,
+    ipv6only: bool,
+) -> Dialed<TcpStream> {
     let mut first_err: Option<String> = None;
     for (i, (ra, text)) in ras.iter().enumerate() {
         let mut dl = deadline;
@@ -208,7 +252,7 @@ fn dial_serial(ras: &[(SocketAddr, String)], deadline: Option<Instant>) -> Diale
                 Some(_) => {}
             }
         }
-        match dial_single(*ra, text, dl)? {
+        match dial_single(*ra, text, dl, ipv6only)? {
             Ok(s) => return Ok(Ok(s)),
             Err(t) => {
                 if first_err.is_none() {
@@ -229,15 +273,16 @@ fn dial_parallel(
     fallbacks: Vec<(SocketAddr, String)>,
     deadline: Option<Instant>,
     fallback_delay: Duration,
+    ipv6only: bool,
 ) -> Dialed<TcpStream> {
     if fallbacks.is_empty() {
-        return dial_serial(&primaries, deadline);
+        return dial_serial(&primaries, deadline, ipv6only);
     }
     let (tx, rx) = mpsc::channel::<(bool, Dialed<TcpStream>)>();
     let start = |primary: bool, ras: Vec<(SocketAddr, String)>| {
         let tx = tx.clone();
         std::thread::spawn(move || {
-            let _ = tx.send((primary, dial_serial(&ras, deadline)));
+            let _ = tx.send((primary, dial_serial(&ras, deadline, ipv6only)));
         });
     };
     start(true, primaries);
@@ -335,14 +380,19 @@ impl Dialer {
             return Err(op("missing address".into()));
         }
         let (host, port) = split_host_port(address).map_err(op)?;
-        let (port, needs_lookup) = parse_port(&port);
-        if needs_lookup {
-            return Err(unsupported("named port (service lookup)"));
-        }
-        let Ok(port) = u16::try_from(port) else {
-            let (_, p) = split_host_port(address).map_err(op)?;
-            return Err(op(format!("address {p}: invalid port")));
+        let (_, needs_lookup) = crate::cgo::parse_port(&port);
+        let sys_for_port = if needs_lookup {
+            let sys = self.system.clone().unwrap_or_else(System::load);
+            check_godebug(&sys)?;
+            Some(sys)
+        } else {
+            None
         };
+        let port = match &sys_for_port {
+            Some(sys) => crate::cgo::lookup_port(sys, network, &port)?,
+            None => crate::cgo::lookup_port(&System::with_files("", "", ""), network, &port)?,
+        }
+        .map_err(op)?;
         if host.is_empty() {
             return Err(unsupported("dial to an empty host (local system)"));
         }
@@ -388,7 +438,13 @@ impl Dialer {
         } else {
             primaries = filtered;
         }
-        match dial_parallel(primaries, fallbacks, deadline, self.fallback_delay)? {
+        match dial_parallel(
+            primaries,
+            fallbacks,
+            deadline,
+            self.fallback_delay,
+            network == "tcp6",
+        )? {
             Ok(s) => Ok(s),
             Err(t) => Err(Error::Go(t.replacen(
                 "dial tcp",
@@ -435,6 +491,7 @@ mod tests {
             split_host_port("a:b:c"),
             Err("address a:b:c: too many colons in address".to_string())
         );
+        use crate::cgo::parse_port;
         assert_eq!(parse_port("99999"), (99999, false));
         assert_eq!(parse_port("http"), (0, true));
         assert_eq!(parse_port(""), (0, false));

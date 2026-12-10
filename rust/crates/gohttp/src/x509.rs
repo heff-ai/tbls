@@ -7,7 +7,7 @@ use std::sync::{Arc, OnceLock};
 use crate::gotime::days_from_civil;
 use crate::{Error, Result, pem, unsupported};
 
-pub use crate::verify::{VerifyOptions, verify};
+pub use crate::verify::{VerifyOptions, verify, verify_chains};
 
 /// A DER element: tag, content and the whole TLV.
 #[derive(Clone, Copy)]
@@ -217,6 +217,25 @@ pub struct Certificate {
     /// Policy mappings, policy constraints or inhibitAnyPolicy present.
     pub has_policy_constraints: bool,
     pub unhandled_critical_extensions: bool,
+    /// `Extensions`, in certificate order.
+    pub extensions: Vec<Extension>,
+    /// `OCSPServer` (authorityInfoAccess id-ad-ocsp URIs).
+    pub ocsp_server: Vec<String>,
+    /// `IssuingCertificateURL` (authorityInfoAccess id-ad-caIssuers URIs).
+    pub issuing_certificate_url: Vec<String>,
+    /// Set when Go's parser validates a part this one cannot (a P-224 point, an ML-DSA or
+    /// DSA key, time values in names): whether Go accepts the certificate is unknown, so
+    /// callers that would report a Go outcome decline (`CertPool` keeps such certificates).
+    pub unverified: Option<&'static str>,
+}
+
+/// A `pkix.Extension`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Extension {
+    /// The OID's content octets (e.g. `2b 06 01 05 05 07 01 18` for the TLS feature).
+    pub id: Vec<u8>,
+    pub critical: bool,
+    pub value: Vec<u8>,
 }
 
 /// `crypto/x509.ParseCertificate`'s failure: a short reason (the parse error texts are not
@@ -318,7 +337,12 @@ fn attr_string(t: &Tlv<'_>) -> Option<String> {
 const OID_CN: &[u8] = &[0x55, 0x04, 0x03];
 const OID_O: &[u8] = &[0x55, 0x04, 0x0a];
 
-fn parse_name(raw: &[u8], cn: &mut String, org: &mut Vec<String>) -> Option<()> {
+fn parse_name(
+    raw: &[u8],
+    cn: &mut String,
+    org: &mut Vec<String>,
+    doubt: &mut Option<&'static str>,
+) -> Option<()> {
     let mut seq = Der::new(raw);
     while !seq.is_empty() {
         let set = seq.expect(TAG_SET)?;
@@ -327,7 +351,11 @@ fn parse_name(raw: &[u8], cn: &mut String, org: &mut Vec<String>) -> Option<()> 
             let atv = atvs.expect(TAG_SEQUENCE)?;
             let mut a = Der::new(atv.content);
             let oid = a.expect(TAG_OID)?;
+            if !valid_oid(oid.content) {
+                return None;
+            }
             let val = a.read()?;
+            check_attribute_value(&val, doubt)?;
             if oid.content == OID_CN {
                 if let Some(s) = attr_string(&val) {
                     *cn = s;
@@ -429,6 +457,10 @@ fn parse(der: &[u8]) -> Option<Certificate> {
         has_name_constraints: false,
         has_policy_constraints: false,
         unhandled_critical_extensions: false,
+        extensions: Vec::new(),
+        ocsp_server: Vec::new(),
+        issuing_certificate_url: Vec::new(),
+        unverified: None,
     };
     let mut v = Der::new(validity.content);
     out.not_before = parse_time(&v.read()?)?;
@@ -436,11 +468,13 @@ fn parse(der: &[u8]) -> Option<Certificate> {
     if !v.is_empty() {
         return None;
     }
-    parse_name(issuer.content, &mut String::new(), &mut Vec::new())?;
+    let mut doubt = None;
+    parse_name(issuer.content, &mut String::new(), &mut Vec::new(), &mut doubt)?;
     parse_name(
         subject.content,
         &mut out.subject_common_name,
         &mut out.subject_organization,
+        &mut doubt,
     )?;
     let mut s = Der::new(spki.content);
     let alg = s.expect(TAG_SEQUENCE)?;
@@ -466,6 +500,9 @@ fn parse(der: &[u8]) -> Option<Certificate> {
         o if o == OID_RSA_PSS => PublicKeyAlgorithm::Unknown,
         _ => PublicKeyAlgorithm::Unknown,
     };
+    let params = a.data;
+    check_public_key(alg_oid.content, params, pk_bytes, &mut doubt)?;
+    out.unverified = doubt;
     // issuerUniqueID [1], subjectUniqueID [2]
     let _ = t.optional(0x81)?;
     let _ = t.optional(0x82)?;
@@ -473,17 +510,18 @@ fn parse(der: &[u8]) -> Option<Certificate> {
         if version != 3 {
             return None;
         }
+        // Go reads the SEQUENCE and ignores what follows it inside [3].
         let mut e = Der::new(exts.content);
         let list = e.expect(TAG_SEQUENCE)?;
-        if !e.is_empty() {
-            return None;
-        }
         let mut l = Der::new(list.content);
         let mut seen: Vec<&[u8]> = Vec::new();
         while !l.is_empty() {
             let ext = l.expect(TAG_SEQUENCE)?;
             let mut x = Der::new(ext.content);
             let oid = x.expect(TAG_OID)?;
+            if !valid_oid(oid.content) {
+                return None; // "x509: malformed extension OID field"
+            }
             let mut critical = false;
             if let Some(b) = x.optional(TAG_BOOLEAN)? {
                 critical = match b.content {
@@ -492,15 +530,19 @@ fn parse(der: &[u8]) -> Option<Certificate> {
                     _ => return None,
                 };
             }
+            // parseExtension does not look past the value.
             let value = x.expect(TAG_OCTET_STRING)?;
-            if !x.is_empty() {
-                return None;
-            }
             if seen.contains(&oid.content) {
                 // "x509: certificate contains duplicate extensions"
                 return None;
             }
             seen.push(oid.content);
+            out.extensions.push(Extension {
+                id: oid.content.to_vec(),
+                critical,
+                value: value.content.to_vec(),
+            });
+            check_extension(oid.content, value.content, critical, &mut out.unverified)?;
             let handled = parse_extension(&mut out, oid.content, value.content, critical)?;
             if critical && !handled {
                 out.unhandled_critical_extensions = true;
@@ -511,6 +553,379 @@ fn parse(der: &[u8]) -> Option<Certificate> {
         return None;
     }
     Some(out)
+}
+
+/// `readASN1ObjectIdentifier`'s validity (base-128 components below 2^31, minimal).
+pub(crate) fn valid_oid(b: &[u8]) -> bool {
+    if b.is_empty() {
+        return false;
+    }
+    let mut i = 0;
+    while i < b.len() {
+        let mut v: u64 = 0;
+        let mut n = 0;
+        loop {
+            if n == 5 {
+                return false;
+            }
+            let Some(&x) = b.get(i) else { return false };
+            if n == 0 && x == 0x80 {
+                return false;
+            }
+            v = (v << 7) | u64::from(x & 0x7f);
+            i += 1;
+            n += 1;
+            if x & 0x80 == 0 {
+                if v > i32::MAX as u64 {
+                    return false;
+                }
+                break;
+            }
+        }
+    }
+    true
+}
+
+/// cryptobyte's `checkASN1Integer` (+ fits in an int64 when `int64`).
+fn valid_integer(b: &[u8], int64: bool) -> bool {
+    match b {
+        [] => false,
+        [0, x, ..] if x & 0x80 == 0 => false,
+        [0xff, x, ..] if x & 0x80 != 0 => false,
+        _ => !int64 || b.len() <= 8,
+    }
+}
+
+/// `readASN1Any` + `parseASN1String` for a name attribute value: `None` when Go's parser
+/// rejects it; times (which Go parses) are recorded as a doubt.
+fn check_attribute_value(v: &Tlv<'_>, doubt: &mut Option<&'static str>) -> Option<()> {
+    let c = v.content;
+    let ok = match v.tag {
+        // T61String, OCTET STRING, NULL: any content.
+        0x14 | 0x04 | 0x05 => true,
+        0x13 => c.iter().all(|&b| {
+            b.is_ascii_alphanumeric()
+                || (b'\''..=b')').contains(&b)
+                || (b'+'..=b'/').contains(&b)
+                || matches!(b, b' ' | b':' | b'=' | b'?' | b'*' | b'&')
+        }),
+        0x0c => std::str::from_utf8(c).is_ok(),
+        0x1e => {
+            let mut c = c;
+            if !c.len().is_multiple_of(2) {
+                return None;
+            }
+            if c.len() >= 2 && c.ends_with(&[0, 0]) {
+                c = c.get(..c.len() - 2)?;
+            }
+            c.chunks(2).all(|p| {
+                let point = u16::from_be_bytes([p.first().copied().unwrap_or(0), p.get(1).copied().unwrap_or(0)]);
+                !(point == 0xfffe
+                    || point == 0xffff
+                    || (0xfdd0..=0xfdef).contains(&point)
+                    || (0xd800..=0xdfff).contains(&point))
+            })
+        }
+        0x16 => c.is_ascii(),
+        0x12 => c.iter().all(|&b| b.is_ascii_digit() || b == b' '),
+        0x02 => valid_integer(c, true),
+        0x03 => match c.split_first() {
+            Some((&p, rest)) => {
+                p <= 7
+                    && !(rest.is_empty() && p != 0)
+                    && rest.last().is_none_or(|l| l & ((1u8 << p) - 1) == 0)
+            }
+            None => false,
+        },
+        0x06 => valid_oid(c),
+        0x01 => c == [0x00] || c == [0xff],
+        0x17 | 0x18 => {
+            doubt.get_or_insert("x509: a time value in a name");
+            true
+        }
+        _ => true,
+    };
+    ok.then_some(())
+}
+
+/// `parsePublicKey`'s checks: `None` when Go rejects the key.
+fn check_public_key(
+    oid: &[u8],
+    params: &[u8],
+    key: &[u8],
+    doubt: &mut Option<&'static str>,
+) -> Option<()> {
+    const P224: &[u8] = &[0x2b, 0x81, 0x04, 0x00, 0x21];
+    const P256: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
+    const P384: &[u8] = &[0x2b, 0x81, 0x04, 0x00, 0x22];
+    const P521: &[u8] = &[0x2b, 0x81, 0x04, 0x00, 0x23];
+    const MLDSA: &[u8] = &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03];
+    if oid == OID_RSA {
+        if params != [0x05, 0x00] {
+            return None;
+        }
+        let mut d = Der::new(key);
+        let seq = d.expect(TAG_SEQUENCE)?;
+        let mut k = Der::new(seq.content);
+        let n = k.expect(TAG_INTEGER)?;
+        let e = k.expect(TAG_INTEGER)?;
+        if !valid_integer(n.content, false) || !valid_integer(e.content, true) {
+            return None;
+        }
+        let positive = |b: &[u8]| b.first().is_some_and(|x| x & 0x80 == 0) && b.iter().any(|&x| x != 0);
+        if !positive(n.content) || !positive(e.content) {
+            return None;
+        }
+    } else if oid == OID_EC {
+        let mut p = Der::new(params);
+        let curve = p.expect(TAG_OID)?;
+        let ok = match curve.content {
+            P256 => p256::PublicKey::from_sec1_bytes(key).is_ok() && key.len() == 65,
+            P384 => p384::PublicKey::from_sec1_bytes(key).is_ok() && key.len() == 97,
+            P521 => p521::PublicKey::from_sec1_bytes(key).is_ok() && key.len() == 133,
+            P224 => {
+                doubt.get_or_insert("x509: a P-224 public key");
+                true
+            }
+            // "x509: unsupported elliptic curve" (or invalid parameters).
+            _ => false,
+        };
+        if !ok || key.first() != Some(&0x04) {
+            return None;
+        }
+    } else if oid == OID_ED25519 || oid == OID_X25519 {
+        if !params.is_empty() || key.len() != 32 {
+            return None;
+        }
+    } else if oid.starts_with(MLDSA) && matches!(oid.get(MLDSA.len()..), Some([0x11..=0x13])) {
+        doubt.get_or_insert("x509: an ML-DSA public key");
+    } else if oid == OID_DSA {
+        doubt.get_or_insert("x509: a DSA public key");
+    }
+    Some(())
+}
+
+/// cryptobyte's `ReadASN1BitString` validity.
+fn valid_bit_string(c: &[u8]) -> bool {
+    match c.split_first() {
+        Some((&p, rest)) => {
+            p <= 7
+                && !(rest.is_empty() && p != 0)
+                && rest.last().is_none_or(|l| l & ((1u8 << p) - 1) == 0)
+        }
+        None => false,
+    }
+}
+
+/// An OID `newOIDFromDER` rejects (empty, truncated, non-minimal); OIDs it accepts that
+/// `valid_oid` does not (components of 2^31 and more) are a doubt.
+fn policy_oid(b: &[u8], doubt: &mut Option<&'static str>) -> Option<()> {
+    if b.is_empty() || b.last().is_some_and(|x| x & 0x80 != 0) {
+        return None;
+    }
+    let mut start = true;
+    for &x in b {
+        if start && x == 0x80 {
+            return None;
+        }
+        start = x & 0x80 == 0;
+    }
+    if !valid_oid(b) {
+        doubt.get_or_insert("x509: a policy OID with a large component");
+    }
+    Some(())
+}
+
+/// The structure checks of Go's `processExtensions` (`parser.go`) for the extensions it
+/// parses: `None` where Go's parser fails; a doubt where this port does not follow Go.
+fn check_extension(
+    oid: &[u8],
+    value: &[u8],
+    critical: bool,
+    doubt: &mut Option<&'static str>,
+) -> Option<()> {
+    let seq = |v: &[u8]| -> Option<Vec<u8>> { Der::new(v).expect(TAG_SEQUENCE).map(|t| t.content.to_vec()) };
+    if oid == [0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x01, 0x01] {
+        if critical {
+            return None;
+        }
+        let body = seq(value)?;
+        let mut s = Der::new(&body);
+        while !s.is_empty() {
+            let ad = s.expect(TAG_SEQUENCE)?;
+            let mut a = Der::new(ad.content);
+            let m = a.expect(TAG_OID)?;
+            if !valid_oid(m.content) {
+                return None;
+            }
+            if a.peek_tag() != Some(0x86) {
+                continue;
+            }
+            a.read()?;
+        }
+        return Some(());
+    }
+    let Some(&[id]) = oid.strip_prefix(EXT_PREFIX) else {
+        return Some(());
+    };
+    match id {
+        15 => {
+            let b = Der::new(value).expect(TAG_BIT_STRING)?;
+            valid_bit_string(b.content).then_some(())
+        }
+        19 => {
+            let body = seq(value)?;
+            let mut s = Der::new(&body);
+            if s.peek_tag() == Some(TAG_BOOLEAN) {
+                let b = s.read()?;
+                if b.content != [0x00] && b.content != [0xff] {
+                    return None;
+                }
+            }
+            if s.peek_tag() == Some(TAG_INTEGER) {
+                let n = s.read()?;
+                // ReadASN1Integer(&uint): non-negative, minimal, at most MaxInt.
+                if !valid_integer(n.content, false)
+                    || n.content.first().is_some_and(|b| b & 0x80 != 0)
+                    || n.content.len() > 8
+                {
+                    return None;
+                }
+            }
+            Some(())
+        }
+        17 => {
+            let body = seq(value)?;
+            let mut s = Der::new(&body);
+            while !s.is_empty() {
+                if s.peek_tag().is_some_and(|t| t & 0x1f == 0x1f) {
+                    doubt.get_or_insert("x509: a high-tag-number subjectAltName");
+                    return Some(());
+                }
+                let n = s.read()?;
+                match n.tag {
+                    0x81 | 0x82 if !n.content.is_ascii() => return None,
+                    0x86 => {
+                        if !n.content.is_ascii() {
+                            return None;
+                        }
+                        doubt.get_or_insert("x509: a URI subjectAltName (url.Parse)");
+                    }
+                    0x87 => match n.content.len() {
+                        4 => {}
+                        16 => {
+                            let v4_mapped = n.content.get(..10).is_some_and(|z| z.iter().all(|&b| b == 0))
+                                && n.content.get(10..12) == Some(&[0xff, 0xff]);
+                            if v4_mapped {
+                                return None;
+                            }
+                        }
+                        _ => return None,
+                    },
+                    _ => {}
+                }
+            }
+            Some(())
+        }
+        30 => {
+            doubt.get_or_insert("x509: name constraints (not parsed as Go does)");
+            Some(())
+        }
+        31 => {
+            let body = seq(value)?;
+            let mut s = Der::new(&body);
+            while !s.is_empty() {
+                let dp = s.expect(TAG_SEQUENCE)?;
+                let mut d = Der::new(dp.content);
+                if d.peek_tag() != Some(0xa0) {
+                    continue;
+                }
+                let name = d.read()?;
+                let mut n = Der::new(name.content);
+                let inner = n.expect(0xa0)?;
+                let mut u = Der::new(inner.content);
+                while !u.is_empty() {
+                    if u.peek_tag() != Some(0x86) {
+                        break;
+                    }
+                    u.read()?;
+                }
+            }
+            Some(())
+        }
+        35 => {
+            if critical {
+                return None;
+            }
+            let body = seq(value)?;
+            let mut s = Der::new(&body);
+            if s.peek_tag() == Some(0x80) {
+                s.read()?;
+            }
+            Some(())
+        }
+        14 => {
+            if critical {
+                return None;
+            }
+            Der::new(value).expect(TAG_OCTET_STRING).map(|_| ())
+        }
+        37 => {
+            let body = seq(value)?;
+            let mut s = Der::new(&body);
+            while !s.is_empty() {
+                let o = s.expect(TAG_OID)?;
+                if !valid_oid(o.content) {
+                    return None;
+                }
+            }
+            Some(())
+        }
+        32 => {
+            let body = seq(value)?;
+            let mut s = Der::new(&body);
+            let mut seen: Vec<Vec<u8>> = Vec::new();
+            while !s.is_empty() {
+                let cp = s.expect(TAG_SEQUENCE)?;
+                let o = Der::new(cp.content).expect(TAG_OID)?;
+                if seen.iter().any(|x| x == o.content) {
+                    return None;
+                }
+                seen.push(o.content.to_vec());
+                policy_oid(o.content, doubt)?;
+            }
+            Some(())
+        }
+        33 => {
+            let body = seq(value)?;
+            let mut s = Der::new(&body);
+            while !s.is_empty() {
+                let m = s.expect(TAG_SEQUENCE)?;
+                let mut x = Der::new(m.content);
+                x.expect(TAG_OID)?;
+                x.expect(TAG_OID)?;
+            }
+            Some(())
+        }
+        36 => {
+            let body = seq(value)?;
+            let mut s = Der::new(&body);
+            for tag in [0x80, 0x81] {
+                if s.peek_tag() == Some(tag) {
+                    let v = s.read()?;
+                    if !valid_integer(v.content, true) {
+                        return None;
+                    }
+                }
+            }
+            Some(())
+        }
+        54 => {
+            let v = Der::new(value).expect(TAG_INTEGER)?;
+            valid_integer(v.content, true).then_some(())
+        }
+        _ => Some(()),
+    }
 }
 
 const EXT_PREFIX: &[u8] = &[0x55, 0x1d];
@@ -549,7 +964,7 @@ fn parse_extension(
                 }
                 if let Some(n) = s.optional(TAG_INTEGER)? {
                     let mut v: i64 = 0;
-                    if n.content.len() > 4 || n.content.first().is_some_and(|b| b & 0x80 != 0) {
+                    if n.content.len() > 8 || n.content.first().is_some_and(|b| b & 0x80 != 0) {
                         return None;
                     }
                     for &b in n.content {
@@ -644,6 +1059,30 @@ fn parse_extension(
     }
     // authorityInfoAccess 1.3.6.1.5.5.7.1.1
     if oid == [0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x01, 0x01] {
+        // parseAuthorityInfoAccess: SEQUENCE OF AccessDescription; only URI locations kept.
+        if critical {
+            return None;
+        }
+        let mut d = Der::new(value);
+        let seq = d.expect(TAG_SEQUENCE)?;
+        let mut s = Der::new(seq.content);
+        while !s.is_empty() {
+            let ad = s.expect(TAG_SEQUENCE)?;
+            let mut a = Der::new(ad.content);
+            let method = a.expect(TAG_OID)?;
+            if a.peek_tag() != Some(0x86) {
+                continue;
+            }
+            let loc = a.read()?;
+            let uri = String::from_utf8(loc.content.to_vec()).ok()?;
+            match method.content {
+                [0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x30, 0x01] => out.ocsp_server.push(uri),
+                [0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x30, 0x02] => {
+                    out.issuing_certificate_url.push(uri);
+                }
+                _ => {}
+            }
+        }
         return Some(true);
     }
     Some(false)

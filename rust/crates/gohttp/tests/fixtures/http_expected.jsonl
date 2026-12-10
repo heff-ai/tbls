@@ -106,12 +106,20 @@
 {"name":"close-on-connect","out":"ERR Get \"http://127.0.0.1:{close}/\": EOF"}
 {"name":"reset-on-request","out":"ERR Get \"http://127.0.0.1:{reset}/\": read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
 {"name":"https-reset","out":"ERR Get \"https://127.0.0.1:{reset}/\": read tcp 127.0.0.1:{eph}-\u003e127.0.0.1:{reset}: read: connection reset by peer"}
-{"name":"garbage-server","out":"ERR Get \"http://127.0.0.1:{garbage}/\": net/http: HTTP/1.x transport connection broken: malformed HTTP response \"SSH-2.0-OpenSSH_9.0\""}
+{"name":"garbage-server","out":"ERR Get \"http://127.0.0.1:{garbage}/\": malformed HTTP response \"SSH-2.0-OpenSSH_9.0\""}
 {"name":"bad-port","out":"ERR Get \"http://127.0.0.1:{eph}/\": dial tcp: address 99999: invalid port"}
 {"name":"method-lower","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY get /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
 {"name":"timeout-headers","out":"ERR Get \"http://127.0.0.1:{plain}/slow-headers\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)"}
 {"name":"timeout-body","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 10\nUNC false\nH Content-Length: 10\nBODYERR context deadline exceeded (Client.Timeout or context cancellation while reading body) after 5\n"}
 {"name":"timeout-ok","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 29\nUNC false\nH Content-Length: 29\nH Content-Type: application/json\nBODY {\"name\":\"testdb\",\"tables\":[]}\n"}
+{"name":"rht-fires","out":"ERR Get \"http://127.0.0.1:{plain}/slow-headers\": net/http: timeout awaiting response headers"}
+{"name":"rht-ok","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 29\nUNC false\nH Content-Length: 29\nH Content-Type: application/json\nBODY {\"name\":\"testdb\",\"tables\":[]}\n"}
+{"name":"rht-client-timeout-first","out":"ERR Get \"http://127.0.0.1:{plain}/slow-headers\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)"}
+{"name":"rht-before-client-timeout","out":"ERR Get \"http://127.0.0.1:{plain}/slow-headers\": net/http: timeout awaiting response headers"}
+{"name":"rht-slow-body-ok","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 10\nUNC false\nH Content-Length: 10\nBODY helloworld\n"}
+{"name":"rht-https-fires","out":"ERR Get \"https://127.0.0.1:{tls_good}/slow-headers\": net/http: timeout awaiting response headers"}
+{"name":"rht-redirect-then-fires","out":"ERR Get \"http://127.0.0.1:{plain}/slow-headers\": net/http: timeout awaiting response headers"}
+{"name":"rht-keepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 3\nUNC false\nH Content-Length: 3\nH Content-Type: text/plain\nBODY 107\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 3\nUNC false\nH Content-Length: 3\nH Content-Type: text/plain\nBODY 107\n"}
 {"name":"https-tls_good","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_good}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
 {"name":"https-tls_chain","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 100\nUNC false\nH Content-Length: 100\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{tls_chain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
 {"name":"https-tls_nochain","out":"ERR Get \"https://127.0.0.1:{tls_nochain}/echo\": tls: failed to verify certificate: x509: certificate signed by unknown authority"}
@@ -144,7 +152,7 @@
 {"name":"https-close","out":"ERR Get \"https://127.0.0.1:{close}/\": EOF"}
 {"name":"https-refused","out":"ERR Get \"https://127.0.0.1:{refused}/\": dial tcp 127.0.0.1:{refused}: connect: connection refused"}
 {"name":"https-gzip","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC true\nH Vary: Accept-Encoding\nBODY {\"compressed\":true}\\x0a\n"}
-{"name":"https-keepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 11\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 11\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 11\n"}
+{"name":"https-keepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 12\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 12\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 12\n"}
 {"name":"https-raw-short-body","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 10\nUNC false\nH Content-Length: 10\nBODYERR unexpected EOF after 5\n"}
 {"name":"https-raw-until-close","out":"STATUS 200 OK\nPROTO HTTP/1.0\nCL -1\nUNC false\nH X-A: 1\nBODY body until close\n"}
 {"name":"https-raw-eof","out":"ERR Get \"https://127.0.0.1:{tls_good}/raw/eof\": EOF"}
@@ -160,7 +168,7 @@
 {"name":"proxy-connect-noauth","out":"ERR Get \"https://proxied.test:{tls_good}/echo\": Proxy Authentication Required"}
 {"name":"proxy-connect-deny","out":"ERR Get \"https://proxied.test:{tls_good}/echo\": Forbidden"}
 {"name":"proxy-connect-badcert","out":"ERR Get \"https://proxied.test:{tls_wronghost}/echo\": tls: failed to verify certificate: x509: certificate is valid for other.example, *.other.example, not proxied.test"}
-{"name":"proxy-connect-keepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 17\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 17\n"}
+{"name":"proxy-connect-keepalive","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 18\n--\nSTATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Content-Type: text/plain\nBODY 18\n"}
 {"name":"proxy-refused","out":"ERR Get \"http://proxied.test:{plain}/echo\": proxyconnect tcp: dial tcp 127.0.0.1:{refused}: connect: connection refused"}
 {"name":"proxy-connect-refused","out":"ERR Get \"https://proxied.test:{tls_good}/echo\": proxyconnect tcp: dial tcp 127.0.0.1:{refused}: connect: connection refused"}
 {"name":"proxy-https-proxy","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 136\nUNC false\nH Content-Length: 136\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test:{plain}/echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}

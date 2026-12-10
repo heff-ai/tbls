@@ -1,0 +1,305 @@
+# Mutation corpus for Go json.NewDecoder(r).Decode(&schema.Schema{}) (+ Repair).
+# Writes one base64 input per line to argv[1] and the case names to argv[2].
+import base64, json, sys, random
+
+random.seed(20261210)
+BASE = {
+    "name": "db", "desc": "d",
+    "tables": [
+        {"name": "users", "type": "TABLE", "comment": "c",
+         "columns": [
+             {"name": "id", "type": "int", "nullable": False, "default": None, "comment": "pk",
+              "extra_def": "auto", "labels": [{"name": "l1", "virtual": True}]},
+             {"name": "name", "type": "text", "nullable": True, "default": "x"}],
+         "indexes": [{"name": "i1", "def": "CREATE", "table": "users", "columns": ["id"], "comment": "ic"}],
+         "constraints": [{"name": "c1", "type": "PRIMARY KEY", "def": "PK", "table": "users",
+                          "referenced_table": None, "columns": ["id"], "referenced_columns": [], "comment": "cc"}],
+         "triggers": [{"name": "t1", "def": "TRG", "comment": "tc"}],
+         "def": "CREATE TABLE", "labels": [{"name": "tl"}], "referenced_tables": ["posts"]},
+        {"name": "posts", "type": "TABLE",
+         "columns": [{"name": "id", "type": "int", "nullable": False},
+                     {"name": "user_id", "type": "int", "nullable": False}]}],
+    "relations": [{"table": "posts", "columns": ["user_id"], "cardinality": "zero_or_more",
+                   "parent_table": "users", "parent_columns": ["id"], "parent_cardinality": "exactly_one",
+                   "def": "FK", "virtual": False}],
+    "functions": [{"name": "f", "return_type": "int", "arguments": "a", "type": "FUNCTION"}],
+    "enums": [{"name": "e", "values": ["a", "b"]}],
+    "driver": {"name": "sqlite", "database_version": "3", "meta": {"current_schema": "main",
+               "search_paths": ["main"], "dict": {"Tables": "T", "a/b~c.d": "x"}}},
+    "labels": [{"name": "sl", "virtual": False}],
+    "viewpoints": [{"id": "v", "name": "vp", "desc": "vd", "labels": ["l1"], "tables": ["users"], "distance": 1,
+                    "groups": [{"name": "g", "desc": "gd", "labels": [], "tables": ["users"], "color": "red"}]}],
+}
+
+cases = []
+def add(name, b):
+    if isinstance(b, str):
+        b = b.encode()
+    cases.append((name, b))
+
+def dumps(v):
+    return json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+
+base = dumps(BASE)
+add("base", base)
+add("base-indent", json.dumps(BASE, indent=2))
+
+# 1. every truncation of a medium doc
+small = dumps({"name": "x\\u00e9\u00e9", "tables": [{"name": "t", "columns": [{"name": "c", "nullable": True, "default": None}]}], "viewpoints": [{"name": "v", "distance": -12.5e3}]})
+small = small.replace("-12500.0", "-12.5e3")
+for i in range(len(small.encode())):
+    add(f"trunc-{i}", small.encode()[:i])
+for i in range(0, len(base.encode()), 7):
+    add(f"btrunc-{i}", base.encode()[:i])
+
+# 2. byte substitutions / insertions
+subs = [b"}", b"]", b",", b":", b'"', b"x", b"\\", b"\x00", b"\x1f", b"\xff", b" ", b"n", b"1", b"-", b"{", b"[", b"\xc3", b"\xe2\x82\xac", b"\t", b"/", b"'", b"\x7f"]
+sb = small.encode()
+for i in range(len(sb)):
+    for s in subs:
+        add(f"sub-{i}-{s.hex()}", sb[:i] + s + sb[i + 1:])
+    for s in (b",", b"x", b"\x00", b" "):
+        add(f"ins-{i}-{s.hex()}", sb[:i] + s + sb[i:])
+
+# 3. value replacement at every path
+REPL = [1, -1, 0, 1.5, "1e400", "99999999999999999999", "-0", "1E2", "s", "", True, False, None, [], [1], ["x"], [None], [{}], {}, {"a": 1}, {"a": "b"}, [[]], "\u20ac", "x\ud800"]
+def raw(v):
+    if isinstance(v, str) and v and (v[0].isdigit() or v[0] == "-") and v not in ("s",):
+        return v  # raw number literal
+    return None
+def paths(v, p=()):
+    yield p
+    if isinstance(v, dict):
+        for k in v:
+            yield from paths(v[k], p + (k,))
+    elif isinstance(v, list):
+        for i, x in enumerate(v):
+            yield from paths(x, p + (i,))
+def setp(v, p, nv):
+    if not p:
+        return nv
+    v = json.loads(json.dumps(v))
+    cur = v
+    for k in p[:-1]:
+        cur = cur[k]
+    cur[p[-1]] = nv
+    return v
+MARK = "@@RAW@@"
+for p in paths(BASE):
+    for r in REPL:
+        rl = raw(r)
+        if rl is not None:
+            doc = dumps(setp(BASE, p, MARK)).replace(f'"{MARK}"', rl)
+        elif isinstance(r, str) and "\ud800" in r:
+            doc = dumps(setp(BASE, p, MARK)).replace(f'"{MARK}"', '"x\\ud800"')
+        else:
+            doc = dumps(setp(BASE, p, r))
+        add("repl-" + ".".join(map(str, p)) + "=" + json.dumps(r, ensure_ascii=True), doc)
+
+# 4. keys: case folding, duplicates, unknown fields, escaped names
+def objects(v, p=()):
+    if isinstance(v, dict):
+        yield p, v
+        for k in v:
+            yield from objects(v[k], p + (k,))
+    elif isinstance(v, list):
+        for i, x in enumerate(v):
+            yield from objects(x, p + (i,))
+def rename_key(v, p, old, new):
+    # rebuild object at p with key renamed (keeps order)
+    v = json.loads(json.dumps(v))
+    cur = v
+    for k in p:
+        cur = cur[k]
+    items = list(cur.items())
+    cur.clear()
+    for k, x in items:
+        cur[new if k == old else k] = x
+    return v
+for p, obj in list(objects(BASE)):
+    if p[-2:-1] == ("meta",) or (p and p[-1] == "dict"):
+        pass
+    for k in list(obj):
+        for variant in (k.upper(), k.title(), k.replace("s", "\u017f"), k.replace("k", "\u212a"), k.replace("_", ""), k.replace("_", "-"), k + " ", "\\u00" + "%02x" % ord(k[0]) + k[1:]):
+            if variant == k:
+                continue
+            doc = dumps(rename_key(BASE, p, k, "@@K@@")).replace('"@@K@@"', json.dumps(variant, ensure_ascii=False).replace("\\\\u00", "\\u00"))
+            add("key-" + ".".join(map(str, p)) + "." + k + "->" + variant.encode("unicode_escape").decode(), doc)
+        # duplicate key with each replacement value (inserted right after)
+        for r in [1, "s", None, [], {}, True, ["z"], [{"name": "z"}], {"name": "z"}]:
+            d = dumps(BASE)
+            # build with dup: serialize object manually
+            v = json.loads(json.dumps(BASE))
+            cur = v
+            for kk in p:
+                cur = cur[kk]
+            cur["@@DUP@@"] = r
+            doc = dumps(v)
+            for case in (k, k.upper()):
+                add("dup-" + ".".join(map(str, p)) + "." + k + "+" + case + "=" + json.dumps(r), doc.replace('"@@DUP@@"', json.dumps(case)))
+        # unknown field
+    v = json.loads(json.dumps(BASE))
+    cur = v
+    for kk in p:
+        cur = cur[kk]
+    cur["unknown_field"] = {"deep": [1, {"x": "\\q"}]}
+    add("unknown-" + ".".join(map(str, p)), dumps(v))
+
+# 5. strings: escapes, invalid UTF-8, control chars, in values and keys
+ESC = [b"\\q", b"\\x41", b"\\u12", b"\\u12g4", b"\\uD800", b"\\uD800\\u0041", b"\\uD800\\uDC00", b"\\uDC00", b"\\u0000",
+       b"\\", b"\\u", b"\\uD83D\\uDE00", b"\xff", b"\xc3", b"\xc3\x28", b"\xe2\x82", b"\xed\xa0\x80", b"\xf4\x90\x80\x80",
+       b"\x01", b"\x1f", b"\t", b"\n", b"\x7f", b"\\\xff", b"\\\xc3\xa9", b"\\\xe2\x82\xac", b"\\ ", b"\\`", b"\\'", b"\\U0041",
+       b"\\u00e9", b"\\/", b"\\b\\f\\n\\r\\t", b"\\\x00", b"\\\n", b"\\u\xff\xff\xff\xff"]
+for e in ESC:
+    for where, tmpl in (("name", b'{"name":"a%sb","tables":[]}'), ("colname", b'{"tables":[{"name":"t","columns":[{"name":"%s"}]}]}'),
+                        ("key", b'{"na%sme":"x","tables":[]}'), ("dictkey", b'{"tables":[],"driver":{"name":"d","meta":{"dict":{"%s":"v","k":1}}}}'),
+                        ("end", b'{"name":"%s')):
+        add(f"esc-{where}-{e.hex()}", tmpl.replace(b"%s", e))
+
+# 6. top-level and trailing data
+for t in [b"", b" ", b"\n\t ", b"null", b"true", b"false", b"1", b"-1", b'"s"', b"[]", b"[1]", b"{}", b"{} ", b"{}{}", b"{}x", b"{} x", b"{}]", b"{},",
+          b"{}\x00", b"{}\xff", b"nul", b"nulx", b"tru", b"t", b"f", b"-", b"01", b"1.", b".5", b"+1", b"1e", b"1e+", b"0x1", b"[1,]", b"[,1]", b"{,}",
+          b'{"a"}', b'{"a":}', b'{"a" 1}', b'{"a":1,}', b'{"a":1 "b":2}', b'{1:2}', b"{'a':1}", b'{"tables":[}', b'{"tables":[1 2]}', b'{"tables":]',
+          b"\xef\xbb\xbf{}", b"/* c */{}", b"// c\n{}", b"\x00", b"\xff", b"\xe2\x82\xac", b"\xc3\xa9", b"NaN", b"Infinity", b"-Infinity",
+          b"[" * 600 + b"]" * 600, b"[" * 10001 + b"]" * 10001, b"[" * 10000 + b"]" * 10000, b'{"tables":' + b"[" * 10001,
+          b'{"name":"x"} trailing', b'{"name":"x"}\n{"name":"y"}', b'  {"tables":[]}  ', b'{"name":"\xe9"}', b'{"name":"\\u00e9"}',
+          b'{"tables":null}', b'{"tables":[null]}', b'{"relations":[null]}', b'{"viewpoints":[null]}', b'{"labels":[null]}',
+          b'{"driver":null}', b'{"driver":{"meta":null}}', b'{"driver":{"meta":{"dict":null}}}', b'{"driver":{"meta":{"dict":{"a":null}}}}',
+          b'{"tables":[{"columns":[null]}]}', b'{"tables":[{"indexes":[null]}]}', b'{"enums":[{"values":[null,"a"]}]}',
+          b'{"tables":[{"referenced_tables":[null]}]}', b'{"relations":[{"columns":[null]}]}', b'{"viewpoints":[{"distance":1.0}]}',
+          b'{"viewpoints":[{"distance":-0}]}', b'{"viewpoints":[{"distance":9223372036854775807}]}', b'{"viewpoints":[{"distance":9223372036854775808}]}',
+          b'{"viewpoints":[{"distance":-9223372036854775808}]}', b'{"viewpoints":[{"distance":-9223372036854775809}]}', b'{"viewpoints":[{"distance":1e2}]}',
+          b'{"viewpoints":[{"distance":"1"}]}', b'{"viewpoints":[{"distance":1E400}]}', b'{"viewpoints":[{"distance":0.0}]}', b'{"viewpoints":[{"distance":100e-2}]}',
+          b'{"relations":[{"cardinality":"bad"}],"name":1}', b'{"name":1,"relations":[{"cardinality":"bad"}]}',
+          b'{"relations":[{"cardinality":"bad","table":1}]}', b'{"relations":[{"table":1,"cardinality":"bad"}]}',
+          b'{"relations":[{"cardinality":"bad"},{"cardinality":"worse"}]}', b'{"relations":[{"parent_cardinality":"bad","cardinality":"worse"}]}',
+          b'{"tables":[{"name":1,"columns":[{"name":2}]}]}', b'{"tables":[{"columns":[{"name":2}],"name":1}]}', b'{"tables":[1,{"name":2}]}',
+          b'{"tables":[{"name":"a","columns":[1]}]}', b'{"tables":[{"name":"a","labels":[1]}]}', b'{"tables":[{"name":"a","labels":{"name":1}}]}',
+          b'{"tables":"x","name":1}', b'{"driver":{"meta":{"dict":{"a":1,"b":[]}}}}', b'{"driver":{"meta":{"dict":[]}}}', b'{"driver":{"meta":{"dict":"s"}}}',
+          b'{"driver":{"meta":{"dict":{"a/b":1}}}}', b'{"driver":{"meta":{"dict":{"a~b":1}}}}', b'{"driver":{"meta":{"dict":{"a.b":1}}}}', b'{"driver":{"meta":{"dict":{"":1}}}}',
+          b'{"driver":{"meta":{"dict":{"1":1}}}}', b'{"driver":{"meta":{"dict":{"a":"x","a":"y"}}}}',
+          b'{"tables":[{"name":"t","columns":[{"name":"c"}],"indexes":[{"columns":[1]}]}]}', b'{"tables":[{"name":"a/b","columns":[{"name":1}]}]}',
+          b'{"Tables":[{"Name":"t","Columns":[{"NAME":"c","Nullable":true}]}]}', b'{"tables":[],"tables":[{"name":"t"}]}',
+          b'{"tables":[{"name":"t"}],"tables":[]}', b'{"tables":[{"name":"t","columns":[{"name":"c"}]}],"tables":[{"name":"u"}]}',
+          b'{"tables":[{"name":"t","referenced_tables":["a"],"referenced_tables":["b"]}]}', b'{"name":"a","NAME":"b"}',
+          b'{"labels":[{"name":"a"}],"labels":[{"virtual":true}]}', b'{"driver":{"name":"a"},"driver":{"database_version":"b"}}',
+          b'{"viewpoints":[{"name":"a","distance":2}],"viewpoints":[{"desc":"b"}]}']:
+    add("top-" + t[:60].hex(), t)
+for t in [b'{"tables":[]} ', b'{"tables":[]}x', b'{"tables":[]}\xff', b'{"tables":[]}{', b'{"tables":[]}]']:
+    add("trail-" + t.hex(), t)
+
+# 6b. duplicate keys: merge semantics (stale backing elements, nested merges, method types)
+MERGE = [
+    b'{"tables":[{"name":"a","referenced_tables":["x"]},{"name":"b","referenced_tables":["y"]}],"tables":[{"name":"c"}],"tables":[{"name":"d"},{"name":"e"}]}',
+    b'{"tables":[{"name":"a","referenced_tables":["x"]},{"name":"b","referenced_tables":["a"]}],"tables":[{"name":"x"}],"tables":[{"name":"a"},{"name":"e","referenced_tables":["x"]}]}',
+    b'{"tables":[{"name":"x"},{"name":"a","referenced_tables":["x"]}],"tables":[{"name":"x"},{"name":"a","referenced_tables":["x"]}]}',
+    b'{"tables":[{"name":"a"}],"tables":[],"tables":[{"name":"b"},{"name":"c"}]}',
+    b'{"tables":[{"name":"a"}],"tables":null,"tables":[{"name":"b"}]}',
+    b'{"functions":[{"name":"f","type":"T"},{"name":"g","type":"U","arguments":"a"}],"functions":[{"name":"h"}],"functions":[{"name":"i"},{"name":"j"}]}',
+    b'{"functions":[{"name":"f","type":"T"}],"functions":[],"functions":[{"name":"i"}]}',
+    b'{"functions":[{"name":"f","type":"T"}],"functions":null,"functions":[{"name":"i"}]}',
+    b'{"functions":[{"name":"f","type":"T","return_type":"r"}],"FUNCTIONS":[{"NAME":"g"}]}',
+    b'{"enums":[{"name":"e","values":["a","b"]}],"enums":[{"name":"e2","values":[null]}]}',
+    b'{"enums":[{"name":"e","values":["a","b"]}],"enums":[{"values":[null,null,null]}]}',
+    b'{"enums":[{"name":"e","values":["a","b"],"values":[null]}]}',
+    b'{"enums":[{"name":"e","values":["a","b"],"values":["c"],"values":[null,null]}]}',
+    b'{"enums":[{"name":"e","values":["a"],"values":[]}]}',
+    b'{"enums":[{"name":"e","values":["a"],"values":null}]}',
+    b'{"enums":[{"name":"e","values":[null]}]}',
+    b'{"labels":[{"name":"a","virtual":true},{"name":"b"}],"labels":[{"name":"c"}],"labels":[{"virtual":false},{"virtual":true}]}',
+    b'{"labels":[{"name":"a","virtual":true}],"labels":[{"name":"c"}]}',
+    b'{"viewpoints":[{"name":"v","labels":["a","b"],"groups":[{"name":"g","tables":["t"]}]}],"viewpoints":[{"desc":"d","labels":["x"]}]}',
+    b'{"viewpoints":[{"name":"v","labels":["a","b"]}],"viewpoints":[{"labels":["x"]}],"viewpoints":[{"labels":["p",null]}]}',
+    b'{"viewpoints":[{"name":"v","labels":["a"]}],"viewpoints":[{"labels":["x","y"]}]}',
+    b'{"viewpoints":[{"name":"v","groups":[{"name":"g","color":"red"},{"name":"h"}]}],"viewpoints":[{"groups":[{"desc":"d"}]}]}',
+    b'{"viewpoints":[{"name":"v","distance":2,"distance":null}]}',
+    b'{"viewpoints":[{"name":"v","Distance":1,"distance":2}]}',
+    b'{"viewpoints":[{"name":"v","distance":-0}]}',
+    b'{"driver":{"name":"a","meta":{"current_schema":"s","search_paths":["p","q"],"dict":{"k":"v"}}},"driver":{"database_version":"2","meta":{"dict":{"k2":"v2"},"search_paths":[null]}}}',
+    b'{"driver":{"name":"a","meta":{"search_paths":["p"]}},"driver":{"meta":{"search_paths":["x","y"]}}}',
+    b'{"driver":{"name":"a","meta":{"current_schema":"s"}},"driver":{"meta":null}}',
+    b'{"driver":{"name":"a"},"driver":null}',
+    b'{"driver":{"name":"a","meta":{"dict":{"k":"v"}}},"driver":{"meta":{"dict":null}}}',
+    b'{"driver":{"name":"a","meta":{"dict":{"k":"v"},"dict":{"k":"w","j":"x"}}}}',
+    b'{"driver":{"name":"a","meta":{"dict":{"k":"v","k":"w","n":null}}}}',
+    b'{"driver":{"name":"a","meta":{"dict":{}}}}',
+    b'{"driver":{"name":"a","meta":{"dict":{"a\u002fb":1}}}}',
+    b'{"driver":{"name":"a","meta":{"dict":{"a\xffb":1}}}}'.replace(b"\\xff", b"\xff"),
+    b'{"driver":{"name":"a","meta":{"dict":{"\xff":1}}}}'.replace(b"\\xff", b"\xff"),
+    b'{"driver":{"name":"a","meta":{"dict":{"\u00e9~/":1}}}}',
+    b'{"driver":{"name":"a","meta":{"dict":{"x":{"y":1}}}}}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c","labels":[{"name":"l","virtual":true}],"labels":[{"name":"m"}]}]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c","default":"x","default":null}]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c","type":"int"}],"columns":[{"name":"d"}]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c","type":"int"},{"name":"e"}],"columns":[{"name":"d"}],"columns":[{"name":"f"},{"name":"g"}]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c"}],"indexes":[{"name":"i","columns":["c"],"table":"t"}],"indexes":[{"name":"j"}]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c"}],"indexes":[{"name":"i","columns":["c","d"]}],"indexes":[{"columns":[null]}]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c"}],"indexes":[{"name":"i","columns":["c",null]}]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c"}],"constraints":[{"name":"k","columns":["c"],"referenced_table":"t"}],"constraints":[{"name":"k2","referenced_table":null}]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c"}],"triggers":[{"name":"x","def":"d"}],"triggers":[{"comment":"c"}]}]}',
+    b'{"tables":[{"name":"t","referenced_tables":["a","b"],"referenced_tables":[null]}],"tables":[{"name":"a"},{"name":"b"}]}',
+    b'{"tables":[{"name":"t","labels":[{"name":"x","virtual":true}],"labels":[{"name":"y"}]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c"}]},{"name":"u","columns":[{"name":"d"}]}],"relations":[{"table":"t","columns":["c"],"parent_table":"u","parent_columns":["d"],"cardinality":"zero_or_one"}],"relations":[{"table":"u","columns":["d"],"parent_table":"t","parent_columns":["c"]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c"}]}],"relations":[{"table":"t","columns":["c"],"columns":[null],"parent_table":"t","parent_columns":["c"]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c"}]}],"relations":[{"table":"t","columns":["c","c"],"columns":[null],"parent_table":"t","parent_columns":["c"]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c"}]}],"relations":[{"table":"t","columns":["c"],"parent_table":"t","parent_columns":["c"],"cardinality":"ONE OR MORE","parent_cardinality":"1"}]}',
+    b'{"name":"a","NAME":"b","Name":null}',
+    b'{"name":"a","n\u0061me":"b"}',
+    b'{"\u006eame":"a"}',
+    b'{"de\u017fc":"x","\u212aey":"k"}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c"}],"columns":[{"name":1}]}]}',
+    b'{"tables":[{"name":1},{"name":2}]}',
+    b'{"tables":[{"name":"t"},"x",{"name":2}]}',
+    b'{"relations":[{"cardinality":"bad"},{"table":1}]}',
+    b'{"relations":[{"table":1},{"cardinality":"bad"}]}',
+    b'{"relations":[{"parent_cardinality":"bad"}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c","labels":[{"name":1}]}]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c","labels":"x"}]}]}',
+    b'{"tables":[{"name":"t","columns":[{"name":"c","labels":[1]}]}]}',
+    b'{"tables":[{"name":"t","labels":[{"name":"x"},2]}]}',
+    b'{"driver":{"meta":{"dict":{"a":1}},"name":2}}',
+    b'{"driver":{"name":2,"meta":{"dict":{"a":1}}}}',
+    b'{"driver":{"meta":{"dict":{"a":[],"b":1}}}}',
+    b'{"driver":{"meta":{"dict":{"12":1}}}}',
+    b'{"driver":{"meta":{"dict":{"a.12":1}}}}',
+    b'{"driver":{"meta":{"dict":{"a/12":1}}}}',
+    b'{"driver":{"meta":{"dict":{"a.":1}}}}',
+    b'{"labels":[{"name":"a"},{"name":"b"},{"name":1}]}',
+    b'{"viewpoints":[{"groups":[{"tables":[1]}]}]}',
+    b'{"viewpoints":[{"groups":[{"tables":"x"}]}]}',
+    b'{"viewpoints":[{"distance":1e1}],"name":1}',
+    b'{"viewpoints":[{"distance":"1"}]}',
+    b'{"viewpoints":[{"distance":true}]}',
+    b'{"tables":{"name":"t"}}',
+    b'{"tables":[[{"name":"t"}]]}',
+    b'{"relations":{"table":"t"}}',
+    b'{"relations":[[]]}',
+    b'{"relations":["x"]}',
+]
+for i, t in enumerate(MERGE):
+    add(f"merge-{i}", t)
+
+# 7. random multi-mutations
+for n in range(3000):
+    b = bytearray(base.encode())
+    center = random.randrange(len(b))
+    for _ in range(random.randint(1, 3)):
+        op = random.random()
+        i = min(len(b) - 1, max(0, center + random.randint(-20, 20)))
+        if op < 0.4:
+            b[i] = random.choice(b'{}[],:"\\x01nt fe-.\xff\x00u')
+        elif op < 0.7:
+            del b[i]
+        else:
+            b[i:i] = bytes([random.choice(b'{}[],:"\\x01nt fe-.\xff\x00u')])
+    add(f"rand-{n}", bytes(b))
+
+seen = set()
+with open(sys.argv[1], "w") as f, open(sys.argv[2], "w") as g:
+    for name, b in cases:
+        if b in seen:
+            continue
+        seen.add(b)
+        f.write(base64.b64encode(b).decode() + "\n")
+        g.write(name + "\n")
+print(len(seen), "cases")

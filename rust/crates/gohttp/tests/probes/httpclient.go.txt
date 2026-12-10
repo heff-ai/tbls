@@ -52,6 +52,7 @@ type Case struct {
 	ALPN               []string    `json:"alpn"`
 	Min                uint16      `json:"min"`
 	Max                uint16      `json:"max"`
+	RHTMs              int         `json:"rht_ms"`
 }
 
 var ports map[string]int
@@ -124,6 +125,7 @@ func runHTTP(c *Case) string {
 	tr.TLSClientConfig = tlsConfig(c)
 	tr.DisableCompression = c.DisableCompression
 	tr.DisableKeepAlives = c.DisableKeepAlives
+	tr.ResponseHeaderTimeout = time.Duration(c.RHTMs) * time.Millisecond
 	client := &http.Client{Transport: tr, Timeout: time.Duration(c.TimeoutMs) * time.Millisecond}
 	var outs []string
 	n := c.Repeat

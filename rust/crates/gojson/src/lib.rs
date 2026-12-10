@@ -10,11 +10,13 @@
 //! from `json.Decoder.Decode`), escape errors read "invalid escape sequence `\\x` in string".
 //!
 //! - [`check_valid`]: `json.Unmarshal`'s syntax check, Go's text or [`UNSUPPORTED_SYNTAX`].
-//! - [`decoder_first_value`]: `json.NewDecoder(r).Decode`'s read of the first value.
+//! - [`decoder_first_value`]: `json.NewDecoder(r).Decode`'s read of the first value (its
+//!   syntax errors depend on how much of the input jsontext's buffer holds).
 //! - [`parse_valid`] / [`parse`]: the value tree ([`Node`]) with Go's `unquote` semantics
 //!   (invalid UTF-8 and lone surrogates become U+FFFD).
 //! - [`quote`]: `strconv.Quote` / `QuoteRune` for the runes known without Go's Unicode tables.
 
+mod isprint;
 pub mod quote;
 
 /// A parsed JSON value with the byte span of its literal text (for `json.RawMessage`).
@@ -112,36 +114,29 @@ fn invalid_char(b: &[u8], where_: &str) -> Syntax {
     Syntax::Msg(msg)
 }
 
-/// `NewInvalidEscapeSequenceError(what)` (validateUTF8 is off in v1 mode).
+/// `NewInvalidEscapeSequenceError(what)` (validateUTF8 is off in v1 mode, so `what` is at
+/// most 6 bytes and the label is always "escape sequence"); `InvalidTextError.Error`.
 fn invalid_escape(what: &[u8]) -> Syntax {
-    let Ok(w) = std::str::from_utf8(what) else {
-        return Syntax::Unsupported;
-    };
-    let need_escape = w.chars().any(|c| {
-        c == '`'
-            || c == '\u{FFFD}'
-            || c.is_whitespace()
-            || crate::quote::is_print(c) != Some(true)
-    });
-    if w.chars()
-        .any(|c| crate::quote::is_print(c).is_none() && c != '\u{FFFD}')
-    {
-        return Syntax::Unsupported;
+    let mut runes = Vec::new();
+    let mut i = 0;
+    while i < what.len() {
+        let (r, n) = decode_rune(what.get(i..).unwrap_or_default());
+        runes.push(r);
+        i += n.max(1);
     }
-    let what_s = if w.chars().count() == 1 {
-        match quote_rune(what) {
-            Some(q) => q,
-            None => return Syntax::Unsupported,
-        }
-    } else if need_escape {
-        match crate::quote::quote(w) {
-            Some(q) => q,
-            None => return Syntax::Unsupported,
-        }
+    let what_s = if runes.len() == 1 {
+        quote_rune(what)
+    } else if runes.iter().any(|&c| {
+        c == '`' || c == '\u{FFFD}' || c.is_whitespace() || crate::quote::is_print(c) != Some(true)
+    }) {
+        crate::quote::quote_bytes(what)
     } else {
-        format!("`{w}`")
+        std::str::from_utf8(what).ok().map(|w| format!("`{w}`"))
     };
-    Syntax::Msg(format!("invalid escape sequence {what_s} in string"))
+    match what_s {
+        Some(w) => Syntax::Msg(format!("invalid escape sequence {w} in string")),
+        None => Syntax::Unsupported,
+    }
 }
 
 struct V<'a> {
@@ -213,7 +208,11 @@ impl V<'_> {
                     None => return Err(Syntax::Eof),
                     Some(b',') => {
                         let q = self.ws(p + 1);
-                        pos = if open == b'{' { self.member_name(q)? } else { q };
+                        pos = if open == b'{' {
+                            self.member_name(q)?
+                        } else {
+                            q
+                        };
                         break;
                     }
                     Some(x) if x == close => {
@@ -363,7 +362,6 @@ impl V<'_> {
             }
         }
     }
-
 }
 
 /// `jsonwire.hasEscapedUTF16Prefix(b, false)`.
@@ -431,19 +429,45 @@ fn check_valid_syntax(data: &[u8]) -> Result<(), Syntax> {
     Ok(())
 }
 
-/// `json.NewDecoder(bytes).Decode(&v)`'s read of the first value: its byte range, or Go's
-/// error text (`EOF`, `unexpected EOF`, a syntax error).
-pub fn decoder_first_value(data: &[u8]) -> Result<(usize, usize), String> {
-    let v = V { b: data };
+/// The first value in `buf` (what jsontext's decoder sees): `None` when it needs more input.
+fn first_value(buf: &[u8], more: bool) -> Option<Result<(usize, usize), String>> {
+    let v = V { b: buf };
     let pos = v.ws(0);
-    if pos >= data.len() {
-        return Err("EOF".to_string());
+    if pos >= buf.len() {
+        return if more {
+            None
+        } else {
+            Some(Err("EOF".to_string()))
+        };
     }
     match v.value(pos) {
-        Ok(end) => Ok((pos, end)),
-        Err(Syntax::Eof) => Err("unexpected EOF".to_string()),
-        Err(Syntax::Msg(m)) => Err(m),
-        Err(Syntax::Unsupported) => Err(UNSUPPORTED_SYNTAX.into()),
+        Ok(end) if more && end == buf.len() => None,
+        Ok(end) => Some(Ok((pos, end))),
+        Err(Syntax::Eof) if more => None,
+        Err(Syntax::Eof) => Some(Err("unexpected EOF".to_string())),
+        Err(Syntax::Msg(m)) => Some(Err(m)),
+        Err(Syntax::Unsupported) => Some(Err(UNSUPPORTED_SYNTAX.into())),
+    }
+}
+
+/// `json.NewDecoder(r).Decode(&v)`'s read of the first value: its byte range, or Go's error
+/// text (`EOF`, `unexpected EOF`, a syntax error), for a reader that returns full reads
+/// (`os.File` on a regular file, `bytes.Reader`, `strings.Reader`, `bytes.Buffer` — which
+/// `json.NewDecoder` hides from jsontext's whole-buffer shortcut —, a buffered HTTP body).
+///
+/// jsontext's decoder reads into a 64-byte buffer and, while the first value is incomplete,
+/// doubles it and re-reads the value from its start; a syntax error is reported on the bytes
+/// read so far, so a multi-byte rune cut by the buffer end is quoted as `'\xNN'` and a `\u`
+/// escape cut by it is reported with only the bytes before the cut.
+pub fn decoder_first_value(data: &[u8]) -> Result<(usize, usize), String> {
+    let mut size = 64usize;
+    loop {
+        let n = size.min(data.len());
+        let buf = data.get(..n).unwrap_or_default();
+        if let Some(r) = first_value(buf, n < data.len()) {
+            return r;
+        }
+        size = size.saturating_mul(2);
     }
 }
 
@@ -686,4 +710,3 @@ pub fn parse(data: &[u8]) -> Result<Node, String> {
     check_valid(data)?;
     Ok(parse_valid(data))
 }
-

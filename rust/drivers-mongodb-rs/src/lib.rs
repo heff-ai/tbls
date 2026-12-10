@@ -24,6 +24,7 @@
 #![forbid(unsafe_code)]
 
 pub mod auth;
+pub mod awscreds;
 pub mod bson;
 pub mod client;
 mod der;
@@ -37,5 +38,6 @@ pub mod topology;
 pub mod uri;
 pub mod wire;
 
-pub use mongodb::{Mongodb, analyze_mongodb, infer_columns, info};
+pub use awscore::env::Env;
+pub use mongodb::{Mongodb, analyze_mongodb, analyze_mongodb_env, infer_columns, info};
 pub use schema_rs::{Error, Result};

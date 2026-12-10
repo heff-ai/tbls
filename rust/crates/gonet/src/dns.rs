@@ -27,7 +27,7 @@ pub struct DnsError {
 }
 
 impl DnsError {
-    fn new(err: impl Into<String>, name: &str, server: &str) -> DnsError {
+    pub(crate) fn new(err: impl Into<String>, name: &str, server: &str) -> DnsError {
         DnsError {
             err: err.into(),
             name: name.to_string(),
@@ -127,7 +127,7 @@ pub fn is_domain_name(s: &str) -> bool {
     non_numeric
 }
 
-fn random_u16() -> u16 {
+pub(crate) fn random_id() -> u16 {
     use std::hash::{BuildHasher, Hasher};
     let mut h = std::collections::hash_map::RandomState::new().build_hasher();
     h.write_u128(
@@ -354,7 +354,7 @@ fn exchange(
     edns0: bool,
     ctx_deadline: Option<Instant>,
 ) -> Result<Exchange> {
-    let id = random_u16();
+    let id = random_id();
     let Some(req) = build_query(id, name, qtype, ad, edns0) else {
         return Ok(Err("cannot marshal DNS message".into()));
     };
@@ -480,14 +480,19 @@ fn try_one_name(
     name: &str,
     qtype: u16,
     deadline: Option<Instant>,
+    offset: u32,
 ) -> Result<OneName> {
     if name.len() > 255 {
         return Ok(Err(DnsError::new("cannot marshal DNS message", name, "")));
     }
     let mut last_err: Option<DnsError> = None;
     let timeout = Duration::from_secs(u64::try_from(cfg.timeout_secs).unwrap_or(5));
+    let n = cfg.servers.len();
     for _ in 0..cfg.attempts.max(0) {
-        for server in &cfg.servers {
+        for j in 0..n {
+            let Some(server) = cfg.servers.get((offset as usize + j) % n.max(1)) else {
+                continue;
+            };
             let msg = match exchange(
                 t,
                 server,
@@ -524,6 +529,19 @@ fn try_one_name(
     match last_err {
         Some(e) => Ok(Err(e)),
         None => Err(unsupported("tryOneName without servers")),
+    }
+}
+
+/// `dnsConfig.soffset`: Go keeps it in the cached configuration, i.e. per process while
+/// `resolv.conf` does not change.
+static SOFFSET: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// `dnsConfig.serverOffset`.
+fn server_offset(cfg: &DnsConfig) -> u32 {
+    if cfg.rotate {
+        SOFFSET.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+    } else {
+        0
     }
 }
 
@@ -605,15 +623,10 @@ pub fn go_lookup_ip(
         }
     }
     if order == Order::Cgo {
-        return Err(LookupError::Unsupported("the cgo resolver".into()));
+        return crate::cgo::cgo_lookup_ip(&r.sys, t, network, name);
     }
     if !is_domain_name(name) {
         return Err(LookupError::Dns(DnsError::new(NO_SUCH_HOST, name, "")));
-    }
-    if r.dns.rotate && r.dns.servers.len() > 1 {
-        return Err(LookupError::Unsupported(
-            "resolv.conf rotate (server offsets race between the A and AAAA queries)".into(),
-        ));
     }
     let qtypes: Vec<u16> = match network.as_bytes().last() {
         Some(b'4') => vec![TYPE_A],
@@ -629,24 +642,39 @@ pub fn go_lookup_ip(
         let mut results: Vec<(u16, Result<OneName>)> = Vec::new();
         if r.dns.single_request {
             for &q in &qtypes {
-                results.push((q, try_one_name(t, &r.dns, edns0, &fqdn, q, deadline)));
+                let off = server_offset(&r.dns);
+                results.push((q, try_one_name(t, &r.dns, edns0, &fqdn, q, deadline, off)));
             }
         } else {
+            // Go starts one goroutine per type; the last one started runs first (it takes
+            // the scheduler's `runnext` slot), so it draws the first server offset and
+            // usually answers first.
             let (tx, rx) = mpsc::channel();
-            for &q in &qtypes {
+            for &q in qtypes.iter().rev() {
+                let off = server_offset(&r.dns);
                 let (tx, r, t, fqdn) = (tx.clone(), Arc::clone(r), t.clone(), fqdn.clone());
                 std::thread::spawn(move || {
-                    let res = try_one_name(&t, &r.dns, edns0, &fqdn, q, deadline);
+                    let res = try_one_name(&t, &r.dns, edns0, &fqdn, q, deadline, off);
                     let _ = tx.send((q, res));
                 });
             }
             drop(tx);
+            let mut got: Vec<(Instant, (u16, Result<OneName>))> = Vec::new();
             for _ in &qtypes {
                 match rx.recv() {
-                    Ok(x) => results.push(x),
+                    Ok(x) => got.push((Instant::now(), x)),
                     Err(_) => return Err(LookupError::Unsupported("DNS query thread died".into())),
                 }
             }
+            // Arrival order decides which error is kept. Answers that arrive close together
+            // arrive in Go in start order (the goroutine started last runs first).
+            if let [(t1, (q1, _)), (t2, _)] = got.as_slice()
+                && t2.saturating_duration_since(*t1) < Duration::from_millis(50)
+                && Some(q1) != qtypes.last()
+            {
+                got.swap(0, 1);
+            }
+            results.extend(got.into_iter().map(|(_, x)| x));
         }
         for (q, res) in results {
             let res = res.map_err(|e| match e {
@@ -738,15 +766,10 @@ pub fn lookup(
         ));
     }
     let cfg = dns_read_config(&sys.resolv_conf, sys.hostname.as_deref());
-    if cfg.rotate && cfg.servers.len() > 1 {
-        return Err(LookupError::Unsupported(
-            "resolv.conf rotate (Go's server offset is a process-wide counter)".into(),
-        ));
-    }
     let edns0 = dbg.netedns0 != "0";
     let mut last: Option<DnsError> = None;
     for fqdn in cfg.name_list(name) {
-        match try_one_name(t, &cfg, edns0, &fqdn, qtype, None) {
+        match try_one_name(t, &cfg, edns0, &fqdn, qtype, None, server_offset(&cfg)) {
             Ok(Ok(found)) => return Ok(found),
             Ok(Err(e)) => last = Some(e),
             Err(Error::Go(s) | Error::Unsupported(s)) => return Err(LookupError::Unsupported(s)),

@@ -12,26 +12,17 @@ crate-type = ["rlib"]
 
 [dependencies]
 schema-rs = { path = "../schema-rs" }
-# Go's net/http, crypto/tls, crypto/x509, url and httpproxy in pure Rust (TLS: rustls with
-# the RustCrypto provider).
-gohttp = { path = "../crates/gohttp" }
-# Go's resolver texts (container credential host checks).
-gonet = { path = "../crates/gonet" }
-# Go's encoding/json (v1 on v2) decoding and error texts (protocol error bodies).
-gcpauth = { path = "../crates/gcpauth" }
-# SSO token cache file names (RustCrypto).
-sha1 = { version = "0.10", default-features = false }
+# The aws-sdk-go-v2 port (config, credential chain, endpoint rules, retries, SigV4, protocol
+# codecs, error texts) over crates/gohttp.
+awscore = { path = "../crates/awscore" }
 # DynamoDB's JSON 1.0 protocol (pure Rust).
 serde_json = { version = "1", default-features = false, features = ["std"] }
-# SigV4 (RustCrypto, the optional `asm` feature stays off).
-sha2 = { version = "0.10", default-features = false }
-hmac = { version = "0.12", default-features = false }
-# PEM bodies of AWS_CA_BUNDLE.
-base64 = { version = "0.22", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
 datasource-rs = { path = "../datasource-rs" }
 serde_json = "1"
+# PEM parsing of the test certificates.
+gohttp = { path = "../crates/gohttp" }
 # The test endpoints' TLS (same versions as crates/gohttp).
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
 rustls-rustcrypto = { version = "=0.1.0-pre.0", default-features = false, features = ["std", "tls12"] }

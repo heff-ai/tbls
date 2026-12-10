@@ -86,6 +86,11 @@ struct Ctx<'a> {
 
 /// `Certificate.Verify(opts)`: `Ok(())` when Go returns at least one chain.
 pub fn verify(c: &Certificate, opts: &VerifyOptions) -> Result<()> {
+    verify_chains(c, opts).map(|_| ())
+}
+
+/// `Certificate.Verify(opts)`: the verified chains in Go's order (leaf first, root last).
+pub fn verify_chains(c: &Certificate, opts: &VerifyOptions) -> Result<Vec<Vec<Arc<Certificate>>>> {
     let roots = match &opts.roots {
         Some(r) => r,
         None => match system_roots() {
@@ -124,6 +129,7 @@ pub fn verify(c: &Certificate, opts: &VerifyOptions) -> Result<()> {
     let any_key_usage = key_usages.contains(&ExtKeyUsage::Any);
     let mut incompatible = 0usize;
     let mut valid = 0usize;
+    let mut chains = Vec::new();
     for chain in &candidate_chains {
         let n = chain.len().saturating_sub(1);
         if chain.len() > 1 && chain.iter().take(n).any(|c| c.has_policy_constraints) {
@@ -142,6 +148,7 @@ pub fn verify(c: &Certificate, opts: &VerifyOptions) -> Result<()> {
             continue;
         }
         valid += 1;
+        chains.push(chain.clone());
     }
     if valid == 0 {
         if incompatible > 0 {
@@ -151,7 +158,7 @@ pub fn verify(c: &Certificate, opts: &VerifyOptions) -> Result<()> {
         }
         return Err(Error::Go("x509: no valid chains built".into()));
     }
-    Ok(())
+    Ok(chains)
 }
 
 fn contains_distrusted_spki_hash(chain: &[Arc<Certificate>]) -> bool {

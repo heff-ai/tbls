@@ -20,27 +20,13 @@
 
 #![forbid(unsafe_code)]
 
-pub mod awscfg;
-pub mod client;
-pub mod credchain;
-pub mod creds;
+// The SDK modules live in crates/awscore (shared with drivers-mongodb-rs); re-exported under
+// their old paths.
+pub use awscore::{
+    awscfg, client, credchain, creds, endpointcreds, endpoints, env, goerr, http, imds, ini, proto,
+    retry, rt, schema, sigv4, sjson, sso, sts, xml,
+};
 mod dynamo;
-pub mod endpointcreds;
-pub mod endpoints;
-pub mod env;
-pub mod goerr;
-pub mod http;
-pub mod imds;
-pub mod ini;
-pub mod proto;
-pub mod retry;
-pub mod rt;
-pub mod schema;
-pub mod sigv4;
-pub mod sjson;
-pub mod sso;
-pub mod sts;
-pub mod xml;
 
 pub use dynamo::{
     Dynamodb, analyze_dynamodb, analyze_dynamodb_with, format_key_schema, format_projection, info,

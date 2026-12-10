@@ -440,6 +440,14 @@ fn handle_http(conn: Box<dyn Conn>, id: usize, ports: Arc<BTreeMap<String, u16>>
                 thread::sleep(Duration::from_millis(1500));
                 b"world".to_vec()
             }
+            "/redirect-slow" => resp(
+                "302 Found",
+                &[
+                    ("Location", "/slow-headers".into()),
+                    ("Content-Length", "0".into()),
+                ],
+                b"",
+            ),
             p if p.starts_with("/redirect/") => {
                 let n: u32 = p["/redirect/".len()..].parse().unwrap_or(0);
                 let loc = if n == 0 {

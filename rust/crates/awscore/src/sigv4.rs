@@ -206,7 +206,7 @@ mod tests {
     }
 
     /// Signatures computed by aws-sdk-go-v2 v1.48.0's `v4.NewSigner().SignHTTP` for the same
-    /// request (see tests/fixtures/generator/sigv4.go.txt).
+    /// request (see drivers-dynamo-rs/tests/fixtures/generator/sigv4.go.txt).
     #[test]
     fn matches_go_signer() {
         let body = br#"{"TableName":"Forum"}"#;

@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Write tests/fixtures/aws/cases.json: the MONGODB-AWS credential-provider cases.
+
+usage: gencases_aws.py <crate dir>
+
+Every case runs the `standalones` mock scenario's MONGODB-AWS server (localhost:37123) and a
+scripted proxy on 127.0.0.1:37180 that the case's HTTP_PROXY / HTTPS_PROXY name (the Go
+driver's AWS endpoints are fixed: https://sts.amazonaws.com/, http://169.254.170.2/,
+http://169.254.169.254/). `creds` are the credentials the final message must be signed with
+(access key, secret, the X-Amz-Security-Token header) and `t` the token it carries.
+"""
+import json, os, sys
+
+crate = sys.argv[1]
+PORT = 37180
+PROXY = f"http://127.0.0.1:{PORT}"
+DSN = "mongodb://localhost:37123/mockdb?authMechanism=MONGODB-AWS"
+BASE_ENV = {"HTTP_PROXY": PROXY, "HTTPS_PROXY": PROXY, "SSL_CERT_FILE": "$FIXTURES/certs/ca.pem"}
+FUTURE = "2099-01-01T00:00:00Z"
+PAST = "2001-01-01T00:00:00Z"
+
+def j(v):
+    return json.dumps(v, separators=(",", ":"))
+
+def reply(status=200, body="", headers=None, **kw):
+    r = {"status": status, "body": body}
+    if headers:
+        r["headers"] = headers
+    r.update(kw)
+    return r
+
+def sts_body(ak="ASIASTS", sk="stssecret", tok="ststoken", exp=4070908800):
+    c = {"AccessKeyId": ak, "SecretAccessKey": sk, "SessionToken": tok}
+    if exp is not None:
+        c["Expiration"] = exp
+    return j({"AssumeRoleWithWebIdentityResponse": {"AssumeRoleWithWebIdentityResult": {"Credentials": c}}})
+
+def timed_body(ak, sk, tok, exp=FUTURE):
+    c = {"AccessKeyId": ak, "SecretAccessKey": sk, "Token": tok}
+    if exp is not None:
+        c["Expiration"] = exp
+    return j(c)
+
+def sts(*replies):
+    return {"method": "POST", "path": "/", "replies": list(replies)}
+
+def ecs(path, *replies):
+    return {"method": "GET", "path": path, "replies": list(replies)}
+
+def imds_token(*replies):
+    return {"method": "PUT", "path": "/latest/api/token", "replies": list(replies)}
+
+def imds_role(*replies):
+    return {"method": "GET", "path": "/latest/meta-data/iam/security-credentials/", "replies": list(replies)}
+
+def imds_creds(role, *replies):
+    return {"method": "GET", "path": "/latest/meta-data/iam/security-credentials/" + role, "replies": list(replies)}
+
+IMDS_OK = [imds_token(reply(body="imdstoken")), imds_role(reply(body="tblsrole")),
+           imds_creds("tblsrole", reply(body=timed_body("ASIAEC2", "ec2secret", "ec2token")))]
+WEB = {"AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token", "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/tbls",
+       "AWS_ROLE_SESSION_NAME": "tbls-session"}
+TOKEN_FILE = {"$TMP/token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0YmxzIn0.c2ln"}
+
+cases = []
+def case(name, routes=(), env=None, files=None, dsn=DSN, creds=None, t="", base=True, servers=True):
+    e = dict(BASE_ENV) if base else {}
+    e.update(env or {})
+    c = {"name": name, "dsn": dsn, "env": e, "files": files or {}, "creds": creds, "t": t}
+    c["servers"] = [{"name": "proxy", "port": PORT, "proxy": True, "routes": list(routes)}] if servers else []
+    cases.append(c)
+
+# Static (URI) and environment providers.
+case("uri_static", dsn="mongodb://AKIDURI:urisecret@localhost:37123/mockdb?authMechanism=MONGODB-AWS",
+     creds=["AKIDURI", "urisecret", ""])
+case("uri_static_token", dsn="mongodb://AKIDURI:urisecret@localhost:37123/mockdb?authMechanism=MONGODB-AWS&authMechanismProperties=AWS_SESSION_TOKEN:uritok",
+     env={"AWS_ACCESS_KEY_ID": "AKIDENV", "AWS_SECRET_ACCESS_KEY": "envsecret"},
+     creds=["AKIDURI", "urisecret", "uritok"], t="uritok")
+case("env_keys", env={"AWS_ACCESS_KEY_ID": "AKIDENV", "AWS_SECRET_ACCESS_KEY": "envsecret"},
+     creds=["AKIDENV", "envsecret", ""])
+case("env_keys_token", env={"AWS_ACCESS_KEY_ID": "AKIDENV", "AWS_SECRET_ACCESS_KEY": "envsecret", "AWS_SESSION_TOKEN": "envtok"},
+     creds=["AKIDENV", "envsecret", "envtok"], t="envtok")
+case("env_partial", env={"AWS_ACCESS_KEY_ID": "AKIDENV", "AWS_SESSION_TOKEN": "envtok"})
+case("nothing")
+case("nothing_secret_only", env={"AWS_SECRET_ACCESS_KEY": "envsecret"}, routes=[imds_token(reply(404, "nf"))])
+
+# Web identity (AssumeRoleWithWebIdentity).
+case("web_ok", routes=[sts(reply(body=sts_body()))], env=WEB, files=TOKEN_FILE,
+     creds=["ASIASTS", "stssecret", "ststoken"], t="ststoken")
+case("web_no_session_name", routes=[sts(reply(body=sts_body()))],
+     env={k: v for k, v in WEB.items() if k != "AWS_ROLE_SESSION_NAME"}, files=TOKEN_FILE,
+     creds=["ASIASTS", "stssecret", "ststoken"], t="ststoken")
+case("web_no_token_in_reply", routes=[sts(reply(body=sts_body(tok="")))], env=WEB, files=TOKEN_FILE,
+     creds=["ASIASTS", "stssecret", ""])
+case("web_role_only", env={"AWS_ROLE_ARN": WEB["AWS_ROLE_ARN"]})
+case("web_file_only", env={"AWS_WEB_IDENTITY_TOKEN_FILE": "$TMP/token"}, files=TOKEN_FILE)
+case("web_file_missing", env=WEB)
+case("web_file_dir", env=dict(WEB, AWS_WEB_IDENTITY_TOKEN_FILE="$TMP"))
+case("web_403", routes=[sts(reply(403, j({"Error": {"Code": "AccessDenied"}})))], env=WEB, files=TOKEN_FILE)
+case("web_no_keys", routes=[sts(reply(body=sts_body(ak="")))], env=WEB, files=TOKEN_FILE)
+case("web_empty_object", routes=[sts(reply(body="{}"))], env=WEB, files=TOKEN_FILE)
+case("web_expired", routes=[sts(reply(body=sts_body(exp=978307200)),
+                                 reply(body=sts_body(ak="ASIASTS2", sk="stssecret2", tok="ststoken2", exp=978307200)))],
+     env=WEB, files=TOKEN_FILE, creds=["ASIASTS2", "stssecret2", "ststoken2"], t="ststoken")
+case("web_no_expiration", routes=[sts(reply(body=sts_body(exp=None)))], env=WEB, files=TOKEN_FILE,
+     creds=["ASIASTS", "stssecret", "ststoken"], t="ststoken")
+case("web_float_expiration", routes=[sts(reply(body=sts_body(exp=4070908800.75)))], env=WEB, files=TOKEN_FILE,
+     creds=["ASIASTS", "stssecret", "ststoken"], t="ststoken")
+case("web_bad_json", routes=[sts(reply(body="<xml/>"))], env=WEB, files=TOKEN_FILE)
+case("web_truncated_json", routes=[sts(reply(body='{"AssumeRoleWithWebIdentityResponse":'))], env=WEB, files=TOKEN_FILE)
+case("web_type_error", routes=[sts(reply(body=j({"AssumeRoleWithWebIdentityResponse": {"AssumeRoleWithWebIdentityResult": {"Credentials": {"AccessKeyId": 12}}}})))],
+     env=WEB, files=TOKEN_FILE)
+case("web_type_error_root", routes=[sts(reply(body="[1]"))], env=WEB, files=TOKEN_FILE)
+case("web_string_expiration", routes=[sts(reply(body=sts_body(exp="soon")))], env=WEB, files=TOKEN_FILE)
+case("web_trailing_newline", env=WEB, files={"$TMP/token": "eyJhbGciOiJSUzI1NiJ9.e30.c2ln\n"})
+case("web_untrusted_tls", routes=[sts(reply(body=sts_body()))], env=dict(WEB, SSL_CERT_FILE="$FIXTURES/certs/server.key", SSL_CERT_DIR="$FIXTURES"),
+     files=TOKEN_FILE)
+case("web_case_insensitive_keys", routes=[sts(reply(body=j({"assumerolewithwebidentityresponse": {"ASSUMEROLEWITHWEBIDENTITYRESULT": {"credentials": {"accesskeyid": "ASIALOW", "secretaccesskey": "lowsecret", "sessiontoken": "lowtok", "expiration": 4070908800}}}})))],
+     env=WEB, files=TOKEN_FILE, creds=["ASIALOW", "lowsecret", "lowtok"], t="lowtok")
+case("web_fails_then_ecs", routes=[sts(reply(500, "boom")), ecs("/creds", reply(body=timed_body("ASIAECS", "ecssecret", "ecstoken")))],
+     env=dict(WEB, AWS_CONTAINER_CREDENTIALS_RELATIVE_URI="creds"), files=TOKEN_FILE,
+     creds=["ASIAECS", "ecssecret", "ecstoken"], t="ecstoken")
+
+# ECS.
+ECS = {"AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "v2/credentials/abc"}
+case("ecs_ok", routes=[ecs("/v2/credentials/abc", reply(body=timed_body("ASIAECS", "ecssecret", "ecstoken")))], env=ECS,
+     creds=["ASIAECS", "ecssecret", "ecstoken"], t="ecstoken")
+case("ecs_leading_slash", routes=[ecs("//v2/credentials/abc", reply(body=timed_body("ASIAECS", "ecssecret", "ecstoken")))],
+     env={"AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "/v2/credentials/abc"},
+     creds=["ASIAECS", "ecssecret", "ecstoken"], t="ecstoken")
+case("ecs_500", routes=[ecs("/v2/credentials/abc", reply(500, "boom"))], env=ECS)
+case("ecs_no_keys", routes=[ecs("/v2/credentials/abc", reply(body=timed_body("", "ecssecret", "ecstoken")))], env=ECS)
+case("ecs_no_expiration", routes=[ecs("/v2/credentials/abc", reply(body=timed_body("ASIAECS", "ecssecret", "ecstoken", exp=None)),
+                                     reply(body=timed_body("ASIAECS2", "ecssecret2", "", exp=None)))],
+     env=ECS, creds=["ASIAECS2", "ecssecret2", "ecstoken"], t="ecstoken")
+case("ecs_null_expiration", routes=[ecs("/v2/credentials/abc", reply(body=j({"AccessKeyId": "ASIAECS", "SecretAccessKey": "s", "Token": "", "Expiration": None})))],
+     env=ECS, creds=["ASIAECS", "s", ""])
+case("ecs_offset_expiration", routes=[ecs("/v2/credentials/abc", reply(body=timed_body("ASIAECS", "ecssecret", "ecstoken", exp="2099-01-01T09:00:00.5+09:00")))],
+     env=ECS, creds=["ASIAECS", "ecssecret", "ecstoken"], t="ecstoken")
+case("ecs_bad_json", routes=[ecs("/v2/credentials/abc", reply(body="not json"))], env=ECS)
+case("ecs_bad_expiration", routes=[ecs("/v2/credentials/abc", reply(body=timed_body("ASIAECS", "ecssecret", "ecstoken", exp="tomorrow")))], env=ECS)
+case("ecs_hang", routes=[ecs("/v2/credentials/abc", reply(hang=True))], env=ECS)
+case("ecs_control_char", env={"AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "v2/cred\x7f"})
+
+# EC2 instance metadata (IMDSv2).
+case("ec2_ok", routes=IMDS_OK, creds=["ASIAEC2", "ec2secret", "ec2token"], t="ec2token")
+case("ec2_token_401", routes=[imds_token(reply(401, ""))])
+case("ec2_token_empty", routes=[imds_token(reply(body=""))])
+case("ec2_role_404", routes=[imds_token(reply(body="imdstoken")), imds_role(reply(404, "nf"))])
+case("ec2_role_empty", routes=[imds_token(reply(body="imdstoken")), imds_role(reply(body=""))])
+case("ec2_role_newline", routes=[imds_token(reply(body="imdstoken")), imds_role(reply(body="tblsrole\n"))])
+case("ec2_creds_404", routes=[imds_token(reply(body="imdstoken")), imds_role(reply(body="tblsrole")),
+                              imds_creds("tblsrole", reply(404, "nf"))])
+case("ec2_no_keys", routes=[imds_token(reply(body="imdstoken")), imds_role(reply(body="tblsrole")),
+                            imds_creds("tblsrole", reply(body=timed_body("ASIAEC2", "", "ec2token")))])
+case("ec2_expired", routes=[imds_token(reply(body="imdstoken"), reply(body="imdstoken2")), imds_role(reply(body="tblsrole")),
+                            imds_creds("tblsrole", reply(body=timed_body("ASIAEC2", "ec2secret", "ec2token", exp=PAST)),
+                                       reply(body=timed_body("ASIAEC2B", "ec2secretb", "ec2tokenb", exp=PAST)))],
+     creds=["ASIAEC2B", "ec2secretb", "ec2tokenb"], t="ec2token")
+case("ec2_token_hang", routes=[imds_token(reply(hang=True))])
+case("ec2_gzip_header", routes=[imds_token(reply(body="imdstoken", headers=[["Content-Type", "text/plain"]])), imds_role(reply(body="tblsrole")),
+                                imds_creds("tblsrole", reply(body=timed_body("ASIAEC2", "ec2secret", "")))],
+     creds=["ASIAEC2", "ec2secret", ""])
+case("proxy_refused", env={"HTTP_PROXY": "http://127.0.0.1:1", "HTTPS_PROXY": "http://127.0.0.1:1"}, servers=False)
+case("all_fail", routes=[sts(reply(403, "")), ecs("/c", reply(404, "")), imds_token(reply(503, ""))],
+     env=dict(WEB, AWS_CONTAINER_CREDENTIALS_RELATIVE_URI="c", AWS_ACCESS_KEY_ID="AKIDONLY"), files=TOKEN_FILE)
+
+out = os.path.join(crate, "tests/fixtures/aws/cases.json")
+with open(out, "w") as f:
+    json.dump(cases, f, indent=1, ensure_ascii=True)
+    f.write("\n")
+print(len(cases), "cases")

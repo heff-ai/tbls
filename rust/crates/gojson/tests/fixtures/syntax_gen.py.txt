@@ -1,0 +1,39 @@
+# Syntax corpus for gojson: short inputs only (from the schema-rs corpus generator's
+# truncation, substitution, escape and top-level sections plus rune quoting cases).
+import base64, sys
+sys.path.insert(0, "..")
+ins = [base64.b64decode(l) for l in open("../corpus.b64")]
+names = [l.rstrip("\n") for l in open("../corpus.names")]
+keep = []
+for n, b in zip(names, ins):
+    if n.startswith(("sub-", "ins-")) and int(n.split("-")[1]) % 5:
+        continue
+    if n.startswith(("trunc-", "sub-", "ins-", "esc-", "top-", "trail-")) and len(b) < 400:
+        keep.append(b)
+extra = []
+for c in ["€", "日", " ", "﻿", "\U0001F600", " ", "\u0085", "​", "\U000E0001", "ÿ", "͸", "�"]:
+    e = c.encode()
+    extra += [e, b"[" + e + b"]", b'{"a":1' + e + b"}", b'{"a"' + e + b"}", b'{' + e + b"}", b"[1" + e + b"]", b"tr" + e, b"-" + e,
+              b'"\\' + e + b'"', b'"\\' + e + b"x\"", b'"\\u' + e + b'"', b"{}" + e]
+for b0 in range(256):
+    extra += [bytes([b0]), b"[" + bytes([b0]) + b"]", b'"\\' + bytes([b0]) + b'"', b'{"a":"' + bytes([b0]) + b'"}', b"[1" + bytes([b0]) + b"]"]
+for t in [b'"\\u', b'"\\u1', b'"\\u12', b'"\\u123', b'"\\u1234', b'"\\uD800', b'"\\uD800\\', b'"\\uD800\\u', b'"\\uD800\\uDC0', b'"\\uZZZZ"', b'"\\u12 "', b'"\\u`1"', b'"\\x"',
+          b'"\\', b'"\xe2\x82', b'"\xf0\x9f\x98', b'"\xf0\x9f\x98"', b'"\xed\xa0\x80"', b'"\xc0\x80"', b"1e+", b"-0.e1", b"0.1e-", b"[1,2", b'{"a":[1,{"b":', b"  ", b""]:
+    extra.append(t)
+# runes and escapes cut by jsontext's buffer (64, 128, 256, ... bytes)
+for at in [60, 61, 62, 63, 64, 124, 125, 126, 127, 128, 254, 255, 256]:
+    for tail in ["€", "日", "\U0001F600", "é"]:
+        pre = b'{"a":"' + b"x" * (at - 6) + b'",'
+        extra.append((pre + b'"b":1' + tail.encode() + b"}")[:]) 
+        extra.append(b"[" + b"1," * ((at - 1) // 2) + (b" " if (at - 1) % 2 else b"") + tail.encode() + b"]")
+    for esc in [b"\\u12g4", b"\\u1g", b"\\ug", b"\\uD800", b"\\q", b"\\\xe2\x82\xac", b"\xe2\x82\xac"]:
+        for d in range(-6, 2):
+            extra.append(b'"' + b"y" * (at + d - 1) + esc + b'zzzzzzzzz"')
+seen = set()
+with open("syntax.b64", "w") as f:
+    for b in keep + extra:
+        if b in seen:
+            continue
+        seen.add(b)
+        f.write(base64.b64encode(b).decode() + "\n")
+print(len(seen))

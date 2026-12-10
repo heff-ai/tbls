@@ -4,9 +4,12 @@
 //! MONGODB-X509, MONGODB-AWS with SigV4, MONGODB-OIDC with the Azure and GCP providers).
 //! Errors are the text inside `auth error: ...` (Go's `auth.Error` chain).
 
+use std::sync::Arc;
+
 use base64::Engine as _;
 use schema_rs::{Error, Result};
 
+use crate::awscreds::{AwsHttp, Credentials as AwsCredentials, Value as AwsValue};
 use crate::bson::{Bson, Document, decode_document, encode_document};
 use crate::options::{Credential, Mechanism};
 use crate::scram::{Client as Scram, Mechanism as ScramMech};
@@ -254,6 +257,7 @@ pub fn authenticate(
     spec: Option<Speculative>,
     spec_reply: Option<&Document>,
     sasl_supported_mechs: Option<&[String]>,
+    aws_http: &Arc<AwsHttp>,
 ) -> Result<()> {
     if let Some(reply) = spec_reply {
         return match spec {
@@ -306,7 +310,7 @@ pub fn authenticate(
                 .map_err(|e| Error::Go(format!("round trip error: {}", cmd_text(&e))))
         }
         Mechanism::Aws => {
-            let mut c = Sasl::Aws(Box::new(AwsConversation::new(cred)));
+            let mut c = Sasl::Aws(Box::new(AwsConversation::new(cred, aws_http)));
             conduct(send, "$external", cred, ScramMech::Sha1, &mut c)
                 .map_err(|e| prefixed("sasl conversation error", e))
         }
@@ -489,67 +493,30 @@ pub fn aws_authorization(
     server_nonce: &[u8],
 ) -> std::result::Result<String, &'static str> {
     let region = sts_region(host)?;
-    let c = AwsCreds {
-        access_key_id: access_key_id.to_string(),
-        secret_access_key: secret_access_key.to_string(),
-        session_token: session_token.to_string(),
-    };
+    let c = AwsValue::new(access_key_id, secret_access_key, session_token);
     let nonce64 = base64::engine::general_purpose::STANDARD.encode(server_nonce);
-    Ok(sign(&c, &region, host, amz_date, &nonce64))
+    Ok(sign(&c, session_token, &region, host, amz_date, &nonce64))
 }
 
 /// `awsConversation`.
 pub struct AwsConversation {
     state: u8,
     nonce: Vec<u8>,
-    cred: Credential,
-}
-
-/// AWS credentials (`credentials.Value`).
-struct AwsCreds {
-    access_key_id: String,
-    secret_access_key: String,
-    session_token: String,
-}
-
-fn env(k: &str) -> String {
-    std::env::var(k).unwrap_or_default()
-}
-
-/// The provider chain of `creds.NewAWSCredentialProvider`: the URI's static credentials,
-/// then the environment. The remaining providers (web identity, ECS, EC2 instance metadata)
-/// make HTTP requests that are not ported: declined.
-fn aws_credentials(cred: &Credential) -> Result<AwsCreds> {
-    let token = cred
-        .prop("AWS_SESSION_TOKEN")
-        .unwrap_or_default()
-        .to_string();
-    if !cred.username.is_empty() && !cred.password.is_empty() {
-        return Ok(AwsCreds {
-            access_key_id: cred.username.clone(),
-            secret_access_key: cred.password.clone(),
-            session_token: token,
-        });
-    }
-    let (id, secret) = (env("AWS_ACCESS_KEY_ID"), env("AWS_SECRET_ACCESS_KEY"));
-    if !id.is_empty() && !secret.is_empty() {
-        return Ok(AwsCreds {
-            access_key_id: id,
-            secret_access_key: secret,
-            session_token: env("AWS_SESSION_TOKEN"),
-        });
-    }
-    Err(unsupported(
-        "MONGODB-AWS credentials from web identity, ECS or EC2 instance metadata (HTTP providers not ported)",
-    ))
+    /// `creds.NewAWSCredentialProvider(httpClient, staticProvider).Cred`, made for each
+    /// authentication (Go's `MongoDBAWSAuthenticator.Auth`).
+    credentials: AwsCredentials,
 }
 
 impl AwsConversation {
-    fn new(cred: &Credential) -> AwsConversation {
+    fn new(cred: &Credential, http: &Arc<AwsHttp>) -> AwsConversation {
+        let token = cred.prop("AWS_SESSION_TOKEN").unwrap_or_default();
         AwsConversation {
             state: 0,
             nonce: Vec::new(),
-            cred: cred.clone(),
+            credentials: AwsCredentials::new(
+                AwsValue::new(&cred.username, &cred.password, token),
+                http.clone(),
+            ),
         }
     }
 
@@ -572,7 +539,7 @@ impl AwsConversation {
             0 => self.first(),
             1 => {
                 self.state = 2;
-                self.final_msg(challenge, std::time::SystemTime::now())
+                self.final_msg(challenge)
             }
             2 => {
                 self.state = 3;
@@ -582,7 +549,7 @@ impl AwsConversation {
         }
     }
 
-    fn final_msg(&mut self, s1: &[u8], now: std::time::SystemTime) -> Result<Vec<u8>> {
+    fn final_msg(&mut self, s1: &[u8]) -> Result<Vec<u8>> {
         let sm = decode_document(s1)
             .map_err(|_| unsupported("an AWS server message Go fails to unmarshal"))?;
         let (subtype, server_nonce) = match sm.get_last("s") {
@@ -608,14 +575,22 @@ impl AwsConversation {
             return Err(Error::Go("server nonce did not extend client nonce".into()));
         }
         let region = sts_region(&host).map_err(|e| Error::Go(e.into()))?;
-        let creds = aws_credentials(&self.cred)?;
-        let unix = now
+        // finalMsg's GetWithContext, then the signer's own (a second retrieval when the
+        // credentials already count as expired).
+        let creds = self.credentials.get()?;
+        let unix = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_err(|_| unsupported("a clock before 1970"))?
             .as_secs();
         let amz_date = amz_date(unix);
         let nonce64 = base64::engine::general_purpose::STANDARD.encode(&server_nonce);
-        let auth = sign(&creds, &region, &host, &amz_date, &nonce64);
+        let signing = self.credentials.get()?;
+        let header_token = if signing.session_token.is_empty() {
+            &creds.session_token
+        } else {
+            &signing.session_token
+        };
+        let auth = sign(&signing, header_token, &region, &host, &amz_date, &nonce64);
         let mut d = Document::new()
             .with("a", Bson::String(auth.into_bytes()))
             .with("d", Bson::String(amz_date.into_bytes()));
@@ -705,7 +680,14 @@ fn header_value(v: &str) -> String {
 
 /// The `Authorization` value mongo-go-driver's `internal/aws/signer/v4` gives the
 /// `GetCallerIdentity` POST the MONGODB-AWS conversation signs.
-fn sign(c: &AwsCreds, region: &str, host: &str, amz_date: &str, server_nonce_b64: &str) -> String {
+fn sign(
+    c: &AwsValue,
+    security_token: &str,
+    region: &str,
+    host: &str,
+    amz_date: &str,
+    server_nonce_b64: &str,
+) -> String {
     use sha2::Digest;
     let body = "Action=GetCallerIdentity&Version=2011-06-15";
     let mut headers: Vec<(String, String)> = vec![
@@ -722,8 +704,8 @@ fn sign(c: &AwsCreds, region: &str, host: &str, amz_date: &str, server_nonce_b64
             server_nonce_b64.to_string(),
         ),
     ];
-    if !c.session_token.is_empty() {
-        headers.push(("x-amz-security-token".into(), c.session_token.clone()));
+    if !security_token.is_empty() {
+        headers.push(("x-amz-security-token".into(), security_token.to_string()));
     }
     headers.sort();
     let signed: Vec<&str> = headers.iter().map(|(k, _)| k.as_str()).collect();

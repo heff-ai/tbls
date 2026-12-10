@@ -34,11 +34,12 @@ pub(crate) enum SyntaxError {
     UnexpectedEof,
     /// Any other syntax error (Go `*json.SyntaxError`); the message is not reproduced.
     Invalid,
-    /// Nesting deeper than this reader supports.
-    TooDeep,
 }
 
-/// Nesting bound (Go allows 10000; this recursive reader stops earlier).
+/// Nesting bound of the tree (Go allows 10000): a container nested deeper is skipped and
+/// read as an empty one of its kind. The schema decoder only descends about ten levels
+/// (deeper values are unknown fields or type errors, which only need the kind), so the
+/// placeholder never changes a result.
 const MAX_DEPTH: usize = 500;
 
 struct Parser<'a> {
@@ -51,6 +52,37 @@ fn is_space(c: u8) -> bool {
 }
 
 impl<'a> Parser<'a> {
+    /// Skip the container at `pos` without recursion (strings may hold brackets), returning
+    /// `placeholder`; syntax errors are left to the caller's validator, so this only needs
+    /// to find the end of a well-formed value.
+    fn skip_deep(&mut self, placeholder: Value) -> Result<Value, SyntaxError> {
+        let mut depth = 0usize;
+        let mut in_str = false;
+        while let Some(c) = self.peek() {
+            self.pos += 1;
+            if in_str {
+                match c {
+                    b'\\' => self.pos += 1,
+                    b'"' => in_str = false,
+                    _ => {}
+                }
+                continue;
+            }
+            match c {
+                b'"' => in_str = true,
+                b'{' | b'[' => depth += 1,
+                b'}' | b']' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Ok(placeholder);
+                    }
+                }
+                _ => {}
+            }
+        }
+        Err(SyntaxError::UnexpectedEof)
+    }
+
     fn peek(&self) -> Option<u8> {
         self.b.get(self.pos).copied()
     }
@@ -73,7 +105,7 @@ impl<'a> Parser<'a> {
         match self.need()? {
             b'{' => {
                 if depth >= MAX_DEPTH {
-                    return Err(SyntaxError::TooDeep);
+                    return self.skip_deep(Value::Object(Vec::new()));
                 }
                 self.pos += 1;
                 let mut members = Vec::new();
@@ -108,7 +140,7 @@ impl<'a> Parser<'a> {
             }
             b'[' => {
                 if depth >= MAX_DEPTH {
-                    return Err(SyntaxError::TooDeep);
+                    return self.skip_deep(Value::Array(Vec::new()));
                 }
                 self.pos += 1;
                 let mut items = Vec::new();
@@ -308,26 +340,6 @@ pub(crate) fn parse_unmarshal(b: &[u8]) -> Result<Value, SyntaxError> {
     Ok(v)
 }
 
-/// Go `json.NewDecoder(r).Decode(v)`: the first value of the stream; bytes after it are
-/// not read. `Ok(None)` is an empty (whitespace-only) stream, which Go reports as `EOF`.
-pub(crate) fn parse_decoder(b: &[u8]) -> Result<Option<Value>, SyntaxError> {
-    let mut p = Parser { b, pos: 0 };
-    p.skip_space();
-    if p.pos == b.len() {
-        return Ok(None);
-    }
-    let v = p.value(0)?;
-    if let Value::Number(_) = v {
-        // Go's scanner needs the byte after a top-level number to end it.
-        if let Some(c) = p.peek()
-            && !is_space(c)
-        {
-            return Err(SyntaxError::Invalid);
-        }
-    }
-    Ok(Some(v))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -358,8 +370,18 @@ mod tests {
         assert!(parse_unmarshal(b"1.").is_err());
         assert!(parse_unmarshal(b"-").is_err());
         assert_eq!(parse_unmarshal(b"{"), Err(SyntaxError::UnexpectedEof));
-        assert_eq!(parse_decoder(b"  "), Ok(None));
-        assert!(parse_decoder(b"{} trailing").is_ok());
+        // Nesting past MAX_DEPTH is skipped and read as an empty container of its kind.
+        let deep = format!("{}{}", "[".repeat(10000), "]".repeat(10000));
+        let mut v = parse_unmarshal(deep.as_bytes()).unwrap();
+        let mut levels = 0;
+        while let Value::Array(mut items) = v {
+            levels += 1;
+            match items.pop() {
+                Some(inner) => v = inner,
+                None => break,
+            }
+        }
+        assert_eq!(levels, MAX_DEPTH + 1);
         assert!(parse_unmarshal(b"{} trailing").is_err());
     }
 }

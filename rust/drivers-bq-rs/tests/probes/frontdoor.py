@@ -22,13 +22,17 @@ sys.path.insert(0, os.path.join(HERE, '../../../scripts'))
 import frontdoor_matrix as fm  # noqa: E402
 
 FAKE = None
+# Retried forever in Go and Rust (the token endpoint answers 500): both time out. Only a few
+# commands, a short timeout, and the distinct requests (the count depends on the jittered
+# backoff) are compared.
+FOREVER = {'token_500': 30}
 
 
 def norm(s):
     return s
 
 
-def fake_hook(scenario):
+def fake_hook(scenario, distinct=False):
     """Starts fakebq for one step; returns a closure that stops it and returns the requests."""
     def hook(step, env):
         d = tempfile.mkdtemp(prefix='fdbq-')
@@ -49,6 +53,8 @@ def fake_hook(scenario):
             p.kill(); p.wait()
             reqs = [json.loads(l) for l in open(rec)] if os.path.exists(rec) else []
             import shutil; shutil.rmtree(d, ignore_errors=True)
+            if distinct:
+                return sorted({json.dumps(r, sort_keys=True) for r in reqs})
             return reqs
         return done
     return hook
@@ -78,12 +84,17 @@ def sources(args):
                                            '"client_secret":"alts","refresh_token":"altr"}')
         if '?' in dsn:  # second BigQuery DSN without creds= still sees the first one's Setenv
             steps.append(('diff-bq-bq', ['diff', dsn, dsn.split('?')[0]]))
+        to = c.get('timeout', 60) * 2
+        if c['name'] in FOREVER:
+            keep = ('out-json', 'ls', 'doc', 'diff-span-bq')
+            steps = [x for x in steps if x[0] in keep]
+            to = FOREVER[c['name']]
         for k, v in c.get('files', {}).items():
             files['{{W}}/' + k] = v
         env = dict(c.get('env', {}))
         if other:
             env['SPANNER_EMULATOR_HOST'] = args['spanner']
-        out.append((c['name'], steps, files, env, scen, c.get('timeout', 60) * 2))
+        out.append((c['name'], steps, files, env, scen, to))
     return out
 
 
@@ -102,8 +113,9 @@ def main():
 
     def one(src):
         name, steps, files, env, scen, to = src
-        g = fm.run_seq(fm.GO, steps, files, env, norm, fake_hook(scen), timeout=to)
-        r = fm.run_seq(fm.RUST, steps, files, env, norm, fake_hook(scen), timeout=to)
+        hook = fake_hook(scen, distinct=name in FOREVER)
+        g = fm.run_seq(fm.GO, steps, files, env, norm, hook, timeout=to)
+        r = fm.run_seq(fm.RUST, steps, files, env, norm, hook, timeout=to)
         return name, g, r
 
     rows, total = [], {'identical': 0, 'declined': 0, 'mismatch': 0}

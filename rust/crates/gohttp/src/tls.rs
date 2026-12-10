@@ -495,7 +495,12 @@ fn parse_private_key(der: &[u8]) -> Result<(PrivateKeyDer<'static>, KeyKind)> {
 struct GoVerifier {
     cfg: Config,
     outcome: Mutex<Option<Error>>,
+    /// `ConnectionState().VerifiedChains` (DER) and `OCSPResponse`, from the handshake.
+    state: Mutex<HandshakeState>,
 }
+
+/// DER chains (leaf first) and the stapled OCSP response.
+type HandshakeState = (Vec<Vec<Vec<u8>>>, Vec<u8>);
 
 impl GoVerifier {
     fn fail(&self, e: Error) -> rustls::Error {
@@ -516,16 +521,22 @@ impl ServerCertVerifier for GoVerifier {
         end_entity: &CertificateDer<'_>,
         intermediates: &[CertificateDer<'_>],
         _server_name: &ServerName<'_>,
-        _ocsp: &[u8],
+        ocsp: &[u8],
         _now: UnixTime,
     ) -> std::result::Result<ServerCertVerified, rustls::Error> {
         let leaf = match x509::parse_certificate(end_entity) {
+            Ok(c) if c.unverified.is_some() => {
+                return Err(self.fail(unsupported(c.unverified.unwrap_or_default())));
+            }
             Ok(c) => c,
             Err(e) => return Err(self.fail(e)),
         };
         let mut pool = CertPool::new();
         for der in intermediates {
             match x509::parse_certificate(der) {
+                Ok(c) if c.unverified.is_some() => {
+                    return Err(self.fail(unsupported(c.unverified.unwrap_or_default())));
+                }
                 Ok(c) => pool.add_cert(c),
                 Err(e) => return Err(self.fail(e)),
             }
@@ -539,9 +550,20 @@ impl ServerCertVerifier for GoVerifier {
                 key_usages: Vec::new(),
                 local_offset: None,
             };
-            if let Err(e) = x509::verify(&leaf, &opts) {
-                return Err(self.fail(e.wrap("tls: failed to verify certificate: ")));
+            match x509::verify_chains(&leaf, &opts) {
+                Ok(chains) => {
+                    if let Ok(mut st) = self.state.lock() {
+                        st.0 = chains
+                            .iter()
+                            .map(|ch| ch.iter().map(|c| c.raw.clone()).collect())
+                            .collect();
+                    }
+                }
+                Err(e) => return Err(self.fail(e.wrap("tls: failed to verify certificate: "))),
             }
+        }
+        if let Ok(mut st) = self.state.lock() {
+            st.1 = ocsp.to_vec();
         }
         if !matches!(
             leaf.public_key_algorithm,
@@ -665,6 +687,66 @@ fn hostname_in_sni(name: &str) -> String {
     name.to_string()
 }
 
+/// The RustCrypto provider with Go 1.27.3's default key exchanges (`crate::kx`).
+/// Cipher suites in Go's preference order (`cipherSuitesPreferenceOrder`, or `...NoAES`
+/// without AES-GCM hardware); Go's CBC suites have no rustls implementation.
+pub(crate) fn go_provider() -> rustls::crypto::CryptoProvider {
+    use rustls_rustcrypto as rc;
+    let mut p = rc::provider();
+    p.kx_groups = crate::kx::go_default_groups();
+    let aes = [
+        rc::TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+        rc::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+        rc::TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+        rc::TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+    ];
+    let chacha = [
+        rc::TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
+        rc::TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+    ];
+    let (tls12, tls13) = if aes_gcm_hardware() {
+        (
+            [aes.as_slice(), chacha.as_slice()].concat(),
+            vec![
+                rc::TLS13_AES_128_GCM_SHA256,
+                rc::TLS13_AES_256_GCM_SHA384,
+                rc::TLS13_CHACHA20_POLY1305_SHA256,
+            ],
+        )
+    } else {
+        (
+            [chacha.as_slice(), aes.as_slice()].concat(),
+            vec![
+                rc::TLS13_CHACHA20_POLY1305_SHA256,
+                rc::TLS13_AES_128_GCM_SHA256,
+                rc::TLS13_AES_256_GCM_SHA384,
+            ],
+        )
+    };
+    p.cipher_suites = [tls12, tls13].concat();
+    p
+}
+
+/// Go's `hasAESGCMHardwareSupport` (amd64: AES, PCLMULQDQ, SSE4.1, SSSE3; arm64: AES, PMULL).
+fn aes_gcm_hardware() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        std::arch::is_x86_feature_detected!("aes")
+            && std::arch::is_x86_feature_detected!("pclmulqdq")
+            && std::arch::is_x86_feature_detected!("sse4.1")
+            && std::arch::is_x86_feature_detected!("ssse3")
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        std::arch::is_aarch64_feature_detected!("aes")
+            && std::arch::is_aarch64_feature_detected!("pmull")
+    }
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+    {
+        false
+    }
+}
+
 fn build_rustls(
     cfg: &Config,
 ) -> Result<(rustls::ClientConfig, Arc<GoVerifier>, ServerName<'static>)> {
@@ -697,8 +779,9 @@ fn build_rustls(
     let verifier = Arc::new(GoVerifier {
         cfg: cfg.clone(),
         outcome: Mutex::new(None),
+        state: Mutex::new((Vec::new(), Vec::new())),
     });
-    let provider = Arc::new(rustls_rustcrypto::provider());
+    let provider = Arc::new(go_provider());
     let builder = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_protocol_versions(&versions)
         .map_err(|e| unsupported(format!("rustls config: {e}")))?
@@ -1014,6 +1097,27 @@ impl<S: Socket> Conn<S> {
         self.tls
             .peer_certificates()
             .map(|c| c.iter().map(|d| d.to_vec()).collect())
+            .unwrap_or_default()
+    }
+
+    /// `ConnectionState().VerifiedChains`: each chain leaf first, as DER (empty with
+    /// `InsecureSkipVerify`, as in Go). Parse with `x509::parse_certificate`.
+    pub fn verified_chains(&self) -> Vec<Vec<Vec<u8>>> {
+        self.verifier
+            .state
+            .lock()
+            .map(|s| s.0.clone())
+            .unwrap_or_default()
+    }
+
+    /// `ConnectionState().OCSPResponse`: the stapled OCSP response the server sent with its
+    /// certificate (status_request in TLS 1.2, the leaf's CertificateEntry in TLS 1.3);
+    /// empty when none. Check it with `crate::ocsp`.
+    pub fn ocsp_response(&self) -> Vec<u8> {
+        self.verifier
+            .state
+            .lock()
+            .map(|s| s.1.clone())
             .unwrap_or_default()
     }
 

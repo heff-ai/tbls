@@ -22,10 +22,24 @@ pub fn schema_from_json_or_dsn(c: &mut Config) -> Result<Schema, Fail> {
 }
 
 pub fn analyze(c: &Config) -> Result<Schema, Fail> {
-    if c.dsn.tls.is_some() || !c.dsn.headers.is_empty() {
-        return decline("dsn.tls and dsn.headers are not ported");
+    let url = &c.dsn.url;
+    // `Analyze` checks dsn.tls first (datasource-rs); dsn.headers only reach http(s)://.
+    if c.dsn.tls.is_none() && (url.starts_with("https://") || url.starts_with("http://")) {
+        return Ok(datasource_http_rs::analyze_http_resource(
+            url,
+            &c.dsn.headers,
+        )?);
     }
-    let dsn = datasource_rs::Dsn::new(c.dsn.url.clone());
+    let dsn = datasource_rs::Dsn {
+        url: url.clone(),
+        headers: c.dsn.headers.clone(),
+        tls: c.dsn.tls.as_ref().map(|t| datasource_rs::Tls {
+            ca: t.ca.clone(),
+            cert: t.cert.clone(),
+            key: t.key.clone(),
+            verify: t.verify.clone(),
+        }),
+    };
     let mut s = Schema::default();
     let analysis = datasource_rs::analyze(&dsn)?;
     if let Some(t) = drivers_databricks_rs::Target::from_analysis(&analysis) {
@@ -34,7 +48,9 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
             telemetry: drivers_databricks_rs::TelemetryPolicy::Skip,
         };
         let env = std::sync::Arc::new(drivers_databricks_rs::SystemEnv);
-        return Ok(drivers_databricks_rs::analyze_databricks_with(&t, env, opts)?);
+        return Ok(drivers_databricks_rs::analyze_databricks_with(
+            &t, env, opts,
+        )?);
     }
     match analysis {
         Analysis::Schema(json) => return Ok(*json),
@@ -75,11 +91,14 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
             sample_size,
             multiple_field_type,
         } => {
-            return Ok(drivers_mongodb_rs::analyze_mongodb(
+            // MONGODB-AWS reads AWS_* through os.Getenv: what earlier DSNs set is visible.
+            let env = drivers_mongodb_rs::Env::process(&setenv(Vec::new()));
+            return Ok(drivers_mongodb_rs::analyze_mongodb_env(
                 &uri,
                 &db_name,
                 sample_size,
                 multiple_field_type,
+                env,
             )?);
         }
         Analysis::Dynamodb {
@@ -121,7 +140,9 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
 /// `tbls diff` still sees what the first one set. Keeps that overlay and returns all of it.
 fn setenv(env: Vec<(String, String)>) -> Vec<(String, String)> {
     static ENV: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
-    let mut all = ENV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut all = ENV
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for (k, v) in env {
         all.retain(|(key, _)| *key != k);
         all.push((k, v));

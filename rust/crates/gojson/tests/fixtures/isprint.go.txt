@@ -1,0 +1,31 @@
+// Probe: strconv.IsPrint transitions over every rune, and strconv.QuoteRune / Quote of
+// boundary runes (fixture for gojson's quote module).
+package main
+
+import (
+	"fmt"
+	"strconv"
+)
+
+func main() {
+	prev := false
+	var edges []rune
+	for r := rune(0); r <= 0x10FFFF; r++ {
+		p := strconv.IsPrint(r)
+		if p != prev {
+			edges = append(edges, r)
+			prev = p
+		}
+	}
+	for _, r := range edges {
+		fmt.Printf("E %x\n", r)
+	}
+	for _, r := range edges {
+		for _, x := range []rune{r - 1, r} {
+			if x < 0 || (x >= 0xD800 && x < 0xE000) {
+				continue
+			}
+			fmt.Printf("Q %x %x\n", x, strconv.QuoteRune(x))
+		}
+	}
+}

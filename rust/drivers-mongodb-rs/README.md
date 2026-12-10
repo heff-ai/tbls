@@ -76,8 +76,8 @@ port declines (fall back to the Go original until the lift; afterwards report it
 - Authentication: SCRAM-SHA-256 (speculative) with negotiation down to SCRAM-SHA-1, explicit
   SCRAM-SHA-1/256 (SASLprep for printable ASCII and Latin letters), MONGODB-CR, PLAIN,
   MONGODB-X509 (speculative), MONGODB-AWS (SigV4 of `GetCallerIdentity` as the driver's
-  `internal/aws/signer/v4`, credentials from the URI or `AWS_ACCESS_KEY_ID` /
-  `AWS_SECRET_ACCESS_KEY` / `AWS_SESSION_TOKEN`), MONGODB-OIDC (`ENVIRONMENT:azure` and `gcp`
+  `internal/aws/signer/v4`; credentials from the driver's own provider chain, see below),
+  MONGODB-OIDC (`ENVIRONMENT:azure` and `gcp`
   through `gohttp`'s client with Go's proxy rules, the other environments' and callbacks'
   errors), GSSAPI's `GSSAPI support not enabled during build (-tags gssapi)` (tbls is built
   without it), arbiters not authenticated. Go's exact wrapping
@@ -85,6 +85,33 @@ port declines (fall back to the Go original until the lift; afterwards report it
   error: ]unable to authenticate using mechanism "M": ...`, `round trip error: ...`).
 - Server errors `(<codeName>) <errmsg>`; NamespaceNotFound from `listIndexes` gives no
   indexes; `mongo://` URLs fail as in Go.
+
+## MONGODB-AWS credentials (`src/awscreds.rs`)
+
+mongo-go-driver has its own chain (`x/mongo/driver/auth/creds`, `internal/credproviders`,
+`internal/aws/credentials`), not the AWS SDK's; it is ported as such, reusing `crates/awscore`
+(the `Env` view, `os.ReadFile` texts, RFC 3339 parsing), `gohttp` (Go's `net/http` client) and
+`gcpauth`'s Go `encoding/json` texts:
+
+1. the URI's user name / password / `AWS_SESSION_TOKEN` property; 2. `AWS_ACCESS_KEY_ID` /
+`AWS_SECRET_ACCESS_KEY` / `AWS_SESSION_TOKEN`; 3. web identity: `AWS_WEB_IDENTITY_TOKEN_FILE`
++ `AWS_ROLE_ARN` (+ `AWS_ROLE_SESSION_NAME`, else a random UUID), a POST to the fixed
+`https://sts.amazonaws.com/?Action=AssumeRoleWithWebIdentity&...` (values not escaped, as
+Go) with `Accept: application/json`; 4. ECS: `http://169.254.170.2/` +
+`AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`; 5. EC2: IMDSv2 token (`PUT`, TTL 30), role name and
+credentials at `http://169.254.169.254/`. Each request has Go's 10 s context deadline
+(`<Op> "<url>": context deadline exceeded`) on a clone of `http.DefaultTransport`
+(`HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY`, system roots with `SSL_CERT_FILE` /
+`SSL_CERT_DIR`). All failing: `NoCredentialProviders: no valid providers in chain` with every
+provider's error. The credentials are fetched again by the signer (Go's `Sign` calls
+`GetWithContext` a second time): when they already count as expired (expiration minus 5 minutes
+is past, or no `Expiration`), the provider is asked again and the signature uses the second
+answer, the `t` field the first. The chain is built per authentication (every new
+connection), as in Go. The environment is `Env` (`analyze_mongodb_env`): the process
+environment plus what earlier `datasource` calls `os.Setenv` (cmd-rs passes that overlay).
+The HTTP keep-alive pool is per client (Go: process-wide `httputil.DefaultHTTPClient`):
+the same requests, possibly a different number of proxy `CONNECT`s across several MongoDB
+DSNs in one `tbls diff`. No telemetry is involved (ADR-019: nothing dropped).
 
 ## Unsupported (declined, never a silent difference)
 
@@ -98,7 +125,9 @@ port declines (fall back to the Go original until the lift; afterwards report it
 - `loadBalanced=true`, `timeoutMS` (client-side operation timeouts), `MONGODB_LOG_*` set (Go
   logs to stderr), Unix domain socket addresses (tbls' URL parsing never yields one), TLS to an
   IPv6 literal.
-- MONGODB-AWS credentials from web identity, ECS or EC2 instance metadata (HTTP providers).
+- MONGODB-AWS: a non-number `Expiration` in the STS reply (Go's float64 type error with the
+  JSON path as sent) and an ECS / EC2 `Expiration` that `time.Time` rejects (`parsing time`
+  texts); a credential response body that fails to read, or whose read hits the 10 s deadline.
 - SCRAM-SHA-256 / default passwords outside printable ASCII and Latin-1 / Latin Extended-A
   letters (full SASLprep).
 - Errors whose Go text holds per-process values: network errors after a connection is up
@@ -141,6 +170,7 @@ outside the repository with tbls' go.mod (mongo-go-driver v1.17.10, Go 1.27.3).
 | Suite | How | Result |
 | --- | --- | --- |
 | `tests/mock.rs` (offline) | 50 DSNs against scripted servers (`tests/support/mock.rs`: replica set, mongos, standalones, TLS with client certificates); error/output **and every request** the Go driver sent, normalized | 46 identical, 4 declined (retryable read, `connection(...)` text, encrypted key with password, OCSP), 2 AWS signatures equal to Go's |
+| `tests/aws.rs` (offline) | 53 MONGODB-AWS cases (`tests/fixtures/aws/cases.json`): every provider, their errors, expiry and re-fetch, proxies, TLS trust, the 10 s deadline (2 cases wait 10 s); scripted STS / ECS / EC2 endpoints behind a proxy (`tests/support/aws.rs`) and the mock mongod; error/output, MongoDB requests, **every AWS request byte for byte**, and the final payloads' token and signature | 51 identical, 2 declined, 0 different; Go re-recorded twice, identical up to nonces and dates |
 | `tests/srv.rs` (offline) | 19 `mongodb+srv` DSNs, scripted DNS server (`tests/support/dns.rs`; Go ran in a mount namespace whose resolv.conf names it) | 19 identical (errors, output, requests) |
 | `tests/uri.rs` (offline) | 129 connection strings / options | 128 identical, 1 declined |
 | `tests/analyze.rs` (`TBLS_LIVE_DB=1`) | compose mongo 4.4.18, 39 DSNs over 9 setups | 37 identical, 2 declined (lsid echo) |

@@ -8,7 +8,8 @@ def http(name, url, **kw):
          "client_cert": kw.pop("client_cert", None), "proxy": kw.pop("proxy", None),
          "disable_compression": kw.pop("disable_compression", False),
          "disable_keep_alives": kw.pop("disable_keep_alives", False),
-         "repeat": kw.pop("repeat", 1), "host": kw.pop("host", "")}
+         "repeat": kw.pop("repeat", 1), "host": kw.pop("host", ""),
+         "rht_ms": kw.pop("rht_ms", 0)}
     assert not kw, kw
     cases.append(c)
 def tlsc(name, addr, **kw):
@@ -100,6 +101,15 @@ http("method-lower", P + "/echo", method="get")
 http("timeout-headers", P + "/slow-headers", timeout_ms=500)
 http("timeout-body", P + "/slow-body", timeout_ms=700)
 http("timeout-ok", P + "/json", timeout_ms=5000)
+# --- Transport.ResponseHeaderTimeout
+http("rht-fires", P + "/slow-headers", rht_ms=300)
+http("rht-ok", P + "/json", rht_ms=2000)
+http("rht-client-timeout-first", P + "/slow-headers", rht_ms=1200, timeout_ms=300)
+http("rht-before-client-timeout", P + "/slow-headers", rht_ms=300, timeout_ms=3000)
+http("rht-slow-body-ok", P + "/slow-body", rht_ms=500)
+http("rht-https-fires", "https://127.0.0.1:{tls_good}/slow-headers", rht_ms=300)
+http("rht-redirect-then-fires", P + "/redirect-slow", rht_ms=300)
+http("rht-keepalive", P + "/conn-id", rht_ms=1000, repeat=2)
 # --- TLS via HTTP
 for n in ["tls_good", "tls_chain", "tls_nochain", "tls_wronghost", "tls_expired", "tls_notyet", "tls_selfsigned",
           "tls_ecdsa", "tls_ed25519", "tls_cnonly", "tls12"]:

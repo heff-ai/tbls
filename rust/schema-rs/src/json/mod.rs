@@ -7,15 +7,22 @@ mod parse;
 
 use crate::error::{Error, Result};
 use crate::model::{ColumnId, RelationId, Schema, TableId};
-use parse::SyntaxError;
 
-fn syntax_unsupported(e: SyntaxError) -> Error {
-    match e {
-        SyntaxError::TooDeep => Error::unsupported("JSON nested deeper than this port reads"),
-        _ => {
-            Error::unsupported("JSON syntax error (Go's *json.SyntaxError text is not reproduced)")
-        }
+/// A syntax error text from `gojson` (Go's exact text, or its marker for a text this port
+/// does not reproduce).
+fn syntax_error(text: String) -> Error {
+    if text == gojson::UNSUPPORTED_SYNTAX {
+        Error::unsupported("JSON syntax error quoting a rune beyond Latin-1")
+    } else {
+        Error::go(text)
     }
+}
+
+/// The tree of a value `gojson` already validated.
+fn parse_validated(input: &[u8]) -> Result<parse::Value> {
+    parse::parse_unmarshal(input).map_err(|_| {
+        Error::unsupported("JSON the Go syntax check accepts but this reader does not")
+    })
 }
 
 impl Schema {
@@ -30,25 +37,18 @@ impl Schema {
     }
 
     /// Go `json.NewDecoder(r).Decode(s)` into a fresh `&schema.Schema{}`, without `Repair`.
-    /// Only the first JSON value is read; bytes after it are ignored, as in Go.
-    /// Errors: `EOF` (empty input), `unexpected EOF` (truncated), `invalid cardinality: x`;
-    /// anything else Go would report is [`Error::Unsupported`].
+    /// Only the first JSON value is read; bytes after it are ignored, as in Go. Errors are
+    /// Go 1.27.3's texts (`EOF`, `unexpected EOF`, syntax errors, `*UnmarshalTypeError`,
+    /// `invalid cardinality: x`); see `decode.rs` for what is [`Error::Unsupported`].
     pub fn decode_json(input: &[u8]) -> Result<Schema> {
-        match parse::parse_decoder(input) {
-            Ok(None) => Err(Error::go("EOF")),
-            Ok(Some(v)) => Schema::from_value(&v),
-            Err(SyntaxError::UnexpectedEof) => Err(Error::go("unexpected EOF")),
-            Err(e) => Err(syntax_unsupported(e)),
-        }
+        let (start, end) = gojson::decoder_first_value(input).map_err(syntax_error)?;
+        Schema::from_value(&parse_validated(&input[start..end])?)
     }
 
     /// Go `json.Unmarshal(b, s)` into a fresh `&schema.Schema{}`, without `Repair`.
     pub fn unmarshal_json(input: &[u8]) -> Result<Schema> {
-        match parse::parse_unmarshal(input) {
-            Ok(v) => Schema::from_value(&v),
-            Err(SyntaxError::UnexpectedEof) => Err(Error::go("unexpected end of JSON input")),
-            Err(e) => Err(syntax_unsupported(e)),
-        }
+        gojson::check_valid(input).map_err(syntax_error)?;
+        Schema::from_value(&parse_validated(input)?)
     }
 
     /// What `datasource.AnalyzeJSON` and friends do: [`Schema::decode_json`] then

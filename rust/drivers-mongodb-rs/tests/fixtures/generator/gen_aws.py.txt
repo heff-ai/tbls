@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Record tests/fixtures/aws/expected/<case>.json from the Go probe (main.go.txt, mode
+`analyze`) against the scripted servers: the `standalones` MongoDB scenario
+(examples/mockmongo.rs) and the case's AWS endpoints behind a proxy (examples/mockaws.rs).
+
+usage: gen_aws.py <crate dir> <go probe> [case ...]
+(build the examples first: cargo build --examples)
+"""
+import json, os, re, shutil, subprocess, sys, tempfile, time
+
+crate, goprobe = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+only = set(sys.argv[3:])
+fx = os.path.join(crate, "tests/fixtures/aws")
+mockmongo = os.path.join(crate, "target/debug/examples/mockmongo")
+mockaws = os.path.join(crate, "target/debug/examples/mockaws")
+cases = json.load(open(os.path.join(fx, "cases.json")))
+os.makedirs(os.path.join(fx, "expected"), exist_ok=True)
+UUID = re.compile(r"RoleSessionName=[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}&")
+
+def norm(s, tmp):
+    if s is None:
+        return None
+    s = s.replace(tmp, "$TMP").replace(fx, "$FIXTURES")
+    s = re.sub(r"Average RTT: \d+", "Average RTT: <rtt>", s)
+    return UUID.sub("RoleSessionName=<uuid>&", s)
+
+for c in cases:
+    name = c["name"]
+    if only and name not in only:
+        continue
+    tmp = tempfile.mkdtemp(prefix="tbls-mongo-aws-")
+    os.makedirs(os.path.join(tmp, "home"))
+    sub = lambda s: s.replace("$TMP", tmp).replace("$FIXTURES", fx)
+    for p, content in c["files"].items():
+        p = sub(p)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "w").write(sub(content))
+    env = {"PATH": "/usr/bin:/bin", "HOME": tmp + "/home"}
+    env.update({k: sub(v) for k, v in c["env"].items()})
+    log = os.path.join(tmp, "mongo.log")
+    m = subprocess.Popen([mockmongo, "standalones", log])
+    a = subprocess.Popen([mockaws, os.path.join(fx, "cases.json"), name], stdin=subprocess.PIPE,
+                         stdout=subprocess.PIPE, text=True)
+    assert a.stdout.readline().strip() == "ready"
+    for _ in range(100):
+        if os.path.exists(log):
+            break
+        time.sleep(0.05)
+    time.sleep(0.2)
+    t0 = time.time()
+    out = subprocess.run([goprobe, "analyze", sub(c["dsn"])], capture_output=True, text=True,
+                         timeout=180, cwd=crate, env=env)
+    took = time.time() - t0
+    time.sleep(0.3)
+    a.stdin.close()
+    http = json.loads(a.stdout.readline())
+    a.wait()
+    m.terminate(); m.wait()
+    res = json.loads(out.stdout)[0]
+    reqs = open(log).read() if os.path.exists(log) else ""
+    awsl = open(log + ".aws").read() if os.path.exists(log + ".aws") else ""
+    exp = {"name": name, "error": norm(res.get("error"), tmp), "json": res.get("json"),
+           "extra": res.get("extra"), "requests": reqs, "aws": awsl,
+           "http": [norm(h, tmp) for h in http]}
+    json.dump(exp, open(os.path.join(fx, "expected", name + ".json"), "w"), indent=1, sort_keys=True)
+    open(os.path.join(fx, "expected", name + ".json"), "a").write("\n")
+    print(f"{name} ({took:.1f}s): {(exp['error'] or 'ok')[:200]!r} http={len(http)} aws={len(awsl.splitlines())}")
+    shutil.rmtree(tmp)

@@ -1,0 +1,76 @@
+// gencerts writes a scratch CA and one server certificate (ECDSA P-256) for the
+// drivers-dynamo-rs mock endpoints: ca.pem, server.pem, server.key (PKCS#8).
+package main
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"net"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func write(dir, name, typ string, b []byte) {
+	f, err := os.Create(filepath.Join(dir, name))
+	must(err)
+	must(pem.Encode(f, &pem.Block{Type: typ, Bytes: b}))
+	must(f.Close())
+}
+
+func main() {
+	dir := os.Args[1]
+	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	must(err)
+	ca := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "tbls dynamo test CA"},
+		NotBefore:             time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC),
+		NotAfter:              time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC),
+		IsCA:                  true,
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+		BasicConstraintsValid: true,
+	}
+	caDER, err := x509.CreateCertificate(rand.Reader, ca, ca, &caKey.PublicKey, caKey)
+	must(err)
+	caCert, err := x509.ParseCertificate(caDER)
+	must(err)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	must(err)
+	names := []string{"localhost"}
+	for _, r := range []string{"us-east-1", "ap-northeast-1", "eu-west-1", "us-gov-west-1", "cn-north-1"} {
+		names = append(names,
+			"*."+r+".amazonaws.com", "*."+r+".api.aws", "*.ddb."+r+".amazonaws.com",
+			"*.ddb."+r+".api.aws", "portal.sso."+r+".amazonaws.com", "oidc."+r+".amazonaws.com",
+			"*."+r+".amazonaws.com.cn", "*.ddb."+r+".amazonaws.com.cn")
+	}
+	names = append(names, "sts.amazonaws.com")
+	leaf := &x509.Certificate{
+		SerialNumber: big.NewInt(2),
+		Subject:      pkix.Name{CommonName: "localhost"},
+		NotBefore:    time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC),
+		NotAfter:     time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		DNSNames:     names,
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+	}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leaf, caCert, &key.PublicKey, caKey)
+	must(err)
+	pk, err := x509.MarshalPKCS8PrivateKey(key)
+	must(err)
+	write(dir, "ca.pem", "CERTIFICATE", caDER)
+	write(dir, "server.pem", "CERTIFICATE", leafDER)
+	write(dir, "server.key", "PRIVATE KEY", pk)
+}

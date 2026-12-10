@@ -35,6 +35,10 @@ let s = drivers_dynamo_rs::analyze_dynamodb(&region, &schema_name, &env)?;
 
 ## What is ported (module map)
 
+The SDK modules below live in `crates/awscore` (extracted 2026-12-10, shared with
+`drivers-mongodb-rs`) and are re-exported here under their old paths
+(`drivers_dynamo_rs::awscfg`, ...); `src/dynamo.rs` is the driver itself.
+
 - `awscfg`: `config.LoadDefaultConfig`: `NewEnvConfig` (every variable it reads, with Go's
   parse errors), shared config / credentials files (port of the SDK's INI parser, profile
   renaming, section merging, `source_profile` chains and cycle errors, `sso-session`,
@@ -69,8 +73,8 @@ let s = drivers_dynamo_rs::analyze_dynamodb(&region, &schema_name, &env)?;
   `endpoint_discovery_enabled`): Go runs `DescribeEndpoints` in a goroutine; which later
   request uses the result is timing-dependent.
 - Refreshing an expired login session (`signin:CreateOAuth2Token` with a DPoP proof).
-- IMDS exchanges slower than Go's 500ms `ResponseHeaderTimeout` or that never answer
-  (gohttp has no `ResponseHeaderTimeout`).
+- IMDS response bodies still unread after 2 s (Go's 5 s IMDS operation timeout may cut
+  them short); slow response headers follow Go's 500 ms `ResponseHeaderTimeout`.
 - Body read errors (truncated / reset bodies), 307/308 redirects, malformed XML, date-times
   and JSON syntax errors whose Go texts are not reproduced, non-UTF-8 documents, null /
   missing fields Go dereferences (Go panics), several bad SSO cache fields at once (Go
@@ -90,15 +94,17 @@ scripts in the graph are version / feature probes. Nothing launches an executabl
 
 ## Proof
 
-- `tests/aws.rs` (offline, no Go, no network): 154 differential cases
+- `tests/aws.rs` (offline, no Go, no network): 157 differential cases
   (`tests/fixtures/aws/cases`): each starts scripted HTTP / HTTPS (scratch CA) / CONNECT
   proxy servers (DynamoDB, STS, SSO, SSO OIDC, IMDS, container endpoints), writes the
   case's files, runs the port with a fixed clock and random source, and compares the
   error text, the `output/json` result, every request the servers received (method, path,
   headers incl. the SigV4 `Authorization`, body), the SDK warnings and written files byte
   for byte with what the Go probe produced against the same servers
-  (`tests/fixtures/aws/expected`). Result: 151 identical, 3 declined as listed in
-  `tests/fixtures/aws/unsupported.txt`, 0 different. `TBLS_DDB_CASE=<name>` runs one case.
+  (`tests/fixtures/aws/expected`). Result: 154 identical, 3 declined as listed in
+  `tests/fixtures/aws/unsupported.txt`, 0 different (incl. IMDS endpoints slower than
+  the 500 ms `ResponseHeaderTimeout`: token, role list, credentials). `TBLS_DDB_CASE=<name>`
+  runs one case.
 - `tests/analyze.rs` (live, `TBLS_LIVE_DB=1`, the compose DynamoDB Local on
   `localhost:18000` with the compose tables loaded): 17 DSNs over 4 cases, 17 identical
   to Go (`output/json` indented and inline, error texts with request ids normalized).

@@ -14,7 +14,8 @@ service/ssooidc v1.44.5, feature/ec2/imds v1.20.9, Go 1.27.3), run through tbls'
   each server has a fixed port, `tls` (served with `certs/server.pem`, signed by the scratch
   CA `certs/ca.pem`) or `proxy` (an HTTP proxy that also accepts CONNECT and then speaks TLS),
   and `routes` matched by method / path / `X-Amz-Target` / `Action`, each with a list of
-  replies used in order (the last one repeats).
+  replies used in order (the last one repeats); a reply with `"hang": true` answers nothing
+  for 15 s (slower than the client timeouts under test).
 - `aws/expected/<case>.json`: what the Go probe produced against the same servers:
   `error` (`err.Error()`), `json` (`output/json`, indented), `requests` (every request the
   servers received, raw, in order), `warnings` (SDK log lines without their timestamp),

@@ -48,8 +48,16 @@ parsable: Go resolves the font for every format, SVG included).
 
 - `er.format` other than `svg`, `png`, `jpg` (tbls validates it before).
 - Whatever `output-rs` returns `Unsupported` for (user `templates:` for dot, ...).
-- A graphviz-pure error (tbls' own DOT never makes Graphviz fail; go-graphviz's messages
-  are not reproduced), DOT that is not UTF-8, a stdout or file write error, an errno whose
+- DOT with an empty HTML text element (`<font ...></font>`, `<b></b>`, ... as tbls'
+  template writes for a table whose name is empty, e.g. a BigQuery table listed from
+  another dataset): Graphviz 12.1.2 in go-graphviz rejects it as an HTML syntax error and tbls
+  fails with go-graphviz's first buffered message (`syntax error in line 1 ...` or an
+  earlier `Warning: no value for width of non-ASCII character 194 ...`), while
+  graphviz-pure draws it (`render::empty_html_text_element`; Go probe
+  `tests/fixtures/generator/emptyelem_main.go.txt`). Found by the BigQuery front-door
+  matrix (`drivers-bq-rs/tests/probes/frontdoor.py`, cases `crossref`, `fullid`).
+- A graphviz-pure error (tbls' own DOT otherwise never makes Graphviz fail; go-graphviz's
+  messages are not reproduced), DOT that is not UTF-8, a stdout or file write error, an errno whose
   Go text is not in the table (`gostd.rs`).
 - `er.font`: an `.otf` that does not load (x/image/font/sfnt's messages are not
   reproduced), a `.ttf` freetype accepts but fontdb does not, a font on which Go's

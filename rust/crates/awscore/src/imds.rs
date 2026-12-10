@@ -3,14 +3,13 @@
 //! fallback), `GetMetadata`, the client's retryer (3 attempts, 1s backoff) and its error
 //! texts (`operation error ec2imds: ...`).
 //!
-//! The Go client's transport has a 250 ms dial timeout (reproduced) and a 500 ms
-//! `ResponseHeaderTimeout` (not available in crates/gohttp): an exchange that takes longer
-//! than 500 ms is declined (Go may have timed out), and one that does not answer within
-//! 2 s is abandoned and declined.
+//! The Go client's transport has a 250 ms dial timeout and a 500 ms `ResponseHeaderTimeout`
+//! (both reproduced through crates/gohttp). An exchange whose body is still not read after
+//! 2 s is abandoned and declined (Go's 5 s operation timeout may cut it short).
 
 use std::cell::{Cell, RefCell};
 use std::sync::mpsc;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
 
 use gohttp::http::Request;
 
@@ -122,6 +121,7 @@ impl ImdsProvider {
         let mut http = HttpClient::new(&cfg.sources_env, cfg.ca_bundle.as_deref(), "legacy")
             .map_err(|e| OpError::Unsupported(e.to_string()))?;
         http.set_dial_timeout(Duration::from_millis(250));
+        http.set_response_header_timeout(Duration::from_millis(500));
         let (goos, goarch) = crate::client::go_platform();
         let mut ua = format!(
             "aws-sdk-go-v2/{} ua/2.1 os/{} lang/go#{} md/GOOS#{goos} md/GOARCH#{goarch}",
@@ -156,7 +156,6 @@ impl ImdsProvider {
     fn exchange(&self, req: Request) -> Result<Response, OpError> {
         let http = self.http.clone();
         let (tx, rx) = mpsc::channel();
-        let start = Instant::now();
         std::thread::spawn(move || {
             let _ = tx.send(http.send(req));
         });
@@ -164,7 +163,7 @@ impl ImdsProvider {
             Ok(r) => r,
             Err(_) => {
                 return unsupported(
-                    "an IMDS endpoint that does not answer (Go's 500ms ResponseHeaderTimeout)",
+                    "an IMDS response body slower than 2 s (Go's 5 s operation timeout may apply)",
                 );
             }
         };
@@ -173,9 +172,6 @@ impl ImdsProvider {
             Err(SendError::Go(e)) => return Err(OpError::Go(e)),
             Err(SendError::Unsupported(u)) => return unsupported(u),
         };
-        if start.elapsed() > Duration::from_millis(500) {
-            return unsupported("an IMDS exchange slower than Go's 500ms ResponseHeaderTimeout");
-        }
         Ok(resp)
     }
 

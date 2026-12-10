@@ -11,6 +11,8 @@ name = "schema_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Go 1.27.3 encoding/json syntax errors (shared with gcpauth, drivers-bq-rs).
+gojson = { path = "../crates/gojson" }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

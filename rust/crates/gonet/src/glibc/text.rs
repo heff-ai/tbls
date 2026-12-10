@@ -255,13 +255,14 @@ pub fn inet_pton6(s: &[u8]) -> Option<[u8; 16]> {
             val = 0;
             continue;
         }
-        if ch == b'.' && tp + 4 <= 16 {
-            if let Some(v4) = inet_pton4(s.get(curtok..)?) {
-                tmp.get_mut(tp..tp + 4)?.copy_from_slice(&v4);
-                tp += 4;
-                xdigits = 0;
-                break;
-            }
+        if ch == b'.'
+            && tp + 4 <= 16
+            && let Some(v4) = inet_pton4(s.get(curtok..)?)
+        {
+            tmp.get_mut(tp..tp + 4)?.copy_from_slice(&v4);
+            tp += 4;
+            xdigits = 0;
+            break;
         }
         return None;
     }
@@ -419,7 +420,8 @@ pub fn name_unpack(msg: &[u8], pos: usize) -> Result<(Vec<u8>, usize), NameErr> 
                 if len.is_none() {
                     len = Some(srcp - pos + 1);
                 }
-                let target = (usize::from(n & 0x3f) << 8) | usize::from(*msg.get(srcp).ok_or(NameErr::Bad)?);
+                let target =
+                    (usize::from(n & 0x3f) << 8) | usize::from(*msg.get(srcp).ok_or(NameErr::Bad)?);
                 if target >= eom {
                     return Err(NameErr::Bad);
                 }
@@ -433,7 +435,7 @@ pub fn name_unpack(msg: &[u8], pos: usize) -> Result<(Vec<u8>, usize), NameErr> 
         }
     }
     dst.push(0);
-    Ok((dst, len.unwrap_or(srcp - pos)))
+    Ok((dst, len.unwrap_or_else(|| srcp - pos)))
 }
 
 /// `__ns_name_length_uncompressed`.

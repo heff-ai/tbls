@@ -1,0 +1,88 @@
+# Packs corpus inputs + Go results into a compact text fixture (cases.tsv):
+#   "@<message>" lines: interned Go error texts (#<index> refers to them, in order);
+#   case lines: name \t base \t splice \t kind \t want
+#     base "-": splice is the whole input; base "0"/"1": splice "start:end:bytes" replaces
+#     bases[base][start:end] (bases.json holds the base documents, one per line) or "_" (none).
+#   bytes: printable ASCII as is, "\\" for a backslash, "\xNN" for other bytes,
+#     "\r<count>*<byte>" for a run.
+#   kind/want: ok <fnv1a64 of the compact output/json text> | decode #i | repair #i | panic <text>
+# usage: pack.py corpus.b64 corpus.names corpus.go.jsonl out_dir
+import base64, json, sys, os
+
+def fnv(b):
+    h = 0xcbf29ce484222325
+    for c in b:
+        h ^= c
+        h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    return "%016x" % h
+
+def bx1(c):
+    if c == 0x5C:
+        return "\\\\"
+    if 0x20 <= c < 0x7F:
+        return chr(c)
+    return "\\x%02x" % c
+
+def enc(b):
+    out, i = [], 0
+    while i < len(b):
+        j = i
+        while j < len(b) and b[j] == b[i]:
+            j += 1
+        if j - i >= 8:
+            out.append("\\r%d*%s" % (j - i, bx1(b[i])))
+        else:
+            out.extend(bx1(c) for c in b[i:j])
+        i = j
+    return "".join(out)
+
+def esc(s):
+    return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
+
+inputs = [base64.b64decode(l.strip()) for l in open(sys.argv[1])]
+names = [l.rstrip("\n") for l in open(sys.argv[2])]
+results = [json.loads(l) for l in open(sys.argv[3])]
+out = sys.argv[4]
+os.makedirs(out, exist_ok=True)
+bases = [inputs[0], inputs[1]]
+assert all(b"\n" not in b for b in bases[:1])
+
+def encode(b):
+    best = ("-\t" + enc(b), len(b))
+    for bi, base in enumerate(bases):
+        p, n = 0, min(len(b), len(base))
+        while p < n and b[p] == base[p]:
+            p += 1
+        q = 0
+        while q < n - p and b[len(b) - 1 - q] == base[len(base) - 1 - q]:
+            q += 1
+        cost = len(b) - p - q + 10
+        if cost < best[1]:
+            sp = "_" if b == base else f"{p}:{len(base) - q}:{enc(b[p:len(b) - q])}"
+            best = (f"{bi}\t{sp}", cost)
+    return best[0]
+
+msgs = {}
+def msg(m):
+    if m not in msgs:
+        msgs[m] = len(msgs)
+    return "#%d" % msgs[m]
+
+lines = []
+for name, b, r in zip(names, inputs, results):
+    if r["out"] is not None:
+        want = "ok\t" + fnv(r["out"].encode())
+    elif r["p"] is not None:
+        want = "panic\t" + esc(r["p"])
+    elif r["d"] is not None:
+        want = "decode\t" + msg(r["d"])
+    else:
+        want = "repair\t" + msg(r["r"])
+    lines.append(f"{esc(name)[:80]}\t{encode(b)}\t{want}")
+with open(os.path.join(out, "bases.json"), "wb") as f:
+    f.write(bases[0] + b"\n" + bases[1].replace(b"\n", b"\\n") + b"\n")
+with open(os.path.join(out, "cases.tsv"), "w") as f:
+    for m in msgs:
+        f.write("@" + esc(m) + "\n")
+    f.write("\n".join(lines) + "\n")
+print(len(lines), os.path.getsize(os.path.join(out, "cases.tsv")))

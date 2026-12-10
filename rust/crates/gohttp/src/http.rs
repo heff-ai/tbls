@@ -263,7 +263,7 @@ pub struct Transport {
     pub dial_timeout: Option<Duration>,
     /// `TLSHandshakeTimeout` (DefaultTransport: 10s).
     pub tls_handshake_timeout: Option<Duration>,
-    /// `ResponseHeaderTimeout` (DefaultTransport: none).
+    /// `ResponseHeaderTimeout` (DefaultTransport: none; `Some(0)` is none).
     pub response_header_timeout: Option<Duration>,
     /// `IdleConnTimeout` (DefaultTransport: 90s).
     pub idle_conn_timeout: Option<Duration>,
@@ -1874,10 +1874,6 @@ impl Transport {
             let _ = pc.sock.set_write_timeout(Some(left));
             let _ = pc.sock.set_read_timeout(Some(left));
         }
-        if let Some(rht) = self.response_header_timeout {
-            let _ = rht;
-            return Err(fatal(unsupported("ResponseHeaderTimeout")));
-        }
         if let Err(e) = pc.sock.write_all(&out).and_then(|()| pc.sock.flush()) {
             let err = write_error(&*pc.sock, &e);
             return Err(RtErr {
@@ -1887,8 +1883,29 @@ impl Transport {
                 retryable: true,
             });
         }
+        // ResponseHeaderTimeout: a timer started once the request is written; when it fires
+        // first, roundTrip closes the connection and returns errTimeout (not retried).
+        let rht = self
+            .response_header_timeout
+            .filter(|d| !d.is_zero())
+            .map(|d| Instant::now() + d);
+        let rht_first = rht.is_some_and(|r| deadline.is_none_or(|d| r < d));
+        if rht_first && let Some(r) = rht {
+            let _ = pc
+                .sock
+                .set_read_timeout(Some(r.saturating_duration_since(Instant::now()).max(Duration::from_millis(1))));
+        }
+        let rht_fired = || rht_first && rht.is_some_and(|r| Instant::now() >= r);
+        let rht_err = || RtErr {
+            err: Error::Go("net/http: timeout awaiting response headers".into()),
+            retryable: false,
+        };
         // readLoop: Peek(1) first.
-        match pc.peek_byte() {
+        let peeked = pc.peek_byte();
+        if peeked.is_err() && rht_fired() {
+            return Err(rht_err());
+        }
+        match peeked {
             Ok(Some(_)) => {}
             Ok(None) => {
                 return Err(RtErr {
@@ -1917,6 +1934,9 @@ impl Transport {
         let (mut resp, framing) = loop {
             // mapRoundTripError: the read loop closed the connection, which is broken.
             let (resp, framing) = read_response(&mut pc, method).map_err(|e| {
+                if rht_fired() {
+                    return rht_err();
+                }
                 fatal(
                     match e {
                         RErr::Eof => Error::Go("unexpected EOF".into()),
@@ -2209,9 +2229,16 @@ impl Client {
                     None
                 };
                 // Drain a little of the previous body (connection reuse), then close it.
+                // io.CopyN(io.Discard, resp.Body, maxBodySlurpSize): up to 2048 bytes or EOF.
                 if prev.content_length == -1 || prev.content_length <= 2048 {
                     let mut sink = [0u8; 2048];
-                    let _ = prev.body.read(&mut sink);
+                    let mut left = sink.len();
+                    while left > 0 {
+                        match prev.body.read(sink.get_mut(..left).unwrap_or_default()) {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => left -= n,
+                        }
+                    }
                 }
                 if let Some(c) = check {
                     return Err(url_error(&op_method, &loc, Error::Go(c.into())));

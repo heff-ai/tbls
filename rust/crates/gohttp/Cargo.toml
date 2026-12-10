@@ -18,6 +18,19 @@ rustls-pki-types = { version = "1", features = ["std"] }
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 sha2 = "0.11"
 ed25519-dalek = { version = "3", default-features = false }
+# Key exchanges Go 1.27 offers that rustls-rustcrypto lacks (X25519MLKEM768,
+# SecP256r1MLKEM768, SecP384r1MLKEM1024, P-521) and OCSP signature checks (SHA-1, any
+# curve/hash pair): RustCrypto, pure Rust, same versions as rustls-rustcrypto's tree.
+ml-kem = { version = "0.3.7", default-features = false }
+x25519-dalek = { version = "3", default-features = false, features = ["static_secrets"] }
+p256 = { version = "0.14", default-features = false, features = ["ecdh", "ecdsa", "std"] }
+p384 = { version = "0.14", default-features = false, features = ["ecdh", "ecdsa", "std"] }
+p521 = { version = "0.14", default-features = false, features = ["ecdh", "ecdsa", "std"] }
+getrandom = { version = "0.4", features = ["sys_rng"] }
+crypto-common = "0.2"
+rsa = { version = "0.10", default-features = false, features = ["std", "encoding"] }
+sha1 = { version = "0.11", default-features = false, features = ["oid"] }
+ecdsa = { version = "0.17", default-features = false, features = ["der", "digest"] }
 
 [lints.rust]
 unsafe_code = "forbid"

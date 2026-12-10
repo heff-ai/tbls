@@ -56,3 +56,24 @@ everything again.
   server answers (`generator/gen_uri.py.txt`).
 - `live/setup.sh`, `live/dsns.txt`, `live/expected.json`: the TLS-only mongod and the replica
   set of `tests/live.rs` (`generator/gen_live.py.txt`).
+
+## MONGODB-AWS credential providers (`tests/aws.rs`)
+
+- `aws/cases.json` (written by `generator/gencases_aws.py.txt <crate dir>`): name, DSN (the
+  `standalones` scenario's MONGODB-AWS server, localhost:37123), `env` (`$TMP` per-case scratch
+  directory, `$FIXTURES` = `tests/fixtures/aws`), `files`, `servers` (one proxy on
+  127.0.0.1:37180 that answers `CONNECT` with TLS for `sts.amazonaws.com` and serves plain
+  absolute-form requests for `169.254.170.2` / `169.254.169.254`; `hang` replies answer nothing
+  for 15 s), `creds` (access key, secret and `X-Amz-Security-Token` the final message must be
+  signed with) and `t` (the token it carries).
+- `aws/certs/`: the scratch CA and server certificate (copied from drivers-dynamo-rs;
+  `generator/gencerts_aws.go.txt` regenerates them).
+- `aws/expected/<case>.json`: Go's `error` / `json` / `extra`, the MongoDB `requests`, the AWS
+  `http` requests (raw, `RoleSessionName=<uuid>` for the random session name) and `aws` (the
+  final payloads and server nonces).
+- `aws/unsupported.txt`: cases the port must decline.
+
+Regenerate: `cargo build --examples`, then
+`python3 generator/gen_aws.py.txt <crate dir> <go probe> [case ...]` with the probe of
+`generator/main.go.txt` (it starts `examples/mockmongo standalones` and `examples/mockaws` per
+case and runs the probe with exactly the case's environment).

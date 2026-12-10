@@ -4,8 +4,8 @@
 use super::conf::Module;
 use super::res::{Ans1, Answers, Res, T_A, T_AAAA, T_CNAME, errno, herr};
 use super::text::{
-    NameErr, binary_hnok, inet_pton4, inet_pton6, isspace, name_length_uncompressed,
-    name_unpack, res_hnok, samebinaryname,
+    NameErr, binary_hnok, inet_pton4, inet_pton6, isspace, name_length_uncompressed, name_unpack,
+    res_hnok, samebinaryname,
 };
 use crate::conf::FileState;
 use crate::{Result, unsupported};
@@ -145,17 +145,19 @@ pub fn files_hosts(hosts: &FileState, name: &[u8], af: i32, multi: bool) -> Resu
                 .map(|a| (AF_INET, a.to_vec()))
                 .or_else(|| inet_pton6(&addr).map(|a| (AF_INET6, a.to_vec())))
         } else if af == AF_INET {
-            inet_pton4(&addr).map(|a| (AF_INET, a.to_vec())).or_else(|| {
-                inet_pton6(&addr).and_then(|a6| {
-                    if a6.get(..12) == Some(&[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff]) {
-                        Some((AF_INET, a6.get(12..).unwrap_or_default().to_vec()))
-                    } else if a6 == std::net::Ipv6Addr::LOCALHOST.octets() {
-                        Some((AF_INET, vec![127, 0, 0, 1]))
-                    } else {
-                        None
-                    }
+            inet_pton4(&addr)
+                .map(|a| (AF_INET, a.to_vec()))
+                .or_else(|| {
+                    inet_pton6(&addr).and_then(|a6| {
+                        if a6.get(..12) == Some(&[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff]) {
+                            Some((AF_INET, a6.get(12..).unwrap_or_default().to_vec()))
+                        } else if a6 == std::net::Ipv6Addr::LOCALHOST.octets() {
+                            Some((AF_INET, vec![127, 0, 0, 1]))
+                        } else {
+                            None
+                        }
+                    })
                 })
-            })
         } else {
             inet_pton6(&addr).map(|a| (AF_INET6, a.to_vec()))
         };
@@ -175,7 +177,11 @@ pub fn files_hosts(hosts: &FileState, name: &[u8], af: i32, multi: bool) -> Resu
         }
     }
     if tuples.is_empty() {
-        return Ok(Called::new(Status::NotFound, Some(herr::HOST_NOT_FOUND), None));
+        return Ok(Called::new(
+            Status::NotFound,
+            Some(herr::HOST_NOT_FOUND),
+            None,
+        ));
     }
     let mut c = Called::new(Status::Success, Some(herr::NETDB_SUCCESS), None);
     if af == AF_UNSPEC {
@@ -266,7 +272,10 @@ fn getanswer_slice(packet: &[u8], out: &mut Vec<Tuple>) -> Result<(Status, i32)>
         return Ok((Status::Unavail, herr::NO_RECOVERY));
     };
     let qtype = c.qtype;
-    let ancount = u16::from_be_bytes([packet.get(6).copied().unwrap_or(0), packet.get(7).copied().unwrap_or(0)]);
+    let ancount = u16::from_be_bytes([
+        packet.get(6).copied().unwrap_or(0),
+        packet.get(7).copied().unwrap_or(0),
+    ]);
     let mut expected = c.qname.clone();
     if ancount == 0 || !binary_hnok(&c.qname) {
         return Ok((Status::NotFound, herr::HOST_NOT_FOUND));
@@ -280,7 +289,9 @@ fn getanswer_slice(packet: &[u8], out: &mut Vec<Tuple>) -> Result<(Status, i32)>
             match name_unpack(packet, rr.rdata_pos) {
                 Ok((n, _)) => expected = n,
                 Err(NameErr::Bad) => return Ok((Status::Unavail, herr::NO_RECOVERY)),
-                Err(NameErr::Undefined) => return Err(unsupported("CNAME target past the message")),
+                Err(NameErr::Undefined) => {
+                    return Err(unsupported("CNAME target past the message"));
+                }
             }
         } else if rr.rtype == qtype
             && samebinaryname(&rr.rname, &expected)
@@ -314,7 +325,10 @@ fn getanswer_r(packet: &[u8], qtype: u16) -> Result<(Status, i32, Vec<Vec<u8>>)>
     if rc == 3 || !binary_hnok(&c.qname) {
         return Ok((Status::NotFound, herr::HOST_NOT_FOUND, Vec::new()));
     }
-    let ancount = u16::from_be_bytes([packet.get(6).copied().unwrap_or(0), packet.get(7).copied().unwrap_or(0)]);
+    let ancount = u16::from_be_bytes([
+        packet.get(6).copied().unwrap_or(0),
+        packet.get(7).copied().unwrap_or(0),
+    ]);
     let mut expected = c.qname.clone();
     let mut addrs = Vec::new();
     for _ in 0..ancount {
@@ -328,7 +342,9 @@ fn getanswer_r(packet: &[u8], qtype: u16) -> Result<(Status, i32, Vec<Vec<u8>>)>
             match name_unpack(packet, rr.rdata_pos) {
                 Ok((n, _)) => expected = n,
                 Err(NameErr::Bad) => return Ok((Status::Unavail, herr::NO_RECOVERY, Vec::new())),
-                Err(NameErr::Undefined) => return Err(unsupported("CNAME target past the message")),
+                Err(NameErr::Undefined) => {
+                    return Err(unsupported("CNAME target past the message"));
+                }
             }
         } else if rr.rtype == qtype
             && samebinaryname(&rr.rname, &expected)
@@ -376,7 +392,11 @@ fn search_failed(res: &mut Res<'_>, olderr: i32) -> Called {
 /// `_nss_dns_gethostbyname4_r`.
 pub fn dns_gethostbyname4(res: &mut Res<'_>, name: &[u8]) -> Result<Called> {
     if !res_hnok(name) {
-        return Ok(Called::new(Status::NotFound, Some(herr::HOST_NOT_FOUND), None));
+        return Ok(Called::new(
+            Status::NotFound,
+            Some(herr::HOST_NOT_FOUND),
+            None,
+        ));
     }
     let mut name = name.to_vec();
     if !name.contains(&b'.')
@@ -397,7 +417,11 @@ pub fn dns_gethostbyname4(res: &mut Res<'_>, name: &[u8]) -> Result<Called> {
         return Ok(search_failed(res, olderr));
     }
     let mut tuples = Vec::new();
-    let p1: Vec<u8> = a.a1.current().get(..n as usize).unwrap_or_default().to_vec();
+    let p1: Vec<u8> =
+        a.a1.current()
+            .get(..n as usize)
+            .unwrap_or_default()
+            .to_vec();
     let mut status = Status::NotFound;
     let mut h = res.h_errno;
     if n > 0 {
@@ -443,13 +467,25 @@ pub fn dns_gethostbyname3(res: &mut Res<'_>, name: &[u8], af: i32) -> Result<Cal
     if n < 0 {
         return Ok(search_failed(res, olderr));
     }
-    let p: Vec<u8> = a.a1.current().get(..n as usize).unwrap_or_default().to_vec();
+    let p: Vec<u8> =
+        a.a1.current()
+            .get(..n as usize)
+            .unwrap_or_default()
+            .to_vec();
     let (status, h, mut addrs) = getanswer_r(&p, qtype)?;
     res.h_errno = h;
     if status == Status::Success && qtype == T_A && !res.conf.sortlist.is_empty() {
         addrsort(&res.conf.sortlist, &mut addrs);
     }
-    let mut c = Called::new(status, Some(h), if status == Status::Success { None } else { Some(errno::ENOENT) });
+    let mut c = Called::new(
+        status,
+        Some(h),
+        if status == Status::Success {
+            None
+        } else {
+            Some(errno::ENOENT)
+        },
+    );
     if status == Status::Unavail {
         c.errno = None;
     }
