@@ -64,3 +64,20 @@ Consequences: the lift cannot happen while they fall back; this is an open quest
 Status: accepted (2026-12-10)
 Decision: after each unit passes gate and (where wired) replay is 100%, commit `rust/` and push
 branch `claude/admiring-noether-vmpswl`.
+
+## ADR-008: Units the Go bridge cannot record are hand-written crates, proved by app replay
+Status: accepted (default, pending user review) (2026-12-10)
+Context: `analyze` lists 37 units, but the Go bridge records only exported top-level functions
+with plain arguments: `ddl.ParseReferencedTables`, `cmdutil.PickOption`,
+`cmdutil.IsAllowedToExecute`, one function in `output/` and one in `schema/`. Everything else
+is constructors returning pointers, methods on structs (`schema.Schema`, drivers'
+`Analyze(*schema.Schema)`), or `init()` registration (`internal/dburlscheme`), and `version/`
+holds only constants. `app wire` accepts any crate under `rust/` (with `--skip-gate`).
+Decision: bridgeable functions keep the full unit loop (bridge, record, diff, gate). The rest
+are ported as plain Rust library crates under `rust/` and wired through the commands that use
+them; their proof is `app replay` at 100% on the recorded CLI cases, plus Rust unit tests.
+`cmd-rs` holds the command implementations (`cmd/` and `version/`); `dict/` and
+`internal/dburlscheme/` fold into the crates that use them (schema and the DSN layer).
+Consequences: `gate` does not cover these crates; fmt, clippy `-D warnings` and `cargo test`
+are run on them by hand at each checkpoint, and the recorded CLI cases are the behavioral bar.
+The user may prefer to record more cases (e.g. Go test tables through a test harness) first.

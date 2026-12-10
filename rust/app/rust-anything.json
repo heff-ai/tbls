@@ -12,5 +12,15 @@
     "out",
     "version"
   ],
-  "units": []
+  "units": [
+    {
+      "name": "cmd",
+      "crate": "cmd-rs",
+      "path": "../cmd-rs",
+      "commands": [
+        "version"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_CMD"
+    }
+  ]
 }

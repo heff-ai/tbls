@@ -37,9 +37,9 @@ State: `open`, `claimed by <session> <date>`, `done` (gate + replay results).
 | ---: | --- | --- | --- |
 | 0 | `ddl/` | done (gate pass, 256/256 exact; not wired: helper, wired with the first command that reads views) | rust/ddl-rs |
 | 0 | `cmdutil/` | open | `--when` expression (expr-lang) |
-| 0 | `dict/` | open | |
-| 0 | `internal/dburlscheme/` | open | xo/dburl scheme registration |
-| 0 | `version/` | open | constants only; wires `tbls version` |
+| 0 | `dict/` | folded into schema (ADR-008) | only export is an opaque constructor |
+| 0 | `internal/dburlscheme/` | folded into the DSN layer (ADR-008) | `init()` only, no exports |
+| 0 | `version/` | done: `rust/cmd-rs`, wired `version`; replay 545/545, fallback 99.8% | constants only (ADR-008) |
 | 1 | `schema/` | open | 1364 lines, core model |
 | 2 | `config/` | open | 1597 lines |
 | 2 | `drivers/` | open | |
@@ -52,7 +52,7 @@ State: `open`, `claimed by <session> <date>`, `done` (gate + replay results).
 | 3 | `output/config/`, `output/dot/`, `output/mermaid/`, `output/plantuml/`, `output/xlsx/` | open | |
 | 4 | `drivers/mariadb/`, `coverage/`, `output/gviz/`, `output/md/` | open | gviz renders SVG/PNG via go-graphviz |
 | 5 | `datasource/` | open | |
-| 6 | `cmd/` | open | the commands themselves |
+| 6 | `cmd/` | in progress: `rust/cmd-rs` (`version` wired) | the commands themselves |
 | 7 | `main.go` | open | |
 
 A CLI front door only stops falling back when a whole command is answered in Rust, so the
