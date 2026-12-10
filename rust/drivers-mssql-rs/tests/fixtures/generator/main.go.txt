@@ -1,0 +1,119 @@
+// Probe for the drivers-mssql-rs crate: runs tbls' real datasource.Analyze (dburl,
+// go-mssqldb, drivers/mssql Analyze) and dumps the schema through output/json, before any
+// config modification.
+//
+//	probe analyze <dsn> [<dsn> ...]   -> analyzes each DSN in turn in ONE process;
+//	                                     prints a JSON array of {"dsn","error","json","json_inline"}
+//	probe exec <dsn> <script.sql>     -> runs the script's batches (sqlcmd syntax: a line
+//	                                     `GO` ends a batch) one by one on one connection;
+//	                                     prints {"error": ...}
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"strings"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+	jsonout "github.com/k1LoW/tbls/output/json"
+	_ "github.com/microsoft/go-mssqldb"
+	"github.com/xo/dburl"
+)
+
+func errStr(err error) any {
+	if err == nil {
+		return nil
+	}
+	return err.Error()
+}
+
+func emit(v any) {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		panic(err)
+	}
+}
+
+// split splits a script like sqlcmd: a line that is `GO` (case-insensitive, trimmed) ends a batch.
+func split(script string) []string {
+	batches := []string{}
+	cur := []string{}
+	flush := func() {
+		b := strings.TrimSpace(strings.Join(cur, "\n"))
+		if b != "" && !onlyComments(b) {
+			batches = append(batches, strings.Join(cur, "\n"))
+		}
+		cur = []string{}
+	}
+	for _, line := range strings.Split(script, "\n") {
+		if strings.EqualFold(strings.TrimSpace(line), "GO") {
+			flush()
+			continue
+		}
+		cur = append(cur, line)
+	}
+	flush()
+	return batches
+}
+
+func onlyComments(s string) bool {
+	for _, l := range strings.Split(s, "\n") {
+		l = strings.TrimSpace(l)
+		if l != "" && !strings.HasPrefix(l, "--") {
+			return false
+		}
+	}
+	return true
+}
+
+func main() {
+	switch os.Args[1] {
+	case "analyze":
+		out := []map[string]any{}
+		for _, dsn := range os.Args[2:] {
+			res := map[string]any{"dsn": dsn}
+			s, err := datasource.Analyze(config.DSN{URL: dsn})
+			res["error"] = errStr(err)
+			if err == nil {
+				for _, inline := range []bool{false, true} {
+					buf := &bytes.Buffer{}
+					if err := jsonout.New(inline).OutputSchema(buf, s); err != nil {
+						res["error"] = "OUTPUT: " + err.Error()
+						break
+					}
+					if inline {
+						res["json_inline"] = buf.String()
+					} else {
+						res["json"] = buf.String()
+					}
+				}
+			}
+			out = append(out, res)
+		}
+		emit(out)
+	case "exec":
+		script, err := os.ReadFile(os.Args[3])
+		if err != nil {
+			panic(err)
+		}
+		db, err := dburl.Open(os.Args[2])
+		if err != nil {
+			emit(map[string]any{"error": errStr(err)})
+			return
+		}
+		defer db.Close()
+		db.SetMaxOpenConns(1)
+		for _, stmt := range split(string(script)) {
+			if _, err := db.Exec(stmt); err != nil {
+				emit(map[string]any{"error": errStr(err), "stmt": stmt})
+				return
+			}
+		}
+		emit(map[string]any{"error": nil})
+	default:
+		panic("unknown mode")
+	}
+}

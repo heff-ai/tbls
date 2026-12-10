@@ -18,4 +18,5 @@ schema-rs = { path = "../schema-rs" }
 output-rs = { path = "../output-rs" }
 output-md-rs = { path = "../output-md-rs" }
 output-yaml-rs = { path = "../output-yaml-rs" }
+output-gviz-rs = { path = "../output-gviz-rs" }
 

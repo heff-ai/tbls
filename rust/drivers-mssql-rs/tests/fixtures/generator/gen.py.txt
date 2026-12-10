@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Generate drivers-mssql-rs expected outputs with the Go probe.
+
+usage: python3 gen.py <crate dir> [case-name-prefix ...]
+
+For every case of tests/fixtures/cases.json: run its server statements on master, create
+its database and run its setup script (probe exec, sqlcmd `GO` batches), analyze each URL
+in its own process (probe analyze), then drop the database and run its cleanup
+statements. Writes tests/fixtures/expected/<case><suffix>.golden, .inline.golden, or
+.error. URLs flagged "no-go" are not run with Go (the port must answer Unsupported).
+"""
+import json, os, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROBE = os.path.join(HERE, "probe")
+
+def run(*args):
+    out = subprocess.run([PROBE, *args], check=True, capture_output=True, text=True).stdout
+    return json.loads(out)
+
+def write(exp, stem, r):
+    for suffix in (".golden", ".inline.golden", ".error"):
+        p = os.path.join(exp, stem + suffix)
+        if os.path.exists(p):
+            os.remove(p)
+    if r["error"] is not None:
+        open(os.path.join(exp, stem + ".error"), "w").write(r["error"])
+    else:
+        open(os.path.join(exp, stem + ".golden"), "w").write(r["json"])
+        open(os.path.join(exp, stem + ".inline.golden"), "w").write(r["json_inline"])
+
+def exec_stmts(url, stmts, check=True):
+    if not stmts:
+        return
+    with tempfile.NamedTemporaryFile("w", suffix=".sql", delete=False) as f:
+        for s in stmts:
+            f.write(s + "\nGO\n")
+    try:
+        r = run("exec", url, f.name)
+        if check and r["error"]:
+            raise SystemExit(f"{url}: {stmts}: {r}")
+    finally:
+        os.remove(f.name)
+
+def drop_db(admin, db):
+    exec_stmts(admin, [
+        f"IF DB_ID(N'{db}') IS NOT NULL ALTER DATABASE [{db}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE",
+        f"IF DB_ID(N'{db}') IS NOT NULL DROP DATABASE [{db}]",
+    ])
+
+def main():
+    crate = sys.argv[1]
+    only = sys.argv[2:]
+    fx = os.path.join(crate, "tests", "fixtures")
+    exp = os.path.join(fx, "expected")
+    os.makedirs(exp, exist_ok=True)
+    spec = json.load(open(os.path.join(fx, "cases.json")))
+    admin = spec["admin_url"]
+    for c in spec["cases"]:
+        if only and not any(c["name"].startswith(o) for o in only):
+            continue
+        db = c["database"]
+        try:
+            if db:
+                drop_db(admin, db)
+                exec_stmts(admin, c["cleanup"], check=False)
+                exec_stmts(admin, c["server_setup"])
+                exec_stmts(admin, [c["create"] or f"CREATE DATABASE [{db}]"])
+                base = admin.rsplit("/", 1)[0] + "/" + db
+                r = run("exec", base, os.path.join(fx, "sql", c["setup"]))
+                if r["error"]:
+                    raise SystemExit(f"{c['name']}: setup failed: {r}")
+            for suffix, url, *flags in c["urls"]:
+                if "no-go" in flags:
+                    continue
+                (r,) = run("analyze", url)
+                write(exp, c["name"] + suffix, r)
+                print(c["name"] + suffix, "error: " + r["error"] if r["error"] else "ok")
+        finally:
+            if db:
+                drop_db(admin, db)
+                exec_stmts(admin, c["cleanup"], check=False)
+
+main()

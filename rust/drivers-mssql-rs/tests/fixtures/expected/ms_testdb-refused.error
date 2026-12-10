@@ -1,0 +1,1 @@
+unable to open tcp connection with host 'localhost:11434': dial tcp 127.0.0.1:11434: connect: connection refused

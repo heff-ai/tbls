@@ -1,0 +1,1 @@
+mssql: Cannot open database "testdb" that was requested by the login. Using the user default database "master" instead. (4063)

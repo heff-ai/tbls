@@ -1,0 +1,318 @@
+{
+  "name": "master",
+  "tables": [
+    {
+      "name": "spt_fallback_db",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "xserver_name",
+          "type": "varchar(30)",
+          "nullable": false
+        },
+        {
+          "name": "xdttm_ins",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "xdttm_last_ins_upd",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "xfallback_dbid",
+          "type": "smallint",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "varchar(30)",
+          "nullable": false
+        },
+        {
+          "name": "dbid",
+          "type": "smallint",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "smallint",
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "type": "smallint",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "spt_fallback_dev",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "xserver_name",
+          "type": "varchar(30)",
+          "nullable": false
+        },
+        {
+          "name": "xdttm_ins",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "xdttm_last_ins_upd",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "xfallback_low",
+          "type": "int",
+          "nullable": true
+        },
+        {
+          "name": "xfallback_drive",
+          "type": "char(2)",
+          "nullable": true
+        },
+        {
+          "name": "low",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "high",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "smallint",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "varchar(30)",
+          "nullable": false
+        },
+        {
+          "name": "phyname",
+          "type": "varchar(127)",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "spt_fallback_usg",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "xserver_name",
+          "type": "varchar(30)",
+          "nullable": false
+        },
+        {
+          "name": "xdttm_ins",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "xdttm_last_ins_upd",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "xfallback_vstart",
+          "type": "int",
+          "nullable": true
+        },
+        {
+          "name": "dbid",
+          "type": "smallint",
+          "nullable": false
+        },
+        {
+          "name": "segmap",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "lstart",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "sizepg",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "vstart",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "spt_values",
+      "type": "VIEW",
+      "columns": [
+        {
+          "name": "name",
+          "type": "nvarchar(35)",
+          "nullable": true
+        },
+        {
+          "name": "number",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "nchar(3)",
+          "nullable": false
+        },
+        {
+          "name": "low",
+          "type": "int",
+          "nullable": true
+        },
+        {
+          "name": "high",
+          "type": "int",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "int",
+          "nullable": true
+        }
+      ],
+      "def": "\r\ncreate view spt_values as\r\nselect name collate database_default as name,\r\n\tnumber,\r\n\ttype collate database_default as type,\r\n\tlow, high, status\r\nfrom sys.spt_values;",
+      "referenced_tables": [
+        "sys.spt_values;"
+      ]
+    },
+    {
+      "name": "spt_monitor",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "lastrun",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "cpu_busy",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "io_busy",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "idle",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "pack_received",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "pack_sent",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "connections",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "pack_errors",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "total_read",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "total_write",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "total_errors",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "MSreplication_options",
+      "type": "BASIC TABLE",
+      "columns": [
+        {
+          "name": "optname",
+          "type": "nvarchar(128)",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "bit",
+          "nullable": false
+        },
+        {
+          "name": "major_version",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "minor_version",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "revision",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "install_failures",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "name": "dbo.sp_MScleanupmergepublisher",
+      "return_type": "",
+      "arguments": "",
+      "type": "SQL Stored Procedure"
+    },
+    {
+      "name": "dbo.sp_MSrepl_startup",
+      "return_type": "",
+      "arguments": "",
+      "type": "SQL Stored Procedure"
+    }
+  ],
+  "driver": {
+    "name": "sqlserver",
+    "database_version": "Microsoft SQL Server 2019 (RTM-CU32-GDR) (KB5136060) - 15.0.4520.7 (X64) \n\tDec  2 2026 22:38:00 \n\tCopyright (C) 2019 Microsoft Corporation\n\tDeveloper Edition (64-bit) on Linux (Ubuntu 20.04.6 LTS) \u003cX64\u003e",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

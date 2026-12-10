@@ -1,0 +1,1 @@
+-- A database without any user table, view, function or procedure.

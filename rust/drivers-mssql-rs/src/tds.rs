@@ -116,6 +116,24 @@ impl Transport {
     }
 }
 
+/// A failed packet read: go-mssqldb's own packet-size errors (whose wrapping depends on
+/// where the read happens), or anything else.
+enum ReadError {
+    Packet(&'static str),
+    Other(Error),
+}
+
+impl ReadError {
+    /// Reads whose Go error text this crate does not reproduce (`net.OpError` wrapping,
+    /// `StreamError`).
+    fn unsupported(self) -> Error {
+        match self {
+            ReadError::Packet(m) => Error::Unsupported(format!("packet read: {m}")),
+            ReadError::Other(e) => e,
+        }
+    }
+}
+
 /// A TDS connection.
 pub struct Conn {
     transport: Transport,
@@ -672,7 +690,10 @@ impl Conn {
             body.extend_from_slice(v);
         }
         conn.send_message(PACK_PRELOGIN, &body)?;
-        let (ptype, resp) = conn.read_message()?;
+        let (ptype, resp) = conn.read_message().map_err(|e| match e {
+            ReadError::Packet(m) => Error::Go(m.to_string()),
+            ReadError::Other(e) => e,
+        })?;
         if ptype != PACK_REPLY {
             return Err(malformed("PRELOGIN response type"));
         }
@@ -688,7 +709,7 @@ impl Conn {
                     "TLS with server certificate verification".into(),
                 ));
             }
-            conn.tls_handshake(&cfg.host)?;
+            conn.tls_handshake(&cfg.host, cfg.tls13_only)?;
             if server_encrypt == ENCRYPT_OFF {
                 conn.downgrade_after_first = true;
             }
@@ -699,7 +720,7 @@ impl Conn {
         conn.send_message(PACK_LOGIN7, &login)?;
         let mut logged_in = false;
         while !logged_in {
-            let (_, msg) = conn.read_message()?;
+            let (_, msg) = conn.read_message().map_err(ReadError::unsupported)?;
             let toks = parse_response(&msg, &mut conn.packet_size)?;
             if toks.is_empty() {
                 return Err(Error::Unsupported("login response without LOGINACK".into()));
@@ -712,10 +733,9 @@ impl Conn {
                             return Err(Error::Go(go_error(&errors, "login error: ")));
                         }
                     }
+                    // nextToken turns the ServerError token into the returned error.
                     Token::ServerError => {
-                        return Err(Error::Go(
-                            "login error: SQL Server had internal error".into(),
-                        ));
+                        return Err(Error::Go("SQL Server had internal error".into()));
                     }
                     Token::Columns(_) | Token::Row(_) => {}
                 }
@@ -723,12 +743,22 @@ impl Conn {
         }
 
         // db.Ping(): `select 1;` through Exec.
-        conn.exec_batch("select 1;")?;
+        conn.exec("select 1;")?;
         Ok(conn)
     }
 
-    fn tls_handshake(&mut self, host: &str) -> Result<()> {
-        let config = tls::skip_verify_config()?;
+    fn tls_handshake(&mut self, host: &str, tls13_only: bool) -> Result<()> {
+        if self.packet_size < DEFAULT_PACKET_SIZE {
+            // The server's handshake packets are up to 4096 bytes: go-mssqldb then fails
+            // with "invalid packet size, it is longer than buffer size", or, when its
+            // ClientHello is split over several small packets, with "EOF", depending on
+            // how the server receives them.
+            return Err(Error::Unsupported(
+                "TLS handshake with a packet size below 4096 (go-mssqldb fails nondeterministically)"
+                    .into(),
+            ));
+        }
+        let config = tls::skip_verify_config(tls13_only)?;
         let name = tls::server_name(host)?;
         let mut tls = ClientConnection::new(Arc::clone(&config), name)
             .map_err(|e| Error::Unsupported(format!("TLS: {e}")))?;
@@ -744,7 +774,12 @@ impl Conn {
                 self.send_message(PACK_PRELOGIN, &out)?;
                 continue;
             }
-            let (ptype, msg) = self.read_message()?;
+            let (ptype, msg) = self.read_message().map_err(|e| match e {
+                ReadError::Packet(m) => Error::Go(format!(
+                    "TLS Handshake failed: cannot read handshake packet: {m}"
+                )),
+                ReadError::Other(e) => e,
+            })?;
             if ptype != PACK_PRELOGIN && ptype != PACK_REPLY {
                 return Err(malformed("TLS handshake packet type"));
             }
@@ -807,19 +842,31 @@ impl Conn {
         Ok(())
     }
 
-    /// Read one message (packets until a non-zero status, as go-mssqldb does).
-    fn read_message(&mut self) -> Result<(u8, Vec<u8>)> {
+    /// Read one message (packets until a non-zero status, as go-mssqldb does). Packets
+    /// larger than the packet size fail like go-mssqldb's fixed-size read buffer.
+    fn read_message(&mut self) -> std::result::Result<(u8, Vec<u8>), ReadError> {
         let mut out = Vec::new();
         let mut ptype = None;
         loop {
             let mut h = [0u8; 8];
-            self.transport.read_exact(&mut h).map_err(io_err)?;
+            self.transport
+                .read_exact(&mut h)
+                .map_err(|e| ReadError::Other(io_err(e)))?;
             let size = usize::from(u16::from_be_bytes([h[2], h[3]]));
+            if size > self.packet_size {
+                return Err(ReadError::Packet(
+                    "invalid packet size, it is longer than buffer size",
+                ));
+            }
             if size < 8 {
-                return Err(malformed("packet shorter than its header"));
+                return Err(ReadError::Packet(
+                    "invalid packet size, it is shorter than header size",
+                ));
             }
             let mut body = vec![0u8; size - 8];
-            self.transport.read_exact(&mut body).map_err(io_err)?;
+            self.transport
+                .read_exact(&mut body)
+                .map_err(|e| ReadError::Other(io_err(e)))?;
             ptype.get_or_insert(h[0]);
             out.extend_from_slice(&body);
             if h[1] != 0 {
@@ -834,7 +881,7 @@ impl Conn {
         // database/sql returns the connection to its pool after every query and calls
         // ResetSession when it takes it again.
         self.reset_session = true;
-        let (ptype, msg) = self.read_message()?;
+        let (ptype, msg) = self.read_message().map_err(ReadError::unsupported)?;
         if ptype != PACK_REPLY {
             return Err(malformed("reply packet type"));
         }
@@ -852,7 +899,8 @@ impl Conn {
         h
     }
 
-    fn exec_batch(&mut self, sql: &str) -> Result<()> {
+    /// `db.Exec(sql)` without arguments: one SQL batch, the first error of the response.
+    pub fn exec(&mut self, sql: &str) -> Result<()> {
         let mut p = Self::all_headers();
         p.extend_from_slice(&ucs2(sql));
         let toks = self.request(PACK_SQL_BATCH, &p)?;

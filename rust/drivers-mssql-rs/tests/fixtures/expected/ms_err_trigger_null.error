@@ -1,0 +1,1 @@
+sql: Scan error on column index 1, name "definition": converting NULL to string is unsupported

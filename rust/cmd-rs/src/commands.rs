@@ -105,6 +105,10 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
         },
         "yaml" => output_yaml_rs::output_schema(&s).map(|b| bytes = b),
         "config" => output_yaml_rs::output_config(&c, &s).map(|b| bytes = b),
+        "png" | "svg" | "jpg" => {
+            c.er.format.clone_from(&format);
+            output_gviz_rs::Gviz::new(&c).output_schema(&mut bytes, &s)
+        }
         other => return decline(format!("format {other} not ported yet")),
     };
     // A template that fails while executing has already written part of its output (Go writes
@@ -284,17 +288,20 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
     c.load(&p.string("config"), &options)?;
     let mut s = analyze(&c)?;
     c.modify_schema(&mut s)?;
-    if c.need_to_generate_er_images() {
-        return decline("ER images are not ported yet");
-    }
     let mut stdout = Vec::new();
     let env = output_md_rs::GoEnv::process();
+    let mut gviz = GvizWriter;
+    let er: Option<&mut dyn output_md_rs::ErImageWriter> = if c.need_to_generate_er_images() {
+        Some(&mut gviz)
+    } else {
+        None
+    };
     match output_md_rs::doc(
         &s,
         &c,
         p.bool("force"),
         p.bool("rm-dist"),
-        None,
+        er,
         &env,
         &mut stdout,
     ) {
@@ -307,6 +314,22 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
         }
         Err(schema_rs::Error::Go(_)) => decline("DEBUG stack traces"),
         Err(schema_rs::Error::Unsupported(r)) => decline(r),
+    }
+}
+
+/// `gviz.Output` for `tbls doc`: every image is rendered before the first file operation,
+/// so an `Unsupported` leaves nothing behind.
+struct GvizWriter;
+
+impl output_md_rs::ErImageWriter for GvizWriter {
+    fn output(
+        &mut self,
+        s: &schema_rs::Schema,
+        c: &Config,
+        force: bool,
+        stdout: &mut dyn std::io::Write,
+    ) -> schema_rs::Result<()> {
+        output_gviz_rs::output(s, c, force, stdout)
     }
 }
 

@@ -1,0 +1,1 @@
+sql: Scan error on column index 2, name "parent_table_name": converting NULL to string is unsupported

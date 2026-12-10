@@ -49,6 +49,8 @@ pub struct Config {
     pub keep_alive: Duration,
     /// `notraceid`: no TRACEID in PRELOGIN.
     pub no_trace_id: bool,
+    /// `tlsmin=1.3`: TLS 1.3 only.
+    pub tls13_only: bool,
 }
 
 /// Go `strconv.Quote`, as `datasource_rs` reproduces it.
@@ -292,7 +294,8 @@ pub fn parse(dsn: &str) -> Result<Config> {
     {
         return Err(Error::Go(format!("invalid disableRetry '{d}': {e}")));
     }
-    if get("protocol").is_some() {
+    // `protocol=tcp` selects the default (and only) dialer.
+    if get("protocol").is_some_and(|p| p != "tcp") {
         return Err(unsupported_param("protocol"));
     }
     // tcpParser.ParseServer
@@ -339,7 +342,11 @@ pub fn parse(dsn: &str) -> Result<Config> {
             }
         }
     }
-    for p in ["certificate", "servercertificate", "tlsmin"] {
+    // TLSVersionFromString: 1.0 / 1.1 / 1.2 lower Go's TLS 1.2 minimum (a server this
+    // client cannot reach without them gives an Unsupported handshake error); anything
+    // else is the default.
+    let tls13_only = get("tlsmin") == Some("1.3");
+    for p in ["certificate", "servercertificate"] {
         if get(p).is_some() {
             return Err(unsupported_param(p));
         }
@@ -414,6 +421,7 @@ pub fn parse(dsn: &str) -> Result<Config> {
         dial_timeout,
         keep_alive,
         no_trace_id,
+        tls13_only,
     })
 }
 

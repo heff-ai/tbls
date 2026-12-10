@@ -1,0 +1,89 @@
+{
+  "name": "tbls_rs_utf8",
+  "tables": [
+    {
+      "name": "ütf8 テーブル",
+      "type": "BASIC TABLE",
+      "comment": "varchar comment ü 😀",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "v",
+          "type": "varchar(20)",
+          "nullable": false,
+          "default": "('日本語')"
+        },
+        {
+          "name": "c",
+          "type": "char(4)",
+          "nullable": true
+        },
+        {
+          "name": "n",
+          "type": "nvarchar(20)",
+          "nullable": true
+        },
+        {
+          "name": "m",
+          "type": "varchar(MAX)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "pk_ütf8",
+          "def": "CLUSTERED, unique, part of a PRIMARY KEY constraint, [ id ]",
+          "table": "ütf8 テーブル",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "pk_ütf8",
+          "type": "PRIMARY KEY",
+          "def": "CLUSTERED, unique, part of a PRIMARY KEY constraint, [ id ]",
+          "table": "ütf8 テーブル",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "CK__ütf8 テーブル__c_*",
+          "type": "CHECK",
+          "def": "CHECK([c]\u003c\u003e'ä')",
+          "table": "ütf8 テーブル"
+        }
+      ]
+    },
+    {
+      "name": "vüe",
+      "type": "VIEW",
+      "columns": [
+        {
+          "name": "vé",
+          "type": "varchar(20)",
+          "nullable": false
+        }
+      ],
+      "def": "CREATE VIEW dbo.[vüe] AS SELECT v AS [vé] FROM dbo.[ütf8 テーブル] WHERE v \u003c\u003e 'ß';",
+      "referenced_tables": [
+        "dbo.[ütf8"
+      ]
+    }
+  ],
+  "driver": {
+    "name": "sqlserver",
+    "database_version": "Microsoft SQL Server 2019 (RTM-CU32-GDR) (KB5136060) - 15.0.4520.7 (X64) \n\tDec  2 2026 22:38:00 \n\tCopyright (C) 2019 Microsoft Corporation\n\tDeveloper Edition (64-bit) on Linux (Ubuntu 20.04.6 LTS) \u003cX64\u003e",
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

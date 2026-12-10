@@ -1,0 +1,419 @@
+{
+ "admin_url": "ms://SA:MSSQLServer-Passw0rd@localhost:11433/master",
+ "cases": [
+  {
+   "name": "ms_testdb",
+   "database": null,
+   "create": null,
+   "server_setup": [],
+   "setup": null,
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb"
+    ],
+    [
+     "-encrypt-disable",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?encrypt=disable"
+    ],
+    [
+     "-encrypt-true-trust",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?encrypt=true&TrustServerCertificate=true"
+    ],
+    [
+     "-encrypt-optional",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?encrypt=optional&TrustServerCertificate=yes"
+    ],
+    [
+     "-trust",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?TrustServerCertificate=true"
+    ],
+    [
+     "-packet-512",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?packet+size=512",
+     "unsupported"
+    ],
+    [
+     "-packet-32767",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?packet+size=32767"
+    ],
+    [
+     "-app-name",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?app+name=tbls-rs&workstation+id=ws"
+    ],
+    [
+     "-readonly",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?ApplicationIntent=ReadOnly"
+    ],
+    [
+     "-notraceid",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?notraceid=true&dial+timeout=5&connection+timeout=30&keepAlive=10"
+    ],
+    [
+     "-sqlserver-scheme",
+     "sqlserver://SA:MSSQLServer-Passw0rd@localhost:11433/testdb"
+    ],
+    [
+     "-mssql-scheme",
+     "mssql://SA:MSSQLServer-Passw0rd@localhost:11433/testdb"
+    ],
+    [
+     "-ip",
+     "ms://SA:MSSQLServer-Passw0rd@127.0.0.1:11433/testdb"
+    ],
+    [
+     "-wrong-password",
+     "ms://SA:wrong@localhost:11433/testdb"
+    ],
+    [
+     "-unknown-user",
+     "ms://nobody:x@localhost:11433/testdb"
+    ],
+    [
+     "-dup-database",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?database=x"
+    ],
+    [
+     "-encrypt-bogus",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?encrypt=Bogus"
+    ],
+    [
+     "-trust-maybe",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?TrustServerCertificate=maybe"
+    ],
+    [
+     "-conn-timeout-bad",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?connection+timeout=x"
+    ],
+    [
+     "-dial-timeout-bad",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?dial+timeout=-1"
+    ],
+    [
+     "-keepalive-bad",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?keepAlive=1e3"
+    ],
+    [
+     "-disableretry-bad",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?disableretry=maybe"
+    ],
+    [
+     "-msf-bad",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?multisubnetfailover=sometimes"
+    ],
+    [
+     "-guid-bad",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?guid+conversion=x"
+    ],
+    [
+     "-dup-user-id",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?user+id=x"
+    ],
+    [
+     "-encrypt-true",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?encrypt=true",
+     "unsupported"
+    ],
+    [
+     "-encrypt-strict",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?encrypt=strict",
+     "unsupported"
+    ],
+    [
+     "-trust-false",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?TrustServerCertificate=false",
+     "unsupported"
+    ],
+    [
+     "-refused",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11434/testdb",
+     "unsupported"
+    ],
+    [
+     "-fedauth",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?fedauth=ActiveDirectoryPassword",
+     "unsupported"
+    ],
+    [
+     "-log",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?log=1",
+     "unsupported"
+    ],
+    [
+     "-protocol",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?protocol=tcp"
+    ],
+    [
+     "-tlsmin",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?tlsmin=1.2"
+    ],
+    [
+     "-tlsmin13",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?tlsmin=1.3",
+     "unsupported"
+    ],
+    [
+     "-ntlm",
+     "ms://dom%5Cuser:pw@localhost:11433/testdb",
+     "unsupported"
+    ],
+    [
+     "-no-port",
+     "ms://SA:MSSQLServer-Passw0rd@localhost/testdb",
+     "unsupported"
+    ]
+   ]
+  },
+  {
+   "name": "ms_azuresqldb",
+   "database": null,
+   "create": null,
+   "server_setup": [],
+   "setup": null,
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb"
+    ],
+    [
+     "-trust",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/azuresqldb?TrustServerCertificate=true"
+    ]
+   ]
+  },
+  {
+   "name": "ms_mssqltestdb",
+   "database": null,
+   "create": null,
+   "server_setup": [],
+   "setup": null,
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/mssqltestdb"
+    ]
+   ]
+  },
+  {
+   "name": "ms_master",
+   "database": null,
+   "create": null,
+   "server_setup": [],
+   "setup": null,
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/master"
+    ]
+   ]
+  },
+  {
+   "name": "ms_azuresql_scheme",
+   "database": null,
+   "create": null,
+   "server_setup": [],
+   "setup": null,
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "azuresql://SA:MSSQLServer-Passw0rd@localhost:11433/testdb",
+     "unsupported",
+     "no-go"
+    ]
+   ]
+  },
+  {
+   "name": "ms_edge",
+   "database": "tbls_rs_edge",
+   "create": null,
+   "server_setup": [],
+   "setup": "edge.sql",
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/tbls_rs_edge"
+    ],
+    [
+     "-packet-512",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/tbls_rs_edge?packet+size=512&encrypt=disable"
+    ]
+   ]
+  },
+  {
+   "name": "ms_types",
+   "database": "tbls_rs_types",
+   "create": null,
+   "server_setup": [],
+   "setup": "types.sql",
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/tbls_rs_types"
+    ]
+   ]
+  },
+  {
+   "name": "ms_utf8",
+   "database": "tbls_rs_utf8",
+   "create": "CREATE DATABASE tbls_rs_utf8 COLLATE Latin1_General_100_CI_AS_SC_UTF8",
+   "server_setup": [],
+   "setup": "utf8.sql",
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/tbls_rs_utf8"
+    ]
+   ]
+  },
+  {
+   "name": "ms_empty",
+   "database": "tbls_rs_empty",
+   "create": null,
+   "server_setup": [],
+   "setup": "empty.sql",
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/tbls_rs_empty"
+    ]
+   ]
+  },
+  {
+   "name": "ms_many",
+   "database": "tbls_rs_many",
+   "create": null,
+   "server_setup": [],
+   "setup": "many.sql",
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/tbls_rs_many"
+    ],
+    [
+     "-packet-512",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/tbls_rs_many?packet+size=512&encrypt=disable"
+    ],
+    [
+     "-encrypt-true-trust",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/tbls_rs_many?encrypt=true&TrustServerCertificate=true"
+    ]
+   ]
+  },
+  {
+   "name": "ms_err_trigger_null",
+   "database": "tbls_rs_err_trigger_null",
+   "create": null,
+   "server_setup": [],
+   "setup": "err_trigger_null.sql",
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/tbls_rs_err_trigger_null"
+    ]
+   ]
+  },
+  {
+   "name": "ms_err_fk_comma",
+   "database": "tbls_rs_err_fk_comma",
+   "create": null,
+   "server_setup": [],
+   "setup": "err_fk_comma.sql",
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/tbls_rs_err_fk_comma"
+    ]
+   ]
+  },
+  {
+   "name": "ms_compat100",
+   "database": "tbls_rs_compat100",
+   "create": null,
+   "server_setup": [],
+   "setup": "compat100.sql",
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/tbls_rs_compat100"
+    ]
+   ]
+  },
+  {
+   "name": "ms_cs",
+   "database": "tbls_rs_cs",
+   "create": "CREATE DATABASE tbls_rs_cs COLLATE Latin1_General_CS_AS",
+   "server_setup": [],
+   "setup": "cs.sql",
+   "cleanup": [],
+   "urls": [
+    [
+     "",
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/tbls_rs_cs"
+    ]
+   ]
+  },
+  {
+   "name": "ms_lowpriv",
+   "database": "tbls_rs_lowpriv",
+   "create": null,
+   "server_setup": [
+    "CREATE LOGIN tbls_rs_low WITH PASSWORD = N'Low-Passw0rd-1', CHECK_POLICY = OFF",
+    "CREATE LOGIN [tbls_rs_ünï] WITH PASSWORD = N'Pässwörd-日本-1', CHECK_POLICY = OFF"
+   ],
+   "setup": "lowpriv.sql",
+   "cleanup": [
+    "DROP LOGIN tbls_rs_low",
+    "DROP LOGIN [tbls_rs_ünï]"
+   ],
+   "urls": [
+    [
+     "-low",
+     "ms://tbls_rs_low:Low-Passw0rd-1@localhost:11433/tbls_rs_lowpriv"
+    ],
+    [
+     "-unicode",
+     "ms://tbls_rs_%C3%BCn%C3%AF:P%C3%A4ssw%C3%B6rd-%E6%97%A5%E6%9C%AC-1@localhost:11433/tbls_rs_lowpriv"
+    ],
+    [
+     "-unicode-wrong",
+     "ms://tbls_rs_%C3%BCn%C3%AF:wrong@localhost:11433/tbls_rs_lowpriv"
+    ],
+    [
+     "-low-nodb",
+     "ms://tbls_rs_low:Low-Passw0rd-1@localhost:11433/testdb"
+    ]
+   ]
+  },
+  {
+   "name": "ms_lowpriv_c",
+   "database": "tbls_rs_lowpriv_c",
+   "create": null,
+   "server_setup": [
+    "CREATE LOGIN tbls_rs_low2 WITH PASSWORD = N'Low-Passw0rd-2', CHECK_POLICY = OFF"
+   ],
+   "setup": "lowpriv_c.sql",
+   "cleanup": [
+    "DROP LOGIN tbls_rs_low2"
+   ],
+   "urls": [
+    [
+     "",
+     "ms://tbls_rs_low2:Low-Passw0rd-2@localhost:11433/tbls_rs_lowpriv_c"
+    ]
+   ]
+  }
+ ]
+}

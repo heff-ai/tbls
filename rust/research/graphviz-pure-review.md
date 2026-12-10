@@ -12,7 +12,147 @@ Go source or git state was changed by this review.
 Decisions are in [DECISIONS.md](../DECISIONS.md) ADR-012: the 282 equivalent SVGs and the
 upgrade-level changes are accepted; the 2 tail-label moves are accepted provisionally, pending a
 check against C Graphviz 16.1.0; the PNGs are accepted as a correction once the port fixes the
-bold-font fallback and honours `er.font`.
+bold-font fallback and honours `er.font`. Both open items were then resolved: see
+"Fixes in output-gviz-rs" below (the moves are C Graphviz 16.1.0's own; the label overlap and
+the fonts are fixed in the image path).
+
+## Fixes in output-gviz-rs (2026-12-10, after the review)
+
+The ADR-012 items were resolved in the new crate [output-gviz-rs](../output-gviz-rs/README.md)
+(the gviz port). Summary: the tail-label moves are **C Graphviz 16.1.0's own behavior**
+(not a graphviz-pure bug, so nothing was vendored or reported upstream); the readability
+regression they caused is fixed on the tbls side, in the image path only; the PNG/JPG fonts
+are fixed with resvg + fontdb and bundled Arimo; the PNG sizes now equal go-graphviz's.
+
+### Tail labels: root cause
+
+- Oracle: C Graphviz 16.1.0 and 12.1.2 built from source in the scratch dir (no Pango/cairo,
+  with expat, `dot_static`; [c-oracle.sh.txt](graphviz-pure-review/c-oracle.sh.txt)), used only
+  to compare, never linked or shipped.
+  - C 16.1.0 `-Tsvg` equals graphviz-pure 1.2.0 byte for byte (after the version banner) on
+    **306/306** recorded DOTs, the three moved tail labels included.
+  - C 12.1.2 `-Tsvg` equals go-graphviz v0.2.10's SVG on **306/306**.
+  So the move happened between upstream Graphviz 12.1.2 and 16.1.0.
+- Mechanism (traced in both C versions with
+  [c-oracle-xlabels-trace.patch.txt](graphviz-pure-review/c-oracle-xlabels-trace.patch.txt)):
+  a `taillabel` without `labelangle`/`labeldistance` is placed by the external-label placer
+  (`addXLabels` in `lib/common/postproc.c`, `xladjust` in `lib/label/xlabels.c`), which
+  scores each candidate position around the port by its overlap area with the node boxes.
+  tbls' nodes are `shape=none, margin=0.6`: the box is the HTML table plus 43.2 pt on every
+  side, so the port (on the table border) lies 43.2 pt inside it. In `comment_stars.svg` the
+  anchor of `Additional Relation` (97.39 x 26 pt) is (0, 549) and the `logs` box spans
+  y 506.8..752: every candidate overlaps the box completely, area 2522 (97 x 26). The one
+  difference is the rounding of the rectangles: 12.1.2 stores `Rect_t` as `int` (truncation),
+  so the candidate centered below the port, at x -48.69, counts as 96 x 26 = 2496 and wins;
+  16.1.0 made `Rect_t` `double` and `objp2rect`/`objplp2rect` call `round()`, the same
+  candidate counts 98 x 26 = 2548, and the first candidate (left of the port, above it: on
+  the `comment_star_id` row) is kept. The `dynamodb` move is the same tie. Both versions treat
+  all candidates as equally bad; 12's good result was an accident of truncation.
+- `doc-font` `users.png` (the third move, `FOREIGN KEY (user_id) REFERENCES users (id)`):
+  12.1.2 drew it over `posts` too (on the `id`/`user_id` border), 16.1.0 on the
+  `user_id`/`title` border. Not a regression; no free position exists next to that port
+  (the table on the other side is close), so it is unchanged.
+- Not a graphviz-pure bug: no patch and no upstream report. (Upstream Graphviz could treat a
+  full tie better, but tbls cannot depend on that.)
+
+### Tail labels: fix (render time; the DOT of `tbls out -t dot` is unchanged)
+
+After the layout and before rendering, `output-gviz-rs` (`labels.rs`) checks every
+head/tail label with text: if its text reaches a table's text area (the HTML table without
+the margin, inset by the 7 pt cell padding), the label is moved to the first free position
+among Graphviz's own `xladjust` candidates (all positions where the label touches its port,
+in Graphviz's order): its text not over any table or another label's text, the label inside
+the drawing (canvas unchanged), preferring positions no edge crosses. A label with no free
+candidate is left alone. No render attribute could do this: `labelangle`/`labeldistance`
+switch every label to fixed-angle placement (onto the tables), `forcelabels=false` drops
+every label here (all overlap their node's box), and a smaller node `margin` changes every
+layout.
+
+Over all 306 recorded diagrams (crate tests `tests/svg.rs`):
+
+| | before (graphviz-pure = C 16.1.0) | after (output-gviz-rs) |
+|---|---:|---:|
+| images byte identical to graphviz-pure | 306 | 271 (35 differ only in moved edge-label `<text>` x/y) |
+| labels moved | | 37 (in 35 images) |
+| labels with text | 620 | 620 |
+| labels whose text is over a table's text | 193 | 156 |
+| labels whose text is over another label's text | 0 | 0 |
+| labels whose text an edge crosses | 254 | 239 |
+| images where any of these counts grew | | 0 |
+
+35 of the 37 moved labels were over table text in Go's recorded diagrams as well (same
+position in 12.1.2 and 16.1.0, typically `logs->users` across the `user_id` row border and
+long foreign keys across the next table); the other 2 are the ADR-012 regressions. The 156
+left are long `FOREIGN KEY ...` labels without a free spot beside their port; Go's diagrams
+have the same overlaps. All 37 moves were inspected as before/after crops (scratch
+`gviz-fix/crops/sheet0*.png`): each label sits next to its port, clear of table text.
+
+The two regressions (label text start, SVG coordinates):
+
+| image | Go 12.1.2 | graphviz-pure / C 16.1.0 | output-gviz-rs |
+|---|---|---|---|
+| doc-hide-not-related-column `comment_stars.svg` `Additional Relation` | (538.85, -533) below the port | (490.16, -558) on `comment_star_id` | (490.16, -532) below-left of the port, clear of the table and its edge |
+| doc-dynamodb `schema.svg` `Thread->Forum` | (203.45, -277.6) on the `ForumName` row border | (161.57, -302.6) on `ForumName [S]` | (245.32, -302.6) right of the port, outside the table |
+
+Visual metrics against Go's SVG (review harness `visual`, aligned): `comment_stars.svg`
+0.498% / SSIM 0.9905 before, 0.493% / 0.9904 after; `schema.svg` (dynamodb) 0.128% / 0.9972
+before, 0.126% / 0.9966 after. In the 35 changed images the SSIM against Go goes down
+slightly, because the labels leave Go's (overlapping) positions (all 306, aligned with
+`xml:space`: median SSIM 0.9965 before and after, minimum 0.9845 to 0.9597, max differing
+pixels 0.77% to 1.42%); the overlap counts above are the readability measure. Side by side (Go 12.1.2 | graphviz-pure = C 16.1.0 | output-gviz-rs):
+[7-label-fix-comment_stars-12-16-fixed.png](graphviz-pure-review/7-label-fix-comment_stars-12-16-fixed.png),
+[8-label-fix-dynamodb-schema-12-16-fixed.png](graphviz-pure-review/8-label-fix-dynamodb-schema-12-16-fixed.png).
+
+### PNG/JPG fonts and size: fix
+
+- Drawing: `GraphJobs::render_raster_svg_as` (Graphviz's cairo-job SVG) rasterized with
+  resvg 0.48.1 and a fontdb holding only the crate's faces: Arimo 1.341 Regular for `Arial`
+  (as graphviz-pure-raster) and Arimo Bold for `Arial Bold` (Pango's reading of that name:
+  family Arial, bold). Static instances of Arimo[wght] from graphviz-pure-raster 1.2.0,
+  subset to Latin/Greek/Cyrillic and unhinted: 2 x 146 KB, SIL OFL 1.1 (license and
+  provenance in `output-gviz-rs/fonts/`).
+- Graphviz measures `Arial Bold` with Times' metrics (no table of that name; C does the
+  same without Pango), and Arimo Bold is wider: a name whose drawn width exceeds its room
+  (up to 4 pt before the `[TYPE]` after it) is condensed with `textLength`. 2 names per PNG
+  case (`long_long_..._table_name` in its own image and in `schema.png`).
+- `er.font`: resolved as Go's `getFaceFunc` (a file, else `ffff.FuzzyFindPath` over the
+  `fontdir` directories with `sahilm/fuzzy`), with Go's errors (`could not find font: ...`,
+  `freetype: invalid TrueType format: ...`), also for SVG as in Go. The face is added to the
+  fontdb after Arimo and draws every character the bundled faces lack (Japanese in comments
+  and table names). Latin text keeps Arimo: drawn with M+ 1p it overran its cells (the
+  layout measured Arial), which the first trial showed (`[text]Comment ...` over the cell
+  edge).
+- Size: Graphviz's raster size is the page (drawing + `pad`) at 96 dpi rounded from the
+  unrounded page; graphviz-pure-raster derives it from the SVG's rounded `width`/`height`.
+  output-gviz-rs uses the unrounded page: **22/22 PNG have go-graphviz's dimensions**
+  (graphviz-pure-raster: 8/22, the others off by one pixel).
+
+| PNG metric | graphviz-pure-raster 1.2.0 | output-gviz-rs |
+|---|---:|---:|
+| `doc-font`: characters without a glyph (tofu) | 28 | 0 |
+| table names drawn in a serif face (`doc-png` 40, `doc-font` 32) | 72 | 0 (bold sans) |
+| table names condensed to fit | | 4 |
+| PNG size equal to go-graphviz's | 8/22 | 22/22 |
+
+Checked by eye: `doc-font` `posts.png`, `users.png`, `schema.png` (Japanese `エントリ`, `本文`
+in M+ 1p, bold sans names, Latin text inside its cells) and `doc-png` `schema.png`,
+`long_long_..._table_name.png`, `comment_stars.png`, `users.png`. Side by side (recorded
+go-graphviz | graphviz-pure-raster | output-gviz-rs):
+[9-font-fix-doc-font-posts.png](graphviz-pure-review/9-font-fix-doc-font-posts.png),
+[10-font-fix-doc-png-long-table-name.png](graphviz-pure-review/10-font-fix-doc-png-long-table-name.png).
+
+### Proof and rerun
+
+- Go probe `probes/output-gviz-rs` (outside the repo; sources in
+  `output-gviz-rs/tests/fixtures/generator/`): the review probe plus the analyzed schema
+  (before `ModifySchema`) per case; go-graphviz's render of every DOT equals the recorded
+  fixture, 306/306. Its error probe runs Go's real `gviz.Output` in 12 scenarios.
+- `cargo test` in `rust/output-gviz-rs`: DOT equals Go's for 306/306 images (config-rs +
+  schema-rs + output-rs), file paths equal Go's, SVG equals graphviz-pure's render except
+  the moved labels, the label counts above, PNG sizes 22/22, and `output` equals Go in the
+  12 scenarios (stdout, error text, files left).
+- Visual rerun: render every DOT with `cargo run --release --example render` into a copy of
+  the manifest's dirs (`.rs.svg`, `.rs.png`), then the review harness `visual` mode.
 
 ## Result
 
