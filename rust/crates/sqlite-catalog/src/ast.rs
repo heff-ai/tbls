@@ -1,10 +1,6 @@
 //! Parse trees, shaped like SQLite's `Expr`, `ExprList`, `Select` and `SrcList` so that the
 //! resolver can follow sqliteInt.h / resolve.c / select.c closely.
 
-use std::sync::Arc;
-
-use crate::schema::Table;
-
 /// `EP_*` expression flags this crate uses.
 pub mod ep {
     /// A `TK_ID` written with double quotes (candidate double-quoted string literal).
@@ -31,14 +27,17 @@ pub mod ep {
     pub const OUTER_ON: u32 = 1 << 11;
     /// The expression contains a function call.
     pub const HAS_FUNC: u32 = 1 << 12;
+    /// A quoted identifier (`EP_Quoted`).
+    pub const QUOTED: u32 = 1 << 13;
 }
 
-/// A resolved column reference (`TK_COLUMN`): `iTable` (cursor), `iColumn` and `y.pTab`.
-#[derive(Debug, Clone)]
+/// A resolved column reference (`TK_COLUMN`): `iTable` (cursor), `iColumn` and `y.pTab` (an
+/// index into the resolver's table arena).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ColRef {
     pub cursor: i32,
     pub icol: i32,
-    pub table: Arc<Table>,
+    pub table: usize,
 }
 
 /// SQLite's `Window`.
@@ -57,6 +56,8 @@ pub struct Window {
     pub filter: Option<Box<Expr>>,
     /// The OVER clause was just `OVER name`.
     pub over_name_only: bool,
+    /// No frame was given (`bImplicitFrame`).
+    pub implicit_frame: bool,
 }
 
 /// SQLite's `Expr`.
@@ -174,7 +175,8 @@ pub struct SrcItem {
     /// A parenthesized join `(a JOIN b)` kept as a nested FROM.
     pub nested_from: bool,
     // name resolution
-    pub tab: Option<Arc<Table>>,
+    /// `pSTab` (index into the resolver's table arena).
+    pub tab: Option<usize>,
     pub cursor: i32,
     pub is_cte: bool,
     pub is_recursive: bool,

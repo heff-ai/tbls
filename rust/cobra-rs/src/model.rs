@@ -115,7 +115,10 @@ const FLAG_TABLE: Flag = ss("table", "target table (tables to include)");
 const FLAG_INCLUDE: Flag = ss("include", "tables to include");
 const FLAG_EXCLUDE: Flag = ss("exclude", "tables to exclude");
 const FLAG_LABEL: Flag = ss("label", "table labels to be included");
-const FLAG_DISTANCE: Flag = int("distance", "distance between related tables to be displayed");
+const FLAG_DISTANCE: Flag = int(
+    "distance",
+    "distance between related tables to be displayed",
+);
 
 /// `cmd/root.go:216-221`.
 pub const ROOT: Command = Command {

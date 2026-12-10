@@ -182,7 +182,7 @@
       "wild": []
     },
     "doc-dynamodb": {
-      "digest": "218c90ef9a4a49e39a48ab3e5097d9b6f8dc3aaf43fd207fa8234cf0e57df3f6",
+      "digest": "a18ac9c3408b2c2b1ffc1a3d7fff9b9b9610c5e89ba5e9154377572ced008f1e",
       "wild": []
     },
     "doc-env-mysql56": {
@@ -218,7 +218,7 @@
       "wild": []
     },
     "doc-mongo": {
-      "digest": "d86da55be4fcdfd1f33fb7c355c00354f78d745f1e211563d97ad0e631caa9db",
+      "digest": "ddd5c9d50e185aaa3413378f3e61bfa1579584bc13f786a36c38a4ffb00f5d3d",
       "wild": []
     },
     "doc-mssql": {

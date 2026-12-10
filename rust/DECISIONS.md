@@ -211,6 +211,8 @@ no noise. The PNG cases change once more when ADR-014 (er.font measured layout) 
 changed, replay 545/545. A stray empty `testdata/testdb.sqlite3--whenfalse` (created by a probe
 opening a mistyped SQLite path) had entered the input snapshot; it was deleted and the suite
 re-recorded before the check passed.
+(4) 2026-12-10, after wiring MongoDB and DynamoDB: against commit ea85366, only the 7 ER images of
+`doc-mongo` and `doc-dynamodb` changed, replay 545/545, no noise.
 
 ## ADR-014: `er.font` draws all text, and the layout is measured with it
 Status: accepted (2026-12-10, by the user); supersedes the `er.font` part of ADR-013

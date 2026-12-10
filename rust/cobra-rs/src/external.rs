@@ -10,8 +10,8 @@ use config_rs::{Config, ConfigOption};
 
 use crate::cli::print_error;
 use crate::gopath;
-use crate::gosys::{errno_text, signal_text};
 use crate::gostr::quote;
+use crate::gosys::{errno_text, signal_text};
 use crate::{Done, Env, Outcome, SchemaLoader};
 
 /// The effective user and groups `faccessat(..., X_OK, AT_EACCESS)` checks against, read from
@@ -114,9 +114,9 @@ pub struct External {
 
 /// `os.CreateTemp("", "TBLS_SCHEMA")`: the file and its path, or Go's error text.
 fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), Result<String, String>> {
+    use std::hash::{BuildHasher, Hasher};
     #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
-    use std::hash::{BuildHasher, Hasher};
     let dir = match env.tmpdir.as_deref() {
         Some(d) if !d.is_empty() => d.to_string(),
         _ => "/tmp".to_string(),
@@ -174,7 +174,9 @@ impl External {
             return Err(Outcome::Decline("GODEBUG may change os/exec".into()));
         }
         if !cfg!(target_os = "linux") {
-            return Err(Outcome::Decline("errno and signal texts are Linux's".into()));
+            return Err(Outcome::Decline(
+                "errno and signal texts are Linux's".into(),
+            ));
         }
         let go = |e: schema_rs::Error| match e {
             schema_rs::Error::Go(m) => print_error(env, &m),
@@ -236,7 +238,9 @@ impl External {
 
     fn run_inner(&self) -> Done {
         let mut stderr = std::io::stderr().lock();
-        let _ = stderr.write_all(&self.warning).and_then(|()| stderr.flush());
+        let _ = stderr
+            .write_all(&self.warning)
+            .and_then(|()| stderr.flush());
         drop(stderr);
         let _ = std::io::stdout().lock().flush();
         let fail = |message: String| Done {

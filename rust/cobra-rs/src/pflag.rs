@@ -287,10 +287,22 @@ mod tests {
 
     #[test]
     fn errors() {
-        assert_eq!(doc(&["-fx"]).unwrap_err(), "unknown shorthand flag: 'x' in -x");
-        assert_eq!(doc(&["-é"]).unwrap_err(), "unknown shorthand flag: 'Ã' in -é");
-        assert_eq!(doc(&["-jt"]).unwrap_err(), "flag needs an argument: 't' in -t");
-        assert_eq!(doc(&["--dsn"]).unwrap_err(), "flag needs an argument: --dsn");
+        assert_eq!(
+            doc(&["-fx"]).unwrap_err(),
+            "unknown shorthand flag: 'x' in -x"
+        );
+        assert_eq!(
+            doc(&["-é"]).unwrap_err(),
+            "unknown shorthand flag: 'Ã' in -é"
+        );
+        assert_eq!(
+            doc(&["-jt"]).unwrap_err(),
+            "flag needs an argument: 't' in -t"
+        );
+        assert_eq!(
+            doc(&["--dsn"]).unwrap_err(),
+            "flag needs an argument: --dsn"
+        );
         assert_eq!(doc(&["---x"]).unwrap_err(), "bad flag syntax: ---x");
         assert_eq!(
             doc(&["--force=maybe"]).unwrap_err(),

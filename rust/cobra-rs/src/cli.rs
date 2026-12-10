@@ -179,10 +179,7 @@ fn check_sub(cmd: &Command, args: &[String], env: &Env) -> Result<Parsed, Outcom
             if parsed.args.len() > n {
                 return Err(print_error(
                     env,
-                    &format!(
-                        "accepts at most {n} arg(s), received {}",
-                        parsed.args.len()
-                    ),
+                    &format!("accepts at most {n} arg(s), received {}", parsed.args.len()),
                 ));
             }
         }
@@ -323,7 +320,9 @@ mod tests {
 
     #[test]
     fn routing() {
-        assert!(matches!(find(&v(&["-c", "x", "doc"])), Found::Sub(c, a) if c.name == "doc" && a == v(&["-c", "x"])));
+        assert!(
+            matches!(find(&v(&["-c", "x", "doc"])), Found::Sub(c, a) if c.name == "doc" && a == v(&["-c", "x"]))
+        );
         assert!(matches!(find(&v(&["-f", "doc"])), Found::Root(_)));
         assert!(matches!(find(&v(&["-t", "svg", "doc"])), Found::Sub(c, _) if c.name == "doc"));
         assert!(matches!(find(&v(&["--", "doc"])), Found::Root(_)));

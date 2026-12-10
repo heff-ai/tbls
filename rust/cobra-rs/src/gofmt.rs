@@ -26,7 +26,7 @@ pub fn sprintf(format: &str, args: &[&str]) -> String {
         if let Some(&(_, '[')) = chars.peek() {
             chars.next();
             let mut n = 0usize;
-            while let Some((_, d)) = chars.next() {
+            for (_, d) in chars.by_ref() {
                 if d == ']' {
                     break;
                 }

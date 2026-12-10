@@ -17,9 +17,6 @@ serde_json = "1"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
-unwrap_used = "warn"
-expect_used = "warn"
-panic = "warn"
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -150,7 +150,7 @@ fn parse_uint_base0(s: &str) -> Result<u64, (bool, String)> {
             continue;
         } else if c.is_ascii_digit() {
             c - b'0'
-        } else if (b'a'..=b'z').contains(&lower(c)) {
+        } else if lower(c).is_ascii_lowercase() {
             lower(c) - b'a' + 10
         } else {
             return Err((false, num_error(FN, s0, SYNTAX)));
@@ -307,9 +307,7 @@ impl CsvReader<'_> {
         }
         let parse_error = |start: usize, line: usize, col: usize, err: &str| {
             if start != line {
-                format!(
-                    "record on line {start}; parse error on line {line}, column {col}: {err}"
-                )
+                format!("record on line {start}; parse error on line {line}, column {col}: {err}")
             } else {
                 format!("parse error on line {line}, column {col}: {err}")
             }
@@ -405,7 +403,10 @@ mod tests {
         assert_eq!(quote("a\"b\\c"), r#""a\"b\\c""#);
         assert_eq!(quote("\n\t\x01\x7f"), r#""\n\t\x01\x7f""#);
         assert_eq!(quote("héllo 日本"), "\"héllo 日本\"");
-        assert_eq!(quote("\u{ad}\u{200b}\u{e0001}"), "\"\\u00ad\\u200b\\U000e0001\"");
+        assert_eq!(
+            quote("\u{ad}\u{200b}\u{e0001}"),
+            "\"\\u00ad\\u200b\\U000e0001\""
+        );
         assert_eq!(quote_rune('Ã'), "'Ã'");
         assert_eq!(quote_rune('\''), r"'\''");
         assert_eq!(quote_rune('"'), "'\"'");

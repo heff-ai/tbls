@@ -67,7 +67,7 @@ pub fn generate(shell: Shell) -> String {
     let name_for_var = name.replace(['-', ':'], "_");
     let directives = DIRECTIVES;
     match shell {
-        Shell::Bash => gen_bash(&COMPLETION_EXECUTED),
+        Shell::Bash => gen_bash(COMPLETION_EXECUTED),
         Shell::Zsh => sprintf(
             ZSH,
             &[
@@ -223,7 +223,10 @@ fn gen_command(buf: &mut String, cmd: &Command, executed: &str) {
             ));
         }
         // writeLocalNonPersistentFlag
-        buf.push_str(&format!("    local_nonpersistent_flags+=(\"--{}\")\n", f.name));
+        buf.push_str(&format!(
+            "    local_nonpersistent_flags+=(\"--{}\")\n",
+            f.name
+        ));
         if two_word {
             buf.push_str(&format!(
                 "    local_nonpersistent_flags+=(\"--{}=\")\n",

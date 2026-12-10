@@ -1481,7 +1481,9 @@ impl<'a> Parser<'a> {
             self.expect(tk::BY)?;
             w.order_by = Some(self.sortlist()?);
         }
+        w.implicit_frame = true;
         if matches!(self.peek(), tk::RANGE | tk::ROWS | tk::GROUPS) {
+            w.implicit_frame = false;
             w.frame_type = self.peek();
             self.i += 1;
             if self.eat(tk::BETWEEN) {
@@ -1978,6 +1980,9 @@ fn id_expr(text: &str) -> Expr {
     let mut e = Expr::new(tk::ID, dequote(text));
     if text.starts_with('"') {
         e.flags |= ep::DBL_QUOTED;
+    }
+    if text.as_bytes().first().copied().is_some_and(crate::token::is_quote) {
+        e.flags |= ep::QUOTED;
     }
     e
 }

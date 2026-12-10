@@ -2,7 +2,9 @@
 //! (`cmd/root.go:76-99`), with pflag's `FlagUsagesWrapped(0)`.
 
 use crate::gostr::quote;
-use crate::model::{Command, Flag, Kind, NAME, SUBCOMMANDS, command_path, flags_with_help, is_root};
+use crate::model::{
+    Command, Flag, Kind, NAME, SUBCOMMANDS, command_path, flags_with_help, is_root,
+};
 
 /// cobra's `minNamePadding` (no command name is longer).
 const NAME_PADDING: usize = 11;
