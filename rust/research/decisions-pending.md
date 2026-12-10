@@ -1,0 +1,27 @@
+# Decisions pending the user's approval (2026-12-10)
+
+Each item gives Go's behavior, the recommendation, and where the evidence is. Nothing below is
+applied until approved. Approved items become ADRs in [../DECISIONS.md](../DECISIONS.md).
+
+| # | Decision | Recommendation | Evidence |
+|---|---|---|---|
+| D1 | **ADR-020**: auth that needs an external program or the OS keychain (browser sign-in for Snowflake/Databricks, AWS `credential_process`, the `databricks`/`az` CLIs in Databricks' default chain, Snowflake's token cache in the macOS/Windows keychain) | Allow each only where Go uses it. Browser sign-in launches the platform opener and prints the URL if that fails, as Go does | DECISIONS.md ADR-020 |
+| D2 | **ADR-017**: SQLite names the 6th+ same-named view column with a random number (`a:1201448407`, different every run) | Use the counter instead (`a:5`, `a:6`, ...): one of SQLite's own possible outputs, stable across runs | DECISIONS.md ADR-017; `crates/sqlite-catalog` test `random_suffix_views` |
+| D3 | **ADR-018**: text that is not valid in the database encoding (Go writes the raw bytes; JSON replaces each with U+FFFD) | Carry bytes from the reader through `schema-rs` to every output and reproduce Go per format. Keeps the functionality; today it falls back | DECISIONS.md ADR-018; 134 of 1,500 mutated databases |
+| D4 | **ADR-021**: which DNS resolver behavior is "the original". tbls' released binaries are built with `netgo` (Go's own resolver only); the local reference build used for the recordings uses glibc's resolver for some lookups | Match the released binaries (`netgo`): fewer behaviors, and no dependence on the machine's glibc/NSS modules. Keep the ported glibc path in `crates/gonet` but switched off. The ADR's NSS-module, version-drift and decline questions then no longer arise | DECISIONS.md ADR-021; `.goreleaser/*.yml` |
+| D5 | `DEBUG=1`: Go prints the error with Go stack frames (`file.go:123`), which a Rust binary cannot produce | Print the same error line as without `DEBUG` (a deliberate deviation); today `DEBUG=1` always falls back to Go | fallback-audit.md 7.1; obligations-review.md C12 |
+| D6 | `GODEBUG`: Go runtime knobs | Ignore it (with D4, `netdns=cgo` has no effect, as in the released binaries) | fallback-audit.md 7.1 |
+| D7 | About 26 places where Go panics (DSN without path for bq/spanner/snowflake, viewpoint without schema, nil or negative `er.distance`, go-pluralize slicing, a MySQL constraint on an unlisted table, go-yaml nil dereferences, ...): Go prints `panic: ...` and a goroutine dump, exit 2 | Print Go's first `panic: <message>` line and exit 2 (same exit code and first line as Go, no goroutine dump) | fallback-audit.md 7.1 (sites listed) |
+| D8 | Random map order changes Go's output between runs (`lint.unrelatedTable` with 2+ tables, missing relation/comment keys, several `aws_*` DSN params, colliding SQL Server keys, ClickHouse dependencies, Databricks foreign-key relation order) | Use a fixed order: sorted, or the order in the URL/config. Each is one of Go's possible outputs | fallback-audit.md 7.1 |
+| D9 | Error texts that echo server-generated random ids (MongoDB lsid, DynamoDB request id) | Print the ids as received (no different from Go; listed only because replay must ignore them) | fallback-audit.md 7.1 |
+| D10 | SQLite hot rollback journal: go-sqlite3 rolls the journal back into the database file (a write) before reading | Done in memory, read-only: same schema output, the user's file is never modified (already implemented) | sqlite-catalog README; `journals` corpus |
+| D11 | Platforms: tbls ships Linux, macOS and Windows binaries | Target all three (wave 6 is porting per-OS errno, file-path and resolver behavior now). What can't be checked here needs a live run on macOS and Windows | fallback-audit.md sections 5-6 |
+| D12 | Kerberos/GSSAPI/SSPI authentication (PostgreSQL, SQL Server, MongoDB) | Do exactly what this tbls build does: reproduce its error where Go has no support compiled in, and port in pure Rust (no system libraries) where Go uses a pure-Go implementation | fallback-audit.md 7.1 |
+| D13 | Obligations C1-C3: 26 items that are unreachable Go code (17), environment-only failures a recording cannot set up (6), library/test-only exports (3) | Waive each with its own stated reason (not a blanket waiver) | obligations-review.md C1-C3 |
+| D14 | Obligations group A (49 verified items) and group B (84 items needing tests) | Apply the 49 bindings to the cases that already exercise them; record the 86 proposed inputs (plus the new `--flag=value` routing inputs) in the next re-recording | obligations-review.md; obligations-proposed-bindings.toml; obligations-proposed-inputs.jsonl |
+| D15 | Obligation C7, xlsx: workbooks differ between runs in Go (ids from the clock and a random number), so no recorded case can hold one | Make the Rust ids deterministic (a cosmetic deviation, new ADR) and record an `out -t xlsx -o` case; contents stay proven per ADR-015 | obligations-review.md C7; ADR-015 |
+| D16 | Obligation families (export, command, flag, route, env, error-path) | Attest each once D13-D15 land, with the stated reason (route: tbls serves no routes) | obligations-review.md C8-C13 |
+
+Already resolved, no decision needed: C4 (cloud drivers are now proven against emulators and
+scripted servers), C5 (github:// is being ported in wave 4), C6 (azuresql:// will be ported in
+pure Rust in the SQL-driver wave; the user asked that nothing be dropped).
