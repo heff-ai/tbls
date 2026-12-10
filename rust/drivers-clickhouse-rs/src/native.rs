@@ -556,9 +556,20 @@ impl Conn {
         Ok(QueryResult { header, blocks })
     }
 
-    /// Run a statement and read its result to the end (test helper for DDL).
+    /// Run a statement (no arguments) and read its answer to the end, dropping any data
+    /// (`conn.exec`; used by the tests to build their databases).
     pub fn exec(&mut self, query: &str) -> Result<()> {
-        self.query(query, &[]).map(|_| ())
+        self.send_query(query)?;
+        loop {
+            match self.reader.byte()? {
+                SERVER_END_OF_STREAM => return Ok(()),
+                SERVER_EXCEPTION => return Err(read_exception(&mut self.reader)?),
+                SERVER_DATA | SERVER_TOTALS | SERVER_EXTREMES => {
+                    self.read_block()?;
+                }
+                p => self.skip_packet(p)?,
+            }
+        }
     }
 }
 

@@ -7,10 +7,10 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
 
 - Recording: 545 CLI cases in [app-cases/](app-cases/) (inputs from
   [app-inputs/gen.py](app-inputs/gen.py)); the original replays 545/545.
-- Front door: [app/](app/), replay 545/545, fallback rate 41.3%.
-- Functional progress (`python3 rust/scripts/progress.py`, 2026-12-10), all 545 cases: 31
-  rust-success (5.7%), 289 rust-error (53.0%, mostly generated trap inputs), 225 fallback (41.3%).
-  The 223 cases from the DB matrix inputs: 25 rust-success, 7 rust-error, 191 fallback. Report
+- Front door: [app/](app/), replay 545/545, fallback rate 40.2%.
+- Functional progress (`python3 rust/scripts/progress.py`, 2026-12-10), all 545 cases: 35
+  rust-success (6.4%), 291 rust-error (53.4%, mostly generated trap inputs), 219 fallback (40.2%).
+  The 223 cases from the DB matrix inputs: 29 rust-success, 9 rust-error, 185 fallback. Report
   this split, not only the fallback rate.
 - Wired via `cmd-rs`: `version`; `out` (json, yaml, config, md, dot, plantuml, mermaid), `ls`,
   `lint`, `diff`, and `doc` without ER images, for SQLite and `json://` sources. `coverage` only

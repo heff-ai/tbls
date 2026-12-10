@@ -28,7 +28,9 @@ pub(crate) fn bind_positional(query: &str, args: &[&str]) -> Result<String> {
     if args.is_empty() {
         return Ok(query.to_string());
     }
-    if query.contains(['\'', '"', '`', '\\', '#', '{']) || query.contains("--") || query.contains("/*")
+    if query.contains(['\'', '"', '`', '\\', '#', '{'])
+        || query.contains("--")
+        || query.contains("/*")
     {
         return Err(Error::Unsupported(
             "binding a query with quotes, comments or query parameters is not ported".into(),
@@ -81,7 +83,9 @@ mod tests {
         );
         assert_eq!(
             bind_positional("a = ? AND b = ?", &["x"]).err(),
-            Some(Error::Go("have no arg for param ? at last 1 positions".into()))
+            Some(Error::Go(
+                "have no arg for param ? at last 1 positions".into()
+            ))
         );
         assert!(bind_positional("a = '?' AND b = ?", &["x"]).is_err());
     }

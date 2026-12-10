@@ -63,7 +63,11 @@ pub fn parse(dsn: &str) -> Result<Options> {
     let protocol = match u.scheme.as_str() {
         "http" => Protocol::Http,
         // `secure` is not set (no parameters).
-        "https" => return Err(Error::Go("clickhouse [dsn parse]: https without TLS".into())),
+        "https" => {
+            return Err(Error::Go(
+                "clickhouse [dsn parse]: https without TLS".into(),
+            ));
+        }
         _ => Protocol::Native,
     };
     if protocol == Protocol::Native && u.port().is_empty() {
@@ -116,7 +120,9 @@ mod tests {
         );
         assert_eq!(
             parse("https://u:p@h/db").err(),
-            Some(Error::Go("clickhouse [dsn parse]: https without TLS".into()))
+            Some(Error::Go(
+                "clickhouse [dsn parse]: https without TLS".into()
+            ))
         );
         for bad in [
             "clickhouse://h:9000/db?compress=true",

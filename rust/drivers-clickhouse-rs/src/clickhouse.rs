@@ -80,7 +80,11 @@ pub struct ClickHouse {
 }
 
 /// `rows.Scan(...)`: the column count must match.
-fn scan_row<'a>(res: &'a QueryResult, row: (&'a crate::native::Block, usize), n: usize) -> Result<Row<'a>> {
+fn scan_row<'a>(
+    res: &'a QueryResult,
+    row: (&'a crate::native::Block, usize),
+    n: usize,
+) -> Result<Row<'a>> {
     let r = Row {
         block: row.0,
         i: row.1,
@@ -412,7 +416,10 @@ fn referenced_tables(s: &mut Schema, deps: &[(String, Vec<String>)]) -> Result<(
         }
     }
     for &(t, target) in &appends {
-        if appends.iter().any(|&(t2, other)| t2 == t && other != target) {
+        if appends
+            .iter()
+            .any(|&(t2, other)| t2 == t && other != target)
+        {
             return Err(unsupported(format!(
                 "table {} is referenced from several tables; Go orders them at random",
                 s.table(t).name
@@ -423,4 +430,103 @@ fn referenced_tables(s: &mut Schema, deps: &[(String, Vec<String>)]) -> Result<(
         s.table_mut(t).referenced_tables.push(target);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn schema(names: &[&str]) -> Schema {
+        let mut s = Schema::new();
+        s.driver = Some(Driver {
+            name: "clickhouse".into(),
+            ..Default::default()
+        });
+        for n in names {
+            s.push_table(Table {
+                name: n.to_string(),
+                ..Default::default()
+            });
+        }
+        s
+    }
+
+    fn deps(v: &[(&str, &[&str])]) -> Vec<(String, Vec<String>)> {
+        v.iter()
+            .map(|(t, d)| (t.to_string(), d.iter().map(|x| x.to_string()).collect()))
+            .collect()
+    }
+
+    fn refs(s: &Schema, name: &str) -> Vec<String> {
+        let t = s
+            .find_table_by_name(name)
+            .unwrap_or_else(|_| panic!("{name}"));
+        s.table(t)
+            .referenced_tables
+            .iter()
+            .map(|&r| s.table(r).name.clone())
+            .collect()
+    }
+
+    #[test]
+    fn references_follow_dependencies() {
+        let mut s = schema(&["src", "mv1", "mv2", "other"]);
+        let d = deps(&[("src", &["mv1", "mv2"]), ("mv1", &[]), ("other", &["mv2"])]);
+        // mv2 would get src and other in map order.
+        assert!(matches!(
+            referenced_tables(&mut s, &d),
+            Err(Error::Unsupported(_))
+        ));
+        let mut s = schema(&["src", "mv1", "mv2"]);
+        let d = deps(&[("src", &["mv1", "mv2", "mv1"]), ("mv1", &["mv2"])]);
+        assert!(matches!(
+            referenced_tables(&mut s, &d),
+            Err(Error::Unsupported(_))
+        ));
+        let mut s = schema(&["src", "mv1", "mv2"]);
+        let d = deps(&[("src", &["mv1", "mv2", "mv1"]), ("mv2", &[])]);
+        assert_eq!(referenced_tables(&mut s, &d), Ok(()));
+        assert_eq!(refs(&s, "mv1"), vec!["src", "src"]);
+        assert_eq!(refs(&s, "mv2"), vec!["src"]);
+        assert!(refs(&s, "src").is_empty());
+    }
+
+    #[test]
+    fn missing_dependencies() {
+        // Within one entry the server's order decides: the first missing name.
+        let mut s = schema(&["src", "a"]);
+        let d = deps(&[("src", &["a", "gone1", "gone2"])]);
+        assert_eq!(
+            referenced_tables(&mut s, &d),
+            Err(Error::Go("not found table 'gone1'".into()))
+        );
+        // Two entries failing on the same name: the same error whichever comes first.
+        let mut s = schema(&["s1", "s2"]);
+        let d = deps(&[("s1", &["gone"]), ("s2", &["gone", "other"])]);
+        assert_eq!(
+            referenced_tables(&mut s, &d),
+            Err(Error::Go("not found table 'gone'".into()))
+        );
+        // Two entries failing on different names: map order.
+        let mut s = schema(&["s1", "s2"]);
+        let d = deps(&[("s1", &["gone1"]), ("s2", &["gone2"])]);
+        assert!(matches!(
+            referenced_tables(&mut s, &d),
+            Err(Error::Unsupported(_))
+        ));
+        // A failure wins over a map-order reference list.
+        let mut s = schema(&["s1", "s2", "x"]);
+        let d = deps(&[("s1", &["x"]), ("s2", &["x", "gone"])]);
+        assert_eq!(
+            referenced_tables(&mut s, &d),
+            Err(Error::Go("not found table 'gone'".into()))
+        );
+    }
+
+    #[test]
+    fn shadow_tables() {
+        assert!(is_shadow_table(".inner_id.0f0e"));
+        assert!(!is_shadow_table(".inner.mv"));
+        assert!(!is_shadow_table("x.inner_id.y"));
+    }
 }

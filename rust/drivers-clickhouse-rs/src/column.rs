@@ -176,10 +176,9 @@ impl ColType {
             "Map" => {
                 let a = args.ok_or_else(|| unsupported(format!("type {t:?}")))?;
                 match split_args(a)?.as_slice() {
-                    [k, v] => ColType::Map(
-                        Box::new(ColType::parse(k)?),
-                        Box::new(ColType::parse(v)?),
-                    ),
+                    [k, v] => {
+                        ColType::Map(Box::new(ColType::parse(k)?), Box::new(ColType::parse(v)?))
+                    }
                     _ => return Err(unsupported(format!("type {t:?}"))),
                 }
             }
@@ -232,7 +231,10 @@ impl ColType {
                 ColData::Uuid(v)
             }
             ColType::Fixed(w) | ColType::FixedString(w) => {
-                r.skip(w.checked_mul(rows).ok_or_else(|| unsupported("block too big"))?)?;
+                r.skip(
+                    w.checked_mul(rows)
+                        .ok_or_else(|| unsupported("block too big"))?,
+                )?;
                 ColData::Skipped(rows)
             }
             ColType::Nothing => {
@@ -277,7 +279,9 @@ impl ColType {
                         }
                     };
                     if ser & (1 << 9) == 0 {
-                        return Err(unsupported("LowCardinality: additional keys bit is missing"));
+                        return Err(unsupported(
+                            "LowCardinality: additional keys bit is missing",
+                        ));
                     }
                     let dict_rows = usize::try_from(r.u64()?)
                         .map_err(|_| unsupported("LowCardinality: dictionary too big"))?;
