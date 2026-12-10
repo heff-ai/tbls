@@ -232,19 +232,20 @@ fn handle_error_packet(data: &[u8]) -> Error {
     if data.first() != Some(&I_ERR) || data.len() < 4 {
         return malformed();
     }
-    if std::str::from_utf8(data).is_err() && std::str::from_utf8(&data[3..]).is_err() {
-        // Go prints the raw bytes; only reproduce valid UTF-8 messages.
-        return Error::Unsupported("MySQL error message is not valid UTF-8".into());
-    }
     let errno = u16::from_le_bytes([data[1], data[2]]);
-    if data[3] == 0x23 {
+    let (state, msg) = if data[3] == 0x23 {
         match (data.get(4..9), data.get(9..)) {
-            (Some(state), Some(msg)) => mysql_error(errno, Some(state), msg),
-            _ => malformed(),
+            (Some(state), Some(msg)) => (Some(state), msg),
+            _ => return malformed(),
         }
     } else {
-        mysql_error(errno, None, &data[3..])
+        (None, &data[3..])
+    };
+    if std::str::from_utf8(msg).is_err() || state.is_some_and(|s| std::str::from_utf8(s).is_err()) {
+        // Go prints the raw bytes; only valid UTF-8 messages are reproduced.
+        return Error::Unsupported("MySQL error message is not valid UTF-8".into());
     }
+    mysql_error(errno, state, msg)
 }
 
 /// An open connection (go-sql-driver `mysqlConn`).
