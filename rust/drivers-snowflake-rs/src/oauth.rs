@@ -463,6 +463,11 @@ pub fn authenticate_by_client_credentials(
     let t: &dyn Transport = match transport {
         Some(t) => t.as_ref(),
         None => {
+            crate::transport::log_create_transport(
+                &crate::log::global(),
+                cfg,
+                crate::transport::TransportKind::OAuth,
+            )?;
             owned = crate::transport::GoHttp::with_revocation(
                 crate::transport::TransportKind::OAuth,
                 crate::transport::DsnProxy::from_config(cfg).as_ref(),
@@ -518,13 +523,18 @@ fn oauth_transport(
 ) -> Result<std::sync::Arc<dyn Transport>> {
     match transport {
         Some(t) => Ok(std::sync::Arc::clone(t)),
-        None => Ok(std::sync::Arc::new(
+        None => Ok(std::sync::Arc::new({
+            crate::transport::log_create_transport(
+                &crate::log::global(),
+                cfg,
+                crate::transport::TransportKind::OAuth,
+            )?;
             crate::transport::GoHttp::with_revocation(
                 crate::transport::TransportKind::OAuth,
                 crate::transport::DsnProxy::from_config(cfg).as_ref(),
                 crate::crl::revocation_hook(cfg, &crate::log::Logger::default())?,
-            )?,
-        )),
+            )?
+        })),
     }
 }
 

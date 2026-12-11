@@ -14,16 +14,19 @@
 //!   set, with that font (ADR-014), and the raster layout measures text with the same fonts.
 //!
 //! File names, paths, the lines printed on stdout, the order of side effects and the error
-//! messages are Go's. Anything this crate cannot reproduce is [`Error::Unsupported`], which
-//! [`output`] returns before any side effect (no line printed, no file created), so the
-//! caller can still fall back to the Go original.
+//! messages are Go's, including go-graphviz's error after an image (`gv12`: Graphviz 12's
+//! last message, e.g. for a schema holding text that is not UTF-8). `Error::Unsupported`
+//! only carries a recorded Go crash (`godiag`, D7).
 
 pub mod fonts;
+mod freetype;
 mod fuzzy;
+pub(crate) mod gv12;
 mod gostd;
 pub mod labels;
 pub mod measure;
 pub mod render;
+mod sfnt;
 pub mod textfit;
 
 pub use render::ImageFormat;
@@ -67,76 +70,82 @@ impl<'a> Gviz<'a> {
             .clone()
     }
 
-    /// Go `(*Gviz).render`: the image of a DOT document.
-    fn render(&self, dot: &[u8]) -> Result<Vec<u8>> {
+    /// Go `(*Gviz).render`: the image of a DOT document (Go's bytes), and the error
+    /// go-graphviz returns after writing it.
+    fn render(&self, dot: &[u8]) -> Result<render::Image> {
+        // tbls validates `er.format` (`svg`, `png`, `jpg`, `mermaid`) and only renders
+        // images for the first three, so any other value never reaches this point.
         let format = ImageFormat::parse(&self.config.er.format).ok_or_else(|| {
-            Error::Unsupported(format!(
-                "go-graphviz format {:?} is not rendered by this port",
-                self.config.er.format
-            ))
+            Error::Go(format!("unsupported ER format: {}", self.config.er.format))
         })?;
         let font = self.font()?;
-        let dot = std::str::from_utf8(dot)
-            .map_err(|_| Error::Unsupported("DOT that is not UTF-8".into()))?;
-        render::render(dot, format, font.as_ref())
+        render::render_go(dot, format, font.as_ref())
     }
 
-    fn image(&self, make: impl FnOnce(&mut Vec<u8>) -> Result<()>) -> Result<Vec<u8>> {
+    /// The DOT made by `make` inside a Go-bytes scope (ADR-018: text that is not UTF-8 is
+    /// written as Go's bytes), rendered.
+    fn image(
+        &self,
+        go_bytes: bool,
+        make: impl FnOnce(&mut Vec<u8>) -> Result<()>,
+    ) -> Result<render::Image> {
         let mut buf = Vec::new();
-        make(&mut buf)?;
+        {
+            let _scope = schema_rs::gostr::Scope::new(go_bytes || schema_rs::gostr::active());
+            make(&mut buf)?;
+        }
         self.render(&buf)
     }
 
-    /// Go `OutputSchema`: the image of the whole schema.
-    pub fn schema_image(&self, s: &Schema) -> Result<Vec<u8>> {
-        go_bytes_not_rendered(s)?;
-        self.image(|b| self.dot.output_schema(b, s))
+    /// Go `OutputSchema`: the image of the whole schema, and the error go-graphviz returns
+    /// after writing it.
+    pub fn schema_image(&self, s: &Schema) -> Result<render::Image> {
+        self.image(s.holds_go_bytes(), |b| self.dot.output_schema(b, s))
     }
 
     /// Go `OutputTable`: the image of table `t` of `s`.
-    pub fn table_image(&self, s: &Schema, t: TableId) -> Result<Vec<u8>> {
-        go_bytes_not_rendered(s)?;
-        self.image(|b| self.dot.output_table(b, s, t))
+    pub fn table_image(&self, s: &Schema, t: TableId) -> Result<render::Image> {
+        self.image(s.holds_go_bytes(), |b| self.dot.output_table(b, s, t))
     }
 
     /// Go `OutputViewpoint`: the image of a viewpoint.
-    pub fn viewpoint_image(&self, v: &Viewpoint) -> Result<Vec<u8>> {
-        self.image(|b| self.dot.output_viewpoint(b, v))
+    pub fn viewpoint_image(&self, v: &Viewpoint) -> Result<render::Image> {
+        let go_bytes = v.schema.as_deref().is_some_and(Schema::holds_go_bytes);
+        self.image(go_bytes, |b| self.dot.output_viewpoint(b, v))
     }
 
     /// Go `OutputViewpoint(wr, v)`.
     pub fn output_viewpoint(&self, wr: &mut dyn Write, v: &Viewpoint) -> Result<()> {
-        write_all(wr, &self.viewpoint_image(v)?)
+        write_image(wr, self.viewpoint_image(v)?)
     }
 }
 
-/// ADR-018: a schema holding text that is not UTF-8. go-graphviz hands those bytes to
-/// Graphviz C, whose HTML labels then fail (expat) and fall back to plain text, so edges to
-/// the label's ports fail with `node NAME, port PORT unrecognized` after the image is written
-/// (exit 1). graphviz-pure does not model that yet: the original renders these.
-fn go_bytes_not_rendered(s: &Schema) -> Result<()> {
-    if s.holds_go_bytes() {
-        return Err(Error::Unsupported(
-            "an ER image of a schema holding text that is not UTF-8".into(),
-        ));
+/// Go writes the rendered image to `wr`, then returns go-graphviz's error, if any.
+fn write_image(wr: &mut dyn Write, img: render::Image) -> Result<()> {
+    write_all(wr, &img.bytes)?;
+    match img.error {
+        Some(e) => Err(e),
+        None => Ok(()),
     }
-    Ok(())
 }
 
+/// `io.Writer.Write` of the image (go-graphviz's `w.Write([]byte(s))`); the callers write
+/// to memory, so this only fails for a writer that refuses bytes.
 fn write_all(wr: &mut dyn Write, b: &[u8]) -> Result<()> {
     wr.write_all(b)
-        .map_err(|e| Error::Unsupported(format!("writing the image: {e}")))
+        .map_err(|e| Error::Go(gosys::errno::io_errno_text(&e).unwrap_or_else(|| e.to_string())))
 }
 
 impl Output for Gviz<'_> {
-    /// Go `OutputSchema(wr, s)` (`tbls out -t svg|png|jpg`). Nothing is written on error.
+    /// Go `OutputSchema(wr, s)` (`tbls out -t svg|png|jpg`): the image, then go-graphviz's
+    /// error (a schema holding text that is not UTF-8, ...).
     fn output_schema(&self, wr: &mut dyn Write, s: &Schema) -> Result<()> {
-        write_all(wr, &self.schema_image(s)?)
+        write_image(wr, self.schema_image(s)?)
     }
 
-    /// Go `OutputTable(wr, t)`. Nothing is written on error.
+    /// Go `OutputTable(wr, t)`.
     fn output_table(&self, wr: &mut dyn Write, s: &Schema, t: TableId) -> Result<()> {
-        write_all(wr, &self.table_image(s, t)?)
+        write_image(wr, self.table_image(s, t)?)
     }
 }
 
@@ -178,18 +187,19 @@ fn output_er_exists(s: &Schema, er_format: &str, path: &str, escaped: bool) -> b
 /// Go `gviz.Output(s, c, force)`: writes every ER image under `c.doc_path` and prints each
 /// file's path (`filepath.Join(docPath, name)`) on `stdout` before writing it.
 ///
-/// Every image is rendered before the first side effect, so an [`Error::Unsupported`]
-/// leaves no trace. A Go error (an existing file without `force`, a directory or file that
-/// cannot be made, a template execution error, an `er.font` that cannot be found or
-/// parsed) happens at the point Go reports it: after the lines and (empty) files Go
-/// printed and created before it.
+/// Images are rendered up to the first one that fails, then the side effects happen in Go's
+/// order: a Go error (an existing file without `force`, a directory or file that cannot be
+/// made, a template execution error, an `er.font` that cannot be found or parsed,
+/// go-graphviz's error after an image, e.g. for a schema holding text that is not UTF-8)
+/// happens at the point Go reports it, after the lines and files Go printed and wrote before
+/// it (including the image go-graphviz wrote before its error).
 pub fn output(s: &Schema, c: &Config, force: bool, stdout: &mut dyn Write) -> Result<()> {
     let er_format = c.er.format.as_str();
     let files = image_files(s, er_format);
     let g = Gviz::new(c);
 
     // Render first. `failed` is the index of the image whose generation returns a Go
-    // error (Go creates its file, then fails).
+    // error (Go creates its file, writes what go-graphviz rendered, then fails).
     let mut images: Vec<Vec<u8>> = Vec::with_capacity(files.len());
     let mut failed: Option<(usize, Error)> = None;
     let jobs = std::iter::once(Job::Schema)
@@ -202,9 +212,15 @@ pub fn output(s: &Schema, c: &Config, force: bool, stdout: &mut dyn Write) -> Re
             Job::Viewpoint(v) => g.viewpoint_image(v),
         };
         match r {
-            Ok(b) => images.push(b),
-            Err(e @ Error::Unsupported(_)) => return Err(e),
+            Ok(render::Image { bytes, error }) => {
+                images.push(bytes);
+                if let Some(e) = error {
+                    failed = Some((i, e));
+                    break;
+                }
+            }
             Err(e) => {
+                images.push(Vec::new());
                 failed = Some((i, e));
                 break;
             }
@@ -219,21 +235,19 @@ pub fn output(s: &Schema, c: &Config, force: bool, stdout: &mut dyn Write) -> Re
     gostd::mkdir_all(&full_path, c.escaped())?;
     for (i, f) in files.iter().enumerate() {
         let line = format!("{}\n", gostd::join(output_path, &f.name));
-        stdout
-            .write_all(line.as_bytes())
-            .map_err(|e| Error::Unsupported(format!("writing stdout: {e}")))?;
+        // fmt.Printf's error is ignored by Go.
+        let _ = stdout.write_all(line.as_bytes());
         let path = gostd::join(&full_path, &f.name);
         let mut file = gostd::create(&path, c.escaped())?;
+        let b = images.get(i).map_or(&[][..], Vec::as_slice);
+        let written = file.write_all(b);
+        // tbls' deferred `gviz.Close()` error replaces the render's own (a failed write).
         if let Some((fi, e)) = &failed
             && *fi == i
         {
             return Err(e.clone());
         }
-        let Some(b) = images.get(i) else {
-            return Err(Error::Unsupported("image was not rendered".into()));
-        };
-        file.write_all(b)
-            .map_err(|e| gostd::path_error("write", &path, &e))?;
+        written.map_err(|e| gostd::path_error("write", &path, &e))?;
     }
     Ok(())
 }

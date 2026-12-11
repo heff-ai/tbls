@@ -163,15 +163,18 @@ fn hello_revisions_and_time_zones() {
         let (_, t) = go_err(vec![Some(hello(rev, tz)), Some(vec![PONG]), boom()]);
         assert_eq!(t, "code: 1, message: boom", "{rev} {tz}");
     }
-    // Go: `handshake: failed to decode server hello from ...: could not load time
-    // location: ...` (not reproduced).
-    for tz in ["Nope/Zone", "../etc", "Fixed/UTC+05:61:00"] {
-        assert!(
-            matches!(
-                run(vec![Some(hello(54460, tz)), Some(vec![PONG]), boom()]).1,
-                Err(Error::Unsupported(_))
-            ),
-            "{tz}"
+    // time.LoadLocation's errors, as Go prints them.
+    for (tz, why) in [
+        ("Nope/Zone", "unknown time zone Nope/Zone"),
+        ("../etc", "time: invalid location name"),
+        ("Fixed/UTC+05:61:00", "unknown time zone Fixed/UTC+05:61:00"),
+    ] {
+        let (port, t) = go_err(vec![Some(hello(54460, tz)), Some(vec![PONG]), boom()]);
+        assert_eq!(
+            t,
+            format!(
+                "handshake: failed to decode server hello from 127.0.0.1:{port} (conn_id=1): could not load time location: {why}"
+            )
         );
     }
 }
@@ -219,14 +222,17 @@ fn exception_texts() {
 }
 
 #[test]
-fn debug_declines_before_dialing() {
-    // stdDriver.Open logs every failed address on stdout with debug=true.
-    assert!(matches!(
-        analyze("ch://default@127.0.0.1:1/db?debug=true"),
-        Err(Error::Unsupported(_))
-    ));
+fn debug_runs_with_its_log() {
+    // stdDriver.Open logs every failed address on stdout with debug=true (the lines are
+    // compared with Go's in tests/probes/w11_p8_ch.py.txt); the error is Go's.
+    assert_eq!(
+        analyze("ch://default@127.0.0.1:1/db?debug=true").err(),
+        Some(Error::Go(
+            "dial tcp 127.0.0.1:1: connect: connection refused".into()
+        ))
+    );
     assert!(matches!(
         analyze("ch+http://default@127.0.0.1:1/db?debug=1"),
-        Err(Error::Unsupported(_))
+        Err(Error::Go(_))
     ));
 }

@@ -12,6 +12,8 @@ name = "azidentity"
 [dependencies]
 # Go's net/http, crypto/tls, crypto/x509, encoding/pem (pure Rust: rustls on RustCrypto).
 gohttp = { path = "../gohttp" }
+# Go's encoding/xml tokenizer and syntax error texts (WS-Trust MEX and SOAP replies).
+awscore = { path = "../awscore" }
 # encoding/json syntax checks (json.Indent of error bodies).
 gojson = { path = "../gojson" }
 serde_json = { version = "1", features = ["preserve_order"] }

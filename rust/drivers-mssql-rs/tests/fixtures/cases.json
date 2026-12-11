@@ -31,8 +31,7 @@
     ],
     [
      "-packet-512",
-     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?packet+size=512",
-     "unsupported"
+     "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?packet+size=512"
     ],
     [
      "-packet-32767",

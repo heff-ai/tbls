@@ -10,8 +10,10 @@ Go's exact error texts. TCP is dialed through
 provider (`rustls-rustcrypto`); certificate verification is a port of Go's verifier, not
 webpki's.
 
-Everything Go does that this crate does not reproduce exactly returns
-`Error::Unsupported(..)` (the caller declines); it never silently differs.
+Since wave 11 (P5, 2026-12-11) nothing here declines to Go except TLS 1.0/1.1 (below,
+awaiting the user's decision): `Error::Unsupported` is kept in the API for callers, and is
+returned only by that one site. Where Go and this crate both fail, a few rare internal texts
+are meaningful Rust texts instead of Go's (listed below).
 
 ## API (sync, no async runtime)
 
@@ -186,44 +188,72 @@ gohttp::gotime::format_local_rfc3339(unix_secs) -> Result<String>   // t.Format(
   protobuf body; read `grpc-status`/`grpc-message` from the trailers. grpc-go's error texts are
   the Spanner crate's to reproduce. HTTP/2 is needed only by Spanner (BigQuery uses REST/JSON).
 
-## What is not reproduced (declines with `Unsupported`)
+## Former declines, and what happens now (wave 11 P5, 2026-12-11)
 
-- TLS alerts that can come from rustls offering something Go does not (handshake_failure,
-  illegal_parameter, insufficient_security, missing/unsupported_extension; protocol_version when
-  `min_version` < TLS 1.2): the ClientHello offers Go's key exchanges and key shares exactly
-  (`kx`), but rustls has no TLS 1.2 CBC suites (Go offers ECDHE AES-CBC-SHA) and no TLS
-  1.0/1.1 in any provider (no pure-Rust provider adds them: rustls itself lacks CBC and
-  TLS < 1.2), and RustCrypto has no ML-DSA or P-521 ECDSA signature verification (Go offers
-  those signature schemes); any other rustls error without a Go text.
-- Certificates: signature algorithms/keys the RustCrypto provider lacks (P-521, ECDSA with a
-  hash not matching the curve pairs P-256/P-384 x SHA-256/384, unusual RSA-PSS parameters);
-  chains needing name constraints or certificate-policy processing; certificates whose DER
-  this parser rejects (Go's parse texts); a hint text with non-ASCII names.
-- `time.Local` from Go's embedded tzdata (zone name not found on disk).
-- `GODEBUG=fips140=on|only|debug` (FIPS 140-3 mode, which Go enables for all three values,
-  changes Go's TLS offer and crypto): TLS declines (`gohttp::fips140_enabled()`, for other
-  crates' TLS setups too; pending the user's decision, ADR-027).
-  This is the one `GODEBUG` setting still read: it is a security policy, and ignoring it would
-  silently negotiate algorithms the user excluded (open point for the user in DECISIONS.md,
-  D6). Every other `GODEBUG` setting is ignored (D6): `http2client=0`, `http2debug=1|2`
-  (x/net/http2's verbose logs), `tlsmlkem=0`, `tlssecpmlkem=0` behave as with `GODEBUG`
-  unset.
-- Proxy URLs with other schemes (e.g. `socks4://`): Go's Transport speaks HTTP proxy to them.
-- HTTP: IDNA host names (Go's x/net/idna Lookup profile is not ported; the `idna` crate's
-  UTS 46 processing is not proved equal), `Expect: 100-continue`, 101 Switching Protocols,
-  HTTP/1.1 response `Trailer` declarations, failed request writes, corrupt deflate data in gzip
-  bodies (`flate: corrupt input before offset N`: Go's inflater offsets are not ported),
-  non-UTF-8 status lines and header values; SOCKS5 over an IPv6-zoned target.
-- HTTP/2 (`http::Client`): requests with `Connection`/`Upgrade`/`Transfer-Encoding`/`Keep-Alive`
-  headers or `close`, Hosts Go punycodes or rejects, `:path`s Go rewrites; HTTP/2 protocol
-  errors, stream resets, GOAWAY refusals and connection losses (x/net/http2's texts), DATA
-  beyond Content-Length, an HTTPS proxy that negotiates h2. A body abandoned before its end
-  closes the HTTP/2 connection (Go cancels the stream and keeps it).
-- OCSP: input Go's `encoding/asn1` rejects (its `asn1: ...` texts), times with zone offsets,
-  RSA-PSS, ML-DSA, P-224 and DSA keys, RSA keys Go's `crypto/rsa` rejects with other texts,
-  embedded responder certificates Go's parser judges with checks not ported (`unverified`).
-- Private keys Go reports with `asn1:` parse texts.
-- HTTP/2 protocol errors (stream resets, GOAWAY, bad frames) decline.
+Implemented as Go does (proof in parentheses; `tests/http_diff.rs` cases `p5-*`, recorded
+with Go 1.27.3's `cmd/httpclient`, and `tests/x509_corpus.rs` `x509_p5_cases_match_go`,
+recorded with `probes/x509p5.go.txt`):
+
+- IDNA host names: `idnaASCII` (UTS 46 Lookup profile, `idna` crate) for the dial address and
+  the proxy matcher (`NO_PROXY` entries too), `httpguts.PunycodeHostPort` (`idna.ToASCII`) for
+  the Host header, `idna: invalid label "..."` (cases `p5-idna-*`).
+- HTTP/1.1 `Trailer` (`fixTrailer`: header removed, keys in `Response::trailer`, `bad trailer
+  key`; `p5-raw-trailer-*`), `Expect: 100-continue` (`Transport::expect_continue_timeout`,
+  1 s like DefaultTransport; body after `100 Continue` or the timeout, not sent after a final
+  answer; `p5-expect-*`), `101 Switching Protocols` (the body is the raw connection;
+  `p5-raw-switching-101`), proxy URLs of any other scheme as HTTP proxies
+  (`x-socks4-scheme`, `p5-proxy-other-scheme`), an HTTPS proxy that negotiates h2 (HTTP/2 to
+  the proxy for http targets, CONNECT over it for https targets), h2 offered by a caller's
+  `NextProtos` with HTTP/2 off (HTTP/1.1 on that connection, as Go), request write failures
+  (`nothingWrittenError` / `HTTP/1.x transport connection broken`), non-UTF-8 header values
+  and status lines (kept with U+FFFD; Go keeps the bytes), SOCKS5 target errors
+  (`strconv.Atoi` texts), invalid IP-literal URL hosts (`invalid host: ParseAddr(...)`).
+- HTTP/2: x/net/http2's texts (`connection error: PROTOCOL_ERROR`, `stream error: stream ID
+  N; CODE; received from peer`, `http2: server sent GOAWAY and closed the connection; ...`,
+  `http2: Transport received GOAWAY from server ErrCode:...`), retries on a new connection as
+  `canRetryError` (graceful GOAWAY, REFUSED_STREAM, peer PROTOCOL_ERROR; up to 7 retries,
+  1 s, 2 s, 4 s ... without Go's random jitter), connection-specific request headers checked
+  (`invalid Connection request header: [...]`) and dropped, `Request.Close` (connection not
+  reused), punycoded Hosts, `:path` rules, DATA beyond Content-Length
+  (`net/http: server replied with more than declared Content-Length; truncated`), gzip gRPC
+  messages.
+- X.509: name constraints (`src/constraints.rs`: Go 1.27.3's sorted/pruned constraint sets,
+  DNS/IP/e-mail/URI, `x509: a root or intermediate certificate is not authorized to sign for
+  this name: ...`), certificate policies (`src/policies.rs`: `policiesValid`, RFC 9618 policy
+  graph; `x509: no valid chains built: N candidate chains with invalid policies`), RSA-PSS
+  (parameters as `getSignatureAlgorithmFromAI`, `rsa.VerifyPSS` with the hash's salt length),
+  P-224 (keys and ECDSA, `p224` crate), DSA/ML-DSA key checks, times in names, URI SANs
+  (`url.Parse`), VerifyHostname with an IPv6 zone (matched as a name, as Go), the two newer
+  distrusted SPKI hashes; the x509 corpus is now 592 identical, 0 declined.
+- `GODEBUG=fips140=on|only|debug` (ADR-027 option a): the ClientHello offers exactly Go's
+  FIPS set (no X25519, AES-GCM suites only; `kx_parity::client_hello_fips140_matches_go`);
+  `gohttp::fips140_mode()` returns the mode for drivers.
+- `time.Local` from Go's embedded tzdata, and UTC for an unknown `TZ` (via `tbls-expr`).
+- OCSP: EXPLICIT fields read as `encoding/asn1` does (child parsed from the enclosing bytes),
+  RSA-PSS and P-224 responder signatures, Go's `crypto/rsa` key texts.
+- EC private keys without the public key (derived, as `ParseECPrivateKey`).
+
+Both fail; a meaningful text instead of Go's internal one (same exit code):
+
+- DER that Go's `encoding/asn1` also rejects: `asn1: structure error: malformed DER` (OCSP
+  corpus: 538 such cases, all failing in Go with `asn1: ...` texts), certificates Go's parser
+  rejects: `x509: malformed certificate`; private keys: `tls: failed to parse private key`.
+- rustls failures without a Go counterpart: `tls: <rustls error>`; server alerts: Go's
+  `remote error: tls: <alert>`; handshake signature failures: `tls: invalid signature by the
+  server certificate: ...`; flate corruption: `flate: corrupt input before offset N` (the
+  offset where this inflater stopped).
+
+NEEDS USER APPROVAL (the one site left, `tls.rs` `build_rustls`): TLS 1.0/1.1 and the TLS 1.2
+CBC suites. Go connects with them when a driver lowers MinVersion and the server speaks
+nothing newer (SQL Server `tlsmin=1.0|1.1`; PostgreSQL `ssl_min_protocol_version=TLSv1|
+TLSv1.1`), or MaxVersion is below 1.2 (`x-tls-min10-max10`). rustls has no TLS < 1.2 or CBC;
+options: (a) keep the decline as an error, (b) a pure-Rust TLS 1.0-1.2 CBC client written for
+this crate (record layer, PRF, CBC-HMAC with Lucky13 countermeasures; a large security-sensitive
+component), (c) an external TLS library (not pure Rust).
+
+Not done in this wave: macOS trust through `SecTrustEvaluateWithError` (darwin still loads the
+on-disk roots like Linux: keychain-only roots and admin distrust settings are not honoured;
+needs `security-framework-sys` and a Mac to verify).
 
 ## Platforms (D11, ADR-022; 2026-12-11)
 
@@ -258,11 +288,11 @@ Probes live outside the repo (`/tmp/claude-0/s/471792556918/scratchpad/probes/go
 
 | test | oracle | result |
 |---|---|---|
-| `tests/x509_corpus.rs` | `cmd/x509corpus`: random chains (RSA/ECDSA/Ed25519/P-521 keys, expiry, CA flags, path length, key usage, EKU, SANs/IPs/wildcards/CN-only, critical extensions, decoy CAs with same subjects, missing/extra intermediates, self-signed leaves, time zones) and `Certificate.Verify` | 600 cases committed: 570 identical, 22 declined, 0 different; 10,000 more (seeds 2-11) run in scratch: 9,347 identical, 437 declined, 0 different |
-| `tests/http_diff.rs` | `cmd/httpclient` (net/http, crypto/tls) against the same in-process scripted servers (`tests/support`, `examples/testserver.rs`), incl. `ResponseHeaderTimeout`, SOCKS5 (auth, failures, IPv4/IPv6/FQDN targets, TLS through SOCKS), `ConnectionState` OCSP staples and verified chains; independent verification (2026-12-10) added 101 adversarial cases (SOCKS5 user/password/FQDN/port limits, socks5h, SOCKS with RHT/timeouts/redirects/keep-alive, RHT with HEAD/POST/CONNECT proxies/redirects/TLS 1.2, request header and method shapes, NextProtos and version errors, ConnectionState variants) | 343 cases: 340 identical, 3 declined (`socks4://` proxy, `Expect: 100-continue`, TLS 1.0-only), 0 different; Go recorded twice, identical; `garbage-server` races in Go (3 texts over 30 runs, `fixtures/http_go_alternatives.json`) |
+| `tests/x509_corpus.rs` | `cmd/x509corpus`: random chains (RSA/ECDSA/Ed25519/P-521 keys, expiry, CA flags, path length, key usage, EKU, SANs/IPs/wildcards/CN-only, critical extensions, decoy CAs with same subjects, missing/extra intermediates, self-signed leaves, time zones) and `Certificate.Verify` | 592 cases committed: 592 identical, 0 declined, 0 different (wave 11 P5), plus 20 `x509_p5_corpus` cases (name constraints, RSA-PSS, P-224): 20 identical; 10,000 more (seeds 2-11) run in scratch: 9,347 identical, 437 declined, 0 different |
+| `tests/http_diff.rs` | `cmd/httpclient` (net/http, crypto/tls) against the same in-process scripted servers (`tests/support`, `examples/testserver.rs`), incl. `ResponseHeaderTimeout`, SOCKS5 (auth, failures, IPv4/IPv6/FQDN targets, TLS through SOCKS), `ConnectionState` OCSP staples and verified chains; independent verification (2026-12-10) added 101 adversarial cases (SOCKS5 user/password/FQDN/port limits, socks5h, SOCKS with RHT/timeouts/redirects/keep-alive, RHT with HEAD/POST/CONNECT proxies/redirects/TLS 1.2, request header and method shapes, NextProtos and version errors, ConnectionState variants) | 354 cases: 353 identical, 1 declined (TLS 1.0-only, user decision), 0 different (wave 11 P5 added 11 `p5-*` cases); Go recorded twice, identical; `garbage-server` races in Go (3 texts over 30 runs, `fixtures/http_go_alternatives.json`) |
 | `tests/h2_client.rs` (live) | `cmd/httpclient` against Go's net/http server (`probes/h2server.go.txt`) with HTTP/2 (`h2tls`) and without (`h1tls`); 70 adversarial cases (Connection/Upgrade/Te/Transfer-Encoding/Keep-Alive headers, invalid and uppercase Hosts, 60 headers, a 20 KB header, DEL/UTF-8 values, custom methods, GET bodies, HEAD and redirects, RHT with a 70 KB body and with reuse) | 170 cases: 161 identical, 9 declined (HTTP/1.1 Trailer; HTTP/2 connection-specific headers and an invalid Host), 0 different; Go recorded twice on fresh servers, identical (`/conn` prints fixed-width ids, so the expected bodies do not depend on the server's connection count); `GODEBUG` is ignored (D6), so the `http2client=0` runs of Go are no longer expected to match |
 | `tests/kx_parity.rs` | `probes/kxprobe.go.txt`: Go's ClientHello; Go servers restricted to one key exchange each | supported_groups, key_share groups/lengths and versions identical (TLS 1.3 and 1.2-only); under the 12 `GODEBUG` values of `fixtures/kx_hello_godebug.json` (Go's hellos with `tlsmlkem=0`, ...) the port sends Go's hello with `GODEBUG` unset (D6, 24 ClientHellos); live: 14 servers, 11 identical, 3 declined (hybrid-only servers at TLS 1.2: Go gets handshake_failure), 0 different (the `GODEBUG=tlsmlkem=0` / `tlssecpmlkem=0` oracles `fixtures/kx_handshake_tlsmlkem0.json` / `..._tlssecpmlkem0.json` describe Go only since D6) |
-| `tests/ocsp_corpus.rs` | `probes/ocspcorpus.go.txt`: x/crypto/ocsp v0.58.0 + crypto/x509 on generated responses, requests and byte mutations | committed seed: 1,062 responses (633 identical, 429 declined, 0 different), 240 requests (127/113/0), 32 certificate field sets identical; seeds 2-6 in scratch: 25,370 responses (11,272 identical, 14,098 declined, 0 different), 6,300 requests (2,405/3,895/0); seeds 7-8 with 12 mutations (verification): 3,540 responses (1,832 identical, 1,708 declined, 0 different), 840 requests (368/472/0) |
+| `tests/ocsp_corpus.rs` | `probes/ocspcorpus.go.txt`: x/crypto/ocsp v0.58.0 + crypto/x509 on generated responses, requests and byte mutations | committed seed (wave 11 P5): 1,062 responses (637 identical, 425 both fail with the meaningful DER text, 0 declined, 0 different), 240 requests (127/113/0/0), 32 certificate field sets identical; seeds 2-6 in scratch: 25,370 responses (11,272 identical, 14,098 declined, 0 different), 6,300 requests (2,405/3,895/0); seeds 7-8 with 12 mutations (verification): 3,540 responses (1,832 identical, 1,708 declined, 0 different), 840 requests (368/472/0) |
 | `tests/proxy_table.rs` | `cmd/proxytable` (`httpproxy.Config.ProxyFunc`) | 3,000 identical, 0 different |
 | `tests/roots_table.rs` | `cmd/roots` (`x509.SystemCertPool` with `SSL_CERT_FILE`/`SSL_CERT_DIR`) | 16 identical; live default roots (ignored test) identical (121 certs) |
 | `tests/keypair_table.rs` | `cmd/keypair` (`tls.LoadX509KeyPair`) | 108 pairs: 98 identical, 10 declined (asn1 texts), 0 different |

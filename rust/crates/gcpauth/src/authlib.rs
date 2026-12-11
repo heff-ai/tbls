@@ -72,6 +72,9 @@ pub struct Creds {
     pub json: Option<Vec<u8>>,
     pub tp: Arc<dyn TokenProvider>,
     pub universe: Universe,
+    /// The Regional Access Boundary provider the token provider is wrapped in
+    /// (`GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED`), if any.
+    pub rab: Option<Arc<crate::rab::DataProvider>>,
 }
 
 impl Creds {
@@ -140,22 +143,6 @@ pub struct DetectOptions {
     pub scopes: Vec<String>,
     pub audience: String,
     pub use_self_signed_jwt: bool,
-}
-
-/// `GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED` (Regional Access Boundary lookups and the
-/// `x-allowed-locations` header). OPEN (wave 11, P6): not implemented yet; the API
-/// transports of drivers-bq-rs / drivers-spanner-rs must send the header.
-fn check_rab(ctx: &Ctx) -> Result<()> {
-    let v = ctx
-        .env
-        .get("GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED")
-        .to_lowercase();
-    if v == "true" || v == "1" {
-        return Err(go(
-            "GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED (Regional Access Boundary) is not implemented in this build of tbls",
-        ));
-    }
-    Ok(())
 }
 
 /// The home directory Go's `credsfile.guessUnixHomeDir` uses: `HOME`, else the user
@@ -263,7 +250,6 @@ pub fn detect_default(ctx: &Ctx, opts: &DetectOptions) -> Result<Creds> {
     if !opts.scopes.is_empty() && !opts.audience.is_empty() {
         return Err(go("credentials: both scopes and audience were provided"));
     }
-    check_rab(ctx)?;
     let gac = ctx.env.get("GOOGLE_APPLICATION_CREDENTIALS");
     if !gac.is_empty() {
         let b = read_env_file(ctx, "GOOGLE_APPLICATION_CREDENTIALS")?;
@@ -278,10 +264,14 @@ pub fn detect_default(ctx: &Ctx, opts: &DetectOptions) -> Result<Creds> {
             ctx: ctx.clone(),
             scopes: opts.scopes.clone(),
         });
+        let ud = ComputeUniverseDomain::new();
+        let rab = crate::rab::enabled(ctx)
+            .then(|| crate::rab::DataProvider::new(ctx, crate::rab::Config::Gce(ud.clone())));
         return Ok(Creds {
             json: None,
             tp: auth_cache(tp, ctx.clock.clone()),
-            universe: Universe::Compute(ComputeUniverseDomain::new()),
+            universe: Universe::Compute(ud),
+            rab,
         });
     }
     Err(go(format!(
@@ -318,59 +308,112 @@ pub fn file_credentials(ctx: &Ctx, b: &[u8], opts: &DetectOptions) -> Result<Cre
     if ft.is_empty() {
         return Err(go("credentials: unsupported unidentified file type"));
     }
-    let (tp, universe): (Arc<dyn TokenProvider>, String) = match ft.as_str() {
-        "service_account" => {
-            let f = unmarshal_ptr(b, &SERVICE_ACCOUNT_FILE)?;
-            let tp = handle_service_account(ctx, &f, opts)?;
-            (tp, resolve_universe_domain("", &f.str("universe_domain")))
-        }
-        "authorized_user" => {
-            let f = unmarshal_ptr(b, &USER_CREDENTIALS_FILE)?;
-            let tp = handle_user_credential(ctx, &f, opts)?;
-            (tp, f.str("universe_domain"))
-        }
-        "external_account" => {
-            let f = unmarshal_ptr(b, &EXTERNAL_ACCOUNT_FILE)?;
-            let tp = crate::external::handle_external_account(ctx, &f, opts)?;
-            (tp, resolve_universe_domain("", &f.str("universe_domain")))
-        }
-        "external_account_authorized_user" => {
-            let f = unmarshal_ptr(b, &EXTERNAL_ACCOUNT_AUTHORIZED_USER_FILE)?;
-            let tp = crate::external::handle_external_account_authorized_user(ctx, &f, opts)?;
-            (tp, f.str("universe_domain"))
-        }
-        "impersonated_service_account" => {
-            let f = unmarshal_ptr(b, &IMPERSONATED_SA_FILE)?;
-            let tp = handle_impersonated_service_account(ctx, &f, opts)?;
-            (tp, resolve_universe_domain("", &f.str("universe_domain")))
-        }
-        "gdch_service_account" => {
-            // gdch.NewTokenProvider: the format, then the STS audience, which neither
-            // BigQuery nor Spanner sets (DetectOptions.STSAudience), so the flow ends here
-            // in Go too.
-            let f = unmarshal_ptr(b, &GDCH_SERVICE_ACCOUNT_FILE)?;
-            let v = f.str("format_version");
-            if v != "1" {
+    use crate::rab::{self, Config};
+    let on = rab::enabled(ctx);
+    let target_email = |url: &str| {
+        rab::extract_service_account_email(url).map_err(|e| {
+            go(format!(
+                "credentials: could not extract target service account email for Regional Access Boundary: {e}"
+            ))
+        })
+    };
+    let (tp, universe, rab_cfg): (Arc<dyn TokenProvider>, String, Option<Config>) =
+        match ft.as_str() {
+            "service_account" => {
+                let f = unmarshal_ptr(b, &SERVICE_ACCOUNT_FILE)?;
+                let tp = handle_service_account(ctx, &f, opts)?;
+                let ud = resolve_universe_domain("", &f.str("universe_domain"));
+                let self_signed =
+                    opts.use_self_signed_jwt || (!ud.is_empty() && ud != "googleapis.com");
+                let cfg = (on && !self_signed).then(|| Config::ServiceAccount {
+                    email: f.str("client_email"),
+                    universe: ud.clone(),
+                });
+                (tp, ud, cfg)
+            }
+            "authorized_user" => {
+                let f = unmarshal_ptr(b, &USER_CREDENTIALS_FILE)?;
+                let tp = handle_user_credential(ctx, &f, opts)?;
+                (tp, f.str("universe_domain"), None)
+            }
+            "external_account" => {
+                let f = unmarshal_ptr(b, &EXTERNAL_ACCOUNT_FILE)?;
+                let tp = crate::external::handle_external_account(ctx, &f, opts)?;
+                let ud = resolve_universe_domain("", &f.str("universe_domain"));
+                let cfg = if !on {
+                    None
+                } else {
+                    let imp = f.str("service_account_impersonation_url");
+                    Some(if imp.is_empty() {
+                        rab::external_account_config(&f.str("audience"), &ud).map_err(go)?
+                    } else {
+                        Config::ServiceAccount {
+                            email: target_email(&imp)?,
+                            universe: ud.clone(),
+                        }
+                    })
+                };
+                (tp, ud, cfg)
+            }
+            "external_account_authorized_user" => {
+                let f = unmarshal_ptr(b, &EXTERNAL_ACCOUNT_AUTHORIZED_USER_FILE)?;
+                let tp = crate::external::handle_external_account_authorized_user(ctx, &f, opts)?;
+                let ud = f.str("universe_domain");
+                let cfg = if on {
+                    Some(
+                        rab::external_account_config(
+                            &f.str("audience"),
+                            &resolve_universe_domain("", &ud),
+                        )
+                        .map_err(go)?,
+                    )
+                } else {
+                    None
+                };
+                (tp, ud, cfg)
+            }
+            "impersonated_service_account" => {
+                let f = unmarshal_ptr(b, &IMPERSONATED_SA_FILE)?;
+                let tp = handle_impersonated_service_account(ctx, &f, opts)?;
+                let ud = resolve_universe_domain("", &f.str("universe_domain"));
+                let cfg = if on {
+                    Some(Config::ServiceAccount {
+                        email: target_email(&f.str("service_account_impersonation_url"))?,
+                        universe: ud.clone(),
+                    })
+                } else {
+                    None
+                };
+                (tp, ud, cfg)
+            }
+            "gdch_service_account" => {
+                // gdch.NewTokenProvider: the format, then the STS audience, which neither
+                // BigQuery nor Spanner sets (DetectOptions.STSAudience), so the flow ends here
+                // in Go too.
+                let f = unmarshal_ptr(b, &GDCH_SERVICE_ACCOUNT_FILE)?;
+                let v = f.str("format_version");
+                if v != "1" {
+                    return Err(go(format!(
+                        "credentials: unsupported gdch_service_account format {}",
+                        q(&v)?
+                    )));
+                }
+                return Err(go(
+                    "credentials: STSAudience must be set for the GDCH auth flows",
+                ));
+            }
+            other => {
                 return Err(go(format!(
-                    "credentials: unsupported gdch_service_account format {}",
-                    q(&v)?
+                    "credentials: unsupported filetype {}",
+                    q(other)?
                 )));
             }
-            return Err(go(
-                "credentials: STSAudience must be set for the GDCH auth flows",
-            ));
-        }
-        other => {
-            return Err(go(format!(
-                "credentials: unsupported filetype {}",
-                q(other)?
-            )));
-        }
-    };
+        };
     Ok(Creds {
         json: Some(b.to_vec()),
         tp: auth_cache(tp, ctx.clock.clone()),
         universe: Universe::Static(universe),
+        rab: rab_cfg.map(|c| rab::DataProvider::new(ctx, c)),
     })
 }
 
@@ -395,7 +438,6 @@ fn handle_service_account(
     if key.is_empty() {
         return Err(go("auth: private key must be provided"));
     }
-    check_rab(ctx)?;
     Ok(Arc::new(TwoLegged {
         ctx: ctx.clone(),
         email,
@@ -472,7 +514,6 @@ fn handle_impersonated_service_account(
     if scopes.is_empty() {
         scopes = f.strs("scopes").unwrap_or_default();
     }
-    check_rab(ctx)?;
     Ok(Arc::new(Impersonate {
         ctx: ctx.clone(),
         url,

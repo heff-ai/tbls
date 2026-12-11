@@ -29,6 +29,8 @@ pub enum Svc {
     Sts,
     Sso,
     SsoOidc,
+    /// AWS sign-in (`aws login` session refresh, `logincreds`).
+    Signin,
 }
 
 impl Svc {
@@ -38,6 +40,7 @@ impl Svc {
             Svc::Sts => "STS",
             Svc::Sso => "SSO",
             Svc::SsoOidc => "SSO OIDC",
+            Svc::Signin => "Signin",
         }
     }
 
@@ -47,6 +50,7 @@ impl Svc {
             Svc::Sts => ("sts", "1.52.0"),
             Svc::Sso => ("sso", "1.39.5"),
             Svc::SsoOidc => ("ssooidc", "1.44.5"),
+            Svc::Signin => ("signin", "1.13.1"),
         }
     }
 
@@ -56,9 +60,13 @@ impl Svc {
             Svc::Sts => "sts",
             Svc::Sso => "awsssoportal",
             Svc::SsoOidc => "sso-oauth",
+            Svc::Signin => "signin",
         }
     }
 }
+
+/// A middleware at the end of the finalize step (see [`Client::invoke_with`]).
+pub type Finalize<'a> = dyn Fn(&mut Request) -> Result<(), String> + 'a;
 
 /// An operation request after serialization.
 pub struct OpRequest {
@@ -295,6 +303,19 @@ impl Client {
         req: &OpRequest,
         de: &dyn Fn(&OpResponse<'_>) -> OpResult<T>,
     ) -> OpResult<T> {
+        self.invoke_with(rt, req, de, None)
+    }
+
+    /// [`Client::invoke`] with a middleware added at the end of the finalize step (after
+    /// signing, once per attempt), e.g. logincreds' `signDPOP`; its error text fails the
+    /// attempt as Go's `HandleFinalize` error does.
+    pub fn invoke_with<T>(
+        &self,
+        rt: &Runtime,
+        req: &OpRequest,
+        de: &dyn Fn(&OpResponse<'_>) -> OpResult<T>,
+        finalize: Option<&Finalize>,
+    ) -> OpResult<T> {
         let wrap_op = |e: OpError| match e {
             OpError::Go(g) => OpError::Go(g.wrap(Layer::Operation {
                 service: self.svc.id().into(),
@@ -308,7 +329,16 @@ impl Client {
         // Finalize step: the retry loop.
         let skew = (!self.disable_clock_skew).then_some(&self.skew);
         let mut f = |attempt: usize, attempt_skew: Nanos| {
-            self.attempt(rt, req, attempt, attempt_skew, &invocation_id, &ua, de)
+            self.attempt(
+                rt,
+                req,
+                attempt,
+                attempt_skew,
+                &invocation_id,
+                &ua,
+                de,
+                finalize,
+            )
         };
         self.retryer
             .run(rt, &req.retry_codes, skew, &mut f)
@@ -325,6 +355,7 @@ impl Client {
         invocation_id: &str,
         ua: &str,
         de: &dyn Fn(&OpResponse<'_>) -> OpResult<T>,
+        finalize: Option<&Finalize>,
     ) -> AttemptOut<T> {
         let none = |res: OpResult<T>| AttemptOut {
             res,
@@ -452,6 +483,11 @@ impl Client {
                 payload_hash: &hash,
             });
             hreq.header.set("Authorization", &auth);
+        }
+        if let Some(f) = finalize
+            && let Err(e) = f(&mut hreq)
+        {
+            return none(Err(OpError::Go(GoError::text(e))));
         }
         // Client handler: ValidateEndpointHost, then Do.
         let host_hdr = if hreq.host.is_empty() {
@@ -665,6 +701,7 @@ impl Client {
                 match svc {
                     Svc::Sts => endpoints::resolve_sts(&p),
                     Svc::Sso => endpoints::resolve_sso_like("portal.sso", &p),
+                    Svc::Signin => endpoints::resolve_signin(&p),
                     _ => endpoints::resolve_sso_like("oidc", &p),
                 }
             }

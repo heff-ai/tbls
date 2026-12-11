@@ -55,7 +55,7 @@ impl Mssql {
     /// What `datasource.Analyze` does for the `sqlserver` dburl driver: `dburl.Open` (go-mssqldb
     /// `msdsn.Parse` of the driver DSN, e.g.
     /// `sqlserver://SA:pass@localhost:11433/testdb?database=testdb`) and `db.Ping()`, then
-    /// `mssql.New`. See [`crate::dsn`] for the DSNs that are `Unsupported`.
+    /// `mssql.New`.
     pub fn open(driver_dsn: &str) -> Result<Self> {
         let cfg = dsn::parse(driver_dsn)?;
         Ok(Self::new(Conn::connect(&cfg)?))
@@ -88,7 +88,12 @@ impl Mssql {
                     }
                 }
             }
-            other => Err(Error::Unsupported(format!("go-mssqldb driver {other:?}"))),
+            // sql.Open of a driver name go-mssqldb does not register (datasource-rs only
+            // hands out these two).
+            other => Err(Error::Go(format!(
+                "sql: unknown driver {} (forgotten import?)",
+                azidentity::gostr::quote(other)
+            ))),
         }
     }
 
@@ -105,9 +110,12 @@ impl Mssql {
 
     /// The connection (Go `m.db`), e.g. to run setup statements in tests.
     pub fn connection(&self) -> Result<MutexGuard<'_, Conn>> {
-        self.db
-            .lock()
-            .map_err(|_| Error::Unsupported("connection lock poisoned".into()))
+        // A poisoned lock only means an earlier use panicked; the connection is still Go's
+        // pooled connection.
+        Ok(match self.db.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        })
     }
 
     /// Go `Info`.
@@ -118,6 +126,15 @@ impl Mssql {
 
     /// Go `Analyze`.
     pub fn analyze(&self, s: &mut Schema) -> Result<()> {
+        crate::cp::take_go_bytes();
+        let r = self.analyze_inner(s);
+        if crate::cp::take_go_bytes() {
+            s.set_holds_go_bytes(true);
+        }
+        r
+    }
+
+    fn analyze_inner(&self, s: &mut Schema) -> Result<()> {
         let mut db = self.connection()?;
         let d = info(&mut db)?;
         s.driver = Some(d);
@@ -166,8 +183,8 @@ impl Mssql {
             .filter(|&t| s.table(t).r#type == "VIEW")
             .collect();
         for t in views {
-            let names = crate::ddl::parse_referenced_tables(s.table(t).def.clone())
-                .map_err(|e| Error::Unsupported(format!("ddl.ParseReferencedTables: {e}")))?;
+            let names =
+                crate::ddl::parse_referenced_tables(s.table(t).def.clone()).map_err(Error::Go)?;
             for rts in names {
                 let rt = match s.find_table_by_name(&rts) {
                     Ok(rt) => rt,
@@ -569,9 +586,10 @@ pub(crate) fn convert_column_type(t: &str, max_length: i64, precision: i64, scal
 /// Go `convertSystemNamed`.
 pub(crate) fn convert_system_named(name: &str, is_system_named: bool) -> Result<String> {
     if is_system_named {
+        // A constant pattern: it compiles.
         let re = RE_SYSTEM_NAMED
             .as_ref()
-            .map_err(|e| Error::Unsupported(format!("regex: {e}")))?;
+            .map_err(|e| Error::Go(format!("regexp: {e}")))?;
         return Ok(re.replace_all(name, regex::NoExpand("*")).into_owned());
     }
     Ok(name.to_string())

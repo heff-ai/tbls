@@ -55,6 +55,8 @@ struct Crl {
     next_update: Option<i64>,
     /// Serial numbers (INTEGER content, minimal).
     revoked: Vec<Vec<u8>>,
+    /// (`RevocationTime` in Unix seconds, `ReasonCode`) of each entry of `revoked`.
+    revoked_info: Vec<(i64, i64)>,
     /// (OID content, value) of the CRL extensions.
     extensions: Vec<(Vec<u8>, Vec<u8>)>,
 }
@@ -103,6 +105,8 @@ pub struct Validator {
     max_size: i64,
     transport: Arc<dyn Transport>,
     timeout: Duration,
+    /// gosnowflake's global logger.
+    logger: Logger,
 }
 
 /// The revocation check `createTransport` puts on gosnowflake's transports: CRL when
@@ -145,6 +149,7 @@ impl Validator {
                 // A negative timeout is none (http.Client).
                 cfg.crl_http_client_timeout.std()
             },
+            logger: logger.clone(),
         });
         start_cleanup(None);
         Ok(v)
@@ -179,6 +184,11 @@ impl Validator {
         let mut all_revoked = true;
         for r in &results {
             if *r == ChainResult::Unrevoked {
+                self.logger.debug(
+                    "crl.go:174",
+                    "found certificate chain with no revoked certificates",
+                    None,
+                );
                 return Ok(());
             }
             if *r != ChainResult::Revoked {
@@ -190,7 +200,17 @@ impl Validator {
                 "every verified certificate chain contained revoked certificates",
             ));
         }
+        self.logger.warn(
+            "crl.go:186",
+            "some certificate chains didn't pass or driver wasn't able to peform the checks",
+            None,
+        );
         if !self.enabled {
+            self.logger.warn(
+                "crl.go:188",
+                "certificate revocation check is set to CERT_REVOCATION_CHECK_ADVISORY, so assuming that certificates are not revoked",
+                None,
+            );
             return Ok(());
         }
         Err(go("certificate revocation check failed"))
@@ -200,20 +220,62 @@ impl Validator {
     fn validate_chains(&self, chains: &[Vec<Certificate>]) -> Result<Vec<ChainResult>> {
         // make([]crlValidationResult, n): the zero value is crlRevoked.
         let mut results = vec![ChainResult::Revoked; chains.len()];
+        let lg = &self.logger;
         for (i, chain) in chains.iter().enumerate() {
             results[i] = ChainResult::Unrevoked;
+            let chain_str: String = chain
+                .iter()
+                .map(|c| format!("{} -> ", subject(c)))
+                .collect();
+            lg.debug(
+                "crl.go:202",
+                &format!("validating certificate chain {i}: {chain_str}"),
+                None,
+            );
             for (j, cert) in chain.iter().enumerate() {
                 if j == chain.len() - 1 {
+                    lg.debug(
+                        "crl.go:205",
+                        &format!(
+                            "skipping root certificate {} for CRL validation",
+                            subject(cert)
+                        ),
+                        None,
+                    );
                     continue;
                 }
                 if is_short_lived(cert) {
+                    lg.debug(
+                        "crl.go:210",
+                        &format!(
+                            "certificate {} is short-lived, skipping CRL validation",
+                            subject(cert)
+                        ),
+                        None,
+                    );
                     continue;
                 }
                 let dps = crl_distribution_points(cert)?;
                 if dps.is_empty() {
                     if self.allow_without_url {
+                        lg.debug(
+                            "crl.go:216",
+                            &format!(
+                                "certificate {} has no CRL distribution points, skipping CRL validation",
+                                subject(cert)
+                            ),
+                            None,
+                        );
                         continue;
                     }
+                    lg.warn(
+                        "crl.go:219",
+                        &format!(
+                            "certificate {} has no CRL distribution points, skipping CRL validation, but marking as error",
+                            subject(cert)
+                        ),
+                        None,
+                    );
                     results[i] = ChainResult::Error;
                     continue;
                 }
@@ -230,6 +292,11 @@ impl Validator {
                 }
             }
             if results[i] == ChainResult::Unrevoked {
+                lg.debug(
+                    "crl.go:237",
+                    &format!("certificate chain {i} is unrevoked, skipping remaining chains"),
+                    None,
+                );
                 break;
             }
         }
@@ -279,13 +346,29 @@ impl Validator {
             (Some(c), Some(t)) => c.next() < now_s || add_ns(t, validity) < now,
             _ => true,
         };
+        let lg = &self.logger;
         let mut should_update = false;
         if needs_fresh {
             let (mut new_crl, new_time) = match self.download(url)? {
-                Some((c, t)) => (Some(c), Some(t)),
-                None => (None, None),
+                Ok((c, t)) => (Some(c), Some(t)),
+                Err(e) => {
+                    lg.warn(
+                        "crl.go:274",
+                        &format!("failed to download CRL from {url}: {e}"),
+                        None,
+                    );
+                    (None, None)
+                }
             };
-            if new_crl.as_ref().is_some_and(|c| c.next() < now_s) {
+            if let Some(n) = new_crl.as_ref().filter(|c| c.next() < now_s) {
+                lg.warn(
+                    "crl.go:277",
+                    &format!(
+                        "downloaded CRL from {url} is already expired (next update at {})",
+                        utc_string(n.next())
+                    ),
+                    None,
+                );
                 new_crl = None;
                 if crl.is_none() {
                     return Ok(CertResult::Error);
@@ -297,22 +380,59 @@ impl Validator {
                 _ => false,
             };
             if should_update {
+                lg.debug("crl.go:285", &format!("Found updated CRL for {url}"), None);
                 crl = new_crl;
                 download = new_time;
-            } else if !crl.as_ref().is_some_and(|c| c.next() > now_s) {
+            } else if crl.as_ref().is_some_and(|c| c.next() > now_s) {
+                lg.debug(
+                    "crl.go:290",
+                    &format!("CRL for {url} is up-to-date, using cached version"),
+                    None,
+                );
+            } else {
+                lg.warn(
+                    "crl.go:292",
+                    &format!("CRL for {url} is not available or outdated"),
+                    None,
+                );
                 return Ok(CertResult::Error);
             }
         }
         let Some(crl) = crl else {
             return Ok(CertResult::Error);
         };
-        if !validate_crl(&crl, parent, url)? {
+        lg.debug(
+            "crl.go:298",
+            &format!(
+                "CRL has {} entries, next update at {}",
+                crl.revoked.len(),
+                utc_string(crl.next())
+            ),
+            None,
+        );
+        if !validate_crl(&crl, parent, url, lg)? {
             return Ok(CertResult::Error);
         }
         if should_update {
+            lg.debug(
+                "crl.go:304",
+                &format!("CRL for {url} is valid, updating cache"),
+                None,
+            );
             self.update_cache(url, &crl, download.unwrap_or(now))?;
         }
-        if crl.revoked.contains(&cert.serial) {
+        if let Some(k) = crl.revoked.iter().position(|s| *s == cert.serial) {
+            let (when, reason) = crl.revoked_info.get(k).copied().unwrap_or_default();
+            lg.warn(
+                "crl.go:310",
+                &format!(
+                    "certificate for {} (serial number {}) has been revoked at {}, reason: {reason}",
+                    subject(cert),
+                    big_decimal(&crl.revoked[k]),
+                    utc_string(when)
+                ),
+                None,
+            );
             return Ok(CertResult::Revoked);
         }
         Ok(CertResult::Unrevoked)
@@ -320,22 +440,68 @@ impl Validator {
 
     /// `getFromCache`.
     fn cached(&self, url: &str) -> Result<Option<(Crl, SystemTime)>> {
-        if !self.memory_disabled
-            && let Some((c, t)) = lock().memory.get(url)
-        {
+        let lg = &self.logger;
+        if self.memory_disabled {
+            lg.debug("crl.go:337", "in-memory cache is disabled", None);
+        } else if let Some((c, t)) = lock().memory.get(url) {
+            lg.debug("crl.go:343", &format!("found CRL in cache for {url}"), None);
             return Ok(Some((c.clone(), *t)));
         }
         if self.disk_disabled {
+            lg.debug(
+                "crl.go:348",
+                &format!("CRL cache is disabled, not checking disk for {url}"),
+                None,
+            );
             return Ok(None);
         }
         let path = url_to_path(url);
-        let Ok(md) = std::fs::metadata(&path) else {
-            return Ok(None);
+        let mut f = match std::fs::File::open(crate::easylog::go_path(&path)) {
+            Ok(f) => f,
+            Err(e) => {
+                lg.debug(
+                    "crl.go:354",
+                    &format!(
+                        "cannot open CRL from disk for {url} ({path}): {}",
+                        crate::easylog::path_error("open", &path, &e)
+                    ),
+                    None,
+                );
+                return Ok(None);
+            }
         };
-        let Ok(bytes) = std::fs::read(&path) else {
-            return Ok(None);
+        let md = match f.metadata() {
+            Ok(m) => m,
+            Err(e) => {
+                lg.debug(
+                    "crl.go:364",
+                    &format!(
+                        "cannot stat CRL file for {url} ({path}): {}",
+                        crate::easylog::path_error("stat", &path, &e)
+                    ),
+                    None,
+                );
+                return Ok(None);
+            }
         };
+        let mut bytes = Vec::new();
+        if let Err(e) = std::io::Read::read_to_end(&mut f, &mut bytes) {
+            lg.debug(
+                "crl.go:369",
+                &format!(
+                    "cannot read CRL from disk for {url} ({path}): {}",
+                    crate::easylog::path_error("read", &path, &e)
+                ),
+                None,
+            );
+            return Ok(None);
+        }
         let Some(crl) = parse_revocation_list(&bytes)? else {
+            lg.warn(
+                "crl.go:374",
+                &format!("cannot parse CRL from disk for {url} ({path}): {PARSE_ERROR}"),
+                None,
+            );
             return Ok(None);
         };
         let Ok(modified) = md.modified() else {
@@ -354,18 +520,49 @@ impl Validator {
 
     /// `updateCache`.
     fn update_cache(&self, url: &str, crl: &Crl, download: SystemTime) -> Result<()> {
-        if !self.memory_disabled {
+        let lg = &self.logger;
+        if self.memory_disabled {
+            lg.debug(
+                "crl.go:395",
+                "in-memory cache is disabled, not updating",
+                None,
+            );
+        } else {
             lock()
                 .memory
                 .insert(url.to_string(), (crl.clone(), download));
         }
         if self.disk_disabled {
+            lg.debug(
+                "crl.go:405",
+                &format!("CRL cache is disabled, not writing to disk for {url}"),
+                None,
+            );
             return Ok(());
         }
         let path = url_to_path(url);
         let dir = gosys::filepath::dir(&path);
         let parent = gosys::filepath::dir(&dir);
-        if mkdir_all(&parent, 0o755).is_err() {
+        let mkdir_failed = |line: &str, op: &str, p: &str, e: &std::io::Error| {
+            lg.warn(
+                line,
+                &format!(
+                    "failed to {op} for CRL file {path}: {}",
+                    crate::easylog::path_error(
+                        if op.starts_with("chmod") {
+                            "chmod"
+                        } else {
+                            "mkdir"
+                        },
+                        p,
+                        e
+                    )
+                ),
+                None,
+            );
+        };
+        if let Err((p, e)) = mkdir_all(&parent, 0o755) {
+            mkdir_failed("crl.go:412", "create directory", &p, &e);
             return Ok(());
         }
         match mkdir(&dir, 0o700) {
@@ -374,14 +571,19 @@ impl Validator {
                 #[cfg(unix)]
                 {
                     use std::os::unix::fs::PermissionsExt;
-                    if std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))
-                        .is_err()
-                    {
+                    if let Err(e) = std::fs::set_permissions(
+                        crate::easylog::go_path(&dir),
+                        std::fs::Permissions::from_mode(0o700),
+                    ) {
+                        mkdir_failed("crl.go:421", "chmod existing directory", &dir, &e);
                         return Ok(());
                     }
                 }
             }
-            Err(_) => return Ok(()),
+            Err(e) => {
+                mkdir_failed("crl.go:417", "create directory", &dir, &e);
+                return Ok(());
+            }
         }
         let mut o = std::fs::OpenOptions::new();
         o.write(true).create(true).truncate(true);
@@ -390,16 +592,43 @@ impl Validator {
             use std::os::unix::fs::OpenOptionsExt;
             o.mode(0o600);
         }
-        if let Ok(mut f) = o.open(&path) {
-            use std::io::Write;
-            let _ = f.write_all(&crl.raw);
+        // os.WriteFile: the open's error, else the write's.
+        let failed = match o.open(crate::easylog::go_path(&path)) {
+            Err(e) => Some(crate::easylog::path_error("open", &path, &e)),
+            Ok(mut f) => std::io::Write::write_all(&mut f, &crl.raw)
+                .err()
+                .map(|e| crate::easylog::path_error("write", &path, &e)),
+        };
+        if let Some(e) = failed {
+            lg.warn(
+                "crl.go:426",
+                &format!("failed to write CRL to disk for {url} ({path}): {e}"),
+                None,
+            );
         }
         Ok(())
     }
 
-    /// `downloadCrl`: the CRL and the time the download started, or `None` (Go logs the
-    /// error at warn level).
-    fn download(&self, url: &str) -> Result<Option<(Crl, SystemTime)>> {
+    /// `downloadCrl`: the CRL and the time the download started, or Go's error text (the
+    /// caller logs it at warn level).
+    fn download(&self, url: &str) -> Result<std::result::Result<(Crl, SystemTime), String>> {
+        let lg = &self.logger;
+        lg.debug("crl.go:443", &format!("downloading CRL from {url}"), None);
+        let r = self.download_inner(url);
+        // The deferred `telemetry.addLog`: gosnowflake's telemetry is disabled while the
+        // connection is being built and in diagnostics (ADR-019: no event is ever sent).
+        if !matches!(r, Err(Error::Unsupported(_))) {
+            lg.debug(
+                "telemetry.go:88",
+                "telemetry disabled; not adding log",
+                None,
+            );
+        }
+        r
+    }
+
+    fn download_inner(&self, url: &str) -> Result<std::result::Result<(Crl, SystemTime), String>> {
+        let lg = &self.logger;
         let now = SystemTime::now();
         let req = HttpRequest {
             method: "GET".into(),
@@ -411,10 +640,13 @@ impl Validator {
         let resp = match self.transport.round_trip(&req) {
             Ok(r) => r,
             Err(crate::transport::TransportError::Unsupported(r)) => return Err(unsupported(r)),
-            Err(_) => return Ok(None),
+            Err(crate::transport::TransportError::Go { text, .. }) => return Ok(Err(text)),
         };
         if resp.status >= 400 {
-            return Ok(None);
+            return Ok(Err(format!(
+                "failed to download CRL from {url}, status code: {}",
+                resp.status
+            )));
         }
         let cl = resp
             .headers
@@ -432,15 +664,114 @@ impl Validator {
         } else {
             match &resp.body_err {
                 None => &resp.body[..],
-                Some(Error::Go(_)) => return Ok(None),
+                Some(Error::Go(m)) => return Ok(Err(m.clone())),
                 Some(e) => return Err(e.clone()),
             }
         };
         if self.max_size > 0 && body.len() as i64 >= self.max_size {
-            return Ok(None);
+            return Ok(Err(format!(
+                "CRL from {url} exceeds maximum size of {} bytes",
+                self.max_size
+            )));
         }
-        Ok(parse_revocation_list(body)?.map(|c| (c, now)))
+        lg.debug(
+            "crl.go:471",
+            &format!("downloaded {} bytes for CRL {url}", body.len()),
+            None,
+        );
+        let crl = parse_revocation_list(body)?;
+        lg.debug(
+            "crl.go:474",
+            &format!(
+                "parsed CRL from {url}, error: {}",
+                if crl.is_some() { "<nil>" } else { PARSE_ERROR }
+            ),
+            None,
+        );
+        let Some(crl) = crl else {
+            return Ok(Err(PARSE_ERROR.to_string()));
+        };
+        lg.debug(
+            "crl.go:478",
+            &format!(
+                "parsed CRL from {url}, next update at {}",
+                utc_string(crl.next())
+            ),
+            None,
+        );
+        Ok(Ok((crl, now)))
     }
+}
+
+/// `x509.ParseRevocationList`'s error, in one text: Go's texts name the part of the DER it
+/// rejected (`x509: malformed crl`, `x509: malformed tbs crl`, ...), an internal detail.
+const PARSE_ERROR: &str = "x509: malformed crl";
+
+/// `cert.Subject` printed with `%v` (`pkix.Name.String()`).
+fn subject(cert: &Certificate) -> String {
+    crate::ocsp::name_string(&cert.raw_subject).unwrap_or_else(|e| match e {
+        Error::Go(m) | Error::Unsupported(m) => m,
+    })
+}
+
+/// `time.Time.String()` of a time x509 parsed (UTC), given in Unix seconds.
+pub(crate) fn utc_string(unix: i64) -> String {
+    let days = unix.div_euclid(86_400);
+    let s = unix.rem_euclid(86_400);
+    // civil_from_days (proleptic Gregorian).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02} +0000 UTC",
+        s / 3600,
+        s % 3600 / 60,
+        s % 60
+    )
+}
+
+/// The magnitude and sign of an INTEGER's two's-complement content.
+pub(crate) fn int_magnitude(b: &[u8]) -> (bool, Vec<u8>) {
+    let neg = b.first().is_some_and(|x| x & 0x80 != 0);
+    if !neg {
+        return (false, b.to_vec());
+    }
+    let mut m: Vec<u8> = b.iter().map(|x| !x).collect();
+    for x in m.iter_mut().rev() {
+        let (v, carry) = x.overflowing_add(1);
+        *x = v;
+        if !carry {
+            break;
+        }
+    }
+    (true, m)
+}
+
+/// `fmt.Sprint(*big.Int)` (decimal) of an INTEGER's two's-complement content.
+fn big_decimal(b: &[u8]) -> String {
+    let (neg, mut mag) = int_magnitude(b);
+    let mut digits = Vec::new();
+    while mag.iter().any(|&x| x != 0) {
+        let mut rem = 0u32;
+        for x in mag.iter_mut() {
+            let cur = (rem << 8) | u32::from(*x);
+            *x = (cur / 10) as u8;
+            rem = cur % 10;
+        }
+        digits.push(b'0' + rem as u8);
+    }
+    if digits.is_empty() {
+        digits.push(b'0');
+    }
+    digits.reverse();
+    let d = String::from_utf8(digits).unwrap_or_default();
+    if neg { format!("-{d}") } else { d }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -704,39 +1035,68 @@ fn cleanup_disk() {
     }
 }
 
-/// `validateCrl`: issuer, signature, IDP; `false` where Go returns an error.
-fn validate_crl(crl: &Crl, parent: &Certificate, url: &str) -> Result<bool> {
-    if crate::ocsp::name_string(&crl.raw_issuer)? != crate::ocsp::name_string(&parent.raw_subject)?
-    {
+/// `validateCrl`: issuer, signature, IDP; `false` where Go returns an error (logged at warn
+/// level, as Go logs it).
+fn validate_crl(crl: &Crl, parent: &Certificate, url: &str, lg: &Logger) -> Result<bool> {
+    let issuer = crate::ocsp::name_string(&crl.raw_issuer)?;
+    let parent_subject = crate::ocsp::name_string(&parent.raw_subject)?;
+    if issuer != parent_subject {
+        lg.warn(
+            "crl.go:321",
+            &format!(
+                "CRL issuer {issuer} does not match parent certificate subject {parent_subject} for {url}"
+            ),
+            None,
+        );
         return Ok(false);
     }
+    let sig_failed = |e: &str| {
+        lg.warn(
+            "crl.go:325",
+            &format!("CRL signature verification failed for {url}: {e}"),
+            None,
+        );
+        Ok(false)
+    };
     // RevocationList.CheckSignatureFrom
+    const CONSTRAINT: &str =
+        "x509: invalid signature: parent certificate cannot sign this kind of certificate";
     if (parent.version == 3 && !parent.basic_constraints_valid)
         || (parent.basic_constraints_valid && !parent.is_ca)
     {
-        return Ok(false);
+        return sig_failed(CONSTRAINT);
     }
     const KEY_USAGE_CRL_SIGN: u32 = 1 << 6;
     if parent.key_usage != 0 && parent.key_usage & KEY_USAGE_CRL_SIGN == 0 {
-        return Ok(false);
+        return sig_failed(CONSTRAINT);
     }
     if parent.public_key_algorithm == gohttp::x509::PublicKeyAlgorithm::Unknown {
-        return Ok(false);
+        return sig_failed("x509: cannot verify signature: algorithm unimplemented");
     }
     let mut holder = parent.clone();
     holder.signature_alg = crl.sig_alg.clone();
     let algo = match gohttp::ocsp::certificate_signature_algorithm(&holder) {
         Ok(a) => a,
         // CheckSignatureFrom's error: the CRL does not verify.
-        Err(gohttp::Error::Go(_)) => return Ok(false),
+        Err(gohttp::Error::Go(m)) => return sig_failed(&m),
         // A shared crate's decline (gohttp), passed through.
         Err(gohttp::Error::Unsupported(r)) => return Err(unsupported(r)),
     };
     match gohttp::ocsp::check_signature(parent, algo, &crl.raw_tbs, &crl.signature) {
         Ok(()) => {}
-        Err(gohttp::Error::Go(_)) => return Ok(false),
+        Err(gohttp::Error::Go(m)) => return sig_failed(&m),
         Err(gohttp::Error::Unsupported(r)) => return Err(unsupported(r)),
     }
+    let idp_failed = |e: String| {
+        lg.warn(
+            "crl.go:329",
+            &format!("CRL IDP extension verification failed for {url}: {e}"),
+            None,
+        );
+        Ok(false)
+    };
+    // asn1.Unmarshal's error texts are an internal detail: one text for every such DER.
+    let unmarshal = || idp_failed("failed to unmarshal IDP extension: asn1: malformed DER".into());
     // verifyAgainstIdpExtension
     const IDP: &[u8] = &[0x55, 0x1d, 0x1c];
     for (id, value) in &crl.extensions {
@@ -750,21 +1110,21 @@ fn validate_crl(crl: &Crl, parent: &Certificate, url: &str) -> Result<bool> {
         // error ("failed to unmarshal IDP extension", a verification failure like a miss).
         use crate::ocsp::go_tlv;
         let Some((0, true, 16, idp, _)) = go_tlv(value) else {
-            return Ok(false);
+            return unmarshal();
         };
         let mut names: Vec<&[u8]> = Vec::new();
         if !idp.is_empty() {
             let Some((class, compound, tag, dpn, _)) = go_tlv(idp) else {
-                return Ok(false);
+                return unmarshal();
             };
             if (class, compound, tag) == (2, true, 0) && !dpn.is_empty() {
                 let Some((class, compound, tag, mut full, _)) = go_tlv(dpn) else {
-                    return Ok(false);
+                    return unmarshal();
                 };
                 if (class, compound, tag) == (2, true, 0) {
                     while !full.is_empty() {
                         let Some((_, _, _, content, r)) = go_tlv(full) else {
-                            return Ok(false);
+                            return unmarshal();
                         };
                         names.push(content);
                         full = r;
@@ -772,16 +1132,29 @@ fn validate_crl(crl: &Crl, parent: &Certificate, url: &str) -> Result<bool> {
                 }
             }
         }
-        return Ok(names.contains(&url.as_bytes()));
+        if names.contains(&url.as_bytes()) {
+            lg.debug(
+                "crl.go:499",
+                &format!("distribution point {url} matches CRL IDP extension"),
+                None,
+            );
+            return Ok(true);
+        }
+        return idp_failed(format!(
+            "distribution point {url} not found in CRL IDP extension"
+        ));
     }
     Ok(true)
 }
+
+/// (raw issuer Name, `ThisUpdate`, `NextUpdate`, revoked entries).
+pub(crate) type CrlSummary = (Vec<u8>, i64, i64, usize);
 
 /// What gosnowflake's connectivity diagnosis prints of an `x509.ParseRevocationList`
 /// result: the raw issuer Name, `ThisUpdate` and `NextUpdate` (Unix seconds, Go's zero time
 /// when absent) and the number of revoked certificate entries; `None` where Go's parser
 /// fails.
-pub(crate) fn diagnosis_summary(der: &[u8]) -> Result<Option<(Vec<u8>, i64, i64, usize)>> {
+pub(crate) fn diagnosis_summary(der: &[u8]) -> Result<Option<CrlSummary>> {
     Ok(parse_revocation_list(der)?.map(|c| {
         let next = c.next();
         (c.raw_issuer, c.this_update, next, c.revoked.len())
@@ -797,14 +1170,14 @@ pub(crate) fn crl_distribution_points(cert: &Certificate) -> Result<Vec<String>>
         }
         // gohttp parsed this certificate; x509 would have rejected it for a malformed
         // extension, so these cannot happen.
-        let decline =
+        let malformed =
             || crate::errors::internal("a CRL distribution points extension x509 rejects");
         let Some((0x30, mut val, _)) = tlv(&e.value) else {
-            return Err(decline());
+            return Err(malformed());
         };
         while !val.is_empty() {
             let Some((0x30, dp, r)) = tlv(val) else {
-                return Err(decline());
+                return Err(malformed());
             };
             val = r;
             let Some((tag, name, _)) = tlv(dp) else {
@@ -814,11 +1187,11 @@ pub(crate) fn crl_distribution_points(cert: &Certificate) -> Result<Vec<String>>
                 continue;
             }
             let Some((0xa0, mut full, _)) = tlv(name) else {
-                return Err(decline());
+                return Err(malformed());
             };
             while full.first() == Some(&0x86) {
                 let Some((_, uri, r)) = tlv(full) else {
-                    return Err(decline());
+                    return Err(malformed());
                 };
                 // string(uri): the URI's bytes (ADR-018 Go-bytes string).
                 out.push(schema_rs::gostr::from_go_bytes(uri).into_owned());
@@ -1192,6 +1565,7 @@ fn parse_revocation_list(der: &[u8]) -> Result<Option<Crl>> {
         t = r;
     }
     let mut revoked = Vec::new();
+    let mut revoked_info = Vec::new();
     if t.first() == Some(&0x30) {
         let (_, mut seq, r) = need!(tlv(t));
         t = r;
@@ -1205,9 +1579,10 @@ fn parse_revocation_list(der: &[u8]) -> Result<Option<Crl>> {
             if tag != 0x02 || !valid_integer(serial) {
                 return Ok(None);
             }
-            let Some((_, r)) = read_time(r)? else {
+            let Some((when, r)) = read_time(r)? else {
                 return Ok(None);
             };
+            let mut reason = 0i64;
             if r.first() == Some(&0x30) {
                 let (_, mut exts, _) = need!(tlv(r));
                 while !exts.is_empty() {
@@ -1223,10 +1598,16 @@ fn parse_revocation_list(der: &[u8]) -> Result<Option<Crl>> {
                         if tag != 0x0a || !valid_integer(e) || e.len() > 8 {
                             return Ok(None);
                         }
+                        // Sign-extended big-endian two's complement.
+                        let neg = e.first().is_some_and(|b| b & 0x80 != 0);
+                        reason = e.iter().fold(if neg { -1i64 } else { 0 }, |acc, b| {
+                            (acc << 8) | i64::from(*b)
+                        });
                     }
                 }
             }
             revoked.push(serial.to_vec());
+            revoked_info.push((when, reason));
         }
     }
     let mut extensions = Vec::new();
@@ -1273,6 +1654,7 @@ fn parse_revocation_list(der: &[u8]) -> Result<Option<Crl>> {
         this_update,
         next_update,
         revoked,
+        revoked_info,
         extensions,
     }))
 }

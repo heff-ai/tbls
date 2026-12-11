@@ -370,10 +370,13 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   (`tracing=...`), easy logging (`clientConfigFile` and the config-file search), the
   connectivity diagnosis, SPCS tokens, `TOKENACCESSOR`, AWS WIF role chaining and outbound
   token, the full Arrow type model, deterministic chunk downloads, Go's HTML entity table,
-  OCSP/CRL asn1/time/name semantics, Go's package-init `$HOME/.cache/snowflake`. Open
-  (shared crates): gohttp's asn1 decline in OCSP responses (GET fallback), dial and TLS-state
-  hooks for the diagnosis' remote-IP/certificate info lines (P5); awscore AssumeRole without
-  `DurationSeconds` (P6); cache-dir creation for non-Snowflake commands (P1).
+  OCSP/CRL asn1/time/name semantics, Go's package-init `$HOME/.cache/snowflake`. Verifier
+  (same day) added: the diagnosis' certificate details, `checkProxy`, `fetchCRL` and its
+  OCSP/CRL check; the CRL/OCSP validators' log lines; the OCSP GET fallback on asn1 errors;
+  accept-error handling of the sign-in listeners (checked against Go `./tbls` with a local
+  TLS server and CRL). Open (shared crates): a gohttp dial hook for the diagnosis'
+  remote-IP info line (P5); awscore AssumeRole without `DurationSeconds` (P6); cache-dir
+  creation for non-Snowflake commands (P1).
 - Wave 11 package P12 (2026-12-11; drivers-bq-rs, drivers-spanner-rs, datasource-rs,
   datasource-http-rs, datasource-github-rs; ledger section P12): no Go fallback left except
   Go-crash sites (godiag, D7) and one site waiting for a byte-path runner in cmd-rs (P1): a
@@ -424,11 +427,26 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   executable-sourced external accounts, EC/Ed25519 keys, x/oauth2 id_token; AWS 307/308
   redirects, body read errors, `encoding/xml` syntax errors, json/v2 `time.Time` members,
   non-UTF-8 env values (paths keep their bytes via U+10FF80..U+10FFFF, the same mapping as P1).
-  Open (meaningful errors): AWS login-session refresh (DPoP), Azure WS-Trust federated realms,
-  GCP mTLS/S2A/DirectPath/X.509 source/Regional Access Boundary (need gohttp client
-  certificates, P5). For others: drivers-dynamo-rs `tests/fixtures/aws/unsupported.txt` must
-  drop its two rows (P9; `login_session_expired` then differs until the refresh is ported),
-  drivers-mssql-rs wires the new azidentity constructors (P8).
+  Verifier added: AWS login-session refresh (`awscore/src/login.rs`, signin + DPoP), Azure
+  WS-Trust federated realms (`azidentity/src/wstrust.rs`, azidentity now depends on awscore
+  for `encoding/xml`), GCP Regional Access Boundary (`gcpauth/src/rab.rs`). Still open
+  (Go succeeds, Rust errors): GCP client-certificate mTLS / `GOOGLE_API_USE_MTLS_ENDPOINT=always`,
+  S2A, DirectPath on GCE, X.509 external-account source. For others: drivers-dynamo-rs
+  `tests/fixtures/aws/unsupported.txt` drops only `endpoint_discovery_enabled` (P9; the
+  fixture's `login_session_expired` key is not PEM, Go and Rust both crash there, D7);
+  drivers-bq-rs calls `ClientAuth::regional_access_boundary(url)` for `X-Allowed-Locations`
+  (P12); drivers-mssql-rs wires the new azidentity constructors (P8).
+- Wave 11 package P5 (2026-12-11; crates/gohttp, crates/gonet; ledger section P5): no Go
+  fallback left except TLS 1.0/1.1 + CBC (`tls.rs` `build_rustls`, NEEDS USER APPROVAL). New:
+  IDNA (`idna` crate), HTTP/1.1 Trailer, Expect: 100-continue, 101, any proxy scheme, h2 via
+  HTTPS proxies, x/net/http2 texts and retries, X.509 name constraints and policies
+  (`constraints.rs`, `policies.rs`), RSA-PSS, P-224 (`p224`), OCSP EXPLICIT leniency, EC key
+  derivation, FIPS 140-3 ClientHello (`fips140_mode()`), embedded-tzdata `time.Local`;
+  gonet: glibc/cgo resolver deleted (never enabled), empty-host dials, darwin named ports and
+  SRV/TXT, Go's pdqsort for SRV, `lookup_txt_bytes`. Proof: http_diff 353/354 (1 = TLS 1.0),
+  x509 592/592 + 20/20, OCSP 0 different, kx FIPS hello equal. Open: macOS SecTrust (darwin
+  still uses on-disk roots), mongodb should use `lookup_txt_bytes` (P9), http_diff
+  `x-socks-https-default-port` depends on nothing listening on 127.0.0.1:443.
 
 ## User-configurable logging (ADR-019), 2026-12-10
 

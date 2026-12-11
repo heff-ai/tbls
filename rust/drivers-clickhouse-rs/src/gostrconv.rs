@@ -1,13 +1,11 @@
 //! Go `strconv` (`ParseBool`, `Atoi`, `ParseInt`, `ParseUint`) and `time.ParseDuration`
 //! with their exact error texts, as clickhouse-go's DSN parsing reports them.
 
-use schema_rs::{Error, Result};
+use schema_rs::Result;
 
-/// `strconv.Quote` (datasource-rs's port; `Unsupported` for runes it cannot classify).
+/// `strconv.Quote` (Go 1.27.3's tables, `gojson`; never fails).
 pub(crate) fn quote(s: &str) -> Result<String> {
-    datasource_rs::goquote::go_quote(s).map_err(|e| match e {
-        datasource_rs::Error::Go(t) | datasource_rs::Error::Unsupported(t) => Error::Unsupported(t),
-    })
+    Ok(gojson::quote::quote_bytes_str(s.as_bytes()))
 }
 
 /// `*strconv.NumError` text.
@@ -23,8 +21,7 @@ fn num_error(func: &str, s: &str, range: bool) -> Result<String> {
     ))
 }
 
-/// `Ok(Ok(v))`, `Ok(Err(go error text))`, or `Err(Unsupported)` when the text cannot be
-/// reproduced.
+/// `Ok(Ok(v))` or `Ok(Err(go error text))`.
 pub(crate) type GoResult<T> = Result<std::result::Result<T, String>>;
 
 /// `strconv.ParseBool`.

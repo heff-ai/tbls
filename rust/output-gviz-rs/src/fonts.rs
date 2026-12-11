@@ -74,28 +74,21 @@ pub struct CustomFont {
     pub data: Arc<Vec<u8>>,
 }
 
-/// Go `getFaceFunc(keyword)`: resolve, read and parse the font. Errors are Go's.
+/// Go `getFaceFunc(keyword)`: resolve, read and parse the font. Errors (and crashes) are
+/// Go's: freetype's `truetype.Parse` for a TrueType file, x/image's `sfnt.Parse` for a name
+/// ending in `.otf`. Any font Go accepts is drawn ([`drawing`]).
 pub fn resolve_er_font(keyword: &str) -> Result<CustomFont> {
-    let path = match std::fs::metadata(keyword) {
+    let path = match std::fs::metadata(os_path(keyword)) {
         Ok(md) if !md.is_dir() => keyword.to_string(),
         _ => fuzzy_find_path(keyword)?,
     };
     let clean = gostd::clean(&path);
-    let data = std::fs::read(&clean).map_err(|e| gostd::path_error("open", &clean, &e))?;
+    let data =
+        std::fs::read(os_path(&clean)).map_err(|e| gostd::path_error("open", &clean, &e))?;
     if path.ends_with(".otf") {
-        // golang.org/x/image/font/sfnt.Parse: this port only checks that the face loads.
-        if !loads(&data) {
-            return Err(Error::Unsupported(format!(
-                "er.font {path}: sfnt.Parse error messages are not reproduced"
-            )));
-        }
+        crate::sfnt::parse(&data)?;
     } else {
-        truetype_parse(&data)?;
-        if !loads(&data) {
-            return Err(Error::Unsupported(format!(
-                "er.font {path}: accepted by freetype's parser but not by fontdb"
-            )));
-        }
+        crate::freetype::parse(&data)?;
     }
     Ok(CustomFont {
         path,
@@ -103,10 +96,21 @@ pub fn resolve_er_font(keyword: &str) -> Result<CustomFont> {
     })
 }
 
-fn loads(data: &[u8]) -> bool {
-    let mut db = fontdb::Database::new();
-    db.load_font_data(data.to_vec());
-    !db.is_empty()
+/// The OS path of a font path: Go's bytes of a name that is not UTF-8 are carried as
+/// `schema_rs::gostr` escapes (see [`walk`]).
+fn os_path(p: &str) -> std::path::PathBuf {
+    if !schema_rs::gostr::has_escapes(p) {
+        return std::path::PathBuf::from(p);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        std::path::PathBuf::from(std::ffi::OsStr::from_bytes(&schema_rs::gostr::unescape(p)))
+    }
+    #[cfg(not(unix))]
+    {
+        std::path::PathBuf::from(p)
+    }
 }
 
 /// The font database the raster images are drawn with.
@@ -116,7 +120,8 @@ pub fn database(custom: Option<&CustomFont>) -> Arc<fontdb::Database> {
 
 /// Adds the faces of `data` to `db` with `aliases` before their own family names (fontdb
 /// matches a family by any of its names; the first one is what usvg reports). Returns the
-/// ids and face indexes added.
+/// ids and face indexes added. A font fontdb does not list (no usable `name` table, which
+/// Go's parsers do not need) is added under `aliases` with the weight of its `OS/2` table.
 fn add_faces(
     db: &mut fontdb::Database,
     data: Arc<Vec<u8>>,
@@ -124,7 +129,26 @@ fn add_faces(
     first_only: bool,
 ) -> Vec<(fontdb::ID, u32)> {
     let mut added = Vec::new();
-    let ids = db.load_font_source(fontdb::Source::Binary(data));
+    let ids = db.load_font_source(fontdb::Source::Binary(data.clone()));
+    if ids.is_empty() && !aliases.is_empty() {
+        let weight = os2_weight(&data).unwrap_or(400);
+        let info = fontdb::FaceInfo {
+            id: fontdb::ID::dummy(),
+            source: fontdb::Source::Binary(data),
+            index: 0,
+            families: aliases
+                .iter()
+                .map(|a| ((*a).to_string(), fontdb::Language::English_UnitedStates))
+                .collect(),
+            post_script_name: CUSTOM_FAMILY.replace(' ', "-"),
+            style: fontdb::Style::Normal,
+            weight: fontdb::Weight(weight),
+            stretch: fontdb::Stretch::Normal,
+            monospaced: false,
+        };
+        added.push((db.push_face_info(info), 0));
+        return added;
+    }
     for (n, id) in ids.into_iter().enumerate() {
         let Some(mut info) = db.face(id).cloned() else {
             continue;
@@ -146,6 +170,21 @@ fn add_faces(
         added.push((db.push_face_info(info), index));
     }
     added
+}
+
+/// `usWeightClass` of the first face's `OS/2` table.
+fn os2_weight(data: &[u8]) -> Option<u16> {
+    let start = if u32_at(data, 0)? == 0x7474_6366 {
+        u32_at(data, 12)? as usize
+    } else {
+        0
+    };
+    let tables = usize::from(u16_at(data, start + 4)?);
+    let os2 = (0..tables).find_map(|i| {
+        let rec = start + 12 + 16 * i;
+        (data.get(rec..rec + 4)? == b"OS/2").then(|| u32_at(data, rec + 8))?
+    })? as usize;
+    u16_at(data, os2 + 4).filter(|w| (1..=1000).contains(w))
 }
 
 /// The fonts of a raster image: the bundled faces, and `er.font` for every family when it
@@ -380,21 +419,22 @@ fn font_dirs() -> Vec<String> {
     dirs
 }
 
-/// `filepath.Walk(root, fn)`: lexical order, symlinks not followed into, unreadable
-/// entries skipped (the walk function returns nil on an error).
+/// `filepath.Walk(root, fn)`: names in byte order, symlinks not followed into, unreadable
+/// entries skipped (the walk function returns nil on an error). A name that is not UTF-8 is
+/// carried as `schema_rs::gostr` escapes (Go's bytes).
 fn walk(path: &str, l: &mut Listed) -> Result<()> {
-    let Ok(md) = std::fs::symlink_metadata(path) else {
+    let Ok(md) = std::fs::symlink_metadata(os_path(path)) else {
         return Ok(());
     };
     if md.is_dir() {
-        let Ok(rd) = std::fs::read_dir(path) else {
+        let Ok(rd) = std::fs::read_dir(os_path(path)) else {
             return Ok(());
         };
         let mut names: Vec<String> = rd
             .filter_map(|e| e.ok())
-            .filter_map(|e| e.file_name().into_string().ok())
+            .map(|e| os_name(&e.file_name()))
             .collect();
-        names.sort();
+        names.sort_by_cached_key(|n| schema_rs::gostr::unescape(n).into_owned());
         for n in names {
             walk(&gostd::join(path, &n), l)?;
         }
@@ -403,38 +443,70 @@ fn walk(path: &str, l: &mut Listed) -> Result<()> {
     visit_file(path, l)
 }
 
+/// A directory entry's name as Go's bytes (escaped where they are not UTF-8).
+fn os_name(name: &std::ffi::OsStr) -> String {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        schema_rs::gostr::from_go_bytes(name.as_bytes()).into_owned()
+    }
+    #[cfg(not(unix))]
+    {
+        name.to_string_lossy().into_owned()
+    }
+}
+
+/// The walk function of `listFonts` for a file.
 fn visit_file(path: &str, l: &mut Listed) -> Result<()> {
     let lp = path.to_lowercase();
+    let truetype = lp.ends_with(".ttf") || lp.ends_with(".ttc");
+    if !truetype && !lp.ends_with(".otf") {
+        return Ok(());
+    }
     let abs = gostd::abs(path)?;
-    let name = if lp.ends_with(".ttf") || lp.ends_with(".ttc") {
-        let Ok(d) = std::fs::read(path) else {
-            return Err(Error::Unsupported(format!("listFonts: cannot read {path}")));
-        };
-        if truetype_parse(&d).is_err() {
-            return Ok(());
-        }
-        truetype_name(&d, 4)
-    } else if lp.ends_with(".otf") {
-        let Ok(d) = std::fs::read(path) else {
-            return Err(Error::Unsupported(format!("listFonts: cannot read {path}")));
-        };
-        match sfnt_name(&d, 4) {
-            Some(n) => n,
-            None => return Ok(()),
+    // os.ReadFile(filepath.Clean(path)): its error ends the walk and FuzzyFindPath.
+    let clean = gostd::clean(path);
+    let d = std::fs::read(os_path(&clean)).map_err(|e| read_file_error(&clean, &e))?;
+    let name = if truetype {
+        match crate::freetype::parse(&d) {
+            Ok(()) => crate::freetype::name(&d, 4)?,
+            Err(e @ Error::Unsupported(_)) => return Err(e),
+            Err(_) => return Ok(()),
         }
     } else {
-        return Ok(());
+        match crate::sfnt::parse(&d) {
+            Ok(()) => {}
+            Err(e @ Error::Unsupported(_)) => return Err(e),
+            Err(_) => return Ok(()),
+        }
+        match crate::sfnt::name(&d, 4) {
+            Ok(Some(n)) => n,
+            Ok(None) => return Ok(()),
+            Err(e) => return Err(e),
+        }
     };
     l.names.push(name.clone());
     l.fonts.push((name, abs.clone()));
-    let base = abs.rsplit('/').next().unwrap_or(&abs).to_string();
-    // Go applies Unicode NFKC to the base name; ASCII and precomposed names are unchanged.
+    let base = gosys::filepath::NATIVE.base(&abs);
+    // norm.NFKC.String(filepath.Base(abs)).
+    let base: String = unicode_normalization::UnicodeNormalization::nfkc(base.as_str()).collect();
     l.paths.push(base.clone());
     l.fonts.push((base, abs));
     Ok(())
 }
 
-// ------------------------------------------------------------------ beta/freetype/truetype
+/// `os.ReadFile`'s error: `open` when the file cannot be opened, `read` when reading fails
+/// (a directory reached through a symbolic link).
+fn read_file_error(path: &str, e: &std::io::Error) -> Error {
+    let op = if e.kind() == std::io::ErrorKind::IsADirectory {
+        "read"
+    } else {
+        "open"
+    };
+    gostd::path_error(op, path, e)
+}
+
+// ------------------------------------------------------------------ byte helpers
 
 fn u16_at(b: &[u8], i: usize) -> Option<u16> {
     Some(u16::from_be_bytes([*b.get(i)?, *b.get(i + 1)?]))
@@ -449,320 +521,6 @@ fn u32_at(b: &[u8], i: usize) -> Option<u32> {
     ]))
 }
 
-fn format_error(m: &str) -> Error {
-    go_err(format!("freetype: invalid TrueType format: {m}"))
-}
-
-fn unsupported_feature(m: &str) -> Error {
-    go_err(format!("freetype: unsupported TrueType feature: {m}"))
-}
-
-/// Where Go would index out of range and panic.
-fn go_panic() -> Error {
-    Error::Unsupported("freetype: Go panics on this font (index out of range)".into())
-}
-
-#[derive(Default)]
-struct Tables<'a> {
-    cmap: &'a [u8],
-    head: &'a [u8],
-    hhea: &'a [u8],
-    hmtx: &'a [u8],
-    kern: &'a [u8],
-    maxp: &'a [u8],
-    name: &'a [u8],
-}
-
-/// `truetype.Parse` (github.com/beta/freetype): the checks that decide whether Go accepts
-/// the font, with its error messages.
-fn truetype_parse(ttf: &[u8]) -> Result<()> {
-    let t = truetype_tables(ttf, 0)?;
-    // parseHead
-    if t.head.len() != 54 {
-        return Err(format_error(&format!("bad head length: {}", t.head.len())));
-    }
-    let loca = u16_at(t.head, 50).ok_or_else(go_panic)?;
-    if loca > 1 {
-        return Err(format_error(&format!("bad indexToLocFormat: {loca}")));
-    }
-    // parseMaxp
-    if t.maxp.len() != 32 {
-        return Err(format_error(&format!("bad maxp length: {}", t.maxp.len())));
-    }
-    let n_glyph = i64::from(u16_at(t.maxp, 4).ok_or_else(go_panic)?);
-    parse_cmap(t.cmap)?;
-    // parseKern
-    if !t.kern.is_empty() {
-        if t.kern.len() < 18 {
-            return Err(format_error("kern data too short"));
-        }
-        let version = u16_at(t.kern, 0).ok_or_else(go_panic)?;
-        if version != 0 {
-            return Err(unsupported_feature(&format!("kern version: {version}")));
-        }
-        if u16_at(t.kern, 2).ok_or_else(go_panic)? == 0 {
-            return Err(unsupported_feature("kern nTables: 0"));
-        }
-        let length = i64::from(u16_at(t.kern, 6).ok_or_else(go_panic)?);
-        let coverage = u16_at(t.kern, 8).ok_or_else(go_panic)?;
-        if coverage != 0x0001 {
-            return Err(unsupported_feature(&format!(
-                "kern coverage: 0x{coverage:04x}"
-            )));
-        }
-        let n_kern = i64::from(u16_at(t.kern, 10).ok_or_else(go_panic)?);
-        if 6 * n_kern != length - 14 {
-            return Err(format_error("bad kern table length"));
-        }
-    }
-    // parseHhea
-    if t.hhea.len() != 36 {
-        return Err(format_error(&format!("bad hhea length: {}", t.hhea.len())));
-    }
-    let n_hmetric = i64::from(u16_at(t.hhea, 34).ok_or_else(go_panic)?);
-    if 4 * n_hmetric + 2 * (n_glyph - n_hmetric) != t.hmtx.len() as i64 {
-        return Err(format_error(&format!("bad hmtx length: {}", t.hmtx.len())));
-    }
-    Ok(())
-}
-
-fn truetype_tables(ttf: &[u8], offset: usize) -> Result<Tables<'_>> {
-    if ttf.len() < offset + 12 {
-        return Err(format_error("TTF data is too short"));
-    }
-    let magic = u32_at(ttf, offset).ok_or_else(go_panic)?;
-    let mut off = offset + 4;
-    match magic {
-        0x0001_0000 => {}
-        0x7474_6366 => {
-            if offset != 0 {
-                return Err(format_error("recursive TTC"));
-            }
-            let v = u32_at(ttf, off).ok_or_else(go_panic)?;
-            off += 4;
-            if v != 0x0001_0000 && v != 0x0002_0000 {
-                return Err(format_error("bad TTC version"));
-            }
-            let num = i64::from(u32_at(ttf, off).ok_or_else(go_panic)?);
-            off += 4;
-            if num <= 0 {
-                return Err(format_error("bad number of TTC fonts"));
-            }
-            if (ttf.len() as i64 - off as i64) / 4 < num {
-                return Err(format_error("TTC offset table is too short"));
-            }
-            let first = i64::from(u32_at(ttf, off).ok_or_else(go_panic)?);
-            if first <= 0 || first > ttf.len() as i64 {
-                return Err(format_error("bad TTC offset"));
-            }
-            return truetype_tables(ttf, first as usize);
-        }
-        _ => return Err(format_error("bad TTF version")),
-    }
-    let n = usize::from(u16_at(ttf, off).ok_or_else(go_panic)?);
-    off += 8;
-    if ttf.len() < 16 * n + off {
-        return Err(format_error("TTF data is too short"));
-    }
-    let mut t = Tables::default();
-    for i in 0..n {
-        let x = 16 * i + off;
-        let tag = ttf.get(x..x + 4).ok_or_else(go_panic)?;
-        let slot = match tag {
-            b"cmap" => &mut t.cmap,
-            b"head" => &mut t.head,
-            b"hhea" => &mut t.hhea,
-            b"hmtx" => &mut t.hmtx,
-            b"kern" => &mut t.kern,
-            b"maxp" => &mut t.maxp,
-            b"name" => &mut t.name,
-            b"cvt " | b"fpgm" | b"glyf" | b"hdmx" | b"loca" | b"OS/2" | b"prep" | b"vmtx" => {
-                read_table(ttf, x)?;
-                continue;
-            }
-            _ => continue,
-        };
-        *slot = read_table(ttf, x)?;
-    }
-    Ok(t)
-}
-
-fn read_table(ttf: &[u8], x: usize) -> Result<&[u8]> {
-    let offset = u32_at(ttf, x + 8).ok_or_else(go_panic)?;
-    let length = u32_at(ttf, x + 12).ok_or_else(go_panic)?;
-    // Go converts to int (64-bit): never negative.
-    let end = u64::from(offset) + u64::from(length);
-    if end > ttf.len() as u64 {
-        return Err(format_error(&format!(
-            "offset + length too large: {}",
-            offset.wrapping_add(length)
-        )));
-    }
-    ttf.get(offset as usize..end as usize).ok_or_else(go_panic)
-}
-
-/// `parseSubtables`: the best Unicode, else Microsoft, record among those `pred` accepts.
-fn parse_subtables(
-    table: &[u8],
-    name: &str,
-    mut offset: usize,
-    size: usize,
-    pred: impl Fn(&[u8]) -> bool,
-) -> Result<(usize, u32)> {
-    if table.len() < 4 {
-        return Err(format_error(&format!("{name} too short")));
-    }
-    let n = usize::from(u16_at(table, 2).ok_or_else(go_panic)?);
-    if table.len() < size * n + offset {
-        return Err(format_error(&format!("{name} too short")));
-    }
-    let mut best = None;
-    for _ in 0..n {
-        if pred(table.get(offset..).ok_or_else(go_panic)?) {
-            let pid_psid = u32_at(table, offset).ok_or_else(go_panic)?;
-            if pid_psid == 0x0000_0003 || pid_psid == 0x0000_0004 {
-                best = Some((offset, pid_psid >> 16));
-                break;
-            } else if pid_psid == 0x0003_0000 || pid_psid == 0x0003_0001 || pid_psid == 0x0003_000a
-            {
-                best = Some((offset, pid_psid >> 16));
-            }
-        }
-        offset += size;
-    }
-    best.ok_or_else(|| unsupported_feature(&format!("{name} encoding")))
-}
-
-fn parse_cmap(cmap: &[u8]) -> Result<()> {
-    let (sub, _) = parse_subtables(cmap, "cmap", 4, 8, |_| true)?;
-    let offset = i64::from(u32_at(cmap, sub + 4).ok_or_else(go_panic)?);
-    if offset <= 0 || offset > cmap.len() as i64 {
-        return Err(format_error("bad cmap offset"));
-    }
-    let offset = offset as usize;
-    match u16_at(cmap, offset).ok_or_else(go_panic)? {
-        4 => {
-            let language = u16_at(cmap, offset + 4).ok_or_else(go_panic)?;
-            if language != 0 {
-                return Err(unsupported_feature(&format!("language: {language}")));
-            }
-            let seg_count_x2 = usize::from(u16_at(cmap, offset + 6).ok_or_else(go_panic)?);
-            if seg_count_x2 % 2 == 1 {
-                return Err(format_error(&format!("bad segCountX2: {seg_count_x2}")));
-            }
-            // Go reads 4 arrays of segCount u16 after a 14-byte header and a 2-byte pad.
-            if offset + 16 + 4 * seg_count_x2 > cmap.len() {
-                return Err(go_panic());
-            }
-            Ok(())
-        }
-        12 => {
-            if u16_at(cmap, offset + 2).ok_or_else(go_panic)? != 0 {
-                let b = cmap.get(offset..offset + 4).ok_or_else(go_panic)?;
-                return Err(format_error(&format!(
-                    "cmap format: {:02x} {:02x} {:02x} {:02x}",
-                    b[0], b[1], b[2], b[3]
-                )));
-            }
-            let length = u32_at(cmap, offset + 4).ok_or_else(go_panic)?;
-            let language = u32_at(cmap, offset + 8).ok_or_else(go_panic)?;
-            if language != 0 {
-                return Err(unsupported_feature(&format!("language: {language}")));
-            }
-            let groups = u32_at(cmap, offset + 12).ok_or_else(go_panic)?;
-            if length != groups.wrapping_mul(12).wrapping_add(16) {
-                return Err(format_error("inconsistent cmap length"));
-            }
-            if offset as u64 + 16 + 12 * u64::from(groups) > cmap.len() as u64 {
-                return Err(go_panic());
-            }
-            Ok(())
-        }
-        f => Err(unsupported_feature(&format!("cmap format: {f}"))),
-    }
-}
-
-/// `(*truetype.Font).Name(id)`: "" when the name table has no usable record.
-fn truetype_name(ttf: &[u8], id: u16) -> String {
-    let Ok(t) = truetype_tables(ttf, 0) else {
-        return String::new();
-    };
-    let name = t.name;
-    let Ok((x, pid)) = parse_subtables(name, "name", 6, 12, |b| u16_at(b, 6) == Some(id)) else {
-        return String::new();
-    };
-    let (Some(base), Some(rel), Some(len)) =
-        (u16_at(name, 4), u16_at(name, x + 10), u16_at(name, x + 8))
-    else {
-        return String::new();
-    };
-    let start = usize::from(base.wrapping_add(rel));
-    let Some(src) = name.get(start..start + usize::from(len)) else {
-        return String::new();
-    };
-    if pid == 1 {
-        return src.iter().map(|&c| char::from(c)).collect();
-    }
-    if src.len() % 2 != 0 {
-        return String::new();
-    }
-    src.chunks(2)
-        .map(|c| {
-            let u = u16::from_be_bytes([c[0], c[1]]);
-            char::from_u32(u32::from(u)).unwrap_or('\u{FFFD}')
-        })
-        .collect()
-}
-
-/// `(*sfnt.Font).Name(nil, id)` for the cases this port reads: a Windows Unicode or
-/// Unicode-platform record (UTF-16BE), else a Macintosh Roman one; `None` when the font
-/// does not load or has no such record.
-fn sfnt_name(data: &[u8], id: u16) -> Option<String> {
-    if !loads(data) {
-        return None;
-    }
-    let off = if u32_at(data, 0)? == 0x7474_6366 {
-        return None; // sfnt.Parse rejects collections
-    } else {
-        0
-    };
-    let n = usize::from(u16_at(data, off + 4)?);
-    let mut name: &[u8] = &[];
-    for i in 0..n {
-        let x = off + 12 + 16 * i;
-        if data.get(x..x + 4)? == b"name" {
-            let o = u32_at(data, x + 8)? as usize;
-            let l = u32_at(data, x + 12)? as usize;
-            name = data.get(o..o + l)?;
-        }
-    }
-    let count = usize::from(u16_at(name, 2)?);
-    let base = usize::from(u16_at(name, 4)?);
-    let mut mac: Option<String> = None;
-    for i in 0..count {
-        let r = 6 + 12 * i;
-        let (pid, eid, nid) = (u16_at(name, r)?, u16_at(name, r + 2)?, u16_at(name, r + 6)?);
-        if nid != id {
-            continue;
-        }
-        let len = usize::from(u16_at(name, r + 8)?);
-        let start = base + usize::from(u16_at(name, r + 10)?);
-        let src = name.get(start..start + len)?;
-        if pid == 0 || (pid == 3 && (eid == 1 || eid == 10)) {
-            let units: Vec<u16> = src
-                .chunks(2)
-                .filter(|c| c.len() == 2)
-                .map(|c| u16::from_be_bytes([c[0], c[1]]))
-                .collect();
-            return Some(String::from_utf16_lossy(&units));
-        }
-        if pid == 1 && eid == 0 && mac.is_none() {
-            mac = Some(src.iter().map(|&c| char::from(c)).collect());
-        }
-    }
-    mac
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
@@ -770,9 +528,12 @@ mod tests {
 
     #[test]
     fn bundled_faces_parse_and_resolve() {
-        assert!(truetype_parse(ARIMO_REGULAR).is_ok());
-        assert!(truetype_parse(ARIMO_BOLD).is_ok());
-        assert_eq!(truetype_name(ARIMO_BOLD, 4), "Arimo Bold");
+        assert!(crate::freetype::parse(ARIMO_REGULAR).is_ok());
+        assert!(crate::freetype::parse(ARIMO_BOLD).is_ok());
+        assert_eq!(
+            crate::freetype::name(ARIMO_BOLD, 4).ok().as_deref(),
+            Some("Arimo Bold")
+        );
         let db = database(None);
         for (fam, weight) in [("Arial", 400), (BOLD_FAMILY, 700), ("Helvetica", 400)] {
             let q = fontdb::Query {
@@ -786,19 +547,5 @@ mod tests {
                 "{fam}"
             );
         }
-    }
-
-    #[test]
-    fn freetype_errors() {
-        assert_eq!(
-            truetype_parse(b"short").err().map(|e| e.to_string()),
-            Some("freetype: invalid TrueType format: TTF data is too short".into())
-        );
-        assert_eq!(
-            truetype_parse(b"OTTO\0\0\0\0\0\0\0\0\0\0")
-                .err()
-                .map(|e| e.to_string()),
-            Some("freetype: invalid TrueType format: bad TTF version".into())
-        );
     }
 }

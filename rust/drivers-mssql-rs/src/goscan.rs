@@ -30,9 +30,10 @@ impl<'a> Scan<'a> {
     }
 
     fn value(&self, i: usize) -> Result<&Value> {
-        self.row
-            .get(i)
-            .ok_or_else(|| Error::Unsupported(format!("scan of missing column {i}")))
+        // `new` checked the row's width against the destinations, and every caller scans
+        // an index below it.
+        static NULL: Value = Value::Null;
+        Ok(self.row.get(i).unwrap_or(&NULL))
     }
 
     fn scan_error(&self, i: usize, msg: &str) -> Result<Error> {
@@ -47,7 +48,7 @@ impl<'a> Scan<'a> {
     pub(crate) fn string(&self, i: usize) -> Result<String> {
         match self.value(i)? {
             Value::Null => Err(self.scan_error(i, "converting NULL to string is unsupported")?),
-            v => non_null_string(v),
+            v => non_null_string(v).map_err(|m| self.scan_error(i, &m).unwrap_or_else(|e| e)),
         }
     }
 
@@ -55,7 +56,9 @@ impl<'a> Scan<'a> {
     pub(crate) fn null_string(&self, i: usize) -> Result<Option<String>> {
         match self.value(i)? {
             Value::Null => Ok(None),
-            v => non_null_string(v).map(Some),
+            v => non_null_string(v)
+                .map(Some)
+                .map_err(|m| self.scan_error(i, &m).unwrap_or_else(|e| e)),
         }
     }
 
@@ -64,9 +67,25 @@ impl<'a> Scan<'a> {
         match self.value(i)? {
             Value::Null => Err(self.scan_error(i, "converting NULL to int is unsupported")?),
             Value::Int(n) => Ok(*n),
-            other => Err(Error::Unsupported(format!(
-                "scan of {other:?} into a Go int"
-            ))),
+            // convertAssign: asString, then strconv.ParseInt(s, 10, 64).
+            Value::Str(s) => match parse_go_int(s) {
+                Some(n) => Ok(n),
+                None => Err(self.scan_error(
+                    i,
+                    &format!(
+                        "converting driver.Value type string ({}) to a int: invalid syntax",
+                        quote(s)?
+                    ),
+                )?),
+            },
+            Value::Bool(b) => Err(self.scan_error(
+                i,
+                &format!("converting driver.Value type bool (\"{b}\") to a int: invalid syntax"),
+            )?),
+            Value::Other(what) => Err(self.scan_error(
+                i,
+                &format!("unsupported Scan, storing driver.Value type {what} into type *int"),
+            )?),
         }
     }
 
@@ -74,10 +93,7 @@ impl<'a> Scan<'a> {
     pub(crate) fn bool(&self, i: usize) -> Result<bool> {
         match self.value(i)? {
             Value::Null => Err(self.scan_error(i, "converting NULL to bool is unsupported")?),
-            Value::Bool(b) => Ok(*b),
-            other => Err(Error::Unsupported(format!(
-                "scan of {other:?} into a Go bool"
-            ))),
+            v => bool_value(v).map_err(|m| self.scan_error(i, &m).unwrap_or_else(|e| e)),
         }
     }
 
@@ -85,25 +101,53 @@ impl<'a> Scan<'a> {
     pub(crate) fn null_bool(&self, i: usize) -> Result<bool> {
         match self.value(i)? {
             Value::Null => Ok(false),
-            Value::Bool(b) => Ok(*b),
-            other => Err(Error::Unsupported(format!(
-                "scan of {other:?} into a Go sql.NullBool"
-            ))),
+            v => bool_value(v).map_err(|m| self.scan_error(i, &m).unwrap_or_else(|e| e)),
         }
     }
 }
 
-/// `convertAssign` of a non-NULL driver value into a Go string.
-fn non_null_string(v: &Value) -> Result<String> {
+/// `convertAssign` of a non-NULL driver value into a Go string (the error: its text).
+fn non_null_string(v: &Value) -> std::result::Result<String, String> {
     match v {
         Value::Str(s) => Ok(s.clone()),
         Value::Int(n) => Ok(n.to_string()),
         Value::Bool(b) => Ok(b.to_string()),
-        Value::Other(what) => Err(Error::Unsupported(format!(
-            "scan of a {what} value into a Go string"
-        ))),
-        Value::Null => Err(Error::Unsupported("NULL into a string".into())),
+        Value::Other(what) => Err(format!(
+            "unsupported Scan, storing driver.Value type {what} into type *string"
+        )),
+        Value::Null => Err("converting NULL to string is unsupported".into()),
     }
+}
+
+/// `driver.Bool.ConvertValue` of a non-NULL value (the error: its text).
+fn bool_value(v: &Value) -> std::result::Result<bool, String> {
+    match v {
+        Value::Bool(b) => Ok(*b),
+        Value::Int(0) => Ok(false),
+        Value::Int(1) => Ok(true),
+        Value::Int(n) => Err(format!("sql/driver: couldn't convert {n} into type bool")),
+        Value::Str(s) => match s.as_str() {
+            "1" | "t" | "T" | "TRUE" | "true" | "True" => Ok(true),
+            "0" | "f" | "F" | "FALSE" | "false" | "False" => Ok(false),
+            _ => Err(format!(
+                "sql/driver: couldn't convert {} into type bool",
+                quote(s).unwrap_or_default()
+            )),
+        },
+        Value::Other(what) => Err(format!(
+            "sql/driver: couldn't convert a {what} value into type bool"
+        )),
+        Value::Null => Err("sql/driver: couldn't convert <nil> (<nil>) into type bool".into()),
+    }
+}
+
+/// `strconv.ParseInt(s, 10, 64)`.
+fn parse_go_int(s: &str) -> Option<i64> {
+    let digits = s.strip_prefix(['+', '-']).unwrap_or(s);
+    if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    s.parse().ok()
 }
 
 #[cfg(test)]

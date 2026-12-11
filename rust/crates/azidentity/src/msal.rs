@@ -140,7 +140,7 @@ pub(crate) fn go_arch() -> &'static str {
 }
 
 /// `comm.addStdHeaders`.
-fn std_headers() -> Vec<(&'static str, String)> {
+pub(crate) fn std_headers() -> Vec<(&'static str, String)> {
     vec![
         ("Client-Request-Id", uuid4()),
         ("Return-Client-Request-Id", "false".to_string()),
@@ -178,7 +178,7 @@ fn check_status(url: &str, resp: Resp) -> MResult<Resp> {
 
 /// One MSAL HTTP call through the azcore pipeline; transport errors are
 /// `server response error:\n %w`.
-fn call(p: &Pipeline, req: Req<'_>) -> MResult<Resp> {
+pub(crate) fn call(p: &Pipeline, req: Req<'_>) -> MResult<Resp> {
     let url = req.url.clone();
     // comm.Client.do: a 30 s context for each call.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
@@ -1078,7 +1078,6 @@ fn path_escape(s: &str) -> String {
 pub(crate) struct UserRealm {
     pub(crate) account_type: String,
     /// The WS-Trust `AppliesTo` address (federated realms).
-    #[allow(dead_code)]
     pub(crate) cloud_audience_urn: String,
     pub(crate) federation_metadata_url: String,
 }

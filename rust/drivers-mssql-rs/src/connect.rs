@@ -59,13 +59,60 @@ impl Transport {
         }
     }
 
-    pub(crate) fn read_exact(&mut self, b: &mut [u8]) -> std::io::Result<()> {
+    fn read_some(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
         match self {
-            Transport::Plain(s) => s.read_exact(b),
-            Transport::GoTls(s) => s.read_exact(b),
-            Transport::Rustls(s) => s.read_exact(b),
-            Transport::Closed => Err(std::io::Error::other("connection closed")),
+            Transport::Plain(s) => s.read(b),
+            Transport::GoTls(s) => s.read(b),
+            Transport::Rustls(s) => s.read(b),
+            Transport::Closed => Ok(0),
         }
+    }
+
+    /// The TCP socket's addresses (under TLS too).
+    fn addrs(&self) -> Addrs {
+        match self {
+            Transport::Plain(s) => addrs_of(s),
+            Transport::GoTls(s) => s.get_ref().addrs,
+            Transport::Rustls(s) => s.sock.addrs,
+            Transport::Closed => None,
+        }
+    }
+
+    /// Go's text of a failed `op` (`read` / `write`) on the connection: the text a Go
+    /// layer below put in (`GoIoError`), else the socket's `net.OpError`.
+    pub(crate) fn io_error(&self, op: &str, e: &std::io::Error) -> Error {
+        if let Some(g) = e
+            .get_ref()
+            .and_then(|x| x.downcast_ref::<gohttp::tls::GoIoError>())
+        {
+            return match &g.0 {
+                gohttp::Error::Go(t) => Error::Go(t.clone()),
+                gohttp::Error::Unsupported(r) => Error::Unsupported(r.clone()),
+            };
+        }
+        if let Some(t) = crate::tls::handshake_error_text(e) {
+            return Error::Go(t);
+        }
+        op_error(self.addrs(), op, e)
+    }
+
+    /// `io.ReadFull` with Go's texts: `EOF` when nothing was read, `unexpected EOF` when
+    /// part was, the socket's error otherwise.
+    pub(crate) fn read_full(&mut self, b: &mut [u8]) -> std::result::Result<(), Error> {
+        let mut got = 0;
+        while got < b.len() {
+            match self.read_some(&mut b[got..]) {
+                Ok(0) => {
+                    return Err(Error::Go(
+                        if got == 0 { "EOF" } else { "unexpected EOF" }.into(),
+                    ));
+                }
+                Ok(n) => got += n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(self.io_error("read", &e)),
+            }
+        }
+        Ok(())
     }
 }
 
@@ -103,32 +150,33 @@ fn addrs_of(tcp: &TcpStream) -> Addrs {
 }
 
 /// Go's `net.OpError` text of a failed read or write on a connection with these addresses.
+/// (A connected socket always has both addresses: getsockname/getpeername on it cannot
+/// fail; the unspecified address stands in should the OS refuse.)
 fn op_error(addrs: Addrs, op: &str, e: &std::io::Error) -> Error {
-    let Some((l, r)) = addrs else {
-        return Error::Unsupported(format!("{op} error on a socket without addresses: {e}"));
-    };
+    let unspecified = std::net::SocketAddr::from(([0, 0, 0, 0], 0));
+    let (l, r) = addrs.unwrap_or((unspecified, unspecified));
     let prefix = format!(
         "{op} tcp {}->{}",
         gonet::ip::sockaddr_string(&l),
         gonet::ip::sockaddr_string(&r)
     );
-    if matches!(
-        e.kind(),
-        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-    ) && e.raw_os_error().is_none_or(|n| n == 11)
-    {
+    if gonet::is_deadline_error(e) {
         return Error::Go(format!("{prefix}: i/o timeout"));
     }
     match e.raw_os_error() {
-        Some(n) => Error::Go(format!("{prefix}: {op}: {}", gonet::errno::errno_text(n))),
-        None => Error::Unsupported(format!("{op} error: {e}")),
+        Some(n) => Error::Go(format!(
+            "{prefix}: {}: {}",
+            gonet::io_syscall(op),
+            gonet::errno::errno_text(n)
+        )),
+        None => Error::Go(format!("{prefix}: {e}")),
     }
 }
 
 fn go_io(e: Error) -> std::io::Error {
     let g = match e {
         Error::Go(m) => gohttp::Error::Go(m),
-        other => gohttp::Error::Unsupported(other.to_string()),
+        Error::Unsupported(r) => gohttp::Error::Unsupported(r),
     };
     std::io::Error::other(gohttp::tls::GoIoError(g))
 }
@@ -139,7 +187,7 @@ fn go_io(e: Error) -> std::io::Error {
 /// `encrypt=strict`.
 pub(crate) struct TdsSock {
     pub(crate) tcp: Option<TcpStream>,
-    addrs: Addrs,
+    pub(crate) addrs: Addrs,
     packet_size: usize,
     pub(crate) raw: bool,
     pending: Option<Vec<u8>>,
@@ -205,7 +253,8 @@ impl TdsSock {
         let tcp = self
             .tcp
             .as_mut()
-            .ok_or_else(|| Error::Unsupported("connection closed".into()))?;
+            // Only after the handshake hands the socket on; no read follows then.
+            .ok_or_else(|| Error::Go("use of closed network connection".into()))?;
         let addrs = self.addrs;
         let mut h = [0u8; 8];
         read_full(tcp, addrs, &mut h)?;
@@ -366,30 +415,29 @@ fn dial_tcp(cfg: &Config, deadline: Instant) -> Result<TcpStream> {
         // `%w` of a nil error when there was no address.
         return Err(wrap(last.as_deref().unwrap_or("%!w(<nil>)")));
     }
-    // Parallel dials: the first connection wins; Go reports the error that arrives last,
-    // so only an outcome every order agrees on is reproduced.
+    // Parallel dials: the first connection wins. Go reports the error that arrives last
+    // (a race); the port reports the error of the last address in dial order, one of Go's
+    // outcomes (deterministic, ADR-026).
     let (tx, rx) = std::sync::mpsc::channel();
-    for ip in &ips {
+    for (i, ip) in ips.iter().enumerate() {
         let (tx, d, a) = (tx.clone(), dialer(), addr(ip));
         std::thread::spawn(move || {
-            let _ = tx.send(d.dial("tcp", &a));
+            let _ = tx.send((i, d.dial("tcp", &a)));
         });
     }
     drop(tx);
     let mut errs = Vec::new();
-    for r in rx {
+    for (i, r) in rx {
         match r {
             Ok(s) => return Ok(s),
-            Err(e) => errs.push(e),
+            Err(e) => errs.push((i, e)),
         }
     }
-    match errs.first() {
-        Some(gonet::Error::Go(t)) if errs.iter().all(|e| e == &gonet::Error::Go(t.clone())) => {
-            Err(wrap(t))
-        }
-        _ => Err(Error::Unsupported(
-            "parallel dials (multiSubnetFailover) failed differently: Go reports the last".into(),
-        )),
+    errs.sort_by_key(|(i, _)| *i);
+    match errs.pop() {
+        Some((_, gonet::Error::Go(t))) => Err(wrap(&t)),
+        Some((_, gonet::Error::Unsupported(t))) => Err(Error::Unsupported(t)),
+        None => Err(wrap("%!w(<nil>)")),
     }
 }
 
@@ -439,6 +487,36 @@ fn go_to_upper(s: &str) -> Result<String> {
     Ok(azidentity::gostr::to_upper(s))
 }
 
+/// `strings.ToUpper` of Go bytes: each byte that does not start a valid UTF-8 sequence
+/// becomes U+FFFD (`strings.Map`), the rest is upper-cased rune by rune.
+fn go_to_upper_bytes(b: &[u8]) -> Result<Vec<u8>> {
+    if let Ok(t) = std::str::from_utf8(b) {
+        return Ok(go_to_upper(t)?.into_bytes());
+    }
+    let mut s = String::with_capacity(b.len() + 8);
+    let mut i = 0;
+    while i < b.len() {
+        let w = match b[i] {
+            0x00..=0x7f => 1,
+            0xc0..=0xdf => 2,
+            0xe0..=0xef => 3,
+            0xf0..=0xf7 => 4,
+            _ => 0,
+        };
+        match b.get(i..i + w).and_then(|c| std::str::from_utf8(c).ok()) {
+            Some(c) if w > 0 => {
+                s.push_str(c);
+                i += w;
+            }
+            _ => {
+                s.push(char::REPLACEMENT_CHARACTER);
+                i += 1;
+            }
+        }
+    }
+    Ok(go_to_upper(&s)?.into_bytes())
+}
+
 /// The SQL Server Browser reply (`parseInstances` / `parseDAC`): instance name -> port.
 type BrowserData = Vec<(Vec<u8>, Option<Vec<u8>>)>;
 
@@ -446,23 +524,19 @@ type BrowserData = Vec<(Vec<u8>, Option<Vec<u8>>)>;
 /// only logs it).
 fn get_instances(cfg: &Config, deadline: Instant) -> Result<BrowserData> {
     let dac = cfg.protocol == Protocol::Admin;
-    let ip = match gonet::ip::parse_addr(&cfg.host) {
-        Some((ip, zone)) if zone.is_empty() => ip,
-        Some(_) => {
-            return Err(Error::Unsupported(
-                "SQL Browser lookup of a zoned IPv6".into(),
-            ));
-        }
+    // DialContext("udp", JoinHostPort(host, "1434")): a zoned IPv6 literal keeps its zone.
+    let (ip, zone) = match gonet::ip::parse_addr(&cfg.host) {
+        Some((ip, zone)) => (ip, zone),
         None => match gonet::Dialer::default().lookup_ip(&cfg.host) {
             Ok(ips) => match ips.into_iter().next() {
-                Some(ip) => ip,
+                Some(ip) => (ip, String::new()),
                 None => return Ok(Vec::new()),
             },
             Err(gonet::Error::Go(_)) => return Ok(Vec::new()),
             Err(gonet::Error::Unsupported(t)) => return Err(Error::Unsupported(t)),
         },
     };
-    let target = gonet::ip::socket_addr(&ip, "", 1434);
+    let target = gonet::ip::socket_addr(&ip, &zone, 1434);
     let bind: std::net::SocketAddr = if ip.is4() {
         "0.0.0.0:0".parse().map_err(|_| malformed("bind"))?
     } else {
@@ -524,15 +598,7 @@ fn get_instances(cfg: &Config, deadline: Instant) -> Result<BrowserData> {
                         break;
                     }
                     let inst = dict.get(&b"InstanceName"[..]).cloned().unwrap_or_default();
-                    let key = match std::str::from_utf8(&inst) {
-                        Ok(t) => go_to_upper(t)?.into_bytes(),
-                        Err(_) if inst.iter().all(u8::is_ascii) => inst.clone(),
-                        Err(_) => {
-                            return Err(Error::Unsupported(
-                                "strings.ToUpper of a non-UTF-8 SQL Browser instance name".into(),
-                            ));
-                        }
-                    };
+                    let key = go_to_upper_bytes(&inst)?;
                     results.insert(key, std::mem::take(&mut dict));
                     continue;
                 }
@@ -570,8 +636,9 @@ fn parse_browser_data(data: &BrowserData, cfg: &mut Config) -> Result<()> {
             cfg.instance, cfg.host
         )));
     };
-    let text = String::from_utf8(text)
-        .map_err(|_| Error::Unsupported("a non-UTF-8 port from SQL Server Browser".into()))?;
+    // A port that is not UTF-8 fails ParseUint like any other bad text; its bytes are
+    // printed as Go prints them (ADR-018 escapes).
+    let text = schema_rs::gostr::from_go_bytes(&text).into_owned();
     match crate::dsn::parse_uint(&text, true, 16)? {
         Ok(p) => {
             cfg.port = p as u16;
@@ -644,11 +711,6 @@ impl Conn {
     /// [`Conn::connect`] with federated authentication (go-mssqldb's `Connector` from
     /// `NewSecurityTokenConnector` / `NewActiveDirectoryTokenConnector`).
     pub fn connect_with(cfg: &Config, mut fedauth: Option<&mut FedAuth>) -> Result<Conn> {
-        if cfg.column_encryption {
-            return Err(Error::Unsupported(
-                "columnencryption (Always Encrypted)".into(),
-            ));
-        }
         let mut conn = match connect_session(cfg.clone(), fedauth.as_deref_mut()) {
             Ok(c) => c,
             Err(Error::Go(e)) if !cfg.failover_partner.is_empty() => {
@@ -697,6 +759,7 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
             downgrade_after_first: false,
             reset_session: false,
             negotiated: Negotiated::None,
+            always_encrypted: false,
         };
         let mut tls_version = 0u16;
         let strict = p.encryption == Encryption::Strict;
@@ -775,10 +838,9 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
         let Some(enc) = resp.get(&1) else {
             return Err(Error::Go("encrypt negotiation failed".into()));
         };
+        // resp[PreloginENCRYPTION][0] of an empty option: Go panics (D7).
         let Some(&server_encrypt) = enc.first() else {
-            return Err(Error::Unsupported(
-                "an empty ENCRYPTION option (go-mssqldb panics)".into(),
-            ));
+            return Err(Error::Unsupported(godiag::crash::index_out_of_range(0, 0)));
         };
         if p.encryption == Encryption::Required
             && (server_encrypt == ENCRYPT_NOT_SUP || server_encrypt == ENCRYPT_OFF)
@@ -803,9 +865,11 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
             Some(other) => return Err(Error::Go(format!("provider {other} not found"))),
         };
         if auth.is_some() && p.epa_enabled && tls_version != 0 && tls_version != 0x0304 {
-            // GenerateCBTFromTLSUnique needs the TLS 1.2 Finished message (tls-unique).
-            return Err(Error::Unsupported(
-                "epa enabled (channel binding) over TLS 1.2".into(),
+            // GenerateCBTFromTLSUnique needs the TLS 1.2 client Finished message
+            // (tls-unique), which the rustls-based TLS stacks do not expose (OPEN: ledger P8).
+            return Err(Error::Go(
+                "epa enabled: NTLM channel binding over TLS 1.2 (tls-unique) is not implemented in this build of tbls; use TLS 1.3 (tlsmin=1.3) or epa enabled=false"
+                    .into(),
             ));
         }
 
@@ -819,15 +883,14 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
                 let mut d = vec![(FED_AUTH_LIBRARY_SECURITY_TOKEN << 1) | u8::from(fed_auth_echo)];
                 d.extend_from_slice(&(tok.len() as u32).to_le_bytes());
                 d.extend_from_slice(&tok);
-                feature_ext = fed_auth_feature(&d);
+                feature_ext = d;
                 sql_auth = false;
             }
             Some(FedAuth::Adal { workflow, .. }) => {
-                let d = vec![
+                feature_ext = vec![
                     (FED_AUTH_LIBRARY_ADAL << 1) | u8::from(fed_auth_echo),
                     *workflow,
                 ];
-                feature_ext = fed_auth_feature(&d);
                 sql_auth = false;
             }
             None => {
@@ -837,12 +900,26 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
                 }
             }
         }
+        // featureExts: FEDAUTH (its data above) and, with columnencryption, COLUMNENCRYPTION.
+        let mut exts: Vec<(u8, &[u8])> = Vec::new();
+        if fedauth.is_some() {
+            exts.push((0x02, &feature_ext));
+        }
+        if p.column_encryption {
+            exts.push((FEATURE_COLUMN_ENCRYPTION, &[0x01]));
+        }
+        let feature_ext = if exts.is_empty() {
+            Vec::new()
+        } else {
+            feature_exts(&exts)
+        };
         let login = login_packet(&p, packet_size, sql_auth, &sspi, &feature_ext)?;
         conn.send_message(PACK_LOGIN7, &login)?;
 
         let mut sess = SessionState {
             packet_size: conn.packet_size,
             routed: None,
+            always_encrypted: false,
         };
         let mut logged_in = false;
         while !logged_in {
@@ -862,11 +939,9 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
                         return Err(Error::Go("SQL Server had internal error".into()));
                     }
                     Token::Sspi(challenge) => {
+                        // auth.NextBytes on a nil authenticator: Go panics (D7).
                         let Some(a) = &auth else {
-                            return Err(Error::Unsupported(
-                                "an SSPI token without integrated authentication (go-mssqldb panics)"
-                                    .into(),
-                            ));
+                            return Err(Error::Unsupported(godiag::crash::nil_dereference()));
                         };
                         let reply = a.next_bytes(&challenge)?;
                         if !reply.is_empty() {
@@ -887,6 +962,7 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
                 }
             }
         }
+        conn.always_encrypted = sess.always_encrypted;
         let Some((server, port)) = sess.routed else {
             return Ok(conn);
         };
@@ -917,13 +993,26 @@ fn default_tls(host: &str) -> TlsSetup {
 }
 
 /// One FEDAUTH feature extension and the terminator (`featureExts.toBytes`).
+#[cfg(test)]
 fn fed_auth_feature(data: &[u8]) -> Vec<u8> {
-    let mut d = vec![0x02];
-    d.extend_from_slice(&(data.len() as u32).to_le_bytes());
-    d.extend_from_slice(data);
+    feature_exts(&[(0x02, data)])
+}
+
+/// `featureExts.toBytes`: each (id, data), then the terminator. Go ranges over a map; the
+/// port writes FEDAUTH before COLUMNENCRYPTION (one of Go's orders, ADR-026).
+fn feature_exts(exts: &[(u8, &[u8])]) -> Vec<u8> {
+    let mut d = Vec::new();
+    for (id, data) in exts {
+        d.push(*id);
+        d.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        d.extend_from_slice(data);
+    }
     d.push(0xFF);
     d
 }
+
+/// `featExtCOLUMNENCRYPTION` and its data (version 1: no enclave computations).
+const FEATURE_COLUMN_ENCRYPTION: u8 = 0x04;
 
 impl Conn {
     /// The TLS handshake (`tls.Client(..).Handshake()`), in PRELOGIN packets or, with
@@ -934,9 +1023,9 @@ impl Conn {
             // The server's handshake packets are up to 4096 bytes: go-mssqldb then fails
             // with "invalid packet size, it is longer than buffer size", or, when its
             // ClientHello is split over several small packets, with "EOF", depending on
-            // how the server receives them.
-            return Err(Error::Unsupported(
-                "TLS handshake with a packet size below 4096 (go-mssqldb fails nondeterministically)"
+            // how the server receives them. The port reports the first, Go's usual outcome.
+            return Err(Error::Go(
+                "TLS Handshake failed: cannot read handshake packet: invalid packet size, it is longer than buffer size"
                     .into(),
             ));
         }
@@ -951,22 +1040,23 @@ impl Conn {
             let config = crate::tls::skip_verify_config(setup.min_version, alpn)?;
             let name = crate::tls::server_name(&setup.server_name)?;
             let conn = rustls::ClientConnection::new(config, name)
-                .map_err(|e| Error::Unsupported(format!("TLS: {e}")))?;
+                .map_err(|e| failed(format!("tls: {e}")))?;
             let mut st = rustls::StreamOwned::new(conn, sock);
+            // A socket error carries Go's text (`GoIoError`); a TLS failure gets crypto/tls's.
+            let hs_err = |e: &std::io::Error| match crate::tls::handshake_error_text(e) {
+                Some(t) => failed(t),
+                None => match gohttp::tls::go_error_of(e) {
+                    gohttp::Error::Go(m) => failed(m),
+                    gohttp::Error::Unsupported(r) => Error::Unsupported(r),
+                },
+            };
             while st.conn.is_handshaking() {
                 if let Err(e) = st.conn.complete_io(&mut st.sock) {
-                    return Err(match gohttp::tls::go_error_of(&e) {
-                        gohttp::Error::Go(m) => failed(m),
-                        gohttp::Error::Unsupported(_) => Error::Unsupported(format!(
-                            "TLS handshake (Go prints its own crypto/tls error): {e}"
-                        )),
-                    });
+                    return Err(hs_err(&e));
                 }
             }
             if st.conn.wants_write() {
-                st.conn
-                    .complete_io(&mut st.sock)
-                    .map_err(|e| Error::Unsupported(format!("TLS handshake: {e}")))?;
+                st.conn.complete_io(&mut st.sock).map_err(|e| hs_err(&e))?;
             }
             let peers: Vec<Vec<u8>> = st
                 .conn
@@ -996,7 +1086,8 @@ impl Conn {
             }
             let c = gohttp::tls::client(sock, &t).map_err(|e| match e {
                 gohttp::Error::Go(m) => failed(m),
-                gohttp::Error::Unsupported(r) => Error::Unsupported(format!("TLS handshake: {r}")),
+                // gohttp's one remaining refusal (TLS 1.0/1.1, P5: awaiting the user).
+                gohttp::Error::Unsupported(r) => Error::Unsupported(r),
             })?;
             (
                 c.peer_certificates(),
@@ -1023,8 +1114,10 @@ impl Conn {
                 // certificate chain before VerifyConnection, so this is a guard.
                 return Err(Error::Unsupported(godiag::crash::index_out_of_range(0, 0)));
             };
-            let leaf = gohttp::x509::parse_certificate(leaf)
-                .map_err(|e| Error::Unsupported(format!("peer certificate: {e}")))?;
+            // crypto/tls parsed the chain during the handshake (and failed it there).
+            let leaf = gohttp::x509::parse_certificate(leaf).map_err(|e| {
+                failed(format!("tls: failed to parse certificate from server: {e}"))
+            })?;
             if leaf.subject_common_name != setup.server_name {
                 return Err(failed(format!(
                     "invalid certificate name {}, expected {}",
@@ -1182,6 +1275,22 @@ fn login_packet(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upper_cases_go_bytes() {
+        assert_eq!(
+            go_to_upper_bytes(b"sql\xffx").ok(),
+            Some("SQL\u{fffd}X".as_bytes().to_vec())
+        );
+        assert_eq!(
+            go_to_upper_bytes(b"\xe2\x82").ok(),
+            Some("\u{fffd}\u{fffd}".as_bytes().to_vec())
+        );
+        assert_eq!(
+            go_to_upper_bytes(b"\xc3\xa9").ok(),
+            Some("\u{c9}".as_bytes().to_vec())
+        );
+    }
 
     #[test]
     fn mangled_password() {

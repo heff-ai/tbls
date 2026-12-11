@@ -23,20 +23,16 @@
 //!   `connect:` errors (separate system calls), `net.OpError` texts;
 //! - [`ip`]: `net.IP`/`netip.Addr` parsing and formatting; [`errno`]: `syscall.Errno` texts.
 //!
-//! Behind the non-default switch [`conf::System::cgo_resolver`] (a `go build` with cgo and
-//! without `netgo`, the build the cases were first recorded with): [`cgo`], Go's cgo resolver
-//! (`cgo_unix.go`: what Go makes of `getaddrinfo`'s results and `EAI_*` errors, service-port
-//! lookups), and [`glibc`], glibc 2.39's `getaddrinfo` reproduced without calling libc's
-//! resolver (`resolv.conf` with `LOCALDOMAIN`/`RES_OPTIONS`/`HOSTALIASES`, `host.conf`,
-//! `nsswitch.conf` actions, the `files` and `dns` modules, modules `dlopen` cannot find, the
-//! `myhostname` and nss-mdns modules, RFC 3484 sorting with `/etc/gai.conf`, `/etc/services`).
-//! Nothing in tbls turns it on; its declines (other NSS modules, nscd, `_outbound`, ...) are
-//! unreachable in the default build.
+//! - [`port`]: `LookupPort` (Go's service table and `/etc/services`; libSystem first on
+//!   darwin), [`gosort`]: `slices.SortFunc` (SRV records with equal keys keep Go's order).
 //!
-//! Whatever this crate cannot reproduce exactly answers [`Error::Unsupported`] (the caller
-//! then declines): on Linux in the default build only DNS server addresses or socket
-//! failures it cannot express in Go's terms, a dial to an empty host (the local system) and
-//! networks other than TCP.
+//! Nothing here declines to Go (wave 11 P5, 2026-12-11). The cgo resolver of a `go build`
+//! without `netgo` (a glibc `getaddrinfo` reproduction behind `System::cgo_resolver`) was
+//! deleted: no caller ever set that switch (tbls' releases are `netgo` builds, ADR-021). A
+//! dial to an empty host dials the local system as Go does (`:port`), other network names
+//! get Go's `unknown network` text, DNS socket failures Go's `read`/`write` texts, a helper
+//! thread that panicked re-raises its panic, and the crate builds only for the release
+//! platforms (linux/darwin amd64/arm64, windows), so no platform can decline at run time.
 //!
 //! Proof (`tests/probes/netgo_probe.py`, 2026-12-11): 554 dials and lookups over 141
 //! configurations in mount/UTS namespaces (scripted DNS servers, replaced `/etc` files and
@@ -63,9 +59,10 @@
 //!   for `EAI_NONAME`/`EAI_NODATA`, `too many open files` for `EAI_SYSTEM` because Go never
 //!   reads errno there, `gai_strerror` otherwise); the dialer is the linux one with darwin's
 //!   socket setup (`setnonblock`, `IPV6_V6ONLY` errors ignored) and darwin's errno texts.
-//!   Declined: named ports, SRV/TXT lookups
-//!   (`res_nsearch`), IPv6 results with a scope id. Type-checked only (`cargo clippy --target
-//!   {x86_64,aarch64}-apple-darwin`); a run on a Mac is still needed.
+//!   Named ports go to libSystem's `getaddrinfo` first (`cgoLookupPort`), then Go's table;
+//!   SRV/TXT use Go's own DNS client on `/etc/resolv.conf` (`goLookupSRV`, as Go on darwin);
+//!   an IPv6 scope id becomes its interface name (`if_indextoname`). Type-checked only
+//!   (`cargo clippy --target {x86_64,aarch64}-apple-darwin`); a run on a Mac is still needed.
 //! - windows (`windows.rs`): tbls' windows releases are `netgo` builds, so lookups take Go's
 //!   own resolver with windows' inputs (the hosts file under `GetSystemDirectory()`, DNS
 //!   servers from `GetAdaptersAddresses`, `files,dns`), and the dialer is Go's Winsock one
@@ -74,8 +71,8 @@
 //!   tests in `windows.rs` still need a run on a windows machine (no CI, amended D11).
 //! - [`unix`]: `net.Dial("unix", name)` on all three (abstract names on linux and windows).
 
-// Off Linux most of the crate (glibc's resolver, the pure-Go resolver's DNS client) is
-// compiled but unreachable: darwin takes libSystem's resolver, other OSes decline.
+// Off Linux parts of the crate (the pure-Go resolver's host lookups) are compiled but
+// unreachable: darwin takes libSystem's resolver for host names.
 #![cfg_attr(
     not(target_os = "linux"),
     allow(dead_code, unused_imports, unused_variables, clippy::needless_return)

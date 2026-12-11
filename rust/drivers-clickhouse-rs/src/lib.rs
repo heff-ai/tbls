@@ -12,8 +12,9 @@
 //! # Ok::<(), schema_rs::Error>(())
 //! ```
 //!
-//! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()`, and
-//! `Unsupported(reason)` means the caller must fall back to the Go original.
+//! Errors are [`schema_rs::Error`]: `Go(msg)` is the Go `err.Error()` (exactly for the
+//! common errors; for obscure wire-level failures a text in Go's form). `Unsupported` only
+//! passes on what `gohttp` / `gonet` answer that way (a recorded Go crash, or TLS 1.0/1.1).
 
 #![forbid(unsafe_code)]
 
@@ -25,6 +26,7 @@ pub mod dsn;
 mod gostrconv;
 pub mod http;
 pub mod native;
+mod slog;
 mod wire;
 
 pub use clickhouse::{ClickHouse, Transport, connect};

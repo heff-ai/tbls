@@ -869,9 +869,14 @@ fn accept_failure(e: &std::io::Error) -> AcceptFailure {
     {
         use nix::errno::Errno;
         if let Some(n) = e.raw_os_error()
-            && [Errno::EMFILE, Errno::ENFILE, Errno::ETIMEDOUT, Errno::EAGAIN]
-                .iter()
-                .any(|x| *x as i32 == n)
+            && [
+                Errno::EMFILE,
+                Errno::ENFILE,
+                Errno::ETIMEDOUT,
+                Errno::EAGAIN,
+            ]
+            .iter()
+            .any(|x| *x as i32 == n)
         {
             return AcceptFailure::Temporary;
         }
@@ -909,7 +914,10 @@ fn std_log(msg: &str) {
         .unwrap_or(0);
     let stamp = gohttp::gotime::format_local_rfc3339(secs)
         .ok()
-        .and_then(|s| s.get(..19).map(|t| t.replacen('-', "/", 2).replacen('T', " ", 1)))
+        .and_then(|s| {
+            s.get(..19)
+                .map(|t| t.replacen('-', "/", 2).replacen('T', " ", 1))
+        })
         .unwrap_or_default();
     goslog::Sink::Stderr.write(format!("{stamp} {msg}\n").as_bytes());
 }
@@ -942,10 +950,7 @@ pub fn oauth_socket_read(
             Err(e) => {
                 logger.warn(
                     "auth_oauth.go:296",
-                    &format!(
-                        "error creating socket. {}",
-                        accept_error_text(listener, &e)
-                    ),
+                    &format!("error creating socket. {}", accept_error_text(listener, &e)),
                     None,
                 );
                 std::thread::sleep(deadline.saturating_duration_since(Instant::now()));
@@ -1025,6 +1030,29 @@ pub fn read_request_bytes(b: &[u8]) -> std::result::Result<Request, String> {
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+
+    /// Accept errors as Go's net/http server and `AcceptTCP` see them: retried silently,
+    /// retried after a standard-logger line, or returned with Go's `OpError` text.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn accept_errors_match_go() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let e = |n: i32| std::io::Error::from_raw_os_error(n);
+        assert!(matches!(accept_failure(&e(24)), AcceptFailure::Temporary)); // EMFILE
+        assert!(matches!(accept_failure(&e(23)), AcceptFailure::Temporary)); // ENFILE
+        assert!(matches!(accept_failure(&e(103)), AcceptFailure::Retry)); // ECONNABORTED
+        assert!(matches!(accept_failure(&e(4)), AcceptFailure::Retry)); // EINTR
+        assert!(matches!(accept_failure(&e(22)), AcceptFailure::Permanent)); // EINVAL
+        assert_eq!(
+            accept_error_text(&l, &e(24)),
+            format!("accept tcp 127.0.0.1:{port}: accept4: too many open files")
+        );
+        assert_eq!(
+            accept_error_text(&l, &e(9)),
+            format!("accept tcp 127.0.0.1:{port}: accept4: bad file descriptor")
+        );
+    }
 
     #[test]
     fn request_uri_parsing() {

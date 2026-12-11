@@ -26,6 +26,7 @@ pub mod internallog;
 pub mod keys;
 pub mod metadata;
 pub mod oauth2lib;
+pub mod rab;
 pub mod structs;
 pub mod token;
 
@@ -416,12 +417,14 @@ pub fn client_auth(service: Service, ctx: &Ctx) -> Result<ClientAuth> {
                 json: Some(c.json.clone()),
                 tp: Arc::new(oauth2lib::AuthAdapter(c.ts.clone())),
                 universe: authlib::Universe::Static(c.universe_domain.clone()),
+                rab: None,
             }
         } else if let Some(ts) = &imp_ts {
             authlib::Creds {
                 json: None,
                 tp: Arc::new(oauth2lib::AuthAdapter(ts.clone())),
                 universe: authlib::Universe::Default,
+                rab: None,
             }
         } else {
             let opts = match service {
@@ -527,9 +530,31 @@ impl ClientAuth {
             Service::Spanner => ("authorization", "x-goog-user-project"),
         };
         out.push((ka.to_string(), a));
+        // headers.SetAuthMetadata: the gRPC endpoint is the request URL.
+        if let Some(v) = self.regional_access_boundary(match self.service {
+            Service::Bigquery => "https://bigquery.googleapis.com/bigquery/v2/",
+            Service::Spanner => "spanner.googleapis.com:443",
+        }) {
+            let k = match self.service {
+                Service::Bigquery => "X-Allowed-Locations",
+                Service::Spanner => "x-allowed-locations",
+            };
+            out.push((k.to_string(), v));
+        }
         if let Some(qp) = self.quota_project() {
             out.push((kq.to_string(), qp.to_string()));
         }
         Ok(out)
+    }
+
+    /// The `x-allowed-locations` value `headers.SetAuthHeader` / `SetAuthMetadata` add for
+    /// a request to `req_url` (Regional Access Boundary, `GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED`):
+    /// None until the background lookup has succeeded (call after
+    /// [`ClientAuth::authorization`], with the same cached token).
+    pub fn regional_access_boundary(&self, req_url: &str) -> Option<String> {
+        let creds = self.creds.as_ref()?;
+        let rab = creds.rab.as_ref()?;
+        let token = creds.tp.token().ok()?;
+        Some(rab.header_value(req_url, &token)).filter(|v| !v.is_empty())
     }
 }

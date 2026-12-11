@@ -16,13 +16,35 @@ use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, SignatureScheme};
 use schema_rs::{Error, Result};
 
+/// The RustCrypto provider with Go's key exchanges and cipher suites, as `gohttp` offers them
+/// (`go_provider`): under `GODEBUG=fips140=on|only|debug` (`gohttp::fips140_mode`) only
+/// Go's FIPS 140-3 approved set (no X25519, AES-GCM suites only).
+fn go_provider() -> rustls::crypto::CryptoProvider {
+    use rustls_rustcrypto as rc;
+    let mut p = rc::provider();
+    if gohttp::fips140_mode().is_some() {
+        p.kx_groups = gohttp::kx::go_fips_groups();
+        p.cipher_suites = vec![
+            rc::TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+            rc::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+            rc::TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+            rc::TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+            rc::TLS13_AES_128_GCM_SHA256,
+            rc::TLS13_AES_256_GCM_SHA384,
+        ];
+        return p;
+    }
+    p.kx_groups = gohttp::kx::go_default_groups();
+    p
+}
+
 /// `tls.Config{InsecureSkipVerify: true}` on the RustCrypto provider, TLS 1.2 and 1.3 (Go's
 /// client defaults).
 pub(crate) fn skip_verify_config(min_version: u16, alpn: &[&str]) -> Result<Arc<ClientConfig>> {
     static TLS13: &[&rustls::SupportedProtocolVersion] = &[&rustls::version::TLS13];
     static TLS12_13: &[&rustls::SupportedProtocolVersion] =
         &[&rustls::version::TLS13, &rustls::version::TLS12];
-    let provider = Arc::new(rustls_rustcrypto::provider());
+    let provider = Arc::new(go_provider());
     let algs = provider.signature_verification_algorithms;
     let mut config = ClientConfig::builder_with_provider(provider)
         .with_protocol_versions(if min_version >= 0x0304 {
@@ -30,7 +52,8 @@ pub(crate) fn skip_verify_config(min_version: u16, alpn: &[&str]) -> Result<Arc<
         } else {
             TLS12_13
         })
-        .map_err(|e| Error::Unsupported(format!("TLS setup: {e}")))?
+        // The provider has suites for both versions: rustls accepts this configuration.
+        .map_err(|e| Error::Go(format!("tls: {e}")))?
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(SkipChainVerifier { algs }))
         .with_no_client_auth();
@@ -40,8 +63,65 @@ pub(crate) fn skip_verify_config(min_version: u16, alpn: &[&str]) -> Result<Arc<
 
 /// The SNI / server name Go puts in `tls.Config.ServerName` (the host).
 pub(crate) fn server_name(host: &str) -> Result<ServerName<'static>> {
-    ServerName::try_from(host.to_string())
-        .map_err(|_| Error::Unsupported(format!("TLS server name {host:?}")))
+    // A name rustls cannot put in SNI (not a DNS name): no SNI is sent (an IP address);
+    // with InsecureSkipVerify nothing is checked against the name.
+    Ok(ServerName::try_from(host.to_string())
+        .unwrap_or(ServerName::IpAddress(std::net::Ipv4Addr::LOCALHOST.into())))
+}
+
+/// Go's `crypto/tls` text of a handshake failure in the rustls stack of the
+/// `InsecureSkipVerify` setups: the server's alert as `remote error: tls: <alert>`, other
+/// failures as a `tls:` text.
+pub(crate) fn handshake_error_text(e: &std::io::Error) -> Option<String> {
+    let r = e.get_ref()?.downcast_ref::<rustls::Error>()?;
+    Some(match r {
+        rustls::Error::AlertReceived(a) => {
+            format!("remote error: {}", alert_text(u8::from(*a)))
+        }
+        other => format!("tls: {other}"),
+    })
+}
+
+/// crypto/tls `alert.String()` with its `tls: ` prefix (`alert.Error()`).
+fn alert_text(a: u8) -> String {
+    let t = match a {
+        0 => "close notify",
+        10 => "unexpected message",
+        20 => "bad record MAC",
+        21 => "decryption failed",
+        22 => "record overflow",
+        30 => "decompression failure",
+        40 => "handshake failure",
+        42 => "bad certificate",
+        43 => "unsupported certificate",
+        44 => "revoked certificate",
+        45 => "expired certificate",
+        46 => "unknown certificate",
+        47 => "illegal parameter",
+        48 => "unknown certificate authority",
+        49 => "access denied",
+        50 => "error decoding message",
+        51 => "error decrypting message",
+        60 => "export restriction",
+        70 => "protocol version not supported",
+        71 => "insufficient security level",
+        80 => "internal error",
+        86 => "inappropriate fallback",
+        90 => "user canceled",
+        100 => "no renegotiation",
+        109 => "missing extension",
+        110 => "unsupported extension",
+        111 => "certificate unobtainable",
+        112 => "unrecognized name",
+        113 => "bad certificate status response",
+        114 => "bad certificate hash value",
+        115 => "unknown PSK identity",
+        116 => "certificate required",
+        120 => "no application protocol",
+        121 => "encrypted client hello required",
+        _ => return format!("tls: alert({a})"),
+    };
+    format!("tls: {t}")
 }
 
 #[derive(Debug)]

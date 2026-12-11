@@ -420,6 +420,7 @@ pub fn log_create_transport(
         "createTransport: will perform OCSP validation",
         None,
     );
+    crate::ocsp::Validator::log_new(cfg, lg);
     log_base_transport(lg, Some(cfg), kind)
 }
 

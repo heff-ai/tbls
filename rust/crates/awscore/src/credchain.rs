@@ -381,7 +381,14 @@ fn login_provider(cfg: &ClientCfg, session: &str, sources: Vec<&'static str>) ->
         .map(|b| format!("{b:02x}"))
         .collect();
     let path = gosys::filepath::join(&[&dir, &format!("{h}.json")]);
-    Ok(cached(CredSpec::Login { path, sources }, 0))
+    Ok(cached(
+        CredSpec::Login {
+            path,
+            signin: snapshot(cfg, None),
+            sources,
+        },
+        0,
+    ))
 }
 
 fn imds_provider(cfg: &ClientCfg, sources: Vec<&'static str>) -> CredSpec {

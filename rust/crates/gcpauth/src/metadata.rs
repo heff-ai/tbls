@@ -246,6 +246,7 @@ pub fn project_id(ctx: &Ctx) -> Result<String, MdError> {
 }
 
 /// `internal.ComputeUniverseDomainProvider` (once per provider).
+#[derive(Debug)]
 pub struct ComputeUniverseDomain {
     once: std::sync::OnceLock<Result<String, MdError>>,
 }

@@ -81,9 +81,12 @@ directives, repeated attributes, CDATA outside the root, invalid UTF-8 / illegal
 a section without a name (sorted, D8); `HOME` unknown (`""`); non-UTF-8 environment values
 (paths keep their bytes through `env::os_path`, texts show U+FFFD) and bodies (U+FFFD);
 endpoint discovery (deterministic: the regular endpoint); negative `max_attempts`; SSO cache
-numbers beyond `float64` (document ignored, as Go). Open (an error with a meaningful text,
-not a decline): refreshing an expired `aws login` session (`signin:CreateOAuth2Token` with a
-DPoP proof) — see `rust/research/feature-parity-ledger.md` (P6).
+numbers beyond `float64` (document ignored, as Go); refreshing an expired `aws login` session
+(`login.rs`: `signin:CreateOAuth2Token` v1.13.1, restJson1, anonymous, its endpoint rules in
+`endpoints::resolve_signin`, an ES256 DPoP proof per attempt signed with the session's
+`dpopKey`, logincreds' `AccessDeniedException` texts, the token validated and written back
+`0600`; a `dpopKey` that is not PEM is Go's nil-dereference crash, D7) — see
+`rust/research/feature-parity-ledger.md` (P6).
 
 ## Platforms
 

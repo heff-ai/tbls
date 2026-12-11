@@ -10,46 +10,16 @@ pub fn go_err(msg: impl Into<String>) -> Error {
     Error::Go(msg.into())
 }
 
-/// The errnos a file or directory operation commonly meets (the running OS's numbers and
-/// texts, from `gosys`; on windows only `ENOENT`/`ENOTDIR`, file and path not found, match).
-fn known_errnos() -> [i64; 13] {
-    use gosys::errno::consts::*;
-    [
-        EPERM,
-        ENOENT,
-        EIO,
-        EACCES,
-        EEXIST,
-        ENOTDIR,
-        EISDIR,
-        EMFILE,
-        ENOSPC,
-        EROFS,
-        ENAMETOOLONG,
-        ELOOP,
-        EDQUOT,
-    ]
-}
-
-/// Go `&PathError{Op: op, Path: path, Err: errno}.Error()`; an errno this port does not
-/// know is [`Error::Unsupported`].
+/// Go `&PathError{Op: op, Path: path, Err: errno}.Error()` for a Rust I/O error of the same
+/// system call (Go's `EINVAL` for a path with a NUL byte).
 pub fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
-    if path.contains('\0') {
-        // Not a system call error in Rust; the callers refuse NUL bytes before (EINVAL).
-        return Error::Unsupported(format!("{op} {path}: {e}"));
-    }
-    match gosys::oserror::path_error(op, path, e, &known_errnos()) {
-        Ok(t) => go_err(t),
-        Err(r) => Error::Unsupported(r),
-    }
+    go_err(gosys::oserror::path_error_any(op, path, e).unwrap_or_else(|t| t))
 }
 
 /// Go `&PathError{Op, Path, Err: errno}` for an errno Go picks itself.
 fn errno_error(op: &str, path: &str, errno: i64) -> Error {
-    match gosys::errno::errno_text(errno) {
-        Some(t) => go_err(gosys::oserror::path_error_text(op, path, &t)),
-        None => Error::Unsupported(format!("{op} {path}: errno {errno}")),
-    }
+    let text = gosys::errno::errno_text(errno).unwrap_or_else(|| format!("errno {errno}"));
+    go_err(gosys::oserror::path_error_text(op, path, &text))
 }
 
 /// The OS path of a Go path; in an escaped run (`config_rs::argbytes`) the bytes its escapes

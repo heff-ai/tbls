@@ -1,0 +1,52 @@
+"""Wave 11 P8: Go ./tbls vs the Rust front door for SQL Server paths that used to fall back.
+
+Run from a scratch directory: python3 w11_p8_ms.py <repo root> [filter]
+Needs the compose SQL Server 2019 (localhost:11433, testdb). TBLS_RUST_NO_FALLBACK=1 makes
+a Go fallback an error. Compared: exit code, stdout, stderr (local ports masked).
+"""
+import os, re, subprocess, sys
+
+root = sys.argv[1]
+flt = sys.argv[2] if len(sys.argv) > 2 else ""
+GO = os.path.join(root, "tbls")
+RS = os.path.join(root, "rust/app/target/debug/tbls")
+U = "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb"
+CASES = [
+    ("plain", ["out", "-t", "json", U], {}),
+    ("ae", ["out", "-t", "json", U + "?columnencryption=true"], {}),
+    ("ae-md", ["out", "-t", "md", U + "?columnencryption=true&encrypt=true"], {}),
+    ("ae-false", ["out", "-t", "json", U + "?columnencryption=false"], {}),
+    ("packet-512", ["out", "-t", "json", U + "?packet+size=512"], {}),
+    ("packet-512-disable", ["out", "-t", "json", U + "?packet+size=512&encrypt=disable"], {}),
+    ("fips-on", ["out", "-t", "json", U], {"GODEBUG": "fips140=on"}),
+    ("fips-on-encrypt", ["out", "-t", "json", U + "?encrypt=true"], {"GODEBUG": "fips140=on"}),
+    ("dial-huge", ["out", "-t", "json", U + "?dial+timeout=18446744073709551615"], {}),
+    ("conn-huge", ["out", "-t", "json", U + "?connection+timeout=9223372037"], {}),
+    ("tz-zoneinfo", ["out", "-t", "json", U + "?timezone=Asia/Tokyo"], {"ZONEINFO": "/nonexistent.zip"}),
+    ("tz-bad-zoneinfo", ["out", "-t", "json", U + "?timezone=Nope/Zone"], {"ZONEINFO": "/nonexistent.zip"}),
+    ("cn-colon", ["out", "-t", "json", U + "?encrypt=true&hostnameincertificate=a:b&certificate=/nonexistent.pem"], {}),
+    ("multisubnet", ["out", "-t", "json", "ms://SA:MSSQLServer-Passw0rd@localhost:1/testdb?multisubnetfailover=true"], {}),
+    ("pct-ff-password", ["out", "-t", "json", "ms://SA:MSSQLServer-Passw0rd@localhost:11433/testdb?app+name=%ff%fe"], {}),
+]
+PORT = re.compile(rb"(127\.0\.0\.1|\[::1\]):\d+->")
+
+def run(exe, args, env):
+    e = dict(os.environ, TBLS_RUST_NO_FALLBACK="1")
+    e.update(env)
+    p = subprocess.run([exe] + args, capture_output=True, env=e, timeout=120)
+    return p.returncode, PORT.sub(rb"\1:P->", p.stdout), PORT.sub(rb"\1:P->", p.stderr)
+
+same = diff = 0
+for name, args, env in CASES:
+    if flt and flt not in name:
+        continue
+    g, r = run(GO, args, env), run(RS, args, env)
+    if g == r:
+        same += 1
+        print("same", name, "exit", g[0], (g[1] or g[2])[:80])
+    else:
+        diff += 1
+        print("DIFF", name, "exit", g[0], r[0])
+        print("   go:", (g[1] + g[2])[:400])
+        print("   rs:", (r[1] + r[2])[:400])
+print(f"{same} same, {diff} different")

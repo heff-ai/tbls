@@ -253,6 +253,72 @@ impl Signer {
     }
 }
 
+/// `x509.ParseECPrivateKey(der)` (SEC 1); the error is Go's text.
+pub fn parse_ec_private_key(der: &[u8]) -> Result<Signer, String> {
+    parse_ec(der, None)
+}
+
+/// `big.Int.Bytes()`: big-endian, without leading zeros.
+fn trim_zeros(b: &[u8]) -> Vec<u8> {
+    let i = b.iter().position(|&c| c != 0).unwrap_or(b.len());
+    b.get(i..).unwrap_or_default().to_vec()
+}
+
+/// What an ECDSA signature fixed to `size`-byte halves gives (`r.FillBytes`, `s.FillBytes`).
+pub enum RawSig {
+    Ok(Vec<u8>),
+    /// A half does not fit: Go's `FillBytes` panics (`math/big: buffer too small to fit
+    /// value`).
+    TooSmall,
+}
+
+impl Signer {
+    /// The public point of an EC key as `key.X.Bytes()`, `key.Y.Bytes()`.
+    pub fn ec_public_xy(&self) -> Option<(Vec<u8>, Vec<u8>)> {
+        // The uncompressed SEC 1 point: 0x04 || X || Y.
+        let sec1: Vec<u8> = match self {
+            Signer::P224(k) => k
+                .verifying_key()
+                .to_encoded_point(false)
+                .as_bytes()
+                .to_vec(),
+            Signer::P256(k) => k.verifying_key().to_sec1_point(false).as_bytes().to_vec(),
+            Signer::P384(k) => k.verifying_key().to_sec1_point(false).as_bytes().to_vec(),
+            Signer::P521(k) => k.verifying_key().to_sec1_point(false).as_bytes().to_vec(),
+            _ => return None,
+        };
+        let xy = sec1.get(1..)?;
+        let (x, y) = xy.split_at(xy.len() / 2);
+        Some((trim_zeros(x), trim_zeros(y)))
+    }
+
+    /// `ecdsa.Sign(rand, key, sha256(data))` with `r` and `s` written into `size` bytes each
+    /// (JWS ES256 form). Signatures are RFC 6979 deterministic (Go's are randomized: both
+    /// verify the same way).
+    pub fn sign_sha256_raw(&self, data: &[u8], size: usize) -> Result<RawSig, String> {
+        let der = match self {
+            Signer::P224(_) | Signer::P256(_) | Signer::P384(_) | Signer::P521(_) => {
+                self.sign_sha256(data)?
+            }
+            _ => return Err("not an ECDSA key".into()),
+        };
+        // SEQUENCE { INTEGER r, INTEGER s }
+        let (seq, _) = want(&der, 0x30)?;
+        let (r, rest) = want(seq, 0x02)?;
+        let (sv, _) = want(rest, 0x02)?;
+        let mut out = Vec::with_capacity(size * 2);
+        for v in [r, sv] {
+            let v = trim_zeros(v);
+            if v.len() > size {
+                return Ok(RawSig::TooSmall);
+            }
+            out.extend(std::iter::repeat_n(0u8, size - v.len()));
+            out.extend_from_slice(&v);
+        }
+        Ok(RawSig::Ok(out))
+    }
+}
+
 /// One DER TLV: tag, contents, rest.
 fn tlv(b: &[u8]) -> Result<(u8, &[u8], &[u8]), String> {
     let short = || "asn1: syntax error: data truncated".to_string();

@@ -145,9 +145,14 @@ base credentials of every type and non-default universes; non-UTF-8 env values (
 `APPDATA`, `GOOGLE_APPLICATION_CREDENTIALS` keep their bytes), bodies and form values;
 `HOME` unset (`user.Current`); `%`/`?`/`#` in metadata suffixes and principals; lifetimes
 beyond `time.Duration`; `GOOGLE_API_GO_EXPERIMENTAL_{ENABLE,DISABLE}_NEW_AUTH_LIB` (ignored,
-as tbls' path). Open (errors with meaningful texts, they need a client certificate in
-`crates/gohttp`): mTLS / S2A / DirectPath endpoints, the X.509 external-account source, and
-Regional Access Boundary — see `rust/research/feature-parity-ledger.md` (P6).
+as tbls' path); Regional Access Boundary (`rab.rs`, `GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED`:
+the per-credential lookup configs and their construction errors, the background lookup with
+Go's retry/cooldown/cache, `x-allowed-locations` on Spanner requests and through
+`ClientAuth::regional_access_boundary` for the BigQuery transport). Open (errors with
+meaningful texts; Go succeeds there, so they still break feature parity): the client
+certificate (mTLS) towards the API endpoints and `GOOGLE_API_USE_MTLS_ENDPOINT=always`, S2A,
+DirectPath on Compute Engine and the X.509 external-account source — see
+`rust/research/feature-parity-ledger.md` (P6).
 
 ## Proof (ADR-008)
 

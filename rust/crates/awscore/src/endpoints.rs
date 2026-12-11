@@ -1,7 +1,7 @@
 //! Endpoint resolution as aws-sdk-go-v2 does it: the partitions table and rule functions
 //! (`internal/endpoints/awsrulesfn` v1.48.0, `smithy-go/endpoints/private/rulesfn`), the
 //! binary-decision-diagram evaluator (`smithy-go/endpoints/private/bdd`) and the generated
-//! rule sets of DynamoDB v1.74.0, STS v1.52.0, SSO v1.39.5 and SSO OIDC v1.44.5 (node tables
+//! rule sets of DynamoDB v1.74.0, STS v1.52.0, SSO v1.39.5, SSO OIDC v1.44.5 and Signin v1.13.1 (node tables
 //! and condition/result functions copied from their `endpoints.go`).
 
 use gohttp::url;
@@ -592,6 +592,104 @@ pub fn resolve_sso_like(host: &str, p: &Params) -> EpResult {
         10 => rule_err("DualStack is enabled but this partition does not support DualStack"),
         11 => ep(format!("https://{plain}.{region}.{}", pt.dns_suffix)),
         12 => rule_err("Invalid Configuration: Missing Region"),
+        n => Err(format!("endpoint rule error, invalid result index: {n}")),
+    }
+}
+
+static SIGNIN_NODES: [i32; 120] = [
+    -1, 1, -1, 0, 6, 3, 2, 36, 4, 4, 5, 100000027, 6, 100000004, 100000027, 1, 29, 7, 2, 36, 8, 3,
+    9, 31, 4, 22, 10, 5, 19, 11, 7, 21, 12, 8, 100000007, 13, 10, 100000008, 14, 12, 100000009, 15,
+    13, 100000010, 16, 14, 100000011, 17, 15, 100000012, 18, 16, 100000013, 100000016, 6,
+    100000005, 20, 7, 21, 100000006, 17, 100000024, 100000025, 6, 100000004, 23, 7, 27, 24, 9,
+    100000014, 25, 10, 100000015, 26, 11, 100000022, 100000023, 11, 28, 100000021, 17, 100000020,
+    100000021, 2, 35, 30, 3, 39, 31, 4, 32, 100000027, 6, 100000004, 33, 7, 100000027, 34, 9,
+    100000014, 100000027, 3, 39, 36, 4, 38, 37, 7, 100000018, 100000019, 6, 100000004, 100000017,
+    5, 100000001, 40, 8, 100000002, 100000003,
+];
+
+/// Signin v1.13.1 `resolver.ResolveEndpoint` for `CreateOAuth2Token` (`IsControlPlane`
+/// false, `IsOAuthEndpoint` unset).
+pub fn resolve_signin(p: &Params) -> EpResult {
+    let region = p.region.clone().unwrap_or_default();
+    let mut part: Option<Partition> = None;
+    let r = evaluate(&SIGNIN_NODES, 2, |idx| {
+        let pt = || part.clone().unwrap_or_else(|| get_partition(""));
+        match idx {
+            0 => p.region.is_some(),
+            1 => false,
+            2 => p.endpoint.is_some(),
+            3 => {
+                part = Some(get_partition(&region));
+                true
+            }
+            4 => p.use_fips,
+            5 => pt().name == "aws",
+            6 => false,
+            7 => p.use_dual_stack,
+            8 => pt().name == "aws-cn",
+            9 => region == "us-gov-west-1",
+            10 => pt().name == "aws-us-gov",
+            11 => pt().supports_fips,
+            12 => pt().name == "aws-iso",
+            13 => pt().name == "aws-iso-b",
+            14 => pt().name == "aws-iso-f",
+            15 => pt().name == "aws-iso-e",
+            16 => pt().name == "aws-eusc",
+            17 => pt().supports_dual_stack,
+            _ => false,
+        }
+    });
+    let pt = part.unwrap_or_else(|| get_partition(""));
+    let with_region = |mut e: Endpoint| {
+        e.signing_region = Some(region.clone());
+        e
+    };
+    match r {
+        0 => no_match(),
+        1 => ep(format!("https://signin.{region}.api.aws")).map(with_region),
+        2 => ep(format!(
+            "https://signin.{region}.api.amazonwebservices.com.cn"
+        ))
+        .map(with_region),
+        3 => ep(format!(
+            "https://signin.{region}.{}",
+            pt.dual_stack_dns_suffix
+        ))
+        .map(with_region),
+        4 => rule_err(
+            "FIPS endpoints are not supported for OAuth operations. Disable FIPS or use a non-OAuth operation.",
+        ),
+        5 => ep(format!("https://{region}.oauth.signin.aws")).map(with_region),
+        6 => ep(format!("https://{region}.signin.aws.amazon.com")),
+        7 => ep(format!("https://{region}.signin.amazonaws.cn")),
+        8 => ep(format!("https://{region}.signin.amazonaws-us-gov.com")),
+        9 => ep(format!("https://{region}.signin.c2shome.ic.gov")),
+        10 => ep(format!("https://{region}.signin.sc2shome.sgov.gov")),
+        11 => ep(format!("https://{region}.signin.csphome.hci.ic.gov")),
+        12 => ep(format!("https://{region}.signin.csphome.adc-e.uk")),
+        13 => ep(format!("https://{region}.signin.amazonaws-eusc.eu")),
+        14 => ep("https://signin-fips.amazonaws-us-gov.com".to_string()),
+        15 => ep(format!("https://{region}.signin-fips.amazonaws-us-gov.com")),
+        16 => ep(format!("https://{region}.signin.{}", pt.dns_suffix)),
+        17 => rule_err("Invalid Configuration: FIPS and custom endpoint are not supported"),
+        18 => rule_err("Invalid Configuration: Dualstack and custom endpoint are not supported"),
+        19 => ep(p.endpoint.clone().unwrap_or_default()),
+        20 => ep(format!(
+            "https://signin-fips.{region}.{}",
+            pt.dual_stack_dns_suffix
+        )),
+        21 => rule_err(
+            "FIPS and DualStack are enabled, but this partition does not support one or both",
+        ),
+        22 => ep(format!("https://signin-fips.{region}.{}", pt.dns_suffix)),
+        23 => rule_err("FIPS is enabled but this partition does not support FIPS"),
+        24 => ep(format!(
+            "https://signin.{region}.{}",
+            pt.dual_stack_dns_suffix
+        )),
+        25 => rule_err("DualStack is enabled but this partition does not support DualStack"),
+        26 => ep(format!("https://signin.{region}.{}", pt.dns_suffix)),
+        27 => rule_err("Invalid Configuration: Missing Region"),
         n => Err(format!("endpoint rule error, invalid result index: {n}")),
     }
 }

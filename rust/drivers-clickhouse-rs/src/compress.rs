@@ -1,6 +1,7 @@
 //! ClickHouse's compressed-block framing (ch-go `compress`): a 16-byte CityHash128 (v1.0.2)
 //! checksum, a method byte, the compressed size (with the 9-byte header) and the data size,
-//! then the payload. Reading: LZ4 and none (ZSTD is `Unsupported`); writing: LZ4.
+//! then the payload. Reading: LZ4 (and LZ4HC), ZSTD (`ruzstd`) and none, with ch-go's
+//! error texts; writing: LZ4.
 //!
 //! The LZ4 blocks written are valid but literal-only, so their bytes differ from
 //! pierrec/lz4's; the server decodes either the same way (only the client's empty data
@@ -16,8 +17,8 @@ const METHOD_NONE: u8 = 0x02;
 const METHOD_LZ4: u8 = 0x82;
 const METHOD_ZSTD: u8 = 0x90;
 
-fn unsupported(msg: impl Into<String>) -> Error {
-    Error::Unsupported(msg.into())
+fn bad(msg: impl Into<String>) -> Error {
+    Error::Go(msg.into())
 }
 
 /// `city.CH128` as (low, high).
@@ -63,11 +64,11 @@ fn lz4_literals(data: &[u8]) -> Vec<u8> {
 
 /// LZ4 block decompression into exactly `size` bytes.
 fn lz4_decode(src: &[u8], size: usize) -> Result<Vec<u8>> {
-    let bad = || unsupported("LZ4: corrupt block");
+    let corrupt = || bad("uncompress: lz4: invalid source or destination buffer too short");
     let mut out: Vec<u8> = Vec::with_capacity(size);
     let mut i = 0usize;
     let byte = |i: &mut usize| -> Result<u8> {
-        let b = *src.get(*i).ok_or_else(bad)?;
+        let b = *src.get(*i).ok_or_else(corrupt)?;
         *i += 1;
         Ok(b)
     };
@@ -83,15 +84,15 @@ fn lz4_decode(src: &[u8], size: usize) -> Result<Vec<u8>> {
                 }
             }
         }
-        let end = i.checked_add(lit).ok_or_else(bad)?;
-        out.extend_from_slice(src.get(i..end).ok_or_else(bad)?);
+        let end = i.checked_add(lit).ok_or_else(corrupt)?;
+        out.extend_from_slice(src.get(i..end).ok_or_else(corrupt)?);
         i = end;
         if i == src.len() {
             break;
         }
         let off = usize::from(byte(&mut i)?) | (usize::from(byte(&mut i)?) << 8);
         if off == 0 || off > out.len() {
-            return Err(bad());
+            return Err(corrupt());
         }
         let mut len = usize::from(token & 0x0f);
         if len == 15 {
@@ -105,16 +106,16 @@ fn lz4_decode(src: &[u8], size: usize) -> Result<Vec<u8>> {
         }
         len += 4;
         if out.len() + len > size {
-            return Err(bad());
+            return Err(corrupt());
         }
         let start = out.len() - off;
         for k in 0..len {
-            let b = *out.get(start + k).ok_or_else(bad)?;
+            let b = *out.get(start + k).ok_or_else(corrupt)?;
             out.push(b);
         }
     }
     if out.len() != size {
-        return Err(unsupported(format!(
+        return Err(bad(format!(
             "unexpected uncompressed data size: {} (actual) != {size} (got in header)",
             out.len()
         )));
@@ -124,41 +125,85 @@ fn lz4_decode(src: &[u8], size: usize) -> Result<Vec<u8>> {
 
 /// Read one compressed frame from `r` and return its data (ch-go `Reader.readBlock`).
 pub(crate) fn read_frame(r: &mut dyn FnMut(&mut [u8]) -> Result<()>) -> Result<Vec<u8>> {
+    read_frame_inner(r).map_err(|e| match e {
+        Error::Go(t) => bad(format!("read next block: {t}")),
+        other => other,
+    })
+}
+
+/// ch-go `Reader.readBlock`.
+fn read_frame_inner(r: &mut dyn FnMut(&mut [u8]) -> Result<()>) -> Result<Vec<u8>> {
     let mut header = [0u8; HEADER];
-    r(&mut header)?;
-    let u32_at = |p: usize| {
-        u32::from_le_bytes([header[p], header[p + 1], header[p + 2], header[p + 3]]) as usize
-    };
-    let raw_size = u32_at(17)
-        .checked_sub(9)
-        .ok_or_else(|| unsupported("compressed frame: raw size"))?;
-    let data_size = u32_at(21);
-    if data_size > MAX_DATA || raw_size > MAX_DATA {
-        return Err(unsupported("compressed frame too big"));
+    r(&mut header).map_err(|e| bad(format!("header: {e}")))?;
+    let u32_at =
+        |p: usize| u32::from_le_bytes([header[p], header[p + 1], header[p + 2], header[p + 3]]);
+    // Go converts to int (64-bit) and subtracts the 9-byte header.
+    let raw_size = i64::from(u32_at(17)) - 9;
+    let data_size = i64::from(u32_at(21));
+    let max = MAX_DATA as i64;
+    if data_size > max {
+        return Err(bad(format!("data size should be 0 < {data_size} < {max}")));
     }
+    if raw_size < 0 || raw_size > max {
+        return Err(bad(format!("raw size should be 0 < {raw_size} < {max}")));
+    }
+    let (raw_size, data_size) = (raw_size as usize, data_size as usize);
     let mut raw = header[CHECKSUM..].to_vec();
     raw.resize(9 + raw_size, 0);
-    r(&mut raw[9..])?;
+    r(&mut raw[9..]).map_err(|e| bad(format!("read raw: {e}")))?;
     let (lo, hi) = ch128(&raw);
     let got_lo = u64::from_le_bytes(header[0..8].try_into().unwrap_or_default());
     let got_hi = u64::from_le_bytes(header[8..16].try_into().unwrap_or_default());
     if (lo, hi) != (got_lo, got_hi) {
-        return Err(unsupported("compressed frame: checksum mismatch"));
+        // CorruptedDataErr: city.U128 as 16 little-endian bytes in hex.
+        let hex = |l: u64, h: u64| {
+            let mut b = l.to_le_bytes().to_vec();
+            b.extend_from_slice(&h.to_le_bytes());
+            b.iter().map(|x| format!("{x:02x}")).collect::<String>()
+        };
+        return Err(bad(format!(
+            "mismatch: corrupted data: {} (actual), {} (reference), compressed size: {raw_size}, data size: {data_size}",
+            hex(lo, hi),
+            hex(got_lo, got_hi)
+        )));
     }
     let payload = &raw[9..];
     match header[CHECKSUM] {
         METHOD_LZ4 => lz4_decode(payload, data_size),
         METHOD_NONE => {
-            if payload.len() < data_size {
-                return Err(unsupported("compressed frame: short payload"));
-            }
-            Ok(payload[..data_size].to_vec())
+            // copy(r.data, raw): the data is as long as the header says, zero-padded.
+            let mut out = vec![0u8; data_size];
+            let n = data_size.min(payload.len());
+            out[..n].copy_from_slice(&payload[..n]);
+            Ok(out)
         }
-        METHOD_ZSTD => Err(unsupported("ZSTD-compressed blocks are not ported")),
-        m => Err(unsupported(format!(
-            "compression 0x{m:02x} not implemented"
-        ))),
+        METHOD_ZSTD => {
+            let out = zstd_decode(payload)?;
+            if out.len() != data_size {
+                return Err(bad(format!(
+                    "unexpected uncompressed data size: {} (actual) != {data_size} (got in header)",
+                    out.len()
+                )));
+            }
+            Ok(out)
+        }
+        m => Err(bad(format!("compression 0x{m:02x} not implemented"))),
     }
+}
+
+/// klauspost/compress `zstd.Decoder.DecodeAll` (every frame of the payload, skippable
+/// frames skipped), with `ruzstd`.
+fn zstd_decode(payload: &[u8]) -> Result<Vec<u8>> {
+    use std::io::Read;
+    let mut out = Vec::new();
+    let mut rest = payload;
+    while !rest.is_empty() {
+        let mut dec = ruzstd::decoding::StreamingDecoder::new(&mut rest)
+            .map_err(|e| bad(format!("uncompress: {e}")))?;
+        dec.read_to_end(&mut out)
+            .map_err(|e| bad(format!("uncompress: {e}")))?;
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -178,6 +223,31 @@ mod tests {
             };
             assert_eq!(read_frame(&mut rd).ok(), Some(data));
         }
+    }
+
+    #[test]
+    fn zstd_frames() {
+        // A frame of ruzstd's encoder around a block of the native protocol.
+        let data: Vec<u8> = (0..5000u32).map(|i| (i % 7) as u8).collect();
+        let z = ruzstd::encoding::compress_to_vec(
+            &data[..],
+            ruzstd::encoding::CompressionLevel::Fastest,
+        );
+        let mut f = vec![0u8; CHECKSUM];
+        f.push(METHOD_ZSTD);
+        f.extend_from_slice(&u32::try_from(z.len() + 9).unwrap_or(0).to_le_bytes());
+        f.extend_from_slice(&u32::try_from(data.len()).unwrap_or(0).to_le_bytes());
+        f.extend_from_slice(&z);
+        let (lo, hi) = ch128(&f[CHECKSUM..]);
+        f[..8].copy_from_slice(&lo.to_le_bytes());
+        f[8..16].copy_from_slice(&hi.to_le_bytes());
+        let mut pos = 0;
+        let mut rd = |buf: &mut [u8]| -> Result<()> {
+            buf.copy_from_slice(&f[pos..pos + buf.len()]);
+            pos += buf.len();
+            Ok(())
+        };
+        assert_eq!(read_frame(&mut rd).ok(), Some(data));
     }
 
     #[test]

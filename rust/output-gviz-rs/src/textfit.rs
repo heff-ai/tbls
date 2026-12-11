@@ -95,7 +95,13 @@ pub struct TextFit {
 /// The texts of the PNG/JPG of `dot` drawn with `font` (or the bundled faces).
 pub fn check(dot: &str, format: ImageFormat, font: Option<&CustomFont>) -> Result<Vec<TextFit>> {
     let fonts = fonts::drawing(font);
-    let (raster, g) = render::raster_svg(dot, format, &fonts, true)?;
+    let (raster, g) = render::raster_svg(
+        &graphviz_pure_core::charset::Decoded::from_text(dot),
+        format,
+        &fonts,
+        true,
+    )
+    .0?;
     let (label_boxes, _) = graphviz_pure_core::diag::capture(|| {
         with_text_measurer(Rc::new(Measurer::new(&fonts)), || labels::label_boxes(&g))
     });
@@ -144,7 +150,7 @@ pub fn check(dot: &str, format: ImageFormat, font: Option<&CustomFont>) -> Resul
     }
     let opt = fonts::usvg_options(&fonts);
     let tree = usvg::Tree::from_str(&tagged, &opt)
-        .map_err(|e| Error::Unsupported(format!("rasterizing the SVG: {e}")))?;
+        .map_err(|e| Error::Go(format!("rasterizing the ER diagram: {e}")))?;
     let mut out = Vec::new();
     for (i, (text, font_family, font_size, in_node)) in texts.into_iter().enumerate() {
         let Some(usvg::Node::Text(t)) = tree.node_by_id(&format!("tbls-fit-{i}")) else {

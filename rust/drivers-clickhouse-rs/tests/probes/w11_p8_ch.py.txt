@@ -1,0 +1,107 @@
+"""Wave 11 P8: Go ./tbls vs the Rust front door for what used to fall back to Go.
+
+Run from a scratch directory: python3 w11_p8_ch.py <repo root> [filter]
+Needs the compose ClickHouse (localhost:9000 native, 8123 HTTP). The debug log's
+`time=` values are masked; everything else (stdout, stderr, exit code) must be equal.
+TBLS_RUST_NO_FALLBACK=1 makes a Go fallback an error.
+"""
+import os, re, subprocess, sys
+
+root = sys.argv[1]
+flt = sys.argv[2] if len(sys.argv) > 2 else ""
+GO = os.path.join(root, "tbls")
+RS = os.path.join(root, "rust/app/target/debug/tbls")
+N = "clickhouse://default@localhost:9000/testdb"
+H = "ch+http://default@localhost:8123/testdb"
+CASES = [
+    ("debug-native", ["out", "-t", "json", N + "?debug=true"]),
+    ("debug-native-md", ["out", "-t", "md", N + "?debug=1"]),
+    ("debug-http", ["out", "-t", "json", H + "?debug=true"]),
+    ("debug-native-lz4", ["out", "-t", "json", N + "?debug=true&compress=lz4"]),
+    ("debug-native-zstd", ["out", "-t", "json", N + "?debug=true&compress=zstd"]),
+    ("zstd-frames-native", ["out", "-t", "json", N + "?compress=zstd&network_compression_method=ZSTD"]),
+    ("zstd-frames-native-dbg", ["out", "-t", "json", N + "?debug=true&compress=zstd&network_compression_method=ZSTD"]),
+    ("zstd-frames-http", ["out", "-t", "json", H + "?compress=zstd"]),
+    ("lz4-http-debug", ["out", "-t", "json", H + "?compress=lz4&debug=true"]),
+    ("br-http", ["out", "-t", "json", H + "?compress=br"]),
+    ("br-http-enabled", ["out", "-t", "json", H + "?compress=br&enable_http_compression=1"]),
+    ("br-http-level", ["out", "-t", "json", H + "?compress=br&compress_level=11&enable_http_compression=1"]),
+    ("gzip-http-enabled", ["out", "-t", "json", H + "?compress=gzip&enable_http_compression=1"]),
+    ("deflate-http-enabled", ["out", "-t", "json", H + "?compress=deflate&enable_http_compression=1"]),
+    ("debug-fail-first", ["out", "-t", "json", "clickhouse://default@localhost:1,localhost:9000/testdb?debug=true"]),
+    ("debug-fail-all", ["out", "-t", "json", "clickhouse://default@localhost:1/testdb?debug=true"]),
+    ("debug-http-fail", ["out", "-t", "json", "ch+http://default@localhost:1/testdb?debug=true"]),
+    ("random-2", ["out", "-t", "json", "clickhouse://default@localhost:9000,127.0.0.1:9000/testdb?connection_open_strategy=random"]),
+    ("random-1bad", ["out", "-t", "json", "clickhouse://default@localhost:9000,localhost:1/testdb?connection_open_strategy=random"]),
+    ("lifetime-100ms", ["out", "-t", "json", N + "?conn_max_lifetime=100ms"]),
+    ("lifetime-1h", ["out", "-t", "json", N + "?conn_max_lifetime=1h"]),
+    ("nodb", ["out", "-t", "json", "clickhouse://default@localhost:9000/nope"]),
+    ("nodb-http", ["out", "-t", "json", "ch+http://default@localhost:8123/nope"]),
+    ("extremes", ["out", "-t", "json", N + "?extremes=1"]),
+    ("extremes-http", ["out", "-t", "json", H + "?extremes=1"]),
+    ("max-rows", ["out", "-t", "json", N + "?max_result_rows=1"]),
+    ("max-rows-break", ["out", "-t", "json", N + "?max_result_rows=1&result_overflow_mode=break"]),
+    ("max-block", ["out", "-t", "json", N + "?max_block_size=1"]),
+    ("settings-2bad", ["out", "-t", "json", N + "?aaa_x=1&bbb_y=2"]),
+    ("params-2bad", ["out", "-t", "json", N + "?secure=maybe&skip_verify=no"]),
+    ("neg-read", ["out", "-t", "json", N + "?read_timeout=-1s"]),
+    ("neg-dial", ["out", "-t", "json", "clickhouse://default@127.0.0.1:9000/testdb?dial_timeout=-1s"]),
+    ("neg-dial-http", ["out", "-t", "json", "ch+http://default@127.0.0.1:8123/testdb?dial_timeout=-1s"]),
+    ("debug-nodb", ["out", "-t", "json", "clickhouse://default@localhost:9000/nope?debug=true"]),
+    ("tz-session", ["out", "-t", "json", N + "?session_timezone=Asia/Tokyo"]),
+    ("debug-lifetime", ["out", "-t", "json", N + "?debug=true&conn_max_lifetime=50ms"]),
+]
+# Masked: the log's clock, the server's own counts (ProfileEvents rows and query progress
+# differ between two Go runs), and the client's ephemeral port.
+MASKS = [
+    (re.compile(rb"time=\S+"), b"time=T"),
+    (re.compile(rb"age=\d+ms"), b"age=N"),
+    (re.compile(rb"columns=6 rows=\d+"), b"columns=6 rows=N"),
+    (re.compile(rb"(profile events received.*rows=)\d+"), rb"\1N"),
+    # go-faster/errors' %+v (slog's Any): stack frames with file paths of Go's build
+    # machine between the messages; the port logs the messages only.
+    (re.compile(rb"(\\n {4}[^\\]+\\n {8}[^\\]+?:\d+)"), b""),
+    (re.compile(rb"\\n  - "), b" "),
+    (re.compile(rb"(query progress .*rows=)\d+ bytes=\d+"), rb"\1N bytes=N"),
+    (re.compile(rb"127\.0\.0\.1:\d+->"), b"127.0.0.1:P->"),
+]
+
+def mask(b):
+    for r, t in MASKS:
+        b = r.sub(t, b)
+    return b
+
+def run(exe, args):
+    env = dict(os.environ, TBLS_RUST_NO_FALLBACK="1")
+    p = subprocess.run([exe] + args, capture_output=True, env=env, timeout=120)
+    return p.returncode, mask(p.stdout), mask(p.stderr)
+
+same = diff = 0
+# Go ranges over the DSN settings / parameters in map order: either error is Go's.
+EITHER = {"settings-2bad", "params-2bad", "random-1bad"}
+
+for name, args in CASES:
+    if flt and flt not in name:
+        continue
+    g, r = run(GO, args), run(RS, args)
+    if name in EITHER and g != r:
+        for _ in range(20):
+            g = run(GO, args)
+            if g == r:
+                break
+    if g == r:
+        same += 1
+        print("same", name)
+    else:
+        diff += 1
+        print("DIFF", name, "exit", g[0], r[0])
+        for i, (a, b) in enumerate(zip(g[1:], r[1:])):
+            if a != b:
+                al, bl = a.splitlines(), b.splitlines()
+                for j in range(max(len(al), len(bl))):
+                    x = al[j] if j < len(al) else b"<none>"
+                    y = bl[j] if j < len(bl) else b"<none>"
+                    if x != y:
+                        print("  ", ["out", "err"][i], j, "\n    go:", x[:300], "\n    rs:", y[:300])
+                        break
+print(f"{same} same, {diff} different")

@@ -15,6 +15,7 @@ crate-type = ["rlib"]
 schema-rs = { path = "../schema-rs" }
 config-rs = { path = "../config-rs" }
 gosys = { path = "../crates/gosys" }
+godiag = { path = "../crates/godiag" }
 output-rs = { path = "../output-rs" }
 graphviz-pure = "=1.2.0"
 graphviz-pure-core = "=1.2.0"
@@ -24,6 +25,8 @@ graphviz-pure-render = "=1.2.0"
 resvg = { version = "=0.48.1", default-features = false, features = ["text"] }
 png = "0.18"
 jpeg-encoder = { version = "0.7.1", default-features = false, features = ["std"] }
+ttf-parser = { version = "0.25.1", default-features = false, features = ["std"] }
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

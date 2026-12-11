@@ -9,8 +9,8 @@
 //! lines. OCSP parsing and signatures are `crates/gohttp`'s port of `x/crypto/ocsp`.
 //!
 //! An OCSP response Go's `encoding/asn1` rejects is retried with GET as gosnowflake does
-//! (gohttp reports such bytes as `Unsupported` with its own reason, which the warn line shows
-//! in place of asn1's text). Cache server answers, cache keys (including unknown hashes,
+//! (gohttp reports malformed DER with one `asn1: structure error` text in place of asn1's
+//! detailed one). Cache server answers, cache keys (including unknown hashes,
 //! logged with `%#v`), PrivateLink retry URLs and certificate subjects follow Go. FIPS 140
 //! mode (SHA-256 requests) needs `GODEBUG=fips140`, which tbls ignores (D6).
 
@@ -144,6 +144,8 @@ pub struct Validator {
     proxy: Option<DsnProxy>,
     logger: Logger,
     rand: Rand,
+    /// `ov.cfg` (the base transports' proxy log lines).
+    cfg: Config,
 }
 
 fn now() -> (i64, u32) {
@@ -204,9 +206,19 @@ impl Validator {
         if !crate::config::ocsp_enabled(cfg) {
             return Ok(None);
         }
+        Ok(Some(Self::new(cfg, logger, &Logger::capture().0)))
+    }
+
+    /// `newOcspValidator`'s log lines (`createTransport` prints them before the base
+    /// transport's).
+    pub fn log_new(cfg: &Config, lg: &Logger) {
+        let _ = Self::new(cfg, lg, lg);
+    }
+
+    fn new(cfg: &Config, logger: &Logger, lines: &Logger) -> Arc<Validator> {
         let private_link = is_private_link(&cfg.host);
         let mut retry_url = None;
-        let lg = |line: u32, msg: String| logger.debug(&format!("ocsp.go:{line}"), &msg, None);
+        let lg = |line: u32, msg: String| lines.debug(&format!("ocsp.go:{line}"), &msg, None);
         lg(179, "initializing OCSP module".into());
         let cache_server_url =
             if let Some(u) = std::env::var_os("SF_OCSP_RESPONSE_CACHE_SERVER_URL") {
@@ -261,14 +273,15 @@ impl Validator {
                 );
                 u
             };
-        Ok(Some(Arc::new(Validator {
+        Arc::new(Validator {
             fail_closed: cfg.ocsp_fail_open == OcspFailOpen::False,
             cache_server_url: crate::gofmt::to_lower(&cache_server_url),
             retry_url,
             proxy: DsnProxy::from_config(cfg),
             logger: logger.clone(),
             rand: Rand::default(),
-        })))
+            cfg: cfg.clone(),
+        })
     }
 
     /// The `tls.Config.VerifyPeerCertificate` hook (`verifyPeerCertificateSerial`).
@@ -328,10 +341,27 @@ impl Validator {
                 }
             }
         } else {
+            let mut msg = String::new();
             for r in results.iter().flatten() {
                 if matches!(r.code, Code::Revoked | Code::FailedParseResponse) {
                     return Some(r.err.clone().unwrap_or_default());
                 }
+                if r.code != Code::Good
+                    && let Some(e) = &r.err
+                {
+                    msg.push('\n');
+                    msg.push_str(e);
+                }
+            }
+            if !msg.is_empty() {
+                self.logger.debug(
+                    "ocsp.go:808",
+                    &format!(
+                        "OCSP responder didn't respond correctly. Assuming certificate is not revoked. Detail: {}",
+                        &msg[1..]
+                    ),
+                    None,
+                );
             }
         }
         None
@@ -375,12 +405,41 @@ impl Validator {
 
     /// `downloadOCSPCacheServer`.
     fn download_cache_server(&self, st: &mut State) -> Result<()> {
+        let lg = &self.logger;
         if !st.cache_server_enabled {
+            lg.debug(
+                "ocsp.go:855",
+                "OCSP Cache Server is disabled by user. Skipping download.",
+                None,
+            );
             return Ok(());
         }
         let Ok(u) = datasource_rs::neturl::parse(&self.cache_server_url) else {
             return Ok(());
         };
+        lg.info(
+            "ocsp.go:864",
+            &format!(
+                "downloading OCSP Cache from server {}",
+                self.cache_server_url
+            ),
+            None,
+        );
+        if let Err(e) =
+            crate::transport::log_base_transport(lg, Some(&self.cfg), TransportKind::Ocsp)
+        {
+            lg.error(
+                "ocsp.go:868",
+                &format!(
+                    "failed to create transport for OCSP cache download: {}",
+                    match e {
+                        Error::Go(m) | Error::Unsupported(m) => m,
+                    }
+                ),
+                None,
+            );
+            return Ok(());
+        }
         let t = self.transport()?;
         let res = crate::rest::retry_execute(
             &t,
@@ -408,9 +467,15 @@ impl Validator {
             }
             Err(e) => return Err(e),
         };
+        lg.debug(
+            "ocsp.go:475",
+            &format!("StatusCode from OCSP Cache Server: {}", res.status),
+            None,
+        );
         if res.status != 200 {
             return Ok(());
         }
+        lg.debug("ocsp.go:482", "reading contents", None);
         let map = match decode_cache_json(&res.body, res.body_err.as_ref()) {
             Ok(m) => m,
             Err(Error::Go(text)) => {
@@ -448,6 +513,18 @@ impl Validator {
         subject: &Certificate,
         issuer: &Certificate,
     ) -> Result<Status> {
+        let lg = &self.logger;
+        if lg.enabled(crate::log::TRACE) {
+            lg.trace(
+                "ocsp.go:671",
+                &format!(
+                    "Subject: {}, Issuer: {}",
+                    name_string(&subject.raw_subject)?,
+                    name_string(&issuer.raw_subject)?
+                ),
+                None,
+            );
+        }
         let (status, req_key) = validate_with_cache(st, subject, issuer)?;
         if status.valid() {
             return Ok(status);
@@ -455,6 +532,12 @@ impl Validator {
         let Some((req, key)) = req_key else {
             return Ok(status);
         };
+        lg.info("ocsp.go:680", "cache missed", None);
+        lg.info(
+            "ocsp.go:681",
+            &format!("OCSP Server: [{}]", subject.ocsp_server.join(" ")),
+            None,
+        );
         let test_url = std::env::var("SF_OCSP_TEST_RESPONDER_URL").unwrap_or_default();
         let no_url = std::env::var("SF_OCSP_TEST_NO_OCSP_RESPONDER_URL")
             .is_ok_and(|v| v.eq_ignore_ascii_case("true"));
@@ -485,12 +568,27 @@ impl Validator {
                 ));
             }
         };
+        let hostname;
         if let Some(prefix) = &self.retry_url {
             let full = format!("{prefix}{}/{}", full_ocsp_url(&u), b64_encode(&req));
-            if let Ok(u0) = datasource_rs::neturl::parse(&full) {
-                u = u0;
+            match datasource_rs::neturl::parse(&full) {
+                Ok(u0) => {
+                    hostname = u0.hostname().to_string();
+                    u = u0;
+                }
+                Err(_) => hostname = full,
             }
+        } else {
+            hostname = full_ocsp_url(&u);
         }
+        lg.debug(
+            "ocsp.go:716",
+            &format!("Fetching OCSP response from server: {}", u.string()),
+            None,
+        );
+        lg.debug("ocsp.go:717", &format!("Host in headers: {hostname}"), None);
+        // createNoRevocationTransport for the responder requests.
+        crate::transport::log_base_transport(lg, Some(&self.cfg), TransportKind::Ocsp)?;
         let (resp, bytes, s) = self.retry_ocsp(u, &req, subject, issuer)?;
         if s.code != Code::Success {
             return Ok(s);
@@ -532,7 +630,13 @@ impl Validator {
                 "application/ocsp-response".to_string(),
             ),
         ];
-        let bytes = match self.ocsp_request(&u, &headers, Some(req), "ocsp.go:542", "StatusCode from OCSP Server: {}\n")? {
+        let bytes = match self.ocsp_request(
+            &u,
+            &headers,
+            Some(req),
+            "ocsp.go:542",
+            "StatusCode from OCSP Server: {}\n",
+        )? {
             Ok(b) => b,
             Err(status) => return Ok((None, Vec::new(), status)),
         };
@@ -545,18 +649,37 @@ impl Validator {
                 );
                 Ok((Some(r), bytes, Status::ok(Code::Success)))
             }
-            // An `encoding/asn1` error (StructuralError / SyntaxError): gohttp does not
-            // reproduce asn1's texts and reports such bytes as `Unsupported` with its own
-            // reason, which stands in for Go's text in the warn line. gosnowflake then retries
-            // the request with GET.
+            // An `encoding/asn1` error (StructuralError / SyntaxError, texts `asn1: structure
+            // error: ...` / `asn1: syntax error: ...`; gohttp reports malformed DER with one
+            // such text, or as `Unsupported` with its own reason): gosnowflake retries the
+            // request with GET.
+            Err(gohttp::Error::Go(r))
+                if r.starts_with("asn1: structure error")
+                    || r.starts_with("asn1: syntax error") =>
+            {
+                self.logger.warn(
+                    "ocsp.go:565",
+                    &format!("error when parsing ocsp response: {r}"),
+                    None,
+                );
+                self.logger.warn(
+                    "ocsp.go:566",
+                    "performing GET fallback request to OCSP",
+                    None,
+                );
+                self.fallback_get(&u, &headers, subject, issuer)
+            }
             Err(gohttp::Error::Unsupported(r)) => {
                 self.logger.warn(
                     "ocsp.go:565",
                     &format!("error when parsing ocsp response: {r}"),
                     None,
                 );
-                self.logger
-                    .warn("ocsp.go:566", "performing GET fallback request to OCSP", None);
+                self.logger.warn(
+                    "ocsp.go:566",
+                    "performing GET fallback request to OCSP",
+                    None,
+                );
                 self.fallback_get(&u, &headers, subject, issuer)
             }
             Err(gohttp::Error::Go(m)) => {
@@ -634,8 +757,11 @@ impl Validator {
             Err(Error::Go(m)) => return Ok(Err(Status::new(Code::FailedSubmit, m))),
             Err(e) => return Err(e),
         };
-        self.logger
-            .debug(source, &fmt.replacen("{}", &res.status.to_string(), 1), None);
+        self.logger.debug(
+            source,
+            &fmt.replacen("{}", &res.status.to_string(), 1),
+            None,
+        );
         if res.status != 200 {
             return Ok(Err(Status::new(
                 Code::FailedResponse,
@@ -685,7 +811,13 @@ fn init_module(st: &mut State) -> Result<()> {
 
 /// `createOCSPCacheDir`.
 fn create_cache_dir(st: &mut State) -> Result<()> {
+    let lg = crate::log::global();
     if !st.cache_server_enabled {
+        lg.info(
+            "ocsp.go:1167",
+            "OCSP Cache Server disabled. All further access and use of\n\t\t\tOCSP Cache will be disabled for this OCSP Status Query",
+            None,
+        );
         return Ok(());
     }
     // os.Getenv: the variable's bytes (ADR-018 Go-bytes strings; paths are rebuilt from
@@ -708,15 +840,40 @@ fn create_cache_dir(st: &mut State) -> Result<()> {
                 "Snowflake",
                 "Caches",
             ]),
-            "darwin" => gosys::filepath::join(&[&env("HOME")?, "Library", "Caches", "Snowflake"]),
-            _ => gosys::filepath::join(&[&env("HOME")?, ".cache", "snowflake"]),
+            "darwin" => {
+                let home = env("HOME")?;
+                if home.is_empty() {
+                    lg.info("ocsp.go:1182", "HOME is blank.", None);
+                }
+                gosys::filepath::join(&[&home, "Library", "Caches", "Snowflake"])
+            }
+            _ => {
+                let home = env("HOME")?;
+                if home.is_empty() {
+                    lg.info("ocsp.go:1188", "HOME is blank", None);
+                }
+                gosys::filepath::join(&[&home, ".cache", "snowflake"])
+            }
         };
     }
     if matches!(std::fs::metadata(crate::easylog::go_path(&dir)), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+        && let Err(e) = mkdir_all(&dir)
     {
-        let _ = mkdir_all(&dir);
+        lg.debug(
+            "ocsp.go:1196",
+            &format!(
+                "failed to create cache directory. {dir}, err: {}. ignored\n",
+                crate::easylog::path_error("mkdir", &dir, &e)
+            ),
+            None,
+        );
     }
     st.cache_file_name = gosys::filepath::join(&[&dir, CACHE_FILE_BASE_NAME]);
+    lg.info(
+        "ocsp.go:1200",
+        &format!("reset OCSP cache file. {}", st.cache_file_name),
+        None,
+    );
     Ok(())
 }
 
@@ -743,6 +900,22 @@ fn init_cache(st: &mut State) -> Result<()> {
     }
     st.response_cache.clear();
     st.parsed_cache.clear();
+    let lg = crate::log::global();
+    lg.info(
+        "ocsp.go:952",
+        &format!("reading OCSP Response cache file. {}\n", st.cache_file_name),
+        None,
+    );
+    let open_failed = |e: &std::io::Error| {
+        lg.debug(
+            "ocsp.go:955",
+            &format!(
+                "failed to open. Ignored. {}\n",
+                crate::easylog::path_error("open", &st.cache_file_name, e)
+            ),
+            None,
+        );
+    };
     // os.OpenFile(name, O_CREATE|O_RDONLY, 0666)
     let data = match std::fs::read(crate::easylog::go_path(&st.cache_file_name)) {
         Ok(d) => d,
@@ -755,14 +928,16 @@ fn init_cache(st: &mut State) -> Result<()> {
                 c.mode(0o666);
             }
             // Go opens with O_CREATE|O_RDONLY: the file is created empty.
-            if c.open(crate::easylog::go_path(&st.cache_file_name))
-                .is_err()
-            {
+            if let Err(e) = c.open(crate::easylog::go_path(&st.cache_file_name)) {
+                open_failed(&e);
                 return Ok(());
             }
             Vec::new()
         }
-        Err(_) => return Ok(()),
+        Err(e) => {
+            open_failed(&e);
+            return Ok(());
+        }
     };
     let map = match decode_cache_json(&data, None) {
         Ok(m) => m,
@@ -797,7 +972,31 @@ fn init_cache(st: &mut State) -> Result<()> {
 enum AnyVal {
     Number(f64),
     String(String),
-    Other,
+    /// Any other JSON value, as `%v` prints it.
+    Other(String),
+}
+
+/// `%v` of a decoded JSON value held in an `any` (objects: `map[k:v ...]`, keys sorted, the
+/// last duplicate winning).
+fn node_v(n: &gojsonc::Node) -> String {
+    match &n.kind {
+        gojsonc::Kind::Null => "<nil>".into(),
+        gojsonc::Kind::Bool(b) => b.to_string(),
+        gojsonc::Kind::Number(t) => crate::gofmt::float_v(t.parse::<f64>().unwrap_or(f64::NAN)),
+        gojsonc::Kind::String(t) => t.clone(),
+        gojsonc::Kind::Array(items) => {
+            let parts: Vec<String> = items.iter().map(node_v).collect();
+            format!("[{}]", parts.join(" "))
+        }
+        gojsonc::Kind::Object(members) => {
+            let mut m: BTreeMap<&str, String> = BTreeMap::new();
+            for (k, v) in members {
+                m.insert(k, node_v(v));
+            }
+            let parts: Vec<String> = m.iter().map(|(k, v)| format!("{k}:{v}")).collect();
+            format!("map[{}]", parts.join(" "))
+        }
+    }
 }
 
 /// `map[string][]any`, the type gosnowflake decodes OCSP cache documents into.
@@ -842,7 +1041,7 @@ fn decode_cache_json(
                                         AnyVal::Number(n.parse::<f64>().unwrap_or(f64::NAN))
                                     }
                                     gojsonc::Kind::String(s) => AnyVal::String(s),
-                                    _ => AnyVal::Other,
+                                    _ => AnyVal::Other(node_v(&it)),
                                 })
                                 .collect(),
                         ),
@@ -862,14 +1061,37 @@ fn decode_cache_json(
 
 /// `extractTsAndOcspRespBase64`.
 fn cache_value(v: &Option<Vec<AnyVal>>) -> Option<CacheValue> {
-    let v = v.as_ref()?;
+    let lg = crate::log::global();
+    let v: &[AnyVal] = v.as_deref().unwrap_or_default();
+    let any_v = |a: &AnyVal| match a {
+        AnyVal::Number(f) => crate::gofmt::float_v(*f),
+        AnyVal::String(s) | AnyVal::Other(s) => s.clone(),
+    };
     if v.len() < 2 {
+        lg.warn(
+            "ocsp.go:1005",
+            &format!(
+                "malformed OCSP cache entry: expected 2 elements, got {}",
+                v.len()
+            ),
+            None,
+        );
         return None;
     }
     let AnyVal::Number(ts) = v[0] else {
+        lg.warn(
+            "ocsp.go:1010",
+            &format!("cannot cast {} as float64", any_v(&v[0])),
+            None,
+        );
         return None;
     };
     let AnyVal::String(s) = &v[1] else {
+        lg.warn(
+            "ocsp.go:1015",
+            &format!("cannot cast {} as string", any_v(&v[1])),
+            None,
+        );
         return None;
     };
     Some(CacheValue {

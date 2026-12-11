@@ -2,10 +2,8 @@
 //! (`sqlserver://user:pass@host:port/instance?database=db&...`): the connection settings
 //! this crate's client uses, and the exact Go error texts of invalid parameters.
 //!
-//! Parameters that change what goes over the wire in a way this client does not reproduce
-//! (certificates, other protocols, failover partners, Always Encrypted, integrated or Azure
-//! AD authentication, logging, ...) are `Unsupported`, at the point where Go would read
-//! them, so an earlier Go error still wins.
+//! Also the ADO (`key=value;...`) and ODBC (`odbc:...`) connection string forms
+//! (`splitConnectionString`, `splitConnectionStringOdbc`).
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -148,12 +146,12 @@ fn split_url(dsn: &str) -> Result<BTreeMap<String, String>> {
     let mut res = BTreeMap::new();
     let u = match neturl::parse(dsn) {
         Ok(u) => u,
-        Err(datasource_rs::Error::Go(_)) => {
+        // Any url.Parse failure (go-mssqldb hides its text: it may hold credentials).
+        Err(_) => {
             return Err(Error::Go(
                 "unable to parse connection string: invalid URL format".into(),
             ));
         }
-        Err(e) => return Err(Error::Unsupported(e.to_string())),
     };
     if u.scheme != "sqlserver" {
         return Err(Error::Go(format!("scheme {} is not recognized", u.scheme)));
@@ -166,10 +164,8 @@ fn split_url(dsn: &str) -> Result<BTreeMap<String, String>> {
     }
     let (host, port) = split_host_port(&u.host).unwrap_or_else(|| (u.host.clone(), String::new()));
     if !u.path.is_empty() {
-        let rest = u
-            .path
-            .strip_prefix('/')
-            .ok_or_else(|| Error::Unsupported("URL path without a leading slash".into()))?;
+        // u.Path[1:] (with the `sqlserver://` authority the path starts with '/').
+        let rest = u.path.get(1..).unwrap_or_default();
         res.insert("server".to_string(), format!("{host}\\{rest}"));
     } else {
         res.insert("server".to_string(), host);
@@ -181,7 +177,12 @@ fn split_url(dsn: &str) -> Result<BTreeMap<String, String>> {
     // first key given twice or whose lower-case form is already in `res` (filled as it goes),
     // so with several such keys the one named differs between runs. The port walks the keys
     // in the order they first appear in the URL, one of Go's possible orders (D8, ADR-026).
-    let query = u.query().map_err(|e| Error::Unsupported(e.to_string()))?;
+    let query = match u.query() {
+        Ok(q) => q,
+        // Percent-decoded bytes that are not UTF-8: Go keeps them; they reach the server
+        // through str2ucs2 ([]rune: U+FFFD per invalid byte), which this text does too.
+        Err(_) => lenient_query(&u.raw_query),
+    };
     let mut order = neturl::query_key_order(&u.raw_query);
     order.retain(|k| query.contains_key(k));
     for k in query.keys() {
@@ -206,6 +207,59 @@ fn split_url(dsn: &str) -> Result<BTreeMap<String, String>> {
         }
     }
     Ok(res)
+}
+
+/// Go's text of bytes as `[]rune` sees them: U+FFFD for each byte that does not start a
+/// valid UTF-8 sequence.
+pub(crate) fn go_runes_text(b: &[u8]) -> String {
+    match std::str::from_utf8(b) {
+        Ok(t) => t.to_string(),
+        Err(_) => {
+            let mut s = String::with_capacity(b.len() + 8);
+            let mut i = 0;
+            while i < b.len() {
+                let w = match b[i] {
+                    0x00..=0x7f => 1,
+                    0xc0..=0xdf => 2,
+                    0xe0..=0xef => 3,
+                    0xf0..=0xf7 => 4,
+                    _ => 0,
+                };
+                match b.get(i..i + w).and_then(|c| std::str::from_utf8(c).ok()) {
+                    Some(c) if w > 0 => {
+                        s.push_str(c);
+                        i += w;
+                    }
+                    _ => {
+                        s.push(char::REPLACEMENT_CHARACTER);
+                        i += 1;
+                    }
+                }
+            }
+            s
+        }
+    }
+}
+
+/// `url.ParseQuery` keeping values whose percent-decoding is not UTF-8 (as Go's bytes,
+/// read through [`go_runes_text`]); malformed pairs are dropped as `u.Query()` drops them.
+fn lenient_query(raw: &str) -> neturl::Values {
+    let mut m = neturl::Values::new();
+    for pair in raw.split('&') {
+        if pair.is_empty() || pair.contains(';') {
+            continue;
+        }
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        let dec = |x: &str| {
+            neturl::query_unescape_go(x)
+                .ok()
+                .map(|t| go_runes_text(&datasource_rs::gobytes::unescape(&t)))
+        };
+        if let (Some(k), Some(v)) = (dec(k), dec(v)) {
+            m.entry(k).or_default().push(v);
+        }
+    }
+    m
 }
 
 /// Go `strconv.ParseUint(s, base, bits)` for base 10 and base 0 (prefixes, underscores),
@@ -320,14 +374,243 @@ fn underscore_ok(mut s: &[u8]) -> bool {
     saw != b'_'
 }
 
-/// go-mssqldb `msdsn.Parse` of a `sqlserver://` URL (the only form tbls' dburl generates).
-pub fn parse(dsn: &str) -> Result<Config> {
-    if !dsn.starts_with("sqlserver://") {
-        return Err(Error::Unsupported(
-            "go-mssqldb ADO / ODBC connection strings".into(),
-        ));
+/// go-mssqldb `splitAdoConnectionStringParts`: `;`-separated parts, `"`-quoted sections
+/// (with `""` inside them) kept whole.
+fn split_ado_parts(dsn: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut cur = String::new();
+    let mut in_quotes = false;
+    let r: Vec<char> = dsn.chars().collect();
+    let mut i = 0;
+    while i < r.len() {
+        let c = r[i];
+        if c == '"' {
+            if in_quotes && r.get(i + 1) == Some(&'"') {
+                cur.push('"');
+                cur.push('"');
+                i += 1;
+            } else {
+                in_quotes = !in_quotes;
+                cur.push(c);
+            }
+        } else if c == ';' && !in_quotes {
+            parts.push(std::mem::take(&mut cur));
+        } else {
+            cur.push(c);
+        }
+        i += 1;
     }
-    let params = split_url(dsn)?;
+    if !cur.is_empty() {
+        parts.push(cur);
+    }
+    parts
+}
+
+/// go-mssqldb `adoSynonyms`.
+fn ado_synonym(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "app" | "application name" => "app name",
+        "data source" | "address" | "network address" | "addr" => "server",
+        "user" | "uid" => "user id",
+        "pwd" => "password",
+        "initial catalog" => "database",
+        "connect timeout" | "timeout" => "connection timeout",
+        "failover partner" => "failoverpartner",
+        "failover partner spn" => "failoverpartnerspn",
+        "application intent" => "applicationintent",
+        "trust server certificate" => "trustservercertificate",
+        "multi subnet failover" => "multisubnetfailover",
+        "host name in certificate" => "hostnameincertificate",
+        "server spn" => "serverspn",
+        "server certificate" => "servercertificate",
+        "wsid" => "workstation id",
+        "column encryption setting" => "columnencryption",
+        _ => return None,
+    })
+}
+
+/// go-mssqldb `splitConnectionString` (ADO: `key=value;...`; the last of a key wins).
+fn split_ado(dsn: &str) -> BTreeMap<String, String> {
+    let mut res = BTreeMap::new();
+    for part in split_ado_parts(dsn) {
+        if part.is_empty() {
+            continue;
+        }
+        let (k, v) = match part.split_once('=') {
+            Some((k, v)) => (k, Some(v)),
+            None => (part.as_str(), None),
+        };
+        let mut name = to_lower(k).trim().to_string();
+        if name.is_empty() {
+            continue;
+        }
+        let mut value = String::new();
+        if let Some(v) = v {
+            value = v.trim().to_string();
+            if value.len() >= 2 && value.starts_with('"') && value.ends_with('"') {
+                value = value[1..value.len() - 1].replace("\"\"", "\"");
+            }
+        }
+        if let Some(syn) = ado_synonym(&name) {
+            name = syn.to_string();
+        }
+        // "server" in ADO can include a protocol and a port.
+        if name == "server" {
+            for prot in ["tcp", "admin"] {
+                let prefix = format!("{prot}:");
+                if value.starts_with(&prefix) {
+                    res.insert("protocol".to_string(), prot.to_string());
+                }
+                if let Some(rest) = value.strip_prefix(&prefix) {
+                    value = rest.to_string();
+                }
+            }
+            let parts: Vec<&str> = value.split(',').collect();
+            if parts.len() == 2 && !parts[1].is_empty() {
+                res.insert("port".to_string(), parts[1].to_string());
+                value = parts[0].to_string();
+            }
+        }
+        res.insert(name, value);
+    }
+    res
+}
+
+/// go-mssqldb `normalizeOdbcKey`.
+fn normalize_odbc_key(s: &str) -> String {
+    to_lower(s.trim_end_matches(char::is_whitespace))
+}
+
+/// go-mssqldb `splitConnectionStringOdbc` (after `odbc:`), with its error texts (byte
+/// indexes, as Go's `range` gives them).
+fn split_odbc(dsn: &str) -> Result<BTreeMap<String, String>> {
+    #[derive(PartialEq)]
+    enum St {
+        BeforeKey,
+        Key,
+        BeginValue,
+        BareValue,
+        Braced,
+        BracedClosing,
+        EndValue,
+    }
+    let mut res = BTreeMap::new();
+    let mut st = St::BeforeKey;
+    let (mut key, mut value) = (String::new(), String::new());
+    let unexpected = |c: char, i: usize| {
+        Error::Go(format!(
+            "unexpected character {c} at index {i}. Expected semi-colon or whitespace"
+        ))
+    };
+    for (i, c) in dsn.char_indices() {
+        match st {
+            St::BeforeKey => {
+                if c == '=' {
+                    return Err(Error::Go(format!(
+                        "unexpected character = at index {i}. Expected start of key or semi-colon or whitespace"
+                    )));
+                } else if !c.is_whitespace() && c != ';' {
+                    st = St::Key;
+                    key.push(c);
+                }
+            }
+            St::Key => match c {
+                '=' => {
+                    key = normalize_odbc_key(&key);
+                    st = St::BeginValue;
+                }
+                ';' => {
+                    key = normalize_odbc_key(&key);
+                    res.insert(std::mem::take(&mut key), std::mem::take(&mut value));
+                    st = St::BeforeKey;
+                }
+                _ => key.push(c),
+            },
+            St::BeginValue => {
+                if c == '{' {
+                    st = St::Braced;
+                } else if c == ';' {
+                    res.insert(std::mem::take(&mut key), value.clone());
+                    st = St::BeforeKey;
+                } else if !c.is_whitespace() {
+                    st = St::BareValue;
+                    value.push(c);
+                }
+            }
+            St::BareValue => {
+                if c == ';' {
+                    res.insert(
+                        std::mem::take(&mut key),
+                        value.trim_end_matches(char::is_whitespace).to_string(),
+                    );
+                    value.clear();
+                    st = St::BeforeKey;
+                } else {
+                    value.push(c);
+                }
+            }
+            St::Braced => {
+                if c == '}' {
+                    st = St::BracedClosing;
+                } else {
+                    value.push(c);
+                }
+            }
+            St::BracedClosing => {
+                if c == '}' {
+                    value.push(c);
+                    st = St::Braced;
+                    continue;
+                }
+                res.insert(std::mem::take(&mut key), std::mem::take(&mut value));
+                if c == ';' {
+                    st = St::BeforeKey;
+                } else if c.is_whitespace() {
+                    st = St::EndValue;
+                } else {
+                    return Err(unexpected(c, i));
+                }
+            }
+            St::EndValue => {
+                if c == ';' {
+                    st = St::BeforeKey;
+                } else if !c.is_whitespace() {
+                    return Err(unexpected(c, i));
+                }
+            }
+        }
+    }
+    match st {
+        St::BeforeKey | St::EndValue => {}
+        St::Key => {
+            res.insert(normalize_odbc_key(&key), value);
+        }
+        St::BeginValue | St::BracedClosing => {
+            res.insert(key, value);
+        }
+        St::BareValue => {
+            res.insert(key, value.trim_end_matches(char::is_whitespace).to_string());
+        }
+        St::Braced => {
+            return Err(Error::Go(format!(
+                "unexpected end of braced value at index {}",
+                dsn.len()
+            )));
+        }
+    }
+    Ok(res)
+}
+
+/// go-mssqldb `msdsn.Parse`: a `sqlserver://` URL (what tbls' dburl generates), an
+/// `odbc:` connection string, or an ADO connection string (anything else).
+pub fn parse(dsn: &str) -> Result<Config> {
+    let params = if dsn.starts_with("sqlserver://") {
+        split_url(dsn)?
+    } else if let Some(odbc) = dsn.strip_prefix("odbc:") {
+        split_odbc(odbc)?
+    } else {
+        split_ado(dsn)
+    };
     let get = |k: &str| params.get(k).map(String::as_str);
 
     if let Some(l) = get("log") {
@@ -337,10 +620,8 @@ pub fn parse(dsn: &str) -> Result<Config> {
         }
     }
     if let Some(tz) = get("timezone") {
-        // Only used to decode date/time values, which drivers/mssql never reads.
-        if std::env::var_os("ZONEINFO").is_some() {
-            return Err(Error::Unsupported("time.LoadLocation with ZONEINFO".into()));
-        }
+        // Only used to decode date/time values, which drivers/mssql never reads;
+        // time.LoadLocation (with ZONEINFO, the system zoneinfo, the embedded tzdata).
         if let Err(e) = tbls_expr::gotime::load_location_named(tz.as_bytes()) {
             return Err(Error::Go(format!("invalid timezone '{tz}': {e}")));
         }
@@ -366,7 +647,8 @@ pub fn parse(dsn: &str) -> Result<Config> {
     let mut conn_timeout = Duration::ZERO;
     if let Some(t) = get("connection timeout") {
         match parse_uint(t, false, 64)? {
-            Ok(n) => conn_timeout = go_seconds(n)?,
+            // timeoutConn: a timeout that is not positive (wrapped) means none.
+            Ok(n) => conn_timeout = positive_or_zero(go_seconds(n)),
             Err(e) => {
                 return Err(Error::Go(format!("invalid connection timeout '{t}': {e}")));
             }
@@ -375,7 +657,7 @@ pub fn parse(dsn: &str) -> Result<Config> {
     let mut keep_alive = Duration::from_secs(30);
     if let Some(t) = get("keepalive") {
         match parse_uint(t, false, 64)? {
-            Ok(n) => keep_alive = go_seconds(n)?,
+            Ok(n) => keep_alive = positive_or_zero(go_seconds(n)),
             Err(e) => return Err(Error::Go(format!("invalid keepAlive value '{t}': {e}"))),
         }
     }
@@ -430,7 +712,15 @@ pub fn parse(dsn: &str) -> Result<Config> {
     let mut dial_timeout = Duration::from_secs(15);
     if let Some(t) = get("dial timeout") {
         match parse_uint(t, false, 64)? {
-            Ok(n) => dial_timeout = go_seconds(n)?,
+            // DialTimeout < 0 (a wrapped product): no dial deadline at all.
+            Ok(n) => {
+                let ns = go_seconds(n);
+                dial_timeout = if ns < 0 {
+                    NO_DEADLINE
+                } else {
+                    Duration::from_nanos(ns as u64)
+                };
+            }
             Err(e) => return Err(Error::Go(format!("invalid dial timeout '{t}': {e}"))),
         }
     }
@@ -514,15 +804,23 @@ pub fn parse(dsn: &str) -> Result<Config> {
     })
 }
 
-/// `time.Duration(n) * time.Second` (Go wraps on overflow: decline instead).
-fn go_seconds(n: u64) -> Result<Duration> {
-    if n > (i64::MAX as u64) / 1_000_000_000 {
-        return Err(Error::Unsupported(format!(
-            "a timeout of {n} seconds overflows Go's time.Duration"
-        )));
-    }
-    Ok(Duration::from_secs(n))
+/// `time.Duration(n) * time.Second` in nanoseconds, wrapping on overflow as Go's int64
+/// arithmetic does.
+fn go_seconds(n: u64) -> i64 {
+    (n as i64).wrapping_mul(1_000_000_000)
 }
+
+/// A non-positive duration as zero (no timeout).
+fn positive_or_zero(ns: i64) -> Duration {
+    if ns > 0 {
+        Duration::from_nanos(ns as u64)
+    } else {
+        Duration::ZERO
+    }
+}
+
+/// A dial without deadline (Go's `DialTimeout < 0`): longer than any run.
+pub(crate) const NO_DEADLINE: Duration = Duration::from_secs(100 * 365 * 24 * 3600);
 
 /// go-mssqldb `parseTLS` + `SetupTLS`.
 fn parse_tls(
@@ -621,13 +919,12 @@ fn parse_tls(
         u => u,
     })?;
     if t.server_name.contains(':') && !trust {
-        // setupTLSCommonName (an IPv6 host or a `hostnameincertificate` with ':'): the check
-        // is ported (`TlsSetup::common_name_intermediates`, `connect.rs`), but there was no
-        // IPv6 here to prove it against Go.
-        return Err(Error::Unsupported(
-            "TLS verification with a ServerName containing ':' (setupTLSCommonName, unproved)"
-                .into(),
-        ));
+        // setupTLSCommonName (an IPv6 host or a `hostnameincertificate` with ':'):
+        // InsecureSkipVerify plus a VerifyConnection that checks the leaf's common name and
+        // verifies it with the certificate file as intermediates (`connect.rs`).
+        t.insecure_skip_verify = true;
+        t.common_name_intermediates = Some(pem);
+        return Ok((encryption, Some(t)));
     }
     t.root_cas = Some(pem);
     Ok((encryption, Some(t)))
@@ -642,22 +939,21 @@ fn read_certificate(path: &str) -> Result<Vec<u8>> {
     // `os.ReadFile` with the running OS's `*PathError` texts (`gosys`).
     let read = |p: &str| {
         gosys::osfile::read_file(p).map_err(|e| match e {
-            gosys::osfile::FileError::Go(t) => Error::Go(t),
-            gosys::osfile::FileError::Unsupported(r) => Error::Unsupported(r),
+            gosys::osfile::FileError::Go(t) | gosys::osfile::FileError::Unsupported(t) => {
+                Error::Go(t)
+            }
         })
     };
     match ext.as_str() {
         ".pem" => read(path),
         ".der" => {
             let der = read(path)?;
-            // x509.ParseCertificate's asn1 texts are not reproduced.
-            let cert = gohttp::x509::parse_certificate(&der)
-                .map_err(|e| Error::Unsupported(format!("certificate {path}: x509 parse: {e}")))?;
-            if let Some(why) = cert.unverified {
-                return Err(Error::Unsupported(format!(
-                    "certificate {path}: Go's x509 parser checks {why}"
-                )));
-            }
+            // x509.ParseCertificate: gohttp's parser checks what Go's does; a malformed
+            // file fails with its text (Go's asn1 detail may differ for broken DER).
+            let cert = gohttp::x509::parse_certificate(&der).map_err(|e| match e {
+                gohttp::Error::Go(t) => Error::Go(t),
+                gohttp::Error::Unsupported(t) => Error::Go(t),
+            })?;
             Ok(pem_encode_certificate(&cert.raw))
         }
         other => Err(Error::Go(format!(
@@ -701,6 +997,65 @@ fn hostname() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn m(v: &[(&str, &str)]) -> BTreeMap<String, String> {
+        v.iter()
+            .map(|(k, x)| (k.to_string(), x.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn ado_and_odbc_strings_like_go() {
+        // Expected maps printed by go-mssqldb v1.11.2 msdsn.Parse (Config.Parameters).
+        assert_eq!(
+            split_ado(r#"server=h;user id=u;password="a;b""c""#),
+            m(&[("password", "a;b\"c"), ("server", "h"), ("user id", "u")])
+        );
+        assert_eq!(
+            split_ado(r"Data Source=tcp:admin:host\inst,1444;Initial Catalog=db;UID=me"),
+            m(&[
+                ("database", "db"),
+                ("port", "1444"),
+                ("protocol", "admin"),
+                ("server", r"host\inst"),
+                ("user id", "me")
+            ])
+        );
+        assert_eq!(
+            split_ado("sqlserver:?database=x"),
+            m(&[("sqlserver:?database", "x")])
+        );
+        assert_eq!(split_ado("Server=h,;x"), m(&[("server", "h,"), ("x", "")]));
+        assert_eq!(
+            split_odbc("server={x;}}y};uid=me ; pwd=p").ok(),
+            Some(m(&[("pwd", "p"), ("server", "x;}y"), ("uid", "me")]))
+        );
+        assert_eq!(
+            split_odbc("  Key A  =  v v  ;b").ok(),
+            Some(m(&[("b", ""), ("key a", "v v")]))
+        );
+        for (dsn, err) in [
+            (
+                "=x",
+                "unexpected character = at index 0. Expected start of key or semi-colon or whitespace",
+            ),
+            ("a={b", "unexpected end of braced value at index 4"),
+            (
+                "a={b}c",
+                "unexpected character c at index 5. Expected semi-colon or whitespace",
+            ),
+        ] {
+            assert_eq!(split_odbc(dsn).err(), Some(Error::Go(err.into())), "{dsn}");
+        }
+        let c = parse(r"Data Source=tcp:admin:host\inst,1444;Initial Catalog=db;UID=me")
+            .expect("ADO string");
+        assert_eq!(
+            (c.host.as_str(), c.instance.as_str(), c.port, c.protocol),
+            ("host", "inst", 1444, Protocol::Admin)
+        );
+        let c = parse("server=.;port=1").expect("ADO string");
+        assert_eq!((c.host.as_str(), c.port), ("localhost", 1));
+    }
 
     fn go_err(dsn: &str) -> String {
         match parse(dsn) {

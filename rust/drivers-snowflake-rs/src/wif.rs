@@ -42,17 +42,25 @@ pub struct Clients {
     pub custom: Option<Arc<dyn Transport>>,
     /// gosnowflake's OCSP check on the WIF transport (`createTransport`), when enabled.
     pub revocation: Option<gohttp::tls::VerifyPeerCertificate>,
+    /// The configuration `createTransport` logs its lines for (each WIF request builds its
+    /// transport, as in Go).
+    pub cfg: Option<crate::config::Config>,
 }
 
 impl Clients {
     fn wif(&self) -> Result<Arc<dyn Transport>> {
         match &self.custom {
             Some(t) => Ok(Arc::clone(t)),
-            None => Ok(Arc::new(GoHttp::with_revocation(
-                TransportKind::Wif,
-                None,
-                self.revocation.clone(),
-            )?)),
+            None => Ok(Arc::new({
+                if let Some(cfg) = &self.cfg {
+                    crate::transport::log_create_transport(
+                        &crate::log::global(),
+                        cfg,
+                        TransportKind::Wif,
+                    )?;
+                }
+                GoHttp::with_revocation(TransportKind::Wif, None, self.revocation.clone())?
+            })),
         }
     }
 }

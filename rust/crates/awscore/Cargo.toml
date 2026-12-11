@@ -52,3 +52,7 @@ all = { level = "warn", priority = -1 }
 unsafe_code = "forbid"
 unused_lifetimes = "warn"
 trivial_numeric_casts = "warn"
+
+[dev-dependencies]
+# Verifies DPoP proofs in tests (RustCrypto, already in the tree through gcpauth).
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }

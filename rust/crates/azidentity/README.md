@@ -54,9 +54,11 @@ PKCS#12 certificates (`pkcs12.rs`, x/crypto `ToPEM`: 3DES / RC2-40, SHA-1 MAC), 
 authorities, regional authorities (`AZURE_REGIONAL_AUTHORITY_NAME`, IMDS region detection),
 `AZURE_SDK_GO_LOGGING=all` (`azlog.rs`), MSAL's full token-response decoding (`expires_on`
 forms, `id_token` / `client_info`, type errors), azcore's 30 s request deadline and
-`Retry-After` forms, the 1 s IMDS probe texts. Open: WS-Trust sign-in for federated user
-realms (`wstrust.rs`: MEX + WS-Trust 1.3 + SAML grant) — an error with a meaningful text;
-see `rust/research/feature-parity-ledger.md` (P6). The mssql connector arms that reach the
+`Retry-After` forms, the 1 s IMDS probe texts, and username/password sign-in for federated
+user realms (`wstrust.rs`: the MEX document read as `encoding/xml` unmarshals MSAL's structs,
+the WS-Trust 1.3 request byte for byte as Go marshals it, the SAML 1.1/2.0 assertion and its
+bearer grant; XML syntax texts from `awscore::xml`); see
+`rust/research/feature-parity-ledger.md` (P6). The mssql connector arms that reach the
 new credentials (`ActiveDirectoryAzCli`, `...AzureDeveloperCli`, `...Interactive`,
 `...DeviceCode`, `...AzurePipelines`, `...OnBehalfOf`) are wired in `drivers-mssql-rs` (P8).
 

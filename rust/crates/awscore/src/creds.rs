@@ -44,6 +44,7 @@ enum Kind {
     Imds(Box<crate::imds::ImdsProvider>),
     Login {
         path: String,
+        signin: Box<Client>,
         sources: Vec<&'static str>,
     },
     Process {
@@ -102,8 +103,13 @@ impl Provider {
                 Kind::Http(Box::new(crate::endpointcreds::HttpProvider::new(spec)?))
             }
             CredSpec::Imds { .. } => Kind::Imds(Box::new(crate::imds::ImdsProvider::new(spec)?)),
-            CredSpec::Login { path, sources } => Kind::Login {
+            CredSpec::Login {
+                path,
+                signin,
+                sources,
+            } => Kind::Login {
                 path: path.clone(),
+                signin: Box::new(client_for(Svc::Signin, signin, now)?),
                 sources: sources.clone(),
             },
             CredSpec::Process {
@@ -214,16 +220,15 @@ impl Provider {
             Kind::Sso(p) => p.retrieve(rt),
             Kind::Http(p) => p.retrieve(rt),
             Kind::Imds(p) => p.retrieve(rt),
-            Kind::Login { path, .. } => login_retrieve(rt, path),
+            Kind::Login { path, signin, .. } => login_retrieve(rt, path, signin),
             Kind::Process { command, env, .. } => crate::process::retrieve(command, env),
         }
     }
 }
 
-/// `logincreds.Provider.Retrieve` while the cached access token is valid; a refresh
-/// (`signin:CreateOAuth2Token` with a DPoP proof) is not ported yet and fails with a
-/// meaningful error (feature-parity ledger, P6 open item).
-fn login_retrieve(rt: &Runtime, path: &str) -> OpResult<Credentials> {
+/// `logincreds.Provider.Retrieve`: the cached token while its access token is valid, else a
+/// refresh with `signin:CreateOAuth2Token` (DPoP proof) and the cache file rewritten.
+fn login_retrieve(rt: &Runtime, path: &str, signin: &Client) -> OpResult<Credentials> {
     use gcpauth::gojson::{self, FieldDef, Kind as JKind, StructDef, Ty};
     let fail = |t: String| Err(OpError::Go(GoError::text(t)));
     let b = match std::fs::File::open(crate::env::os_path(path)) {
@@ -314,11 +319,19 @@ fn login_retrieve(rt: &Runtime, path: &str) -> OpResult<Credentials> {
         }
     }
     if rt.now() >= expires {
-        // OPEN (wave 11, P6): the refresh (signin CreateOAuth2Token with a DPoP proof) is
-        // not implemented yet; reported in the feature-parity ledger.
-        return Err(OpError::Go(GoError::text(
-            "refreshing an expired login session token is not implemented in this build of tbls",
-        )));
+        let token = crate::login::Token {
+            access_key_id: at.str("accessKeyId"),
+            secret_access_key: at.str("secretAccessKey"),
+            session_token: at.str("sessionToken"),
+            account_id: at.str("accountId"),
+            expires_at: expires,
+            token_type: rec.str("tokenType"),
+            refresh_token: rec.str("refreshToken"),
+            identity_token: rec.str("identityToken"),
+            client_id: rec.str("clientId"),
+            dpop_key: rec.str("dpopKey"),
+        };
+        return crate::login::refresh(rt, path, signin, token);
     }
     Ok(Credentials {
         access_key_id: at.str("accessKeyId"),

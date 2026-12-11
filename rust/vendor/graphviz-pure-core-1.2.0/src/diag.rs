@@ -103,6 +103,7 @@ pub fn agseterr(lvl: AgErrLevel) -> AgErrLevel {
 
 /// `agerr(level, msg)` (`agerr_va`): `msg` is the C format output, normally ending in a newline.
 pub fn agerr(level: AgErrLevel, msg: &str) {
+    record_raw(level, msg);
     if let Some(bytes) = agerr_va(level, msg) {
         emit_agerr(level, &bytes);
     }
@@ -447,6 +448,53 @@ pub fn capture<R>(f: impl FnOnce() -> R) -> (R, Vec<crate::error::Diagnostic>) {
             .unwrap_or_default()
     });
     (result, diagnostics)
+}
+
+thread_local! {
+    /// The [`capture_raw`] logs open on this thread (innermost last).
+    static RAW: RefCell<Vec<Vec<RawMessage>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// One `agerr` call as C's `agerr_va` sees it: the level it was called with and the
+/// message's bytes ([`crate::charset::encode`]d, no `Error: `/`Warning: ` prefix, no
+/// escaping): what C appends to its message file when `agseterr(AGMAX)` silences the
+/// output, as `aglasterr` later reads it back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawMessage {
+    pub level: AgErrLevel,
+    pub bytes: Vec<u8>,
+}
+
+fn record_raw(level: AgErrLevel, msg: &str) {
+    RAW.with(|raw| {
+        if let Some(log) = raw.borrow_mut().last_mut() {
+            log.push(RawMessage {
+                level,
+                bytes: crate::charset::encode(msg).into_owned(),
+            });
+        }
+    });
+}
+
+/// Runs `f` and returns, besides its result, every `agerr` call it made, in order, with
+/// the message bytes C would have written (tbls: go-graphviz silences Graphviz with
+/// `agseterr(AGMAX)` and returns `aglasterr()` when `gvFreeContext` reports errors).
+/// Messages are still reported as usual (combine with [`capture`]).
+pub fn capture_raw<R>(f: impl FnOnce() -> R) -> (R, Vec<RawMessage>) {
+    struct Pop;
+    impl Drop for Pop {
+        fn drop(&mut self) {
+            RAW.with(|raw| {
+                raw.borrow_mut().pop();
+            });
+        }
+    }
+    RAW.with(|raw| raw.borrow_mut().push(Vec::new()));
+    let pop = Pop;
+    let result = f();
+    let log = RAW.with(|raw| raw.borrow_mut().last_mut().map(std::mem::take));
+    drop(pop);
+    (result, log.unwrap_or_default())
 }
 
 fn capturing() -> bool {

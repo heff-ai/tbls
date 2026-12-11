@@ -4,7 +4,7 @@
 
 use std::sync::OnceLock;
 
-use schema_rs::{Error, Result};
+use schema_rs::Result;
 
 /// `cp.Collation`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -119,15 +119,25 @@ fn push_rune(out: &mut String, r: i64) {
     out.push(c);
 }
 
+thread_local! {
+    static SAW_GO_BYTES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether a value held bytes that are not UTF-8 since the last call (and resets it).
+pub(crate) fn take_go_bytes() -> bool {
+    SAW_GO_BYTES.with(|c| c.replace(false))
+}
+
 /// `cp.CharsetToUTF8`.
 pub fn charset_to_utf8(col: Collation, s: &[u8]) -> Result<String> {
     let Some(cp) = collation2charset(col) else {
-        // string(s): Go keeps the bytes as they are, whatever they are.
-        return String::from_utf8(s.to_vec()).map_err(|_| {
-            Error::Unsupported(
-                "varchar bytes that are not UTF-8 in a Unicode-only collation".into(),
-            )
-        });
+        // string(s): Go keeps the bytes as they are, whatever they are (ADR-018: carried
+        // as escapes, printed as Go's bytes).
+        let t = schema_rs::gostr::from_go_bytes(s);
+        if let std::borrow::Cow::Owned(_) = t {
+            SAW_GO_BYTES.with(|c| c.set(true));
+        }
+        return Ok(t.into_owned());
     };
     if s.is_ascii() {
         return Ok(String::from_utf8_lossy(s).into_owned());

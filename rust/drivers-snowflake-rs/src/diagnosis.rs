@@ -248,49 +248,19 @@ fn error_text(e: &crate::errors::Error) -> String {
     }
 }
 
-/// `time.Time.String()` of a UTC time (x509's parsed times) given in Unix seconds.
-fn utc_string(unix: i64) -> String {
-    let days = unix.div_euclid(86_400);
-    let s = unix.rem_euclid(86_400);
-    // civil_from_days (proleptic Gregorian).
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!(
-        "{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02} +0000 UTC",
-        s / 3600,
-        s % 3600 / 60,
-        s % 60
-    )
-}
+use crate::crl::utc_string;
 
 /// `fmt.Sprintf("%x", *big.Int)` of an INTEGER's two's-complement content.
 fn serial_hex(b: &[u8]) -> String {
-    let neg = b.first().is_some_and(|x| x & 0x80 != 0);
-    let mag: Vec<u8> = if neg {
-        // Negate: invert and add one.
-        let mut m: Vec<u8> = b.iter().map(|x| !x).collect();
-        for x in m.iter_mut().rev() {
-            let (v, carry) = x.overflowing_add(1);
-            *x = v;
-            if !carry {
-                break;
-            }
-        }
-        m
-    } else {
-        b.to_vec()
-    };
+    let (neg, mag) = crate::crl::int_magnitude(b);
     let hex: String = mag.iter().map(|x| format!("{x:02x}")).collect();
     let hex = hex.trim_start_matches('0');
     let hex = if hex.is_empty() { "0" } else { hex };
-    if neg { format!("-{hex}") } else { hex.to_string() }
+    if neg {
+        format!("-{hex}")
+    } else {
+        hex.to_string()
+    }
 }
 
 /// `pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})`.
@@ -485,7 +455,10 @@ impl Diag<'_> {
         let certs = certs.unwrap_or_default();
         lg.info(
             &at(260),
-            &format!("[doHTTPSGetCerts] Retrieved {} certificate(s).", certs.len()),
+            &format!(
+                "[doHTTPSGetCerts] Retrieved {} certificate(s).",
+                certs.len()
+            ),
             None,
         );
         for (i, der) in certs.iter().enumerate() {
@@ -494,9 +467,8 @@ impl Diag<'_> {
                 continue;
             };
             let serial = serial_hex(&cert.serial);
-            let name = |raw: &[u8]| {
-                crate::ocsp::name_string(raw).unwrap_or_else(|e| error_text(&e))
-            };
+            let name =
+                |raw: &[u8]| crate::ocsp::name_string(raw).unwrap_or_else(|e| error_text(&e));
             lg.info(
                 &at(264),
                 &format!(
@@ -539,7 +511,11 @@ impl Diag<'_> {
                     None,
                 );
             } else {
-                lg.info(&at(272), "[doHTTPSGetCerts]   CRL Distribution Points:", None);
+                lg.info(
+                    &at(272),
+                    "[doHTTPSGetCerts]   CRL Distribution Points:",
+                    None,
+                );
                 for dp in &dps {
                     lg.info(&at(274), &format!("[doHTTPSGetCerts]    - {dp}"), None);
                     if download_crls && let Err(e) = self.fetch_crl(dp, tested) {
@@ -617,8 +593,15 @@ impl Diag<'_> {
         let (issuer, this_update, next_update, revoked) =
             match crate::crl::diagnosis_summary(&r.body) {
                 Ok(Some(s)) => s,
-                Ok(None) => return Err("[fetchCRL] Failed to parse CRL: x509: malformed crl".into()),
-                Err(e) => return Err(format!("[fetchCRL] Failed to parse CRL: {}", error_text(&e))),
+                Ok(None) => {
+                    return Err("[fetchCRL] Failed to parse CRL: x509: malformed crl".into());
+                }
+                Err(e) => {
+                    return Err(format!(
+                        "[fetchCRL] Failed to parse CRL: {}",
+                        error_text(&e)
+                    ));
+                }
             };
         let issuer = crate::ocsp::name_string(&issuer).unwrap_or_else(|e| error_text(&e));
         lg.info(&at(195), &format!("    CRL Issuer: {issuer}"), None);
@@ -645,6 +628,111 @@ impl Diag<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Go's `time.Time.String()` of x509 times, `%x` of serials, `pem.EncodeToMemory`.
+    #[test]
+    fn formats_match_go() {
+        assert_eq!(utc_string(0), "1970-01-01 00:00:00 +0000 UTC");
+        assert_eq!(utc_string(-62_135_596_800), "0001-01-01 00:00:00 +0000 UTC");
+        assert_eq!(utc_string(951_782_400), "2000-02-29 00:00:00 +0000 UTC");
+        assert_eq!(utc_string(253_402_300_799), "9999-12-31 23:59:59 +0000 UTC");
+        assert_eq!(utc_string(1_796_980_482), "2026-12-11 09:14:42 +0000 UTC");
+        assert_eq!(serial_hex(&[0x00, 0xc0, 0xff, 0xee, 0x12]), "c0ffee12");
+        assert_eq!(serial_hex(&[0x01, 0x00]), "100");
+        assert_eq!(serial_hex(&[0x00]), "0");
+        assert_eq!(serial_hex(&[0xff]), "-1");
+        assert_eq!(serial_hex(&[0x80]), "-80");
+        let pem = pem_certificate(&[0u8; 60]);
+        let lines: Vec<&str> = pem.lines().collect();
+        assert_eq!(lines[0], "-----BEGIN CERTIFICATE-----");
+        assert_eq!(lines[1].len(), 64);
+        assert_eq!(lines[2].len(), 16);
+        assert_eq!(lines[3], "-----END CERTIFICATE-----");
+        assert!(pem.ends_with("-----\n"));
+    }
+
+    /// `fetchCRL` over HTTP: Go's info lines for a parsed CRL, the "already fetched" line
+    /// for the same URL, and the error texts of a non-200 answer and of bytes that are not
+    /// a CRL.
+    #[test]
+    fn fetch_crl_lines() {
+        use std::io::{Read as _, Write as _};
+        let crl = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/diag_ca.crl"
+        ))
+        .unwrap();
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for s in l.incoming() {
+                let mut s = s.unwrap();
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let (status, body): (&str, Vec<u8>) = if req.starts_with("GET /ca.crl ") {
+                    ("200 OK", crl.clone())
+                } else if req.starts_with("GET /bad.crl ") {
+                    ("200 OK", b"not a crl".to_vec())
+                } else {
+                    ("404 Not Found", Vec::new())
+                };
+                let _ = write!(
+                    s,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = s.write_all(&body);
+            }
+        });
+        let (lg, lines) = Logger::capture();
+        lg.set_log_level("info").unwrap();
+        let peers: Peers = Default::default();
+        let t = crate::transport::GoHttp::with(crate::transport::TransportKind::Snowflake, None)
+            .unwrap()
+            .without_keep_alives();
+        let d = Diag {
+            lg: &lg,
+            t: &t,
+            timeout: crate::godur::GoDur::from_std(std::time::Duration::from_secs(10)),
+            peers: &peers,
+        };
+        let mut tested = std::collections::HashSet::new();
+        let base = format!("http://127.0.0.1:{port}");
+        assert_eq!(d.fetch_crl(&format!("{base}/ca.crl"), &mut tested), Ok(()));
+        assert_eq!(d.fetch_crl(&format!("{base}/ca.crl"), &mut tested), Ok(()));
+        assert_eq!(
+            d.fetch_crl(&format!("{base}/missing.crl"), &mut tested),
+            Err("[fetchCRL] HTTP response status from endpoint: 404 Not Found".into())
+        );
+        assert_eq!(
+            d.fetch_crl(&format!("{base}/bad.crl"), &mut tested),
+            Err("[fetchCRL] Failed to parse CRL: x509: malformed crl".into())
+        );
+        let l = lines.lock().unwrap();
+        let msgs: Vec<String> = l
+            .iter()
+            .map(|x| {
+                x.split(" msg=")
+                    .nth(1)
+                    .unwrap_or_default()
+                    .trim_end()
+                    .to_string()
+            })
+            .collect();
+        let want = [
+            format!("\"[fetchCRL] fetching {base}/ca.crl\""),
+            format!("\"[createRequest] creating GET request to {base}/ca.crl\""),
+            format!("\"[fetchCRL] {base}/ca.crl retrieved successfully (262 bytes)\""),
+            format!("\"[fetchCRL] Parsing CRL fetched from {base}/ca.crl\""),
+            "\"    CRL Issuer: CN=Probe Root CA,OU=Unit A,O=Probe Org,C=JP\"".into(),
+            "\"    This Update: 2026-12-11 09:14:42 +0000 UTC\"".into(),
+            "\"    Next Update: 2027-01-10 09:14:42 +0000 UTC\"".into(),
+            "\"    Revoked Certificates#: 0\"".into(),
+            format!("\"[fetchCRL] CRL for {base}/ca.crl already fetched and parsed.\""),
+        ];
+        assert_eq!(&msgs[..want.len()], &want[..], "{l:?}");
+    }
 
     /// A missing allowlist file is an error line (shown at gosnowflake's default level).
     #[test]

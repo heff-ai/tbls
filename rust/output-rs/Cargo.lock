@@ -47,6 +47,14 @@ name = "gojson"
 version = "0.1.0"
 
 [[package]]
+name = "gostack"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
+
+[[package]]
 name = "gosys"
 version = "0.1.0"
 dependencies = [
@@ -58,7 +66,10 @@ dependencies = [
 name = "gotemplate"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "gojson",
+ "gostack",
+ "schema-rs",
 ]
 
 [[package]]
@@ -66,6 +77,7 @@ name = "goyaml"
 version = "0.1.0"
 dependencies = [
  "godiag",
+ "gostack",
  "schema-rs",
  "tbls-expr",
 ]

@@ -72,6 +72,11 @@ impl<'a> Decoder<'a> {
         }
     }
 
+    /// The byte offset of the next token (raw `,innerxml` spans).
+    pub fn offset(&self) -> usize {
+        self.i
+    }
+
     fn rest(&self) -> &'a str {
         self.s.get(self.i..).unwrap_or_default()
     }

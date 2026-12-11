@@ -43,6 +43,9 @@ pub struct Config {
     application_client_id: String,
     client_assertion: String,
     token_file_path: String,
+    service_connection_id: String,
+    system_access_token: String,
+    user_assertion: String,
     opts: azidentity::Options,
 }
 
@@ -154,6 +157,7 @@ pub fn validate(
                 "Must provide 'serviceconnectionid' parameter or set AZURESUBSCRIPTION_SERVICE_CONNECTION_ID environment variable when using ActiveDirectoryAzurePipelines authentication",
             ));
         }
+        c.service_connection_id = sc;
         let mut st = get("systemtoken");
         if st.is_empty() {
             st = envs("SYSTEM_ACCESSTOKEN");
@@ -163,6 +167,7 @@ pub fn validate(
                 "Must provide 'systemtoken' parameter or set SYSTEM_ACCESSTOKEN environment variable when using ActiveDirectoryAzurePipelines authentication",
             ));
         }
+        c.system_access_token = st;
     } else if is("ActiveDirectoryClientAssertion") {
         (c.client_id, c.tenant_id) = split_tenant_and_client(&get("user id"));
         if c.client_id.is_empty() {
@@ -188,14 +193,18 @@ pub fn validate(
                 "Must provide 'client id[@tenant id]' as username parameter when using ActiveDirectoryOnBehalfOf authentication",
             ));
         }
-        if get("userassertion").is_empty() {
+        c.user_assertion = get("userassertion");
+        if c.user_assertion.is_empty() {
             return Err(go(
                 "Must provide 'userassertion' parameter when using ActiveDirectoryOnBehalfOf authentication",
             ));
         }
-        if get("password").is_empty()
-            && get("clientcertpath").is_empty()
-            && get("clientassertion").is_empty()
+        c.client_secret = get("password");
+        c.certificate_path = get("clientcertpath");
+        c.client_assertion = get("clientassertion");
+        if c.client_secret.is_empty()
+            && c.certificate_path.is_empty()
+            && c.client_assertion.is_empty()
         {
             return Err(go(
                 "Must provide one of 'password', 'clientcertpath', or 'clientassertion' parameter when using ActiveDirectoryOnBehalfOf authentication",
@@ -240,12 +249,11 @@ fn az_err(e: azidentity::Error) -> Error {
     }
 }
 
-/// Go `os.ReadFile` error text.
+/// Go `os.ReadFile` error text (gosys: the per-OS `*PathError`).
 fn read_file(path: &str) -> Result<Vec<u8>> {
-    std::fs::read(path).map_err(|e| match e.raw_os_error() {
-        Some(21) => Error::Go(format!("read {path}: is a directory")),
-        Some(n) => Error::Go(format!("open {path}: {}", gonet::errno::errno_text(n))),
-        None => Error::Unsupported(format!("open {path}: {e}")),
+    gosys::osfile::read_file(path).map_err(|e| match e {
+        gosys::osfile::FileError::Go(t) => Error::Go(t),
+        gosys::osfile::FileError::Unsupported(t) => Error::Go(t),
     })
 }
 
@@ -269,11 +277,11 @@ impl Config {
         sts_url: &str,
         env: azidentity::Getenv<'_>,
     ) -> Result<String> {
+        // splitAuthorityAndTenant: without a '/', authorityURL[:-1] panics (D7).
         let Some(sep) = sts_url.rfind('/') else {
-            return Err(Error::Unsupported(
-                "an STS URL without '/' (go-mssqldb panics)".into(),
-            ));
+            return Err(Error::Unsupported(godiag::crash::slice_bounds("[:-1]")));
         };
+        let authority = &sts_url[..sep];
         let mut tenant = sts_url[sep + 1..].to_string();
         if !self.tenant_id.is_empty() {
             tenant.clone_from(&self.tenant_id);
@@ -342,23 +350,62 @@ impl Config {
                 o,
                 env,
             ),
-            "ActiveDirectoryInteractive" | "ActiveDirectoryDeviceCode" => {
-                return Err(Error::Unsupported(format!(
-                    "fedauth={}: browser or device code sign-in (ADR-020)",
-                    self.workflow
-                )));
+            // ADR-020: the browser sign-in, the device code prompt and the az / azd CLIs as
+            // azidentity runs them (crates/azidentity).
+            "ActiveDirectoryInteractive" => azidentity::new_interactive_browser_credential(
+                authority,
+                &self.application_client_id,
+                o,
+                env,
+            ),
+            "ActiveDirectoryDeviceCode" => {
+                azidentity::new_device_code_credential(&self.application_client_id, o, env)
             }
-            "ActiveDirectoryAzCli" | "ActiveDirectoryAzureDeveloperCli" => {
-                return Err(Error::Unsupported(format!(
-                    "fedauth={}: runs the az / azd CLI (ADR-020)",
-                    self.workflow
-                )));
+            "ActiveDirectoryAzCli" => azidentity::new_azure_cli_credential(&self.tenant_id),
+            "ActiveDirectoryAzureDeveloperCli" => {
+                azidentity::new_azure_developer_cli_credential(&self.tenant_id)
             }
-            "ActiveDirectoryAzurePipelines" | "ActiveDirectoryOnBehalfOf" => {
-                return Err(Error::Unsupported(format!(
-                    "fedauth={}: not ported",
-                    self.workflow
-                )));
+            "ActiveDirectoryAzurePipelines" => azidentity::new_azure_pipelines_credential(
+                &tenant,
+                &self.client_id,
+                &self.service_connection_id,
+                &self.system_access_token,
+                env,
+            ),
+            "ActiveDirectoryOnBehalfOf" => {
+                if !self.certificate_path.is_empty() {
+                    let data = read_file(&self.certificate_path)?;
+                    let (certs, key) =
+                        azidentity::parse_certificates(&data, self.client_secret.as_bytes())
+                            .map_err(az_err)?;
+                    azidentity::new_on_behalf_of_credential_with_certificate(
+                        &tenant,
+                        &self.client_id,
+                        &self.user_assertion,
+                        certs,
+                        key,
+                        o,
+                        env,
+                    )
+                } else if !self.client_assertion.is_empty() {
+                    azidentity::new_on_behalf_of_credential_with_assertion(
+                        &tenant,
+                        &self.client_id,
+                        &self.user_assertion,
+                        &self.client_assertion,
+                        o,
+                        env,
+                    )
+                } else {
+                    azidentity::new_on_behalf_of_credential_with_secret(
+                        &tenant,
+                        &self.client_id,
+                        &self.user_assertion,
+                        &self.client_secret,
+                        o,
+                        env,
+                    )
+                }
             }
             // Integrated, Default and any other spelling: DefaultAzureCredential.
             _ => azidentity::new_default_azure_credential(o, env),

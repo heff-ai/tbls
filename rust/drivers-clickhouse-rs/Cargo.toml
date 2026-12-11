@@ -22,6 +22,18 @@ gohttp = { path = "../crates/gohttp" }
 cityhash-rs = "1.0.1"
 # zlib (Content-Encoding: deflate over the HTTP protocol), already in gohttp's tree.
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+# ZSTD compressed frames (network_compression_method=ZSTD), pure Rust (as databricks/mongodb).
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }
+# Content-Encoding: br (compress=br with enable_http_compression), pure Rust, no C.
+brotli-decompressor = "4"
+# strconv.Quote and IsPrint tables (debug log, error texts).
+gojson = { path = "../crates/gojson" }
+# time.LoadLocation (server and column time zones), pure Rust.
+tbls-expr = { path = "../crates/tbls-expr" }
+# Go's errno texts (socket errors).
+gosys = { path = "../crates/gosys" }
+# Go's os.Stdout writes (the debug=true log).
+gostdio = { path = "../crates/gostdio" }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

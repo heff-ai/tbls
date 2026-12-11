@@ -41,21 +41,44 @@ impl ImageFormat {
     }
 }
 
-/// What a render step reports when graphviz-pure fails (Go's go-graphviz messages are not
-/// reproduced; tbls' own DOT never makes Graphviz fail).
+/// What a render step reports when graphviz-pure fails: go-graphviz returns Graphviz's last
+/// message (`aglasterr`, e.g. a DOT syntax error of a user template); graphviz-pure's own
+/// text when it wrote none.
 fn gv_error(e: GraphvizError) -> Error {
-    Error::Unsupported(format!("graphviz-pure: {e}"))
+    Error::Go(e.to_string())
+}
+
+/// [`gv_error`] with the messages Graphviz wrote before it failed.
+fn gv_error_from(e: GraphvizError, log: &[diag::RawMessage]) -> Error {
+    if log.is_empty() {
+        return gv_error(e);
+    }
+    go_text(&crate::gv12::last_message(log))
+}
+
+/// An error text of Go's bytes (escaped where they are not UTF-8, `schema_rs::gostr`).
+fn go_text(b: &[u8]) -> Error {
+    Error::Go(schema_rs::gostr::from_go_bytes(b).into_owned())
+}
+
+/// What tbls' `render` gives for one DOT: the image go-graphviz writes, and the error
+/// go-graphviz returns after writing it (`aglasterr()` when Graphviz counted an error, see
+/// [`crate::gv12`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Image {
+    pub bytes: Vec<u8>,
+    pub error: Option<Error>,
 }
 
 /// The laid-out graph with the label fix applied, and the number of labels it moved. Text
 /// is measured with Graphviz's tables, or with the measurer the caller installed (the
 /// raster path: [`raster_svg`]).
 fn layout(
-    dot: &str,
+    dot: &Decoded,
     fix_labels: bool,
 ) -> std::result::Result<(graphviz_pure_core::Graph, usize), GraphvizError> {
     graphviz_pure_render::reset_render_state();
-    let mut g = decoded::parse_dot(&Decoded::from_text(dot))?;
+    let mut g = decoded::parse_dot(dot)?;
     let engine = match g.graph_attrs.get("layout") {
         Some(name) if !name.trim().is_empty() => LayoutEngine::parse(name.trim())?,
         _ => LayoutEngine::Dot,
@@ -84,22 +107,37 @@ pub fn render_svg(dot: &str) -> Result<String> {
 /// [`render_svg`], with the label fix switched off when `fix_labels` is false (then the
 /// SVG is `graphviz_pure::render_dot(dot, "dot", "svg")`'s).
 pub fn render_svg_with(dot: &str, fix_labels: bool) -> Result<String> {
-    let (r, _diagnostics) = diag::capture(|| -> std::result::Result<String, GraphvizError> {
-        let (g, _) = layout(dot, fix_labels)?;
-        decoded::render_graph_named(&g, OutputFormat::Svg, "svg").map(text)
+    let (r, _) = svg_decoded(&Decoded::from_text(dot), fix_labels);
+    r.map(|s| text(s))
+}
+
+/// The SVG of a decoded DOT (graphviz-pure's decoded form: raw bytes as U+10FF00 + byte), and
+/// every message Graphviz wrote for it.
+fn svg_decoded(
+    dot: &Decoded,
+    fix_labels: bool,
+) -> (Result<String>, Vec<diag::RawMessage>) {
+    let ((r, _diagnostics), log) = diag::capture_raw(|| {
+        diag::capture(|| -> std::result::Result<String, GraphvizError> {
+            let (g, _) = layout(dot, fix_labels)?;
+            decoded::render_graph_named(&g, OutputFormat::Svg, "svg")
+        })
     });
-    r.map_err(gv_error)
+    let r = r.map_err(|e| gv_error_from(e, &log));
+    (r, log)
 }
 
 /// The number of head/tail labels the label fix moves in `dot` (for reports and tests).
 pub fn moved_labels(dot: &str) -> Result<usize> {
-    let (r, _) = diag::capture(|| layout(dot, true).map(|(_, n)| n));
+    let (r, _) = diag::capture(|| layout(&Decoded::from_text(dot), true).map(|(_, n)| n));
     r.map_err(gv_error)
 }
 
 /// [`labels::LabelStats`] of `dot`'s layout, with or without the label fix.
 pub fn label_stats(dot: &str, fix_labels: bool) -> Result<labels::LabelStats> {
-    let (r, _) = diag::capture(|| layout(dot, fix_labels).map(|(g, _)| labels::stats(&g)));
+    let (r, _) = diag::capture(|| {
+        layout(&Decoded::from_text(dot), fix_labels).map(|(g, _)| labels::stats(&g))
+    });
     r.map_err(gv_error)
 }
 
@@ -112,7 +150,7 @@ pub fn raster_label_stats(
     let measurer = Rc::new(Measurer::new(&fonts::drawing(font)));
     let (r, _) = diag::capture(|| {
         with_text_measurer(measurer, || {
-            layout(dot, fix_labels).map(|(g, _)| labels::stats(&g))
+            layout(&Decoded::from_text(dot), fix_labels).map(|(g, _)| labels::stats(&g))
         })
     });
     r.map_err(gv_error)
@@ -135,16 +173,22 @@ pub fn render_raster_svg(
     font: Option<&CustomFont>,
     fix_labels: bool,
 ) -> Result<RasterSvg> {
-    raster_svg(dot, format, &fonts::drawing(font), fix_labels).map(|(r, _)| r)
+    raster_svg(&Decoded::from_text(dot), format, &fonts::drawing(font), fix_labels)
+        .0
+        .map(|(r, _)| r)
 }
 
 /// [`render_raster_svg`] with the fonts given, and the laid-out graph.
+#[allow(clippy::type_complexity)]
 pub(crate) fn raster_svg(
-    dot: &str,
+    dot: &Decoded,
     format: ImageFormat,
     fonts: &Drawing,
     fix_labels: bool,
-) -> Result<(RasterSvg, graphviz_pure_core::Graph)> {
+) -> (
+    Result<(RasterSvg, graphviz_pure_core::Graph)>,
+    Vec<diag::RawMessage>,
+) {
     let name = match format {
         ImageFormat::Jpg => "jpg",
         _ => "png",
@@ -152,7 +196,7 @@ pub(crate) fn raster_svg(
     // Layout, label fix and rendering (which lays the HTML labels out again) all measure
     // text with the fonts the image is drawn with.
     let measurer = Rc::new(Measurer::new(fonts));
-    let (r, _diagnostics) = diag::capture(|| {
+    let ((r, _diagnostics), log) = diag::capture_raw(|| diag::capture(|| {
         with_text_measurer(
             measurer,
             || -> std::result::Result<(RasterSvg, graphviz_pure_core::Graph), GraphvizError> {
@@ -184,8 +228,9 @@ pub(crate) fn raster_svg(
                 ))
             },
         )
-    });
-    r.map_err(gv_error)
+    }));
+    let r = r.map_err(|e| gv_error_from(e, &log));
+    (r, log)
 }
 
 /// cairo's largest image surface (`gvrender_pango.c`).
@@ -203,22 +248,38 @@ pub fn render_raster_with(
     font: Option<&CustomFont>,
     fix_labels: bool,
 ) -> Result<Vec<u8>> {
+    raster_decoded(&Decoded::from_text(dot), format, font, fix_labels).0
+}
+
+/// The PNG or JPG of a decoded DOT, and every message Graphviz wrote for it.
+fn raster_decoded(
+    dot: &Decoded,
+    format: ImageFormat,
+    font: Option<&CustomFont>,
+    fix_labels: bool,
+) -> (Result<Vec<u8>>, Vec<diag::RawMessage>) {
     let fonts = fonts::drawing(font);
-    let (
-        RasterSvg {
-            svg,
-            page,
-            explicit_dpi,
-        },
-        _,
-    ) = raster_svg(dot, format, &fonts, fix_labels)?;
-    let opt = fonts::usvg_options(&fonts);
-    let tree = usvg::Tree::from_str(&svg, &opt)
-        .map_err(|e| Error::Unsupported(format!("rasterizing the SVG: {e}")))?;
+    let (r, log) = raster_svg(dot, format, &fonts, fix_labels);
+    let r = r.and_then(|(raster, _)| rasterize(&raster, format, &fonts));
+    (r, log)
+}
+
+/// Draws a [`RasterSvg`] as Graphviz's cairo job sizes it.
+fn rasterize(raster: &RasterSvg, format: ImageFormat, fonts: &Drawing) -> Result<Vec<u8>> {
+    let RasterSvg {
+        svg,
+        page,
+        explicit_dpi,
+    } = raster;
+    let opt = fonts::usvg_options(fonts);
+    // graphviz-pure writes this SVG itself; usvg reading it back cannot fail on well-formed
+    // output (an internal error, not a Go message, if it ever did).
+    let tree = usvg::Tree::from_str(svg, &opt)
+        .map_err(|e| Error::Go(format!("rasterizing the ER diagram: {e}")))?;
     // Graphviz's raster size: the page in points at 96 dpi, rounded (`ROUND` in
     // `init_job_pagination`), computed from the unrounded page (the SVG's width and height
     // are rounded to whole points). With an explicit dpi the SVG is already at that scale.
-    let (mut w, mut h, mut scale) = if explicit_dpi {
+    let (mut w, mut h, mut scale) = if *explicit_dpi {
         (
             f64::from(tree.size().width() * 0.75).round(),
             f64::from(tree.size().height() * 0.75).round(),
@@ -240,88 +301,189 @@ pub fn render_raster_with(
     if w < 1.0 || h < 1.0 {
         return Ok(Vec::new());
     }
-    let mut pixmap = tiny_skia::Pixmap::new(w as u32, h as u32)
-        .ok_or_else(|| Error::Unsupported("the drawing is too large to rasterize".into()))?;
-    resvg::render(
-        &tree,
-        tiny_skia::Transform::from_scale(scale as f32, scale as f32),
-        &mut pixmap.as_mut(),
-    );
+    let (w, h) = (w as u32, h as u32);
+    if format == ImageFormat::Jpg && (w > u32::from(u16::MAX) || h > u32::from(u16::MAX)) {
+        // image/jpeg's limit (Go's encoder writes 16-bit dimensions too).
+        return Err(Error::Go("jpeg: image is too large to encode".into()));
+    }
+    let transform = tiny_skia::Transform::from_scale(scale as f32, scale as f32);
+    if let Some(mut pixmap) = tiny_skia::Pixmap::new(w, h) {
+        resvg::render(&tree, transform, &mut pixmap.as_mut());
+        return match format {
+            ImageFormat::Jpg => encode_jpeg(&pixmap),
+            _ => encode_png(&pixmap),
+        };
+    }
+    // Larger than one tiny-skia pixmap (2 GiB): drawn in horizontal strips, each the same
+    // drawing translated, so the image is still written in full as Go writes it.
+    let strip = (((1u64 << 30) / (u64::from(w) * 4)).max(1)).min(u64::from(h)) as u32;
+    let mut rows = Strips {
+        tree: &tree,
+        transform,
+        w,
+        h,
+        strip,
+        y: 0,
+    };
     match format {
-        ImageFormat::Jpg => encode_jpeg(&pixmap),
-        _ => encode_png(&pixmap),
+        ImageFormat::Jpg => {
+            let mut rgb = Vec::with_capacity(w as usize * h as usize * 3);
+            while let Some(p) = rows.next_strip()? {
+                rgb.extend(jpeg_rgb(&p));
+            }
+            jpeg(&rgb, w, h)
+        }
+        _ => {
+            let mut data = Vec::new();
+            {
+                let mut enc = png::Encoder::new(&mut data, w, h);
+                enc.set_color(png::ColorType::Rgba);
+                enc.set_depth(png::BitDepth::Eight);
+                let mut writer = enc.write_header().map_err(png_error)?;
+                let mut stream = writer.stream_writer().map_err(png_error)?;
+                use std::io::Write as _;
+                while let Some(p) = rows.next_strip()? {
+                    stream
+                        .write_all(&png_rgba(&p))
+                        .map_err(|e| Error::Go(format!("png: {e}")))?;
+                }
+                stream.finish().map_err(png_error)?;
+            }
+            Ok(data)
+        }
     }
 }
 
-fn encode_png(pixmap: &tiny_skia::Pixmap) -> Result<Vec<u8>> {
-    let pixels: Vec<u8> = pixmap
+/// Horizontal strips of a drawing too large for one pixmap.
+struct Strips<'t> {
+    tree: &'t usvg::Tree,
+    transform: tiny_skia::Transform,
+    w: u32,
+    h: u32,
+    strip: u32,
+    y: u32,
+}
+
+impl Strips<'_> {
+    fn next_strip(&mut self) -> Result<Option<tiny_skia::Pixmap>> {
+        if self.y >= self.h {
+            return Ok(None);
+        }
+        let rows = self.strip.min(self.h - self.y);
+        let mut p = tiny_skia::Pixmap::new(self.w, rows)
+            .ok_or_else(|| Error::Go("runtime: out of memory".into()))?;
+        let t = self.transform.post_translate(0.0, -(self.y as f32));
+        resvg::render(self.tree, t, &mut p.as_mut());
+        self.y += rows;
+        Ok(Some(p))
+    }
+}
+
+/// An encoder error: the PNG encoder writes to memory and only fails on parameters this
+/// module never gives it.
+fn png_error(e: png::EncodingError) -> Error {
+    Error::Go(format!("png: {e}"))
+}
+
+fn png_rgba(pixmap: &tiny_skia::Pixmap) -> Vec<u8> {
+    pixmap
         .pixels()
         .iter()
         .flat_map(|p| {
             let c = p.demultiply();
             [c.red(), c.green(), c.blue(), c.alpha()]
         })
-        .collect();
+        .collect()
+}
+
+fn encode_png(pixmap: &tiny_skia::Pixmap) -> Result<Vec<u8>> {
+    let pixels = png_rgba(pixmap);
     let mut data = Vec::new();
     {
         let mut enc = png::Encoder::new(&mut data, pixmap.width(), pixmap.height());
         enc.set_color(png::ColorType::Rgba);
         enc.set_depth(png::BitDepth::Eight);
-        let mut writer = enc
-            .write_header()
-            .map_err(|e| Error::Unsupported(format!("encoding the PNG: {e}")))?;
-        writer
-            .write_image_data(&pixels)
-            .map_err(|e| Error::Unsupported(format!("encoding the PNG: {e}")))?;
+        let mut writer = enc.write_header().map_err(png_error)?;
+        writer.write_image_data(&pixels).map_err(png_error)?;
     }
     Ok(data)
 }
 
-fn encode_jpeg(pixmap: &tiny_skia::Pixmap) -> Result<Vec<u8>> {
-    let (w, h) = (pixmap.width(), pixmap.height());
-    let (Ok(w16), Ok(h16)) = (u16::try_from(w), u16::try_from(h)) else {
-        return Err(Error::Unsupported(format!(
-            "a {w}x{h} JPEG is larger than the format allows"
-        )));
-    };
-    // JPEG has no alpha: composite onto white, Graphviz's background.
-    let mut rgb = Vec::with_capacity(w as usize * h as usize * 3);
+/// JPEG has no alpha: composite onto white, Graphviz's background.
+fn jpeg_rgb(pixmap: &tiny_skia::Pixmap) -> Vec<u8> {
+    let mut rgb = Vec::with_capacity(pixmap.width() as usize * pixmap.height() as usize * 3);
     for p in pixmap.pixels() {
         let c = p.demultiply();
         let a = u32::from(c.alpha());
         let over = |v: u8| ((u32::from(v) * a + 255 * (255 - a) + 127) / 255) as u8;
         rgb.extend([over(c.red()), over(c.green()), over(c.blue())]);
     }
+    rgb
+}
+
+fn jpeg(rgb: &[u8], w: u32, h: u32) -> Result<Vec<u8>> {
+    let (Ok(w16), Ok(h16)) = (u16::try_from(w), u16::try_from(h)) else {
+        return Err(Error::Go("jpeg: image is too large to encode".into()));
+    };
     let mut out = Vec::new();
     jpeg_encoder::Encoder::new(&mut out, 90)
-        .encode(&rgb, w16, h16, jpeg_encoder::ColorType::Rgb)
-        .map_err(|e| Error::Unsupported(format!("encoding the JPEG: {e}")))?;
+        .encode(rgb, w16, h16, jpeg_encoder::ColorType::Rgb)
+        .map_err(|e| Error::Go(format!("jpeg: {e}")))?;
     Ok(out)
 }
 
-/// Render `dot` in `format`.
+fn encode_jpeg(pixmap: &tiny_skia::Pixmap) -> Result<Vec<u8>> {
+    jpeg(&jpeg_rgb(pixmap), pixmap.width(), pixmap.height())
+}
+
+/// Render `dot` in `format` (text DOT; the error go-graphviz would return after the image
+/// is an error here).
 pub fn render(dot: &str, format: ImageFormat, font: Option<&CustomFont>) -> Result<Vec<u8>> {
-    if let Some(tag) = empty_html_text_element(dot) {
-        return Err(Error::Unsupported(format!(
-            "an empty <{tag}> element in an HTML label: Graphviz 12.1.2 (go-graphviz) rejects it \
-             as a syntax error and tbls fails with go-graphviz's buffered message"
-        )));
-    }
-    match format {
-        ImageFormat::Svg => render_svg(dot).map(String::into_bytes),
-        _ => render_raster(dot, format, font),
+    let img = render_go(dot.as_bytes(), format, font)?;
+    match img.error {
+        Some(e) => Err(e),
+        None => Ok(img.bytes),
     }
 }
 
-/// The HTML text elements Graphviz 12.1.2's `htmlparse.y` only accepts around text
-/// (`textitem: font text n_font | bold text n_bold | ...`).
-const TEXT_ELEMENTS: [&str; 8] = ["font", "b", "i", "u", "o", "s", "sub", "sup"];
+/// tbls' `render` of a DOT given as Go's bytes: the image go-graphviz writes and the error
+/// it returns afterwards ([`Image`]); an `Err` when go-graphviz writes nothing (a DOT that
+/// does not parse, a layout that fails).
+pub fn render_go(dot: &[u8], format: ImageFormat, font: Option<&CustomFont>) -> Result<Image> {
+    let decoded = Decoded::decode_slice(dot);
+    let (bridged, sentinels) = crate::gv12::bridge_html_labels(decoded.as_str());
+    let dot = Decoded::from_decoded(bridged);
+    match format {
+        ImageFormat::Svg => {
+            let (r, log) = svg_decoded(&dot, true);
+            let bytes = r.map(|s| charset::encode(&s).into_owned())?;
+            let error = crate::gv12::last_error(log, &sentinels).map(|b| go_text(&b));
+            Ok(Image { bytes, error })
+        }
+        _ => {
+            let (r, log) = raster_decoded(&dot, format, font, true);
+            let bytes = r?;
+            // Graphviz's messages come from its own text metrics (go-graphviz measures
+            // with them for every format): an error is reported as the SVG layout reports
+            // it.
+            let error = if crate::gv12::last_error(log, &sentinels).is_some() {
+                let (_, log) = svg_decoded(&dot, true);
+                crate::gv12::last_error(log, &sentinels).map(|b| go_text(&b))
+            } else {
+                None
+            };
+            Ok(Image { bytes, error })
+        }
+    }
+}
+
+use crate::gv12::TEXT_ELEMENTS;
 
 /// The first text element with no content (`<font ...></font>`, `<b/>`; control characters
 /// in between are dropped by `htmllex.c`'s `characters`), as tbls' templates write for an
 /// empty table name. Graphviz 16 / graphviz-pure accept it; go-graphviz's Graphviz 12 fails
-/// the render with `syntax error in line ...` (or an earlier buffered warning), which tbls
-/// prints. Scans the whole DOT: a match outside an HTML label only makes the caller decline.
+/// the label with `syntax error in line ...`, which [`render_go`] reproduces
+/// ([`crate::gv12`]). Scans the whole DOT (a report helper; the render scans each label).
 pub fn empty_html_text_element(dot: &str) -> Option<&'static str> {
     let b = dot.as_bytes();
     let mut i = 0;

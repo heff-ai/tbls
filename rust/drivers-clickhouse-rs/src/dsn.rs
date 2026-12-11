@@ -4,7 +4,7 @@
 //!
 //! Go ranges over the query parameters in map order. Everything that does not depend on
 //! that order is reproduced; when two parameters fail with different errors (Go reports
-//! whichever it meets first) the parse is `Unsupported`.
+//! whichever it meets first) the first in the DSN is reported (one of Go's orders, ADR-026).
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -134,10 +134,6 @@ pub struct Options {
     pub http_path: String,
 }
 
-fn unsupported(msg: impl Into<String>) -> Error {
-    Error::Unsupported(msg.into())
-}
-
 fn from_gohttp(e: gohttp::Error) -> Error {
     match e {
         gohttp::Error::Go(t) => Error::Go(t),
@@ -228,7 +224,8 @@ fn parse_inner_error(raw: &str) -> Result<Option<String>> {
                     return Ok(Some(inner.to_string()));
                 }
             }
-            Err(unsupported(format!("url error {t:?}")))
+            // A parser error without the `parse "<u>": ` frame: the text itself.
+            Ok(Some(t))
         }
         Err(e) => Err(from_gohttp(e)),
     }
@@ -419,7 +416,17 @@ pub fn parse(dsn: &str) -> Result<Options> {
     } else {
         dsn.to_string()
     })
-    .map_err(|e| unsupported(format!("clickhouse DSN {dsn:?}: {e:?}")))?;
+    .map_err(|e| match e {
+        gohttp::Error::Go(_) => match parse_inner_error(dsn) {
+            Ok(Some(inner)) => match redacted_parse_error(dsn, &inner) {
+                Ok(t) => Error::Go(t),
+                Err(e) => e,
+            },
+            Ok(None) => Error::Go("parse dsn address failed".into()),
+            Err(e) => e,
+        },
+        other => from_gohttp(other),
+    })?;
     if lenient {
         u.scheme.remove(0);
     }
@@ -450,13 +457,9 @@ pub fn parse(dsn: &str) -> Result<Options> {
     }
     match errors.as_slice() {
         [] => {}
-        [one] => return Err(Error::Go(one.clone())),
-        _ => {
-            return Err(unsupported(format!(
-                "several clickhouse DSN parameters fail ({}); Go reports one of them in map order",
-                errors.join(" / ")
-            )));
-        }
+        // Go reports the first failure in map order; the port the first in the DSN's
+        // order, one of Go's orders (ADR-026).
+        [first, ..] => return Err(Error::Go(first.clone())),
     }
 
     let (mut secure, mut skip_verify, mut tls_server_name) = (false, false, String::new());
@@ -720,11 +723,11 @@ mod tests {
             go_err("clickhouse://h:9000/?secure=maybe&tls_server_name=x"),
             "clickhouse [dsn parse]:secure: strconv.ParseBool: parsing \"maybe\": invalid syntax"
         );
-        // Two different errors: Go's map order decides.
-        assert!(matches!(
-            parse("clickhouse://h:9000/?secure=maybe&skip_verify=no"),
-            Err(Error::Unsupported(_))
-        ));
+        // Two different errors: Go's map order decides; the port reports the first (ADR-026).
+        assert_eq!(
+            go_err("clickhouse://h:9000/?secure=maybe&skip_verify=no"),
+            "clickhouse [dsn parse]:secure: strconv.ParseBool: parsing \"maybe\": invalid syntax"
+        );
         assert_eq!(
             go_err("clickhouse://h:9000/?http_proxy=http://u:p@a:b:c/"),
             "clickhouse [dsn parse]: http_proxy: parse \"http://u:xxxxx@a:b:c/\": invalid port \":b:c\" after host"

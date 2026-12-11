@@ -179,9 +179,18 @@ name = "gojson"
 version = "0.1.0"
 
 [[package]]
+name = "gostack"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
+
+[[package]]
 name = "gosys"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "windows-sys",
 ]
 
@@ -189,7 +198,10 @@ dependencies = [
 name = "gotemplate"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "gojson",
+ "gostack",
+ "schema-rs",
 ]
 
 [[package]]
@@ -197,7 +209,9 @@ name = "goyaml"
 version = "0.1.0"
 dependencies = [
  "godiag",
+ "gostack",
  "schema-rs",
+ "tbls-expr",
 ]
 
 [[package]]
@@ -319,6 +333,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "libc"
+version = "0.2.191"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
 name = "libm"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -376,6 +396,7 @@ name = "output-gviz-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "godiag",
  "gosys",
  "graphviz-pure",
  "graphviz-pure-core",
@@ -388,6 +409,8 @@ dependencies = [
  "resvg",
  "schema-rs",
  "serde_json",
+ "ttf-parser",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -524,6 +547,7 @@ dependencies = [
 name = "schema-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "gojson",
 ]
 
@@ -648,6 +672,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "tbls-expr"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+]
+
+[[package]]
 name = "tiny-skia"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -680,6 +711,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
+name = "ttf-parser"
+version = "0.25.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
+
+[[package]]
 name = "unicode-bidi"
 version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -690,6 +727,15 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-script"

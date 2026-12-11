@@ -1,14 +1,15 @@
 //! Port of `drivers/clickhouse/clickhouse.go`.
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::Mutex;
 
 use schema_rs::{Column, Constraint, Dict, Driver, DriverMeta, Error, Function, Index, Result};
 use schema_rs::{Schema, Table};
 
 use crate::dsn::{self, OpenStrategy, Options, Protocol};
 use crate::http::HttpConn;
-use crate::native::{Conn, QueryResult, Row};
+use crate::native::{Conn, ConnError, QueryResult, Row};
+use crate::slog::{Logger, Val};
 
 /// A `stdConnect`: native or HTTP.
 #[derive(Debug)]
@@ -18,62 +19,197 @@ pub enum Transport {
 }
 
 impl Transport {
-    fn query(&mut self, q: &str, args: &[&str]) -> Result<QueryResult> {
+    fn query(&mut self, q: &str, args: &[&str]) -> std::result::Result<QueryResult, ConnError> {
         match self {
-            Transport::Native(c) => c.query(q, args),
-            Transport::Http(c) => c.query(q, args),
+            Transport::Native(c) => c.query_conn(q, args),
+            Transport::Http(c) => c.query_conn(q, args),
         }
     }
 
     fn ping(&mut self) -> Result<()> {
         match self {
-            Transport::Native(c) => c.ping(),
+            Transport::Native(c) => c.ping_conn().map_err(|e| e.err),
             Transport::Http(c) => c.ping(),
+        }
+    }
+
+    /// `stdConnect.healthCheck`: why the connection cannot be used (`None`: healthy).
+    fn health_check(&mut self) -> Option<String> {
+        match self {
+            Transport::Native(c) => c.health_check(),
+            // httpConnect: healthy while it has a client.
+            Transport::Http(_) => None,
         }
     }
 }
 
-/// `stdConnOpener.Connect` for tbls' first connection (`connID` 1): try the addresses in
-/// the strategy's order; the last error is returned.
-pub fn connect(opt: &Options) -> Result<Transport> {
-    const CONN_ID: usize = 1;
+/// `stdConnOpener.Connect` for connection `conn_id` (`globalConnID`): try the addresses in
+/// the strategy's order; the last error is returned. Returns the transport and the std
+/// driver's logger for it (`conn_num`, `addr`).
+fn connect_logged(opt: &Options, conn_id: usize, std_log: &Logger) -> Result<(Transport, Logger)> {
     let n = opt.addrs.len();
-    if opt.debug {
-        // stdDriver.Open builds the slog stdout logger before dialing: every failed
-        // address is logged (`level=ERROR msg="connection error" ...`), then each packet.
-        return Err(unsupported(
-            "debug=true: clickhouse-go's debug log on stdout is not ported",
-        ));
-    }
-    if opt.open_strategy == OpenStrategy::Random && n > 1 {
-        return Err(unsupported(
-            "connection_open_strategy=random with several hosts",
-        ));
-    }
+    let base = Logger::new(opt.debug);
     let mut last = Error::Go("clickhouse: no valid address supplied".into());
     for i in 0..n {
         let num = match opt.open_strategy {
-            OpenStrategy::InOrder | OpenStrategy::Random => i,
-            OpenStrategy::RoundRobin => (CONN_ID + i) % n,
+            OpenStrategy::InOrder => i,
+            OpenStrategy::RoundRobin => (conn_id + i) % n,
+            // Go draws a random address for each attempt (`rand.Int()`); the port tries
+            // them in order, which is one of Go's draws (ADR-026).
+            OpenStrategy::Random => i,
         };
         let addr = &opt.addrs[num];
         let r = match opt.protocol {
-            Protocol::Native => {
-                Conn::open(opt, addr, CONN_ID as u64).map(|c| Transport::Native(Box::new(c)))
-            }
-            Protocol::Http => HttpConn::open(opt, addr).map(|c| Transport::Http(Box::new(c))),
+            Protocol::Native => Conn::open_logged(opt, addr, conn_id as u64, &base)
+                .map(|c| Transport::Native(Box::new(c))),
+            Protocol::Http => HttpConn::open_logged(opt, addr, conn_id as u64, &base)
+                .map(|c| Transport::Http(Box::new(c))),
         };
         match r {
-            Ok(t) => return Ok(t),
-            Err(Error::Go(e)) => last = Error::Go(e),
+            Ok(t) => {
+                let l = std_log.with(&[("conn_num", Val::from(num)), ("addr", Val::from(addr))]);
+                return Ok((t, l));
+            }
+            Err(Error::Go(e)) => {
+                std_log.error(
+                    "connection error",
+                    &[
+                        ("addr", Val::from(addr)),
+                        ("conn_id", Val::from(conn_id)),
+                        ("error", Val::from(&e)),
+                    ],
+                );
+                last = Error::Go(e);
+            }
             Err(e) => return Err(e),
         }
     }
     Err(last)
 }
 
-fn unsupported(msg: impl Into<String>) -> Error {
-    Error::Unsupported(msg.into())
+/// `stdConnOpener.Connect` for tbls' first connection (`connID` 1).
+pub fn connect(opt: &Options) -> Result<Transport> {
+    let std_log = Logger::new(opt.debug).with(&[("component", Val::from("std-driver"))]);
+    connect_logged(opt, 1, &std_log).map(|(t, _)| t)
+}
+
+/// `database/sql`'s pool as tbls uses it: one connection at a time, reused while healthy;
+/// `driver.ErrBadConn` (a failed health check, a broken connection) retries on a cached or
+/// new connection twice, then once on a new one (`DB.retry`), else `driver: bad connection`.
+#[derive(Debug)]
+struct Pool {
+    /// `None`: a transport given to [`ClickHouse::new`] (no new connections).
+    opt: Option<Options>,
+    std_log: Logger,
+    free: Option<(Transport, Logger)>,
+    /// `driverConn.needReset`: the free connection was used (`ResetSession` before reuse).
+    need_reset: bool,
+    /// `globalConnID`.
+    conn_ids: usize,
+}
+
+/// `driver.ErrBadConn` or another error.
+enum Fail {
+    BadConn,
+    Err(Error),
+}
+
+const BAD_CONN: &str = "driver: bad connection";
+
+impl Pool {
+    /// `DB.conn(ctx, strategy)`.
+    fn conn(&mut self, always_new: bool) -> std::result::Result<(Transport, Logger), Fail> {
+        if !always_new && let Some((mut t, log)) = self.free.take() {
+            if self.need_reset
+                && let Some(reason) = t.health_check()
+            {
+                log.debug(
+                    "resetting session because connection is bad",
+                    &[("reason", Val::from(reason))],
+                );
+                return Err(Fail::BadConn);
+            }
+            return Ok((t, log));
+        }
+        self.free = None;
+        let Some(opt) = &self.opt else {
+            return Err(Fail::BadConn);
+        };
+        self.conn_ids += 1;
+        connect_logged(opt, self.conn_ids, &self.std_log).map_err(Fail::Err)
+    }
+
+    fn put(&mut self, t: Transport, log: Logger) {
+        self.free = Some((t, log));
+        self.need_reset = true;
+    }
+
+    /// `DB.retry`.
+    fn retry<T>(
+        &mut self,
+        mut f: impl FnMut(&mut Transport, &Logger) -> std::result::Result<T, Fail>,
+    ) -> Result<T> {
+        for attempt in 0..3 {
+            let (mut t, log) = match self.conn(attempt == 2) {
+                Ok(c) => c,
+                Err(Fail::BadConn) => continue,
+                Err(Fail::Err(e)) => return Err(e),
+            };
+            match f(&mut t, &log) {
+                Ok(v) => {
+                    self.put(t, log);
+                    return Ok(v);
+                }
+                Err(Fail::BadConn) => {}
+                Err(Fail::Err(e)) => {
+                    self.put(t, log);
+                    return Err(e);
+                }
+            }
+        }
+        Err(Error::Go(BAD_CONN.into()))
+    }
+
+    /// `DB.Ping` (`stdDriver.Ping`).
+    fn ping(&mut self) -> Result<()> {
+        self.retry(|t, log| {
+            if let Some(reason) = t.health_check() {
+                log.debug("ping: connection is bad", &[("reason", Val::from(reason))]);
+                return Err(Fail::BadConn);
+            }
+            t.ping().map_err(Fail::Err)
+        })
+    }
+
+    /// `DB.Query` (`stdDriver.QueryContext`) read to the end.
+    fn query(&mut self, q: &str, args: &[&str]) -> Result<QueryResult> {
+        self.retry(|t, log| {
+            if let Some(reason) = t.health_check() {
+                log.debug(
+                    "query context: connection is bad",
+                    &[("reason", Val::from(reason))],
+                );
+                return Err(Fail::BadConn);
+            }
+            match t.query(q, args) {
+                Ok(r) => Ok(r),
+                Err(e) if e.broken => {
+                    log.error(
+                        "query context got a fatal error, resetting connection",
+                        &[("error", Val::from(e.err.to_string()))],
+                    );
+                    Err(Fail::BadConn)
+                }
+                Err(e) => {
+                    log.error(
+                        "query context error",
+                        &[("error", Val::from(e.err.to_string()))],
+                    );
+                    Err(Fail::Err(e.err))
+                }
+            }
+        })
+    }
 }
 
 /// `shadowTableRe` (`^\.inner_id\.`): the inner tables of materialized views.
@@ -136,10 +272,10 @@ FROM system.functions
 WHERE origin = 'SQLUserDefined'
 ";
 
-/// Go `clickhouse.ClickHouse`.
+/// Go `clickhouse.ClickHouse` over its `*sql.DB`.
 #[derive(Debug)]
 pub struct ClickHouse {
-    db: Mutex<Transport>,
+    db: Mutex<Pool>,
 }
 
 /// `rows.Scan(...)`: the column count must match.
@@ -162,56 +298,67 @@ fn scan_row<'a>(
 }
 
 impl ClickHouse {
-    /// Go `New(db)`.
+    /// Go `New(db)` over one connection (no new connections are made).
     pub fn new(db: Transport) -> Self {
-        ClickHouse { db: Mutex::new(db) }
+        let log = Logger::new(false);
+        ClickHouse {
+            db: Mutex::new(Pool {
+                opt: None,
+                std_log: log.clone(),
+                free: Some((db, log)),
+                need_reset: false,
+                conn_ids: 1,
+            }),
+        }
     }
 
     /// What `datasource.Analyze` does for a `clickhouse://` URL before `New`:
     /// `dburl.Open` (= `sql.Open("clickhouse", driver_dsn)`) and `db.Ping()`, i.e.
-    /// clickhouse-go's DSN parsing, dial, hello, addendum and ping.
-    ///
-    /// `Unsupported`: what [`dsn::parse`], [`connect`] and the transports decline, and
-    /// connection errors whose Go text cannot be reproduced (see [`crate::native`]).
+    /// clickhouse-go's DSN parsing, dial, hello, addendum and ping (with `debug=true`, its
+    /// log on stdout).
     pub fn open(driver_dsn: &str) -> Result<Self> {
         let opt = dsn::parse(driver_dsn)?;
-        let mut conn = connect(&opt)?;
-        // The native connection's healthCheck (stdDriver.Ping and every query) fails once
-        // the connection is older than ConnMaxLifetime, and database/sql then retries on new
-        // connections; the HTTP transport has no such check (only the idle-connection
-        // timeout, which changes nothing that is printed).
-        if matches!(conn, Transport::Native(_)) && opt.conn_max_lifetime_ns < 1_000_000_000 {
-            return Err(unsupported(
-                "conn_max_lifetime under a second: Go's health checks at Ping and each query race with it",
-            ));
-        }
-        conn.ping()?;
-        Ok(Self::new(conn))
+        let std_log = Logger::new(opt.debug).with(&[("component", Val::from("std-driver"))]);
+        let mut pool = Pool {
+            opt: Some(opt),
+            std_log,
+            free: None,
+            need_reset: false,
+            conn_ids: 0,
+        };
+        pool.ping()?;
+        Ok(ClickHouse {
+            db: Mutex::new(pool),
+        })
     }
 
-    /// [`ClickHouse::open`] for what `datasource_rs::analyze` returned.
+    /// [`ClickHouse::open`] for what `datasource_rs::analyze` returned (dispatch has chosen
+    /// this driver for a ClickHouse URL).
     pub fn open_target(t: &datasource_rs::SqlTarget) -> Result<Self> {
-        if t.kind != datasource_rs::DriverKind::Clickhouse || t.sql_driver != "clickhouse" {
-            return Err(unsupported(format!(
-                "{:?} / database/sql driver {:?} is not clickhouse",
-                t.kind, t.sql_driver
-            )));
-        }
         Self::open(&t.driver_dsn)
     }
 
-    fn conn(&self) -> Result<MutexGuard<'_, Transport>> {
-        self.db
-            .lock()
-            .map_err(|_| unsupported("connection lock poisoned"))
-    }
-
     fn query(&self, q: &str, args: &[&str]) -> Result<QueryResult> {
-        self.conn()?.query(q, args)
+        // A poisoned lock means an earlier analysis on this value panicked; the pool is
+        // still consistent (each step replaces the free connection whole).
+        let mut g = match self.db.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        g.query(q, args)
     }
 
-    /// Go `Analyze`.
+    /// Go `Analyze`; text that is not UTF-8 is carried as Go's bytes (ADR-018).
     pub fn analyze(&self, s: &mut Schema) -> Result<()> {
+        crate::native::take_go_bytes();
+        let r = self.analyze_inner(s);
+        if crate::native::take_go_bytes() {
+            s.set_holds_go_bytes(true);
+        }
+        r
+    }
+
+    fn analyze_inner(&self, s: &mut Schema) -> Result<()> {
         let d = self.info()?;
         s.driver = Some(d);
 

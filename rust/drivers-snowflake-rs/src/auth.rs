@@ -448,6 +448,7 @@ pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
                 &crate::wif::Clients {
                     custom: input.custom_transport.clone(),
                     revocation: crate::crl::revocation_hook(cfg, &rest.logger)?,
+                    cfg: Some(cfg.clone()),
                 },
             )?;
             authenticator = "WORKLOAD_IDENTITY";

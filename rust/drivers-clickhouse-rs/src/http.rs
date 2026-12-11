@@ -11,18 +11,38 @@ use gohttp::url::{self, Url, Userinfo, Values};
 use schema_rs::{Error, Result};
 
 use crate::dsn::{Method, Options};
-use crate::native::{CLIENT_TCP_PROTOCOL_VERSION, QueryResult, Row, decode_block};
+use crate::native::{CLIENT_TCP_PROTOCOL_VERSION, ConnError, QueryResult, Row, decode_block};
+use crate::slog::{Logger, Val};
 use crate::wire::Reader;
-
-fn unsupported(msg: impl Into<String>) -> Error {
-    Error::Unsupported(msg.into())
-}
 
 fn from_gohttp(e: gohttp::Error) -> Error {
     match e {
         gohttp::Error::Go(t) => Error::Go(t),
-        gohttp::Error::Unsupported(t) => unsupported(t),
+        gohttp::Error::Unsupported(t) => Error::Unsupported(t),
     }
+}
+
+/// Whether an error of `net/http`'s `Client.Do` (`Post "<url>": <err>`) is one database/sql
+/// retries on a new connection (`isConnBrokenError`: `io.EOF`, `EPIPE`, `ECONNRESET` or a
+/// `*net.OpError` in the chain): dial, read and write errors of the socket.
+fn broken_http_error(t: &str) -> bool {
+    let inner = match t.find("\": ") {
+        Some(i) => &t[i + 3..],
+        None => t,
+    };
+    let inner = inner
+        .strip_prefix("net/http: HTTP/1.x transport connection broken: ")
+        .unwrap_or(inner);
+    ["dial ", "read ", "write "].iter().any(|p| {
+        inner.starts_with(p)
+            && inner[p.len()..]
+                .split(' ')
+                .next()
+                .is_some_and(|n| matches!(n, "tcp" | "tcp4" | "tcp6" | "udp" | "unix"))
+    }) || inner == "EOF"
+        || inner.ends_with(": EOF")
+        || inner.contains("broken pipe")
+        || inner.contains("connection reset by peer")
 }
 
 const MAX_ERROR_BODY: usize = 64 * 1024;
@@ -42,6 +62,9 @@ pub struct HttpConn {
     revision: u64,
     /// The server's `version()` (from the hello query).
     pub(crate) version: String,
+    /// The server's time zone (`timezone()`), for the values of time columns.
+    tz: String,
+    log: Logger,
 }
 
 /// Go `strings.TrimSpace` (ASCII and Unicode white space).
@@ -166,8 +189,8 @@ fn parse_http_exception(text: &str, header_code: &str) -> Option<String> {
 
 /// `newHTTPError(...).Error()`.
 fn http_error(status: u16, header_code: &str, body: &[u8]) -> Result<String> {
-    let full = String::from_utf8(body.to_vec())
-        .map_err(|_| unsupported("an HTTP error body that is not UTF-8"))?;
+    // Go's string of the body: bytes that are not UTF-8 are kept (ADR-018 escapes).
+    let full = schema_rs::gostr::from_go_bytes(body).into_owned();
     let mut text = full.as_str();
     let owned;
     if let Some(m) = exception_text_from_block(text) {
@@ -183,7 +206,7 @@ fn http_error(status: u16, header_code: &str, body: &[u8]) -> Result<String> {
     }
     Ok(format!(
         "[HTTP {status}] response body: {}",
-        crate::gostrconv::quote(&full)?
+        gojson::quote::quote_bytes_str(body)
     ))
 }
 
@@ -215,11 +238,45 @@ fn decode_body(
     }
     match method {
         Method::Gzip => gohttp::http::gunzip_bytes(&body).map_err(from_gohttp),
-        Method::Deflate => miniz_oxide::inflate::decompress_to_vec_zlib(&body)
-            .map_err(|e| unsupported(format!("zlib: {e:?}"))),
-        Method::Brotli => Err(unsupported("brotli responses are not ported")),
+        Method::Deflate => zlib_decode(&body),
+        Method::Brotli => {
+            use std::io::Read;
+            let mut out = Vec::new();
+            brotli_decompressor::Decompressor::new(&body[..], 4096)
+                .read_to_end(&mut out)
+                .map_err(|e| Error::Go(format!("brotli: {e}")))?;
+            Ok(out)
+        }
         _ => Ok(body),
     }
+}
+
+/// `compress/zlib` reader over a whole body: the header checks with Go's texts, then the
+/// stream.
+fn zlib_decode(body: &[u8]) -> Result<Vec<u8>> {
+    if body.len() < 2 {
+        return Err(Error::Go(if body.is_empty() {
+            "EOF".into()
+        } else {
+            "unexpected EOF".into()
+        }));
+    }
+    let h = u16::from_be_bytes([body[0], body[1]]);
+    if body[0] & 0x0f != 8 || body[0] >> 4 > 7 || !h.is_multiple_of(31) {
+        return Err(Error::Go("zlib: invalid header".into()));
+    }
+    if body[1] & 0x20 != 0 {
+        return Err(Error::Go("zlib: invalid dictionary".into()));
+    }
+    miniz_oxide::inflate::decompress_to_vec_zlib(body).map_err(|e| {
+        Error::Go(match e.status {
+            miniz_oxide::inflate::TINFLStatus::FailedCannotMakeProgress => {
+                "unexpected EOF".to_string()
+            }
+            miniz_oxide::inflate::TINFLStatus::Adler32Mismatch => "zlib: invalid checksum".into(),
+            _ => "flate: corrupt input before offset 0".into(),
+        })
+    })
 }
 
 /// Read native compressed frames to the end (`io.ReadAll` over a compressed
@@ -230,7 +287,9 @@ fn native_decompress_all(body: &[u8]) -> Option<Vec<u8>> {
     while pos < body.len() {
         let mut rd = |b: &mut [u8]| -> Result<()> {
             let end = pos + b.len();
-            let src = body.get(pos..end).ok_or_else(|| unsupported("short"))?;
+            let src = body
+                .get(pos..end)
+                .ok_or_else(|| Error::Go("unexpected EOF".into()))?;
             b.copy_from_slice(src);
             pos = end;
             Ok(())
@@ -243,14 +302,38 @@ fn native_decompress_all(body: &[u8]) -> Option<Vec<u8>> {
     (!out.is_empty()).then_some(out)
 }
 
+/// Read a body to its end or its first error: (the bytes read, Go's error text).
+fn read_partial(body: &mut gohttp::http::Body) -> (Vec<u8>, Option<String>) {
+    use std::io::Read;
+    let mut out = Vec::new();
+    let mut buf = [0u8; 8192];
+    loop {
+        match body.read(&mut buf) {
+            Ok(0) => return (out, None),
+            Ok(n) => out.extend_from_slice(&buf[..n]),
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return (out, Some(gohttp::tls::go_error_of(&e).to_string())),
+        }
+    }
+}
+
 impl HttpConn {
     /// `dialHttp`: the URL, the transport and the server hello query.
     pub fn open(opt: &Options, addr: &str) -> Result<HttpConn> {
-        if opt.debug {
-            return Err(unsupported(
-                "debug=true: clickhouse-go's debug log on stdout is not ported",
-            ));
-        }
+        Self::open_logged(opt, addr, 1, &Logger::new(opt.debug))
+    }
+
+    pub(crate) fn open_logged(
+        opt: &Options,
+        addr: &str,
+        conn_id: u64,
+        base: &Logger,
+    ) -> Result<HttpConn> {
+        let log = base.with(&[
+            ("conn_id", Val::from(conn_id)),
+            ("remote_addr", Val::from(addr)),
+            ("protocol", Val::from("http")),
+        ]);
         let mut u = Url {
             scheme: opt.scheme.clone(),
             host: addr.to_string(),
@@ -277,7 +360,7 @@ impl HttpConn {
                     "zlib: invalid compression level: {level}"
                 )));
             }
-            Method::Brotli => return Err(unsupported("brotli responses are not ported")),
+            // brotli.NewWriterLevel clamps any level.
             _ => {}
         }
         for (k, v) in &opt.settings {
@@ -304,11 +387,12 @@ impl HttpConn {
                 None => Proxy::FromEnvironment,
             },
             disable_compression: true,
-            dial_timeout: if opt.dial_timeout_negative {
-                return Err(unsupported("a negative dial_timeout"));
+            // A negative DialTimeout is a deadline already past: the shortest timeout.
+            dial_timeout: Some(if opt.dial_timeout_negative {
+                Duration::from_nanos(1)
             } else {
-                Some(opt.dial_timeout)
-            },
+                opt.dial_timeout
+            }),
             tls_handshake_timeout: None,
             // ResponseHeaderTimeout: net/http ignores a value that is not positive.
             response_header_timeout: (!opt.read_timeout_negative).then_some(opt.read_timeout),
@@ -332,7 +416,10 @@ impl HttpConn {
             level,
             revision: CLIENT_TCP_PROTOCOL_VERSION,
             version: String::new(),
+            tz: "UTC".into(),
+            log,
         };
+        h.log.debug("querying server info via HTTP", &[]);
         let hello = h
             .query(
                 "SELECT displayName(), version(), revision(), timezone()",
@@ -350,13 +437,23 @@ impl HttpConn {
             ));
         };
         let row = Row { block, i };
+        let hello_err = |t: String| Error::Go(format!("failed to query server hello: {t}"));
         if row.width() != 4 {
-            return Err(unsupported("server hello query: unexpected columns"));
+            return Err(hello_err(format!(
+                "clickhouse [Scan]: expected {} destination arguments in Scan, not 4",
+                row.width()
+            )));
         }
-        let _display_name = row.string(0)?;
-        h.version = row.string(1)?;
-        h.revision = u64::from(row.u32(2)?);
-        crate::native::check_timezone(&row.string(3)?)?;
+        let scan = |r: Result<String>| r.map_err(|e| hello_err(e.to_string()));
+        let _display_name = scan(row.string(0))?;
+        h.version = scan(row.string(1))?;
+        h.revision = u64::from(row.u32(2).map_err(|e| hello_err(e.to_string()))?);
+        let tz = scan(row.string(3))?;
+        h.tz = crate::native::load_timezone(&tz).map_err(|e| {
+            hello_err(format!(
+                "failed to load timezone from server hello query: {e}"
+            ))
+        })?;
         Ok(h)
     }
 
@@ -373,7 +470,17 @@ impl HttpConn {
 
     /// `httpConnect.query` read to the end.
     pub fn query(&mut self, query: &str, args: &[&str]) -> Result<QueryResult> {
-        let body = crate::bind::bind_positional(query, args)?;
+        self.query_conn(query, args).map_err(|e| e.err)
+    }
+
+    pub(crate) fn query_conn(
+        &mut self,
+        query: &str,
+        args: &[&str],
+    ) -> std::result::Result<QueryResult, ConnError> {
+        self.log.debug("HTTP query", &[("sql", Val::from(query))]);
+        let body = crate::bind::bind(query, args)
+            .map_err(|e| Error::Go(format!("bindQueryOrAppendParameters: {e}")))?;
         let mut req = Request::new("POST", &self.url.string(), Some(body.into_bytes()))
             .map_err(from_gohttp)?;
         // applyOptionsToRequest
@@ -422,29 +529,48 @@ impl HttpConn {
         req.url.raw_query = url::values_encode(&q);
 
         let mut res = self.client.do_request(req).map_err(|e| match e {
-            gohttp::Error::Go(t) if response_read_race(&t) => unsupported(format!(
-                "a broken HTTP response from a server that may speak first (Go's read and write loops race): {t}"
-            )),
-            gohttp::Error::Go(t) => Error::Go(format!("sendQuery: {t}")),
-            gohttp::Error::Unsupported(t) => unsupported(t),
+            gohttp::Error::Go(t) => {
+                // A server that speaks first (a MySQL port, SSH, ...): Go's readLoop and
+                // writeLoop race over which error is printed; the port prints the parse
+                // error of what the server sent (one of Go's outcomes, ADR-026).
+                let _ = response_read_race(&t);
+                ConnError {
+                    broken: broken_http_error(&t),
+                    err: Error::Go(format!("sendQuery: {t}")),
+                }
+            }
+            gohttp::Error::Unsupported(t) => Error::Unsupported(t).into(),
         })?;
         let encoding = res.header.get("Content-Encoding").to_string();
         if res.status_code != 200 {
-            let raw = res
+            let status = res.status_code;
+            let code = res.header.get("X-ClickHouse-Exception-Code").to_string();
+            let read = res
                 .body
                 .read_all()
-                .map_err(|e| unsupported(format!("reading an HTTP error body: {e:?}")))?;
-            let mut body = decode_body(self.compression, &encoding, res.uncompressed, raw)?;
+                .map_err(|e| Error::Go(e.to_string()))
+                .and_then(|raw| decode_body(self.compression, &encoding, res.uncompressed, raw));
+            let mut body = match read {
+                Ok(b) => b,
+                Err(e) => {
+                    // readRawResponse failed: a typed exception from the header if any.
+                    let text = match code.parse::<i32>() {
+                        Ok(c) if c > 0 => {
+                            format!("code: {c}, message: failed to read response body: {e}")
+                        }
+                        _ => format!("failed to read response: {e}"),
+                    };
+                    return Err(Error::Go(format!("sendQuery: [HTTP {status}] {text}")).into());
+                }
+            };
             body.truncate(MAX_ERROR_BODY);
             if native_compressed && let Some(d) = native_decompress_all(&body) {
                 body = d;
                 body.truncate(MAX_ERROR_BODY);
             }
-            let code = res.header.get("X-ClickHouse-Exception-Code").to_string();
-            return Err(Error::Go(format!(
-                "sendQuery: {}",
-                http_error(res.status_code, &code, &body)?
-            )));
+            return Err(
+                Error::Go(format!("sendQuery: {}", http_error(status, &code, &body)?)).into(),
+            );
         }
         if res.content_length == 0 {
             return Ok(QueryResult {
@@ -452,24 +578,43 @@ impl HttpConn {
                 blocks: Vec::new(),
             });
         }
-        let raw = res
-            .body
-            .read_all()
-            .map_err(|e| unsupported(format!("reading an HTTP response: {e:?}")))?;
-        let body = decode_body(self.compression, &encoding, res.uncompressed, raw)?;
-        self.decode(&body, native_compressed)
+        // A body that breaks off: what was read is decoded; the read error is the first
+        // block's (or, after it, dropped by tbls; see decode).
+        let (raw, read_err) = read_partial(&mut res.body);
+        let body = decode_body(self.compression, &encoding, res.uncompressed, raw)
+            .map_err(|e| Error::Go(format!("NewReader: {e}")))?;
+        Ok(self.decode(&body, native_compressed, read_err)?)
     }
 
-    fn decode(&self, body: &[u8], compressed: bool) -> Result<QueryResult> {
+    fn decode(
+        &self,
+        body: &[u8],
+        compressed: bool,
+        read_err: Option<String>,
+    ) -> Result<QueryResult> {
         let mut r = Reader::new(Cursor::new(body.to_vec()));
         let read_one = |r: &mut Reader| -> Result<Option<crate::native::Block>> {
             if r.at_eof()? {
                 return Ok(None);
             }
             r.set_compressed(compressed)?;
-            let b = decode_block(r, self.revision)?;
+            let b = decode_block(r, self.revision, &self.tz)?;
             r.set_compressed(false)?;
             Ok(Some(b))
+        };
+        // At the end of a compressed stream clickhouse-go's readData fails with a wrapped
+        // io.EOF and logs it before treating it as the end (its %+v adds ch-go's stack
+        // frames, file paths of Go's build machine, which are left out here).
+        let end_of_compressed = || {
+            if compressed {
+                self.log.error(
+                    "HTTP read data: decode error while parsing exception block",
+                    &[(
+                        "error",
+                        Val::from("read: read: read next block: header: EOF"),
+                    )],
+                );
+            }
         };
         let first = match read_one(&mut r) {
             Ok(b) => b,
@@ -477,20 +622,24 @@ impl HttpConn {
                 // readData: a framed exception in what was read is the error.
                 let s = String::from_utf8_lossy(body);
                 if body.len() <= 32 * 1024 && s.contains("__exception__\r\n") {
-                    let s = String::from_utf8(body.to_vec())
-                        .map_err(|_| unsupported("exception block is not UTF-8"))?;
+                    let s = schema_rs::gostr::from_go_bytes(body).into_owned();
                     if let Some(msg) = exception_text_from_block(&s)
                         && let Some(e) = parse_http_exception(&msg, "")
                     {
                         return Err(Error::Go(format!("readData: {e}")));
                     }
                 }
-                return Err(unsupported(format!(
-                    "decoding the first HTTP result block: {e:?}"
+                let e = match (&read_err, &e) {
+                    (Some(r), Error::Go(t)) if t.ends_with("EOF") => r.clone(),
+                    _ => e.to_string(),
+                };
+                return Err(Error::Go(format!(
+                    "readData: block decode for exception: {e}"
                 )));
             }
         };
         let Some(first) = first else {
+            end_of_compressed();
             return Ok(QueryResult {
                 header: Vec::new(),
                 blocks: Vec::new(),
@@ -507,16 +656,23 @@ impl HttpConn {
         }
         loop {
             match read_one(&mut r) {
-                Ok(None) => break,
+                Ok(None) => {
+                    end_of_compressed();
+                    break;
+                }
                 Ok(Some(b)) => {
                     if b.rows != 0 {
                         blocks.push(b);
                     }
                 }
+                // After the first block the error goes to rows.Err(), which tbls never
+                // reads: the result ends here (one of Go's outcomes, ADR-026).
                 Err(e) => {
-                    return Err(unsupported(format!(
-                        "an HTTP result failing after its first block (Go's rows.Next picks between the error and the buffered blocks at random): {e:?}"
-                    )));
+                    self.log.error(
+                        "HTTP read data: decode error while parsing exception block",
+                        &[("error", Val::from(e.to_string()))],
+                    );
+                    break;
                 }
             }
         }

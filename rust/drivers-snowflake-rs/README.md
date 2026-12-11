@@ -164,11 +164,30 @@ TRACE (`DEBUG-4`) … FATAL, and the global level (`error`, or `fatal` under
   does (client_configuration.go), and the global logger is replaced by one at the file's
   level writing to `<log_path>/go/snowflake.log` (dir 0700, file 0640) or to stdout; errors
   are Go's (`client configuration failed: …`, code 260012).
-- `connectionDiagnosticsEnabled=true` runs the connectivity diagnosis (allowlist file, DNS
-  lookups, HTTP/HTTPS checks with their info and error lines) and exits with status 0, as
-  `OpenWithConfig` does. The remote IP of each connection and the peer certificate details
-  of HTTPS checks are info lines that need dial / TLS-state hooks gohttp does not offer;
-  they are not written.
+- `connectionDiagnosticsEnabled=true` runs the connectivity diagnosis and exits with status
+  0, as `OpenWithConfig` does: the allowlist file, DNS lookups, `checkProxy`, HTTP/HTTPS
+  checks on the Snowflake transport of the configuration (its `createTransport` lines and
+  its OCSP or CRL check), the peer certificates of each HTTPS check (serial, subject,
+  issuer, validity, CRL distribution points, PEM at debug level) taken from a
+  `VerifyPeerCertificate` hook on a transport without keep-alives, and with
+  `certRevocationCheckMode=ADVISORY|ENABLED` the CRL downloads (`fetchCRL`: issuer, update
+  times, revoked count). Not written yet: `createDiagnosticDialContext`'s info line with the
+  remote IP of each new connection, which needs a dial hook in gohttp. Checked against Go
+  `./tbls` with a local TLS server, its CA, a CRL and an allowlist (debug, info, trace;
+  CRL ADVISORY / ENABLED / in-memory cache off; OCSP fail-open / fail-closed): identical
+  apart from that line and Go's random retry backoff.
+- The CRL validator (`crl.go`) and the OCSP validator (`ocsp.go`) write Go's debug, info
+  and warn lines (chain validation, cache hits, downloads, parse failures, revocations,
+  `cache missed`, cache file and cache server lines, GET fallback). A CRL `x509` parse error
+  is written as `x509: malformed crl` and an IDP `asn1` error as `asn1: malformed DER` (Go's
+  texts name the DER part it rejected). Malformed OCSP cache entries are warned about as in Go
+  (`cannot cast %v as float64`, sorted by key where Go follows map order, D8). Not written:
+  the CRL cache cleaner's hourly debug lines (they print `time.Now()` with its monotonic
+  reading; the cleanup itself runs).
+- The external-browser callback server retries temporary accept errors (EMFILE, ENFILE,
+  ...) with net/http's backoff and its standard-logger line, and returns Go's `accept tcp
+  ...` text for a permanent one; the OAuth socket logs `error creating socket. ...` and
+  waits for the timeout, as `handleOAuthSocket` does.
 - Deterministic where Go is not: chunk download lines in chunk order (Go: goroutine
   order), map-valued `%v` sorted (D8), `%p` pointers as `0xc000010000`.
 - Checked against Go `./tbls`: 55 replay cases at `tracing=trace` (identical except the
@@ -277,9 +296,9 @@ TRACE (`DEBUG-4`) … FATAL, and the global level (`error`, or `fatal` under
   (escaped hosts), `strings.ToLower` with Go's tables, cache documents decoded like
   `json.Decoder` (syntax, type and read errors with Go's texts), cache keys decoded with
   Go's asn1 leniency (unknown hash: Go's error line, SHA-1), `pkix.Name.String()` for every
-  attribute x509 parses, `ocsp.CreateRequest` failures (Go's status and line). gohttp
-  still declines ASN.1 errors in an OCSP response, so gosnowflake's GET fallback waits
-  for gohttp (passed through).
+  attribute x509 parses, `ocsp.CreateRequest` failures (Go's status and line), and
+  gosnowflake's GET fallback after an ASN.1 error in an OCSP response (gohttp's
+  `asn1: structure error: malformed DER` stands in for asn1's detailed text).
 - CRL: every canonical UTCTime / GeneralizedTime form (`time.Parse` + round trip),
   T61/BMP issuer strings, padded signature BIT STRINGs (`RightAlign`), the IDP extension
   and distribution points with Go's asn1 rules.

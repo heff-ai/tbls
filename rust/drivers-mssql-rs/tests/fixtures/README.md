@@ -33,4 +33,6 @@ repository (`main.go`, `gen.py`) whose `go.mod` is tbls' `go.mod` with the modul
     python3 gen.py /path/to/tbls/rust/drivers-mssql-rs [case-name-prefix ...]
 
 Running it twice gives identical files (checked; `ms_testdb-packet-512` was the only
-difference, which is why it is "unsupported": see the crate README).
+difference: Go prints `... cannot read handshake packet: EOF` or, usually, `... invalid
+packet size, it is longer than buffer size`; since wave 11 the expected file holds the
+second, which the port always prints).

@@ -1130,6 +1130,8 @@ pub enum CredSpec {
     /// `logincreds.New` (AWS sign-in `login_session`): the cached token file.
     Login {
         path: String,
+        /// `signin.NewFromConfig(cfg)` (the refresh client).
+        signin: Box<ClientCfg>,
         sources: Vec<&'static str>,
     },
     /// `processcreds.NewProvider(credential_process)` (ADR-020): `sh -c <command>`

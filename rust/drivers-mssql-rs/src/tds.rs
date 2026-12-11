@@ -39,12 +39,18 @@ pub(crate) const VER_TDS80: u32 = 0x0800_0000;
 pub(crate) const DONE_ERROR: u16 = 2;
 const DONE_SRV_ERROR: u16 = 0x100;
 
+/// go-mssqldb's `StreamError` (`badStreamPanic`, recovered by the token reader): a stream
+/// that does not follow the protocol.
 pub(crate) fn malformed(what: &str) -> Error {
-    Error::Unsupported(format!("unexpected TDS stream: {what}"))
+    Error::Go(format!("Invalid TDS stream: {what}"))
 }
 
+/// A socket error without the connection at hand (setting a timeout).
 pub(crate) fn io_err(e: std::io::Error) -> Error {
-    Error::Unsupported(format!("I/O error (Go prints a net.OpError): {e}"))
+    match e.raw_os_error() {
+        Some(n) => Error::Go(gonet::errno::errno_text(n)),
+        None => Error::Go(e.to_string()),
+    }
 }
 
 /// A value as go-mssqldb hands it to `database/sql`.
@@ -109,11 +115,11 @@ pub(crate) enum ReadError {
 }
 
 impl ReadError {
-    /// Reads whose Go error text this crate does not reproduce (`net.OpError` wrapping,
-    /// `StreamError`).
+    /// The error as go-mssqldb returns it from a packet read (its own size checks, or
+    /// the read's error).
     pub(crate) fn unsupported(self) -> Error {
         match self {
-            ReadError::Packet(m) => Error::Unsupported(format!("packet read: {m}")),
+            ReadError::Packet(m) => Error::Go(m.to_string()),
             ReadError::Other(e) => e,
         }
     }
@@ -128,6 +134,8 @@ pub struct Conn {
     /// database/sql's `ResetSession` on the next request.
     pub(crate) reset_session: bool,
     pub(crate) negotiated: Negotiated,
+    /// Always Encrypted is on for the session (`columnencryption` acknowledged).
+    pub(crate) always_encrypted: bool,
 }
 
 impl std::fmt::Debug for Conn {
@@ -230,12 +238,21 @@ enum TypeInfo {
     },
     /// XML and UDT (always PLP).
     Plp,
+    /// LONGLEN types: TEXT, NTEXT (with the collation), IMAGE.
+    LongLen {
+        id: u8,
+        collation: crate::cp::Collation,
+    },
+    /// SQL_VARIANT.
+    Variant,
 }
 
 #[derive(Debug, Clone)]
 struct Column {
     name: String,
     ti: TypeInfo,
+    /// An Always Encrypted column (its values are ciphertext, `varbinary`).
+    encrypted: bool,
 }
 
 fn read_type_info(c: &mut Cursor<'_>) -> Result<TypeInfo> {
@@ -298,11 +315,87 @@ fn read_type_info(c: &mut Cursor<'_>) -> Result<TypeInfo> {
             c.us_varchar()?; // assembly qualified name
             TypeInfo::Plp
         }
-        other => {
-            return Err(Error::Unsupported(format!(
-                "TDS column type 0x{other:02x} (text, ntext, image, sql_variant, ...)"
-            )));
+        0x23 | 0x63 | 0x22 => {
+            c.u32()?; // size
+            let collation = if id == 0x22 {
+                crate::cp::Collation::default()
+            } else {
+                crate::cp::Collation {
+                    lcid_and_flags: c.u32()?,
+                    sort_id: c.u8()?,
+                }
+            };
+            // the table name parts, ignored
+            for _ in 0..c.u8()? {
+                c.us_varchar()?;
+            }
+            TypeInfo::LongLen { id, collation }
         }
+        0x62 => {
+            c.u32()?; // size
+            TypeInfo::Variant
+        }
+        other => {
+            // readTypeInfo: badStreamPanicf("Invalid type %d", typeId).
+            return Err(malformed(&format!("Invalid type {other}")));
+        }
+    })
+}
+
+/// `readVariantType`: the base type's value, as go-mssqldb hands it to database/sql.
+fn read_variant(c: &mut Cursor<'_>) -> Result<Value> {
+    let size = c.u32()? as usize;
+    if size == 0 {
+        return Ok(Value::Null);
+    }
+    let body = c.take(size)?;
+    let mut v = Cursor { b: body };
+    let vartype = v.u8()?;
+    let propbytes = usize::from(v.u8()?);
+    let int = |b: &[u8]| -> i64 {
+        let mut a = [0u8; 8];
+        a[..b.len()].copy_from_slice(b);
+        let n = i64::from_le_bytes(a);
+        // sign-extend from the value's width
+        let shift = 64 - 8 * b.len() as u32;
+        if shift == 64 {
+            0
+        } else {
+            (n << shift) >> shift
+        }
+    };
+    Ok(match vartype {
+        0x30 => Value::Int(i64::from(v.u8()?)),
+        0x34 | 0x38 | 0x7F => {
+            let w = match vartype {
+                0x34 => 2,
+                0x38 => 4,
+                _ => 8,
+            };
+            Value::Int(int(v.take(w)?))
+        }
+        0x32 => Value::Bool(v.u8()? != 0),
+        0xA7 | 0xAF => {
+            let collation = crate::cp::Collation {
+                lcid_and_flags: v.u32()?,
+                sort_id: v.u8()?,
+            };
+            v.u16()?; // max length
+            Value::Str(crate::cp::charset_to_utf8(collation, v.b)?)
+        }
+        0xE7 | 0xEF => {
+            v.take(5)?; // collation
+            v.u16()?;
+            Value::Str(ucs22str(v.b)?)
+        }
+        0x3B | 0x3E => Value::Other("float64"),
+        0x7A | 0x3C | 0x3D | 0x3A | 0x28 | 0x29 | 0x2A | 0x2B => Value::Other("time.Time"),
+        0x6A | 0x6C => Value::Other("[]uint8"),
+        0xA5 | 0xAD | 0x24 => {
+            let _ = propbytes;
+            Value::Other("[]uint8")
+        }
+        other => return Err(malformed(&format!("Invalid variant typeid {other}"))),
     })
 }
 
@@ -394,26 +487,103 @@ fn read_value(c: &mut Cursor<'_>, ti: TypeInfo) -> Result<Value> {
             None => Ok(Value::Null),
             Some(_) => Ok(Value::Other("xml/udt")),
         },
+        // readLongLenType: text pointer, timestamp, then the data.
+        TypeInfo::LongLen { id, collation } => {
+            let ptr = usize::from(c.u8()?);
+            if ptr == 0 {
+                return Ok(Value::Null);
+            }
+            c.take(ptr)?;
+            c.u64()?; // timestamp
+            let size = c.u32()?;
+            if size == u32::MAX {
+                return Ok(Value::Null);
+            }
+            let b = c.take(size as usize)?;
+            match id {
+                0x23 => Ok(Value::Str(crate::cp::charset_to_utf8(collation, b)?)),
+                0x63 => Ok(Value::Str(ucs22str(b)?)),
+                _ => Ok(Value::Other("[]uint8")),
+            }
+        }
+        TypeInfo::Variant => read_variant(c),
     }
 }
 
-fn read_colmetadata(c: &mut Cursor<'_>) -> Result<Vec<Column>> {
+/// `readCekTable`: the column encryption keys of an Always Encrypted result.
+fn read_cek_table(c: &mut Cursor<'_>) -> Result<()> {
+    let n = c.u16()?;
+    for _ in 0..n {
+        c.take(4 + 4 + 4 + 8)?; // database id, CEK id, version, metadata version
+        let values = c.u8()?;
+        for _ in 0..values {
+            let len = usize::from(c.u16()?);
+            c.take(len)?; // encrypted CEK
+            let store = usize::from(c.u8()?);
+            c.take(store * 2)?;
+            let path = usize::from(c.u16()?);
+            c.take(path * 2)?;
+            let alg = usize::from(c.u8()?);
+            c.take(alg * 2)?;
+        }
+    }
+    Ok(())
+}
+
+/// `parseCryptoMetadata`: ordinal, user type, base TYPE_INFO, algorithm (+ name when 0),
+/// encryption type, normalization version.
+fn read_crypto_metadata(c: &mut Cursor<'_>) -> Result<()> {
+    c.u16()?; // CEK ordinal
+    c.u32()?; // user type
+    c.u16()?; // flags
+    read_type_info(c)?;
+    let alg = c.u8()?;
+    if alg == 0 {
+        c.b_varchar()?;
+    }
+    c.u8()?; // encryption type
+    c.u8()?; // normalization version
+    Ok(())
+}
+
+fn read_colmetadata(c: &mut Cursor<'_>, always_encrypted: bool) -> Result<Vec<Column>> {
     let count = c.u16()?;
     if count == 0xFFFF {
         return Ok(Vec::new());
+    }
+    if always_encrypted {
+        read_cek_table(c)?;
     }
     let mut cols = Vec::with_capacity(usize::from(count));
     for _ in 0..count {
         c.u32()?; // user type
         let flags = c.u16()?;
-        if flags & 0x0800 != 0 {
-            return Err(Error::Unsupported("encrypted column".into()));
-        }
         let ti = read_type_info(c)?;
+        let encrypted = flags & 0x0800 != 0 && always_encrypted;
+        if encrypted {
+            read_crypto_metadata(c)?;
+        }
         let name = c.b_varchar()?;
-        cols.push(Column { name, ti });
+        cols.push(Column {
+            name,
+            ti,
+            encrypted,
+        });
     }
     Ok(cols)
+}
+
+/// A non-NULL value of an Always Encrypted column: go-mssqldb decrypts it with the column
+/// master key provider of its key store, and tbls registers none (`decryptColumn`). tbls'
+/// catalog queries never return such a column.
+fn encrypted_value(col: &Column) -> Result<()> {
+    if col.encrypted {
+        return Err(Error::Go(format!(
+            "Unable to find provider to decrypt CEK of column {}",
+            col.name
+        )));
+    }
+    Ok(())
 }
 
 /// A token of a response, as go-mssqldb's reader goroutine sends it.
@@ -444,6 +614,9 @@ pub(crate) struct SessionState {
     pub(crate) packet_size: usize,
     /// `routedServer`, `routedPort`.
     pub(crate) routed: Option<(String, u16)>,
+    /// `sess.alwaysEncrypted`: the server acknowledged COLUMNENCRYPTION (version 1 or 2);
+    /// COLMETADATA then carries a CEK table.
+    pub(crate) always_encrypted: bool,
 }
 
 /// Parse one response message (go-mssqldb `processSingleResponse`).
@@ -470,7 +643,11 @@ pub(crate) fn parse_response(msg: &[u8], sess: &mut SessionState) -> Result<Vec<
                     break;
                 }
                 let n = c.u32()? as usize;
-                c.take(n)?;
+                let data = c.take(n)?;
+                // colAckStruct: version 1 or 2 turns Always Encrypted on.
+                if id == 0x04 && data.first().is_some_and(|v| (1..=2).contains(v)) {
+                    sess.always_encrypted = true;
+                }
             },
             0xA4 | 0xA5 | 0xA9 => {
                 // TABNAME, COLINFO, ORDER
@@ -503,7 +680,7 @@ pub(crate) fn parse_response(msg: &[u8], sess: &mut SessionState) -> Result<Vec<
                 }
             }
             0x81 => {
-                columns = read_colmetadata(&mut c)?;
+                columns = read_colmetadata(&mut c, sess.always_encrypted)?;
                 toks.push(Token::Columns(
                     columns.iter().map(|c| c.name.clone()).collect(),
                 ));
@@ -512,6 +689,7 @@ pub(crate) fn parse_response(msg: &[u8], sess: &mut SessionState) -> Result<Vec<
                 let mut row = Vec::with_capacity(columns.len());
                 for col in &columns {
                     row.push(read_value(&mut c, col.ti)?);
+                    encrypted_value(col)?;
                 }
                 toks.push(Token::Row(row));
             }
@@ -523,6 +701,7 @@ pub(crate) fn parse_response(msg: &[u8], sess: &mut SessionState) -> Result<Vec<
                         row.push(Value::Null);
                     } else {
                         row.push(read_value(&mut c, col.ti)?);
+                        encrypted_value(col)?;
                     }
                 }
                 toks.push(Token::Row(row));
@@ -566,7 +745,20 @@ pub(crate) fn parse_response(msg: &[u8], sess: &mut SessionState) -> Result<Vec<
                     errs.push(ServerMessage { number, message });
                 }
             }
-            0xAC => return Err(Error::Unsupported("RETURNVALUE token".into())),
+            0xAC => {
+                // RETURNVALUE (an output parameter): parsed and dropped (go-mssqldb stores it
+                // in the statement's outs, which tbls never asks for).
+                c.u16()?; // ordinal
+                c.b_varchar()?; // name
+                c.u8()?; // status
+                c.u32()?; // user type
+                let flags = c.u16()?;
+                let ti = read_type_info(&mut c)?;
+                if flags & 0x0800 != 0 && sess.always_encrypted {
+                    read_crypto_metadata(&mut c)?;
+                }
+                read_value(&mut c, ti)?;
+            }
             0xED => {
                 let n = usize::from(c.u16()?);
                 toks.push(Token::Sspi(c.take(n)?.to_vec()));
@@ -686,7 +878,9 @@ impl Conn {
             pkt.push((i + 1) as u8);
             pkt.push(0);
             pkt.extend_from_slice(chunk);
-            self.transport.write_all(&pkt).map_err(io_err)?;
+            if let Err(e) = self.transport.write_all(&pkt) {
+                return Err(self.transport.io_error("write", &e));
+            }
             if self.downgrade_after_first {
                 self.downgrade_after_first = false;
                 self.transport.downgrade();
@@ -702,9 +896,7 @@ impl Conn {
         let mut ptype = None;
         loop {
             let mut h = [0u8; 8];
-            self.transport
-                .read_exact(&mut h)
-                .map_err(|e| ReadError::Other(io_err(e)))?;
+            self.transport.read_full(&mut h).map_err(ReadError::Other)?;
             let size = usize::from(u16::from_be_bytes([h[2], h[3]]));
             if size > self.packet_size {
                 return Err(ReadError::Packet(
@@ -718,8 +910,8 @@ impl Conn {
             }
             let mut body = vec![0u8; size - 8];
             self.transport
-                .read_exact(&mut body)
-                .map_err(|e| ReadError::Other(io_err(e)))?;
+                .read_full(&mut body)
+                .map_err(ReadError::Other)?;
             ptype.get_or_insert(h[0]);
             out.extend_from_slice(&body);
             if h[1] != 0 {
@@ -741,6 +933,7 @@ impl Conn {
         let mut sess = SessionState {
             packet_size: self.packet_size,
             routed: None,
+            always_encrypted: self.always_encrypted,
         };
         let toks = parse_response(&msg, &mut sess);
         self.packet_size = sess.packet_size;
@@ -795,9 +988,6 @@ impl Conn {
             p.extend_from_slice(&ucs2(sql));
             PACK_SQL_BATCH
         } else {
-            p.extend_from_slice(&0xFFFFu16.to_le_bytes());
-            p.extend_from_slice(&10u16.to_le_bytes()); // sp_executesql
-            p.extend_from_slice(&0u16.to_le_bytes()); // flags
             let decls: Vec<String> = args
                 .iter()
                 .enumerate()
@@ -810,6 +1000,15 @@ impl Conn {
                     }
                 })
                 .collect();
+            if self.always_encrypted {
+                // Stmt.encryptArgs: sp_describe_parameter_encryption first. It takes the
+                // pending session reset; the query itself is sent without one.
+                self.describe_parameter_encryption(sql, &decls.join(", "))?;
+                self.reset_session = false;
+            }
+            p.extend_from_slice(&0xFFFFu16.to_le_bytes());
+            p.extend_from_slice(&10u16.to_le_bytes()); // sp_executesql
+            p.extend_from_slice(&0u16.to_le_bytes()); // flags
             let decl = decls.join(",");
             write_nvarchar_param(&mut p, "", sql)?;
             write_nvarchar_param(&mut p, "", &decl)?;
@@ -820,6 +1019,35 @@ impl Conn {
         };
         let toks = self.request(ptype, &p)?;
         query_result(toks)
+    }
+
+    /// go-mssqldb `encryptArgs` for an Always Encrypted session: an RPC to
+    /// `sp_describe_parameter_encryption` (`@tsql`, `@params`). Parameters over catalog
+    /// views need no encryption (an empty first result set); a parameter that does needs
+    /// its column master key provider (`decryptCek`), and tbls registers none.
+    fn describe_parameter_encryption(&mut self, sql: &str, params: &str) -> Result<()> {
+        const PROC: &str = "sp_describe_parameter_encryption";
+        let mut p = Self::all_headers();
+        p.extend_from_slice(&(PROC.encode_utf16().count() as u16).to_le_bytes());
+        p.extend_from_slice(&ucs2(PROC));
+        p.extend_from_slice(&0u16.to_le_bytes()); // flags
+        write_nvarchar_param(&mut p, "@tsql", sql)?;
+        write_nvarchar_param(&mut p, "@params", params)?;
+        let toks = self.request(PACK_RPC_REQUEST, &p)?;
+        let rows = query_result(toks)?;
+        if let Some(e) = rows.err {
+            return Err(e);
+        }
+        if let Some(row) = rows.rows.first() {
+            let store = match row.get(6) {
+                Some(Value::Str(s)) => s.clone(),
+                _ => String::new(),
+            };
+            return Err(Error::Go(format!(
+                "no provider found for key store {store}"
+            )));
+        }
+        Ok(())
     }
 }
 

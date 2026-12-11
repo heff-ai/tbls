@@ -5,8 +5,8 @@ use std::io::{BufReader, Read};
 
 use schema_rs::{Error, Result};
 
-fn unsupported(msg: impl Into<String>) -> Error {
-    Error::Unsupported(msg.into())
+fn bad(msg: impl Into<String>) -> Error {
+    Error::Go(msg.into())
 }
 
 /// Strings longer than this are refused (a broken stream, not data).
@@ -54,14 +54,21 @@ impl Buffer {
     }
 }
 
-/// An incoming stream (`proto.Reader`). Any read error is `Unsupported`: clickhouse-go's
-/// texts for them carry connection ids and addresses. With compression enabled, bytes come
-/// from ClickHouse compressed frames (`proto.Reader.EnableCompression`).
+/// An incoming stream (`proto.Reader`). Read errors carry Go's texts (`EOF`,
+/// `unexpected EOF`, a `net.OpError` such as `read tcp L->R: i/o timeout`); the callers add
+/// clickhouse-go's prefixes with the connection id and address. With compression enabled,
+/// bytes come from ClickHouse compressed frames (`proto.Reader.EnableCompression`).
 pub(crate) struct Reader {
     r: BufReader<Box<dyn Read + Send>>,
     compressed: bool,
     frame: Vec<u8>,
     pos: usize,
+    /// `local->remote` of the socket, for `net.OpError` texts.
+    addrs: Option<String>,
+    /// The read deadline is already past (a negative `read_timeout`).
+    past_deadline: bool,
+    /// The last error was `io.EOF` or a `net.OpError` (`isConnBrokenError`).
+    pub(crate) broken: bool,
 }
 
 impl std::fmt::Debug for Reader {
@@ -80,13 +87,48 @@ impl Reader {
             compressed: false,
             frame: Vec::new(),
             pos: 0,
+            addrs: None,
+            past_deadline: false,
+            broken: false,
+        }
+    }
+
+    /// A socket reader: `local->remote` for `net.OpError` texts.
+    pub(crate) fn with_addrs(mut self, addrs: String) -> Self {
+        self.addrs = Some(addrs);
+        self
+    }
+
+    /// `SetReadDeadline` in the past (true) or a real timeout again (false).
+    pub(crate) fn set_past_deadline(&mut self, past: bool) {
+        self.past_deadline = past;
+    }
+
+    /// Go's text of a read error on the socket.
+    fn io_text(&mut self, e: &std::io::Error) -> String {
+        self.broken = true;
+        let op = match &self.addrs {
+            Some(a) => format!("read tcp {a}"),
+            None => return e.to_string(),
+        };
+        if gonet::is_deadline_error(e) {
+            return format!("{op}: i/o timeout");
+        }
+        match e.raw_os_error() {
+            Some(n) => format!(
+                "{op}: {}: {}",
+                gonet::READ_SYSCALL,
+                gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| e.to_string())
+            ),
+            None => format!("{op}: {e}"),
         }
     }
 
     /// `EnableCompression` / `DisableCompression`.
     pub(crate) fn set_compressed(&mut self, on: bool) -> Result<()> {
         if !on && self.pos < self.frame.len() {
-            return Err(unsupported("compressed frame not read to its end"));
+            // ch-go drops what is left of the frame; the block decoded short of it.
+            return Err(bad("compressed frame not read to its end"));
         }
         self.compressed = on;
         self.frame.clear();
@@ -100,32 +142,49 @@ impl Reader {
             return Ok(false);
         }
         use std::io::BufRead;
-        Ok(self
-            .r
-            .fill_buf()
-            .map_err(|e| unsupported(format!("reading from the server: {e}")))?
-            .is_empty())
+        if self.past_deadline {
+            let e = std::io::Error::from(std::io::ErrorKind::TimedOut);
+            return Err(bad(self.io_text(&e)));
+        }
+        match self.r.fill_buf() {
+            Ok(b) => Ok(b.is_empty()),
+            Err(e) => Err(bad(self.io_text(&e))),
+        }
     }
 
-    fn raw_fill(r: &mut BufReader<Box<dyn Read + Send>>, buf: &mut [u8]) -> Result<()> {
-        r.read_exact(buf).map_err(|e| {
-            if e.kind() == std::io::ErrorKind::UnexpectedEof {
-                unsupported("reading from the server: unexpected EOF")
-            } else {
-                unsupported(format!("reading from the server: {e}"))
+    /// `io.ReadFull`: `EOF` when nothing was read, `unexpected EOF` when part was.
+    fn raw_fill(&mut self, buf: &mut [u8]) -> Result<()> {
+        if self.past_deadline && !buf.is_empty() {
+            let e = std::io::Error::from(std::io::ErrorKind::TimedOut);
+            return Err(bad(self.io_text(&e)));
+        }
+        let mut got = 0;
+        while got < buf.len() {
+            match self.r.read(&mut buf[got..]) {
+                Ok(0) => {
+                    if got == 0 {
+                        self.broken = true;
+                        return Err(bad("EOF"));
+                    }
+                    self.broken = false;
+                    return Err(bad("unexpected EOF"));
+                }
+                Ok(n) => got += n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(bad(self.io_text(&e))),
             }
-        })
+        }
+        Ok(())
     }
 
     fn fill(&mut self, buf: &mut [u8]) -> Result<()> {
         if !self.compressed {
-            return Self::raw_fill(&mut self.r, buf);
+            return self.raw_fill(buf);
         }
         let mut done = 0;
         while done < buf.len() {
             if self.pos >= self.frame.len() {
-                let r = &mut self.r;
-                self.frame = crate::compress::read_frame(&mut |b| Self::raw_fill(r, b))?;
+                self.frame = crate::compress::read_frame(&mut |b| self.raw_fill(b))?;
                 self.pos = 0;
                 continue;
             }
@@ -137,9 +196,13 @@ impl Reader {
         Ok(())
     }
 
+    /// ch-go `Reader.ReadByte` (its errors read `read: <err>`).
     pub(crate) fn byte(&mut self) -> Result<u8> {
         let mut b = [0u8; 1];
-        self.fill(&mut b)?;
+        self.fill(&mut b).map_err(|e| match e {
+            Error::Go(t) => bad(format!("read: {t}")),
+            other => other,
+        })?;
         Ok(b[0])
     }
 
@@ -150,26 +213,28 @@ impl Reader {
             let b = self.byte()?;
             if b < 0x80 {
                 if i == 9 && b > 1 {
-                    return Err(unsupported("varint overflows a 64-bit integer"));
+                    return Err(bad("binary: varint overflows a 64-bit integer"));
                 }
                 return Ok(x | (u64::from(b) << s));
             }
             x |= u64::from(b & 0x7f) << s;
             s += 7;
         }
-        Err(unsupported("varint overflows a 64-bit integer"))
+        Err(bad("binary: varint overflows a 64-bit integer"))
     }
 
     pub(crate) fn str_bytes(&mut self) -> Result<Vec<u8>> {
         let n = self.uvarint()?;
         if n > MAX_STRING {
-            return Err(unsupported("string too long"));
+            return Err(bad(format!("invalid string length: {n}")));
         }
-        self.bytes(usize::try_from(n).map_err(|_| unsupported("string too long"))?)
+        self.bytes(usize::try_from(n).map_err(|_| bad(format!("invalid string length: {n}")))?)
     }
 
     pub(crate) fn string(&mut self) -> Result<String> {
-        String::from_utf8(self.str_bytes()?).map_err(|_| unsupported("a string is not UTF-8"))
+        // A Go string holds any bytes; where the port needs text, invalid UTF-8 reads as
+        // U+FFFD (names, types and messages are printed through strconv.Quote or %s).
+        Ok(String::from_utf8_lossy(&self.str_bytes()?).into_owned())
     }
 
     pub(crate) fn bytes(&mut self, n: usize) -> Result<Vec<u8>> {
@@ -198,7 +263,7 @@ impl Reader {
         match self.byte()? {
             0 => Ok(false),
             1 => Ok(true),
-            b => Err(unsupported(format!("invalid bool {b}"))),
+            b => Err(bad(format!("unexpected value {b} for boolean"))),
         }
     }
 
@@ -206,12 +271,6 @@ impl Reader {
         let mut b = [0u8; 4];
         self.fill(&mut b)?;
         Ok(i32::from_le_bytes(b))
-    }
-
-    pub(crate) fn u32(&mut self) -> Result<u32> {
-        let mut b = [0u8; 4];
-        self.fill(&mut b)?;
-        Ok(u32::from_le_bytes(b))
     }
 
     pub(crate) fn u64(&mut self) -> Result<u64> {
