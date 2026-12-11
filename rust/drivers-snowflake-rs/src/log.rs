@@ -1,47 +1,75 @@
-//! gosnowflake's default logger as tbls runs it: level `error`, Go's `log/slog` text
-//! handler on stderr with `AddSource`, secret masking (`internal/logger`), RFC 3339 nano
-//! timestamps in the local time zone.
+//! gosnowflake's logger as tbls runs it (`internal/logger`): Go's `log/slog` text handler
+//! with `AddSource`, RFC 3339 nano timestamps in the local time zone, secret masking of the
+//! message and of the context values (`LOG_SESSION_ID`), the level filter
+//! (`levelFilteringLogger`) and the global level (`driver.go` init: `error`, `fatal` under
+//! `GITHUB_ACTIONS`; the DSN's `tracing` and easy logging change it for the rest of the
+//! process). Lines go to stderr (through `gostdio`, Go's `os.Stderr` writes), or where easy
+//! logging points the logger (stdout or `<log_path>/snowflake.log`).
 
 use std::io::Write;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use regex::Regex;
 
-/// `ERROR` lines are the only ones tbls' default level (`error`) prints, unless
-/// `GITHUB_ACTIONS` is set (level `fatal`: nothing), or the DSN's `tracing` set the global
-/// level since (see [`set_tracing_level`]).
-fn enabled() -> bool {
-    match TRACING.load(std::sync::atomic::Ordering::Relaxed) {
-        TRACING_ERROR => true,
-        TRACING_OFF => false,
-        _ => std::env::var_os("GITHUB_ACTIONS").is_none_or(|v| v.is_empty()),
+/// `sflog.Level` (the values are slog's).
+pub const TRACE: i64 = -8;
+pub const DEBUG: i64 = -4;
+pub const INFO: i64 = 0;
+pub const WARN: i64 = 4;
+pub const ERROR: i64 = 8;
+pub const FATAL: i64 = 12;
+/// `sflog.LevelOff` (`math.MaxInt`).
+pub const OFF: i64 = i64::MAX;
+
+/// Where the text handler writes.
+#[derive(Clone)]
+pub enum Output {
+    Stderr,
+    Stdout,
+    /// `<log_path>/snowflake.log`, opened `O_CREATE|O_APPEND|O_WRONLY` (easy logging).
+    File(Arc<std::fs::File>),
+}
+
+/// One gosnowflake logger (`rawLogger` behind the masking and level-filtering wrappers),
+/// and the easy-logging bookkeeping that lives next to the global logger in Go.
+pub struct State {
+    level: i64,
+    enabled: bool,
+    output: Output,
+    /// `IsEasyLoggingLogger(GetLogger())`: always true here (tbls installs no custom logger).
+    pub(crate) easy: crate::easylog::InitTrials,
+}
+
+impl State {
+    fn new(level: i64) -> State {
+        State {
+            level,
+            enabled: true,
+            output: Output::Stderr,
+            easy: Default::default(),
+        }
     }
 }
 
-const TRACING_UNSET: u8 = 0;
-const TRACING_ERROR: u8 = 1;
-const TRACING_OFF: u8 = 2;
-/// The level `logger.SetLogLevel(config.Tracing)` left on gosnowflake's global logger (it
-/// outlives the connection, as in Go).
-static TRACING: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(TRACING_UNSET);
+/// The global logger after gosnowflake's `init` (`driver.go`): `SetLogLevel("error")`, then
+/// `SetLogLevel("fatal")` when `GITHUB_ACTIONS` is not empty.
+static GLOBAL: LazyLock<Arc<Mutex<State>>> = LazyLock::new(|| {
+    let ga = std::env::var_os("GITHUB_ACTIONS").is_some_and(|v| !v.is_empty());
+    Arc::new(Mutex::new(State::new(if ga { FATAL } else { ERROR })))
+});
 
 /// What a DSN's `tracing` does to the global logger (`rawLogger.SetLogLevel`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Tracing {
-    /// `ERROR`: the default lines, also under `GITHUB_ACTIONS`.
-    Error,
-    /// `FATAL` / `OFF`: no line on the reproduced paths.
-    Off,
-    /// `TRACE` / `DEBUG` / `INFO` / `WARN`: gosnowflake's other lines (not reproduced).
-    Verbose,
+    Level(i64),
     /// `sflog.ParseLevel` fails: the error `OpenWithConfig` returns.
     Unknown(String),
 }
 
-/// `sflog.ParseLevel(strings.ToUpper(level))` (Go's per-rune simple upper case mapping).
-pub fn parse_tracing(level: &str) -> Tracing {
-    let upper: String = level
+/// Go's `strings.ToUpper` per rune (simple case mapping).
+fn go_upper(level: &str) -> String {
+    level
         .chars()
         .map(|c| {
             let mut u = c.to_uppercase();
@@ -50,78 +78,188 @@ pub fn parse_tracing(level: &str) -> Tracing {
                 _ => c,
             }
         })
-        .collect();
+        .collect()
+}
+
+/// `sflog.ParseLevel(strings.ToUpper(level))`.
+pub fn parse_tracing(level: &str) -> Tracing {
+    let upper = go_upper(level);
     match upper.as_str() {
-        "ERROR" => Tracing::Error,
-        "FATAL" | "OFF" => Tracing::Off,
-        "TRACE" | "DEBUG" | "INFO" | "WARN" => Tracing::Verbose,
+        "TRACE" => Tracing::Level(TRACE),
+        "DEBUG" => Tracing::Level(DEBUG),
+        "INFO" => Tracing::Level(INFO),
+        "WARN" => Tracing::Level(WARN),
+        "ERROR" => Tracing::Level(ERROR),
+        "FATAL" => Tracing::Level(FATAL),
+        "OFF" => Tracing::Level(OFF),
         _ => Tracing::Unknown(format!(
             "error while setting log level. unknown log level: {upper}"
         )),
     }
 }
 
-/// Applies a supported `tracing` level process-wide.
-pub fn set_tracing_level(t: &Tracing) {
-    let v = match t {
-        Tracing::Error => TRACING_ERROR,
-        Tracing::Off => TRACING_OFF,
-        _ => return,
+/// slog's `Level.String()`.
+pub fn level_name(l: i64) -> String {
+    let (base, delta) = if l < INFO {
+        ("DEBUG", l - DEBUG)
+    } else if l < WARN {
+        ("INFO", l)
+    } else if l < ERROR {
+        ("WARN", l - WARN)
+    } else {
+        ("ERROR", l.saturating_sub(ERROR))
     };
-    TRACING.store(v, std::sync::atomic::Ordering::Relaxed);
+    if delta == 0 {
+        base.to_string()
+    } else {
+        format!("{base}{delta:+}")
+    }
 }
 
-/// Where log lines go: stderr (as gosnowflake), or a buffer (tests).
+/// Where log lines go: the global logger (gosnowflake's), or a private one that collects
+/// its lines in memory (tests).
 #[derive(Clone, Default)]
 pub struct Logger {
     sink: Option<Arc<Mutex<Vec<String>>>>,
+    local: Option<Arc<Mutex<State>>>,
+}
+
+fn lock(s: &Mutex<State>) -> std::sync::MutexGuard<'_, State> {
+    match s.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    }
 }
 
 impl Logger {
-    /// gosnowflake's default: stderr.
+    /// gosnowflake's global logger.
     pub fn stderr() -> Self {
-        Logger { sink: None }
+        Logger::default()
     }
 
-    /// Collect lines in memory.
+    /// A private logger at level `error` (whatever `GITHUB_ACTIONS` says) that collects its
+    /// lines in memory.
     pub fn capture() -> (Self, Arc<Mutex<Vec<String>>>) {
         let buf = Arc::new(Mutex::new(Vec::new()));
         (
             Logger {
                 sink: Some(Arc::clone(&buf)),
+                local: Some(Arc::new(Mutex::new(State::new(ERROR)))),
             },
             buf,
         )
     }
 
-    /// Log one `ERROR` line as `logger.WithContext(ctx).Errorf(...)` at `source`
-    /// (`file.go:line`), with `LOG_SESSION_ID` when the context carries one.
-    /// A capturing logger records every line the `error` level lets through, whatever
-    /// `GITHUB_ACTIONS` says (that switch is applied to stderr only).
-    pub fn error(&self, source: &str, msg: &str, session_id: Option<i64>) {
-        if self.sink.is_none() && !enabled() {
-            return;
+    pub(crate) fn state(&self) -> Arc<Mutex<State>> {
+        match &self.local {
+            Some(s) => Arc::clone(s),
+            None => Arc::clone(&GLOBAL),
         }
-        let line = format_line(&now_rfc3339_nano(), source, msg, session_id);
-        match &self.sink {
-            Some(b) => match b.lock() {
-                Ok(mut v) => v.push(line),
-                Err(p) => p.into_inner().push(line),
-            },
-            None => {
-                goslog::prelude::flush();
-                let mut e = std::io::stderr().lock();
-                let _ = e.write_all(line.as_bytes());
+    }
+
+    /// `logger.SetLogLevel(level)` (`rawLogger.SetLogLevel`).
+    pub fn set_log_level(&self, level: &str) -> std::result::Result<(), String> {
+        match parse_tracing(level) {
+            Tracing::Unknown(e) => Err(e),
+            Tracing::Level(l) => {
+                let st = self.state();
+                let mut s = lock(&st);
+                s.level = l;
+                s.enabled = l != OFF;
+                Ok(())
             }
         }
     }
+
+    /// Replaces the global logger with a new default one at `level` writing to `output`
+    /// (`reconfigureEasyLogging`; the level was validated before).
+    pub(crate) fn replace(&self, level: i64, output: Output) {
+        let st = self.state();
+        let mut s = lock(&st);
+        s.level = level;
+        s.enabled = level != OFF;
+        s.output = output;
+    }
+
+    /// Whether a line at `level` is written (`levelFilteringLogger.shouldLog` and the raw
+    /// logger's `enabled`).
+    pub fn enabled(&self, level: i64) -> bool {
+        let st = self.state();
+        let s = lock(&st);
+        s.enabled && level >= s.level
+    }
+
+    /// One line at `level` from `source` (`file.go:line`), with `LOG_SESSION_ID` when the
+    /// context carries one.
+    pub fn log(&self, level: i64, source: &str, msg: &str, session_id: Option<i64>) {
+        let st = self.state();
+        let s = lock(&st);
+        if !s.enabled || level < s.level {
+            return;
+        }
+        let line = format_record(&now_rfc3339_nano(), level, source, msg, session_id);
+        if let Some(b) = &self.sink {
+            match b.lock() {
+                Ok(mut v) => v.push(line),
+                Err(p) => p.into_inner().push(line),
+            }
+            return;
+        }
+        match &s.output {
+            Output::Stderr => {
+                goslog::prelude::flush();
+                gostdio::print(gostdio::Stream::Stderr, line.as_bytes());
+            }
+            Output::Stdout => {
+                goslog::prelude::flush();
+                gostdio::print(gostdio::Stream::Stdout, line.as_bytes());
+            }
+            Output::File(f) => {
+                let _ = (&**f).write_all(line.as_bytes());
+            }
+        }
+    }
+
+    pub fn trace(&self, source: &str, msg: &str, session_id: Option<i64>) {
+        self.log(TRACE, source, msg, session_id);
+    }
+    pub fn debug(&self, source: &str, msg: &str, session_id: Option<i64>) {
+        self.log(DEBUG, source, msg, session_id);
+    }
+    pub fn info(&self, source: &str, msg: &str, session_id: Option<i64>) {
+        self.log(INFO, source, msg, session_id);
+    }
+    pub fn warn(&self, source: &str, msg: &str, session_id: Option<i64>) {
+        self.log(WARN, source, msg, session_id);
+    }
+    pub fn error(&self, source: &str, msg: &str, session_id: Option<i64>) {
+        self.log(ERROR, source, msg, session_id);
+    }
+}
+
+/// The global logger (gosnowflake's package-level `logger`), for code without a
+/// [`Logger`] at hand.
+pub fn global() -> Logger {
+    Logger::default()
+}
+
+/// The text handler's line at `ERROR` (tests and callers that format lines).
+pub fn format_line(time: &str, source: &str, msg: &str, session_id: Option<i64>) -> String {
+    format_record(time, ERROR, source, msg, session_id)
 }
 
 /// The text handler's line.
-pub fn format_line(time: &str, source: &str, msg: &str, session_id: Option<i64>) -> String {
+pub fn format_record(
+    time: &str,
+    level: i64,
+    source: &str,
+    msg: &str,
+    session_id: Option<i64>,
+) -> String {
     let mut out = format!(
-        "time={} level=ERROR source={} msg={}",
+        "time={} level={} source={} msg={}",
         quote_if_needed(time),
+        level_name(level),
         quote_if_needed(source),
         quote_if_needed(&mask_secrets(msg))
     );
@@ -138,22 +276,15 @@ pub fn quote_if_needed(s: &str) -> String {
     let needs = s.is_empty()
         || s.chars().any(|c| {
             if c.is_ascii() {
-                c != '\\' && (c == ' ' || c == '=' || c == '"' || c.is_ascii_control())
+                c != '\\' && (c == ' ' || c == '=' || c == '"' || (c as u32) < 0x20)
             } else {
-                c.is_whitespace() || c == '\u{fffd}' || !is_print_non_ascii(c)
+                c.is_whitespace() || c == '\u{fffd}' || !gojsonc::quote::is_print_rune(c)
             }
         });
     if !needs {
         return s.to_string();
     }
-    datasource_rs::goquote::go_quote(s).unwrap_or_else(|_| format!("{s:?}"))
-}
-
-/// A conservative `unicode.IsPrint` for non-ASCII runes: letters, marks, numbers,
-/// punctuation and symbols of the common blocks print; other runes are treated as
-/// non-printable (quoted).
-fn is_print_non_ascii(c: char) -> bool {
-    !c.is_control() && !matches!(c as u32, 0xad | 0x2028 | 0x2029 | 0xfeff | 0xe000..=0xf8ff)
+    gojsonc::quote::quote_str(s)
 }
 
 fn patterns() -> &'static Vec<(Regex, &'static str)> {
