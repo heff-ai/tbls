@@ -41,3 +41,18 @@ region, bad retry mode, `credential_process`). Result: 234 steps, 202 identical,
 detected a platform in 396 logins, the front door neither. The one behaviour left out of the
 comparison is Go running a profile's `credential_process` during detection and showing its
 stderr (7 lines); with the kill switch Go does not either (ADR-019).
+
+`adversarial_revocation.py` (independent verification, 2026-12-11): 82 cases probe_auth.py
+does not cover, on its machinery: `SF_DISABLE_OCSP_CHECKS` / `ocspFailOpen` /
+`disableOCSPChecks` combinations, the OCSP-CRL conflict, `SNOWFLAKE_MIN_TLS_VERSION`, every
+responder answer in the other mode, cache-server modes fail-closed and its URL settings
+(upper case, empty, unparsable, refused, `SF_OCSP_RESPONSE_CACHE_SERVER_ENABLED` spellings),
+`SF_OCSP_TEST_*`, cache directories that are files or missing, CRL verdicts in the other
+mode, cache/size/timeout options, lower-case and unknown modes, CRL with OAuth, OCSP with
+WIF, and 13 `twice` cases (two runs in one HOME: OCSP cache file, CRL disk cache, token
+caches reused). Result: 82 cases, 79 identical, 3 declined (`SNOWFLAKE_CRL_CACHE_VALIDITY_TIME`,
+a non-integer OAuth `expires_in`, an unstat'able OIDC `tokenFilePath`), 0 different after
+one fix (`crl.go:114`, the source of the CRL cache-directory error line, was `:111`).
+Fail-closed cases whose login retries until `loginTimeout` compare the set of OCSP/CRL
+requests: the number of handshakes depends on Go's random back-off (also
+`ocsp_closed_none` and `ocsp_closed_test_no_url` in probe_auth.py, flaky before).
