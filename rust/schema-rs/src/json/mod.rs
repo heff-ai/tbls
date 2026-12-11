@@ -8,21 +8,32 @@ mod parse;
 use crate::error::{Error, Result};
 use crate::model::{ColumnId, RelationId, Schema, TableId};
 
-/// A syntax error text from `gojson` (Go's exact text, or its marker for a text this port
-/// does not reproduce).
+/// A syntax error text from `gojson` (Go's exact text).
 fn syntax_error(text: String) -> Error {
-    if text == gojson::UNSUPPORTED_SYNTAX {
-        Error::unsupported("JSON syntax error quoting a rune beyond Latin-1")
-    } else {
-        Error::go(text)
-    }
+    Error::go(text)
 }
 
-/// The tree of a value `gojson` already validated.
+/// The tree of a value `gojson` already validated. Both readers implement RFC 8259 with Go's
+/// `unquote`; should this reader ever reject what Go's check accepted, the tree is taken from
+/// `gojson`'s own reader of validated input, so a valid document is always read.
 fn parse_validated(input: &[u8]) -> Result<parse::Value> {
-    parse::parse_unmarshal(input).map_err(|_| {
-        Error::unsupported("JSON the Go syntax check accepts but this reader does not")
-    })
+    Ok(parse::parse_unmarshal(input)
+        .unwrap_or_else(|_| from_gojson(&gojson::parse_valid(input))))
+}
+
+/// `gojson`'s tree as this crate's [`parse::Value`].
+fn from_gojson(n: &gojson::Node) -> parse::Value {
+    use gojson::Kind;
+    match &n.kind {
+        Kind::Null => parse::Value::Null,
+        Kind::Bool(b) => parse::Value::Bool(*b),
+        Kind::Number(s) => parse::Value::Number(s.clone()),
+        Kind::String(s) => parse::Value::String(s.clone()),
+        Kind::Array(items) => parse::Value::Array(items.iter().map(from_gojson).collect()),
+        Kind::Object(m) => {
+            parse::Value::Object(m.iter().map(|(k, v)| (k.clone(), from_gojson(v))).collect())
+        }
+    }
 }
 
 impl Schema {

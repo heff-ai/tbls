@@ -2,16 +2,16 @@
 //! Go 1.27.3's own printability tables (so every rune quotes as Go quotes it; the `Option`
 //! results are kept for older callers and are always `Some`).
 
-fn push_escaped_rune(out: &mut String, r: u32, quote: char) -> Option<()> {
-    let c = char::from_u32(r)?;
+fn push_escaped_rune(out: &mut String, c: char, quote: char) {
+    let r = c as u32;
     if c == quote || c == '\\' {
         out.push('\\');
         out.push(c);
-        return Some(());
+        return;
     }
-    if is_print(c)? {
+    if is_print_rune(c) {
         out.push(c);
-        return Some(());
+        return;
     }
     match c {
         '\u{7}' => out.push_str("\\a"),
@@ -25,7 +25,6 @@ fn push_escaped_rune(out: &mut String, r: u32, quote: char) -> Option<()> {
         _ if r < 0x10000 => out.push_str(&format!("\\u{r:04x}")),
         _ => out.push_str(&format!("\\U{r:08x}")),
     }
-    Some(())
 }
 
 /// Go's `bsearch`: the first index whose value is >= `x`, and whether it equals `x`.
@@ -37,78 +36,80 @@ fn bsearch<T: Ord + Copy>(s: &[T], x: T) -> (usize, bool) {
 /// Go 1.27.3 `strconv.IsPrint(c)` (Go's own tables, `strconv/isprint.go`). Always `Some`;
 /// the `Option` is kept for the callers written when only Latin-1 was known.
 pub fn is_print(c: char) -> Option<bool> {
+    Some(is_print_rune(c))
+}
+
+/// Go 1.27.3 `strconv.IsPrint(c)` (Go's own tables, `strconv/isprint.go`).
+pub fn is_print_rune(c: char) -> bool {
     use crate::isprint::*;
     let r = c as u32;
     if r <= 0xFF {
-        return Some(match r {
+        return match r {
             0x20..=0x7E => true,
             0xA1..=0xFF => r != 0xAD,
             _ => false,
-        });
+        };
     }
     if let Ok(rr) = u16::try_from(r) {
         let (i, _) = bsearch(IS_PRINT16, rr);
         let (lo, hi) = (IS_PRINT16.get(i & !1), IS_PRINT16.get(i | 1));
         match (lo, hi) {
             (Some(&lo), Some(&hi)) if lo <= rr && rr <= hi => {}
-            _ => return Some(false),
+            _ => return false,
         }
-        return Some(!bsearch(IS_NOT_PRINT16, rr).1);
+        return !bsearch(IS_NOT_PRINT16, rr).1;
     }
     let (i, _) = bsearch(IS_PRINT32, r);
     let (lo, hi) = (IS_PRINT32.get(i & !1), IS_PRINT32.get(i | 1));
     match (lo, hi) {
         (Some(&lo), Some(&hi)) if lo <= r && r <= hi => {}
-        _ => return Some(false),
+        _ => return false,
     }
     if r >= 0x20000 {
-        return Some(true);
+        return true;
     }
-    let low = u16::try_from(r - 0x10000).ok()?;
-    Some(!bsearch(IS_NOT_PRINT32, low).1)
+    // 0x10000 <= r < 0x20000 here, so the difference fits.
+    let low = (r - 0x10000) as u16;
+    !bsearch(IS_NOT_PRINT32, low).1
+}
+
+/// `strconv.QuoteRune(r)`. Always `Some` (kept for older callers).
+pub fn quote_rune(c: char) -> Option<String> {
+    Some(quote_rune_str(c))
 }
 
 /// `strconv.QuoteRune(r)`.
-pub fn quote_rune(c: char) -> Option<String> {
+pub fn quote_rune_str(c: char) -> String {
     let mut out = String::from("'");
-    let r = c as u32;
-    if c == '\'' || c == '\\' {
-        out.push('\\');
-        out.push(c);
-    } else if is_print(c)? {
-        out.push(c);
-    } else {
-        match c {
-            '\u{7}' => out.push_str("\\a"),
-            '\u{8}' => out.push_str("\\b"),
-            '\u{c}' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            '\u{b}' => out.push_str("\\v"),
-            _ if r < 0x20 || r == 0x7F => out.push_str(&format!("\\x{r:02x}")),
-            _ if r < 0x10000 => out.push_str(&format!("\\u{r:04x}")),
-            _ => out.push_str(&format!("\\U{r:08x}")),
-        }
-    }
+    push_escaped_rune(&mut out, c, '\'');
     out.push('\'');
-    Some(out)
+    out
 }
 
-/// `strconv.Quote(s)` (invalid UTF-8 cannot occur in a Rust `str`).
+/// `strconv.Quote(s)` (invalid UTF-8 cannot occur in a Rust `str`). Always `Some`.
 pub fn quote(s: &str) -> Option<String> {
+    Some(quote_str(s))
+}
+
+/// `strconv.Quote(s)`.
+pub fn quote_str(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
     for c in s.chars() {
-        push_escaped_rune(&mut out, c as u32, '"')?;
+        push_escaped_rune(&mut out, c, '"');
     }
     out.push('"');
-    Some(out)
+    out
 }
 
 /// `strconv.Quote` of a byte string that may hold invalid UTF-8 (each invalid byte is
-/// written as `\xNN`, as Go does).
+/// written as `\xNN`, as Go does). Always `Some`.
 pub fn quote_bytes(b: &[u8]) -> Option<String> {
+    Some(quote_bytes_str(b))
+}
+
+/// `strconv.Quote` of a byte string that may hold invalid UTF-8.
+pub fn quote_bytes_str(b: &[u8]) -> String {
     let mut out = String::with_capacity(b.len() + 2);
     out.push('"');
     let mut i = 0;
@@ -120,11 +121,11 @@ pub fn quote_bytes(b: &[u8]) -> Option<String> {
             i += 1;
             continue;
         }
-        push_escaped_rune(&mut out, c as u32, '"')?;
+        push_escaped_rune(&mut out, c, '"');
         i += n.max(1);
     }
     out.push('"');
-    Some(out)
+    out
 }
 
 /// `encoding/json` `quoteChar(c)` (always Latin-1, so always determined).
@@ -137,7 +138,7 @@ pub fn quote_char(c: u8) -> String {
     }
     let mut out = String::from("'");
     // string(c) is the rune U+00XX.
-    let _ = push_escaped_rune(&mut out, u32::from(c), '"');
+    push_escaped_rune(&mut out, char::from(c), '"');
     out.push('\'');
     out
 }

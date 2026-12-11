@@ -200,7 +200,9 @@ gohttp::gotime::format_local_rfc3339(unix_secs) -> Result<String>   // t.Format(
   chains needing name constraints or certificate-policy processing; certificates whose DER
   this parser rejects (Go's parse texts); a hint text with non-ASCII names.
 - `time.Local` from Go's embedded tzdata (zone name not found on disk).
-- `GODEBUG=fips140=on|only` (FIPS 140-3 mode changes Go's TLS offer and crypto): TLS declines.
+- `GODEBUG=fips140=on|only|debug` (FIPS 140-3 mode, which Go enables for all three values,
+  changes Go's TLS offer and crypto): TLS declines (`gohttp::fips140_enabled()`, for other
+  crates' TLS setups too; pending the user's decision, ADR-027).
   This is the one `GODEBUG` setting still read: it is a security policy, and ignoring it would
   silently negotiate algorithms the user excluded (open point for the user in DECISIONS.md,
   D6). Every other `GODEBUG` setting is ignored (D6): `http2client=0`, `http2debug=1|2`
@@ -222,6 +224,31 @@ gohttp::gotime::format_local_rfc3339(unix_secs) -> Result<String>   // t.Format(
   embedded responder certificates Go's parser judges with checks not ported (`unverified`).
 - Private keys Go reports with `asn1:` parse texts.
 - HTTP/2 protocol errors (stream resets, GOAWAY, bad frames) decline.
+
+## Platforms (D11, ADR-022; 2026-12-11)
+
+- System roots on windows: Go's `Verify` hands chains to CryptoAPI when `Roots` is nil or
+  comes from `SystemCertPool()` (`root_windows.go` `systemVerify`), and so does this crate
+  (`src/winverify.rs`): an in-memory store with the leaf and the intermediates,
+  `CertGetCertificateChain` (requested usages as Go's OIDs, `CERT_CHAIN_RETURN_LOWER_QUALITY_CONTEXTS`,
+  the verification time when set), `CertVerifyCertificateChainPolicy(CERT_CHAIN_POLICY_SSL)`
+  with the DNS name, Go's error mapping (expired: `x509: certificate has expired or is not yet
+  valid: ` with an empty detail, incompatible usage, `HostnameError`, unknown authority), the
+  ECDSA re-check (CVE-2020-0601) and the distrusted SPKI hashes. `SystemCertPool()` there is an
+  empty pool marked as the system's; with extra roots appended, Go's own algorithm runs when
+  CryptoAPI fails. `SSL_CERT_FILE`/`SSL_CERT_DIR` are not read on windows (as in Go).
+- System roots on darwin: Go asks Security.framework (`SecTrustEvaluateWithError`); this
+  crate still loads the on-disk list (`/etc/ssl/cert.pem` exists on macOS) and verifies with
+  Go's algorithm. Calling Security.framework needs `security-framework-sys` (in the tree for the
+  Snowflake keychain only), which needs the user's approval for this purpose (ADR-022 point 4); until then keychain-only roots (MDM, corporate
+  roots) are missing and failure texts are Go's Linux ones.
+- File errors (`tls.LoadX509KeyPair`, root files): `gosys::osfile::read_file` (the running
+  OS's `*PathError` texts); socket I/O errors name Go's system call (`wsarecv`/`wsasend` on
+  windows, `gonet::io_syscall`) and a deadline is `i/o timeout` on every OS
+  (`gonet::is_deadline_error`).
+- `TBLS_RUST_CI=1` skips `tests/http_diff.rs`, `roots_table.rs` and `tz_table.rs`, which
+  compare with Go runs recorded on the development machine (its resolver, CA files and
+  zoneinfo); the GitHub workflow `rust-port.yml` sets it.
 
 ## Proof (differential against Go 1.27.3; all tests run offline, without Go)
 

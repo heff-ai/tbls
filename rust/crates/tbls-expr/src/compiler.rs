@@ -350,7 +350,7 @@ impl Compiler {
                     "-" => {
                         self.emit0(Op::Negate);
                     }
-                    _ => return Err(Unsup("Go panics: unknown unary operator".into())),
+                    _ => return Err(Unsup("internal: unknown unary operator".into())),
                 }
             }
             NodeKind::Binary { op, left, right } => self.binary(op, left, right)?,
@@ -439,7 +439,7 @@ impl Compiler {
                 "" => {
                     self.emit0(Op::Pointer);
                 }
-                _ => return Err(Unsup("Go panics: unknown pointer".into())),
+                _ => return Err(Unsup("internal: unknown pointer".into())),
             },
             NodeKind::VarDecl { name, value, expr } => {
                 self.compile(value)?;
@@ -535,9 +535,13 @@ impl Compiler {
                 if let NodeKind::Str(s) = &right.kind {
                     match crate::regex_go::check(s) {
                         crate::regex_go::Checked::Ok => {}
-                        crate::regex_go::Checked::Unsupported(u) => return Err(Unsup(u)),
-                        crate::regex_go::Checked::Err(_) => {
-                            return Err(Unsup("Go panics: regexp compile in compiler".into()));
+                        // regexp.MustCompile panics; Compile recovers it into an error with
+                        // `debug.Stack()` appended (addresses: fixed placeholder, class G).
+                        crate::regex_go::Checked::Err(m) => {
+                            return Err(Unsup(crate::go_error(&format!(
+                                "{m}\n{}",
+                                crate::STACK_PLACEHOLDER
+                            ))));
                         }
                     }
                     self.compile_d(left)?;
@@ -566,7 +570,7 @@ impl Compiler {
                     "startsWith" => Op::StartsWith,
                     "endsWith" => Op::EndsWith,
                     ".." => Op::Range,
-                    _ => return Err(Unsup("Go panics: unknown binary operator".into())),
+                    _ => return Err(Unsup("internal: unknown binary operator".into())),
                 };
                 self.compile_d(left)?;
                 self.compile_d(right)?;
@@ -716,7 +720,7 @@ impl Compiler {
         };
         let arg = |i: usize| -> Result<&Node, Unsup> {
             args.get(i)
-                .ok_or_else(|| Unsup("Go panics: missing builtin argument".into()))
+                .ok_or_else(|| Unsup("internal: missing builtin argument".into()))
         };
         let begin = |c: &mut Self| -> Result<(), Unsup> {
             c.compile_d(arg(0)?)?;
@@ -932,7 +936,7 @@ impl Compiler {
             }
             _ => {
                 let Some(f) = builtins::lookup(name) else {
-                    return Err(Unsup(format!("Go panics: unknown builtin {name}")));
+                    return Err(Unsup(format!("internal: unknown builtin {name}")));
                 };
                 for (i, a) in args.iter().enumerate() {
                     self.compile(a)?;

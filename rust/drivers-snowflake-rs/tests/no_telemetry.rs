@@ -3,8 +3,8 @@
 //! Go), the port sends no request to `/telemetry/send`, and every login request says
 //! `"PLATFORM":["disabled"]` (no cloud platform detection), as Go with
 //! `SNOWFLAKE_DISABLE_PLATFORM_DETECTION=true`. ADR-019 (client identification): the login's
-//! `CLIENT_ENVIRONMENT` carries none of the dropped descriptive fields and `APPLICATION_PATH`
-//! is `unknown`, while `CLIENT_APP_ID` / `CLIENT_APP_VERSION` stay. `tests/replay.rs` checks
+//! `CLIENT_ENVIRONMENT` carries none of the dropped descriptive fields, `OS_VERSION` and
+//! `APPLICATION_PATH` are `unknown`, while `CLIENT_APP_ID` / `CLIENT_APP_VERSION` stay. `tests/replay.rs` checks
 //! that output, errors, stderr and all other requests equal Go's.
 
 mod common;
@@ -92,6 +92,8 @@ fn no_telemetry_and_no_platform_detection() {
                 b.contains(r#""APPLICATION_PATH":"unknown","#),
                 "{scenario}: {b}"
             );
+            // ADR-019: no kernel / Windows release either.
+            assert!(b.contains(r#","OS_VERSION":"unknown","#), "{scenario}: {b}");
             assert!(
                 b.contains(r#""CLIENT_APP_ID":"Go","CLIENT_APP_VERSION":"2.4.0","#),
                 "{scenario}: {b}"

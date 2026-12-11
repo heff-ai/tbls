@@ -102,9 +102,11 @@ fn on_deep_stack<T: Send>(f: impl FnOnce() -> Result<T> + Send) -> Result<T> {
             .name("sqlite-catalog".into())
             .stack_size(DEEP_STACK)
             .spawn_scoped(s, f)
-            .map_err(|e| Error::Unsupported(format!("cannot start the reader thread: {e}")))?
+            // A thread the OS cannot create (out of memory or threads): SQLite's answer to a
+            // failed allocation.
+            .map_err(|_| Error::Sqlite("out of memory".into()))?
             .join()
-            .unwrap_or_else(|_| Err(Error::Unsupported("the reader thread failed".into())))
+            .unwrap_or_else(|_| Err(Error::Internal("the reader thread panicked".into())))
     })
 }
 
@@ -134,14 +136,41 @@ pub const SQLITE_VERSION: &str = "3.54.1";
 pub enum Error {
     /// The error SQLite reports for the statement (`sqlite3_errmsg`), e.g. `no such column: x`.
     Sqlite(String),
-    /// This crate cannot answer exactly like SQLite; ask SQLite (the reason is diagnostic).
+    /// An operating-system error SQLite reports with the errno of the failed call
+    /// (`sqlite3_system_errno`): go-sqlite3 prints `prefix: <errno text>`. `code` is the raw OS
+    /// error code (the caller formats it as Go's `syscall.Errno`); `detail` is the Rust text,
+    /// used when there is no code.
+    Os {
+        prefix: String,
+        code: Option<i32>,
+        detail: String,
+    },
+    /// A broken internal invariant of this crate (never an answer SQLite gives).
+    Internal(String),
+    /// A statement this crate cannot run: a table or index name spliced into the driver's
+    /// PRAGMA that turns it into another kind of statement (go-sqlite3 runs it; this crate has
+    /// no SQL engine). Reported to the user for approval (feature-parity ledger, P4).
     Unsupported(String),
+}
+
+impl Error {
+    /// `prefix: <errno text>` for an I/O error (SQLite's `disk I/O error`, `unable to open
+    /// database file`, ...).
+    pub fn os(prefix: &str, e: &std::io::Error) -> Error {
+        Error::Os {
+            prefix: prefix.to_string(),
+            code: e.raw_os_error(),
+            detail: e.to_string(),
+        }
+    }
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Sqlite(m) => f.write_str(m),
+            Error::Os { prefix, detail, .. } => write!(f, "{prefix}: {detail}"),
+            Error::Internal(m) => write!(f, "internal error: {m}"),
             Error::Unsupported(m) => write!(f, "unsupported: {m}"),
         }
     }

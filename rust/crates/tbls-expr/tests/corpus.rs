@@ -1,8 +1,10 @@
 //! Differential corpus: every `--when` expression in `corpus.jsonl` was run
 //! through the real Go `cmdutil.IsAllowedToExecute` (expr v1.17.8) with the
 //! environment below; the Rust port must return the same boolean or the
-//! byte-identical error string. `Unsupported` is tolerated, except for the
-//! `gate` cases (recorded from tbls itself) and is counted and reported.
+//! byte-identical error string. `Unsupported` (a Go crash) never happens for these
+//! cases. Go's compiler panics (`go_compile_panic`, recovered by `expr.Compile` into an
+//! error that appends the goroutine stack) are an error with Go's first line and the fixed
+//! stack placeholder.
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -11,7 +13,7 @@ use tbls_expr::{Outcome, is_allowed_to_execute};
 const ENV: &str = r#"{"A": "a", "N": "10", "E": "", "CI": "true", "BR": "main", "M": "Hello World", "F": "1.5", "U": "é日本", "SP": " x ", "NEG": "-3", "env": "should not replace $env", "MY-VAR": "dash", "1": "one", "A$B": "dollar", "É": "e-acute", "TEST_ENV1": "a", "TEST_ENV2": "$TEST_ENV1", "TAB": "a\tb", "NL": "l1\nl2", "BIG": "99999999999999999999", "HEX": "0x10", "PLUS": "+7", "INF": "inf", "NAN": "NaN", "Z": "0", "T": "true", "FALSE": "false", "CSV": "a,b,,c", "RE": "^a+$", "BADRE": "(", "Q": "it's"}"#;
 
 /// Upper bound on tolerated `Unsupported` results (regression guard).
-const MAX_UNSUPPORTED: usize = 3;
+const MAX_UNSUPPORTED: usize = 0;
 
 #[derive(Deserialize)]
 struct Case {
@@ -59,6 +61,11 @@ fn corpus_matches_go() -> TestResult {
                     mismatches.push((case.when.clone(), want.clone(), got.clone()));
                 }
             }
+            (Outcome::Error(e), None)
+                if e.starts_with("error parsing regexp: ")
+                    && e.ends_with(
+                        "\ngoroutine 1 [running]:\n\t(goroutine stack trace not reproduced)\n",
+                    ) => {}
             (_, None) => mismatches.push((case.when.clone(), want.clone(), got.clone())),
             (g, Some(w)) if g != w => {
                 mismatches.push((case.when.clone(), want.clone(), got.clone()));

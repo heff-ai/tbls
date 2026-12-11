@@ -29,11 +29,22 @@ pub(crate) struct GoRows {
     pub(crate) err: Option<Error>,
 }
 
-/// Map a catalog error to what go-sqlite3's error gives `err.Error()`: SQLite's message, or
-/// `Unsupported` when the catalog cannot answer exactly like SQLite.
+/// Map a catalog error to what go-sqlite3's error gives `err.Error()`: SQLite's message, with
+/// an OS error's errno formatted as Go's `syscall.Errno` (`sqlite3_system_errno`).
 pub(crate) fn catalog_error(e: sqlite_catalog::Error) -> Error {
     match e {
         sqlite_catalog::Error::Sqlite(m) => Error::Go(m),
+        sqlite_catalog::Error::Os {
+            prefix,
+            code,
+            detail,
+        } => {
+            let text = code
+                .and_then(|c| gosys::errno::errno_text(i64::from(c)))
+                .unwrap_or(detail);
+            Error::Go(format!("{prefix}: {text}"))
+        }
+        sqlite_catalog::Error::Internal(m) => Error::Go(format!("sqlite: internal error: {m}")),
         sqlite_catalog::Error::Unsupported(m) => Error::Unsupported(format!("sqlite-catalog: {m}")),
     }
 }

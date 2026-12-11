@@ -79,15 +79,66 @@ pub(crate) fn unsupported(s: impl Into<String>) -> Error {
 
 /// `GODEBUG` is ignored (D6: Go runtime knobs; the port behaves as Go with `GODEBUG`
 /// unset: `http2client`, `http2debug`, `tlsmlkem`, `tlssecpmlkem`, ... have no effect). The
-/// one setting still read is `fips140=on|only`, a security policy the user asked for: it is
-/// declined rather than silently ignored (TLS must never be weaker than asked; see
-/// DECISIONS.md, D6). `internal/godebug` parsing: `k=v` pairs separated by commas, the last
-/// setting wins, names match exactly, `#` starts a bisect pattern.
-pub(crate) fn godebug_fips140() -> Option<String> {
-    let env = std::env::var_os("GODEBUG")?;
-    let env = env.to_string_lossy();
-    env.split(',').rev().find_map(|kv| {
+/// one setting still read is `fips140`, a security policy the user asked for: FIPS 140-3 mode
+/// is declined rather than silently ignored (TLS must never be weaker than asked; see
+/// DECISIONS.md ADR-027, D6).
+///
+/// True when `GODEBUG` turns FIPS 140-3 mode on as `crypto/internal/fips140`'s `init` does:
+/// `on`, `only` and `debug` all set `fips140.Enabled` (`debug` also prints self-test lines).
+/// Other values (`off`, empty, unknown: Go panics at start-up) leave it off here.
+pub fn fips140_enabled() -> bool {
+    std::env::var_os("GODEBUG")
+        .is_some_and(|env| fips140_mode(&env.to_string_lossy()).is_some_and(fips140_on))
+}
+
+/// The `fips140` value of a `GODEBUG` string, as `internal/godebug` parses it: `k=v` pairs
+/// separated by commas, the last setting wins, the name is everything before the first
+/// `=` and matches exactly, `#` starts a bisect pattern.
+pub(crate) fn fips140_mode(godebug: &str) -> Option<&str> {
+    godebug.split(',').rev().find_map(|kv| {
         let (k, v) = kv.split_once('=')?;
-        (k == "fips140").then(|| v.split('#').next().unwrap_or_default().to_string())
+        (k == "fips140").then(|| v.split('#').next().unwrap_or_default())
     })
+}
+
+/// `fips140.Enabled` for a `fips140` value (`crypto/internal/fips140`'s `init`).
+pub(crate) fn fips140_on(v: &str) -> bool {
+    matches!(v, "on" | "only" | "debug")
+}
+
+#[cfg(test)]
+mod fips140_tests {
+    use super::{fips140_mode, fips140_on};
+
+    /// `GODEBUG` strings and whether Go 1.27.3 runs in FIPS 140-3 mode under them (checked
+    /// with the release build: `on`, `only` and `debug` enable it, `debug` also prints the
+    /// self-test lines; an unknown value panics at start-up, which the port ignores, D6).
+    #[test]
+    fn godebug_fips140_parsing() {
+        for (godebug, on) in [
+            ("fips140=on", true),
+            ("fips140=only", true),
+            ("fips140=debug", true),
+            ("fips140=off", false),
+            ("fips140=", false),
+            ("fips140=bogus", false),
+            ("fips140=ON", false),
+            ("netdns=go,fips140=on", true),
+            ("fips140=on,netdns=go", true),
+            ("fips140=on,fips140=off", false),
+            ("fips140=off,fips140=debug", true),
+            ("fips140=on,fips140=", false),
+            ("fips140=on#y", true),
+            ("fips140=only=x", false),
+            (" fips140=on", false),
+            ("xfips140=on", false),
+            ("", false),
+        ] {
+            assert_eq!(
+                fips140_mode(godebug).is_some_and(fips140_on),
+                on,
+                "GODEBUG={godebug:?}"
+            );
+        }
+    }
 }

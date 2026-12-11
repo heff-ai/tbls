@@ -328,8 +328,7 @@ impl Vm<'_> {
                     let re = match crate::regex_go::compile(&pat) {
                         Ok(re) => re,
                         Err(crate::regex_go::Checked::Err(m)) => return panic(m),
-                        Err(crate::regex_go::Checked::Unsupported(u)) => return unsup(&u),
-                        Err(crate::regex_go::Checked::Ok) => return unsup("unreachable"),
+                        Err(crate::regex_go::Checked::Ok) => return unsup("internal: unreachable"),
                     };
                     self.push(V::Bool(re.is_match(&subject)));
                 }
@@ -346,8 +345,8 @@ impl Vm<'_> {
                     let subject = subject_bytes(&a)?;
                     let re = match crate::regex_go::compile(&pat) {
                         Ok(re) => re,
-                        Err(crate::regex_go::Checked::Unsupported(u)) => return unsup(&u),
-                        Err(_) => return unsup("regexp compile panic in compiler"),
+                        // The compiler checked the constant pattern.
+                        Err(_) => return unsup("internal: constant regexp does not compile"),
                     };
                     self.push(V::Bool(re.is_match(&subject)));
                 }
@@ -977,9 +976,11 @@ pub fn fetch(from: &V, i: &V, env: &Env) -> VResult<V> {
             V::Str(_) => cannot(),
             other => Err(assert_fail(other, "string")),
         },
+        // An empty name matches all of the struct's untagged fields, which cancel out in
+        // FieldByNameFunc (no match): `cannot fetch` as for an unknown name.
         V::Time(_) | V::LocStruct(_) => match i {
-            V::Str(k) if k.is_empty() => {
-                unsup("FieldByNameFunc with an empty name on a time struct")
+            V::Str(k) if crate::value::unexported_field(from, k) => {
+                panic(crate::value::UNEXPORTED_FIELD.into())
             }
             V::Str(_) => cannot(),
             other => Err(assert_fail(other, "string")),

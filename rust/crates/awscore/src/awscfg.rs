@@ -535,9 +535,17 @@ impl SharedConfig {
 
 /// Where Go reports a file read error: the `*os.PathError` text for the errnos the file
 /// system calls here share with Go's (the running OS's numbers and texts, from `gosys`; on
-/// windows only file and path not found), Go's `EINVAL` for a NUL byte in the path.
+/// windows every code), Go's `EINVAL` for a NUL byte in the path.
 pub fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
     use gosys::errno::consts::{EACCES, EISDIR, ELOOP, ENAMETOOLONG, ENOENT, ENOTDIR};
+    if cfg!(windows) {
+        // `CreateFileW`/`ReadFile` fail with the same codes for Go and `std` (a directory is
+        // handled by `gosys::osfile::read_file`); `FormatMessageW` gives Go's text.
+        return match gosys::oserror::path_error_any(op, path, e) {
+            Ok(t) => go(t),
+            Err(_) => unsupported(format!("reading {path}: {e}")),
+        };
+    }
     match gosys::oserror::path_error(
         op,
         path,
@@ -551,6 +559,12 @@ pub fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
 
 /// `os.ReadFile`.
 pub fn read_file(path: &str) -> Result<Vec<u8>> {
+    if cfg!(windows) {
+        return gosys::osfile::read_file(path).map_err(|e| match e {
+            gosys::osfile::FileError::Go(t) => go(t),
+            gosys::osfile::FileError::Unsupported(r) => unsupported(r),
+        });
+    }
     let mut f = std::fs::File::open(path).map_err(|e| path_error("open", path, &e))?;
     let mut b = Vec::new();
     std::io::Read::read_to_end(&mut f, &mut b).map_err(|e| path_error("read", path, &e))?;

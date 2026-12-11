@@ -6,8 +6,10 @@
 //! fixed at [`NOW`]. Cases whose Go result varies between runs (map
 //! iteration order) list every observed outcome in `alts`.
 //!
-//! `Unsupported` is accepted only for Go answers that print memory
-//! addresses or depend on Go type-descriptor addresses (see `ALLOWED`).
+//! Go answers that print memory addresses (func values, pointers inside
+//! containers, `Location.cacheZone`) are compared with every `0x...` address
+//! replaced by the port's fixed placeholders. `Unsupported` (a Go crash) never
+//! happens for these cases.
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -18,13 +20,39 @@ const ENV: &str = r#"{"A": "a", "N": "10", "E": "", "CI": "true", "BR": "main", 
 /// 2026-03-08T06:59:59.123456789Z, without a monotonic reading.
 const NOW: (i64, i32) = (1_772_953_199, 123_456_789);
 
-/// Unsupported reasons that are Go's own non-reproducibility.
-const ALLOWED: &[&str] = &[
-    "fmt prints a func value as its address",
-    "fmt prints Location.cacheZone as a pointer address",
-    "fmt orders map keys of different types by Go type addresses",
-    "fmt prints a pointer inside a container as an address",
-];
+/// The address of `reflect.methodValueCall` in the probe binary that recorded the corpus
+/// (every method value prints it); the port prints the reference tbls build's address.
+const PROBE_FUNC_ADDR: &str = "0x4cbe00";
+const PORT_FUNC_ADDR: &str = "0x4f8300";
+
+/// Go's text with its addresses replaced by the port's placeholders (heap pointers by
+/// `0xc000010000`, code addresses by the reference build's `reflect.methodValueCall`).
+fn placeholders(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'0' && b.get(i + 1) == Some(&b'x') {
+            let mut j = i + 2;
+            while j < b.len() && b[j].is_ascii_hexdigit() {
+                j += 1;
+            }
+            if j - (i + 2) >= 6 {
+                let hex = &s[i + 2..j];
+                // Go heap addresses start with 0xc0 or, in Go 1.27, a randomized base; code
+                // addresses are below 0x1000000.
+                let code = u64::from_str_radix(hex, 16).is_ok_and(|v| v < 0x100_0000);
+                out.push_str(if code { PORT_FUNC_ADDR } else { "0xc000010000" });
+                i = j;
+                continue;
+            }
+        }
+        out.push(char::from(b[i]));
+        i += 1;
+    }
+    out
+}
+
 
 fn fixed_clock() -> ClockReading {
     ClockReading {
@@ -69,16 +97,21 @@ fn run_file(name: &str) -> TestResult {
     for line in text.lines().filter(|l| !l.is_empty()) {
         let case: Case = serde_json::from_str(line)?;
         total += 1;
-        let got = is_allowed_to_execute_with(&case.when, &env, &opts);
+        let when = case.when.replace(PROBE_FUNC_ADDR, PORT_FUNC_ADDR);
+        let got = is_allowed_to_execute_with(&when, &env, &opts);
         if let Outcome::Unsupported(why) = &got {
             *unsupported.entry(why.clone()).or_default() += 1;
-            if !ALLOWED.contains(&why.as_str()) && !case.go_compile_panic {
-                mismatches.push(format!("{:?}: unsupported {why}", case.when));
-            }
+            mismatches.push(format!("{:?}: unsupported {why}", case.when));
             continue;
         }
         if case.go_compile_panic {
-            mismatches.push(format!("{:?}: Go panics, Rust answered {got:?}", case.when));
+            // expr.Compile recovers the panic into an error ending in debug.Stack().
+            let first = case.err.as_deref().and_then(|e| e.lines().next()).unwrap_or("");
+            let ok = matches!(&got, Outcome::Error(e) if e.starts_with(first)
+                && e.ends_with("\ngoroutine 1 [running]:\n\t(goroutine stack trace not reproduced)\n"));
+            if !ok {
+                mismatches.push(format!("{:?}: Go compile panic, Rust answered {got:?}", case.when));
+            }
             continue;
         }
         let got = code(&got).unwrap_or_default();
@@ -91,7 +124,7 @@ fn run_file(name: &str) -> TestResult {
                     (None, Some(e)) => format!("E{e}"),
                     (None, None) => String::new(),
                 };
-                want == got
+                want == got || placeholders(&want) == got
             }
         };
         if !ok {

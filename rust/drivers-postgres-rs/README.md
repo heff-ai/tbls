@@ -124,6 +124,26 @@ driver.analyze(&mut s)?;
 - Redshift mode: simplified constraint and index queries (no column lists: `[]`), no
   triggers, functions or enums (the `prokind` probe still runs first), driver name `redshift`.
 
+## Platforms (D11, ADR-022; 2026-12-11)
+
+lib/pq's per-OS code (`internal/pqutil`) is reproduced for linux, darwin and windows:
+
+- `pqutil.User()`: windows `GetUserNameExW(NameSamCompatible)` without the domain
+  (`gosys::user`); elsewhere `$USER`, then `user.Current().Username` (linux `/etc/passwd`,
+  darwin libSystem's `getpwuid_r` with Go's `user: unknown userid N` error).
+- `pqutil.Home()`: windows `%APPDATA%\postgresql` (for `.pgpass`, `.pg_service.conf` and the
+  SSL files alike); elsewhere `$HOME`, then `user.Current().HomeDir` (empty when that fails,
+  as lib/pq ignores the error), `.postgresql` for the SSL files.
+- `.pgpass`: the `0x77` permission warning only off windows; `pqutil.SSLKeyPermissions` is a
+  no-op on windows (`perm_unsupported.go`).
+- Paths are the running OS's `filepath.Join`/`IsAbs` (`gosys::filepath`): a host such as
+  `C:\pg` is a unix-socket directory on windows, `/tmp` is not.
+- Unix sockets: `gonet::unix` (linux and windows `@` abstract names, darwin `@` as a file
+  name, Go's `EINVAL` for names too long for `sun_path`, `socket:`/`connect:` texts);
+  windows dials `AF_UNIX` through Winsock as Go does.
+- File errors: `gosys::osfile` (`open`/`read`/`stat` texts of the running OS); socket errors
+  name `wsarecv`/`wsasend` on windows.
+
 ## Unsupported (falls back to Go)
 
 - Whatever `crates/gohttp` declines: notably the error text of an encrypted client key

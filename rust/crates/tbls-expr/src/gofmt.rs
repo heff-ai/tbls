@@ -332,8 +332,6 @@ pub enum FloatParse {
     Ok(f64),
     Syntax,
     Range,
-    /// Valid Go syntax we do not reproduce (hex floats).
-    Unsupported,
 }
 
 /// `strconv.ParseFloat(s, 64)`.
@@ -425,11 +423,13 @@ pub fn parse_float(s: &str) -> FloatParse {
     if i != b.len() {
         return FloatParse::Syntax;
     }
+    // `clean` is `[+-]? digits? (. digits?)? ([eE] [+-]? digits)?` with at least one digit
+    // (checked above), a form Rust's parser accepts; it rounds correctly, as Go does.
     let clean: String = s.chars().filter(|c| *c != '_').collect();
     match clean.parse::<f64>() {
         Ok(v) if v.is_infinite() => FloatParse::Range,
         Ok(v) => FloatParse::Ok(v),
-        Err(_) => FloatParse::Unsupported,
+        Err(_) => FloatParse::Syntax,
     }
 }
 
@@ -787,43 +787,127 @@ fn common_prefix_ci(s: &[u8], prefix: &[u8]) -> usize {
     n
 }
 
-/// `fmt.Sprintf(format)` with no operands (used where Go passes a message
-/// as a format string). `None` for forms not reproduced (`*`, `[n]`).
-pub fn sprintf_no_args(format: &str) -> Option<String> {
-    let mut out = String::with_capacity(format.len());
-    let mut it = format.chars().peekable();
-    while let Some(c) = it.next() {
-        if c != '%' {
-            out.push(c);
-            continue;
+/// `fmt.Sprintf(format)` with no arguments (Go's `doPrintf` with `len(a) == 0`): every verb
+/// is `%!v(MISSING)`, `%%` is `%`, and `*`, `[n]`, a trailing `%` follow Go's rules
+/// (`%!(BADWIDTH)`, `%!(BADPREC)`, `%!v(BADINDEX)`, `%!(NOVERB)`). `format` may carry
+/// [`crate::gobytes`] escapes; an escaped byte used as a verb is Go's `RuneError`.
+pub fn sprintf_no_args(format: &str) -> String {
+    fn parsenum(s: &[u8], start: usize, end: usize) -> (i64, bool, usize) {
+        if start >= end {
+            return (0, false, end);
         }
-        while matches!(it.peek(), Some('#' | '0' | '+' | '-' | ' ')) {
-            it.next();
-        }
-        if matches!(it.peek(), Some('*' | '[')) {
-            return None;
-        }
-        while matches!(it.peek(), Some('0'..='9')) {
-            it.next();
-        }
-        if it.peek() == Some(&'.') {
-            it.next();
-            if matches!(it.peek(), Some('*' | '[')) {
-                return None;
+        let (mut num, mut isnum, mut i) = (0i64, false, start);
+        while i < end && s[i].is_ascii_digit() {
+            if !(-1_000_000..=1_000_000).contains(&num) {
+                return (0, false, end);
             }
-            while matches!(it.peek(), Some('0'..='9')) {
-                it.next();
+            num = num * 10 + i64::from(s[i] - b'0');
+            isnum = true;
+            i += 1;
+        }
+        (num, isnum, i)
+    }
+    // `p.argNumber` with no arguments: (new i, found, good).
+    fn arg_number(s: &[u8], i: usize) -> (usize, bool, bool) {
+        if i >= s.len() || s[i] != b'[' {
+            return (i, false, true);
+        }
+        let f = &s[i..];
+        if f.len() < 3 {
+            return (i + 1, false, false);
+        }
+        for j in 1..f.len() {
+            if f[j] == b']' {
+                let (_, ok, newi) = parsenum(f, 1, j);
+                if !ok || newi != j {
+                    return (i + j + 1, false, false);
+                }
+                // ok, but no argument has that index.
+                return (i + j + 1, true, false);
             }
         }
-        match it.next() {
-            None => out.push_str("%!(NOVERB)"),
-            Some('%') => out.push('%'),
-            Some(v) => {
-                out.push_str("%!");
-                out.push(v);
-                out.push_str("(MISSING)");
+        (i + 1, false, false)
+    }
+    let s = format.as_bytes();
+    let end = s.len();
+    let mut out: Vec<u8> = Vec::with_capacity(end);
+    let mut i = 0;
+    while i < end {
+        let mut good = true;
+        let lasti = i;
+        while i < end && s[i] != b'%' {
+            i += 1;
+        }
+        out.extend_from_slice(&s[lasti..i]);
+        if i >= end {
+            break;
+        }
+        i += 1;
+        while i < end && matches!(s[i], b'#' | b'0' | b'+' | b'-' | b' ') {
+            i += 1;
+        }
+        let (ni, mut after_index, g) = arg_number(s, i);
+        i = ni;
+        good &= g;
+        if i < end && s[i] == b'*' {
+            i += 1;
+            out.extend_from_slice(b"%!(BADWIDTH)");
+            after_index = false;
+        } else {
+            let (_, present, ni) = parsenum(s, i, end);
+            i = ni;
+            if after_index && present {
+                good = false;
             }
+        }
+        if i + 1 < end && s[i] == b'.' {
+            i += 1;
+            if after_index {
+                good = false;
+            }
+            let (ni, ai, g) = arg_number(s, i);
+            i = ni;
+            after_index = ai;
+            good &= g;
+            if i < end && s[i] == b'*' {
+                i += 1;
+                out.extend_from_slice(b"%!(BADPREC)");
+                after_index = false;
+            } else {
+                i = parsenum(s, i, end).2;
+            }
+        }
+        if !after_index {
+            let (ni, _, g) = arg_number(s, i);
+            i = ni;
+            good &= g;
+        }
+        if i >= end {
+            out.extend_from_slice(b"%!(NOVERB)");
+            break;
+        }
+        // The verb: the next character of the text (an escaped byte is Go's RuneError).
+        let rest = std::str::from_utf8(&s[i..]).ok().and_then(|r| r.chars().next());
+        let (verb, size) = match rest {
+            Some(c) => (c, c.len_utf8()),
+            None => ('\u{FFFD}', 1),
+        };
+        i += size;
+        let verb = if crate::gobytes::is_escape(verb) { '\u{FFFD}' } else { verb };
+        let mut buf = [0u8; 4];
+        let vb = verb.encode_utf8(&mut buf).as_bytes();
+        if verb == '%' {
+            out.push(b'%');
+        } else if !good {
+            out.extend_from_slice(b"%!");
+            out.extend_from_slice(vb);
+            out.extend_from_slice(b"(BADINDEX)");
+        } else {
+            out.extend_from_slice(b"%!");
+            out.extend_from_slice(vb);
+            out.extend_from_slice(b"(MISSING)");
         }
     }
-    Some(out)
+    // Only whole characters of `format` and ASCII were copied, so this is valid UTF-8.
+    String::from_utf8(out).unwrap_or_default()
 }

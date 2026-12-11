@@ -82,18 +82,22 @@ x86_64-apple-darwin,aarch64-apple-darwin,x86_64-pc-windows-gnu} -- -D warnings` 
 Linux is run here.
 
 - Home directory (`shareddefaults.UserHomeDir`): `os.UserHomeDir()` (`HOME`; `USERPROFILE` on
-  windows), then `user.Current().HomeDir`, read from `/etc/passwd` on Linux (pure-Go `os/user`);
-  on darwin and windows, where Go asks the OS, an unset home declines.
+  windows), then `user.Current().HomeDir`: read from `/etc/passwd` on Linux (pure-Go `os/user`);
+  darwin asks libSystem's `getpwuid_r` and windows the process token's profile directory
+  (`GetUserProfileDirectoryW`) as Go does (`gosys::user::current_home_dir`); when that fails
+  too the home is empty and the files are `.aws/...` relative to the working directory, as in
+  Go (2026-12-11, wave 9 B2).
 - Paths are `filepath.Join` of the running OS (`gosys::filepath`), cleaned as Go does:
   `HOME=h//` gives `h/.aws/sso/cache/<sha1>.json` in error texts (`std::path` kept `h//.aws`).
 - File errors are `*os.PathError` texts from `gosys::oserror::path_error` (the running OS's
-  errnos: `ENOENT`, `EACCES`, `EISDIR`, `ENOTDIR`, `ENAMETOOLONG`, `ELOOP`; on windows only
-  file and path not found, others decline); a NUL byte in a path is Go's `invalid argument`.
+  errnos: `ENOENT`, `EACCES`, `EISDIR`, `ENOTDIR`, `ENAMETOOLONG`, `ELOOP`; on windows every
+  code, `FormatMessageW`'s text, and a directory read as Go's `Incorrect function.`,
+  `gosys::osfile::read_file`); a NUL byte in a path is Go's `invalid argument`.
 - SSO token refresh writes the cache like `storeCachedToken`: Unix `open(O_CREAT|O_TRUNC|O_RDWR,
   mode)` and `rename(2)`; windows `fileInfo.Mode()` (0444 read-only, else 0666), `syscall.Open`
   (`OPEN_ALWAYS`, `FILE_ATTRIBUTE_READONLY` without an owner write bit, share read|write, then
-  truncate) and `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` (`gosys::osfile`). A cache path whose
-  temporary name reaches 248 bytes declines on windows before the refresh request. An open or
+  truncate) and `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` (`gosys::osfile`, with Go's
+  `fixLongPath` `\\?\` form for paths of 248 bytes or more). An open or
   rename error Go's text is not reproduced for declines after the request (as on Linux).
 - Proof (Linux): `probes/paths_probe.py <scratch>` runs `tbls out dynamodb://...` through Go
   `./tbls` and the front door with SSO (legacy and `sso-session`) and login-session profiles

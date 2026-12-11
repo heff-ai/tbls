@@ -15,10 +15,21 @@ pub trait RowReader {
     /// All rows of `table` as column values in table order (the INTEGER PRIMARY KEY column
     /// holds the rowid), with the rowid.
     fn rows(&self, table: &Table) -> Result<Vec<(i64, Vec<Value>)>, Error>;
+    /// The result column names of `SELECT * FROM 'main'.'<table>'` for a view or a virtual
+    /// table (what `sqlite3_column_name` gives), or the error preparing it reports.
+    fn select_star(&self, table: &Table) -> Result<Vec<String>, Error>;
 }
 
+/// What this crate cannot do inside a module constructor: read rows of a view or virtual
+/// table that a module's shadow or content table was replaced with (SQLite runs a query; this
+/// crate has no SQL engine). See the feature-parity ledger (P4).
 fn unsupported(module: &str, why: impl std::fmt::Display) -> Error {
     Error::Unsupported(format!("virtual table module {module}: {why}"))
+}
+
+/// `vtabCallConstructor` when the module set no message.
+fn ctor_failed(table: &str) -> Error {
+    module_error(format!("vtable constructor failed: {table}"))
 }
 
 fn module_error(msg: impl Into<String>) -> Error {
@@ -41,24 +52,20 @@ pub fn connect(
 ) -> Result<Vec<Column>, Error> {
     let lower = module.to_ascii_lowercase();
     let decl = match lower.as_str() {
-        "fts3" | "fts4" => fts3(schema, &tab.name, module, args)?,
+        "fts3" | "fts4" => fts3(schema, &tab.name, module, args, reader)?,
         "fts4aux" => fts4aux(args)?,
         "fts5" => fts5(schema, &tab.name, args, reader)?,
         "fts5vocab" => fts5vocab(args)?,
         "rtree" | "rtree_i32" => rtree(schema, &tab.name, args, lower == "rtree_i32", reader)?,
         "fts3tokenize" => {
-            if !args.is_empty() {
-                return Err(unsupported(module, "tokenizer arguments"));
-            }
+            fts3tokenize(&tab.name, args)?;
             "CREATE TABLE x(input, token, start, end, position)".to_string()
         }
+        // Eponymous-only modules (no xCreate) cannot back a declared virtual table.
         m if m.starts_with("pragma_")
             || matches!(m, "json_each" | "json_tree" | "jsonb_each" | "jsonb_tree") =>
         {
-            return Err(unsupported(
-                module,
-                "eponymous module used as a declared table",
-            ));
+            return Err(module_error(format!("no such module: {module}")));
         }
         _ => return Err(module_error(format!("no such module: {module}"))),
     };
@@ -351,10 +358,13 @@ enum DeclareError {
     Other(Error),
 }
 
-/// `sqlite3_declare_vtab` + the HIDDEN processing of `vtabCallConstructor`.
+/// `sqlite3_declare_vtab` + the HIDDEN processing of `vtabCallConstructor`, for the modules
+/// whose declarations are fixed texts (they always declare).
 pub(crate) fn declare(module: &str, decl: &str) -> Result<Vec<Column>, Error> {
     declare_vtab(module, decl).map_err(|e| match e {
-        DeclareError::Build(m) => unsupported(module, m),
+        DeclareError::Build(m) => {
+            Error::Internal(format!("module {module} declared {decl:?}: {m}"))
+        }
         DeclareError::Other(e) => e,
     })
 }
@@ -372,14 +382,11 @@ fn declare_module(
 ) -> Result<Vec<Column>, Error> {
     match declare_vtab(module, decl) {
         Ok(c) => Ok(c),
-        Err(DeclareError::Build(m)) if m.starts_with("duplicate column name: ") => {
-            Err(module_error(if ctor_failed {
-                format!("vtable constructor failed: {table}")
-            } else {
-                m
-            }))
-        }
-        Err(DeclareError::Build(m)) => Err(unsupported(module, m)),
+        Err(DeclareError::Build(m)) => Err(module_error(if ctor_failed {
+            format!("vtable constructor failed: {table}")
+        } else {
+            m
+        })),
         Err(DeclareError::Other(e)) => Err(e),
     }
 }
@@ -387,11 +394,12 @@ fn declare_module(
 fn declare_vtab(module: &str, decl: &str) -> Result<Vec<Column>, DeclareError> {
     let def = match Parser::new(decl).and_then(|mut p| p.parse_schema_stmt()) {
         Ok(Stmt::Table(d)) => d,
-        _ => {
-            return Err(DeclareError::Other(unsupported(
-                module,
-                format!("declaration does not parse: {decl}"),
-            )));
+        // sqlite3_declare_vtab: the parser's error (what sqlite3_errmsg holds).
+        Err(m) => return Err(DeclareError::Build(m)),
+        Ok(_) => {
+            return Err(DeclareError::Other(Error::Internal(format!(
+                "module {module} declared a statement other than CREATE TABLE: {decl}"
+            ))));
         }
     };
     let t = build_table(&def, true, 0).map_err(DeclareError::Build)?;
@@ -507,8 +515,42 @@ fn fts3_dequote(s: &[u8]) -> Vec<u8> {
     out
 }
 
+/// Bytes of a module argument as text: bytes that are not UTF-8 are carried as Go's bytes
+/// (ADR-018 escapes), as SQLite hands them on.
 fn utf8(b: Vec<u8>, module: &str) -> Result<String, Error> {
-    String::from_utf8(b).map_err(|_| unsupported(module, "invalid UTF-8"))
+    let _ = module;
+    Ok(match String::from_utf8(b) {
+        Ok(s) => s,
+        Err(e) => crate::text::from_go_bytes(e.as_bytes()).into_owned(),
+    })
+}
+
+/// `fts3tokConnectMethod`: the first argument names the tokenizer (`unknown tokenizer: x`),
+/// the others go to its xCreate (a failure leaves no message).
+fn fts3tokenize(table: &str, args: &[String]) -> Result<(), Error> {
+    let Some(first) = args.first() else {
+        return Ok(());
+    };
+    let deq = |a: &String| fts3_dequote(a.trim().as_bytes());
+    let name = utf8(deq(first), "fts3tokenize")?;
+    let rest: Vec<Vec<u8>> = args.iter().skip(1).map(deq).collect();
+    match name.as_str() {
+        "simple" | "porter" => Ok(()),
+        "unicode61" => {
+            if rest.iter().all(|a| {
+                matches!(
+                    a.as_slice(),
+                    b"remove_diacritics=0" | b"remove_diacritics=1" | b"remove_diacritics=2"
+                ) || a.starts_with(b"tokenchars=")
+                    || a.starts_with(b"separators=")
+            }) {
+                Ok(())
+            } else {
+                Err(ctor_failed(table))
+            }
+        }
+        _ => Err(module_error(format!("unknown tokenizer: {name}"))),
+    }
 }
 
 /// `sqlite3Fts3InitTokenizer` for the tokenizers of the Go build (simple, porter, unicode61).
@@ -583,7 +625,13 @@ fn fts3_prefix_ok(param: &str) -> bool {
     true
 }
 
-fn fts3(schema: &Schema, table: &str, module: &str, args: &[String]) -> Result<String, Error> {
+fn fts3(
+    schema: &Schema,
+    table: &str,
+    module: &str,
+    args: &[String],
+    reader: &dyn RowReader,
+) -> Result<String, Error> {
     let is_fts4 = module.as_bytes().get(3) == Some(&b'4');
     let mut tokenizer_seen = false;
     let mut cols: Vec<&str> = Vec::new();
@@ -645,13 +693,13 @@ fn fts3(schema: &Schema, table: &str, module: &str, args: &[String]) -> Result<S
             let Some(t) = schema.find_table(ct) else {
                 return Err(module_error(format!("no such table: main.{ct}")));
             };
-            if !matches!(t.kind, TabKind::Ordinary) {
-                return Err(unsupported(
-                    module,
-                    "content= without columns reads a view or virtual table",
-                ));
+            if matches!(t.kind, TabKind::Ordinary) {
+                content_cols.extend(t.cols.iter().map(|c| c.name.clone()));
+            } else {
+                // A view or virtual table: the names its `SELECT *` gives, or the error
+                // preparing it reports.
+                content_cols.extend(reader.select_star(t)?);
             }
-            content_cols.extend(t.cols.iter().map(|c| c.name.clone()));
             if let Some(lid) = &languageid
                 && let Some(j) = content_cols.iter().position(|c| stricmp(c, lid))
             {

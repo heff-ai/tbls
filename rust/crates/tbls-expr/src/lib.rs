@@ -22,6 +22,7 @@ mod builtins;
 mod checker;
 mod compiler;
 mod funcs;
+mod gobytes;
 mod gofmt;
 mod gojson;
 mod gomath;
@@ -50,11 +51,40 @@ pub use gotime::{Clock, ClockReading};
 pub enum Outcome {
     /// The expression evaluated to this boolean.
     Bool(bool),
-    /// Go returned an error; this is exactly `err.Error()`.
+    /// Go returned an error; this is exactly `err.Error()` (bytes that are not UTF-8 are
+    /// replaced by U+FFFD here; [`is_allowed_to_execute_bytes`] gives Go's exact bytes).
     Error(String),
-    /// Go's own result is not reproducible (see the crate documentation).
+    /// Go's process crashes here (a panic outside `recover`): the crash is recorded with
+    /// `godiag::crash` and this is its reason text; the front door prints Go's `panic:`
+    /// line and exits 2 (D7). Never a fallback to the Go original.
     Unsupported(String),
 }
+
+/// Result of [`is_allowed_to_execute_bytes`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BytesOutcome {
+    /// The expression evaluated to this boolean.
+    Bool(bool),
+    /// Go returned an error: exactly the bytes of `err.Error()`.
+    Error(Vec<u8>),
+    /// Go's process crashes (recorded with `godiag::crash`; see [`Outcome::Unsupported`]).
+    Crash(String),
+}
+
+/// Prefix of a stop reason that is a Go error text (an `error` Go returns where this port
+/// stops a stage early).
+const GO_ERROR: &str = "\u{0}go-error:";
+
+/// A stop reason carrying Go's error text `msg`.
+pub(crate) fn go_error(msg: &str) -> String {
+    format!("{GO_ERROR}{msg}")
+}
+
+/// What replaces the goroutine stack Go appends to a recovered compiler panic
+/// (`fmt.Errorf("%v\n%s", r, debug.Stack())`): Go's text holds addresses and build paths,
+/// so a fixed placeholder is printed (class G of the decline inventory).
+pub(crate) const STACK_PLACEHOLDER: &str =
+    "goroutine 1 [running]:\n\t(goroutine stack trace not reproduced)\n";
 
 /// Evaluation settings; the defaults are what the `tbls` process uses.
 #[derive(Clone, Default)]
@@ -78,6 +108,33 @@ pub fn is_allowed_to_execute_with(
     env: &BTreeMap<String, String>,
     opts: &Options,
 ) -> Outcome {
+    match run(when, env, opts) {
+        BytesOutcome::Bool(b) => Outcome::Bool(b),
+        BytesOutcome::Error(e) => Outcome::Error(String::from_utf8_lossy(&e).into_owned()),
+        BytesOutcome::Crash(r) => Outcome::Unsupported(r),
+    }
+}
+
+/// [`is_allowed_to_execute_with`] with Go's exact error bytes (an error text can hold bytes
+/// that are not UTF-8, e.g. from a `"\xff"` literal).
+pub fn is_allowed_to_execute_bytes(
+    when: &str,
+    env: &BTreeMap<String, String>,
+    opts: &Options,
+) -> BytesOutcome {
+    run(when, env, opts)
+}
+
+fn run(when: &str, env: &BTreeMap<String, String>, opts: &Options) -> BytesOutcome {
+    match run_text(when, env, opts) {
+        Outcome::Bool(b) => BytesOutcome::Bool(b),
+        Outcome::Error(e) => BytesOutcome::Error(gobytes::unesc(&e)),
+        Outcome::Unsupported(r) => BytesOutcome::Crash(r),
+    }
+}
+
+/// The evaluation; `Outcome::Error` texts carry [`gobytes`] escapes here.
+fn run_text(when: &str, env: &BTreeMap<String, String>, opts: &Options) -> Outcome {
     if when.is_empty() {
         return Outcome::Bool(true);
     }
@@ -88,67 +145,87 @@ pub fn is_allowed_to_execute_with(
     let clock = opts.clock;
     // The pipeline recurses over the syntax tree (up to 10000 nodes deep, as
     // in Go), so it runs on a thread with a generous stack.
+    // The pipeline recurses over the syntax tree (at most 10000 nodes, as in Go) and the
+    // parser over parentheses, which nest without a limit (Go has none either): the stack
+    // grows with the input length. The memory is reserved lazily by the OS.
+    let stack = STACK_SIZE.saturating_add(when.len().saturating_mul(STACK_PER_BYTE));
     std::thread::scope(|scope| {
-        let local2 = local.clone();
-        let worker = std::thread::Builder::new()
-            .name("tbls-expr".into())
-            .stack_size(STACK_SIZE)
-            .spawn_scoped(scope, move || {
-                gotime::set_context(local2, clock);
-                evaluate(when, env)
-            });
-        match worker {
-            Ok(handle) => handle
-                .join()
-                .unwrap_or_else(|_| Outcome::Unsupported("internal error".into())),
-            // Short inputs cannot nest deeply; evaluate them in place.
-            Err(_) if when.len() <= INLINE_MAX_LEN => {
-                gotime::set_context(local, clock);
-                evaluate(when, env)
+        for size in [stack, STACK_SIZE, 32 << 20] {
+            let local2 = local.clone();
+            let worker = std::thread::Builder::new()
+                .name("tbls-expr".into())
+                .stack_size(size)
+                .spawn_scoped(scope, move || {
+                    gotime::set_context(local2, clock);
+                    evaluate(when, env)
+                });
+            if let Ok(handle) = worker {
+                return handle
+                    .join()
+                    .unwrap_or_else(|_| internal("the evaluation thread stopped"));
             }
-            Err(e) => Outcome::Unsupported(format!("cannot start evaluation thread: {e}")),
         }
+        // No thread could be started (Go needs none): evaluate on the caller's stack.
+        gotime::set_context(local, clock);
+        evaluate(when, env)
     })
 }
-
-/// Inputs this short are evaluated on the caller's stack if no thread can
-/// be started.
-const INLINE_MAX_LEN: usize = 256;
 
 /// Stack for the evaluation thread (reserved lazily by the OS).
 const STACK_SIZE: usize = 256 * 1024 * 1024;
 
+/// Extra stack per input byte (a `(` nests the parser one level deeper).
+const STACK_PER_BYTE: usize = 4096;
+
+/// An internal invariant of this port failed (a bug, never a Go behaviour): a plain error
+/// with exit code 1, never a fallback.
+fn internal(what: &str) -> Outcome {
+    Outcome::Error(format!("tbls-expr: internal error: {what}"))
+}
+
+/// The outcome of a stage that stopped early: a recorded Go crash, a Go error text, or an
+/// internal error.
+fn stop(reason: String) -> Outcome {
+    if reason.starts_with("Go crashes here (") {
+        return Outcome::Unsupported(reason);
+    }
+    if let Some(e) = reason.strip_prefix(GO_ERROR) {
+        return Outcome::Error(e.to_string());
+    }
+    internal(reason.strip_prefix("internal: ").unwrap_or(&reason))
+}
+
 fn evaluate(when: &str, env: &BTreeMap<String, String>) -> Outcome {
     let mut tree = match parser::parse(when) {
-        Err(parser::Unsup(u)) => return Outcome::Unsupported(u),
+        Err(parser::Unsup(u)) => return stop(u),
         Ok(Err(e)) => return Outcome::Error(bind(when, e.from, &e.message)),
         Ok(Ok(t)) => t,
     };
     // PatchAndCheck: a check pass before the patcher runs (its natures stay
     // on the tree), the EnvPatcher, then the real check.
     if let Err(parser::Unsup(u)) = checker::check(&mut tree, false) {
-        return Outcome::Unsupported(u);
+        return stop(u);
     }
     ast::walk(&mut tree, &mut env_patch);
     match checker::check(&mut tree, true) {
-        Err(parser::Unsup(u)) => return Outcome::Unsupported(u),
+        Err(parser::Unsup(u)) => return stop(u),
         Ok(checker::Checked::Err(e)) => return Outcome::Error(bind(when, e.from, &e.message)),
         Ok(checker::Checked::Plain(m)) => return Outcome::Error(m),
         Ok(checker::Checked::Ok) => {}
     }
     match optimizer::optimize(&mut tree) {
-        Err(parser::Unsup(u)) => return Outcome::Unsupported(u),
+        Err(parser::Unsup(u)) => return stop(u),
         Ok(Err(e)) => return Outcome::Error(bind(when, e.from, &e.message)),
         Ok(Ok(())) => {}
     }
     let program = match compiler::compile(&tree) {
         Ok(p) => p,
-        Err(parser::Unsup(u)) => return Outcome::Unsupported(u),
+        Err(parser::Unsup(u)) => return stop(u),
     };
     match vm::run(&program, env) {
         Ok(b) => Outcome::Bool(b),
         Err(vm::Fault::Panic { loc, msg }) => Outcome::Error(bind(when, loc, &msg)),
-        Err(vm::Fault::Unsup(u)) => Outcome::Unsupported(u),
+        Err(vm::Fault::Unsup(u)) => stop(u),
     }
 }
 
@@ -195,7 +272,9 @@ fn bind(src: &str, from: usize, message: &str) -> String {
     if line_start == line_end {
         return message.to_string();
     }
-    let text = src[line_start..line_end].replace('\t', " ");
+    // The source line is text, not escapes: escape it so that a real U+10FF80..U+10FFFF
+    // character survives the conversion back to bytes.
+    let text = gobytes::esc(src[line_start..line_end].replace('\t', " ").as_bytes());
     format!(
         "{message} ({line}:{})\n | {text}\n | {}^",
         column + 1,

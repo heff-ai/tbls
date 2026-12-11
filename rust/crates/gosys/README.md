@@ -9,11 +9,13 @@ Rust tbls (one copy instead of six Linux-only ones), for the platforms tbls is r
 | `errno` | `syscall.Errno.Error()`, `syscall.E*` | tables of `zerrors_{linux,darwin}_{amd64,arm64}.go` (linux arm64 adds 133, darwin arm64 adds 106); windows: the invented errnos of `zerrors_windows.go`, every other number through `FormatMessageW` with Go's arguments (en-US, then language 0, else `winapi error #N`; 300-unit buffer; trailing CR/LF trimmed) |
 | `signal` | `syscall.Signal.String()` | linux, darwin, windows tables |
 | `oserror` | `*os.PathError`, `*os.LinkError`, `*os.SyscallError` | the caller lists the errnos whose system call matches Go's (with `errno::consts`, so the list follows the OS); a NUL byte in a path is Go's `EINVAL` |
-| `osfile` | `os.Rename` | Unix `rename(2)` (as `std`); windows `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` like `internal/syscall/windows.Rename` (`std` first tries a POSIX-semantics rename); paths `fixLongPath` would change (248 bytes or more, a relative path counted after `Getwd()` and a separator; not already `\\?\` / `\??\`) answer `None` |
+| `osfile` | `os.Rename`, `os.ReadFile`, `fs.ErrNotExist` | Unix `rename(2)` (as `std`); windows `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` like `internal/syscall/windows.Rename` (`std` first tries a POSIX-semantics rename) with Go's `fixLongPath` (`add_extended_prefix`: 248 bytes or more, a relative path counted after `Getwd()` and a separator, becomes `\\?\` + `GetFullPathNameW`, UNC `\\?\UNC\`, device paths unchanged). `read_file`: `open <path>: ...` / `read <path>: ...` with the running OS's texts (a directory: `is a directory` on Unix; on windows Go opens it with `FILE_FLAG_BACKUP_SEMANTICS` and its read fails with `Incorrect function.`, where `std`'s open gets `ERROR_ACCESS_DENIED`). `is_not_exist` (windows: file, path or network path not found), `is_enoent_or_enotdir` (lib/pq's `ErrNotExists`) |
+| `user` | `os/user.Current()`, lib/pq's windows user name | darwin: libSystem's `getpwuid_r(getuid())` with Go's buffer sizes and errors (`user: unknown userid N`); windows: `GetUserNameExW(NameSamCompatible)` (128 units, no retry) + `filepath.Base` for lib/pq, `GetUserProfileDirectoryW` of the process token for `HomeDir`; linux: the callers read `/etc/passwd` |
 | `process` | `(*os.ProcessState).String()` | `exit status N`, windows `exit status 0x...` from 0x10000, `signal: <name>` and ` (core dumped)` |
 | `filepath` | `path/filepath`, `internal/filepathlite` | `Unix` and `Windows` rules (`Clean`, `Join`, `Split`, `Dir`, `Base`, `Ext`, `IsAbs`, `VolumeName` with drive letters, UNC, `\\?\`, `\\.\`, `\??\`, `SplitList` with quotes, `FromSlash`/`ToSlash`, `Localize`); `NATIVE` is the running OS's; `getwd` (`os.Getwd`: Unix `$PWD` when it names the current directory, else `getcwd`; a `$PWD` or current directory that is not UTF-8 is `Unsupported`, the caller declines) and `abs` (`filepath.Abs`: Unix `Join(Getwd(), p)`, windows `GetFullPathNameW` via `std::path::absolute`) |
 
-Selection is by `cfg(target_os)`/`cfg(target_arch)`; `*_for` functions take the platform as an
+Selection is by `cfg(target_os)`/`cfg(target_arch)`. `unsafe` is confined to
+`src/winapi.rs` (windows) and `src/darwin.rs` (libSystem through the `libc` crate); `*_for` functions take the platform as an
 argument so every table is tested on any host. A platform without tables answers `None` and
 the caller declines.
 
@@ -35,6 +37,14 @@ the caller declines.
   (`GOSYS_FILEPATH_CORPUS=<file> cargo test --release --test filepath`).
 - `cargo clippy --all-targets --target {x86_64-unknown-linux-gnu,x86_64-apple-darwin,
   aarch64-apple-darwin,x86_64-pc-windows-gnu} -- -D warnings` is clean.
+
+## Native CI (D11)
+
+`.github/workflows/rust-port.yml` runs this crate's whole test suite on ubuntu, macOS arm64,
+macOS x86_64 and windows runners, including the native tests of `osfile` (`read_file` texts
+for a missing file, a directory and a NUL byte; long-path prefixes) and `user`
+(`getpwuid_r` on darwin, `GetUserNameExW` on windows). Their results on the macOS and windows
+runners are the first live run of those paths.
 
 ## Needs a real machine (not verifiable here)
 

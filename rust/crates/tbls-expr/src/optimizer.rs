@@ -50,9 +50,7 @@ pub fn optimize(tree: &mut Node) -> Result<Result<(), LocError>, Unsup> {
         }
     });
     if let Some(p) = panicked {
-        return Err(Unsup(format!(
-            "Go panics in the optimizer (process crash): {p}"
-        )));
+        return Err(Unsup(format!("internal: {p}")));
     }
     walk(tree, &mut sum_range);
     walk(tree, &mut sum_array);
@@ -361,8 +359,9 @@ fn fold(node: &mut Node) -> Result<bool, FoldErr> {
                 let (Some(NodeKind::Predicate(p1)), NodeKind::Predicate(p2)) =
                     (bargs.get(1).map(|n| &n.kind), &args[1].kind)
                 else {
+                    // The parser always wraps a filter's second argument in a predicate.
                     return Err(FoldErr::Unsup(
-                        "Go panics: filter argument is not a predicate".into(),
+                        "internal: filter argument is not a predicate".into(),
                     ));
                 };
                 let and = Node::new(

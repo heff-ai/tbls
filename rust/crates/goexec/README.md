@@ -41,9 +41,17 @@ front door (child fds, signal mask and dispositions with darwin's `sigtable`, `p
 errors as `fork/exec` texts, `WCOREDUMP`), with a driver started while the pipe is open.
 `libc`/`nix` and the two `unsafe` calls are recorded in ADR-011 (exception 2).
 
-Not reproduced (declines, nothing started): platforms without Go tables in `gosys`, Windows
-(`datasource-rs` declines external drivers there), a wait status that is neither exited nor
-signaled. `DEBUG=1` declines before the driver runs (Go's error would carry stack traces), so
+windows (2026-12-11, wave 9 B2): `run_capture_stdout` (external drivers) and `run_inherit`
+(external subcommands) run through the same `CreateProcessW` runner as `run_spec`
+(`src/win.rs`: Go's command line from `syscall.EscapeArg`, `Cmd.Env` after `dedupEnv`, stdin
+`NUL` or inherited, stdout pipe or inherited), a start failure as `fork/exec <bin>: <FormatMessageW
+text>`, the exit status as `exit status N` (`0x...` from 0x10000); `find_executable` is Go's
+windows `chkStat` (exists, not a directory). The callers still decline on windows
+(`datasource-rs` external drivers, `cobra-rs` subcommands other than `.exe`/`.com` under an
+absolute `PATH` entry): their owners can now drop those declines.
+
+Not reproduced (declines, nothing started): platforms without Go tables in `gosys`, a wait
+status that is neither exited nor signaled. `DEBUG=1` declines before the driver runs (Go's error would carry stack traces), so
 the fallback does not run the driver twice.
 
 `unsafe` is confined to `src/sys.rs`: `sigaddset` for real-time signals (nix's `Signal` has no

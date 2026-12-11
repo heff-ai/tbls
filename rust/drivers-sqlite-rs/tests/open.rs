@@ -80,6 +80,7 @@ fn open_differential_replay() {
         match result {
             Err(Error::Unsupported(why)) => {
                 if want_declined {
+                    eprintln!("declined: {n} {dsn}: {why}");
                     declined += 1;
                 } else {
                     bad.push(format!("{n} {dsn}: Unsupported({why})"));

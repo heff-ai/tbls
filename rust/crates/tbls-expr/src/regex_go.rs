@@ -13,7 +13,6 @@ use std::collections::HashMap;
 pub enum Checked {
     Ok,
     Err(String),
-    Unsupported(String),
 }
 
 type Rune = i32;
@@ -2179,10 +2178,11 @@ impl Re2 {
 }
 
 fn go_err(code: &str, expr: &[u8]) -> Checked {
-    match std::str::from_utf8(expr) {
-        Ok(e) => Checked::Err(format!("error parsing regexp: {code}: `{e}`")),
-        Err(_) => Checked::Unsupported("regexp error message contains invalid UTF-8".into()),
-    }
+    // The pattern may hold bytes that are not UTF-8: carried with gobytes escapes.
+    Checked::Err(format!(
+        "error parsing regexp: {code}: `{}`",
+        crate::gobytes::esc(expr)
+    ))
 }
 
 /// Validate a pattern like `regexp.Compile`.

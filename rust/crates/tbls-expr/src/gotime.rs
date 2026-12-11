@@ -75,9 +75,13 @@ impl Location {
 
     /// `fmt` `%v` of a `time.Location` struct value.
     pub fn fmt_struct(&self) -> VResult<String> {
-        if self.cache_zone.is_some() {
-            return crate::value::unsup("fmt prints Location.cacheZone as a pointer address");
-        }
+        // `cacheZone` is a pointer: Go prints its address, this port a fixed placeholder
+        // (class G of the decline inventory).
+        let cache_zone = if self.cache_zone.is_some() {
+            crate::value::PTR_PLACEHOLDER
+        } else {
+            "<nil>"
+        };
         let zones: Vec<String> = self
             .zone
             .iter()
@@ -89,7 +93,7 @@ impl Location {
             .map(|t| format!("{{{} {} {} {}}}", t.when, t.index, t.isstd, t.isutc))
             .collect();
         Ok(format!(
-            "{{{} [{}] [{}] {} {} {} <nil>}}",
+            "{{{} [{}] [{}] {} {} {} {cache_zone}}}",
             self.name,
             zones.join(" "),
             tx.join(" "),
@@ -951,6 +955,11 @@ impl Time {
         t
     }
 
+    /// The `wall` and `ext` fields, in the order `internal/fmtsort` compares them.
+    pub fn fmtsort_key(&self) -> (u64, i64) {
+        (self.wall, self.ext)
+    }
+
     pub fn location(&self) -> Arc<Location> {
         loc_get(&self.loc)
     }
@@ -1108,7 +1117,7 @@ impl Time {
             append_int(&mut buf, m2 as i64, 9);
             s.extend_from_slice(&buf);
         }
-        String::from_utf8_lossy(&s).into_owned()
+        crate::gobytes::esc(&s)
     }
 
     pub fn go_string(&self) -> String {
@@ -1135,11 +1144,11 @@ impl Time {
             buf.extend_from_slice(b"time.Local");
         } else {
             buf.extend_from_slice(b"time.Location(");
-            buf.extend_from_slice(time_quote(loc.name.as_bytes()).as_bytes());
+            buf.extend_from_slice(time_quote(&crate::gobytes::unesc(&loc.name)).as_bytes());
             buf.push(b')');
         }
         buf.push(b')');
-        String::from_utf8_lossy(&buf).into_owned()
+        crate::gobytes::esc(&buf)
     }
 
     pub fn format(&self, layout: &[u8]) -> Vec<u8> {
@@ -1323,7 +1332,7 @@ impl Time {
                 }
                 STD_TZ => {
                     if !name.is_empty() {
-                        b.extend_from_slice(name.as_bytes());
+                        b.extend_from_slice(&crate::gobytes::unesc(&name));
                         continue;
                     }
                     let mut zone = offset / 60;
@@ -3043,9 +3052,39 @@ fn is_enoent(e: &std::io::Error) -> bool {
     e.raw_os_error().map(i64::from) == Some(gosys::errno::consts::ENOENT)
 }
 
+/// The OS path of a Go path string carried with [`crate::gobytes`] escapes: its bytes on Unix
+/// (Go passes the string's bytes to the system call); on Windows Go converts the string to
+/// UTF-16, each invalid byte becoming U+FFFD, as the lossy conversion does.
+fn os_path(name: &str) -> std::path::PathBuf {
+    let b = crate::gobytes::unesc(name);
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        std::path::PathBuf::from(std::ffi::OsStr::from_bytes(&b))
+    }
+    #[cfg(not(unix))]
+    {
+        std::path::PathBuf::from(String::from_utf8_lossy(&b).into_owned())
+    }
+}
+
+/// A Go string from the environment (`syscall.Getenv`): its bytes on Unix, the UTF-16
+/// value converted with U+FFFD for unpaired surrogates elsewhere; as escaped text.
+fn env_text(v: &std::ffi::OsStr) -> String {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        crate::gobytes::esc(v.as_bytes())
+    }
+    #[cfg(not(unix))]
+    {
+        v.to_string_lossy().into_owned()
+    }
+}
+
 fn read_file(name: &str) -> Result<Vec<u8>, LoadErr> {
     use std::io::Read;
-    let mut f = match std::fs::File::open(name) {
+    let mut f = match std::fs::File::open(os_path(name)) {
         Ok(f) => f,
         Err(e) if is_enoent(&e) => return Err(LoadErr::NotFound),
         Err(e) => return Err(LoadErr::Msg(errno_text(&e))),
@@ -3118,7 +3157,7 @@ fn zip_lookup(z: &[u8], name: &[u8], zipname: &str) -> Result<Vec<u8>, LoadErr> 
         if meth != 0 {
             return Err(LoadErr::Msg(format!(
                 "unsupported compression for {} in {zipname}",
-                String::from_utf8_lossy(name)
+                crate::gobytes::esc(name)
             )));
         }
         let h = z.get(off..off + 30 + namelen).ok_or_else(corrupt)?;
@@ -3143,7 +3182,7 @@ fn load_tzinfo_from_dir_or_zip(dir: &str, name: &str) -> Result<Vec<u8>, LoadErr
     if dir.len() > 4 && dir.ends_with(".zip") {
         // loadTzinfoFromZip: an open error is returned as is; any read error after that
         // (a directory, EIO) is `corrupt zip file` (preadn).
-        let mut f = match std::fs::File::open(dir) {
+        let mut f = match std::fs::File::open(os_path(dir)) {
             Ok(f) => f,
             Err(e) if is_enoent(&e) => return Err(LoadErr::NotFound),
             Err(e) => return Err(LoadErr::Msg(errno_text(&e))),
@@ -3152,7 +3191,7 @@ fn load_tzinfo_from_dir_or_zip(dir: &str, name: &str) -> Result<Vec<u8>, LoadErr
         if std::io::Read::read_to_end(&mut f, &mut data).is_err() {
             return Err(LoadErr::Msg(format!("corrupt zip file {dir}")));
         }
-        return zip_lookup(&data, name.as_bytes(), dir);
+        return zip_lookup(&data, &crate::gobytes::unesc(name), dir);
     }
     let path = if dir.is_empty() {
         name.to_string()
@@ -3185,7 +3224,7 @@ fn load_location(name: &str, sources: &[&str]) -> Result<Location, String> {
             }
         }
     }
-    match zip_lookup(EMBEDDED_ZIP, name.as_bytes(), "") {
+    match zip_lookup(EMBEDDED_ZIP, &crate::gobytes::unesc(name), "") {
         Ok(data) => match load_location_from_tzdata(name, &data) {
             Ok(z) => return Ok(z),
             Err(e) => {
@@ -3218,17 +3257,12 @@ pub fn load_location_named(name: &[u8]) -> Result<Arc<Location>, String> {
     if name.windows(2).any(|w| w == b"..") || name[0] == b'/' || name[0] == b'\\' {
         return Err("time: invalid location name".into());
     }
-    let Ok(name) = std::str::from_utf8(name) else {
-        // Not valid UTF-8: no zone file or zip entry can be found through
-        // Rust paths with the same bytes; report as Go does for a miss.
-        return Err(format!(
-            "unknown time zone {}",
-            String::from_utf8_lossy(name)
-        ));
-    };
+    // Names and paths that are not UTF-8 are carried with escapes and opened with Go's bytes.
+    let name = crate::gobytes::esc(name);
+    let name = name.as_str();
     let mut first_err: Option<String> = None;
     if let Some(zi) = std::env::var_os("ZONEINFO") {
-        let zi = zi.to_string_lossy().into_owned();
+        let zi = env_text(&zi);
         if !zi.is_empty() {
             match load_tzinfo_from_dir_or_zip(&zi, name) {
                 // A parse error is dropped: Go's `firstErr = err` here assigns the outer
@@ -3253,7 +3287,7 @@ pub fn load_location_named(name: &[u8]) -> Result<Arc<Location>, String> {
 fn init_local() -> Location {
     match std::env::var_os("TZ") {
         None => local_for_tz(None),
-        Some(tz) => local_for_tz(Some(&tz.to_string_lossy())),
+        Some(tz) => local_for_tz(Some(&env_text(&tz))),
     }
 }
 
@@ -3344,7 +3378,7 @@ fn byte_string(p: &[u8]) -> String {
         Some(i) => &p[..i],
         None => p,
     };
-    String::from_utf8_lossy(p).into_owned()
+    crate::gobytes::esc(p)
 }
 
 /// `time.LoadLocationFromTZData`
@@ -3409,7 +3443,7 @@ pub fn load_location_from_tzdata(name: &str, data: &[u8]) -> Result<Location, St
     let rest = std::mem::take(&mut d.p);
     let mut extend = String::new();
     if rest.len() > 2 && rest[0] == b'\n' && rest[rest.len() - 1] == b'\n' {
-        extend = String::from_utf8_lossy(&rest[1..rest.len() - 1]).into_owned();
+        extend = crate::gobytes::esc(&rest[1..rest.len() - 1]);
     }
     let nz = n[nzone];
     if nz == 0 {

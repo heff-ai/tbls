@@ -42,14 +42,10 @@ goexec = { path = "../crates/goexec" }
 # gzip result chunks (pure-Rust inflate).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 
-# CLIENT_ENVIRONMENT.OS_VERSION outside Linux: `unix.Uname` (rustix, libc backend on
-# macOS), and the Windows registry (windows-sys raw-dylib bindings; Go's errno texts from
-# gosys). OS bindings only, no C.
-[target.'cfg(all(unix, not(target_os = "linux")))'.dependencies]
-rustix = { version = "1", default-features = false, features = ["std", "system"] }
-
+# Windows: the token cache in the Credential Manager (ADR-020) and the browser opener
+# (windows-sys raw-dylib bindings, OS bindings only, no C).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101", default-features = false, features = ["Win32_Foundation", "Win32_System_Registry", "Win32_Security_Credentials", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", default-features = false, features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 # The token cache in the macOS keychain (Keychain Services): bindings to the system
 # Security and CoreFoundation frameworks, no C compiled (ADR-020).

@@ -14,7 +14,6 @@ mod json;
 pub mod model;
 mod schema;
 pub mod wildcard;
-mod yaml;
 
 pub use cardinality::{Cardinality, to_cardinality};
 pub use dict::Dict;

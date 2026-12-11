@@ -1,7 +1,9 @@
-//! excl's sheet-name key (`strings.ToLower(NFKC(name))`) against a dump from Go
-//! (golang.org/x/text v0.44.0, `tests/fixtures/go_fold.tsv`: every scalar value whose key
-//! is not itself or whose combining class is not 0). Every disagreement must be listed in
-//! `fold::DISAGREE`, where a sheet name is refused instead of guessed.
+//! excl's sheet-name key (`strings.ToLower(NFKC(name))`) against dumps from Go
+//! (golang.org/x/text v0.44.0, `tests/fixtures/generator/fold_main.go.txt`):
+//! `go_fold.tsv` holds every scalar value whose key is not itself or whose combining class
+//! is not 0; `go_fold_strings.jsonl` holds `[name, Go's key]` for 3,220 names mixing
+//! combining marks, Hangul, composing starters, characters Go leaves unassigned and runs of
+//! more than 30 non-starters.
 
 use output_xlsx_rs::fold;
 use std::collections::HashMap;
@@ -36,32 +38,52 @@ fn sheet_name_key_matches_go() {
             continue;
         };
         let s = c.to_string();
-        let rust_key = fold::key(&s);
-        let rust_ccc = unicode_normalization::char::canonical_combining_class(c);
         let (go_key, go_ccc) = match go.get(&cp) {
             Some((k, ccc)) => (k.clone().unwrap_or_else(|| s.clone()), *ccc),
             None => (s.clone(), 0),
         };
-        if rust_key != go_key || rust_ccc != go_ccc {
-            differ.push(cp);
+        if fold::key(&s) != go_key || fold::go_ccc(c) != go_ccc {
+            differ.push(format!("{cp:04X}"));
         }
     }
-    let unlisted: Vec<String> = differ
-        .iter()
-        .filter(|&&cp| !fold::uncertain(&char::from_u32(cp).map(String::from).unwrap_or_default()))
-        .map(|cp| format!("{cp:04X}"))
-        .collect();
-    eprintln!("{} scalar values differ from Go", differ.len());
-    assert!(
-        unlisted.is_empty(),
-        "not in DISAGREE: {}",
-        unlisted.join(" ")
+    assert!(differ.is_empty(), "differ from Go: {}", differ.join(" "));
+}
+
+#[test]
+fn names_fold_like_go() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/go_fold_strings.jsonl"
     );
-    // The list must not grow stale either: every listed range holds a disagreement.
-    for &(lo, hi) in fold::DISAGREE {
-        assert!(
-            differ.iter().any(|&cp| (lo..=hi).contains(&cp)),
-            "{lo:04X}..{hi:04X} agrees"
-        );
+    let text = std::fs::read_to_string(path).expect("go_fold_strings.jsonl");
+    let mut n = 0;
+    let mut bad = Vec::new();
+    for line in text.lines() {
+        let v: (String, String) = serde_json::from_str(line).expect("line");
+        n += 1;
+        if fold::key(&v.0) != v.1 {
+            bad.push(format!("{:?}: go {:?}, rust {:?}", v.0, v.1, fold::key(&v.0)));
+        }
     }
+    assert!(n > 3_000, "{n}");
+    assert!(bad.is_empty(), "{} of {n} differ:\n{}", bad.len(), bad.join("\n"));
+}
+
+/// Characters assigned only after Unicode 17 (Go's tables) are inert for Go: no case
+/// mapping, class 0, and nothing composes with them, even where Unicode 18 says otherwise.
+#[test]
+fn go_unassigned_characters_are_inert() {
+    for &(lo, hi) in fold::GO_UNASSIGNED {
+        assert!(lo <= hi);
+    }
+    assert!(
+        fold::GO_UNASSIGNED.windows(2).all(|w| w[0].1 < w[1].0),
+        "sorted, disjoint"
+    );
+    assert!(fold::go_unassigned('\u{558}'));
+    assert!(fold::go_unassigned('\u{1DFCD}'));
+    assert!(!fold::go_unassigned('a'));
+    assert!(!fold::go_unassigned('\u{D7A3}'));
+    assert_eq!(fold::key("A\u{558}B"), "a\u{558}b");
+    assert_eq!(fold::key("e\u{1DFCD}\u{301}"), "e\u{1DFCD}\u{301}");
 }

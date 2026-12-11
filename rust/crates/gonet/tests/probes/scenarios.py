@@ -179,5 +179,37 @@ for g in ['netdns=1', 'netdns=2', 'netdns=go+1', 'netdns=cgo+2']:
     add('godebug-' + g, std2, resolv=NS2, dns=ok_db, env={'GODEBUG': g}, deviation='GODEBUG netdns debug output (D6)')
 
 
+# --- Verifier additions (2026-12-11): netgo edge cases not covered above. ---
+adv_probes = [P('dial', 'tcp', 'db:47001'), P('lookupip', 'db'), P('lookupip', 'a.b'), P('dial', 'tcp', 'localhost:47001'),
+              P('lookupip', 'foo.localhost'), P('lookupip', 'LocalHost.'), P('dial', 'tcp', 'nope:1')]
+adv_dns = dns(NX, {'db.|A': {'answers': [['A', '127.0.0.1']]}, 'db.|AAAA': {'rcode': 0}})
+for i, rc in enumerate(['nameserver 127.0.0.2\noptions ndots:16 timeout:0 attempts:0\n',
+                        'nameserver 127.0.0.2\noptions ndots:-1 timeout:31 attempts:9\n',
+                        'nameserver 127.0.0.2\r\nsearch example.com\r\n',
+                        'NAMESERVER 127.0.0.2\nnameserver 127.0.0.2\n',
+                        'nameserver 127.0.0.2:53\nnameserver 127.0.0.2\n',
+                        'nameserver [127.0.0.2]\nnameserver 127.0.0.2\n',
+                        'nameserver 127.0.0.2\nsearch a.example b.example c.example d.example e.example f.example g.example\n',
+                        'nameserver 127.0.0.2\nsearch a.example\ndomain b.example\n',
+                        'nameserver 127.0.0.2\ndomain b.example\nsearch a.example\n',
+                        'nameserver 127.0.0.2   \t\noptions\tndots:1\n',
+                        'nameserver 127.0.0.2\nsearch\n',
+                        'options ndots:1\n']):
+    add(f'adv-resolv-{i}', adv_probes, resolv=rc, dns=adv_dns, env={'LOCALDOMAIN': 'x.example', 'RES_OPTIONS': 'ndots:9'})
+for i, nss in enumerate(['HOSTS: dns\n', 'hosts: files dns\r\n', 'hosts:files dns\n', 'hosts: FILES DNS\n', 'hosts: files dns files\n',
+                         'hosts: myhostname\n', 'hosts: resolve dns\n', 'hosts: dns resolve files\n', '  hosts: dns\n']):
+    add(f'adv-nss-{i}', adv_probes, resolv=NS2, dns=adv_dns, nss=nss, hosts='127.0.0.1 localhost dbx\n', hostname='box')
+add('adv-hosts-nolocalhost', adv_probes, resolv=NS2, dns=adv_dns, hosts='# empty\n')
+add('adv-hosts-crlf', adv_probes + [P('lookupip', 'dbx'), P('lookupip', 'DBX.')], resolv=NS2, dns=adv_dns,
+    hosts='127.0.0.1 localhost\r\n127.0.0.1 dbx\r\n::1 localhost\r\n')
+add('adv-hosts-mapped', [P('lookupip', 'm4'), P('dial', 'tcp', 'm4:47001'), P('dial', 'tcp6', 'm4:47001')], resolv=NS2, dns=adv_dns,
+    hosts='127.0.0.1 localhost\n::ffff:127.0.0.1 m4\n')
+add('adv-hostaliases-only', [P('dial', 'tcp', 'al:47001'), P('lookupip', 'al')], resolv=NS2, dns=adv_dns,
+    env={'HOSTALIASES': '{d}/aliases'}, extra={'aliases': 'al db\n'})
+add('adv-services-proto-case', [P('dial', 'tcp', '127.0.0.1:mydb'), P('dial', 'tcp', '127.0.0.1:MyDb'), P('dial', 'tcp', '127.0.0.1:a b'),
+                                P('dial', 'tcp', '127.0.0.1:0'), P('dial', 'tcp', '127.0.0.1:big')], absent=True, resolv=NS2, dns=dns(NX),
+    etc={'services': 'mydb\t47001/TCP\nMyDb 47999/tcp\nbig 70000/tcp\n# c\n'})
+
+
 if __name__ == '__main__':
     print(json.dumps(S, indent=1))

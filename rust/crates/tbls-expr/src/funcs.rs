@@ -1,7 +1,7 @@
 //! Runtime implementations of expr's builtins (`builtin/builtin.go`,
 //! `builtin/lib.go`) over Go values.
 
-use crate::gofmt::{FloatParse, atoi, format_float, parse_float};
+use crate::gofmt::{FloatParse, atoi, parse_float};
 use crate::gotime::{self, decode_rune};
 use crate::types::{Kind, Type};
 use crate::unicode::{is_space, to_lower, to_upper};
@@ -415,15 +415,10 @@ pub fn fast(name: &str, a: V, env: &Env) -> VResult<V> {
             V::U8(u) => Ok(V::Int(i64::from(*u))),
             V::Float(f) => Ok(V::Int(go_f64_to_int(*f))),
             V::Str(s) => {
-                let st = String::from_utf8_lossy(s);
+                let st = crate::gobytes::esc(s);
                 match atoi(&st) {
                     Some(i) if std::str::from_utf8(s).is_ok() => Ok(V::Int(i)),
-                    _ => {
-                        if std::str::from_utf8(s).is_err() {
-                            return unsup("message contains invalid UTF-8");
-                        }
-                        err(format!("invalid operation: int({st})"))
-                    }
+                    _ => err(format!("invalid operation: int({st})")),
                 }
             }
             V::Duration(d) | V::Month(d) | V::Weekday(d) => Ok(V::Int(*d)),
@@ -432,11 +427,9 @@ pub fn fast(name: &str, a: V, env: &Env) -> VResult<V> {
         },
         "float" => match &a {
             V::Str(s) => {
-                let Ok(st) = std::str::from_utf8(s) else {
-                    return unsup("message contains invalid UTF-8");
-                };
-                match parse_float(st) {
-                    FloatParse::Ok(f) => Ok(V::Float(f)),
+                let st = crate::gobytes::esc(s);
+                match std::str::from_utf8(s).map(parse_float) {
+                    Ok(FloatParse::Ok(f)) => Ok(V::Float(f)),
                     _ => err(format!("invalid operation: float({st})")),
                 }
             }
@@ -609,9 +602,6 @@ pub fn func(name: &str, args: Vec<V>, env: &Env) -> VResult<V> {
         "date" => date(&args),
         "timezone" => {
             let s = s_arg(&args, 0)?;
-            if std::str::from_utf8(s).is_err() {
-                return unsup("time zone name is not valid UTF-8");
-            }
             match gotime::load_location_named(s) {
                 Ok(l) => Ok(V::Loc(l)),
                 Err(e) => err(e),
@@ -840,8 +830,12 @@ fn get(args: &[V], env: &Env) -> VResult<V> {
                 if matches!(from, V::EnvStruct) && (&k[..] == b"Env" || k.is_empty()) {
                     return Ok(V::EnvMap);
                 }
-                if k.is_empty() {
-                    return unsup("FieldByNameFunc with an empty name on a time struct");
+                // An empty name matches every untagged field (`Tag.Get("expr") == ""`); the
+                // struct's several fields cancel out in FieldByNameFunc, so the value is
+                // invalid and `get` returns nil. The name of one of the (unexported) fields
+                // of time.Time / time.Location finds it, and `Interface()` panics.
+                if crate::value::unexported_field(from, k) {
+                    return crate::value::panic(crate::value::UNEXPORTED_FIELD.into());
                 }
                 Ok(V::Nil)
             }
@@ -875,9 +869,6 @@ fn date(args: &[V]) -> VResult<V> {
     if args.len() == 3 {
         let layout = as_str(&args[1])?;
         let tzname = as_str(&args[2])?;
-        if std::str::from_utf8(tzname).is_err() {
-            return unsup("time zone name is not valid UTF-8");
-        }
         let loc = gotime::load_location_named(tzname).map_err(to_err)?;
         return gotime::parse_in_location(layout, date, &loc)
             .map(V::Time)
@@ -901,10 +892,7 @@ fn date(args: &[V]) -> VResult<V> {
             return Ok(V::Time(t));
         }
     }
-    let Ok(ds) = std::str::from_utf8(date) else {
-        return unsup("message contains invalid UTF-8");
-    };
-    err(format!("invalid date {ds}"))
+    err(format!("invalid date {}", crate::gobytes::esc(date)))
 }
 
 /// `minMax`: `Ok(None)` is Go's nil result.
@@ -1152,16 +1140,99 @@ fn median(depth: usize, args: &[V]) -> VResult<Vec<f64>> {
 
 /// `fmt` `%s` of a `reflect.Value` operand (used by fromPairs messages).
 fn fmt_s(v: &V, env: &Env) -> VResult<String> {
-    Ok(match v {
-        V::Nil => "<invalid reflect.Value>".into(),
-        V::Str(_) => fmt_v_string(v, env)?,
-        V::Bool(b) => format!("%!s(bool={b})"),
-        V::Int(i) => format!("%!s(int={i})"),
-        V::Int64(i) => format!("%!s(int64={i})"),
-        V::U8(u) => format!("%!s(uint8={u})"),
-        V::Float(f) => format!("%!s(float64={})", format_float(*f)),
-        _ => return unsup("fmt %s of a composite reflect.Value"),
-    })
+    if matches!(v, V::Nil) {
+        return Ok("<invalid reflect.Value>".into());
+    }
+    let mut out = Vec::new();
+    write_s(&mut out, v, env, 0)?;
+    Ok(crate::gobytes::esc(&out))
+}
+
+/// `fmt`'s `%s` (`printArg`/`printValue` with verb `s`) of a value at `depth`: strings and
+/// byte slices as their bytes, `Stringer`s (time values) by `String()`, other scalars as
+/// `%!s(TYPE=VALUE)`, containers element by element (maps in `fmtsort` order).
+fn write_s(out: &mut Vec<u8>, v: &V, env: &Env, depth: usize) -> VResult<()> {
+    let bad = |out: &mut Vec<u8>, v: &V, shown: &[u8]| {
+        out.extend_from_slice(b"%!s(");
+        out.extend_from_slice(v.type_name().as_bytes());
+        out.push(b'=');
+        out.extend_from_slice(shown);
+        out.push(b')');
+    };
+    match v {
+        V::Nil => out.extend_from_slice(b"%!s(<nil>)"),
+        V::Str(s) => out.extend_from_slice(s),
+        V::Bool(_) | V::Int(_) | V::Int64(_) | V::U8(_) | V::Float(_) => {
+            bad(out, v, &fmt_v(v, env)?);
+        }
+        // Stringers (handleMethods): time.Time, Duration, Month, Weekday, *Location.
+        V::Time(_) | V::Duration(_) | V::Month(_) | V::Weekday(_) | V::Loc(_) => {
+            out.extend_from_slice(&fmt_v(v, env)?);
+        }
+        V::Slice(sl) if matches!(sl.elem, Type::Uint8) => {
+            // fmtBytes: a []byte prints as its bytes.
+            for it in &sl.items {
+                if let V::U8(b) = it {
+                    out.push(*b);
+                }
+            }
+        }
+        V::Slice(sl) => {
+            out.push(b'[');
+            for (i, it) in sl.items.iter().enumerate() {
+                if i > 0 {
+                    out.push(b' ');
+                }
+                write_s(out, it, env, depth + 1)?;
+            }
+            out.push(b']');
+        }
+        V::Pair(p) => {
+            out.push(b'[');
+            write_s(out, &p[0], env, depth + 1)?;
+            out.push(b' ');
+            write_s(out, &p[1], env, depth + 1)?;
+            out.push(b']');
+        }
+        V::Map(m) => {
+            out.extend_from_slice(b"map[");
+            let entries: Vec<(V, V)> = match &**m {
+                MapV::StrAny(m) => m.iter().map(|(k, x)| (V::b(k), x.clone())).collect(),
+                MapV::AnyKey { entries, .. } => crate::value::fmtsort(entries)?,
+                MapV::IntSet(s) => s.iter().map(|k| (V::Int(*k), V::Nil)).collect(),
+                MapV::StrSet(s) => s.iter().map(|k| (V::b(k), V::Nil)).collect(),
+            };
+            let set = matches!(&**m, MapV::IntSet(_) | MapV::StrSet(_));
+            for (i, (k, x)) in entries.iter().enumerate() {
+                if i > 0 {
+                    out.push(b' ');
+                }
+                write_s(out, k, env, depth + 1)?;
+                out.push(b':');
+                if set {
+                    out.extend_from_slice(b"{}");
+                } else {
+                    write_s(out, x, env, depth + 1)?;
+                }
+            }
+            out.push(b']');
+        }
+        V::EnvMap => out.extend_from_slice(&fmt_v(v, env)?),
+        V::EnvStruct => {
+            out.push(b'{');
+            out.extend_from_slice(&fmt_v(&V::EnvMap, env)?);
+            out.push(b'}');
+        }
+        V::EnvPtr if depth == 0 => out.extend_from_slice(&fmt_v(v, env)?),
+        // A pointer below the top level, or a func: fmtPointer with verb 's' is a bad verb,
+        // which prints the value again with %v (from depth 0: `&{...}`, or the address).
+        V::EnvPtr | V::Func(_) => {
+            let shown = fmt_v(v, env)?;
+            bad(out, v, &shown);
+        }
+        V::LocStruct(l) => out.extend_from_slice(&crate::gobytes::unesc(&l.fmt_struct()?)),
+    }
+    Ok(())
 }
 
 fn from_pairs(args: &[V], env: &Env) -> VResult<V> {
@@ -1219,9 +1290,11 @@ pub fn safe(name: &str, args: Vec<V>, memory: u64) -> VResult<(V, u64)> {
             }
             let size = (s.len() as u64).saturating_mul(k as u64);
             if memory.saturating_add(size) >= crate::vm::MEMORY_BUDGET {
-                if size > 1 << 33 {
-                    return unsup("Go may run out of memory building this string");
-                }
+                // Go builds the string first and the VM then reports "memory budget
+                // exceeded"; for a result of many GiB Go's allocation may instead die of
+                // "out of memory", depending on the machine. The string is never used, so
+                // this port does not build it and always gives the budget error (class G:
+                // the same answer on every machine).
                 return Ok((V::Nil, size));
             }
             Ok((V::b(&s.repeat(k as usize)), size))
@@ -1295,10 +1368,10 @@ pub fn safe(name: &str, args: Vec<V>, memory: u64) -> VResult<(V, u64)> {
                     b"asc" => desc = false,
                     b"desc" => desc = true,
                     _ => {
-                        let Ok(os) = std::str::from_utf8(o) else {
-                            return unsup("message contains invalid UTF-8");
-                        };
-                        return err(format!("invalid order {os}, expected asc or desc"));
+                        return err(format!(
+                            "invalid order {}, expected asc or desc",
+                            crate::gobytes::esc(o)
+                        ));
                     }
                 }
             }

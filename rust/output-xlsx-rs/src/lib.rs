@@ -127,7 +127,7 @@ impl Xlsx<'_> {
         if runes(self.lookup(&sheet_name)) > 31 {
             sheet_name = "Tables".to_string();
         }
-        let sheet = w.open_sheet(self.lookup(&sheet_name))?;
+        let sheet = w.open_sheet(self.lookup(&sheet_name));
         let r = w.set_string(sheet, 1, 1, &s.name);
         w.set_bold(r);
         let r = w.set_string(sheet, 3, 1, self.lookup("Tables"));
@@ -164,7 +164,7 @@ impl Xlsx<'_> {
     fn create_table_sheet(&self, w: &mut Workbook, tid: TableId) -> Result<()> {
         let s = self.s;
         let t = s.table(tid);
-        let sheet = w.open_sheet(&table_sheet_name(&t.name))?;
+        let sheet = w.open_sheet(&table_sheet_name(&t.name));
         let r = w.set_string(sheet, 1, 1, &t.name);
         w.set_bold(r);
         w.set_string(sheet, 2, 1, &t.comment);

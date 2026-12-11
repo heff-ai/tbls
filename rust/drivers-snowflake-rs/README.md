@@ -59,10 +59,8 @@ The driver itself sends no client telemetry and runs no platform detection (ADR-
   reused LIFO, at most two kept, closed in pool order at the end (two `DELETE` session
   requests). Sequence ids, request ids and GUIDs per request as gosnowflake.
 - Login: the `login-request` body field for field (`CLIENT_ENVIRONMENT` without the
-  descriptive fields ADR-019 drops, `APPLICATION_PATH` `unknown`, OCSP and CRL modes,
-  `"PLATFORM":["disabled"]` (ADR-019, below); outside Linux `OS_VERSION` is
-  `unix.Uname` (rustix, libc on macOS) or the Windows `CurrentVersion` registry values
-  (`windows-sys`), OS bindings only), session parameters from the DSN, password / MFA passcode /
+  descriptive fields ADR-019 drops, `APPLICATION_PATH` and `OS_VERSION` `unknown`, OCSP
+  and CRL modes, `"PLATFORM":["disabled"]` (ADR-019, below)), session parameters from the DSN, password / MFA passcode /
   OAuth token / PAT (also from `tokenFilePath` with its permission checks) / key-pair JWT
   (RS256; the same token bytes as golang-jwt for the same second).
 - Authenticators without a browser (`src/oauth.rs`, `src/okta.rs`, `src/wif.rs`,
@@ -289,13 +287,15 @@ Not reproduced:
 | `LINKING_MODE` | `dynamic` / `static` (`/proc/self/exe` parsed as ELF) | `omitempty` | nothing; the executable is no longer read at every login |
 | `LIBC_FAMILY`, `LIBC_VERSION` | `glibc`, `2.36` (`/proc/self/maps`, libc's ELF version definitions) | `omitempty` | nothing |
 | `APPLICATION_PATH` | `os.Executable()` (absolute path of the binary) | unused by the service, but not `omitempty` | `unknown` (Go's own value when `os.Executable` fails) |
+| `OS_VERSION` | the host's kernel or Windows release: `uname` sysname + `-` + release (e.g. `Linux-6.8.0-45-generic`), or the `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion` product name and build (added by the wave 10 verification) | unused by the login, but not `omitempty` | `unknown`; neither `uname` nor the registry is read |
 | `CLIENT_APP_ID`, `CLIENT_APP_VERSION` | `Go`, `2.4.0` | the server's version and feature decisions | kept |
 | `APPLICATION` | the `application` DSN parameter | user-configured | kept |
-| `OS`, `OS_VERSION`, `GO_VERSION`, `OCSP_MODE`, `OAUTH_TYPE`, `CERT_REVOCATION_CHECK_MODE`, `PLATFORM`, `User-Agent: Go/2.4.0 (<os>-<arch>) gc/go1.27.3` | as Go | always sent by Go (not `omitempty`) or configuration-derived | kept |
+| `OS`, `GO_VERSION`, `OCSP_MODE`, `OAUTH_TYPE`, `CERT_REVOCATION_CHECK_MODE`, `PLATFORM`, `User-Agent: Go/2.4.0 (<os>-<arch>) gc/go1.27.3` | as Go | always sent by Go (not `omitempty`) or configuration-derived | kept |
 
 Proof: `tests/replay.rs` applies exactly this to Go's recorded bodies (`adr019_go_body`; 60
 login requests), compares every other byte and asserts no port body carries a dropped field;
-`tests/no_telemetry.rs` checks each login has none of them, `APPLICATION_PATH` `unknown` and
+`tests/no_telemetry.rs` checks each login has none of them, `APPLICATION_PATH` and
+`OS_VERSION` `unknown` and
 `CLIENT_APP_ID`/`CLIENT_APP_VERSION`; the front-door harnesses (`run.py`, `probe_auth.py`,
 `browser_probe.py`, the `adversarial*.py` on top) normalize Go's side only
 (`tests/frontdoor/adr019.py`).

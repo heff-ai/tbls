@@ -96,6 +96,10 @@ impl V {
     pub fn b(s: &[u8]) -> V {
         V::Str(Arc::from(s))
     }
+    /// The Go string of a message text carried with [`crate::gobytes`] escapes.
+    pub fn m(s: &str) -> V {
+        V::Str(Arc::from(crate::gobytes::unesc(s)))
+    }
     pub fn slice(elem: Type, items: Vec<V>) -> V {
         V::Slice(Arc::new(SliceV {
             elem,
@@ -252,9 +256,40 @@ pub fn fmt_v(v: &V, env: &Env) -> VResult<Vec<u8>> {
 
 /// `fmt` `%v` as a Rust string (for messages).
 pub fn fmt_v_string(v: &V, env: &Env) -> VResult<String> {
-    let b = fmt_v(v, env)?;
-    String::from_utf8(b).or_else(|_| unsup("message contains invalid UTF-8"))
+    Ok(crate::gobytes::esc(&fmt_v(v, env)?))
 }
+
+/// `reflect.Value.Interface` of an unexported field.
+pub const UNEXPORTED_FIELD: &str =
+    "reflect.Value.Interface: cannot return value obtained from unexported field or method";
+
+/// Whether `name` is one of the (unexported) fields of the struct value `v` (`time.Time`,
+/// `time.Location`): `FieldByNameFunc` finds it (no `expr` tags).
+pub fn unexported_field(v: &V, name: &[u8]) -> bool {
+    let fields: &[&[u8]] = match v {
+        V::Time(_) => &[b"wall", b"ext", b"loc"],
+        V::LocStruct(_) | V::Loc(_) => &[
+            b"name",
+            b"zone",
+            b"tx",
+            b"extend",
+            b"cacheStart",
+            b"cacheEnd",
+            b"cacheZone",
+        ],
+        _ => &[],
+    };
+    fields.contains(&name)
+}
+
+/// What `%v` prints for a pointer below the top level (Go: its heap address, which differs
+/// between runs and builds). Fixed and documented in the README.
+pub const PTR_PLACEHOLDER: &str = "0xc000010000";
+
+/// What `%v` prints for a func value. Every value `%v` can meet is a method value, which Go
+/// prints as the code address of `reflect.methodValueCall`: fixed per binary, and this is
+/// its address in the reference build of tbls (Go 1.27.3, `.goreleaser` flags).
+pub const FUNC_PLACEHOLDER: &str = "0x4f8300";
 
 fn push(out: &mut Vec<u8>, s: &str) {
     out.extend_from_slice(s.as_bytes());
@@ -341,16 +376,19 @@ fn write_v(out: &mut Vec<u8>, v: &V, env: &Env, depth: usize) -> VResult<()> {
                 write_env(out, env);
                 out.push(b'}');
             } else {
-                return unsup("fmt prints a pointer inside a container as an address");
+                // Go prints the heap address; a fixed placeholder keeps the output
+                // deterministic (class G of the decline inventory).
+                push(out, PTR_PLACEHOLDER);
             }
         }
-        V::Time(t) => push(out, &t.string()),
+        V::Time(t) => out.extend_from_slice(&crate::gobytes::unesc(&t.string())),
         V::Duration(d) => push(out, &gotime::duration_string(*d)),
         V::Month(m) => push(out, &gotime::month_string(*m)),
         V::Weekday(d) => push(out, &gotime::weekday_string(*d)),
-        V::Loc(l) => push(out, l.name()),
-        V::LocStruct(l) => push(out, &l.fmt_struct()?),
-        V::Func(_) => return unsup("fmt prints a func value as its address"),
+        V::Loc(l) => out.extend_from_slice(&crate::gobytes::unesc(l.name())),
+        V::LocStruct(l) => out.extend_from_slice(&crate::gobytes::unesc(&l.fmt_struct()?)),
+        // Go prints the code address of the func value; fixed placeholder (class G).
+        V::Func(_) => push(out, FUNC_PLACEHOLDER),
     }
     Ok(())
 }
@@ -373,24 +411,9 @@ fn write_env(out: &mut Vec<u8>, env: &Env) {
 pub fn fmtsort(entries: &[(V, V)]) -> VResult<Vec<(V, V)>> {
     let mut v: Vec<(V, V)> = entries.to_vec();
     let mut err: Option<Fail> = None;
-    // Keys of one dynamic type sort by value; mixed types sort by the
-    // address of their type descriptors, which depends on the Go binary.
-    let first = v.first().map(|(k, _)| k.type_of());
-    if v.iter()
-        .any(|(k, _)| k.type_of() != first.clone().flatten())
-    {
-        let nils = v.iter().filter(|(k, _)| k.is_nil_iface()).count();
-        if v.len() - nils > 0 {
-            let types: BTreeSet<String> = v
-                .iter()
-                .filter(|(k, _)| !k.is_nil_iface())
-                .map(|(k, _)| k.type_name())
-                .collect();
-            if types.len() > 1 {
-                return unsup("fmt orders map keys of different types by Go type addresses");
-            }
-        }
-    }
+    // Keys of one dynamic type sort by value. Go sorts keys of different dynamic types by
+    // the addresses of their type descriptors, which depend on the Go binary; this port
+    // orders them by type name instead (deterministic; class G of the decline inventory).
     v.sort_by(|a, b| match fmt_compare(&a.0, &b.0) {
         Ok(o) => o,
         Err(e) => {
@@ -406,9 +429,25 @@ pub fn fmtsort(entries: &[(V, V)]) -> VResult<Vec<(V, V)>> {
     Ok(v)
 }
 
-impl V {
-    fn is_nil_iface(&self) -> bool {
-        matches!(self, V::Nil)
+/// The order of the type descriptors of the hashable types in the Go binary (fmtsort compares
+/// interface keys of different dynamic types by `reflect.Type` address), as observed in the
+/// reference tbls build: `*time.Location`, `[2]interface {}`, `string`, `uint8`, `int64`,
+/// `int`, `float64`, `bool`, `time.Month`, `time.Weekday`, `time.Duration`, `time.Time`.
+fn type_rank(v: &V) -> u8 {
+    match v {
+        V::Loc(_) => 0,
+        V::Pair(_) => 1,
+        V::Str(_) => 2,
+        V::U8(_) => 3,
+        V::Int64(_) => 4,
+        V::Int(_) => 5,
+        V::Float(_) => 6,
+        V::Bool(_) => 7,
+        V::Month(_) => 8,
+        V::Weekday(_) => 9,
+        V::Duration(_) => 10,
+        V::Time(_) => 11,
+        _ => 12,
     }
 }
 
@@ -445,23 +484,27 @@ fn fmt_compare(a: &V, b: &V) -> VResult<std::cmp::Ordering> {
         }
         (V::Pair(x), V::Pair(y)) => {
             for i in 0..2 {
-                let (p, q) = (&x[i], &y[i]);
-                if p.type_of() != q.type_of() && !p.is_nil() && !q.is_nil() {
-                    return unsup(
-                        "fmt orders interface values of different types by Go type addresses",
-                    );
-                }
-                let c = fmt_compare(p, q)?;
+                let c = fmt_compare(&x[i], &y[i])?;
                 if c != O::Equal {
                     return Ok(c);
                 }
             }
             O::Equal
         }
-        (V::Time(_), V::Time(_)) | (V::Loc(_), V::Loc(_)) => {
-            return unsup("fmt orders these map keys by pointer addresses");
-        }
-        _ => return unsup("fmt map key ordering"),
+        // time.Time: fmtsort compares the struct fields in order (wall, ext, then the loc
+        // pointer by address); the pointer step is replaced by the zone name (class G).
+        (V::Time(x), V::Time(y)) => x
+            .fmtsort_key()
+            .cmp(&y.fmtsort_key())
+            .then_with(|| x.location().name().cmp(y.location().name())),
+        // *time.Location keys: Go orders by address; by name here (class G).
+        (V::Loc(x), V::Loc(y)) => x.name().cmp(y.name()),
+        // Different dynamic types: Go orders by the addresses of the type descriptors, a
+        // layout fixed by the linker; `type_rank` is that order in the reference build
+        // (the same in every build of this code observed).
+        _ => type_rank(a)
+            .cmp(&type_rank(b))
+            .then_with(|| a.type_name().cmp(&b.type_name())),
     })
 }
 

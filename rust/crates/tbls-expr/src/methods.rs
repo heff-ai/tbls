@@ -42,21 +42,21 @@ fn bytes_of(v: &V) -> Vec<u8> {
 fn arg_t(args: &[V], i: usize) -> VResult<&Time> {
     match args.get(i) {
         Some(V::Time(t)) => Ok(t),
-        _ => unsup("method argument type"),
+        _ => unsup("internal: method argument type"),
     }
 }
 
 fn arg_d(args: &[V], i: usize) -> VResult<i64> {
     match args.get(i) {
         Some(V::Duration(d)) => Ok(*d),
-        _ => unsup("method argument type"),
+        _ => unsup("internal: method argument type"),
     }
 }
 
 fn arg_i(args: &[V], i: usize) -> VResult<i64> {
     match args.get(i) {
         Some(V::Int(d)) => Ok(*d),
-        _ => unsup("method argument type"),
+        _ => unsup("internal: method argument type"),
     }
 }
 
@@ -67,8 +67,8 @@ pub fn call(f: &FuncV, args: Vec<V>) -> VResult<V> {
         V::Duration(d) => duration_method(*d, f.method, &args),
         V::Month(m) => Ok(V::s(&gotime::month_string(*m))),
         V::Weekday(d) => Ok(V::s(&gotime::weekday_string(*d))),
-        V::Loc(l) => Ok(V::s(l.name())),
-        _ => unsup("method on unexpected receiver"),
+        V::Loc(l) => Ok(V::m(l.name())),
+        _ => unsup("internal: method on unexpected receiver"),
     }
 }
 
@@ -92,7 +92,7 @@ fn time_method(t: &Time, name: &str, args: &[V]) -> VResult<V> {
             let mut b = bytes_of(args.first().unwrap_or(&V::Nil));
             let layout = match args.get(1) {
                 Some(V::Str(s)) => s.to_vec(),
-                _ => return unsup("method argument type"),
+                _ => return unsup("internal: method argument type"),
             };
             t.append_format(&mut b, &layout);
             bytes_v(&b)
@@ -110,11 +110,11 @@ fn time_method(t: &Time, name: &str, args: &[V]) -> VResult<V> {
         "Format" => {
             let layout = match args.first() {
                 Some(V::Str(s)) => s.to_vec(),
-                _ => return unsup("method argument type"),
+                _ => return unsup("internal: method argument type"),
             };
             V::b(&t.format(&layout))
         }
-        "GoString" => V::s(&t.go_string()),
+        "GoString" => V::m(&t.go_string()),
         "GobEncode" | "MarshalBinary" => {
             let r = t.append_binary(Vec::new());
             return match r {
@@ -139,7 +139,7 @@ fn time_method(t: &Time, name: &str, args: &[V]) -> VResult<V> {
         "Nanosecond" => V::Int(t.nanosecond()),
         "Round" => V::Time(t.round(arg_d(args, 0)?)),
         "Second" => V::Int(t.second()),
-        "String" => V::s(&t.string()),
+        "String" => V::m(&t.string()),
         "Sub" => V::Duration(t.sub(arg_t(args, 0)?)),
         "Truncate" => V::Time(t.truncate(arg_d(args, 0)?)),
         "UTC" => V::Time(t.utc()),
@@ -150,9 +150,9 @@ fn time_method(t: &Time, name: &str, args: &[V]) -> VResult<V> {
         "Weekday" => V::Weekday(t.weekday()),
         "Year" => V::Int(t.year()),
         "YearDay" => V::Int(t.year_day()),
-        "Zone" => V::s(&t.zone().0),
+        "Zone" => V::m(&t.zone().0),
         "ZoneBounds" => V::Time(t.zone_bounds().0),
-        _ => return unsup("unknown time.Time method"),
+        _ => return unsup("internal: unknown time.Time method"),
     })
 }
 
@@ -168,6 +168,6 @@ fn duration_method(d: i64, name: &str, args: &[V]) -> VResult<V> {
         "Seconds" => V::Float(gotime::duration_seconds(d)),
         "String" => V::s(&gotime::duration_string(d)),
         "Truncate" => V::Duration(gotime::duration_truncate(d, arg_d(args, 0)?)),
-        _ => return unsup("unknown time.Duration method"),
+        _ => return unsup("internal: unknown time.Duration method"),
     })
 }

@@ -14,8 +14,12 @@
 //!   style is dropped and its style index is read from `s`. [`Sheet::reopen`] does that.
 //! - `SetFont` and `SetBorder` append a new font/border on every call; `SetStyle` reuses an
 //!   identical `cellXfs` entry, else appends one.
-//! - Relationship ids are `"rId" + time.Now().Format("060102030405.000")` without the dot,
-//!   then a random base-36 `uint64`; they are generated the same way (UTC clock).
+//! - Relationship ids: excl makes them from the clock and a random number
+//!   (`"rId" + time.Now().Format("060102030405.000")` without the dot, then a random
+//!   base-36 `uint64`), so two Go runs never write the same workbook. The port numbers them
+//!   instead (ADR-028, decision D15): `rId3` for sharedStrings, then `rId4`, `rId5`, ... per
+//!   sheet in the order excl adds them, after excl's fixed `rId1` (styles) and `rId2`
+//!   (theme). Every other byte of every part is Go's.
 
 use crate::goxml;
 
@@ -211,7 +215,7 @@ impl Default for Workbook {
 impl Workbook {
     /// `excl.Create()`: the sharedStrings relationship is added when the workbook opens.
     pub fn create() -> Self {
-        let mut ids = IdSource::new();
+        let mut ids = IdSource::default();
         let rels = vec![(ids.next(), "sharedStrings", "sharedStrings.xml".to_string())];
         Workbook {
             sheets: Vec::new(),
@@ -223,19 +227,14 @@ impl Workbook {
     }
 
     /// `OpenSheet(name)`: the sheet whose key matches, opened again, or a new sheet.
-    /// Returns its index. Errors only when the key cannot be computed like Go's.
-    pub fn open_sheet(&mut self, name: &str) -> schema_rs::Result<usize> {
-        if crate::fold::uncertain(name) {
-            return Err(schema_rs::Error::Unsupported(format!(
-                "sheet name {name:?} holds a character whose NFKC/lowercase key differs between Go and Rust"
-            )));
-        }
+    /// Returns its index.
+    pub fn open_sheet(&mut self, name: &str) -> usize {
         // ADR-018: Go's NFKC passes bytes that are not UTF-8 through and `strings.ToLower`
         // turns each into U+FFFD, so `a\xc3`, `a\xff` and `a\u{fffd}` share one sheet.
         let key = crate::fold::key(&schema_rs::gostr::go_lossy(name));
         if let Some(i) = self.sheets.iter().position(|s| s.key == key) {
             self.sheets[i].reopen();
-            return Ok(i);
+            return i;
         }
         // getSheetMaxIndex: sheets are only ever added, as sheet1.xml, sheet2.xml, ...
         let file = format!("sheet{}.xml", self.sheets.len() + 1);
@@ -251,7 +250,7 @@ impl Workbook {
             written: None,
             opened: true,
         });
-        Ok(self.sheets.len() - 1)
+        self.sheets.len() - 1
     }
 
     /// `Sheet.Close()`: registers the styles of changed cells and writes the sheet.
@@ -691,75 +690,19 @@ fn go_float(f: f64) -> String {
     }
 }
 
-/// Relationship ids as excl makes them: `rId` + yymmddhhmmss + milliseconds + a random
-/// `uint64` in base 36.
-#[derive(Debug)]
+/// Relationship ids, numbered (ADR-028, D15): excl's own ids come from the clock and a
+/// random number. `rId1` and `rId2` are excl's fixed styles and theme relationships, so the
+/// numbering starts at `rId3`.
+#[derive(Debug, Default)]
 struct IdSource {
-    state: std::collections::hash_map::RandomState,
-    counter: u64,
+    issued: u64,
 }
 
 impl IdSource {
-    fn new() -> Self {
-        IdSource {
-            state: std::collections::hash_map::RandomState::new(),
-            counter: 0,
-        }
-    }
-
     fn next(&mut self) -> String {
-        use std::hash::BuildHasher;
-        self.counter += 1;
-        let n = self.state.hash_one(self.counter);
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default();
-        let secs = now.as_secs();
-        let ms = now.subsec_millis();
-        let days = i64::try_from(secs / 86_400).unwrap_or(0);
-        let rem = secs % 86_400;
-        let (y, m, d) = civil(days);
-        format!(
-            "rId{:02}{:02}{:02}{:02}{:02}{:02}{:03}{}",
-            y.rem_euclid(100),
-            m,
-            d,
-            rem / 3600,
-            (rem / 60) % 60,
-            rem % 60,
-            ms,
-            base36(n)
-        )
+        self.issued += 1;
+        format!("rId{}", self.issued + 2)
     }
-}
-
-/// Days since 1970-01-01 to (year, month, day), proleptic Gregorian.
-fn civil(z: i64) -> (i64, u32, u32) {
-    let z = z + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = u32::try_from(doy - (153 * mp + 2) / 5 + 1).unwrap_or(1);
-    let m = u32::try_from(if mp < 10 { mp + 3 } else { mp - 9 }).unwrap_or(1);
-    (if m <= 2 { y + 1 } else { y }, m, d)
-}
-
-/// `strconv.FormatUint(n, 36)`.
-fn base36(mut n: u64) -> String {
-    const D: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
-    if n == 0 {
-        return "0".into();
-    }
-    let mut v = Vec::new();
-    while n > 0 {
-        v.push(D[usize::try_from(n % 36).unwrap_or(0)]);
-        n /= 36;
-    }
-    v.reverse();
-    String::from_utf8(v).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -776,39 +719,20 @@ mod tests {
     }
 
     #[test]
-    fn dates() {
-        assert_eq!(civil(0), (1970, 1, 1));
-        assert_eq!(civil(20_797), (2026, 12, 10));
-        assert_eq!(civil(11_016), (2000, 2, 29));
-    }
-
-    #[test]
-    fn ids_have_go_shape() {
-        let mut s = IdSource::new();
-        let a = s.next();
-        let b = s.next();
-        assert_ne!(a, b);
-        for id in [a, b] {
-            let rest = id.strip_prefix("rId").unwrap_or("");
-            assert!(rest.len() > 15 && rest.len() <= 28, "{id}");
-            assert!(rest[..15].bytes().all(|c| c.is_ascii_digit()), "{id}");
-            assert!(
-                rest[15..]
-                    .bytes()
-                    .all(|c| c.is_ascii_digit() || c.is_ascii_lowercase()),
-                "{id}"
-            );
+    fn ids_are_numbered_after_the_fixed_ones() {
+        let mut w = Workbook::create();
+        for name in ["a", "b", "A", "c"] {
+            w.open_sheet(name);
         }
-        assert_eq!(base36(0), "0");
-        assert_eq!(base36(u64::MAX), "3w5e11264sgsf");
+        let ids: Vec<&str> = w.rels.iter().map(|(id, _, _)| id.as_str()).collect();
+        // sharedStrings, then one per new sheet ("A" reopens "a").
+        assert_eq!(ids, ["rId3", "rId4", "rId5", "rId6"]);
     }
 
     #[test]
     fn col_width_merges() {
         let mut w = Workbook::create();
-        let Ok(s) = w.open_sheet("a") else {
-            panic!("open")
-        };
+        let s = w.open_sheet("a");
         for c in [1, 2, 3, 1, 2] {
             w.set_col_width(s, 10.0, c);
         }

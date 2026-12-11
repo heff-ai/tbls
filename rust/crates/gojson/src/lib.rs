@@ -9,12 +9,12 @@
 //! `io.ErrUnexpectedEOF` ("unexpected end of JSON input" from `json.Unmarshal`, "unexpected EOF"
 //! from `json.Decoder.Decode`), escape errors read "invalid escape sequence `\\x` in string".
 //!
-//! - [`check_valid`]: `json.Unmarshal`'s syntax check, Go's text or [`UNSUPPORTED_SYNTAX`].
+//! - [`check_valid`]: `json.Unmarshal`'s syntax check, Go's text.
 //! - [`decoder_first_value`]: `json.NewDecoder(r).Decode`'s read of the first value (its
 //!   syntax errors depend on how much of the input jsontext's buffer holds).
 //! - [`parse_valid`] / [`parse`]: the value tree ([`Node`]) with Go's `unquote` semantics
 //!   (invalid UTF-8 and lone surrogates become U+FFFD).
-//! - [`quote`]: `strconv.Quote` / `QuoteRune` for the runes known without Go's Unicode tables.
+//! - [`quote`]: `strconv.Quote` / `QuoteRune` with Go's printability tables.
 
 mod isprint;
 pub mod quote;
@@ -68,8 +68,6 @@ pub enum Syntax {
     Eof,
     /// The legacy message text.
     Msg(String),
-    /// A message whose rune quoting needs Unicode tables beyond Latin-1.
-    Unsupported,
 }
 
 fn is_ws(c: u8) -> bool {
@@ -77,19 +75,17 @@ fn is_ws(c: u8) -> bool {
 }
 
 /// `jsonwire.QuoteRune` of the first rune of `b`.
-fn quote_rune(b: &[u8]) -> Option<String> {
+fn quote_rune(b: &[u8]) -> String {
     let (r, n) = decode_rune(b);
     if r == '\u{FFFD}' && n == 1 {
-        return Some(format!("'\\x{:x}'", b.first().copied().unwrap_or(0)));
+        return format!("'\\x{:x}'", b.first().copied().unwrap_or(0));
     }
-    crate::quote::quote_rune(r)
+    crate::quote::quote_rune_str(r)
 }
 
 /// `NewInvalidCharacterError(b, where)` after the v1 transform.
 fn invalid_char(b: &[u8], where_: &str) -> Syntax {
-    let Some(q) = quote_rune(b) else {
-        return Syntax::Unsupported;
-    };
+    let q = quote_rune(b);
     let mut msg = format!("invalid character {q} {where_}");
     if let Some(i) = msg.find(" (expecting")
         && !msg.contains(" in literal")
@@ -127,16 +123,14 @@ fn invalid_escape(what: &[u8]) -> Syntax {
     let what_s = if runes.len() == 1 {
         quote_rune(what)
     } else if runes.iter().any(|&c| {
-        c == '`' || c == '\u{FFFD}' || c.is_whitespace() || crate::quote::is_print(c) != Some(true)
+        c == '`' || c == '\u{FFFD}' || c.is_whitespace() || !crate::quote::is_print_rune(c)
     }) {
-        crate::quote::quote_bytes(what)
+        crate::quote::quote_bytes_str(what)
     } else {
-        std::str::from_utf8(what).ok().map(|w| format!("`{w}`"))
+        // No rune decoded to U+FFFD, so `what` is valid UTF-8.
+        format!("`{}`", String::from_utf8_lossy(what))
     };
-    match what_s {
-        Some(w) => Syntax::Msg(format!("invalid escape sequence {w} in string")),
-        None => Syntax::Unsupported,
-    }
+    Syntax::Msg(format!("invalid escape sequence {what_s} in string"))
 }
 
 struct V<'a> {
@@ -411,11 +405,12 @@ pub fn check_valid(data: &[u8]) -> Result<(), String> {
         Ok(()) => Ok(()),
         Err(Syntax::Eof) => Err("unexpected end of JSON input".into()),
         Err(Syntax::Msg(m)) => Err(m),
-        Err(Syntax::Unsupported) => Err(UNSUPPORTED_SYNTAX.into()),
     }
 }
 
-/// Marker text for syntax errors whose rune quoting is not reproduced.
+/// Former marker text for syntax errors whose rune quoting was not reproduced. Every rune is
+/// now quoted with Go's own tables, so no function of this crate returns it; it is kept so
+/// that callers comparing against it still compile.
 pub const UNSUPPORTED_SYNTAX: &str = "\u{0}gojson: unsupported JSON syntax error text";
 
 fn check_valid_syntax(data: &[u8]) -> Result<(), Syntax> {
@@ -446,7 +441,6 @@ fn first_value(buf: &[u8], more: bool) -> Option<Result<(usize, usize), String>>
         Err(Syntax::Eof) if more => None,
         Err(Syntax::Eof) => Some(Err("unexpected EOF".to_string())),
         Err(Syntax::Msg(m)) => Some(Err(m)),
-        Err(Syntax::Unsupported) => Some(Err(UNSUPPORTED_SYNTAX.into())),
     }
 }
 

@@ -102,3 +102,29 @@ fn syntax_errors_match_go() {
     assert!(mismatches.is_empty());
     assert!(n > 2000);
 }
+
+/// Wave 11 (P2): every syntax error is Go's text; the former "unsupported" marker for runes
+/// beyond Latin-1 is never produced (invalid_char / invalid_escape quote with Go's tables).
+#[test]
+fn never_unsupported_beyond_latin1() {
+    assert_eq!(
+        gojson::check_valid("日".as_bytes()).unwrap_err(),
+        "invalid character '日' looking for beginning of value"
+    );
+    assert_eq!(
+        gojson::check_valid("[1\u{2028}]".as_bytes()).unwrap_err(),
+        "invalid character '\\u2028' after array element"
+    );
+    assert_eq!(
+        gojson::check_valid(b"\"\\\xe6\x97\xa5\"").unwrap_err(),
+        "invalid escape sequence \"\\\\\\xe6\" in string"
+    );
+    assert_eq!(
+        gojson::check_valid("\u{10FFFF}".as_bytes()).unwrap_err(),
+        "invalid character '\\U0010ffff' looking for beginning of value"
+    );
+    for s in ["\u{10FFFF}", "\u{E0001}", "\u{1F600}x", "{\"a\"\u{3000}:1}"] {
+        let e = gojson::check_valid(s.as_bytes()).unwrap_err();
+        assert_ne!(e, gojson::UNSUPPORTED_SYNTAX, "{s:?}");
+    }
+}

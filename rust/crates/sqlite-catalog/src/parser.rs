@@ -34,8 +34,9 @@ pub enum Action {
     Column { name: String, ty: Option<String> },
     /// `sqlite3AddNotNull(onError)`.
     NotNull(u8),
-    /// `sqlite3AddDefaultValue` (the span text).
-    Default(String),
+    /// `sqlite3AddDefaultValue` (the span text; whether the expression is constant as
+    /// `sqlite3ExprIsConstantOrFunction(pExpr, init.busy)` decides).
+    Default(String, bool),
     /// `sqlite3AddPrimaryKey(pList, onError, autoInc, sortOrder)`.
     PrimaryKey {
         list: Option<Vec<SortItem>>,
@@ -102,6 +103,8 @@ pub enum Stmt {
         table_db: Option<String>,
         /// INSTEAD OF.
         instead: bool,
+        /// AFTER was given (BEFORE is the default trigger time).
+        after: bool,
     },
 }
 
@@ -133,6 +136,10 @@ pub struct Parser<'a> {
     /// Names the CHECK constraints and generated columns of a CREATE TABLE refer to
     /// ("\0subquery" for a subquery, "\0function" for a function call).
     pub check_refs: Vec<String>,
+    /// The CHECK constraint expressions of a CREATE TABLE, in order (`pTab->pCheck`).
+    pub checks: Vec<Expr>,
+    /// The generated column expressions, in column order.
+    pub gen_exprs: Vec<Expr>,
 }
 
 /// The start of a CREATE TABLE / VIRTUAL TABLE / TRIGGER statement (see `Parser::header`).
@@ -195,6 +202,38 @@ fn collect_refs(e: &Expr, out: &mut Vec<String>) {
         collect_refs(x, out);
     }
 }
+
+/// `sqlite3ExprIsConstantOrFunction(p, 1)` (eCode 5, the schema load): column names (other
+/// than an unquoted TRUE/FALSE), qualified names, RAISE, window functions and subqueries are not
+/// constant; functions, parameters (made NULL) and literals are.
+fn default_is_constant(e: &Expr) -> bool {
+    match e.op {
+        tk::ID => {
+            if e.flags & (crate::ast::ep::QUOTED | crate::ast::ep::INT_VALUE) == 0
+                && (e.token.eq_ignore_ascii_case("true") || e.token.eq_ignore_ascii_case("false"))
+            {
+                return true;
+            }
+            return false;
+        }
+        tk::DOT | tk::RAISE_E | tk::COLUMN => return false,
+        tk::FUNCTION if e.win.is_some() => return false,
+        _ => {}
+    }
+    if e.select.is_some() {
+        return false;
+    }
+    [e.left.as_deref(), e.right.as_deref()]
+        .into_iter()
+        .flatten()
+        .all(default_is_constant)
+        && e.list.iter().flatten().all(default_is_constant)
+}
+
+/// The parse error of a CREATE TABLE ... AS SELECT read from the schema (see `create_table`).
+pub const CTAS: &str = "\u{0}CREATE TABLE AS SELECT";
+/// `yyStackOverflow`'s message.
+pub const RECURSION_LIMIT: &str = "Recursion limit";
 
 /// A parameter in a CHECK or generated column expression (`check_refs`).
 pub const PARAMETER: &str = "\u{0}parameter";
@@ -294,6 +333,8 @@ impl<'a> Parser<'a> {
             last_raw: String::new(),
             partial_actions: Vec::new(),
             check_refs: Vec::new(),
+            checks: Vec::new(),
+            gen_exprs: Vec::new(),
         })
     }
 
@@ -352,7 +393,9 @@ impl<'a> Parser<'a> {
     fn enter(&mut self) -> PResult<()> {
         self.depth += 1;
         if self.depth > MAX_DEPTH {
-            return Err("nesting deeper than this port parses (not ported)".into());
+            // SQLite's parser stack (SQLITE_MAX_PARSER_DEPTH 2500 entries) overflows long
+            // before this depth: `yyStackOverflow` reports "Recursion limit".
+            return Err(RECURSION_LIMIT.into());
         }
         Ok(())
     }
@@ -467,7 +510,10 @@ impl<'a> Parser<'a> {
         self.if_not_exists()?;
         let (name, db) = self.two_part_name()?;
         if self.peek() == tk::AS {
-            return Err("CREATE TABLE ... AS SELECT in sqlite_schema (not ported)".into());
+            // sqlite3StartTable runs, then sqlite3EndTable refuses a CREATE TABLE ... AS
+            // SELECT while the schema loads (`sqlite3ErrorMsg(pParse, "")`).
+            self.set_header("table", &name, &db);
+            return Err(CTAS.into());
         }
         let raw = self.last_raw.clone();
         // sqlite3StartTable runs when the name is followed by "(".
@@ -586,11 +632,13 @@ impl<'a> Parser<'a> {
                 }
                 tk::DEFAULT => {
                     self.i += 1;
+                    let mut constant = true;
                     let text = match self.peek() {
                         tk::LP => {
                             let lp = self.expect(tk::LP)?;
-                            self.expr()?;
+                            let e = self.expr()?;
                             let rp = self.expect(tk::RP)?;
+                            constant = default_is_constant(&e);
                             span(self.src, lp.e, rp.s)
                         }
                         tk::PLUS | tk::MINUS => {
@@ -608,7 +656,7 @@ impl<'a> Parser<'a> {
                             span(self.src, t.s, t.e)
                         }
                     };
-                    actions.push(Action::Default(text));
+                    actions.push(Action::Default(text, constant));
                 }
                 tk::NULL => {
                     self.i += 1;
@@ -645,6 +693,7 @@ impl<'a> Parser<'a> {
                     self.expect(tk::LP)?;
                     let e = self.expr()?;
                     collect_check_refs(&e, &mut self.check_refs);
+                    self.checks.push(e);
                     self.expect(tk::RP)?;
                 }
                 tk::REFERENCES => {
@@ -678,6 +727,7 @@ impl<'a> Parser<'a> {
                     self.expect(tk::LP)?;
                     let e = self.expr()?;
                     collect_refs(&e, &mut self.check_refs);
+                    self.gen_exprs.push(e);
                     self.expect(tk::RP)?;
                     let mut ty = None;
                     if Self::is_id(self.peek()) {
@@ -898,6 +948,7 @@ impl<'a> Parser<'a> {
                 self.expect(tk::LP)?;
                 let e = self.expr()?;
                 collect_check_refs(&e, &mut self.check_refs);
+                self.checks.push(e);
                 self.expect(tk::RP)?;
                 self.onconf()?;
             }
@@ -1071,6 +1122,7 @@ impl<'a> Parser<'a> {
         let (name, db) = self.two_part_name()?;
         let name_raw = self.last_raw.clone();
         let mut instead = false;
+        let after = self.peek() == tk::AFTER;
         // trigger_time
         match self.peek() {
             tk::BEFORE | tk::AFTER => self.i += 1,
@@ -1126,6 +1178,7 @@ impl<'a> Parser<'a> {
             table,
             table_db,
             instead,
+            after,
         })
     }
 

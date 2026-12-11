@@ -62,16 +62,12 @@ impl Token {
         std::str::from_utf8(&self.value).unwrap_or("")
     }
 
-    /// `Token.String()`; `None` when the value cannot be rendered exactly.
-    pub fn render(&self) -> Option<String> {
+    /// `Token.String()` (invalid UTF-8 in the value is quoted as `\xNN`, as `%#v` does).
+    pub fn render(&self) -> String {
         if self.value.is_empty() {
-            return Some(self.kind.name().to_string());
+            return self.kind.name().to_string();
         }
-        Some(format!(
-            "{}({})",
-            self.kind.name(),
-            quote_bytes(&self.value)
-        ))
+        format!("{}({})", self.kind.name(), quote_bytes(&self.value))
     }
 }
 

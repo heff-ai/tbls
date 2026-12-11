@@ -504,8 +504,10 @@ Audit of the port and of tbls' Go dependencies (2026-12-10), beyond the list abo
   the table below. Still sent as Go sends it, in crates outside that package (follow-ups for
   their owners): MySQL connection attributes (`_os`, `_platform`, `_pid`; the port sends
   `_client_name` `tbls-drivers-mysql-rs` where Go sends `Go-MySQL-Driver`), the ClickHouse
-  client host name, the MSSQL LOGIN7 host name, and azidentity's `User-Agent`
-  (`azsdk-go-azidentity/v1.14.1 (go1.27.3; <os>)`).
+  client host name and the `lv:go/1.27.3; os:<GOOS>` comment of its client name (native
+  hello, query `ClientInfo` and HTTP `User-Agent`; the user's `client_info_product` stays),
+  the MSSQL LOGIN7 host name, and azidentity's `User-Agent` (`azsdk-go-azidentity/v1.14.1
+  (go1.27.3; <os>)`).
 
 ### In-band client identification (applied 2026-12-11, wave 10 package T)
 
@@ -542,7 +544,8 @@ tells the sides apart).
 | Snowflake `LINKING_MODE` | `dynamic` / `static` (`/proc/self/exe` parsed as ELF) | `omitempty` | nothing (the port no longer reads its own executable at every login) |
 | Snowflake `LIBC_FAMILY` / `LIBC_VERSION` | `glibc` / `2.36` (`/proc/self/maps`, libc's ELF version definitions) | `omitempty` | nothing |
 | Snowflake `APPLICATION_PATH` | `os.Executable()`: the binary's absolute path (often the user's home directory) | not used by the service, but not `omitempty` | `unknown` (the value Go sends when `os.Executable` fails) |
-| Snowflake kept | `CLIENT_APP_ID` `Go`, `CLIENT_APP_VERSION` `2.4.0`, `APPLICATION` (user), `OS`, `OS_VERSION`, `GO_VERSION` (not `omitempty`), `OCSP_MODE`, `OAUTH_TYPE`, `CERT_REVOCATION_CHECK_MODE`, `PLATFORM` `["disabled"]`, `User-Agent: Go/2.4.0 (<os>-<arch>) gc/go1.27.3` | service-visible client identity and configuration-derived fields | unchanged |
+| Snowflake `OS_VERSION` | the host's kernel or Windows release (`uname` sysname-release, e.g. `Linux-6.8.0-45-generic`; the Windows `CurrentVersion` registry product name and build) | not used by the login, but not `omitempty`; found by the package T verification | `unknown` (no `uname` or registry read) |
+| Snowflake kept | `CLIENT_APP_ID` `Go`, `CLIENT_APP_VERSION` `2.4.0`, `APPLICATION` (user), `OS`, `GO_VERSION` (static, not `omitempty`), `OCSP_MODE`, `OAUTH_TYPE`, `CERT_REVOCATION_CHECK_MODE`, `PLATFORM` `["disabled"]`, `User-Agent: Go/2.4.0 (<os>-<arch>) gc/go1.27.3` | service-visible client identity and configuration-derived fields | unchanged |
 | MongoDB handshake `client.os.architecture` | `amd64` | optional in the MongoDB handshake specification | nothing |
 | MongoDB `client.platform` | `go1.27.3` | optional | nothing |
 | MongoDB `client.env` | FaaS `name` (`aws.lambda`, `azure.func`, `gcp.func`, `vercel`) with `memory_mb`, `region`, `timeout_sec`; `container.runtime` `docker` (`/.dockerenv`), `container.orchestrator` `kubernetes` | optional; environment detection | nothing |
@@ -754,6 +757,12 @@ recording whatever the build. No DNS-related text changed: the recorded DNS fail
 were recorded on a machine whose `nsswitch.conf` is `hosts: files dns` with no `LOCALDOMAIN`/
 `RES_OPTIONS`/`HOSTALIASES`, where the cgo build also used Go's resolver. The two builds
 differ only on machines with such settings, which `crates/gonet`'s harness covers below.
+Verified again on 2026-12-11 with an independent fresh build (same flags, static): the same
+517/545 under both builds, 0 cases where they differ, and the 81 ER image files of `doc-sqlite`,
+`doc-png` and `doc-font` byte-identical between the two Go builds. The script takes
+`--reference PATH` (the old cgo build) and refuses to compare a build with itself or a
+`--netgo` binary without the `netgo` tag, so the re-recording check (HANDOFF step 4) cannot
+pass vacuously once `./tbls` is the netgo build.
 
 Proof for `crates/gonet` against the release build (`crates/gonet/tests/probes/`,
 2026-12-11; scenarios.py, fakedns.py, goprobe.go.txt, netgo_probe.py; mount + UTS namespaces):
@@ -765,6 +774,15 @@ Proof for `crates/gonet` against the release build (`crates/gonet/tests/probes/`
   with a numeric port): 268 runs: 260 identical, 8 approved deviations (the same GODEBUG debug
   lines), 0 declined, 0 different (`rotate` with two servers: Go races its A/AAAA goroutines
   for the first server; either server is one of Go's outputs).
+- Verifier re-run (2026-12-11, a fresh static netgo build) with 26 more `adv-*`
+  configurations (173 probes): `resolv.conf` option clamping (`ndots:16|-1`,
+  `timeout:0|31`, `attempts:0|9`), CRLF, upper-case keywords, `nameserver` with a port or in
+  brackets, seven search domains, `domain`/`search` order, an empty `search`, no nameserver
+  line (each under `LOCALDOMAIN` and `RES_OPTIONS`); `nsswitch.conf` case, spacing, CRLF and
+  unknown sources; a hosts file without `localhost`, CRLF and IPv4-mapped entries; a name
+  only `HOSTALIASES` knows; `/etc/services` case and an out-of-range port. Probe mode: 727
+  probes, 715 identical, the same 12 deviations, 0 declined, 0 different; e2e mode: 340 runs,
+  332 identical, the same 8 deviations, 0 declined, 0 different.
 The scenarios include one or more case for every decline and cgo-only path removed:
 `LOCALDOMAIN` (empty, one and two domains), `RES_OPTIONS` (`ndots`, `timeout`/`attempts`,
 `rotate`, `inet6 debug`, `no-aaaa`), `HOSTALIASES`, all three together, `RESOLV_HOST_CONF`/
@@ -810,6 +828,61 @@ Points for the user:
 3. Live verification needed (no Mac or Windows machine here; everything was type-checked with
    `cargo clippy --target {x86_64,aarch64}-apple-darwin,x86_64-pc-windows-gnu`): see
    `crates/gosys/README.md` and the gonet crate docs for the list.
+
+Update 2026-12-11 (wave 9 package B2, D11 qualification): the Windows/macOS declines become
+Go's behaviour, and CI verifies natively.
+- Build: the front door type-checks and lints for `x86_64-unknown-linux-gnu`,
+  `x86_64-apple-darwin`, `aarch64-apple-darwin`, `x86_64-pc-windows-gnu` with 0 errors
+  (lib/pq's Unix-only code in `drivers-postgres-rs` was the last blocker).
+- Native CI: `.github/workflows/rust-port.yml` builds and tests on ubuntu-latest,
+  macos-latest (arm64), macos-15-intel (x86_64; the requested macos-13 image was retired by
+  GitHub in December 2025) and windows-latest; fmt and clippy on Linux. Crates whose tests
+  need a database, Docker or the Go binary are not run there; `TBLS_RUST_CI=1` skips the three
+  gohttp differentials recorded against the development machine.
+- Errno conditions: driver file reads use `gosys::osfile::read_file` (`open`/`read` texts of
+  the running OS, windows directories as Go's `read <path>: Incorrect function.`) and
+  `gosys::osfile::is_not_exist`/`is_enoent_or_enotdir`; socket deadlines use
+  `gonet::is_deadline_error` (`EAGAIN` per OS, windows `WSAETIMEDOUT`), I/O syscall names
+  `gonet::io_syscall` (`wsarecv`/`wsasend` on windows). No raw Linux errno numbers remain as
+  conditions in drivers-postgres-rs, drivers-mysql-rs `tls.rs`, drivers-mongodb-rs
+  `options.rs`, drivers-mssql-rs `dsn.rs`, gohttp.
+- Windows networking (`crates/gonet/src/windows.rs`, tbls' windows releases are `netgo`):
+  Go's resolver with windows' inputs (hosts file under `GetSystemDirectory()`, DNS servers
+  from `GetAdaptersAddresses` as `dnsReadConfig` does, `files,dns`), Go's Winsock dialer
+  (`WSASocketW` flags, wildcard `bind`, `connectex:`/`bind:`/`socket:` texts, UDP
+  `SIO_UDP_CONNRESET`/`SIO_UDP_NETRESET` off) and unix sockets (`AF_UNIX`, abstract `@`).
+  ConnectEx is emulated by a non-blocking `connect` + `select`, which report the same
+  Winsock codes.
+- TLS on windows (`crates/gohttp/src/winverify.rs`): Go's `systemVerify` (CryptoAPI chain
+  building and SSL policy, Go's error mapping) instead of an empty root pool.
+- lib/pq per OS: `GetUserNameExW` user, `%APPDATA%\postgresql`, no permission checks on
+  windows; darwin `getpwuid_r` for `user.Current()` (`gosys::user`).
+- `os.Rename` of long windows paths (`fixLongPath`: `\\?\` + `GetFullPathNameW`), so the AWS
+  SSO cache no longer declines there; awscore's unset home asks the OS on darwin/windows as Go
+  does (`getpwuid_r`, `GetUserProfileDirectoryW`); windows file errors accept every code.
+- goexec runs external drivers and subcommands on windows (`CreateProcessW` runner);
+  `datasource-rs` and `cobra-rs` still decline there (other owners).
+- `unsafe` stays confined: `gosys/src/{winapi,darwin}.rs`, `gonet/src/{windows,darwin}.rs`,
+  `gohttp/src/winverify.rs` (gohttp's lint moved from `forbid` to `deny` for that module).
+  New OS-binding features only (`windows-sys` 0.101 Winsock, IP Helper, CryptoAPI, token,
+  userenv; `libc` on darwin for `getpwuid_r`); no new crates.
+
+Points for the user (B2):
+
+4. macOS TLS trust: Go verifies system-root chains with Security.framework
+   (`SecTrustEvaluateWithError`). Neither `libc` nor `nix` binds it. The tree already has
+   `security-framework-sys`/`core-foundation-sys` (no C compiled; approved under D1/ADR-020
+   point 4 for the Snowflake keychain only), so no new crate is needed, but using them for TLS
+   trust is a new purpose. Until approved, macOS uses `/etc/ssl/cert.pem` with Go's own
+   algorithm: chains to roots only in the keychain (MDM/corporate) fail, and failure texts are
+   Go's Linux texts. Proposal: allow gohttp to call `SecTrust` through those bindings, confined
+   to one module, mirroring `root_darwin.go`.
+5. Deliberate, documented approximations on windows: ConnectEx emulated by `connect` +
+   `select` (same error codes; Go binds first, so does this); `IPv6 zone` names map through
+   `dtoi` (Go asks `GetAdaptersAddresses`); Go's windows `findExecutable` via `std::fs::metadata`.
+6. Still to run live: everything above is type-checked and linted for all four targets and
+   has native unit tests that the workflow runs on macOS and windows; none of it has run on a
+   Mac or windows machine yet (the first workflow run is that verification).
 
 ## ADR-023: stdout/stderr write failures as Go's runtime handles them
 Status: amended 2026-12-11 by the user's general direction (do not keep Go fallbacks merely to reproduce Go runtime behavior): user-visible exit codes and error texts stay; the `RLIMIT_FSIZE` decline goes (Rust handles `EFBIG` as an ordinary write error).
@@ -995,8 +1068,9 @@ Decision: the Rust tbls behaves as Go 1.27.3 does with `GODEBUG` unset (the defa
   does by default (`parse "http://u:p@h:1:2/": invalid port ":1:2" after host`), no longer a
   decline.
 
-Kept, needs the user's decision: `fips140=on|only` (FIPS 140-3 mode) still declines TLS in
-`crates/gohttp`. It is a security policy, not a debugging knob: ignoring it would silently
+Kept, needs the user's decision: `fips140=on|only|debug` (FIPS 140-3 mode; Go's
+`crypto/internal/fips140` enables it for all three values, `debug` also prints its self-test
+lines) still declines TLS in `crates/gohttp` (`gohttp::fips140_enabled`). It is a security policy, not a debugging knob: ignoring it would silently
 negotiate algorithms the user excluded (X25519, ChaCha20, the ML-KEM hybrids), which the
 standing rule "never silently downgrade TLS" forbids. Options: (a) restrict gohttp's TLS
 offer to Go's FIPS-approved set under `fips140=on|only` (pure Rust, the rustls provider
@@ -1004,8 +1078,34 @@ already allows choosing suites and groups; to be checked against Go's ClientHell
 `fips140=on`); (b) fail with an error (a deviation, but never weaker); (c) ignore it like the
 rest. Proposal: (a), with (b) until it is proven.
 
+Verifier findings on `fips140` (2026-12-11, `rust/scripts/godebug_compare.py` against the
+netgo release build), for the same decision:
+- `fips140=debug` was ignored (TLS offered non-FIPS algorithms although Go runs in FIPS mode);
+  fixed: it declines like `on`/`only` (unit test `fips140_tests::godebug_fips140_parsing`).
+- Not covered by the decline: `drivers-mssql-rs`' own rustls setup for go-mssqldb's
+  `InsecureSkipVerify` handshakes (`src/tls.rs` `skip_verify_config`: the default login-only
+  encryption and `TrustServerCertificate=true`). Under `GODEBUG=fips140=on` the port connects
+  to SQL Server with its default (non-FIPS) offer while Go restricts its offer. Fix (outside
+  the netgo package's crates, for the crate's owner): return the same `Unsupported` decline
+  when `gohttp::fips140_enabled()` before building the config.
+- `fips140=only` also restricts non-TLS cryptography: Go panics during database
+  authentication (`panic: crypto/hmac: use of keys shorter than 112 bits is not allowed in
+  FIPS 140-only mode` in lib/pq's SCRAM and the MongoDB driver's SCRAM with the test
+  passwords; `panic: crypto/sha1: use of SHA-1 is not allowed in FIPS 140-only mode` in
+  go-sql-driver's `mysql_native_password`), exit 2; the port connects. Option (a) would have
+  to cover these (refuse the non-approved algorithm with an error), (b) covers them.
+
 Deviations from Go (deliberate): every run where a `GODEBUG` setting changes Go's behaviour
-(the list above). Proof: `cobra-rs` `tests/complete_cases.rs` (126 `GODEBUG` completion cases
+(the list above), and these runtime reactions to `GODEBUG` (found by verification, D6 and the
+user's "do not reproduce Go-specific crashes or runtime behaviour"): Go 1.27's runtime refuses
+to start when a removed setting has its old value (`x509sha1=1`, `tlskyber=0`,
+`gotypesalias=0`, `tlsunsafeekm=1`, `tlsrsakex=1`, `tls3des=1`: `fatal error: removed GODEBUG
+"<name>" set to old value "<value>" in environment (https://go.dev/doc/godebug#go-1NN)` and a
+goroutine dump, exit 2), and an unknown `fips140` value panics at start-up (`panic: fips140:
+unknown GODEBUG setting fips140=<value>`, exit 2); the port runs as with `GODEBUG` unset. The
+settings that would make Go weaker than its default (`tlssha1=1`, `rsa1024min=0`,
+`x509negativeserial=1`, ...) are ignored as well, so the port never goes below Go's default
+security. Proof: `cobra-rs` `tests/complete_cases.rs` (126 `GODEBUG` completion cases
 answer as Go's twin case without `GODEBUG`, recorded with the netgo build; 0 declined),
 `tests/probe_cases.rs` (the external subcommand under `execerrdot=0` is answered);
 `crates/gohttp` `tests/kx_parity.rs` `client_hello_ignores_godebug` (24 ClientHellos under
@@ -1013,4 +1113,8 @@ answer as Go's twin case without `GODEBUG`, recorded with the netgo build; 0 dec
 (`godebug-*` scenarios: identical except Go's netdns debug lines, ADR-021);
 `config-rs` `tests/differential.rs` (the several-colons DSN now answered and equal to Go);
 `cmd-rs/tests/probes/extdriver_e2e.py` case `godebug-execerrdot` (expected: Go with `GODEBUG`
-unset).
+unset); `rust/scripts/godebug_compare.py` (whole front door against the netgo release build,
+fresh copies of the case tree, databases up: 145 runs of `out -t json`/`version`/external
+commands under 30 `GODEBUG` values, glibc-only resolver variables, named ports and host forms
+for SQLite, PostgreSQL 9.5/17, MySQL 5.6/8, SQL Server, MongoDB and ClickHouse; 2026-12-11:
+102 identical, 43 approved deviations (the classes above), 0 declined, 0 different).

@@ -20,8 +20,6 @@ type PResult<T> = Result<T, Unsup>;
 type N = Option<Box<Node>>;
 
 const MAX_NODES: usize = 10_000;
-/// Recursion guard so deeply nested input cannot overflow the Rust stack.
-const MAX_DEPTH: usize = 6000;
 
 /// Predicate builtins and their argument kinds: (is_predicate, optional).
 fn predicate_args(name: &str) -> Option<&'static [(bool, bool)]> {
@@ -195,8 +193,7 @@ pub fn parse(input: &str) -> PResult<Result<Node, LocError>> {
 
 impl<'a> Parser<'a> {
     fn render(&self, t: &Token) -> PResult<String> {
-        t.render()
-            .ok_or_else(|| Unsup("token value is not UTF-8".into()))
+        Ok(t.render())
     }
 
     fn render_current(&self) -> PResult<String> {
@@ -277,7 +274,9 @@ impl<'a> Parser<'a> {
         // set Go's createNode returns nil before that matters only if err is
         // set... but Location() is evaluated first.
         let Some(loc) = first_loc else {
-            return Err(Unsup("nil first node in sequence".into()));
+            // Go's loop only appends while no error is set and every nil node sets one, so
+            // a sequence never starts with a nil node.
+            return Err(Unsup("internal: nil first node in sequence".into()));
         };
         let mut v = Vec::with_capacity(nodes.len());
         for n in nodes {
@@ -297,10 +296,9 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_expression(&mut self, precedence: i32) -> PResult<N> {
+        // No depth limit (Go has none: parentheses nest without creating nodes); the
+        // evaluation thread's stack grows with the input length (`lib.rs`).
         self.depth += 1;
-        if self.depth > MAX_DEPTH {
-            return Err(Unsup("expression nesting too deep".into()));
-        }
         let r = self.parse_expression_inner(precedence);
         self.depth -= 1;
         r
@@ -655,9 +653,6 @@ impl<'a> Parser<'a> {
                                 quote(&value)
                             ));
                             n = None;
-                        }
-                        FloatParse::Unsupported => {
-                            return Err(Unsup("float literal".into()));
                         }
                     }
                 } else if lower.starts_with("0b") {

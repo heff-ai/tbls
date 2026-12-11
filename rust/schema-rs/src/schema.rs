@@ -7,10 +7,6 @@ use crate::wildcard::go_wildcard_match;
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
-/// Recursion bound for `CollectTablesAndRelations`. Go recurses until its 1 GB stack
-/// overflows (a negative distance never reaches 0); this port gives up earlier.
-const MAX_COLLECT_DEPTH: usize = 256;
-
 /// Go `strconv.Atoi` (base 10, optional sign, no underscores).
 fn go_atoi(s: &str) -> Option<i64> {
     let (neg, digits) = match s.as_bytes().first() {
@@ -401,47 +397,39 @@ impl Schema {
 
     /// Go `Table.CollectTablesAndRelations`. With `root`, tables are deduplicated by name
     /// and relations by identity, keeping only relations whose both ends were collected.
+    ///
+    /// Go recurses; this walks the same pre-order with an explicit stack, so any distance Go
+    /// completes is completed here (no depth limit). A negative distance never reaches 0, so
+    /// Go recurses until its goroutine stack overflows (fatal error, exit 2) as soon as the
+    /// table has a relation: that is reported as the same crash (D7).
     pub fn collect_tables_and_relations(
         &self,
         t: TableId,
         distance: i64,
         root: bool,
     ) -> Result<(Vec<TableId>, Vec<RelationId>)> {
-        self.collect_inner(t, distance, root, 0)
-    }
-
-    fn collect_inner(
-        &self,
-        t: TableId,
-        distance: i64,
-        root: bool,
-        depth: usize,
-    ) -> Result<(Vec<TableId>, Vec<RelationId>)> {
         let mut tables = vec![t];
         let mut relations = Vec::new();
         if distance == 0 {
             return Ok((tables, relations));
         }
-        if depth >= MAX_COLLECT_DEPTH {
-            return Err(Error::unsupported(format!(
-                "CollectTablesAndRelations recursion deeper than {MAX_COLLECT_DEPTH} (Go overflows its stack on a negative distance)"
-            )));
+        if distance < 0 && !self.collect_edges(t).is_empty() {
+            return Err(Error::unsupported(godiag::crash::stack_overflow()));
         }
-        let distance = distance.wrapping_sub(1);
-        for (_, c) in self.table_columns(t) {
-            for &r in &c.parent_relations {
-                relations.push(r);
-                let (ts, rs) =
-                    self.collect_inner(self.relation(r).parent_table, distance, false, depth + 1)?;
-                tables.extend(ts);
-                relations.extend(rs);
-            }
-            for &r in &c.child_relations {
-                relations.push(r);
-                let (ts, rs) =
-                    self.collect_inner(self.relation(r).table, distance, false, depth + 1)?;
-                tables.extend(ts);
-                relations.extend(rs);
+        // Frames: the edges (relation, next table) of a visited table, the next edge to
+        // follow, and the distance its children are visited with.
+        let mut stack = vec![(self.collect_edges(t), 0usize, distance.wrapping_sub(1))];
+        while let Some(frame) = stack.last_mut() {
+            let Some(&(r, next)) = frame.0.get(frame.1) else {
+                stack.pop();
+                continue;
+            };
+            frame.1 += 1;
+            let d = frame.2;
+            relations.push(r);
+            tables.push(next);
+            if d != 0 {
+                stack.push((self.collect_edges(next), 0, d.wrapping_sub(1)));
             }
         }
         if !root {
@@ -468,6 +456,21 @@ impl Schema {
             }
         }
         Ok((u_tables, u_relations))
+    }
+
+    /// The relations `CollectTablesAndRelations` follows from `t`, in Go's order (per column:
+    /// parent relations, then child relations) with the table at the other end.
+    fn collect_edges(&self, t: TableId) -> Vec<(RelationId, TableId)> {
+        let mut out = Vec::new();
+        for (_, c) in self.table_columns(t) {
+            for &r in &c.parent_relations {
+                out.push((r, self.relation(r).parent_table));
+            }
+            for &r in &c.child_relations {
+                out.push((r, self.relation(r).table));
+            }
+        }
+        out
     }
 }
 
@@ -944,10 +947,11 @@ mod tests {
         }
     }
 
-    // Go recurses until its stack overflows (fatal error) on a negative distance when the
-    // table has relations; the port reports Unsupported instead.
+    // Go recurses until its stack overflows (fatal error, exit 2) on a negative distance when
+    // the table has relations; the port raises the same crash (D7) through godiag. A long
+    // chain with a large positive distance completes, as in Go (no depth limit).
     #[test]
-    fn negative_distance_with_relations_is_unsupported() {
+    fn negative_distance_with_relations_is_go_stack_overflow() {
         let input = br#"{"tables":[{"name":"a","columns":[{"name":"id"}]},{"name":"b","columns":[{"name":"a_id"}]}],
             "relations":[{"table":"b","columns":["a_id"],"parent_table":"a","parent_columns":["id"]}]}"#;
         let s = Schema::load_json(input).unwrap();
@@ -963,6 +967,26 @@ mod tests {
             Schema::load_json(with_vp),
             Err(Error::Unsupported(_))
         ));
+        assert!(matches!(
+            godiag::crash::peek(),
+            Some(godiag::crash::Crash::StackOverflow)
+        ));
+    }
+
+    #[test]
+    fn long_positive_distance_completes() {
+        // a <- b: each table has one edge, so Go's recursion is linear in the distance and a
+        // distance of 100000 completes (5 levels past the 256 the port stopped at before).
+        let input = br#"{"tables":[{"name":"a","columns":[{"name":"id"}]},{"name":"b","columns":[{"name":"a_id"}]}],
+            "relations":[{"table":"b","columns":["a_id"],"parent_table":"a","parent_columns":["id"]}]}"#;
+        let s = Schema::load_json(input).unwrap();
+        let a = s.find_table_by_name("a").unwrap();
+        let (ts, rs) = s.collect_tables_and_relations(a, 100_000, false).unwrap();
+        assert_eq!(ts.len(), 100_001);
+        assert_eq!(rs.len(), 100_000);
+        let (ts, rs) = s.collect_tables_and_relations(a, 100_000, true).unwrap();
+        assert_eq!(ts.len(), 2);
+        assert_eq!(rs.len(), 1);
     }
 
     // Port of TestRepair / TestClone (against testdata/test_repair.golden).

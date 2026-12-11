@@ -13,9 +13,12 @@ scratch copy of the cases, and prints:
 
 Usage (from the repository root, databases up as for `rust-anything app replay`):
 
-  python3 rust/scripts/netgo_compare.py [--scratch DIR] [--netgo PATH] [--keep]
+  python3 rust/scripts/netgo_compare.py [--scratch DIR] [--netgo PATH] [--reference PATH] [--keep]
 
---netgo PATH reuses a built binary instead of building one. Nothing is written under the
+--netgo PATH reuses a built binary instead of building one. --reference PATH is the old
+(cgo, no netgo) reference build, default ./tbls; once ./tbls has been replaced by the netgo
+build (HANDOFF, re-recording), pass the saved old reference here: the script refuses to
+compare a build with itself. Nothing is written under the
 repository: the source is exported with `git archive` of the reference commit, and the
 replay reports go to the scratch directory.
 """
@@ -34,13 +37,13 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 TAGS = "netgo,timetzdata,sqlite_fts5,minicore_disabled"
 
 
-def reference_commit():
-    """The commit ./tbls was built from (its -X github.com/k1LoW/tbls.commit)."""
-    out = subprocess.run(["go", "version", "-m", os.path.join(REPO, "tbls")],
+def reference_commit(binary):
+    """The commit the reference was built from (its -X github.com/k1LoW/tbls.commit)."""
+    out = subprocess.run(["go", "version", "-m", binary],
                          capture_output=True, text=True, check=True).stdout
     m = re.search(r"tbls\.commit=([0-9a-f]+)", out)
     if not m:
-        sys.exit("cannot read the reference commit from ./tbls (go version -m)")
+        sys.exit(f"cannot read the reference commit from {binary} (go version -m)")
     return m.group(1), out
 
 
@@ -90,19 +93,30 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scratch")
     ap.add_argument("--netgo")
+    ap.add_argument("--reference", default=os.path.join(REPO, "tbls"))
     ap.add_argument("--keep", action="store_true")
     a = ap.parse_args()
     scratch = a.scratch or tempfile.mkdtemp(prefix="netgo-compare-")
     os.makedirs(scratch, exist_ok=True)
-    commit, info = reference_commit()
-    print(f"reference ./tbls: commit {commit}; "
+    reference = os.path.abspath(a.reference)
+    commit, info = reference_commit(reference)
+    tags = re.search(r"-tags=(\S+)", info)
+    if tags and "netgo" in tags.group(1).split(","):
+        sys.exit(f"{reference} is a netgo build: pass the old (cgo) reference with --reference")
+    print(f"reference {reference}: commit {commit}; "
           + " ".join(l.strip() for l in info.splitlines() if "-tags=" in l))
     netgo = a.netgo or build_netgo(scratch, commit)
     print("netgo build:", " ".join(
         l.strip() for l in subprocess.run(["go", "version", "-m", netgo], capture_output=True,
                                           text=True).stdout.splitlines() if "-tags=" in l))
+    ntags = re.search(r"-tags=(\S+)", subprocess.run(["go", "version", "-m", netgo],
+                                                     capture_output=True, text=True).stdout)
+    if not ntags or "netgo" not in ntags.group(1).split(","):
+        sys.exit(f"{netgo} is not a netgo build")
+    if os.path.samefile(netgo, reference):
+        sys.exit("--netgo and --reference are the same file")
     reports = {"netgo": replay(scratch, "netgo", netgo),
-               "reference": replay(scratch, "reference", os.path.join(REPO, "tbls"))}
+               "reference": replay(scratch, "reference", reference)}
     for name, rep in reports.items():
         print(f"\n{name}: {rep['passed']}/{rep['total']} identical to the recording; "
               f"{len(rep['failures'])} differ")

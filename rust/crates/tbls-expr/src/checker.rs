@@ -501,12 +501,9 @@ impl Checker {
                         regex_go::Checked::Ok => {}
                         regex_go::Checked::Err(msg) => {
                             // Go passes the message to v.error as a format string.
-                            let Some(msg) = crate::gofmt::sprintf_no_args(&msg) else {
-                                return self.unsup("regexp error message used as format string");
-                            };
+                            let msg = crate::gofmt::sprintf_no_args(&msg);
                             return Ok(self.error(loc, msg));
                         }
-                        regex_go::Checked::Unsupported(why) => return self.unsup(&why),
                     }
                 }
                 if (l.is_string() || l.is_byte_slice()) && r.is_string() {
@@ -666,7 +663,10 @@ impl Checker {
             if matches!(scope.collection.kind, Kind::Array | Kind::Slice) {
                 return Ok(scope.collection.elem());
             }
-            return self.unsup("Go prints the predicate scope struct with pointers");
+            // Unreachable: every `begin` of Go's checker is guarded by the same
+            // `IsArray() || IsUnknown()` test on the collection, so Go's "cannot use %v as
+            // array" (which would print the scope struct with pointers) never happens.
+            return self.unsup("internal: pointer accessor on a non-array predicate scope");
         }
         for (n, nt) in &scope.vars {
             if *n == name {

@@ -10,7 +10,7 @@ use schema_rs::gostr::{Scope, from_go_bytes};
 fn sheet_keys_of_go_bytes() {
     let _go_bytes = Scope::new(true);
     let mut wb = Workbook::create();
-    let open = |wb: &mut Workbook, b: &[u8]| wb.open_sheet(&from_go_bytes(b)).expect("sheet");
+    let open = |wb: &mut Workbook, b: &[u8]| wb.open_sheet(&from_go_bytes(b));
     let a = open(&mut wb, b"a\xc3");
     assert_eq!(open(&mut wb, b"a\xff"), a);
     assert_eq!(open(&mut wb, b"a\xc2"), a);

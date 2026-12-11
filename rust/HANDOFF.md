@@ -43,6 +43,17 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   namespace), extdriver_e2e; fixed: non-UTF-8 `AWS_*`/`HOME` values decline (were printed
   lossily), numeric unknown SSO-token fields decline before the refresh request, two
   `ZONEINFO` error texts.
+- Platforms, wave 9 B2 (2026-12-11, D11/ADR-022 update): the front door checks and lints for
+  linux, darwin x86_64/aarch64 and windows-gnu with 0 errors; `.github/workflows/rust-port.yml`
+  builds and tests natively on ubuntu, macos-latest, macos-15-intel (macos-13 is retired) and
+  windows (fmt/clippy on Linux; `TBLS_RUST_CI=1` skips gohttp's machine-recorded
+  differentials). Windows now dials and resolves like Go's netgo build (`gonet/src/windows.rs`),
+  verifies TLS with CryptoAPI like Go (`gohttp/src/winverify.rs`), runs lib/pq's per-OS code
+  (`GetUserNameExW`, `%APPDATA%\postgresql`), unix sockets (`gonet::unix`), long-path renames
+  and external drivers/subcommands (`goexec`; `datasource-rs`/`cobra-rs` still decline there).
+  Driver file reads use `gosys::osfile::read_file` (no raw errno numbers). Open: macOS TLS
+  trust through Security.framework needs the user's approval (ADR-022 point 4); the first
+  workflow run is the first live macOS/windows run.
 - Open (found 2026-12-11, not in a crate of the platform package): Go `./tbls` creates
   `$SF_TEMPORARY_CREDENTIAL_CACHE_DIR`, `$XDG_CACHE_HOME/snowflake` or `$HOME/.cache/snowflake`
   (0700, parents 0755) at start-up for every command (gosnowflake's package-level
@@ -110,10 +121,12 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   identification applied 2026-12-11 (wave 10 package T, table in ADR-019): no aws-sdk-go-v2
   `os/ lang/ md/ exec-env/ m/` User-Agent tokens, no Google `x-goog-api-client` metrics
   (BigQuery, Spanner, gcpauth STS), no databricks-sdk-go/sql-go environment tokens, no
-  Snowflake `CLIENT_ENVIRONMENT` descriptive fields (`APPLICATION_PATH` `unknown`), MongoDB
+  Snowflake `CLIENT_ENVIRONMENT` descriptive fields (`APPLICATION_PATH`, `OS_VERSION`
+  `unknown`), MongoDB
   handshake `client` = application/driver/os.type; the differential tests normalize only
   those fields, on Go's side. Open for other owners: MySQL connection attributes,
-  ClickHouse/MSSQL client host names, azidentity's User-Agent.
+  ClickHouse/MSSQL client host names, ClickHouse's `lv:go/...; os:...` client-name
+  comment, azidentity's User-Agent.
 - User templates (`templates:` in the config, README "Personalized Templates") run in Rust
   (2026-12-10) on `crates/gotemplate`, a port of Go's `text/template` (lexer, parser, exec,
   builtins, `fmt`) with a `reflect`-like value model, and `output-rs/src/tmpl.rs` (the Go
@@ -225,6 +238,17 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   `tlssecpmlkem` no longer honoured), `drivers-mongodb-rs` (`x509rsacrt`), `config-rs`
   (http(s) DSN hosts with several colons now answered as Go 1.27's default). Kept for the
   user: `GODEBUG=fips140=on|only` still declines TLS (security policy; ADR-027 options).
+  Adversarial verification (2026-12-11, fresh static netgo build): proofs re-run and
+  confirmed (netgo_compare 0 build differences; gonet 727 probes / 340 e2e incl. 26 new
+  `adv-*` configurations, 0 different); new `rust/scripts/godebug_compare.py` (145 front-door
+  runs vs the netgo build: 102 identical, 43 approved deviations, 0 declined, 0 different).
+  Fixed: `fips140=debug` (Go enables FIPS mode) now declines like `on|only`
+  (`gohttp::fips140_enabled`); `netgo_compare.py --reference` (HANDOFF step 4 compared the
+  new `./tbls` with itself). Documented in ADR-027: Go's start-up `fatal error: removed
+  GODEBUG ...`/`fips140` panics are not reproduced (D6). Open, outside the package's crates:
+  `drivers-mssql-rs/src/tls.rs` `skip_verify_config` ignores `fips140` (SQL Server's default
+  login TLS and `TrustServerCertificate` connect with a non-FIPS offer): add the
+  `gohttp::fips140_enabled()` decline there; `fips140=only` non-TLS crypto (ADR-027).
 - Remaining before `app lift`: fallback closures, and the obligation registry (189 items, user
   review).
 - Old note, done: output formats (`output/yaml`, `output/config`, `output/dot`, `output/mermaid`,
@@ -292,7 +316,7 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
    tbls-mysql56-1 mysql --default-character-set=utf8mb4 -uroot -pmypass testdb <
    testdata/ddl/mysql56.sql`); `cp rust/app-cases/files/testdata/testdb.sqlite3
    testdata/testdb.sqlite3`.
-2. Keep the old reference for comparison: `cp tbls /tmp/.../tbls.cgo-reference` (scratch).
+2. Keep the old reference for comparison: `cp tbls <scratch>/tbls.cgo-reference`.
 3. Build `./tbls` exactly like `.goreleaser/linux.yml` (static; Go 1.27.3, Ubuntu's static
    glibc; the `-X` values only feed variables the root package does not have, so they do
    not change output):
@@ -303,8 +327,10 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
    everything, about 1.2 GB). Check: `go version -m tbls` shows
    `-tags=netgo,timetzdata,sqlite_fts5,minicore_disabled`; `file tbls` says statically linked.
 4. Verify first that the build change alters no recorded output:
-   `python3 rust/scripts/netgo_compare.py --netgo ./tbls` must print `cases where the netgo
-   build and the reference build differ: 0` (2026-12-11: 0; only the ADR-013 ER images differ
+   `python3 rust/scripts/netgo_compare.py --netgo ./tbls --reference
+   <scratch>/tbls.cgo-reference` must print `cases where the netgo build and the reference
+   build differ: 0` (the `--reference` of step 2 is required once `./tbls` is the netgo build:
+   the default `./tbls` would compare the new build with itself, which the script refuses) (2026-12-11: 0; only the ADR-013 ER images differ
    from the recording, under both builds). Any other difference is listed in ADR-021 before
    going on.
 5. Update ADR-005's reference build line to the command of step 3.

@@ -43,6 +43,74 @@ type VtabCols = HashMap<String, crate::Result<Vec<Column>>>;
 /// schema it accepts far below it; it only guards the reader's stack (see `DEEP_STACK`).
 const MAX_RECURSION: u32 = 60_000;
 
+/// `SQLITE_DETERMINISTIC` (`SQLITE_FUNC_CONSTANT`) in the function list's flags.
+const SQLITE_DETERMINISTIC: u32 = 0x800;
+
+/// `sqlite3ResolveSelfReference` while the schema loads (`db->init.busy`): resolve the CHECK
+/// constraints (`checks`, one expression list: the first expression with an error stops it)
+/// or the generated column expressions (`gen`, each resolved; the last error message wins) of
+/// `table`, as `sqlite3EndTable` does. The error message SQLite leaves, if any.
+pub fn self_reference(
+    schema: &Schema,
+    table: &Table,
+    checks: &[Expr],
+    gen: &[Expr],
+) -> Result<Option<String>, Error> {
+    let vtabs = VtabCols::new();
+    let mut cx = Ctx {
+        schema,
+        vtabs: &vtabs,
+        arena: Vec::new(),
+        schema_ids: HashMap::new(),
+        views: HashMap::new(),
+        busy: Vec::new(),
+        next_cursor: 0,
+        n_err: 0,
+        msg: None,
+        suppress: 0,
+        with: Vec::new(),
+        depth: 0,
+        random_draws: 0,
+        deterministic_suffixes: true,
+        n_nest_sel: 0,
+        cursor_base: 0,
+        init_busy: true,
+    };
+    let tid = cx.new_tab(table.clone());
+    let nc = |flags: u32| Nc {
+        srcs: vec![NcSrc {
+            cursor: -1,
+            tab: tid,
+            alias: None,
+            using: None,
+            jointype: 0,
+            schema_table: false,
+            is_subquery: false,
+            nested: None,
+        }],
+        flags,
+        ..Default::default()
+    };
+    let mut any = false;
+    let mut ncs = vec![nc(NC_IS_CHECK)];
+    for e in checks {
+        let mut e = e.clone();
+        if cx.resolve_expr_names(&mut ncs, &mut e)? {
+            any = true;
+            break;
+        }
+    }
+    for e in gen {
+        let mut e = e.clone();
+        let mut ncs = vec![nc(NC_GEN_COL)];
+        cx.n_err = 0;
+        if cx.resolve_expr_names(&mut ncs, &mut e)? {
+            any = true;
+        }
+    }
+    Ok(if any { Some(cx.msg.unwrap_or_default()) } else { None })
+}
+
 /// Walker return codes.
 const CONTINUE: u8 = 0;
 const PRUNE: u8 = 1;
@@ -50,6 +118,10 @@ const ABORT: u8 = 2;
 
 /// NameContext flags.
 const NC_ALLOW_AGG: u32 = 0x0001;
+/// `NC_IsCheck`: a CHECK constraint (sqlite3ResolveSelfReference).
+const NC_IS_CHECK: u32 = 0x0004;
+/// `NC_GenCol`: a generated column's expression.
+const NC_GEN_COL: u32 = 0x0008;
 const NC_HAS_AGG: u32 = 0x0010;
 const NC_UE_LIST: u32 = 0x0080;
 const NC_ALLOW_WIN: u32 = 0x4000;
@@ -291,6 +363,8 @@ pub struct Ctx<'a> {
     n_nest_sel: u32,
     /// The first cursor of this statement.
     cursor_base: i32,
+    /// `db->init.busy`: the schema is being loaded (unknown functions are tolerated).
+    init_busy: bool,
 }
 
 /// The column names and declared types of a view (or the error SQLite reports), using and
@@ -318,6 +392,7 @@ pub fn view_columns(
         deterministic_suffixes: cache.deterministic_suffixes,
         n_nest_sel: 0,
         cursor_base: cache.next_cursor,
+        init_busy: false,
     };
     let id = cx.view_table(view);
     // Keep what this statement computed; tables it allocated but did not cache are dropped
@@ -1894,12 +1969,28 @@ impl Ctx<'_> {
             }
             tk::FUNCTION => return self.resolve_function(ncs, e),
             tk::EXISTS_E | tk::SELECT_E | tk::IN_E => {
+                if e.select.is_some() {
+                    self.not_valid(ncs, "subqueries");
+                }
                 if let Some(s) = e.select.as_deref_mut() {
                     self.walk_select(ncs, s)?;
                 }
             }
-            tk::VARIABLE => return unsup("parameter in a view"),
-            tk::RAISE_E => return unsup("RAISE() in a view"),
+            tk::VARIABLE => {
+                // A view with a parameter does not load ("parameters are not allowed in
+                // views"); a CHECK constraint or generated column reports it here.
+                self.not_valid(ncs, "parameters");
+            }
+            tk::RAISE_E => {
+                let flags = ncs.last().map(|n| n.flags).unwrap_or(0);
+                if flags & (NC_IS_CHECK | NC_GEN_COL) != 0 {
+                    self.error("RAISE() may only be used within a trigger-program");
+                    return Ok(ABORT);
+                }
+                // In a view's result columns go-sqlite3's SQLite reports nothing (observed
+                // with the Go build: the view's columns are listed).
+                return Ok(PRUNE);
+            }
             tk::IS | tk::ISNOT => {
                 let is_id = e
                     .right
@@ -1930,6 +2021,22 @@ impl Ctx<'_> {
             _ => {}
         }
         Ok(if self.n_err > 0 { ABORT } else { CONTINUE })
+    }
+
+    /// `sqlite3ResolveNotValid` for what CHECK constraints and generated columns may not use.
+    fn not_valid(&mut self, ncs: &mut [Nc], what: &str) {
+        let flags = ncs.last().map(|n| n.flags).unwrap_or(0);
+        let place = if flags & NC_IS_CHECK != 0 {
+            "CHECK constraints"
+        } else if flags & NC_GEN_COL != 0 {
+            "generated columns"
+        } else {
+            return;
+        };
+        self.error(format!("{what} prohibited in {place}"));
+        if let Some(nc) = ncs.last_mut() {
+            nc.n_err += 1;
+        }
     }
 
     fn row_value_check(&mut self, e: &Expr) {
@@ -2072,7 +2179,7 @@ impl Ctx<'_> {
                     pmatch = Some(s);
                 }
             }
-            if cnt == 0 && cnt_tab >= 1 && is_rowid(col) {
+            if cnt == 0 && cnt_tab >= 1 && nc.flags & NC_GEN_COL == 0 && is_rowid(col) {
                 cnt = cnt_tab;
                 if let Some((s, icol)) = rowid_match {
                     matched = Some((s.cursor, icol, s.tab));
@@ -2223,6 +2330,16 @@ impl Ctx<'_> {
             if d.flags & DIRECT_ONLY != 0 {
                 self.error(format!("unsafe use of {name}()"));
             }
+            if d.flags & SQLITE_DETERMINISTIC == 0 {
+                let flags = ncs.last().map(|x| x.flags).unwrap_or(0);
+                if flags & NC_GEN_COL != 0 {
+                    self.not_valid(ncs, "non-deterministic functions");
+                }
+            }
+        }
+        if no_such_func && self.init_busy {
+            // sqlite3InitCallback: an unknown function in the schema is not an error.
+            no_such_func = false;
         }
         let flags = ncs.last().map(|x| x.flags).unwrap_or(0);
         if def.is_some_and(|d| !d.has_value()) && win_is_window {

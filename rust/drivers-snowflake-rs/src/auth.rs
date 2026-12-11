@@ -89,9 +89,10 @@ pub struct ClientEnvFields<'a> {
 
 /// `authRequestClientEnvironment` as `json.Marshal` writes it (key and value). ADR-019 keeps
 /// `APPLICATION` (the user's `application` DSN parameter), the configuration-derived
-/// `OCSP_MODE` / `OAUTH_TYPE` / `CERT_REVOCATION_CHECK_MODE` / `PLATFORM`, and `OS`,
-/// `OS_VERSION`, `GO_VERSION` (not `omitempty` in Go); `APPLICATION_PATH` is `unknown`
-/// ([`application_path`]); the dropped fields are listed in `crate::env`.
+/// `OCSP_MODE` / `OAUTH_TYPE` / `CERT_REVOCATION_CHECK_MODE` / `PLATFORM`, and the static
+/// `OS` and `GO_VERSION` (not `omitempty` in Go); `APPLICATION_PATH` ([`application_path`])
+/// and `OS_VERSION` (`crate::env::OS_VERSION`, Go: the kernel or Windows release) are
+/// `unknown`; the dropped fields are listed in `crate::env`.
 pub fn write_client_env(w: &mut JsonWriter, env: &ClientEnv, f: &ClientEnvFields) {
     w.key("CLIENT_ENVIRONMENT");
     w.begin_object_value();

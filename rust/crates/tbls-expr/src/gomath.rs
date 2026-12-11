@@ -5,8 +5,6 @@
 //! reported as not reproduced.
 
 use crate::value::VResult;
-#[cfg(not(target_arch = "x86_64"))]
-use crate::value::unsup;
 
 const SHIFT: u32 = 52;
 const MASK: u64 = 0x7FF;
@@ -172,14 +170,20 @@ pub fn pow(x: f64, y: f64) -> VResult<f64> {
     Ok(ldexp(a1, ae))
 }
 
+/// Whether Go's amd64 assembly takes its FMA path (`useFMA`: AVX and FMA present). Other
+/// architectures run the amd64 algorithm without FMA (deterministic; see `exp`).
 #[cfg(target_arch = "x86_64")]
 fn use_fma() -> bool {
     std::is_x86_feature_detected!("avx") && std::is_x86_feature_detected!("fma")
 }
 
+#[cfg(not(target_arch = "x86_64"))]
+fn use_fma() -> bool {
+    false
+}
+
 /// `CVTSD2SL`: round to nearest even; out of range gives the "integer
 /// indefinite" value.
-#[cfg(target_arch = "x86_64")]
 fn cvtsd2sl(x: f64) -> i32 {
     let r = x.round_ties_even();
     if r.is_nan() || r < i32::MIN as f64 || r > i32::MAX as f64 {
@@ -189,8 +193,10 @@ fn cvtsd2sl(x: f64) -> i32 {
     }
 }
 
-/// `math.archExp` (exp_amd64.s).
-#[cfg(target_arch = "x86_64")]
+/// `math.archExp` (exp_amd64.s). Go's result on other architectures differs in the last bit
+/// for some inputs (arm64 has its own assembly, others the portable code compiled with or
+/// without fused multiply-add); this port gives the amd64 result on every architecture, so
+/// the answer is deterministic (class G of the decline inventory).
 pub fn exp(x: f64) -> VResult<f64> {
     const LOG2E: f64 = f64::from_bits(0x3FF71547652B82FE); // 1.4426950408889634073599246810018920
     const LN2U: f64 = f64::from_bits(0x3FE62E42FEFA3000); // 0.69314718055966295651160180568695068359375
@@ -271,7 +277,7 @@ pub fn exp(x: f64) -> VResult<f64> {
 }
 
 /// `math.archLog` (log_amd64.s).
-#[cfg(target_arch = "x86_64")]
+/// `math.archLog` (log_amd64.s), on every architecture (see [`exp`]).
 pub fn log(x: f64) -> VResult<f64> {
     const HSQRT2: f64 = f64::from_bits(0x3FE6A09E667F3BCD); // 7.07106781186547524401e-01
     const LN2HI: f64 = f64::from_bits(0x3FE62E42FEE00000); // 6.93147180369123816490e-01
@@ -310,14 +316,4 @@ pub fn log(x: f64) -> VResult<f64> {
     let x3 = s * (hfsq + r) + k * LN2LO;
     let x0 = (hfsq - x3) - f;
     Ok(k * LN2HI - x0)
-}
-
-#[cfg(not(target_arch = "x86_64"))]
-pub fn exp(_x: f64) -> VResult<f64> {
-    unsup("math.Exp differs by CPU architecture in Go (reproduced for amd64 only)")
-}
-
-#[cfg(not(target_arch = "x86_64"))]
-pub fn log(_x: f64) -> VResult<f64> {
-    unsup("math.Log differs by CPU architecture in Go (reproduced for amd64 only)")
 }

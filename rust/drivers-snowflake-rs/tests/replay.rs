@@ -13,7 +13,8 @@
 //!
 //! ADR-019 (client identification): the login's `CLIENT_ENVIRONMENT` leaves out Go's
 //! `omitempty` descriptive fields (`OS_DETAILS`, `ISA`, `CORE_*`, `CGO_ENABLED`,
-//! `LINKING_MODE`, `LIBC_*`) and sends `APPLICATION_PATH` `unknown`. [`adr019_go_body`]
+//! `LINKING_MODE`, `LIBC_*`) and sends `APPLICATION_PATH` and `OS_VERSION` (Go: the
+//! executable's path, the kernel release) as `unknown`. [`adr019_go_body`]
 //! applies exactly that to Go's recorded bodies (only Go's); the port's bodies are compared
 //! as sent, and must not contain any of those fields.
 
@@ -50,7 +51,8 @@ fn norm_text(s: &str) -> String {
     // host, where it matched exactly: set TBLS_SNOWFLAKE_STRICT_ENV=1 to compare it).
     if std::env::var_os("TBLS_SNOWFLAKE_STRICT_ENV").is_none() {
         for (re, rep) in [
-            (r#""(OS|OS_VERSION)":"[^"]*""#, "\"$1\":\"<env>\""),
+            // `OS_VERSION` is `unknown` on both sides (ADR-019, `adr019_go_body`).
+            (r#""OS":"[^"]*""#, "\"OS\":\"<env>\""),
             (
                 r"Go/2\.4\.0 \([a-z0-9]+-[a-z0-9]+\)",
                 "Go/2.4.0 (<os>-<arch>)",
@@ -96,15 +98,19 @@ const ADR019_DROPPED: [&str; 9] = [
 ];
 
 /// Go's recorded body as the port sends it under ADR-019: the dropped `CLIENT_ENVIRONMENT`
-/// members removed and a non-empty `APPLICATION_PATH` replaced by `unknown`.
+/// members removed and a non-empty `APPLICATION_PATH` and `OS_VERSION` replaced by `unknown`.
 fn adr019_go_body(body: &str) -> String {
     let mut s = body.to_string();
     for re in ADR019_DROPPED {
         s = Regex::new(re).unwrap().replace_all(&s, "").into_owned();
     }
-    Regex::new(r#""APPLICATION_PATH":"(\\.|[^"\\])+""#)
+    let s = Regex::new(r#""APPLICATION_PATH":"(\\.|[^"\\])+""#)
         .unwrap()
         .replace_all(&s, "\"APPLICATION_PATH\":\"unknown\"")
+        .into_owned();
+    Regex::new(r#""OS_VERSION":"(\\.|[^"\\])*""#)
+        .unwrap()
+        .replace_all(&s, "\"OS_VERSION\":\"unknown\"")
         .into_owned()
 }
 
@@ -113,7 +119,7 @@ fn adr019_normalization() {
     let go = r#"{"CLIENT_ENVIRONMENT":{"APPLICATION":"tbls","APPLICATION_PATH":"/home/u/bin/tbls","OS":"linux","OS_VERSION":"Linux-6.1","OS_DETAILS":{"ID":"debian","NAME":"Debian"},"ISA":"amd64","OCSP_MODE":"FAIL_OPEN","GO_VERSION":"go1.27.3","PLATFORM":["disabled"],"CORE_LOAD_ERROR":"Minicore is disabled at compile time (built with -tags minicore_disabled)","CGO_ENABLED":true,"LINKING_MODE":"dynamic","LIBC_FAMILY":"glibc","LIBC_VERSION":"2.36"}}"#;
     assert_eq!(
         adr019_go_body(go),
-        r#"{"CLIENT_ENVIRONMENT":{"APPLICATION":"tbls","APPLICATION_PATH":"unknown","OS":"linux","OS_VERSION":"Linux-6.1","OCSP_MODE":"FAIL_OPEN","GO_VERSION":"go1.27.3","PLATFORM":["disabled"]}}"#
+        r#"{"CLIENT_ENVIRONMENT":{"APPLICATION":"tbls","APPLICATION_PATH":"unknown","OS":"linux","OS_VERSION":"unknown","OCSP_MODE":"FAIL_OPEN","GO_VERSION":"go1.27.3","PLATFORM":["disabled"]}}"#
     );
     // The authenticator request's empty path stays empty.
     let e = r#"{"APPLICATION_PATH":""}"#;
@@ -140,6 +146,12 @@ fn norm_request(r: &Value, port: &str, go: bool) -> (String, String) {
             assert!(
                 !Regex::new(re).unwrap().is_match(raw),
                 "ADR-019: the port sent {re}"
+            );
+        }
+        if raw.contains("\"OS_VERSION\":") {
+            assert!(
+                raw.contains("\"OS_VERSION\":\"unknown\""),
+                "ADR-019: the port sent a host OS_VERSION: {raw}"
             );
         }
         raw.to_string()

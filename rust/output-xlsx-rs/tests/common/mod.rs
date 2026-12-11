@@ -174,19 +174,63 @@ fn replace_rids(b: &[u8], ids: &mut Vec<Vec<u8>>, add: bool) -> Vec<u8> {
     out
 }
 
-/// `[[name, fnv(canonical), crc or null]]`, as run.py's `canon`.
-pub fn canon(parts: &[Part]) -> Value {
-    let mut ids = Vec::new();
-    if let Some(r) = parts
+/// The relationship ids of a Rust workbook (ADR-028, D15): `xl/_rels/workbook.xml.rels`
+/// must hold `rId1` (styles), `rId2` (theme), then `rId3`, `rId4`, ... in order. Returns how
+/// many numbered ids follow the fixed two.
+pub fn rust_ids(parts: &[Part]) -> usize {
+    let rels = parts
         .iter()
         .find(|p| p.name == "xl/_rels/workbook.xml.rels")
-    {
-        replace_rids(&r.body, &mut ids, true);
+        .expect("workbook rels");
+    let text = String::from_utf8_lossy(&rels.body);
+    let ids: Vec<&str> = text
+        .split(" Id=\"")
+        .skip(1)
+        .map(|t| t.split('"').next().unwrap_or(""))
+        .collect();
+    let want: Vec<String> = (1..=ids.len()).map(|n| format!("rId{n}")).collect();
+    assert_eq!(ids, want, "relationship ids are not numbered");
+    ids.len() - 2
+}
+
+/// A Rust workbook's numbered ids (`"rId3"` ...) as the placeholders `canon` gives Go's
+/// clock-and-random ids (`"rId@0"` ...): ids only stand in quoted attribute values (text
+/// escapes `"`), so a quoted match is exact.
+fn number_rust_ids(b: &[u8], n: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i..].starts_with(b"\"rId") {
+            let digits = b[i + 4..].iter().take_while(|c| c.is_ascii_digit()).count();
+            let end = i + 4 + digits;
+            if digits > 0 && b.get(end) == Some(&b'"') {
+                let k: usize = std::str::from_utf8(&b[i + 4..end])
+                    .ok()
+                    .and_then(|d| d.parse().ok())
+                    .unwrap_or(0);
+                if (3..n + 3).contains(&k) {
+                    out.extend_from_slice(format!("\"rId@{}\"", k - 3).as_bytes());
+                    i = end + 1;
+                    continue;
+                }
+            }
+        }
+        out.push(b[i]);
+        i += 1;
     }
+    out
+}
+
+/// `[[name, fnv(canonical), crc or null]]`, as run.py's `canon`, for a Rust workbook: its
+/// numbered ids become the placeholders Go's ids get, then run.py's renumbering runs (it
+/// still turns id-shaped user text into `rId@UNKNOWN`, as for Go).
+pub fn canon(parts: &[Part]) -> Value {
+    let n = rust_ids(parts);
+    let mut ids = Vec::new();
     let v: Vec<Value> = parts
         .iter()
         .map(|p| {
-            let c = replace_rids(&p.body, &mut ids, false);
+            let c = replace_rids(&number_rust_ids(&p.body, n), &mut ids, false);
             let crc = if c == p.body {
                 Value::from(p.crc)
             } else {
