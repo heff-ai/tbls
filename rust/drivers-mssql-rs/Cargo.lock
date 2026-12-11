@@ -358,6 +358,7 @@ dependencies = [
  "godiag",
  "gohttp",
  "gonet",
+ "gosys",
  "hmac 0.12.1",
  "md-5",
  "md4",
@@ -533,6 +534,7 @@ dependencies = [
  "ed25519-dalek",
  "getrandom 0.4.4",
  "gonet",
+ "gosys",
  "miniz_oxide",
  "ml-kem",
  "p256",
@@ -544,6 +546,7 @@ dependencies = [
  "rustls-rustcrypto",
  "sha1",
  "sha2",
+ "windows-sys 0.101.0",
  "x25519-dalek",
 ]
 
@@ -559,6 +562,7 @@ dependencies = [
  "gosys",
  "libc",
  "nix",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -572,6 +576,7 @@ dependencies = [
 name = "gosys"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "windows-sys 0.101.0",
 ]
 
