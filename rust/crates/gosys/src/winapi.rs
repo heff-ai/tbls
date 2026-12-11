@@ -118,6 +118,35 @@ pub(crate) fn full_path_name(path: &str) -> Option<String> {
     }
 }
 
+/// Go `syscall.FullPath(path)`: `GetFullPathNameW` from 100 units, grown as asked; the error
+/// is the Errno of `GetLastError` (a NUL in `path` is `EINVAL`, from `UTF16PtrFromString`).
+pub(crate) fn full_path(path: &str) -> Result<String, i64> {
+    use windows_sys::Win32::Foundation::GetLastError;
+    use windows_sys::Win32::Storage::FileSystem::GetFullPathNameW;
+    if path.contains('\0') {
+        return Err(crate::errno::consts::EINVAL);
+    }
+    let p: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut n: u32 = 100;
+    loop {
+        let mut buf = vec![0u16; n as usize];
+        // SAFETY: `p` is NUL-terminated; `buf` holds `n` writable units.
+        #[allow(unsafe_code)]
+        let r = unsafe { GetFullPathNameW(p.as_ptr(), n, buf.as_mut_ptr(), std::ptr::null_mut()) };
+        if r == 0 {
+            // SAFETY: reads the calling thread's last-error value.
+            #[allow(unsafe_code)]
+            let code = unsafe { GetLastError() };
+            return Err(i64::from(code));
+        }
+        if r <= n {
+            buf.truncate(r as usize);
+            return Ok(crate::user::utf16_to_string(&buf));
+        }
+        n = r;
+    }
+}
+
 /// `Token.GetUserProfileDirectory()` of `syscall.OpenCurrentProcessToken()` (the `HomeDir`
 /// of Go's windows `user.Current()`): 100 units first, grown on `ERROR_INSUFFICIENT_BUFFER`.
 pub(crate) fn user_profile_directory() -> Option<String> {

@@ -117,7 +117,8 @@ pub(crate) struct MapFile {
 /// `fs.ModeDir`, `fs.ModeSymlink` and `fs.ModeType`.
 const MODE_DIR: u64 = 1 << 31;
 const MODE_SYMLINK: u64 = 1 << 27;
-const MODE_TYPE: u64 = (1 << 31) | (1 << 27) | (1 << 26) | (1 << 25) | (1 << 24) | (1 << 21) | (1 << 19);
+const MODE_TYPE: u64 =
+    (1 << 31) | (1 << 27) | (1 << 26) | (1 << 25) | (1 << 24) | (1 << 21) | (1 << 19);
 
 /// ghfs `New(owner, repo, Client(c))`: the blob paths of the default branch's tree as a
 /// `fstest.MapFS` (an empty map when the branch could not be read).

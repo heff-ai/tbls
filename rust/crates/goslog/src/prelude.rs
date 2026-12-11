@@ -4,7 +4,6 @@
 //! calls [`flush`], so they come first, once. A command that falls back to the original
 //! before anything was written leaves them to the original.
 
-use std::io::Write;
 use std::sync::Mutex;
 
 static PRELUDE: Mutex<Option<Vec<u8>>> = Mutex::new(None);
@@ -25,8 +24,8 @@ pub fn flush() {
         Err(p) => p.into_inner().take(),
     };
     if let Some(b) = pending {
-        let mut e = std::io::stderr().lock();
-        let _ = e.write_all(&b).and_then(|()| e.flush());
+        // `os.Stderr.Write` (gostdio): errors dropped, EPIPE kills as in Go.
+        gostdio::print(gostdio::Stream::Stderr, &b);
     }
 }
 

@@ -18,13 +18,7 @@ fn main() {
         Ok(r) => {
             println!("{:?}", r.columns);
             for row in &r.rows {
-                let v: Vec<String> = row
-                    .iter()
-                    .map(|c| {
-                        c.as_ref()
-                            .map_or("NULL".into(), |b| String::from_utf8_lossy(b).into_owned())
-                    })
-                    .collect();
+                let v: Vec<String> = row.iter().map(|c| format!("{c:?}")).collect();
                 println!("{v:?}");
             }
             println!("err: {:?}", r.err);

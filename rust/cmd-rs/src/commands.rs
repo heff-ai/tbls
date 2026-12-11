@@ -1,7 +1,7 @@
 //! `tbls out` (`cmd/out.go`) and `tbls ls` (`cmd/ls.go`), for the data sources and formats
 //! the port covers; everything else declines to the original before anything is written.
 
-use crate::cmdutil::{Outcome, when_outcome};
+use crate::cmdutil::when_outcome_bytes;
 use config_rs::{Config, ConfigOption};
 
 use output_rs::Output;
@@ -17,32 +17,32 @@ fn when(p: &Parsed) -> Result<Option<Done>, Fail> {
     if w.is_empty() {
         return Ok(None);
     }
-    if p.escaped && config_rs::argbytes::has_escapes(&w) {
-        // expr-lang reads the expression's runes: not reproduced for bytes.
-        return decline("--when that is not UTF-8");
-    }
-    match when_outcome(&w) {
-        Outcome::Bool(true) => Ok(None),
-        Outcome::Bool(false) => Ok(Some(Done::ok(Vec::new()))),
-        Outcome::Error(m) => Err(Fail::Go(m)),
-        Outcome::Unsupported(r) => decline(r),
+    // Go's bytes of the expression (an escaped run's may not be UTF-8): expr-lang reads its
+    // runes, each invalid byte as U+FFFD, as tbls-expr does.
+    match when_outcome_bytes(&p.bytes(&w)) {
+        tbls_expr::BytesOutcome::Bool(true) => Ok(None),
+        tbls_expr::BytesOutcome::Bool(false) => Ok(Some(Done::ok(Vec::new()))),
+        tbls_expr::BytesOutcome::Error(m) => Err(Fail::GoBytes(m)),
+        // A Go panic, recorded with godiag::crash (the front door prints it, ADR-024).
+        tbls_expr::BytesOutcome::Crash(r) => decline(r),
     }
 }
 
-/// An escaped run (`config_rs::argbytes`): go on only when every value that is not UTF-8 is
-/// one this command uses as Go bytes (`flags` by name, positional `args` by index, `None`
-/// for all).
-fn escaped_guard(p: &Parsed, flags: &[&str], args: Option<&[usize]>) -> Result<(), Fail> {
-    let (f, a) = p.not_utf8();
-    if let Some(n) = f.iter().find(|n| !flags.contains(n)) {
-        return decline(format!("--{n} that is not UTF-8"));
-    }
-    if let Some(allowed) = args
-        && let Some(i) = a.iter().find(|i| !allowed.contains(i))
-    {
-        return decline(format!("argument {i} that is not UTF-8"));
-    }
-    Ok(())
+/// The command's answer as `printError` prints it. In an escaped run (`config_rs::argbytes`)
+/// every escape in an error text stands for a byte of an argument, an environment value or
+/// the working directory (or a database's text, ADR-018, the same convention), so the text
+/// becomes Go's bytes.
+fn finish_run(p: &Parsed, r: Result<Done, Fail>) -> Answer {
+    finish(match r {
+        Err(Fail::Go(m)) if p.escaped => Err(Fail::GoBytes(config_rs::argbytes::unescape(&m))),
+        r => r,
+    })
+}
+
+/// ADR-018: a database's text that is not UTF-8 is carried as escapes and printed by every
+/// command as Go's bytes (the drivers return it instead of stopping).
+fn allow_go_bytes() {
+    schema_rs::gostr::allow_go_bytes(true);
 }
 
 /// `config.New()`, in escaped mode for an escaped run.
@@ -71,7 +71,8 @@ const OUT_FORMATS: &[&str] = &[
 ];
 
 pub fn out(p: &Parsed) -> Answer {
-    finish(out_inner(p))
+    allow_go_bytes();
+    finish_run(p, out_inner(p))
 }
 
 fn out_inner(p: &Parsed) -> Result<Done, Fail> {
@@ -83,7 +84,6 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
     if p.args.len() > 1 {
         return Err(Fail::Go("too many arguments".into()));
     }
-    escaped_guard(p, &["config", "dsn", "out", "format"], Some(&[0]))?;
     let mut options = Vec::new();
     let dsn = p.string("dsn");
     if !dsn.is_empty() {
@@ -133,8 +133,9 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
         && (config_rs::argbytes::has_escapes(&c.dsn.url)
             || config_rs::argbytes::has_escapes(&c.doc_path))
     {
-        // The config output prints dsn and docPath (goccy/go-yaml quoting of Go's bytes).
-        return decline("out -t config with a DSN or doc path that is not UTF-8");
+        // The config output prints dsn and docPath: their escapes are Go's bytes (goccy/go-yaml
+        // quotes them as for a database's text, ADR-018).
+        s.set_holds_go_bytes(true);
     }
     let mut bytes = Vec::new();
     let rendered = match format.as_str() {
@@ -164,7 +165,8 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
             c.er.format.clone_from(&format);
             output_gviz_rs::Gviz::new(&c).output_schema(&mut bytes, &s)
         }
-        other => return decline(format!("format {other} not ported yet")),
+        // OUT_FORMATS was checked above (Go's `unsupported format`).
+        other => unreachable_format(other),
     };
     // A template that fails while executing has already written part of its output (Go writes
     // straight to the file or stdout); the error is printed after it.
@@ -187,10 +189,6 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
         std::path::PathBuf::from(&out_path)
     };
     let mut stdout = Vec::new();
-    if format == "xlsx" && gostdio::file_size_limited() {
-        // excl's temp-file sequence failing part way (EFBIG) is not reproduced.
-        return decline("xlsx with RLIMIT_FSIZE set");
-    }
     if format == "xlsx" && error.is_none() {
         // Go opens `-o` first (an open error ends the command before excl runs), then excl
         // leaves its workbook copy in the temp directory, then the bytes are written.
@@ -199,7 +197,11 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
         {
             return open_error(p, &out_path, &e);
         }
-        output_xlsx_rs::go_temp_files(&bytes)?;
+        // A temp-file error names $TMPDIR (Go's bytes, escaped by output-xlsx-rs).
+        output_xlsx_rs::go_temp_files(&bytes).map_err(|e| match e {
+            schema_rs::Error::Go(m) => Fail::GoBytes(schema_rs::gostr::unescape(&m).into_owned()),
+            e => e.into(),
+        })?;
     }
     if out_path.is_empty() {
         stdout = bytes;
@@ -215,14 +217,10 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
             // config print with fmt.Fprint and ignore the error; the encoder, the templates
             // and the image writer return the *PathError, which comes before a template's own
             // error later in the output.
+            // EFBIG past RLIMIT_FSIZE (SIGXFSZ is ignored, as in Go) is such an error.
             if !matches!(format.as_str(), "yaml" | "config") {
-                if format == "xlsx" {
-                    return decline(format!("write {out_path}: {e}"));
-                }
-                return match gosys::oserror::path_error_any("write", &out_path, &e) {
-                    Ok(text) => Err(Fail::GoBytes(p.bytes(&text))),
-                    Err(reason) => decline(reason),
-                };
+                let (Ok(text) | Err(text)) = gosys::oserror::path_error_any("write", &out_path, &e);
+                return Err(Fail::GoBytes(p.bytes(&text)));
             }
         }
     }
@@ -245,23 +243,25 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
         }),
         Some(m) => Ok(crate::answer::print_error(
             stdout,
-            m.as_bytes(),
+            &message_bytes(p, &s, &m),
             stdout_checked,
         )),
     }
 }
 
-/// The text of Go's `syscall.Errno` for the errors opening an output file commonly meets
-/// (the running OS's numbers and texts, from `gosys`; on windows only file and path not
-/// found match); any other errno is not mapped.
-fn go_errno_text(e: &std::io::Error) -> Option<String> {
-    use gosys::errno::consts::{EACCES, EISDIR, ENOENT, ENOTDIR};
-    let n = i64::from(e.raw_os_error()?);
-    if [ENOENT, EACCES, ENOTDIR, EISDIR].contains(&n) {
-        gosys::errno::errno_text(n)
+/// An output's error text as Go's bytes: escapes are bytes in an escaped run and for a
+/// schema holding a database's text that is not UTF-8 (ADR-018).
+fn message_bytes(p: &Parsed, s: &schema_rs::Schema, m: &str) -> Vec<u8> {
+    if p.escaped || s.holds_go_bytes() {
+        schema_rs::gostr::unescape(m).into_owned()
     } else {
-        None
+        m.as_bytes().to_vec()
     }
+}
+
+/// `out`'s format switch after `OUT_FORMATS` was checked: no other format reaches it.
+fn unreachable_format(format: &str) -> ! {
+    unreachable!("format {format} passed the OUT_FORMATS check")
 }
 
 fn open_out(path: &std::path::Path) -> std::io::Result<std::fs::File> {
@@ -275,19 +275,17 @@ fn open_out(path: &std::path::Path) -> std::io::Result<std::fs::File> {
 }
 
 fn open_error(p: &Parsed, out_path: &str, e: &std::io::Error) -> Result<Done, Fail> {
-    match go_errno_text(e) {
-        // errors.WithStack(*PathError): "open <path>: <errno text>".
-        Some(text) => Err(Fail::GoBytes(p.bytes(&format!("open {out_path}: {text}")))),
-        None => decline(format!("open {out_path}: {e}")),
-    }
+    // errors.WithStack(*PathError): "open <path>: <errno text>".
+    let (Ok(text) | Err(text)) = gosys::oserror::path_error_any("open", out_path, e);
+    Err(Fail::GoBytes(p.bytes(&text)))
 }
 
 pub fn ls(p: &Parsed) -> Answer {
-    finish(ls_inner(p))
+    allow_go_bytes();
+    finish_run(p, ls_inner(p))
 }
 
 fn ls_inner(p: &Parsed) -> Result<Done, Fail> {
-    escaped_guard(p, &["config", "dsn"], None)?;
     let mut c = new_config(p)?;
     // loadLsArgs
     let patterns = p.args.clone();
@@ -305,6 +303,9 @@ fn ls_inner(p: &Parsed) -> Result<Done, Fail> {
     load(&mut c, &p.string("config"), &options)?;
 
     let s = schema_from_json_or_dsn(&mut c)?;
+    // ADR-018: a database's text that is not UTF-8 is Go's bytes in what is matched,
+    // measured (go-runewidth) and printed.
+    let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
     let long = p.bool("long");
     // strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
     let nl = |t: &str| t.replace("\r\n", " ").replace(['\n', '\r'], " ");
@@ -324,7 +325,7 @@ fn ls_inner(p: &Parsed) -> Result<Done, Fail> {
         let mut matches = Vec::new();
         for (id, t) in s.iter_tables() {
             for pat in &raw {
-                if crate::wildcard::match_bytes(pat, t.name.as_bytes()) {
+                if crate::wildcard::match_bytes(pat, &schema_rs::gostr::go_bytes(&t.name)) {
                     matches.push(id);
                 }
             }
@@ -352,13 +353,16 @@ fn ls_inner(p: &Parsed) -> Result<Done, Fail> {
     } else {
         &[]
     };
-    Ok(Done::ok(table::render(header, &rows).into_bytes()))
+    Ok(Done::ok(schema_rs::gostr::unescape_buffer(
+        table::render(header, &rows).into_bytes(),
+    )))
 }
 
 /// `cmd/doc.go`: `tbls doc`. ER images are not ported yet: when the config needs them the
 /// md crate declines before touching the file system.
 pub fn doc(p: &Parsed) -> Answer {
-    finish(doc_inner(p))
+    allow_go_bytes();
+    finish_run(p, doc_inner(p))
 }
 
 fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
@@ -370,7 +374,6 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
     if p.args.len() > 2 {
         return Err(Fail::Go("too many arguments".into()));
     }
-    escaped_guard(p, &["config", "dsn", "er-format"], Some(&[0, 1]))?;
     let mut options = Vec::new();
     if p.bool("adjust-table") {
         options.push(ConfigOption::Adjust(true));
@@ -401,24 +404,16 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
         options.push(ConfigOption::DsnUrl(dsn));
     }
     load(&mut c, &p.string("config"), &options)?;
-    if p.escaped && c.templates != config_rs::Templates::default() {
-        // A user template's text may reach an error message: it could hold real escape
-        // characters, which the printed text below would turn into bytes.
-        return decline("user templates in an escaped run");
-    }
-    if gostdio::file_size_limited() {
-        // How output-md-rs and output-gviz-rs meet EFBIG part way through the files is not
-        // Go's (texts, which files stay): run the original.
-        return decline("doc with RLIMIT_FSIZE set");
-    }
+    // EFBIG past RLIMIT_FSIZE is an ordinary write error of the file being written (Go
+    // ignores SIGXFSZ the same way); the outputs report it.
     let mut s = analyze(&c)?;
     c.modify_schema(&mut s)?;
     // An escaped run: the doc path may hold escapes (output-md-rs and output-gviz-rs use its
     // bytes for the file system), and what is printed (paths, fs errors) is turned back into
-    // Go's bytes. That is exact only while nothing else printed can hold an escape character:
-    // file names come from the schema, so a schema holding one declines.
-    if p.escaped && config_rs::argbytes::bytes_hold_escapes(&s.to_json_output(false)) {
-        return decline("a schema holding U+10FF80..U+10FFFF in an escaped run");
+    // Go's bytes. A `--base-url` that is not UTF-8 is written into the documents: the outputs
+    // then read every escape as Go's bytes (ADR-018).
+    if p.escaped && config_rs::argbytes::has_escapes(&c.base_url) {
+        s.set_holds_go_bytes(true);
     }
     let mut stdout = Vec::new();
     let mut env = output_md_rs::GoEnv::process();
@@ -447,14 +442,18 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
         )
     });
     if p.escaped {
-        stdout = config_rs::argbytes::unescape(&String::from_utf8_lossy(&stdout));
+        stdout = match String::from_utf8(stdout) {
+            Ok(t) => config_rs::argbytes::unescape(&t),
+            // Already Go's bytes (a schema holding a database's text, ADR-018).
+            Err(e) => e.into_bytes(),
+        };
     }
     match result {
         Ok(()) => Ok(Done::ok(stdout)),
         // Paths printed before the error stay on stdout, as Go prints them as it goes.
         Err(schema_rs::Error::Go(m)) => {
             godiag::debug::raised(&m);
-            Ok(crate::answer::print_error(stdout, &p.bytes(&m), false))
+            Ok(crate::answer::print_error(stdout, &message_bytes(p, &s, &m), false))
         }
         // A Go panic while the files are written (a user template `template.Must` rejects,
         // ADR-024): Go's first panic line and exit 2, after the paths printed so far. Go has
@@ -491,7 +490,8 @@ impl output_md_rs::ErImageWriter for GvizWriter {
 
 /// `cmd/lint.go`: `tbls lint`.
 pub fn lint(p: &Parsed) -> Answer {
-    finish(lint_inner(p))
+    allow_go_bytes();
+    finish_run(p, lint_inner(p))
 }
 
 fn lint_inner(p: &Parsed) -> Result<Done, Fail> {
@@ -504,7 +504,6 @@ fn lint_inner(p: &Parsed) -> Result<Done, Fail> {
         return Err(Fail::Go("too many arguments".into()));
     }
     // lint sets DocPath but never reads it.
-    escaped_guard(p, &["config", "dsn"], Some(&[0, 1]))?;
     let mut options = Vec::new();
     match p.args.as_slice() {
         [dsn, doc_path] => {
@@ -523,9 +522,11 @@ fn lint_inner(p: &Parsed) -> Result<Done, Fail> {
     c.modify_schema(&mut s)?;
     // gommon/color colours only a terminal.
     let color = std::io::IsTerminal::is_terminal(&std::io::stdout());
+    // ADR-018: names that are not UTF-8 are Go's bytes in the rules and the report.
+    let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
     let report = config_rs::lint_report(&c, &s, color)?;
     Ok(Done {
-        stdout: report.stdout.into_bytes(),
+        stdout: schema_rs::gostr::unescape_buffer(report.stdout.into_bytes()),
         code: u8::try_from(report.exit_code).unwrap_or(1),
         ..Done::default()
     })
@@ -533,16 +534,14 @@ fn lint_inner(p: &Parsed) -> Result<Done, Fail> {
 
 /// `cmd/diff.go`: `tbls diff`.
 pub fn diff(p: &Parsed) -> Answer {
-    finish(diff_inner(p))
+    allow_go_bytes();
+    finish_run(p, diff_inner(p))
 }
 
 fn diff_inner(p: &Parsed) -> Result<Done, Fail> {
     if let Some(done) = when(p)? {
         return Ok(done);
     }
-    // The DSNs are printed (masked) and the doc path is walked: only the config path and an
-    // invalid ER format (an error) are used as bytes.
-    escaped_guard(p, &["config", "er-format"], Some(&[]))?;
     let mut c = new_config(p)?;
     let mut c2 = Some(new_config(p)?);
     // loadDiffOpts
@@ -560,7 +559,14 @@ fn diff_inner(p: &Parsed) -> Result<Done, Fail> {
         o.push(ConfigOption::DsnUrl(dsn.to_string()));
         o
     };
-    let lstat_ok = |path: &str| std::fs::symlink_metadata(path).is_ok();
+    let lstat_ok = |path: &str| {
+        let os = if p.escaped {
+            config_rs::argbytes::os_path(path)
+        } else {
+            std::path::PathBuf::from(path)
+        };
+        std::fs::symlink_metadata(os).is_ok()
+    };
     let mut doc_path = String::new();
     match p.args.as_slice() {
         [a, b] => {
@@ -590,23 +596,25 @@ fn diff_inner(p: &Parsed) -> Result<Done, Fail> {
             load(&mut c, &config_path, &[])?;
             c2 = None;
         }
-        // cobra.MaximumNArgs(2) rejects more before RunE: the original prints that.
-        _ => return decline("more than two arguments"),
-    }
-    let esc = |c: &Config| {
-        config_rs::argbytes::has_escapes(&c.dsn.url)
-            || config_rs::argbytes::has_escapes(&c.doc_path)
-    };
-    if p.escaped && (esc(&c) || c2.as_ref().is_some_and(esc)) {
-        return decline("diff with a DSN or doc path that is not UTF-8 (TBLS_DSN, TBLS_DOC_PATH)");
+        // cobra.MaximumNArgs(2) (cobra-rs checks it before RunE).
+        _ => unreachable!("diff takes at most two arguments"),
     }
     let mut s = analyze(&c)?;
     c.modify_schema(&mut s)?;
-    let env = output_md_rs::GoEnv::process();
+    let mut env = output_md_rs::GoEnv::process();
+    // An escaped run: the DSNs (masked) and the doc paths are printed and walked as Go's
+    // bytes; the outputs read every escape as a byte (ADR-018, one convention).
+    env.escaped = p.escaped;
+    if p.escaped {
+        s.set_holds_go_bytes(true);
+    }
     let text = match c2.as_mut() {
         Some(c2) if doc_path.is_empty() => {
             let mut s2 = analyze(c2)?;
             c2.modify_schema(&mut s2)?;
+            if p.escaped {
+                s2.set_holds_go_bytes(true);
+            }
             output_md_rs::diff_schemas(&s, &s2, &c, c2, &env)?
         }
         _ if !doc_path.is_empty() => output_md_rs::diff_schema_and_docs(&doc_path, &s, &c, &env)?,
@@ -622,7 +630,8 @@ fn diff_inner(p: &Parsed) -> Result<Done, Fail> {
 
 /// `cmd/coverage.go`: `tbls coverage`.
 pub fn coverage(p: &Parsed) -> Answer {
-    finish(coverage_inner(p))
+    allow_go_bytes();
+    finish_run(p, coverage_inner(p))
 }
 
 fn coverage_inner(p: &Parsed) -> Result<Done, Fail> {
@@ -631,15 +640,16 @@ fn coverage_inner(p: &Parsed) -> Result<Done, Fail> {
     }
     let mut c = new_config(p)?;
     let options = coverage_rs::load_args(&p.args, &p.string("dsn")).map_err(Fail::Go)?;
-    escaped_guard(p, &["config", "dsn"], Some(&[0]))?;
     load(&mut c, &p.string("config"), &options)?;
     // getSchemaFromJSONorDSN runs ModifySchema on the DSN path; RunE runs it again, as Go does.
     let mut s = schema_from_json_or_dsn(&mut c)?;
     c.modify_schema(&mut s)?;
     let format = p.string("format");
+    // ADR-018: names that are not UTF-8 are Go's bytes (widths, JSON, the table).
+    let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
     let o = coverage_rs::output(&s, &format, coverage_rs::Style::from_process());
     Ok(Done {
-        stdout: o.stdout,
+        stdout: schema_rs::gostr::unescape_buffer(o.stdout),
         code: o.code,
         // `encoder.Encode(cover)`'s error is returned; the table prints with fmt.Printf.
         stdout_checked: format == "json",

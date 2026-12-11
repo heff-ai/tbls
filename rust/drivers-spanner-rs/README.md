@@ -22,7 +22,8 @@ Protobuf is hand-written (`src/proto.rs`, `src/pb.rs`): no protoc, no build scri
 are byte-identical to the Go client's (checked against recordings).
 
 Errors are `schema_rs::Error`: `Go(text)` is exactly Go's `err.Error()`; `Unsupported(why)`
-means "fall back to the Go original". The 16 hex digits of `randIDForProcess` in a requestID
+is left only for Go's recorded crashes (D7, `godiag`: Go's `panic:` line, exit 2) and what
+gcpauth / gohttp pass on; since wave 11 nothing falls back to Go. The 16 hex digits of `randIDForProcess` in a requestID
 are random per process (crypto/rand), as in Go.
 
 ## API
@@ -133,32 +134,47 @@ The 2 declines are `lint` with `unrelatedTable` on `types` and `rel` (two or mor
 tables: Go prints them in random map order). `diff bq:// span://` in one process is in the
 BigQuery front-door harness (`drivers-bq-rs/tests/probes/frontdoor.py --spanner`).
 
-## Unsupported (declines, never a silent difference)
+## Wave 11 (2026-12-11): what happens where the port used to decline
 
-- A result Value whose kind does not match its column type, or an ARRAY type without element
-  type: Go prints the protobuf with `%v` (protobuf-go's deliberately unstable text format).
-- `ResultSetMetadata` without `RowType` (Go panics: nil pointer).
-- Malformed protobuf in responses (truncation, wire-type mismatches, invalid UTF-8 strings),
-  CreateSession OK without a message.
-- gRPC/HTTP/2 transport anomalies: non-200 HTTP status, missing `grpc-status`, non-gRPC
-  content type, compressed messages other than gzip, stream reset / GOAWAY / broken
-  connection mid-RPC, non-HTTP/2 data on a TLS connection (on the emulator's plain connection
-  it is reproduced as grpc-go's connection failure), TLS servers not negotiating h2.
-- TLS certificate signed by an unknown authority (Go fails at once with grpc-go's
-  `connection error: desc = "transport: authentication handshake failed: …"` text; other TLS
-  failures are retried until the 30 s deadline, which is reproduced).
-- Environment: `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS=true` (DirectPath/ALTS),
-  `GOOGLE_SPANNER_EXPERIMENTAL_LOCATION_API=true`,
-  `SPANNER_ENABLE_AUTO_TAGGING=true`, `GRPC_GO_LOG_SEVERITY_LEVEL=WARNING|warning|INFO|info`
-  (grpc-go's channel diagnostics from several goroutines: subchannel reconnect loops with
-  jittered backoff, channel ids taken in a racy order), `GOOGLE_SDK_GO_EXPERIMENTAL_LOGGING`
-  (or `GOOGLE_SDK_GO_LOGGING`) `=true` with the logging level at warn or below (gax's
-  `gcp.client.request` warnings), a local time zone the port cannot read while logging, a non-default
-  `GOOGLE_CLOUD_UNIVERSE_DOMAIN`, non-UTF-8 values, `SPANNER_EMULATOR_HOST` with only a
-  scheme, proxies that are not `http://host:port` (SOCKS, `https://`, no port) or a proxy
-  configuration error (CGI rule).
-- Everything `crates/gcpauth` declines (mTLS/S2A, gdch, AWS/executable/X.509 external
-  accounts, EC keys, …) and the DSNs datasource-rs declines (no instance/database: Go panics).
+- A result Value whose kind does not match its column type: Go's `spanner: code =
+  "InvalidArgument" ... cannot use <prototext>(Kind: <type>) as String Value` (the prototext
+  as protobuf-go prints it for these values); an ARRAY type without element type:
+  `FAILED_PRECONDITION` `array type code:ARRAY is with nil array element type`.
+- `ResultSetMetadata` without `RowType`: Go's nil-pointer panic line, exit 2 (D7).
+- Malformed protobuf in responses: grpc-go's `grpc: failed to unmarshal the received message:
+  proto: cannot parse invalid wire-format data` (Internal); CreateSession OK without a message:
+  `Unknown` `unexpected EOF`, as the stream read reports it.
+- gRPC/HTTP/2 transport anomalies get grpc-go's statuses: non-200 HTTP status
+  (`HTTPStatusConvTab`, `unexpected HTTP status code received from server: N (text)`),
+  missing content type / non-gRPC content type, missing trailers, bad
+  `grpc-status-details-bin`, unknown compressors (`grpc: Decompressor is not installed for
+  grpc-encoding "x"`), truncated frames (`unexpected EOF`), a broken connection mid-RPC
+  (`Unavailable` `error reading from server: ...`), TLS without h2 (grpc-go's ALPN text), TLS
+  handshake failures (`connection error: desc = "transport: authentication handshake failed:
+  ..."`).
+- Environment:
+  - `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS=true`: DirectPath needs ALTS on GCE; off GCE (and
+    for the result tbls reads) the client uses the public endpoint, as the port does.
+  - `GOOGLE_SPANNER_EXPERIMENTAL_LOCATION_API=true`, `SPANNER_ENABLE_AUTO_TAGGING=true`:
+    accepted; neither changes the RPCs tbls makes or their results.
+  - `GRPC_GO_LOG_SEVERITY_LEVEL=WARNING|warning|INFO|info` with `GRPC_GO_LOG_VERBOSITY_LEVEL`
+    and `GRPC_GO_LOG_FORMATTER=json`: grpc-go's channel diagnostics (`src/grpclog.rs`):
+    channel/subchannel creation, resolver state (verbosity 2), state changes, picks, transport
+    failures and shutdown, in grpc-go's text and JSON forms. Go creates 4 channels from
+    concurrent goroutines (ids in a racy order) and retries failing subchannels with jittered
+    backoff; the port prints the lines for each channel in creation order and the retry lines
+    of the channel it dials (Go's count of retry lines varies from run to run).
+  - `GOOGLE_SDK_GO_EXPERIMENTAL_LOGGING` (or `GOOGLE_SDK_GO_LOGGING`) `=true` at warn or
+    below: gax's `gcp.client.request` warning on a failed call (`src/logging.rs`).
+  - Any local zone while logging (tbls-expr's `time.Local`), any
+    `GOOGLE_CLOUD_UNIVERSE_DOMAIN` (`spanner.<domain>:443`), values that are not UTF-8 (read
+    with U+FFFD; such a value cannot name a host Go would reach either), `SPANNER_EMULATOR_HOST`
+    with only a scheme (an empty target: grpc-go's dial error), any proxy scheme (grpc-go
+    CONNECTs to any proxy URL host, default port 443), a proxy configuration error (every dial
+    fails with grpc-go's `delegating_resolver` text).
+- Inherited from other crates (their owners close them): `crates/gcpauth` (mTLS/S2A, gdch,
+  AWS/executable/X.509 external accounts, EC keys, ...); datasource-rs DSNs without
+  instance/database are Go's panic (D7).
 
 Supported from the environment: `SPANNER_EMULATOR_HOST` (with `http://`, `https://`,
 `passthrough:///` prefixes), `SPANNER_OPTIMIZER_VERSION`,
@@ -198,6 +214,9 @@ it; `tests/fixtures/probes/wirecmp.py` and `logcmp.py` drop it from Go's side on
 - `GRPC_GO_LOG_SEVERITY_LEVEL` `""`/`ERROR`/`error` (the default) and every other value but
   WARNING/INFO (which switch grpc-go's logger off), with any `GRPC_GO_LOG_VERBOSITY_LEVEL`
   and `GRPC_GO_LOG_FORMATTER`: nothing is printed on the reproduced paths, as in Go.
+  WARNING/INFO: see wave 11 above (emulator, 2026-12-11: INFO 72 lines and INFO with
+  verbosity 99 308 lines, the same multiset of lines as Go after normalizing dates and
+  pointers).
 
 Proof: `tests/fixtures/probes/logcmp.py` (Go `./tbls` vs the front door): the emulator (5
 DSNs × 6 levels, 7 client-options variants, 6 gRPC logger variants, `diff` of two DSNs)

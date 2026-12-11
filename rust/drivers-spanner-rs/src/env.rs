@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use gcpauth::Env;
 
+use crate::Result;
 use crate::client::Config;
 use crate::grpc::Endpoint;
-use crate::Result;
 
 /// Go `strconv.ParseBool`.
 fn parse_bool(s: &str) -> Option<bool> {

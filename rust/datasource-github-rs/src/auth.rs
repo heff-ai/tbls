@@ -167,7 +167,10 @@ fn read_gh_config(env: &dyn Env) -> Option<Node> {
         maps.push(m);
     }
     let hosts = maps.pop().flatten();
-    let mut general = maps.pop().flatten().unwrap_or_else(|| Node::map(Vec::new()));
+    let mut general = maps
+        .pop()
+        .flatten()
+        .unwrap_or_else(|| Node::map(Vec::new()));
     if let Some(h) = hosts
         && !h.is_empty()
     {
@@ -504,12 +507,19 @@ mod tests {
             ("github.com:\n  users: [a, b]\n  oauth_token: t\n", "t"),
             ("github.com:\n  oauth_token: a\n  oauth_token: b\n", "a"),
         ] {
-            let mut e = env(&[("FILE:/h/.config/gh/hosts.yml", hosts), ("GH_HOST", "github.com")]);
+            let mut e = env(&[
+                ("FILE:/h/.config/gh/hosts.yml", hosts),
+                ("GH_HOST", "github.com"),
+            ]);
             e.0.insert("GH_HOST_WANT", "github.com");
             let got = detect(&e).map(|d| d.token);
             if want.is_empty() {
                 // An alias node has no content: no oauth_token, so no credentials.
-                assert_eq!(got, Err(Error::Go("no credentials found".into())), "{hosts:?}");
+                assert_eq!(
+                    got,
+                    Err(Error::Go("no credentials found".into())),
+                    "{hosts:?}"
+                );
             } else {
                 assert_eq!(got.unwrap(), want, "{hosts:?}");
             }

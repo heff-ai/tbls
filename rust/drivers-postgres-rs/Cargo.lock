@@ -301,16 +301,20 @@ dependencies = [
  "base64",
  "datasource-rs",
  "getrandom 0.4.4",
+ "godiag",
  "gohttp",
  "gonet",
  "goslog",
+ "gostdio",
  "gosys",
  "hmac",
+ "libc",
  "md-5",
  "regex",
  "schema-rs",
  "serde_json",
  "sha2",
+ "tbls-expr",
 ]
 
 [[package]]
@@ -503,6 +507,15 @@ name = "goslog"
 version = "0.1.0"
 dependencies = [
  "gojson",
+ "gostdio",
+]
+
+[[package]]
+name = "gostdio"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+ "libc",
 ]
 
 [[package]]
@@ -1181,6 +1194,13 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tbls-expr"
+version = "0.1.0"
+dependencies = [
+ "gosys",
 ]
 
 [[package]]

@@ -2,9 +2,23 @@
 //! for [`crate::gojson::check_type`] and field lookups.
 
 use crate::gojson::GoType::{
-    self, Any, Bool, Custom, Float, Int, Map, Ptr, Raw, Slice, Str, Struct,
+    self, Any, Bool, Either, Float, Int, Map, Ptr, Raw, Slice, Str, Struct,
 };
 use crate::gojson::StructDef;
+
+/// `snowflakeFileEncryption` (the PUT form of `encryptionWrapper`).
+pub static FILE_ENCRYPTION: StructDef = StructDef {
+    name: "snowflakeFileEncryption",
+    type_string: "gosnowflake.snowflakeFileEncryption",
+    fields: &[
+        ("queryStageMasterKey", Str),
+        ("queryId", Str),
+        ("smkId", Int("int64")),
+    ],
+};
+static FILE_ENCRYPTION_TYPE: GoType = Struct(&FILE_ENCRYPTION);
+static FILE_ENCRYPTION_SLICE: GoType =
+    Slice(&FILE_ENCRYPTION_TYPE, "[]gosnowflake.snowflakeFileEncryption");
 
 pub static NAME_VALUE_PARAMETER: StructDef = StructDef {
     name: "nameValueParameter",
@@ -216,7 +230,11 @@ pub static EXEC_RESPONSE_DATA: StructDef = StructDef {
         ("clientShowEncryptionParameter", Bool),
         (
             "encryptionMaterial",
-            Custom("gosnowflake.encryptionWrapper"),
+            Either(
+                &FILE_ENCRYPTION_SLICE,
+                &FILE_ENCRYPTION_TYPE,
+                "gosnowflake.encryptionWrapper",
+            ),
         ),
         ("presignedUrls", Slice(&Str, "[]string")),
         ("stageInfo", Struct(&STAGE_INFO)),

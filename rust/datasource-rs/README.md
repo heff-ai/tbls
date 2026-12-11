@@ -7,7 +7,8 @@ Rust port of tbls' DSN layer:
   preparation of `azuresql.go`, `mongo.go`, `aws.go`, `gcp.go` and `databricks.go` up
   to the point where they connect;
 - `datasource/ssl.go`: `dsn.tls` validation and the postgres / SQL Server query rewrite
-  (MySQL TLS registers a `crypto/tls` config with the Go driver: `Unsupported`);
+  (MySQL TLS registers a `crypto/tls` config with the MySQL driver crate through
+  `analyze_with_mysql_tls`);
 - `internal/dburlscheme`: the scheme registrations tbls applies to dburl;
 - `github.com/xo/dburl` v0.58.0: `Parse`, `URL.String`, `URL.Short`, `%#v` of a URL,
   `SchemeType` (file-system based), the scheme/alias table and the generators tbls
@@ -22,8 +23,35 @@ schema for `json://`, or what to open (`SqlTarget` with `DriverKind`, the `datab
 driver name, the driver DSN and the schema name; or the parameters of Azure SQL,
 MongoDB, DynamoDB, BigQuery, Spanner, Databricks, or the external driver binary).
 
-Every error is `Error::Go(msg)` (exactly Go's `err.Error()`) or `Error::Unsupported`
-(fall back to the Go original). See `tests/fixtures/README.md` for the proof.
+Every error is `Error::Go(msg)` (exactly Go's `err.Error()`); `Error::Unsupported` is left
+only for recorded Go crashes (D7, `godiag`), internal invariants and the two cross-crate
+cases below. See `tests/fixtures/README.md` for the proof.
+
+## Wave 11 (2026-12-11): nothing falls back to Go
+
+- `http(s)://` and `github://` without `dsn.tls` are `Analysis::HttpResource` /
+  `Analysis::GitHubContent` (the caller runs them; cmd-rs does before calling `analyze`).
+- Non-ASCII DSN keys and values: Go's `strings.ToUpper` / `ToLower` (simple case mappings,
+  `src/gocase.rs`, Go 1.27.3's `unicode.CaseRanges`, Unicode 17): `dynamodb://r?aws_é=1` sets
+  `AWS_É`; SQL Server keys and `encrypt` fold as in Go.
+- `strconv.Quote` with Go's `IsPrint` tables (`gojson::quote`) everywhere (`%q`, `%#v`).
+- Bracketed hosts: `netip.ParseAddr` with Go's texts (`invalid host: ParseAddr("1::2::3"):
+  multiple :: in address (at ":3")`).
+- `%#v` of a `*dburl.URL` with user info prints the fixed placeholder
+  `(*url.Userinfo)(0xc000010000)` where Go prints a heap address (G).
+- `json://` on a FIFO, character device or socket (`json://<(cmd)`, `/dev/stdin`): read like
+  `json.Decoder` reads it, up to the end of the first value (no wait for the writer to close).
+- Open/stat/read errors: every errno worded with gosys' table.
+- External drivers on windows (`safeexec.LookPath` with `PATHEXT`), and a `PATH` that is not
+  UTF-8 searched byte for byte (U+10FF80.. escapes as in `config_rs::argbytes`).
+- `dburl.Parse` recursion is bounded (every chain ends within three steps; Go's fate past the
+  guard would be its stack overflow, D7).
+
+Left as `Unsupported` (need other crates; reported to the orchestrator): a percent-encoded
+byte sequence that is not UTF-8 (`%FF`; Go keeps raw bytes in the driver DSN: the drivers
+take UTF-8 strings), and a `tbls-driver-*` found in a `PATH` directory whose name is not UTF-8
+(cmd-rs / goexec run UTF-8 paths). `analyze` / `analyze_with_path` without the MySQL TLS
+registration (library callers only) is an internal error.
 
 ## Wave 9 (2026-12-11): Go panics and map order
 

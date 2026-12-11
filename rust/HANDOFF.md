@@ -312,6 +312,11 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   databases), `w11_open.rs`, strict `open.rs` (2,361, 0 declined). Needs approval: SQL other
   than PRAGMA via spliced names, PRAGMA setters, an fts5 config view, and the files Go writes
   (journal_mode/auto_vacuum conversions, WAL checkpoint, empty-file page 1).
+  P4 verifier: a DSN query value that is not UTF-8 no longer declines in the driver
+  (`open::go_parse_query`, test `query_values_that_are_not_utf8`). Cross-package blockers
+  before app lift: `datasource_rs::dburl` declines such queries first, and no command calls
+  `schema_rs::gostr::allow_go_bytes(true)`, so a SQLite schema with non-UTF-8 text still falls
+  back to Go in every command (Go succeeds there).
 - Wave 11 package P11 (2026-12-11; drivers-databricks-rs; ledger section P11): no Go fallback
   left (`Error::Unsupported` only for recorded Go panics). DSN driver options (incl. the
   user's `userAgentEntry`), session parameters in key order (D8), Reyden/`useKernel` as Go's
@@ -325,6 +330,14 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   SDK unmarshal errors end before Go's request dump (random traceparent). Open (shared
   crates): Go's `doc`/`diff`/`out -t xlsx` panic on an FK to a table that is not analyzed
   (schema-rs + outputs). Tests `tests/closures.rs`, `tests/u2m.rs`, replay fixtures updated.
+
+- Wave 11 package P12 (2026-12-11; drivers-bq-rs, drivers-spanner-rs, datasource-rs,
+  datasource-http-rs, datasource-github-rs; ledger section P12): no Go fallback left except
+  Go-crash sites (godiag, D7) and two sites waiting for byte DSNs/paths in cmd-rs (P1):
+  `%FF` percent-decoding and a non-UTF-8 PATH directory. New: gh config in full YAML
+  (vendored libyaml-safer with yaml.v3's scanner), GitHub App auth, BigQuery redirects and
+  project detection, grpc-go WARNING/INFO logs and gax warnings for Spanner,
+  `Analysis::HttpResource` / `GitHubContent` (cmd-rs should route them).
 
 ## User-configurable logging (ADR-019), 2026-12-10
 

@@ -66,22 +66,26 @@ pub fn print_error(mut stdout: Vec<u8>, message: &[u8], stdout_checked: bool) ->
 impl From<schema_rs::Error> for Fail {
     fn from(e: schema_rs::Error) -> Self {
         match e {
-            schema_rs::Error::Go(m) => {
-                godiag::debug::raised(&m);
-                Fail::Go(m)
-            }
+            schema_rs::Error::Go(m) => go_fail(m),
             schema_rs::Error::Unsupported(r) => Fail::Decline(r),
         }
     }
 }
 
+/// A Go error text. ADR-018: a database's text that is not UTF-8 is carried as escapes
+/// (`schema_rs::gostr`), so a message holding them is Go's bytes.
+fn go_fail(m: String) -> Fail {
+    godiag::debug::raised(&m);
+    if schema_rs::gostr::go_bytes_allowed() && schema_rs::gostr::has_escapes(&m) {
+        return Fail::GoBytes(schema_rs::gostr::unescape(&m).into_owned());
+    }
+    Fail::Go(m)
+}
+
 impl From<datasource_rs::Error> for Fail {
     fn from(e: datasource_rs::Error) -> Self {
         match e {
-            datasource_rs::Error::Go(m) => {
-                godiag::debug::raised(&m);
-                Fail::Go(m)
-            }
+            datasource_rs::Error::Go(m) => go_fail(m),
             datasource_rs::Error::Unsupported(r) => Fail::Decline(r),
         }
     }

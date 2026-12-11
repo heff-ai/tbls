@@ -35,7 +35,7 @@ fn hmac(key: &[u8], parts: &[&[u8]]) -> Vec<u8> {
 
 /// `scram.Client`.
 pub struct Client {
-    user: String,
+    user: Vec<u8>,
     pass: Vec<u8>,
     step: u8,
     out: Vec<u8>,
@@ -47,9 +47,14 @@ pub struct Client {
 
 impl Client {
     pub fn new(user: &str, pass: &str) -> Client {
+        Client::new_bytes(user.as_bytes(), pass.as_bytes())
+    }
+
+    /// [`Client::new`] with Go's bytes (a password need not be UTF-8).
+    pub fn new_bytes(user: &[u8], pass: &[u8]) -> Client {
         Client {
-            user: user.to_string(),
-            pass: pass.as_bytes().to_vec(),
+            user: user.to_vec(),
+            pass: pass.to_vec(),
             step: 0,
             out: Vec::new(),
             err: None,
@@ -99,8 +104,13 @@ impl Client {
             self.client_nonce = b64().encode(buf).into_bytes();
         }
         self.auth_msg.extend_from_slice(b"n=");
-        let escaped = self.user.replace('=', "=3D").replace(',', "=2C");
-        self.auth_msg.extend_from_slice(escaped.as_bytes());
+        for &b in &self.user {
+            match b {
+                b'=' => self.auth_msg.extend_from_slice(b"=3D"),
+                b',' => self.auth_msg.extend_from_slice(b"=2C"),
+                b => self.auth_msg.push(b),
+            }
+        }
         self.auth_msg.extend_from_slice(b",r=");
         self.auth_msg.extend_from_slice(&self.client_nonce);
         self.out.extend_from_slice(b"n,,");
@@ -184,7 +194,7 @@ impl Client {
         if ise {
             return Err(format!(
                 "SCRAM-SHA-256 authentication error: {}",
-                String::from_utf8_lossy(&fields[0][2..])
+                crate::pq::go_text(&fields[0][2..])
             ));
         } else if !isv {
             return Err(format!(

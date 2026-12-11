@@ -1,43 +1,28 @@
-//! Go `database/sql` `Rows.Scan` of lib/pq text-format values into the destination types
-//! tbls' driver uses, with database/sql's error texts.
+//! Go `database/sql` `Rows.Scan` of the `driver.Value`s lib/pq decoded
+//! ([`crate::pq::value`]) into the destination types tbls' driver uses, with database/sql's
+//! error texts (`convertAssign`).
 
 use schema_rs::Result;
 
 use crate::pq::array::{scan_null_string_array, scan_string_array};
 use crate::pq::conn::Rows;
-use crate::pq::strconv::parse_uint;
-use crate::pq::{go, quote, unsupported};
-
-/// Types lib/pq's `textDecode` turns into something other than `[]byte`/`string`
-/// (bytea, timestamps, dates, times, bool, integers, floats).
-const DECODED_OIDS: &[u32] = &[17, 1184, 1114, 1082, 1083, 1266, 16, 20, 23, 21, 700, 701];
+use crate::pq::value::{self, Value};
+use crate::pq::{go, quote};
 
 /// One row of a result, scanned like `rows.Scan(...)`.
 pub struct Row<'a> {
     rows: &'a Rows,
-    row: &'a [Option<Vec<u8>>],
+    row: &'a [Value],
 }
 
 impl<'a> Row<'a> {
     /// `rows.Scan` with `ndest` destinations.
-    pub fn new(rows: &'a Rows, row: &'a [Option<Vec<u8>>], ndest: usize) -> Result<Self> {
-        // lib/pq's `rows.Next` decodes every column before `Scan` runs: an empty `bool`
-        // value is `s[0]` of an empty slice, and Go panics with a stack trace.
-        for (c, v) in rows.columns.iter().zip(row) {
-            if c.oid == 16 && v.as_deref().is_some_and(<[u8]>::is_empty) {
-                return Err(unsupported(
-                    "an empty bool value (lib/pq's textDecode panics)",
-                ));
-            }
-        }
+    pub fn new(rows: &'a Rows, row: &'a [Value], ndest: usize) -> Result<Self> {
         if rows.columns.len() != ndest {
             return Err(go(format!(
                 "sql: expected {} destination arguments in Scan, not {ndest}",
                 rows.columns.len()
             )));
-        }
-        if row.len() != ndest {
-            return Err(unsupported("DataRow width differs from RowDescription"));
         }
         Ok(Row { rows, row })
     }
@@ -50,108 +35,66 @@ impl<'a> Row<'a> {
             .unwrap_or("")
     }
 
-    fn oid(&self, i: usize) -> u32 {
-        self.rows.columns.get(i).map(|c| c.oid).unwrap_or(0)
+    fn val(&self, i: usize) -> &'a Value {
+        static NIL: Value = Value::Nil;
+        self.row.get(i).unwrap_or(&NIL)
     }
 
-    fn val(&self, i: usize) -> Option<&'a [u8]> {
-        self.row.get(i).and_then(|v| v.as_deref())
-    }
-
-    fn scan_err(&self, i: usize, msg: &str) -> Result<schema_rs::Error> {
-        Ok(go(format!(
+    fn scan_err(&self, i: usize, msg: &str) -> schema_rs::Error {
+        go(format!(
             "sql: Scan error on column index {i}, name {}: {msg}",
-            quote(self.name(i))?
-        )))
-    }
-
-    fn text(&self, i: usize) -> Result<Option<String>> {
-        if DECODED_OIDS.contains(&self.oid(i)) {
-            return Err(unsupported(format!(
-                "column {i} has a type lib/pq decodes (oid {})",
-                self.oid(i)
-            )));
-        }
-        match self.val(i) {
-            None => Ok(None),
-            Some(b) => String::from_utf8(b.to_vec())
-                .map(Some)
-                .map_err(|_| unsupported("value is not UTF-8")),
-        }
+            quote(self.name(i)).unwrap_or_default()
+        ))
     }
 
     /// Into a `string`.
     pub fn string(&self, i: usize) -> Result<String> {
-        match self.text(i)? {
-            Some(s) => Ok(s),
-            None => Err(self.scan_err(i, "converting NULL to string is unsupported")?),
-        }
+        value::to_string(self.val(i))
+            .ok_or_else(|| self.scan_err(i, "converting NULL to string is unsupported"))
     }
 
     /// Into a `sql.NullString` (`None` is not Valid).
     pub fn null_string(&self, i: usize) -> Result<Option<String>> {
-        self.text(i)
+        Ok(value::to_string(self.val(i)))
     }
 
     /// Into a `uint64` (from the text of an `oid`).
     pub fn uint64(&self, i: usize) -> Result<u64> {
-        match self.text(i)? {
-            Some(s) => {
-                // database/sql `convertAssign`: `strconv.ParseUint(s, 10, 64)`, then
-                // "converting driver.Value type %T (%q) to a uint64: %v" with `strconvErr`.
-                let why = match parse_uint("ParseUint", &s, 64)? {
-                    Ok(n) => return Ok(n),
-                    Err(e) if e.ends_with(": value out of range") => "value out of range",
-                    Err(_) => "invalid syntax",
-                };
-                // lib/pq returns `string` for char, varchar and text, `[]byte` otherwise.
-                let ty = if matches!(self.oid(i), 18 | 25 | 1043) {
-                    "string"
-                } else {
-                    "[]uint8"
-                };
-                Err(self.scan_err(
-                    i,
-                    &format!(
-                        "converting driver.Value type {ty} ({}) to a uint64: {why}",
-                        quote(&s)?
-                    ),
-                )?)
-            }
-            None => Err(self.scan_err(i, "converting NULL to uint64 is unsupported")?),
-        }
+        value::to_uint64(self.val(i)).map_err(|e| self.scan_err(i, &e))
     }
 
-    /// Into a `bool` (lib/pq decodes a `bool` column as `s[0] == 't'`).
+    /// Into a `bool` (`driver.Bool.ConvertValue`).
     pub fn bool(&self, i: usize) -> Result<bool> {
-        if self.oid(i) != 16 {
-            return Err(unsupported("bool scan of a non-bool column"));
-        }
+        value::to_bool(self.val(i)).map_err(|e| self.scan_err(i, &e))
+    }
+
+    /// The `[]byte`/`string` a `pq.Array` scanner parses; `Ok(None)` for NULL.
+    fn array_src(&self, i: usize, dest: &str) -> Result<Option<&'a [u8]>> {
         match self.val(i) {
-            Some(b) => Ok(b.first() == Some(&b't')),
-            None => Err(unsupported("bool scan of NULL")),
+            Value::Nil => Ok(None),
+            Value::Bytes(b) | Value::Str(b) => Ok(Some(b)),
+            v => Err(self.scan_err(
+                i,
+                &format!("pq: cannot convert {} to {dest}", v.go_type()),
+            )),
         }
     }
 
     /// Into `pq.Array(&[]sql.NullString)`; `None` is SQL NULL (a nil slice).
     pub fn null_string_array(&self, i: usize) -> Result<Option<Vec<Option<String>>>> {
-        if DECODED_OIDS.contains(&self.oid(i)) {
-            return Err(unsupported("array scan of a decoded type"));
-        }
-        scan_null_string_array(self.val(i)).map_err(|e| self.wrap(i, e))
+        let src = self.array_src(i, "[]sql.NullString")?;
+        scan_null_string_array(src).map_err(|e| self.wrap(i, e))
     }
 
     /// Into `pq.Array(&[]string)`; `None` is SQL NULL (a nil slice).
     pub fn string_array(&self, i: usize) -> Result<Option<Vec<String>>> {
-        if DECODED_OIDS.contains(&self.oid(i)) {
-            return Err(unsupported("array scan of a decoded type"));
-        }
-        scan_string_array(self.val(i)).map_err(|e| self.wrap(i, e))
+        let src = self.array_src(i, "StringArray")?;
+        scan_string_array(src).map_err(|e| self.wrap(i, e))
     }
 
     fn wrap(&self, i: usize, e: schema_rs::Error) -> schema_rs::Error {
         match e {
-            schema_rs::Error::Go(m) => self.scan_err(i, &m).unwrap_or_else(|e| e),
+            schema_rs::Error::Go(m) => self.scan_err(i, &m),
             u => u,
         }
     }
@@ -161,16 +104,26 @@ impl<'a> Row<'a> {
 mod tests {
     use super::*;
     use crate::pq::conn::Column;
+    use crate::pq::value::Session;
 
-    fn scan_oid(typ: u32, v: Option<&[u8]>) -> std::result::Result<u64, String> {
-        let rows = Rows {
+    fn rows_of(typ: u32, v: Option<&[u8]>) -> Rows {
+        let ps = Session::default();
+        Rows {
             columns: vec![Column {
                 name: "oid".into(),
                 oid: typ,
+                format: 0,
             }],
-            rows: vec![vec![v.map(<[u8]>::to_vec)]],
-            err: None,
-        };
+            rows: vec![vec![match v {
+                None => Value::Nil,
+                Some(b) => value::decode(&ps, b, typ, false).unwrap(),
+            }]],
+            ..Default::default()
+        }
+    }
+
+    fn scan_oid(typ: u32, v: Option<&[u8]>) -> std::result::Result<u64, String> {
+        let rows = rows_of(typ, v);
         match Row::new(&rows, &rows.rows[0], 1).and_then(|r| r.uint64(0)) {
             Ok(n) => Ok(n),
             Err(schema_rs::Error::Go(m)) => Err(m),
@@ -196,21 +149,16 @@ mod tests {
                 "{p} []uint8 (\"18446744073709551616\") to a uint64: value out of range"
             ))
         );
-        // strconv.ParseUint reports the overflow before it reaches the bad byte.
-        assert_eq!(
-            scan_oid(26, Some(b"99999999999999999999x")),
-            Err(format!(
-                "{p} []uint8 (\"99999999999999999999x\") to a uint64: value out of range"
-            ))
-        );
-        assert_eq!(
-            scan_oid(26, Some(b"")),
-            Err(format!("{p} []uint8 (\"\") to a uint64: invalid syntax"))
-        );
         // lib/pq hands text and varchar over as string.
         assert_eq!(
             scan_oid(25, Some(b"x")),
             Err(format!("{p} string (\"x\") to a uint64: invalid syntax"))
+        );
+        // int8 (Redshift, Cockroach) is decoded into an int64 first.
+        assert_eq!(scan_oid(20, Some(b"42")), Ok(42));
+        assert_eq!(
+            scan_oid(20, Some(b"-1")),
+            Err(format!("{p} int64 (\"-1\") to a uint64: invalid syntax"))
         );
         assert_eq!(
             scan_oid(26, None),
@@ -221,47 +169,40 @@ mod tests {
         );
     }
 
-    /// lib/pq's `textDecode` reads `s[0] == 't'` for every bool column in `rows.Next`:
-    /// any first byte but `t` is false, and an empty value panics in Go (declined, even
-    /// when an earlier column would fail to scan).
     #[test]
-    fn bool_decode_like_lib_pq() {
-        let rows = |v: &[u8]| Rows {
-            columns: vec![
-                Column {
-                    name: "n".into(),
-                    oid: 19,
-                },
-                Column {
-                    name: "b".into(),
-                    oid: 16,
-                },
-            ],
-            rows: vec![vec![None, Some(v.to_vec())]],
-            err: None,
+    fn decoded_types_into_strings() {
+        let s = |typ: u32, v: &[u8]| {
+            let r = rows_of(typ, Some(v));
+            Row::new(&r, &r.rows[0], 1).and_then(|row| row.string(0))
         };
-        for (v, want) in [
-            (&b"t"[..], true),
-            (b"true", true),
-            (b"f", false),
-            (b"x", false),
-            (b"T", false),
-        ] {
-            let r = rows(v);
-            assert_eq!(
-                Row::new(&r, &r.rows[0], 2).and_then(|row| row.bool(1)).ok(),
-                Some(want)
-            );
-        }
-        let r = rows(b"");
-        assert!(matches!(
-            Row::new(&r, &r.rows[0], 2),
-            Err(schema_rs::Error::Unsupported(_))
-        ));
-        // before database/sql's destination count check
-        assert!(matches!(
-            Row::new(&r, &r.rows[0], 5),
-            Err(schema_rs::Error::Unsupported(_))
-        ));
+        assert_eq!(s(16, b"t").unwrap(), "true");
+        assert_eq!(s(23, b"7").unwrap(), "7");
+        assert_eq!(s(701, b"1.5").unwrap(), "1.5");
+        assert_eq!(s(17, b"\\x6869").unwrap(), "hi");
+        assert_eq!(
+            s(1184, b"2024-05-06 07:08:09+00").unwrap(),
+            "2024-05-06T07:08:09Z"
+        );
+    }
+
+    #[test]
+    fn bool_scans_like_database_sql() {
+        let b = |typ: u32, v: Option<&[u8]>| {
+            let r = rows_of(typ, v);
+            Row::new(&r, &r.rows[0], 1).and_then(|row| row.bool(0))
+        };
+        // lib/pq's textDecode reads `s[0] == 't'`.
+        assert_eq!(b(16, Some(b"t")).ok(), Some(true));
+        assert_eq!(b(16, Some(b"x")).ok(), Some(false));
+        // a text column through strconv.ParseBool
+        assert_eq!(b(25, Some(b"true")).ok(), Some(true));
+        assert_eq!(
+            b(25, Some(b"yes")).err().map(|e| e.to_string()),
+            Some("sql: Scan error on column index 0, name \"oid\": sql/driver: couldn't convert \"yes\" into type bool".into())
+        );
+        assert_eq!(
+            b(16, None).err().map(|e| e.to_string()),
+            Some("sql: Scan error on column index 0, name \"oid\": sql/driver: couldn't convert <nil> (<nil>) into type bool".into())
+        );
     }
 }

@@ -19,7 +19,7 @@ use crate::{Done, Env, Outcome, SchemaLoader};
 #[allow(dead_code)]
 mod cmdutil;
 
-use cmdutil::{Outcome as WhenOutcome, pick, when_outcome};
+use cmdutil::{pick, when_outcome_bytes};
 
 /// Root's flags have no `NoOptDefVal` at `Find` time (its help flag is added later), so
 /// every `--name` without `=` and every two-character `-x` is taken to have a value.
@@ -174,18 +174,24 @@ pub fn execute_words(
 ) -> Outcome {
     // cobra reads os.Args[1:] unless the program is named `cobra.test`.
     let Some((program, args)) = argv.split_first() else {
-        return Outcome::Decline("no program name in argv".into());
+        // An empty argv (execve with argc 0; Linux 5.18+ passes `[""]` instead, so this is
+        // other systems): `filepath.Base(os.Args[0])` in cobra's ExecuteC panics. Go's first
+        // line and exit 2 (ADR-024, recorded with godiag::crash; the front door prints it).
+        return Outcome::Decline(godiag::crash::index_out_of_range(0, 0));
     };
-    if program.rsplit(|&c| c == b'/').next() == Some(b"cobra.test".as_slice()) {
-        return Outcome::Decline("a binary named cobra.test ignores its arguments".into());
-    }
+    // filepath.Base(os.Args[0]) == "cobra.test": c.args (nil) is used, i.e. no arguments.
+    let is_sep = |c: &u8| *c == b'/' || (cfg!(windows) && *c == b'\\');
+    let base = program
+        .split(is_sep)
+        .rfind(|p| !p.is_empty())
+        .unwrap_or_default();
+    let args: &[Vec<u8>] = if base == b"cobra.test" { &[] } else { args };
     match find(args) {
         Found::Complete(name, args) => {
-            if escaped {
-                return Outcome::Decline("__complete with words that are not UTF-8".into());
-            }
-            let args: Vec<String> = args.iter().map(|a| text(a, false)).collect();
-            complete_run(&name, &args, env)
+            // In an escaped run the words hold escapes (`config_rs::argbytes`); the
+            // completion compares and prints Go's bytes.
+            let args: Vec<String> = args.iter().map(|a| text(a, escaped)).collect();
+            complete_run(&name, &args, escaped, env)
         }
         Found::Root(args) => root_run(&args, escaped, env, loader),
         Found::Sub(cmd, args) => execute_sub(&cmd, &args, escaped, env),
@@ -289,12 +295,11 @@ fn help_run(parsed: &Parsed) -> Outcome {
 /// The `__complete` command: `MinimumNArgs(1)`, then its `Run`. What it prints on stderr
 /// before the completions (`CompErrorln`) is written here; the returned [`Done`] carries the
 /// completions and then the directive line's stderr text (`stdout_first`), in cobra's order.
-fn complete_run(name: &str, args: &[String], env: &Env) -> Outcome {
+fn complete_run(name: &str, args: &[String], escaped: bool, env: &Env) -> Outcome {
     if args.is_empty() {
         return print_error(env, "requires at least 1 arg(s), only received 0");
     }
-    match complete::complete(name, args, env, &env.complete) {
-        complete::Answer::Decline(r) => Outcome::Decline(r),
+    match complete::complete(name, args, escaped, env, &env.complete) {
         complete::Answer::Done(d) => Outcome::Done(d),
         complete::Answer::Completed(c) => {
             // fmt.Fprint ignores write errors (EPIPE on fd 1 or 2 kills).
@@ -339,14 +344,12 @@ fn completion_run(parsed: &Parsed, env: &Env) -> Outcome {
         Ok(()) => stdout(Vec::new(), 0),
         // errors.WithStack(*PathError): "open <path>: <errno text>".
         Err(CreateError::Open(e)) => match gosys::oserror::path_error_any("open", &path, &e) {
-            Ok(text) => print_error_bytes(env, &bytes(&text, escaped)),
-            Err(_) => Outcome::Decline(format!("os.Create {path}: {e}")),
+            Ok(text) | Err(text) => print_error_bytes(env, &bytes(&text, escaped)),
         },
         // The generator's `buf.WriteTo(f)` error (a partial write before it stays in the
         // file): errors.WithStack(*PathError), "write <path>: <errno text>".
         Err(CreateError::Write(e)) => match gosys::oserror::path_error_any("write", &path, &e) {
-            Ok(text) => print_error_bytes(env, &bytes(&text, escaped)),
-            Err(_) => Outcome::Decline(format!("write {path}: {e}")),
+            Ok(text) | Err(text) => print_error_bytes(env, &bytes(&text, escaped)),
         },
     }
 }
@@ -378,14 +381,13 @@ fn root_run(raw: &[Vec<u8>], escaped: bool, env: &Env, loader: &mut dyn SchemaLo
     let (config_path, args) = pick(&args, &["-c".to_string(), "--config".to_string()]);
     let (when, args) = pick(&args, &["--when".to_string()]);
     let (dsn, args) = pick(&args, &["--dsn".to_string()]);
-    if escaped && config_rs::argbytes::has_escapes(&when) {
-        return Outcome::Decline("--when that is not UTF-8".into());
-    }
-    match when_outcome(&when) {
-        WhenOutcome::Bool(true) => {}
-        WhenOutcome::Bool(false) => return stdout(Vec::new(), 0),
-        WhenOutcome::Error(m) => return print_error(env, &m),
-        WhenOutcome::Unsupported(r) => return Outcome::Decline(r),
+    // Go's bytes of the expression (an escaped run's may not be UTF-8).
+    match when_outcome_bytes(&bytes(&when, escaped)) {
+        tbls_expr::BytesOutcome::Bool(true) => {}
+        tbls_expr::BytesOutcome::Bool(false) => return stdout(Vec::new(), 0),
+        tbls_expr::BytesOutcome::Error(m) => return print_error_bytes(env, &m),
+        // A Go panic recorded with godiag::crash: the front door prints it (ADR-024).
+        tbls_expr::BytesOutcome::Crash(r) => return Outcome::Decline(r),
     }
     let Some(sub_cmd) = args.first() else {
         // cmd.Println(cmd.UsageString()): usage and an extra newline on stderr.

@@ -210,4 +210,3 @@ fn parse_ipv6(input: &str) -> Result<std::result::Result<Addr, String>> {
     }
     Ok(Ok(Addr::V6(ip, zone.to_string())))
 }
-

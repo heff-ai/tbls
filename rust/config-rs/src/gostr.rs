@@ -121,8 +121,13 @@ pub(crate) fn decode_rune(s: &[u8]) -> (char, usize) {
 
 /// Go `strconv.Unquote`. Returns the raw bytes (which may be invalid UTF-8), or `None` on
 /// `ErrSyntax`.
+#[cfg(test)]
 pub(crate) fn go_unquote(s: &str) -> Option<Vec<u8>> {
-    let inb = s.as_bytes();
+    go_unquote_bytes(s.as_bytes())
+}
+
+/// [`go_unquote`] of Go's bytes.
+pub(crate) fn go_unquote_bytes(inb: &[u8]) -> Option<Vec<u8>> {
     if inb.len() < 2 {
         return None;
     }

@@ -247,8 +247,14 @@ pub(crate) fn repair_key(input: &str) -> String {
             "-----END OPENSSH PRIVATE KEY-----",
             "-----END_OPENSSH_PRIVATE_KEY-----",
         ),
-        ("-----BEGIN RSA PRIVATE KEY-----", "-----BEGIN_RSA_PRIVATE_KEY-----"),
-        ("-----END RSA PRIVATE KEY-----", "-----END_RSA_PRIVATE_KEY-----"),
+        (
+            "-----BEGIN RSA PRIVATE KEY-----",
+            "-----BEGIN_RSA_PRIVATE_KEY-----",
+        ),
+        (
+            "-----END RSA PRIVATE KEY-----",
+            "-----END_RSA_PRIVATE_KEY-----",
+        ),
         (" ", "\n"),
         (
             "-----BEGIN_OPENSSH_PRIVATE_KEY-----",
@@ -258,8 +264,14 @@ pub(crate) fn repair_key(input: &str) -> String {
             "-----END_OPENSSH_PRIVATE_KEY-----",
             "-----END OPENSSH PRIVATE KEY-----",
         ),
-        ("-----BEGIN_RSA_PRIVATE_KEY-----", "-----BEGIN RSA PRIVATE KEY-----"),
-        ("-----END_RSA_PRIVATE_KEY-----", "-----END RSA PRIVATE KEY-----"),
+        (
+            "-----BEGIN_RSA_PRIVATE_KEY-----",
+            "-----BEGIN RSA PRIVATE KEY-----",
+        ),
+        (
+            "-----END_RSA_PRIVATE_KEY-----",
+            "-----END RSA PRIVATE KEY-----",
+        ),
     ];
     // Replacer: left to right, the first old string (in argument order) matching at a
     // position wins; no overlaps.
@@ -404,7 +416,11 @@ fn link_pages(link: &str) -> (i64, i64) {
             .unwrap_or_default();
         let get = |k: &str| gohttp::url::values_get(&q, k).to_string();
         let (mut page, since) = (get("page"), get("since"));
-        if page.is_empty() && get("before").is_empty() && get("after").is_empty() && since.is_empty() {
+        if page.is_empty()
+            && get("before").is_empty()
+            && get("after").is_empty()
+            && since.is_empty()
+        {
             continue;
         }
         if !since.is_empty() && page.is_empty() {

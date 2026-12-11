@@ -2,16 +2,14 @@
 //! `sslCertificateAuthority`, `sslAppendIntermediates`) and `pqutil.SSLKeyPermissions`, on
 //! `gohttp`'s ports of Go's `crypto/tls` and `crypto/x509`.
 //!
-//! Not reproduced (`Unsupported`): renegotiation requests from the server (lib/pq sets
-//! `RenegotiateFreelyAsClient`; PostgreSQL 9.5+ never renegotiates), and whatever `gohttp`
-//! declines (TLS below 1.2, key types the RustCrypto provider lacks, ...).
+//! What `gohttp` answers `Unsupported` itself is passed on unchanged (that crate's sites).
 
 use gohttp::tls;
 use gohttp::x509::CertPool;
 use schema_rs::{Error, Result};
 
 use crate::pq::config::{Config, Env, pq_home};
-use crate::pq::{go, unsupported};
+use crate::pq::{crash, go};
 
 /// What lib/pq's upgrade function does: `tls.Client(conn, cfg)` and, for verify-ca (or
 /// require with a root certificate), a handshake and a chain check without host name.
@@ -31,7 +29,8 @@ pub(crate) fn from_http(e: gohttp::Error) -> Error {
 fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
     match gosys::oserror::path_error_any(op, path, e) {
         Ok(t) => go(t),
-        Err(r) => unsupported(r),
+        // No errno (an error the OS layer made itself): Go's `op path: err` shape.
+        Err(_) => go(format!("{op} {path}: {e}")),
     }
 }
 
@@ -44,7 +43,7 @@ fn not_exists(e: &std::io::Error) -> bool {
 fn read_file(path: &str) -> Result<Vec<u8>> {
     gosys::osfile::read_file(path).map_err(|e| match e {
         gosys::osfile::FileError::Go(t) => go(t),
-        gosys::osfile::FileError::Unsupported(r) => unsupported(r),
+        gosys::osfile::FileError::Unsupported(r) => go(format!("open {path}: {r}")),
     })
 }
 
@@ -105,7 +104,8 @@ pub(crate) fn tls_upgrade(cfg: &Config, mode: &str, env: &Env) -> Result<Option<
             verify_ca_only = true;
         }
         "verify-full" => t.server_name = cfg.host.clone(),
-        m => return Err(unsupported(format!("sslmode {m}"))),
+        // NewConfig accepts no other mode (lib/pq: `default: panic("unreachable")`).
+        _ => return Err(crash("unreachable")),
     }
     (t.min_version, t.max_version) = cfg.ssl_protocol_versions();
     if cfg.ssl_sni {
@@ -192,12 +192,10 @@ fn intermediates(pem: &[u8]) -> Result<Vec<Vec<u8>>> {
         if block.type_ != "CERTIFICATE" {
             continue;
         }
-        // Go skips what `x509.ParseCertificate` rejects; this parser may reject more.
-        let c = gohttp::x509::parse_certificate(&block.bytes).map_err(|e| {
-            unsupported(format!(
-                "sslrootcert certificate the port cannot parse: {e}"
-            ))
-        })?;
+        // Go skips what `x509.ParseCertificate` rejects.
+        let Ok(c) = gohttp::x509::parse_certificate(&block.bytes) else {
+            continue;
+        };
         if c.is_ca && c.raw_issuer != c.raw_subject {
             out.push(block.bytes);
         }

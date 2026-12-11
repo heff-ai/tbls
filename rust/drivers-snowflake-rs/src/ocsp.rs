@@ -341,6 +341,8 @@ impl Validator {
         let res = crate::rest::retry_execute(
             &t,
             &self.rand,
+            &self.logger,
+            None,
             "GET",
             u,
             &[],
@@ -504,6 +506,8 @@ impl Validator {
         let res = match crate::rest::retry_execute(
             &t,
             &self.rand,
+            &self.logger,
+            None,
             "POST",
             u,
             &headers,

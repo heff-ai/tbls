@@ -398,13 +398,16 @@ dependencies = [
  "core-foundation-sys",
  "datasource-rs",
  "getrandom 0.2.17",
+ "godiag",
  "goexec",
  "gohttp",
  "gojson",
  "gonet",
  "goslog",
+ "gostdio",
  "gosys",
  "miniz_oxide",
+ "nix",
  "regex",
  "rsa 0.9.10",
  "schema-rs",
@@ -628,6 +631,7 @@ name = "goslog"
 version = "0.1.0"
 dependencies = [
  "gojson",
+ "gostdio",
 ]
 
 [[package]]

@@ -55,8 +55,20 @@ fn parse_int(s: &str) -> Result<i64> {
     }
 }
 
-/// `extractTimestamp`: (sec, nsec).
+/// `extractTimestamp`: (sec, nsec), with its debug lines.
 fn extract_timestamp(s: &str) -> Result<(i64, i64)> {
+    // `logger.Debugf("SRC: %v", srcValue)` prints the *string's address (fixed here).
+    crate::log::convert_debug("converter.go:932", || {
+        format!("SRC: {}", crate::gofmt::POINTER)
+    });
+    let r = extract_timestamp_inner(s)?;
+    crate::log::convert_debug("converter.go:959", || {
+        format!("sec: {}, nsec: {}", r.0, r.1)
+    });
+    Ok(r)
+}
+
+fn extract_timestamp_inner(s: &str) -> Result<(i64, i64)> {
     match s.find('.') {
         None => Ok((parse_int(s)?, 0)),
         Some(i) => {
@@ -206,6 +218,20 @@ fn ltz_offset(session: &Session, unix: i64) -> Result<i64> {
 
 /// `stringToValue` + `convertAssign` to a string, for one non-NULL cell.
 pub fn json_cell(meta: &ColumnMeta, value: &str, session: &Session) -> Result<String> {
+    crate::log::convert_debug("converter.go:983", || {
+        // Values over 1024 bytes are cut (Go slices the bytes) for the log line.
+        let shown = if value.len() > 1024 {
+            let b = &value.as_bytes()[..1024];
+            format!(
+                "{}... ({} bytes total)",
+                schema_rs::gostr::from_go_bytes(b),
+                value.len()
+            )
+        } else {
+            value.to_string()
+        };
+        format!("snowflake data type: {}, raw value: {shown}", meta.r#type)
+    });
     match meta.r#type.as_str() {
         "date" => {
             let v = parse_int(value)?;
@@ -241,6 +267,7 @@ pub fn json_cell(meta: &ColumnMeta, value: &str, session: &Session) -> Result<St
             rfc3339_nano(sec, nsec, ltz_offset(session, unix)?)
         }
         "timestamp_tz" => {
+            crate::log::convert_debug("converter.go:1076", || format!("tz: {value}"));
             let parts: Vec<&str> = value.split(' ').collect();
             if parts.len() != 2 {
                 return Err(SnowflakeError::with_state(

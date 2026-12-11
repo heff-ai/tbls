@@ -530,7 +530,9 @@ fn with_auth(req: &Request, auth: &Auth) -> Result<Request, Error> {
             }
         }
         Auth::AppJwt(k) => {
-            let jwt = k.jwt().map_err(|e| Error::Go(format!("could not sign jwt: {e}")))?;
+            let jwt = k
+                .jwt()
+                .map_err(|e| Error::Go(format!("could not sign jwt: {e}")))?;
             r.header.set("Authorization", &format!("Bearer {jwt}"));
             r.header.add("Accept", MEDIA_TYPE_V3);
         }
@@ -586,7 +588,12 @@ fn client_do(
             let loc = p.header.get("Location").to_string();
             if loc.is_empty() {
                 // A 3xx without Location is returned as is (an error response).
-                return Ok(finish(p, req.url.string(), BodyRead::ErrorBody, Some(progress)));
+                return Ok(finish(
+                    p,
+                    req.url.string(),
+                    BodyRead::ErrorBody,
+                    Some(progress),
+                ));
             }
             let parsed = url::parse(&loc)
                 .map_err(from_http)
@@ -1065,7 +1072,9 @@ impl Client {
             // The deadline passed: Go cancels the request. The worker is abandoned (its
             // connection is closed when the process exits).
             Err(_) => {
-                let p = progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let p = progress
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 match &p.body {
                     // Still awaiting the response headers (or between redirect hops).
                     None => Err(url_error_text(format!(

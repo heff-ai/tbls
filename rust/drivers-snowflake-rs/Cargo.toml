@@ -39,8 +39,16 @@ awscore = { path = "../crates/awscore" }
 gosys = { path = "../crates/gosys" }
 # Browser sign-in: the platform opener run as pkg/browser runs it (ADR-020).
 goexec = { path = "../crates/goexec" }
+# Go's os.Stdout/os.Stderr writes (log lines).
+gostdio = { path = "../crates/gostdio" }
+# Go panics as ordinary error paths (D7): the front door prints Go's first line, exit 2.
+godiag = { path = "../crates/godiag" }
 # gzip result chunks (pure-Rust inflate).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+
+# Unix: the easy-logging file checks (O_NOFOLLOW, getuid) through OS bindings only.
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.31", default-features = false, features = ["user", "fs"] }
 
 # Windows: the token cache in the Credential Manager (ADR-020) and the browser opener
 # (windows-sys raw-dylib bindings, OS bindings only, no C).

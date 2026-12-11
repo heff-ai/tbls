@@ -24,25 +24,22 @@ drivers wired in this change: `drivers-postgres-rs` (lib/pq `ssl.go`: `sslmode`,
   client timeout's `context deadline exceeded (Client.Timeout or context cancellation while
   reading body)`) unless a syntax error or a complete value came first.
 
-## Declined (`Unsupported`, the original answers)
+## Where Go's outcome depends on timing (wave 11: one of Go's outcomes, deterministically)
 
-- Two `dsn.headers` keys that canonicalize alike (`x-a`, `X-A`): Go adds them in map order,
-  which is random.
-- JSON syntax errors whose text quotes a non-ASCII rune, a high byte or an escape: jsontext
-  reports them on what its buffer held, which depends on how the network split the body.
-- A body that fails right after a complete JSON value (whether jsontext reads on is not
-  modelled).
-- `... write: broken pipe` and `remote error: tls: ...` request errors: a TLS 1.3 server that
-  rejects the client after the handshake races the request write; Go prints the alert, a
-  broken pipe, a reset or `http2: client conn could not be established` from run to run.
-- A client timeout on an `https://` URL: the 10 s client timeout and the transport's 10 s TLS
-  handshake timeout race in Go when the handshake stalls.
-- Whatever gohttp declines (SOCKS proxies, HTTPS proxies speaking HTTP/2, ...).
-- Bytes after the response on a keep-alive HTTP/1.x connection (a server sending more than
-  its Content-Length, or after a 204/304 or the last chunk): Go's transport logs
-  `Unsolicited response received on idle HTTP channel ...` to stderr once the body was read
-  to its end (whether it got there races when the decoder stops early); the log line is not
-  reproduced (`gohttp::http::unsolicited_response_seen`, `Body::has_bytes_after_body`).
+- Two `dsn.headers` keys that canonicalize alike (`x-a`, `X-A`): Go adds them in random map
+  order; the port adds them in key order (one of Go's orders, D8).
+- JSON syntax errors whose text depends on how the network split the body (a non-ASCII rune,
+  a high byte or an escape cut by jsontext's buffer): the text for the whole body.
+- A body that fails right after a complete JSON value: the value is decoded (Go's decoder
+  returns at its last byte), except a number, which needs one more read (Go then reports the
+  read error).
+- A write racing a TLS 1.3 server's rejection (`write: broken pipe`, `remote error: tls:
+  ...`) and the client timeout racing the TLS handshake timeout: the error the port's
+  transport saw first, which is one of the texts Go prints from run to run.
+- Bytes after the response on a keep-alive connection: the result is Go's; Go's transport
+  may also log `Unsolicited response received on idle HTTP channel ...` from its read loop,
+  racing the process exit: that internal diagnostic is not printed.
+- What gohttp reports as `Unsupported` is passed on unchanged (gohttp's own closure).
 
 ## Proof (differential against Go `./tbls`, 2026-12-10)
 

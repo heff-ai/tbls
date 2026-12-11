@@ -41,18 +41,6 @@ pub fn to_lower(s: &str) -> String {
     s.chars().map(|r| to(1, r)).collect()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Values printed by Go 1.27.3 (`strings.ToUpper` / `strings.ToLower`).
-    #[test]
-    fn as_go() {
-        assert_eq!(to_upper("aws_ß_é_ǆ_ŉ_ﬀ_ı_ſ_ǅ"), "AWS_ß_É_Ǆ_ŉ_ﬀ_I_S_Ǆ");
-        assert_eq!(to_lower("ENCRYPT_É_Ǆ_İ_Ω_K_ǅ"), "encrypt_é_ǆ_i_ω_k_ǆ");
-    }
-}
-
 pub(crate) const CASE_RANGES: &[(u32, u32, [i32; 3])] = &[
     (0x0041, 0x005A, [0, 32, 0]),
     (0x0061, 0x007A, [-32, 0, -32]),
@@ -391,3 +379,15 @@ pub(crate) const CASE_RANGES: &[(u32, u32, [i32; 3])] = &[
     (0x1E900, 0x1E921, [0, 34, 0]),
     (0x1E922, 0x1E943, [-34, 0, -34]),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Values printed by Go 1.27.3 (`strings.ToUpper` / `strings.ToLower`).
+    #[test]
+    fn as_go() {
+        assert_eq!(to_upper("aws_ß_é_ǆ_ŉ_ﬀ_ı_ſ_ǅ"), "AWS_ß_É_Ǆ_ŉ_ﬀ_I_S_Ǆ");
+        assert_eq!(to_lower("ENCRYPT_É_Ǆ_İ_Ω_K_ǅ"), "encrypt_é_ǆ_i_ω_k_ǆ");
+    }
+}

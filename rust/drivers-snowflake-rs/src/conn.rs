@@ -40,6 +40,7 @@ struct QcEntry {
     id: i64,
     timestamp: i64,
     priority: i64,
+    context: String,
 }
 
 /// A column of a result (`query.ExecResponseRowType`, the parts used).
@@ -63,6 +64,52 @@ pub struct Rows {
     /// failed for good). tbls' loops ignore it (Go's `for rows.Next()` simply ends);
     /// `QueryRow(...).Scan` returns it when no row came first.
     pub err: Option<Error>,
+    /// The log lines Go writes while `rows.Next` returns row `pos` (`pos == rows.len()`:
+    /// the `Next` that ends the iteration), in order; the port reads the rows ahead.
+    pub events: Vec<(usize, crate::log::LogEvent)>,
+    /// `Rows.Close`'s line.
+    pub close_event: Option<crate::log::LogEvent>,
+    pub logger: crate::log::Logger,
+    emitted: std::cell::Cell<usize>,
+}
+
+impl Rows {
+    fn emit_while(&self, keep: impl Fn(usize) -> bool) {
+        let mut i = self.emitted.get();
+        while let Some((pos, e)) = self.events.get(i) {
+            if !keep(*pos) {
+                break;
+            }
+            self.logger.emit(e);
+            i += 1;
+        }
+        self.emitted.set(i);
+    }
+
+    /// `rows.Next()` returning row `i` (call before scanning it).
+    pub fn next_row(&self, i: usize) {
+        self.emit_while(|p| p <= i);
+    }
+
+    /// The `rows.Next()` that returns false, then `Rows.Close`.
+    pub fn finish(&self) {
+        self.emit_while(|_| true);
+        if let Some(e) = &self.close_event {
+            self.logger.emit(e);
+        }
+    }
+
+    /// `QueryRow(...).Scan`: one `Next`, then `Rows.Close`.
+    pub fn finish_after_first(&self) {
+        if self.rows.is_empty() {
+            self.finish();
+            return;
+        }
+        self.next_row(0);
+        if let Some(e) = &self.close_event {
+            self.logger.emit(e);
+        }
+    }
 }
 
 /// One logged-in session (`snowflakeConn`).
@@ -82,53 +129,13 @@ struct Heartbeat {
     handle: Option<std::thread::JoinHandle<()>>,
 }
 
-/// `initEasyLogging`: a client configuration file turns on file logging (not ported).
-fn check_easy_logging(cfg: &Config) -> Result<()> {
-    if !cfg.client_config_file.is_empty() {
-        return Err(unsupported("clientConfigFile (easy logging)"));
-    }
-    if std::env::var_os("SF_CLIENT_CONFIG_FILE").is_some_and(|v| !v.is_empty()) {
-        return Err(unsupported("SF_CLIENT_CONFIG_FILE (easy logging)"));
-    }
-    let mut dirs = Vec::new();
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(d) = exe.parent()
-    {
-        dirs.push(d.to_path_buf());
-    }
-    if let Some(h) = std::env::var_os("HOME").filter(|h| !h.is_empty()) {
-        dirs.push(std::path::PathBuf::from(h));
-    }
-    for d in dirs {
-        let p = d.join("sf_client_config.json");
-        match std::fs::metadata(&p) {
-            Ok(_) => {
-                return Err(unsupported(format!(
-                    "{} exists (gosnowflake easy logging)",
-                    p.display()
-                )));
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(_) => return Err(unsupported(format!("cannot stat {}", p.display()))),
-        }
-    }
-    Ok(())
-}
-
-/// `createTransport`'s checks, in Go's order: the OCSP/CRL conflict, then the minimum TLS
-/// version (checked when the transport is built); CRL and OCSP are `crate::crl` and
-/// `crate::ocsp`.
+/// `createTransport`'s revocation check: OCSP and CRL together fail.
 fn check_transport(cfg: &Config) -> Result<()> {
     let ocsp = config::ocsp_enabled(cfg);
     let crl = cfg.cert_revocation_check_mode != CertRevocationCheckMode::Disabled;
     if ocsp && crl {
         return Err(go(
             "both OCSP and CRL cannot be enabled at the same time, please disable one of them",
-        ));
-    }
-    if cfg.connection_diagnostics_enabled {
-        return Err(unsupported(
-            "connectionDiagnosticsEnabled (exits the process)",
         ));
     }
     Ok(())
@@ -139,31 +146,51 @@ impl Conn {
     /// `FillMissingConfigParameters` produced.
     pub fn open(mut cfg: Config, opts: &crate::Options) -> Result<Conn> {
         let started = Instant::now();
+        let lg = &opts.logger;
         config::validate(&cfg)?;
         // `logger.SetLogLevel(config.Tracing)` (user-configurable logging, ADR-019).
         if !cfg.tracing.is_empty() {
-            match crate::log::parse_tracing(&cfg.tracing) {
-                crate::log::Tracing::Unknown(e) => return Err(go(e)),
-                crate::log::Tracing::Verbose => {
-                    return Err(unsupported(
-                        "tracing=trace/debug/info/warn: gosnowflake's info and debug lines are not reproduced",
-                    ));
-                }
-                t => crate::log::set_tracing_level(&t),
-            }
+            lg.set_log_level(&cfg.tracing).map_err(go)?;
         }
-        auth::check_supported(&cfg)?;
-        auth::apply_auth_defaults(&mut cfg);
-        check_easy_logging(&cfg)?;
+        lg.info("driver.go:73", "OpenWithConfig", None);
+        if cfg.connection_diagnostics_enabled {
+            crate::diagnosis::run(&cfg, lg);
+        }
+        // buildSnowflakeConn: initPlatformDetection (ADR-019: off), initEasyLogging, the
+        // transport.
+        crate::easylog::init(lg, &cfg.client_config_file)?;
+        lg.debug(
+            "connection.go:636",
+            &format!(
+                "Building snowflakeConn: host: {}, account: {}, user: {}, password existed: {}, role: {}, database: {}, schema: {}, warehouse: {}, {}",
+                cfg.host,
+                cfg.account,
+                cfg.user,
+                !cfg.password.is_empty(),
+                cfg.role,
+                cfg.database,
+                cfg.schema,
+                cfg.warehouse,
+                config::describe_proxy(&cfg)
+            ),
+            None,
+        );
+        crate::transport::log_create_transport(lg, &cfg, crate::transport::TransportKind::Snowflake)?;
         check_transport(&cfg)?;
         let transport: Arc<dyn crate::transport::Transport> = match &opts.transport {
             Some(t) => Arc::clone(t),
             None => Arc::new(crate::transport::GoHttp::with_revocation(
                 crate::transport::TransportKind::Snowflake,
                 crate::transport::DsnProxy::from_config(&cfg).as_ref(),
-                crate::crl::revocation_hook(&cfg, &opts.logger)?,
+                crate::crl::revocation_hook(&cfg, lg)?,
             )?),
         };
+        if crate::gofmt::to_lower(&cfg.host).ends_with(".snowflakecomputing.cn") {
+            lg.info("driver.go:90", "Connecting to CHINA Snowflake domain", None);
+        } else {
+            lg.info("driver.go:92", "Connecting to GLOBAL Snowflake domain", None);
+        }
+        auth::apply_auth_defaults(&mut cfg);
         let env = crate::env::client_env()?;
         let rest = Arc::new(Rest {
             protocol: cfg.protocol.clone(),
@@ -192,6 +219,9 @@ impl Conn {
         let data = match auth::authenticate_with_config(&rest, &mut input) {
             Ok(d) => d,
             Err(Error::Go(m)) => {
+                // sc.cleanup()
+                rest.logger
+                    .debug("connection.go:290", "Snowflake connection closing.", None);
                 rest.logger.error(
                     "driver.go:96",
                     &format!(
@@ -213,9 +243,17 @@ impl Conn {
             session_id: data.session_id,
             heartbeat: None,
         };
-        conn.populate_session_parameters(&data.parameters);
+        conn.populate_session_parameters(&data.parameters, &data.parameters_sharp, None);
         // ADR-019: no configureTelemetry / connection telemetry (see the module docs).
         conn.start_heartbeat();
+        conn.rest.logger.info(
+            "driver.go:111",
+            &format!(
+                "Connected successfully after {} milliseconds",
+                crate::godur::duration_string(started.elapsed().as_nanos() as i64)
+            ),
+            None,
+        );
         Ok(conn)
     }
 
@@ -226,14 +264,27 @@ impl Conn {
         }
     }
 
-    /// `populateSessionParameters`.
-    fn populate_session_parameters(&mut self, params: &[(String, String)]) {
+    /// `populateSessionParameters` (`sid`: the connection context's session id, none
+    /// right after the login).
+    fn populate_session_parameters(
+        &mut self,
+        params: &[(String, String)],
+        sharp: &str,
+        sid: Option<i64>,
+    ) {
+        let lg = self.rest.logger.clone();
+        lg.trace("connection_util.go:242", &format!("params: {sharp}"), sid);
         let mut p = match self.sync_params.lock() {
             Ok(p) => p,
             Err(e) => e.into_inner(),
         };
         for (k, v) in params {
-            p.insert(k.to_lowercase(), v.clone());
+            lg.trace(
+                "connection_util.go:263",
+                &format!("parameter. name: {k}, value: {v}"),
+                sid,
+            );
+            p.insert(crate::gofmt::to_lower(k), v.clone());
         }
     }
 
@@ -241,37 +292,83 @@ impl Conn {
         if self.param("client_session_keep_alive").as_deref() != Some("true") {
             return;
         }
-        let mut interval = Duration::from_secs(3600);
-        if let Some(v) = self.param("client_session_keep_alive_heartbeat_frequency")
-            && let Ok(n) = crate::gostrconv::atoi(&v)
-        {
-            interval = if n < 900 {
-                Duration::from_secs(900)
-            } else if n > 3600 {
-                Duration::from_secs(3600)
-            } else {
-                Duration::from_secs(n as u64)
-            };
+        let lg = self.rest.logger.clone();
+        let sid = Some(self.session_id);
+        // getClientSessionKeepAliveHeartbeatFrequency, then newHeartBeat.
+        let mut interval_ns: i64 = 3600 * 1_000_000_000;
+        if let Some(v) = self.param("client_session_keep_alive_heartbeat_frequency") {
+            match crate::gostrconv::atoi(&v) {
+                Ok(n) => interval_ns = n.wrapping_mul(1_000_000_000),
+                Err(Error::Go(e)) => lg.warn(
+                    "connection_util.go:37",
+                    &format!(
+                        "Failed to parse client session keepalive heartbeat frequency: {e}. Falling back to default."
+                    ),
+                    None,
+                ),
+                Err(e) => return_err_ignored(e),
+            }
         }
+        lg.debug(
+            "heartbeat.go:24",
+            &format!(
+                "Using heartbeat with custom interval: {}",
+                crate::gofmt::dur(interval_ns)
+            ),
+            None,
+        );
+        const MIN: i64 = 900 * 1_000_000_000;
+        const MAX: i64 = 3600 * 1_000_000_000;
+        if interval_ns < MIN {
+            lg.warn(
+                "heartbeat.go:26",
+                &format!(
+                    "Heartbeat interval {} is less than minimum 15m0s, using minimum",
+                    crate::gofmt::dur(interval_ns)
+                ),
+                None,
+            );
+            interval_ns = MIN;
+        } else if interval_ns > MAX {
+            lg.warn(
+                "heartbeat.go:29",
+                &format!(
+                    "Heartbeat interval {} is greater than maximum 1h0m0s, using maximum",
+                    crate::gofmt::dur(interval_ns)
+                ),
+                None,
+            );
+            interval_ns = MAX;
+        }
+        let interval = Duration::from_nanos(interval_ns as u64);
+        lg.debug("connection_util.go:54", "Start heart beat", sid);
         let (tx, rx) = mpsc::channel::<()>();
         let rest = Arc::clone(&self.rest);
         let handle = std::thread::spawn(move || {
+            let hsid = Some(rest.tokens().session_id);
             loop {
                 match rx.recv_timeout(interval) {
                     Err(RecvTimeoutError::Timeout) => {
-                        let sid = rest.tokens().session_id;
                         if let Err(Error::Go(m)) = heartbeat_main(&rest) {
                             rest.logger.error(
                                 "heartbeat.go:56",
                                 &format!("failed to heartbeat: {m}"),
-                                Some(sid),
+                                hsid,
                             );
                         }
                     }
-                    _ => return,
+                    _ => {
+                        rest.logger.info("heartbeat.go:59", "stopping heartbeat", hsid);
+                        return;
+                    }
                 }
             }
         });
+        lg.info(
+            "heartbeat.go:70",
+            "heartbeat started",
+            Some(self.rest.tokens().session_id),
+        );
         self.heartbeat = Some(Heartbeat {
             stop: tx,
             handle: Some(handle),
@@ -280,26 +377,49 @@ impl Conn {
 
     fn stop_heartbeat(&mut self) {
         if let Some(mut h) = self.heartbeat.take() {
+            let sid = Some(self.session_id);
+            self.rest
+                .logger
+                .debug("connection_util.go:64", "Stop heart beat", sid);
             let _ = h.stop.send(());
             if let Some(j) = h.handle.take() {
                 let _ = j.join();
             }
+            let tsid = Some(self.rest.tokens().session_id);
+            self.rest
+                .logger
+                .info("heartbeat.go:78", "heartbeat stopped", tsid);
         }
     }
 
     /// `snowflakeConn.Close`.
     pub fn close(mut self) {
+        let sid = Some(self.session_id);
+        let lg = self.rest.logger.clone();
+        lg.info("connection.go:297", "Closing connection", sid);
+        // ADR-019: no telemetry batch to send.
         self.stop_heartbeat();
         if !self.cfg.server_session_keep_alive {
-            let sid = Some(self.session_id);
+            lg.debug(
+                "connection.go:306",
+                "Closing session since ServerSessionKeepAlive is false",
+                sid,
+            );
             if let Err(Error::Go(m)) = self.rest.close_session(self.rest.request_timeout, sid) {
-                self.rest.logger.error(
+                lg.error(
                     "connection.go:319",
                     &format!("error while closing session: {m}"),
                     sid,
                 );
             }
+        } else {
+            lg.info(
+                "connection.go:322",
+                "Skipping session close since ServerSessionKeepAlive is true",
+                sid,
+            );
         }
+        lg.debug("connection.go:290", "Snowflake connection closing.", sid);
     }
 
     /// The JSON of `buildQueryContext`.
@@ -331,12 +451,20 @@ impl Conn {
     }
 
     /// `queryContextCache.add`.
-    fn qcc_add(&mut self, entries: Vec<QcEntry>) {
+    fn qcc_add(&mut self, entries: Vec<QcEntry>) -> Result<()> {
         if entries.is_empty() {
             self.qcc.clear();
-            return;
+            return Ok(());
         }
         for n in entries {
+            self.rest.logger.debug(
+                "htap.go:37",
+                &format!(
+                    "adding query context: {{{} {} {} {}}}",
+                    n.id, n.timestamp, n.priority, n.context
+                ),
+                None,
+            );
             let mut processed = false;
             for e in self.qcc.iter_mut() {
                 if n.id == e.id {
@@ -361,18 +489,71 @@ impl Conn {
             }
         }
         self.qcc.sort_by_key(|e| e.priority);
+        // getQueryContextCacheSize: syncParams keys are lower case, so the upper-case
+        // lookup never finds the parameter.
         let size = match self.param("QUERY_CONTEXT_CACHE_SIZE") {
-            Some(s) => crate::gostrconv::atoi(&s).unwrap_or(5),
+            Some(s) => match crate::gostrconv::atoi(&s) {
+                Ok(n) => n,
+                Err(e) => {
+                    self.rest.logger.warn(
+                        "htap.go:81",
+                        &format!(
+                            "cannot parse {} as int as query context cache size: {e}",
+                            crate::gofmt::POINTER
+                        ),
+                        None,
+                    );
+                    5
+                }
+            },
             None => 5,
         };
         if self.qcc.len() as i64 > size {
-            self.qcc.truncate(size.max(0) as usize);
+            if size < 0 {
+                // qcc.entries[0:size]: Go panics.
+                return Err(Error::Unsupported(godiag::crash::slice_bounds(format!(
+                    "[:{size}]"
+                ))));
+            }
+            self.qcc.truncate(size as usize);
         }
+        Ok(())
     }
 
     /// `snowflakeConn.exec` (synchronous, not describe-only, not internal).
-    pub fn exec(&mut self, query: &str, args: &[Arg]) -> Result<Value> {
+    pub fn exec(&mut self, query: &str, args: &[Arg], ctx_sid: Option<i64>) -> Result<Value> {
+        let lg = self.rest.logger.clone();
+        if self.cfg.log_query_text {
+            if !args.is_empty() && self.cfg.log_query_parameters {
+                lg.info(
+                    "connection.go:101",
+                    &format!(
+                        "Executing query: {query} with bindings: {}",
+                        named_values_v(args)
+                    ),
+                    ctx_sid,
+                );
+            } else {
+                lg.info(
+                    "connection.go:103",
+                    &format!("Executing query: {query}"),
+                    ctx_sid,
+                );
+            }
+        } else {
+            lg.info("connection.go:106", "Executing query", ctx_sid);
+        }
         self.sequence += 1;
+        let sid = Some(self.rest.tokens().session_id);
+        if self.qcc.is_empty() {
+            lg.debug("connection.go:235", "empty qcc", None);
+        }
+        lg.debug("connection.go:132", "parameters: map[]", sid);
+        lg.debug(
+            "connection.go:141",
+            &format!("bindings: {}", bindings_v(args)),
+            sid,
+        );
         let mut w = JsonWriter::new();
         w.begin_object();
         w.key("sqlText");
@@ -432,6 +613,7 @@ impl Conn {
             &request_id,
             cfg,
             false,
+            sid,
         )?;
         let code_s = field_str(&data, &EXEC_RESPONSE, "code");
         let code = if code_s.is_empty() {
@@ -439,43 +621,41 @@ impl Conn {
         } else {
             crate::gostrconv::atoi(&code_s)?
         };
+        let success = gojson::field_bool(&data, &EXEC_RESPONSE, "success");
+        lg.debug(
+            "connection.go:174",
+            &format!("Success: {success}, Code: {code}"),
+            sid,
+        );
         let d = field(&data, &EXEC_RESPONSE, "Data")
             .cloned()
             .unwrap_or(Value::Null);
         if !self.cfg.disable_query_context_cache
-            && let Some(qc) = d.as_object().and_then(|o| {
-                o.iter()
-                    .rev()
-                    .filter(|(k, _)| {
-                        gojson::find_field(&EXEC_RESPONSE_DATA, k)
-                            .is_some_and(|(n, _)| *n == "queryContext")
-                    })
-                    .map(|(_, v)| v)
-                    .next()
-            })
+            && let Some(Value::String(raw)) = d.get("queryContext")
         {
-            match gojson::check_type(qc, &QUERY_CONTEXT_TYPE) {
-                Ok(()) => {
+            // extractQueryContext: json.Unmarshal(data.Data.QueryContext, &queryContext).
+            match gojson::unmarshal_typed(raw.as_bytes(), &QUERY_CONTEXT_TYPE) {
+                Ok(qc) => {
                     let mut entries = Vec::new();
-                    if let Some(Value::Array(a)) = field(qc, &QUERY_CONTEXT, "entries") {
+                    if let Some(Value::Array(a)) = field(&qc, &QUERY_CONTEXT, "entries") {
                         for e in a {
                             entries.push(QcEntry {
                                 id: gojson::field_i64(e, &QUERY_CONTEXT_ENTRY, "id"),
                                 timestamp: gojson::field_i64(e, &QUERY_CONTEXT_ENTRY, "timestamp"),
                                 priority: gojson::field_i64(e, &QUERY_CONTEXT_ENTRY, "priority"),
+                                context: gojson::field_str(e, &QUERY_CONTEXT_ENTRY, "context"),
                             });
                         }
                     }
-                    self.qcc_add(entries);
+                    self.qcc_add(entries)?;
                 }
-                Err(Error::Go(m)) => {
+                Err(e) => {
                     self.rest.logger.error(
                         "connection.go:179",
-                        &format!("error while decoding query context: {m}"),
+                        &format!("error while decoding query context: {e}"),
                         Some(self.rest.tokens().session_id),
                     );
                 }
-                Err(e) => return Err(e),
             }
         }
         if !gojson::field_bool(&data, &EXEC_RESPONSE, "success") {
@@ -503,20 +683,41 @@ impl Conn {
             }
             return Err(e.into());
         }
-        let params = auth::parameters(field(&d, &EXEC_RESPONSE_DATA, "parameters"));
-        self.populate_session_parameters(&params);
+        lg.debug(
+            "connection.go:209",
+            &format!(
+                "Exec/Query: queryId={} SUCCESS with total={}, returned={} ",
+                field_str(&d, &EXEC_RESPONSE_DATA, "queryId"),
+                gojson::field_i64(&d, &EXEC_RESPONSE_DATA, "total"),
+                gojson::field_i64(&d, &EXEC_RESPONSE_DATA, "returned")
+            ),
+            sid,
+        );
+        let pv = field(&d, &EXEC_RESPONSE_DATA, "parameters");
+        let params = auth::parameters(pv);
+        let sharp = if lg.enabled(crate::log::TRACE) {
+            auth::parameters_sharp(pv)
+        } else {
+            String::new()
+        };
+        let conn_sid = Some(self.session_id);
+        self.populate_session_parameters(&params, &sharp, conn_sid);
         Ok(d)
     }
 
     /// `snowflakeConn.Ping`.
     pub fn ping(&mut self) -> Result<()> {
-        self.exec("SELECT 1", &[]).map(|_| ())
+        self.rest.logger.debug("connection.go:506", "Ping", None);
+        self.exec("SELECT 1", &[], None).map(|_| ())
     }
 
     /// `snowflakeConn.QueryContext` → `queryContextInternal`, rows materialized.
     pub fn query(&mut self, query: &str, args: &[Arg]) -> Result<Rows> {
         let sid = Some(self.rest.tokens().session_id);
-        let d = match self.exec(query, args) {
+        self.rest
+            .logger
+            .debug("connection.go:442", "QueryContextInternal", sid);
+        let d = match self.exec(query, args, sid) {
             Ok(d) => d,
             Err(Error::Go(m)) => {
                 self.rest
@@ -530,6 +731,8 @@ impl Conn {
     }
 
     fn rows(&mut self, d: &Value) -> Result<Rows> {
+        let lg = self.rest.logger.clone();
+        let sid = Some(self.rest.tokens().session_id);
         let rowtype: Vec<Column> = match field(d, &EXEC_RESPONSE_DATA, "rowtype") {
             Some(Value::Array(a)) => a
                 .iter()
@@ -547,9 +750,8 @@ impl Conn {
         };
         let stype = gojson::field_i64(d, &EXEC_RESPONSE_DATA, "statementTypeId");
         if stype == 0x1000 && rowtype.is_empty() {
-            return Err(unsupported(
-                "SELECT result without row type (gosnowflake panics)",
-            ));
+            // isMultiStmt reads data.RowType[0].
+            return Err(Error::Unsupported(godiag::crash::index_out_of_range(0, 0)));
         }
         if (stype == 0x1000
             && rowtype
@@ -557,51 +759,14 @@ impl Conn {
                 .is_some_and(|c| c.name == "multiple statement execution"))
             || stype == 0xA000
         {
-            return Err(unsupported("multi-statement result"));
+            // tbls sends one statement per request and never sets MULTI_STATEMENT_COUNT,
+            // so Snowflake cannot answer with a multi-statement result.
+            return Err(crate::errors::internal("multi-statement result"));
         }
+        let query_id = field_str(d, &EXEC_RESPONSE_DATA, "queryId");
         let format = field_str(d, &EXEC_RESPONSE_DATA, "queryResultFormat");
         let arrow = format == "arrow";
-        let mut rows: Vec<Vec<Option<String>>> = Vec::new();
-        if let Some(Value::Array(rs)) = field(d, &EXEC_RESPONSE_DATA, "rowset") {
-            for r in rs {
-                match r {
-                    Value::Array(cells) => rows.push(
-                        cells
-                            .iter()
-                            .map(|c| c.as_str().map(str::to_string))
-                            .collect(),
-                    ),
-                    _ => rows.push(Vec::new()),
-                }
-            }
-        }
-        let b64 = field_str(d, &EXEC_RESPONSE_DATA, "rowsetbase64");
-        if arrow && !b64.is_empty() {
-            use base64::Engine;
-            let bytes = base64::engine::general_purpose::STANDARD
-                .decode(b64.as_bytes())
-                .map_err(|e| unsupported(format!("rowsetbase64: {e}")))?;
-            rows = match self.arrow_rows(&bytes, &rowtype, None)? {
-                Ok(r) => r,
-                Err(ArrowErr::Reader(m)) => {
-                    return Err(go(format!("building first arrow chunk: {m}")));
-                }
-                Err(ArrowErr::Decode(m)) => return Err(go(format!("decoding arrow chunk: {m}"))),
-            };
-        }
-        let chunks = match field(d, &EXEC_RESPONSE_DATA, "chunks") {
-            Some(Value::Array(a)) => a.clone(),
-            _ => Vec::new(),
-        };
-        if !arrow {
-            for r in &rows {
-                if r.len() != rowtype.len() {
-                    return Err(unsupported(
-                        "a JSON row whose width differs from the row type",
-                    ));
-                }
-            }
-        }
+        let format_name = if arrow { "arrow" } else { "json" };
         let session = crate::convert::Session {
             timezone: self.param("timezone"),
         };
@@ -617,184 +782,410 @@ impl Conn {
             columns: rowtype.clone(),
             rows: Vec::new(),
             err: None,
+            events: Vec::new(),
+            close_event: Some(crate::log::LogEvent {
+                level: crate::log::DEBUG,
+                source: "rows.go:84",
+                msg: "Rows.Close".into(),
+                session_id: Some(self.session_id),
+            }),
+            logger: lg.clone(),
+            emitted: std::cell::Cell::new(0),
         };
-        // rows.Next converts each JSON row as it is read; a conversion error ends Next.
-        let convert = |out: &mut Rows, batch: Vec<Vec<Option<String>>>| -> Result<bool> {
-            for r in batch {
-                if arrow {
-                    out.rows.push(r);
-                    continue;
+        let dbg = lg.enabled(crate::log::TRACE.min(crate::log::DEBUG));
+        // The first `Next` asks for the columns.
+        push_event(&lg, &mut out.events, 0, crate::log::DEBUG, "rows.go:147", || {
+            "Rows.Columns".into()
+        }, sid);
+
+        // The first chunk: the response's rowset (JSON) or rowsetbase64 (Arrow, decoded by
+        // ChunkDownloader.start at query time).
+        let mut first: Vec<Vec<Option<String>>> = Vec::new();
+        if let Some(Value::Array(rs)) = field(d, &EXEC_RESPONSE_DATA, "rowset") {
+            for r in rs {
+                match r {
+                    Value::Array(cells) => first.push(
+                        cells
+                            .iter()
+                            .map(|c| c.as_str().map(str::to_string))
+                            .collect(),
+                    ),
+                    _ => first.push(Vec::new()),
                 }
-                let mut row = Vec::with_capacity(r.len());
-                for (i, cell) in r.into_iter().enumerate() {
-                    match cell {
-                        None => row.push(None),
-                        Some(v) => {
-                            let meta = metas.get(i).cloned().unwrap_or_default();
-                            match crate::convert::json_cell(&meta, &v, &session) {
-                                Ok(s) => row.push(Some(s)),
-                                Err(Error::Go(m)) => {
-                                    out.err = Some(go(m));
-                                    return Ok(false);
+            }
+        }
+        let b64 = field_str(d, &EXEC_RESPONSE_DATA, "rowsetbase64");
+        let mut first_converted = false;
+        if arrow {
+            first = Vec::new();
+            if !b64.is_empty() {
+                // buildFirstArrowChunk: base64.StdEncoding.DecodeString.
+                match crate::gostrconv::b64_decode(b64.as_bytes(), false, true) {
+                    Ok(bytes) => {
+                        first = match self.arrow_rows(&bytes, &rowtype, None)? {
+                            Ok(r) => r,
+                            Err(ArrowErr::Reader(m)) => {
+                                return Err(go(format!("building first arrow chunk: {m}")));
+                            }
+                            Err(ArrowErr::Decode(m)) => {
+                                return Err(go(format!("decoding arrow chunk: {m}")));
+                            }
+                        };
+                    }
+                    Err(e) => {
+                        return Err(go(format!("building first arrow chunk: {e}")));
+                    }
+                }
+            }
+            first_converted = true;
+        }
+        let chunks = match field(d, &EXEC_RESPONSE_DATA, "chunks") {
+            Some(Value::Array(a)) => a.clone(),
+            _ => Vec::new(),
+        };
+        let n = chunks.len();
+        let urls: Vec<String> = chunks.iter().map(|c| field_str(c, &CHUNK, "url")).collect();
+        let mut fetcher = Fetcher {
+            lg: lg.clone(),
+            sid,
+            n,
+            arrow,
+            format_name,
+            urls: urls.clone(),
+            row_counts: chunks
+                .iter()
+                .map(|c| gojson::field_i64(c, &CHUNK, "rowCount"))
+                .collect(),
+            sizes: chunks
+                .iter()
+                .map(|c| gojson::field_i64(c, &CHUNK, "uncompressedSize"))
+                .collect(),
+            outcomes: vec![None; n],
+            errors: std::collections::VecDeque::new(),
+            error_counter: 0,
+            next_schedule: 0,
+        };
+        let mut headers: Vec<(String, String)> = Vec::new();
+        let mut chunk_header_given = false;
+        if n > 0 {
+            let qrmk = field_str(d, &EXEC_RESPONSE_DATA, "qrmk");
+            let chunk_headers: Vec<(String, String)> =
+                match field(d, &EXEC_RESPONSE_DATA, "chunkHeaders") {
+                    Some(Value::Object(m)) => m
+                        .iter()
+                        .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
+                        .collect(),
+                    _ => Vec::new(),
+                };
+            chunk_header_given = !chunk_headers.is_empty();
+            headers = chunk_headers;
+            if !chunk_header_given {
+                headers = vec![
+                    (
+                        "x-amz-server-side-encryption-customer-algorithm".to_string(),
+                        "AES256".to_string(),
+                    ),
+                    (
+                        "x-amz-server-side-encryption-customer-key".to_string(),
+                        qrmk,
+                    ),
+                ];
+            }
+            // ChunkDownloader.start: the workers, the chunk list, the first downloads.
+            let mut workers: i64 = 10;
+            if let Some(v) = self.param("client_prefetch_threads") {
+                match crate::gostrconv::atoi(&v) {
+                    Ok(w) => workers = w,
+                    Err(_) => lg.warn(
+                        "chunk_downloader.go:120",
+                        &format!("invalid value for CLIENT_PREFETCH_THREADS: {v}"),
+                        None,
+                    ),
+                }
+            }
+            if workers <= 0 {
+                lg.warn(
+                    "chunk_downloader.go:125",
+                    &format!(
+                        "invalid value for CLIENT_PREFETCH_THREADS: {workers}. It should be a positive integer. Defaulting to 10"
+                    ),
+                    None,
+                );
+                workers = 10;
+            }
+            lg.debug(
+                "chunk_downloader.go:129",
+                &format!("chunkDownloadWorkers: {workers}"),
+                sid,
+            );
+            let total: i64 = fetcher.sizes.iter().sum();
+            lg.debug(
+                "chunk_downloader.go:130",
+                &format!("chunks: {n}, total bytes: {total}"),
+                sid,
+            );
+            for i in 0..n {
+                lg.debug(
+                    "chunk_downloader.go:138",
+                    &format!(
+                        "Result Format: {format_name}, add chunk to channel ChunksChan: {}, URL: {}, RowCount: {}, UncompressedSize: {}, ChunkResultFormat: {format}",
+                        i + 1,
+                        urls[i],
+                        fetcher.row_counts[i],
+                        fetcher.sizes[i]
+                    ),
+                    sid,
+                );
+            }
+            for _ in 0..(workers as usize).min(n) {
+                self.schedule(&mut fetcher, &headers, chunk_header_given, &rowtype, None)?;
+            }
+        }
+
+        // The reader: the first chunk, then each downloaded chunk in order.
+        let mut prev: Vec<Option<String>> = vec![None; rowtype.len()];
+        let mut batch = first;
+        let mut batch_converted = first_converted;
+        let mut k: usize = 0; // the next chunk index the reader will wait for
+        loop {
+            for r in batch {
+                let pos = out.rows.len();
+                let row = if batch_converted {
+                    fill_row(r, &mut prev)
+                } else {
+                    if r.len() > rowtype.len() {
+                        // stringToValue reads getRowType()[i] past the row type.
+                        return Err(Error::Unsupported(godiag::crash::index_out_of_range(
+                            rowtype.len(),
+                            rowtype.len(),
+                        )));
+                    }
+                    let mut row = Vec::with_capacity(rowtype.len());
+                    for (i, cell) in r.into_iter().enumerate() {
+                        let meta = metas.get(i).cloned().unwrap_or_default();
+                        match cell {
+                            None => {
+                                push_event(&lg, &mut out.events, pos, crate::log::DEBUG, "converter.go:969", || {
+                                    format!("snowflake data type: {}, raw value: nil", meta.r#type)
+                                }, None);
+                                row.push(None);
+                            }
+                            Some(v) => {
+                                let (res, evs) = crate::log::collect(dbg, || {
+                                    crate::convert::json_cell(&meta, &v, &session)
+                                });
+                                for e in evs {
+                                    out.events.push((pos, e));
                                 }
-                                Err(e) => return Err(e),
+                                match res {
+                                    Ok(s) => row.push(Some(s)),
+                                    Err(Error::Go(m)) => {
+                                        out.err = Some(go(m));
+                                        return Ok(out);
+                                    }
+                                    Err(e) => return Err(e),
+                                }
                             }
                         }
                     }
-                }
+                    fill_row(row, &mut prev)
+                };
                 out.rows.push(row);
             }
-            Ok(true)
-        };
-        if chunks.is_empty() {
-            convert(&mut out, rows)?;
-            return Ok(out);
-        }
-        let qrmk = field_str(d, &EXEC_RESPONSE_DATA, "qrmk");
-        let chunk_headers: Vec<(String, String)> =
-            match field(d, &EXEC_RESPONSE_DATA, "chunkHeaders") {
-                Some(Value::Object(m)) => m
-                    .iter()
-                    .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
-                    .collect(),
-                _ => Vec::new(),
+            // ChunkDownloader.next: the next chunk.
+            if k >= n {
+                break;
+            }
+            let pos = out.rows.len();
+            let got = match self.wait_chunk(&mut fetcher, k, pos, &mut out.events, &headers, chunk_header_given, &rowtype)? {
+                Ok(b) => b,
+                Err(e) => {
+                    out.err = Some(go(format!("checking for error: {e}")));
+                    return Ok(out);
+                }
             };
-        let mut headers = chunk_headers.clone();
-        if chunk_headers.is_empty() {
-            headers = vec![
-                (
-                    "x-amz-server-side-encryption-customer-algorithm".to_string(),
-                    "AES256".to_string(),
+            // kick off the next download
+            self.schedule(&mut fetcher, &headers, chunk_header_given, &rowtype, Some((pos, &mut out.events)))?;
+            batch = got;
+            batch_converted = arrow;
+            k += 1;
+        }
+        let pos = out.rows.len();
+        push_event(&lg, &mut out.events, pos, crate::log::DEBUG, "chunk_downloader.go:239", || {
+            "no more data".into()
+        }, sid);
+        push_event(&lg, &mut out.events, pos, crate::log::DEBUG, "rows.go:259", || {
+            format!("[queryId: {query_id}] Rows.HasNextResultSet: false")
+        }, sid);
+        Ok(out)
+    }
+
+    /// `snowflakeChunkDownloader.schedule`: the next chunk of the list downloads (Go starts
+    /// a goroutine; here the download runs now, which is one of Go's orders), or the
+    /// `Processed` line when none is left. `at`: the reader position its lines belong to
+    /// (`None`: at query time).
+    fn schedule(
+        &self,
+        f: &mut Fetcher,
+        headers: &[(String, String)],
+        chunk_header_given: bool,
+        rowtype: &[Column],
+        at: Option<(usize, &mut Vec<(usize, crate::log::LogEvent)>)>,
+    ) -> Result<()> {
+        let timer = Instant::now();
+        let mut sink = at;
+        if f.next_schedule < f.n {
+            let idx = f.next_schedule;
+            f.next_schedule += 1;
+            log_at(&f.lg, &mut sink, crate::log::INFO, "chunk_downloader.go:153", format!("schedule chunk: {}", idx + 1), f.sid);
+            let o = self.download(f, idx, headers, chunk_header_given, rowtype, &mut sink)?;
+            f.outcomes[idx] = Some(o);
+        } else {
+            let elapsed = timer.elapsed().as_nanos() as f64;
+            let avg = if f.n > 0 { elapsed / f.n as f64 } else { 0.0 };
+            log_at(
+                &f.lg,
+                &mut sink,
+                crate::log::INFO,
+                "chunk_downloader.go:167",
+                format!(
+                    "Processed {} chunks. It took {} ms, average chunk processing time: {} ms",
+                    f.n,
+                    crate::gofmt::dur(timer.elapsed().as_nanos() as i64),
+                    crate::gofmt::float_v(avg)
                 ),
-                (
-                    "x-amz-server-side-encryption-customer-key".to_string(),
-                    qrmk,
-                ),
-            ];
+                f.sid,
+            );
         }
-        let urls: Vec<String> = chunks.iter().map(|c| field_str(c, &CHUNK, "url")).collect();
-        // gosnowflake's chunk downloader: min(CLIENT_PREFETCH_THREADS, chunks) downloads
-        // start at once, one more each time the reader takes a chunk; a failed download
-        // is logged and retried by the reader while it waits, at most 5 retries per
-        // result, then `Next` ends with "checking for error: ...".
-        let mut workers = match self.param("client_prefetch_threads") {
-            Some(v) => crate::gostrconv::atoi(&v).unwrap_or(10),
-            None => 10,
-        };
-        if workers <= 0 {
-            workers = 10;
+        Ok(())
+    }
+
+    /// `downloadChunk(idx)`: its log lines, and the rows or the error queued for the reader.
+    fn download(
+        &self,
+        f: &mut Fetcher,
+        idx: usize,
+        headers: &[(String, String)],
+        chunk_header_given: bool,
+        rowtype: &[Column],
+        sink: &mut Option<(usize, &mut Vec<(usize, crate::log::LogEvent)>)>,
+    ) -> Result<std::result::Result<Vec<Vec<Option<String>>>, String>> {
+        let lg = f.lg.clone();
+        let sid = f.sid;
+        log_at(&lg, sink, crate::log::INFO, "chunk_downloader.go:395", format!("download start chunk: {}", idx + 1), sid);
+        let timer = Instant::now();
+        // The download's own lines (retries, conversions) go where the reader is.
+        let (o, evs) = crate::log::collect(sink.is_some(), || {
+            if chunk_header_given {
+                lg.debug("chunk_downloader.go:413", "chunk header is provided.", sid);
+                // Go ranges over a map (random order): sorted here (D8).
+                let mut keys: Vec<&String> = headers.iter().map(|(k, _)| k).collect();
+                keys.sort();
+                for k in keys {
+                    lg.debug("chunk_downloader.go:415", &format!("adding header: {k}"), sid);
+                }
+            }
+            self.fetch_chunk(
+                idx,
+                &f.urls[idx],
+                headers,
+                f.arrow,
+                rowtype,
+                f.row_counts[idx],
+                f.sizes[idx],
+            )
+        });
+        let o = o?;
+        if let Some((pos, ev)) = sink.as_mut() {
+            for e in evs {
+                ev.push((*pos, e));
+            }
         }
-        let n = urls.len();
-        let window = (workers as usize).min(n);
-        let sid = Some(self.rest.tokens().session_id);
-        #[allow(clippy::type_complexity)]
-        let mut outcomes: Vec<
-            Option<std::result::Result<Vec<Vec<Option<String>>>, String>>,
-        > = vec![None; n];
-        for (i, slot) in outcomes.iter_mut().enumerate().take(window) {
-            *slot = Some(self.fetch_chunk(i, &urls[i], &headers, arrow, &rowtype)?);
-        }
-        if outcomes
-            .iter()
-            .filter(|o| matches!(o, Some(Err(_))))
-            .count()
-            > 1
-        {
-            return Err(unsupported(
-                "several result chunks failing at once (gosnowflake's concurrent retries)",
-            ));
-        }
-        let log_fail = |url: &str, e: &str| {
-            self.rest.logger.error(
+        if let Err(e) = &o {
+            log_at(
+                &lg,
+                sink,
+                crate::log::ERROR,
                 "chunk_downloader.go:400",
-                &format!("failed to extract HTTP response body. URL: {url}, err: {e}"),
+                format!(
+                    "failed to extract HTTP response body. URL: {}, err: {e}",
+                    f.urls[idx]
+                ),
                 sid,
             );
-        };
-        for (i, o) in outcomes.iter().enumerate() {
-            if let Some(Err(e)) = o {
-                log_fail(&urls[i], e);
+            f.errors.push_back((idx, e.clone()));
+        }
+        log_at(
+            &lg,
+            sink,
+            crate::log::DEBUG,
+            "chunk_downloader.go:407",
+            format!(
+                "\u{201c}Processed {} chunk {} out of {}. It took {} ms. Chunk size: {}, rows: {}\u{201d}.",
+                f.format_name,
+                idx + 1,
+                f.n,
+                crate::gofmt::dur(timer.elapsed().as_nanos() as i64),
+                f.sizes[idx],
+                f.row_counts[idx]
+            ),
+            None,
+        );
+        Ok(o)
+    }
+
+    /// The reader waiting for chunk `k` (`snowflakeChunkDownloader.next`'s loop): each
+    /// queued download error is retried (`checkErrorRetry`, at most 5 retries per result)
+    /// until chunk `k` is there; `Err(text)` is the error that ends `Next`.
+    #[allow(clippy::too_many_arguments)]
+    fn wait_chunk(
+        &self,
+        f: &mut Fetcher,
+        k: usize,
+        pos: usize,
+        events: &mut Vec<(usize, crate::log::LogEvent)>,
+        headers: &[(String, String)],
+        chunk_header_given: bool,
+        rowtype: &[Column],
+    ) -> Result<std::result::Result<Vec<Vec<Option<String>>>, String>> {
+        let lg = f.lg.clone();
+        let sid = f.sid;
+        loop {
+            if let Some(Ok(rows)) = f.outcomes.get(k).cloned().flatten() {
+                push_event(&lg, events, pos, crate::log::DEBUG, "chunk_downloader.go:230", || {
+                    format!("ready: chunk {}", k + 1)
+                }, sid);
+                return Ok(Ok(rows));
             }
-        }
-        if !convert(&mut out, rows)? {
-            return Ok(out);
-        }
-        let mut retries = 0;
-        let mut failed_once = outcomes.iter().any(|o| matches!(o, Some(Err(_))));
-        for k in 0..n {
-            let mut outcome = match outcomes[k].take() {
-                Some(o) => o,
-                None => {
-                    let o = self.fetch_chunk(k, &urls[k], &headers, arrow, &rowtype)?;
-                    if let Err(e) = &o {
-                        if failed_once {
-                            return Err(unsupported(
-                                "several result chunks failing (gosnowflake's concurrent retries)",
-                            ));
-                        }
-                        failed_once = true;
-                        log_fail(&urls[k], e);
-                    }
-                    o
-                }
+            push_event(&lg, events, pos, crate::log::DEBUG, "chunk_downloader.go:218", || {
+                format!("waiting for chunk idx: {}/{}", k + 1, f.n)
+            }, sid);
+            let Some((idx, e)) = f.errors.pop_front() else {
+                // Nothing downloads and nothing failed: Go waits for ever. Not reachable
+                // here: every scheduled download has finished with rows or an error.
+                return Err(crate::errors::internal("waiting for a chunk that is not downloading"));
             };
-            let batch = loop {
-                match outcome {
-                    Ok(b) => break b,
-                    Err(e) => {
-                        if retries >= 5 {
-                            out.err = Some(go(format!("checking for error: {e}")));
-                            return Ok(out);
-                        }
-                        retries += 1;
-                        outcome = self.fetch_chunk(k, &urls[k], &headers, arrow, &rowtype)?;
-                        if let Err(e) = &outcome {
-                            log_fail(&urls[k], e);
-                        }
-                    }
-                }
-            };
-            if arrow && batch.is_empty() {
-                // decodeArrowChunk leaves a nil slice for a chunk without rows, and
-                // snowflakeChunkDownloader.next waits for a non-nil chunk forever.
-                return Err(unsupported(
-                    "an Arrow result chunk without rows (gosnowflake waits for it forever)",
-                ));
+            if f.error_counter >= 5 {
+                push_event(&lg, events, pos, crate::log::WARN, "chunk_downloader.go:179", || {
+                    format!("chunk idx: {idx}, err: {e}. no further retry")
+                }, sid);
+                return Ok(Err(e));
             }
-            // the reader took chunk k: the next download starts.
-            if k + window < n && outcomes[k + window].is_none() {
-                let j = k + window;
-                let o = self.fetch_chunk(j, &urls[j], &headers, arrow, &rowtype)?;
-                if let Err(e) = &o {
-                    if failed_once {
-                        return Err(unsupported(
-                            "several result chunks failing (gosnowflake's concurrent retries)",
-                        ));
-                    }
-                    failed_once = true;
-                    log_fail(&urls[j], e);
-                }
-                outcomes[j] = Some(o);
-            }
-            if !arrow {
-                for r in &batch {
-                    if r.len() != rowtype.len() {
-                        return Err(unsupported(
-                            "a JSON row whose width differs from the row type",
-                        ));
-                    }
-                }
-            }
-            if !convert(&mut out, batch)? {
-                return Ok(out);
-            }
+            f.error_counter += 1;
+            let counter = f.error_counter;
+            push_event(&lg, events, pos, crate::log::WARN, "chunk_downloader.go:191", || {
+                format!("chunk idx: {idx}, err: {e}. retrying ({counter}/5)...")
+            }, sid);
+            let mut sink = Some((pos, &mut *events));
+            let o = self.download(f, idx, headers, chunk_header_given, rowtype, &mut sink)?;
+            f.outcomes[idx] = Some(o);
         }
-        Ok(out)
     }
 
     /// `downloadChunk` of chunk `idx`: its rows, or the error text gosnowflake logs
     /// (`getting chunk: ...`, the 262000 error, `peeking for gzip magic bytes: ...`,
     /// `decoding json: ...`).
+    #[allow(clippy::too_many_arguments)]
     fn fetch_chunk(
         &self,
         idx: usize,
@@ -802,9 +1193,18 @@ impl Conn {
         headers: &[(String, String)],
         arrow: bool,
         rowtype: &[Column],
+        row_count: i64,
+        size: i64,
     ) -> Result<std::result::Result<Vec<Vec<Option<String>>>, String>> {
-        let u = datasource_rs::neturl::parse(url)
-            .map_err(|e| unsupported(format!("chunk URL: {e}")))?;
+        let lg = self.rest.logger.clone();
+        let sid = Some(self.rest.tokens().session_id);
+        let u = match datasource_rs::neturl::parse(url) {
+            Ok(u) => u,
+            Err(datasource_rs::Error::Go(m)) => {
+                return Ok(Err(format!("getting chunk: failed to parse URL: {m}")));
+            }
+            Err(datasource_rs::Error::Unsupported(r)) => return Err(Error::Unsupported(r)),
+        };
         let resp = match self.rest.execute(
             "GET",
             u,
@@ -816,12 +1216,37 @@ impl Conn {
             RetryCfg::Cfg {
                 include_retry_reason: self.cfg.include_retry_reason != Bool::False,
             },
+            sid,
         ) {
             Ok(r) => r,
             Err(Error::Go(m)) => return Ok(Err(format!("getting chunk: {m}"))),
             Err(e) => return Err(e),
         };
+        lg.debug(
+            "chunk_downloader.go:434",
+            &format!("response returned chunk: {} for URL: {url}", idx + 1),
+            sid,
+        );
         if resp.status != 200 {
+            if let Some(Error::Go(m)) = &resp.body_err {
+                lg.error(
+                    "chunk_downloader.go:438",
+                    &format!("reading response body: {m}"),
+                    sid,
+                );
+            }
+            if lg.enabled(crate::log::DEBUG) {
+                lg.debug(
+                    "chunk_downloader.go:440",
+                    &format!(
+                        "HTTP: {}, URL: {url}, Header: {}, Body: {}",
+                        resp.status,
+                        header_map_v(&resp.headers),
+                        crate::gofmt::bytes_v(&resp.body)
+                    ),
+                    sid,
+                );
+            }
             return Ok(Err(SnowflakeError::with_state(
                 crate::errors::ERR_FAILED_TO_GET_CHUNK,
                 crate::errors::SQL_STATE_CONNECTION_FAILURE,
@@ -863,13 +1288,23 @@ impl Conn {
                 Some(Error::Go(m)) => Some(m.as_str()),
                 Some(u) => return Err(u.clone()),
             };
-            return Ok(match self.arrow_rows(&data, rowtype, body_err)? {
+            let start = Instant::now();
+            let r = match self.arrow_rows(&data, rowtype, body_err)? {
                 Ok(rows) => Ok(rows),
                 Err(ArrowErr::Reader(m)) => Err(format!("creating ipc reader: {m}")),
                 Err(ArrowErr::Decode(m)) => Err(format!("decoding arrow chunk: {m}")),
-            });
+            };
+            if r.is_ok() {
+                log_decoded(&lg, row_count, size, start, idx, sid);
+            }
+            return Ok(r);
         }
-        json_chunk_rows(&data, resp.body_err.as_ref())
+        let start = Instant::now();
+        let r = json_chunk_rows(&data, resp.body_err.as_ref())?;
+        if r.is_ok() {
+            log_decoded(&lg, row_count, size, start, idx, sid);
+        }
+        Ok(r)
     }
 
     /// `ipc.NewReader` + `decodeArrowChunk`: every column of every record batch through
@@ -1016,6 +1451,136 @@ fn json_chunk_rows(
     Ok(Ok(out))
 }
 
+/// The chunk downloader's state (`snowflakeChunkDownloader`): the downloads made, the errors
+/// queued for the reader (`ChunksError`), the retries counted.
+struct Fetcher {
+    lg: crate::log::Logger,
+    sid: Option<i64>,
+    n: usize,
+    arrow: bool,
+    format_name: &'static str,
+    urls: Vec<String>,
+    row_counts: Vec<i64>,
+    sizes: Vec<i64>,
+    #[allow(clippy::type_complexity)]
+    outcomes: Vec<Option<std::result::Result<Vec<Vec<Option<String>>>, String>>>,
+    errors: std::collections::VecDeque<(usize, String)>,
+    error_counter: u32,
+    next_schedule: usize,
+}
+
+/// A log line the reader writes at row `pos` (kept when its level is on).
+fn push_event(
+    lg: &crate::log::Logger,
+    events: &mut Vec<(usize, crate::log::LogEvent)>,
+    pos: usize,
+    level: i64,
+    source: &'static str,
+    msg: impl FnOnce() -> String,
+    sid: Option<i64>,
+) {
+    if lg.enabled(level) {
+        events.push((
+            pos,
+            crate::log::LogEvent {
+                level,
+                source,
+                msg: msg(),
+                session_id: sid,
+            },
+        ));
+    }
+}
+
+/// A line written now (`sink` none) or kept at the reader's position.
+fn log_at(
+    lg: &crate::log::Logger,
+    sink: &mut Option<(usize, &mut Vec<(usize, crate::log::LogEvent)>)>,
+    level: i64,
+    source: &'static str,
+    msg: String,
+    sid: Option<i64>,
+) {
+    match sink {
+        Some((pos, ev)) => push_event(lg, ev, *pos, level, source, || msg, sid),
+        None => lg.log(level, source, &msg, sid),
+    }
+}
+
+/// `rows.Next(dest)` into database/sql's reused `dest`: the row's values, and the previous
+/// row's values (nil at first) where the row has fewer cells than the row type.
+fn fill_row(r: Vec<Option<String>>, prev: &mut Vec<Option<String>>) -> Vec<Option<String>> {
+    for (i, v) in r.into_iter().enumerate() {
+        if let Some(slot) = prev.get_mut(i) {
+            *slot = v;
+        }
+    }
+    prev.clone()
+}
+
+/// `decodeChunk`'s line after a chunk decoded.
+fn log_decoded(
+    lg: &crate::log::Logger,
+    rows: i64,
+    size: i64,
+    start: Instant,
+    idx: usize,
+    sid: Option<i64>,
+) {
+    lg.debug(
+        "chunk_downloader.go:531",
+        &format!(
+            "decoded {rows} rows w/ {size} bytes in {} (chunk {})",
+            crate::gofmt::dur(start.elapsed().as_nanos() as i64),
+            idx + 1
+        ),
+        sid,
+    );
+}
+
+/// `%v` of an `http.Header`: `map[Key:[v] ...]`, canonical keys sorted.
+fn header_map_v(h: &[(String, String)]) -> String {
+    let mut m: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for (k, v) in h {
+        m.entry(gohttp::http::canonical_header_key(k))
+            .or_default()
+            .push(v.clone());
+    }
+    let parts: Vec<String> = m
+        .iter()
+        .map(|(k, v)| format!("{k}:{}", crate::gofmt::strings_v(v)))
+        .collect();
+    format!("map[{}]", parts.join(" "))
+}
+
+/// `%v` of the `[]driver.NamedValue` of a query (`{Name Ordinal Value}`).
+fn named_values_v(args: &[Arg]) -> String {
+    let parts: Vec<String> = args
+        .iter()
+        .enumerate()
+        .map(|(i, a)| {
+            let Arg::Text(s) = a;
+            format!("{{ {} {s}}}", i + 1)
+        })
+        .collect();
+    format!("[{}]", parts.join(" "))
+}
+
+/// `%v` of `execRequest.Bindings` (`map[string]bindingValue`, keys sorted; the value is a
+/// `*string`, whose address Go prints: a fixed one here).
+fn bindings_v(args: &[Arg]) -> String {
+    let mut keys: Vec<String> = (1..=args.len()).map(|i| i.to_string()).collect();
+    keys.sort();
+    let parts: Vec<String> = keys
+        .iter()
+        .map(|k| format!("{k}:{{TEXT {}  <nil>}}", crate::gofmt::POINTER))
+        .collect();
+    format!("map[{}]", parts.join(" "))
+}
+
+/// An error value that cannot occur here (`atoi` returns Go errors only).
+fn return_err_ignored(_e: Error) {}
+
 /// `heartbeat.heartbeatMain`.
 fn heartbeat_main(rest: &Rest) -> Result<()> {
     let mut params = Values::new();
@@ -1023,21 +1588,31 @@ fn heartbeat_main(rest: &Rest) -> Result<()> {
     params.insert("request_guid".to_string(), vec![new_uuid()]);
     let mut headers = get_headers();
     let t = rest.tokens();
+    let sid = Some(t.session_id);
+    rest.logger.info("heartbeat.go:88", "Heartbeating!", sid);
     set_header(
         &mut headers,
         "Authorization",
         format!("Snowflake Token=\"{}\"", t.token),
     );
     let url = rest.full_url(HEARTBEAT_PATH, Some(&params));
+    // FuncPost with context.Background(): no session id on the retry lines.
     let resp = rest.post(
-        url,
+        url.clone(),
         &headers,
         Vec::new(),
         rest.request_timeout,
         RetryCfg::Nil,
+        None,
     )?;
-    let sid = Some(t.session_id);
     if resp.status == 200 {
+        if rest.logger.enabled(crate::log::DEBUG) {
+            rest.logger.debug(
+                "heartbeat.go:103",
+                &format!("heartbeatMain: resp: {}", response_v(&resp, &url)),
+                sid,
+            );
+        }
         let respd = match crate::rest::decode_resp(&resp, &crate::responses::EXEC_RESPONSE_TYPE) {
             Ok(v) => v,
             Err(Error::Go(m)) => {
@@ -1051,15 +1626,50 @@ fn heartbeat_main(rest: &Rest) -> Result<()> {
             Err(e) => return Err(e),
         };
         if field_str(&respd, &EXEC_RESPONSE, "code") == crate::errors::SESSION_EXPIRED_CODE {
+            rest.logger.info(
+                "heartbeat.go:111",
+                "Snowflake returned 'session expired', trying to renew expired token.",
+                sid,
+            );
             rest.renew_expired_session_token(rest.request_timeout, &t.token)?;
         }
         return Ok(());
     }
     rest.read_body_or_log(&resp, "heartbeat.go:121", sid)?;
+    rest.log_http_failure("heartbeat.go:124", "heartbeat.go:125", &resp, &url, sid, true);
     Err(SnowflakeError::with_state(
         crate::errors::ERR_FAILED_TO_HEARTBEAT,
         crate::errors::SQL_STATE_CONNECTION_FAILURE,
         "Failed to heartbeat.",
     )
     .into())
+}
+
+/// `%v` of the `*http.Response` (Go prints its pointers' addresses: fixed ones here).
+fn response_v(resp: &crate::transport::HttpResponse, url: &datasource_rs::neturl::Url) -> String {
+    let cl = resp
+        .header("Content-Length")
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(-1);
+    let te = if resp
+        .header("Transfer-Encoding")
+        .is_some_and(|v| v.eq_ignore_ascii_case("chunked"))
+    {
+        "[chunked]"
+    } else {
+        "[]"
+    };
+    let tls = if url.scheme == "https" {
+        crate::gofmt::POINTER
+    } else {
+        "<nil>"
+    };
+    format!(
+        "&{{{} {} HTTP/1.1 1 1 {} {} {cl} {te} false false map[] {} {tls}}}",
+        resp.status_text,
+        resp.status,
+        header_map_v(&resp.headers),
+        crate::gofmt::POINTER,
+        crate::gofmt::POINTER
+    )
 }

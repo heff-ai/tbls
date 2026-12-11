@@ -67,23 +67,9 @@ pub enum Tracing {
     Unknown(String),
 }
 
-/// Go's `strings.ToUpper` per rune (simple case mapping).
-fn go_upper(level: &str) -> String {
-    level
-        .chars()
-        .map(|c| {
-            let mut u = c.to_uppercase();
-            match (u.next(), u.next()) {
-                (Some(x), None) => x,
-                _ => c,
-            }
-        })
-        .collect()
-}
-
 /// `sflog.ParseLevel(strings.ToUpper(level))`.
 pub fn parse_tracing(level: &str) -> Tracing {
-    let upper = go_upper(level);
+    let upper = crate::gofmt::to_upper(level);
     match upper.as_str() {
         "TRACE" => Tracing::Level(TRACE),
         "DEBUG" => Tracing::Level(DEBUG),
@@ -197,6 +183,23 @@ impl Logger {
         if !s.enabled || level < s.level {
             return;
         }
+        drop(s);
+        let kept = COLLECTED.with(|c| match c.borrow_mut().as_mut() {
+            Some(v) => {
+                v.push(LogEvent {
+                    level,
+                    source: leak_source(source),
+                    msg: msg.to_string(),
+                    session_id,
+                });
+                true
+            }
+            None => false,
+        });
+        if kept {
+            return;
+        }
+        let s = lock(&st);
         let line = format_record(&now_rfc3339_nano(), level, source, msg, session_id);
         if let Some(b) = &self.sink {
             match b.lock() {
@@ -237,6 +240,76 @@ impl Logger {
     }
 }
 
+impl std::fmt::Debug for Logger {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Logger")
+    }
+}
+
+/// One log line kept for later: Go writes it while `rows.Next` reads a row, which the port
+/// reads ahead (see `conn::Rows`).
+#[derive(Debug, Clone)]
+pub struct LogEvent {
+    pub level: i64,
+    pub source: &'static str,
+    pub msg: String,
+    pub session_id: Option<i64>,
+}
+
+impl Logger {
+    /// Writes a kept line now.
+    pub fn emit(&self, e: &LogEvent) {
+        self.log(e.level, e.source, &e.msg, e.session_id);
+    }
+}
+
+/// The `'static` source of a kept line (sources are literals; interned otherwise).
+fn leak_source(s: &str) -> &'static str {
+    static SOURCES: LazyLock<Mutex<std::collections::BTreeSet<&'static str>>> =
+        LazyLock::new(|| Mutex::new(std::collections::BTreeSet::new()));
+    let mut set = match SOURCES.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    if let Some(x) = set.get(s) {
+        return x;
+    }
+    let x: &'static str = Box::leak(s.to_string().into_boxed_str());
+    set.insert(x);
+    x
+}
+
+thread_local! {
+    /// Lines the value conversions (`convert`) log at debug level, collected while a
+    /// [`collect`] scope runs on this thread.
+    static COLLECTED: std::cell::RefCell<Option<Vec<LogEvent>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f` collecting the conversion log lines (`convert_debug`) instead of writing them.
+pub fn collect<T>(on: bool, f: impl FnOnce() -> T) -> (T, Vec<LogEvent>) {
+    if !on {
+        return (f(), Vec::new());
+    }
+    let prev = COLLECTED.with(|c| c.replace(Some(Vec::new())));
+    let r = f();
+    let got = COLLECTED.with(|c| c.replace(prev)).unwrap_or_default();
+    (r, got)
+}
+
+/// A debug line of the value conversions (`logger.Debugf` in converter.go, no context).
+pub fn convert_debug(source: &'static str, msg: impl FnOnce() -> String) {
+    COLLECTED.with(|c| {
+        if let Some(v) = c.borrow_mut().as_mut() {
+            v.push(LogEvent {
+                level: DEBUG,
+                source,
+                msg: msg(),
+                session_id: None,
+            });
+        }
+    });
+}
+
 /// The global logger (gosnowflake's package-level `logger`), for code without a
 /// [`Logger`] at hand.
 pub fn global() -> Logger {
@@ -273,6 +346,10 @@ pub fn format_record(
 
 /// slog's `needsQuoting` + `strconv.Quote`.
 pub fn quote_if_needed(s: &str) -> String {
+    if schema_rs::gostr::has_escapes(s) {
+        // Go's bytes that are not UTF-8: `utf8.RuneError` needs quoting.
+        return gojsonc::quote::quote_bytes_str(&schema_rs::gostr::unescape(s));
+    }
     let needs = s.is_empty()
         || s.chars().any(|c| {
             if c.is_ascii() {

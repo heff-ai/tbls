@@ -39,7 +39,7 @@ fn rust_jwt_verifies_and_matches_go() {
     let der = key_der();
     let now = 1_800_000_000;
     let token =
-        drivers_snowflake_rs::jwt::prepare_jwt_token(&der, "myaccount", "tbls_user", now, 60)
+        drivers_snowflake_rs::jwt::prepare_jwt_token(&drivers_snowflake_rs::log::Logger::default(), &der, "myaccount", "tbls_user", now, 60)
             .unwrap();
     let (h, c) = verify(&token, &der);
     assert_eq!(h.to_string(), r#"{"alg":"RS256","typ":"JWT"}"#);
@@ -67,7 +67,7 @@ fn rust_jwt_verifies_and_matches_go() {
     // Same bytes for the same instant: RSASSA-PKCS1-v1_5 is deterministic.
     let iat = gc["iat"].as_i64().unwrap();
     let again =
-        drivers_snowflake_rs::jwt::prepare_jwt_token(&der, "myaccount", "tbls_user", iat, 60)
+        drivers_snowflake_rs::jwt::prepare_jwt_token(&drivers_snowflake_rs::log::Logger::default(), &der, "myaccount", "tbls_user", iat, 60)
             .unwrap();
     assert_eq!(again, go_token);
 }

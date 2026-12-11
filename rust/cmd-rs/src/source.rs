@@ -258,15 +258,17 @@ fn schema_from_escaped_doc_path(c: &mut Config) -> Result<Schema, Fail> {
         c.modify_schema(&mut s)?;
         return Ok(s);
     }
-    if path.starts_with('{') {
-        return decline("a doc path that reads as JSON text");
-    }
-    // AnalyzeJSONStringOrFile: os.Open(filepath.Clean(path)).
-    let clean = gosys::filepath::clean(&path);
-    let b = datasource_rs::read_go_file_at(&clean, &os_path(&clean)).map_err(|e| match e {
-        datasource_rs::Error::Go(m) => Fail::GoBytes(unescape(&m)),
-        e => e.into(),
-    })?;
+    // AnalyzeJSONStringOrFile: a path starting with `{` is JSON text (Go's bytes of it),
+    // else os.Open(filepath.Clean(path)).
+    let b = if path.starts_with('{') {
+        unescape(&path)
+    } else {
+        let clean = gosys::filepath::clean(&path);
+        datasource_rs::read_go_file_at(&clean, &os_path(&clean)).map_err(|e| match e {
+            datasource_rs::Error::Go(m) => Fail::GoBytes(unescape(&m)),
+            e => e.into(),
+        })?
+    };
     let mut s = Schema::load_json(&b)?;
     c.filter_tables(&mut s)?;
     Ok(s)

@@ -11,6 +11,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 tbls-expr = { path = "../crates/tbls-expr" }
+# os.Environ() as Go reads it (startup environment, copyenv duplicates).
+goexec = { path = "../crates/goexec" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 

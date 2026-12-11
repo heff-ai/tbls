@@ -471,7 +471,11 @@ impl Api {
 
     /// One round trip of `call.Do()` through the client's transports (the auth transport
     /// sets `Authorization` on every request, redirect hops included).
-    fn round_trip(&self, u: &gohttp::url::Url, referer: Option<&str>) -> std::result::Result<gohttp::http::Response, CallError> {
+    fn round_trip(
+        &self,
+        u: &gohttp::url::Url,
+        referer: Option<&str>,
+    ) -> std::result::Result<gohttp::http::Response, CallError> {
         let url_s = u.string();
         let quoted = go_quote(&url_s).map_err(|e| CallError::from_error(gohttp_err(e)))?;
         let mut req = Request::new("GET", &url_s, None).map_err(|e| match e {
@@ -551,7 +555,8 @@ impl Api {
                 Err(gohttp::Error::Go(inner)) => {
                     let text = format!(
                         "Get {}: failed to parse Location header {}: {inner}",
-                        go_quote(&cur.string()).map_err(|e| CallError::from_error(gohttp_err(e)))?,
+                        go_quote(&cur.string())
+                            .map_err(|e| CallError::from_error(gohttp_err(e)))?,
                         go_quote(&loc).map_err(|e| CallError::from_error(gohttp_err(e)))?
                     );
                     return Err(CallError::Go {
@@ -713,6 +718,7 @@ mod tests {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod wave11_tests {
     use super::*;
 

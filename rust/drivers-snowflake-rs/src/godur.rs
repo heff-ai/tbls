@@ -64,3 +64,166 @@ mod tests {
         assert_eq!(duration_string(0), "0s");
     }
 }
+
+/// The `time` package's `quote` (non-ASCII and control bytes as `\xNN`).
+pub fn time_quote(s: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::from("\"");
+    for &b in s {
+        if b >= 0x80 || b < b' ' {
+            out.push_str("\\x");
+            out.push(HEX[(b >> 4) as usize] as char);
+            out.push(HEX[(b & 0xf) as usize] as char);
+        } else {
+            if b == b'"' || b == b'\\' {
+                out.push('\\');
+            }
+            out.push(b as char);
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Go `time.ParseDuration` over Go's bytes of `s`: nanoseconds, or Go's error text.
+pub fn parse_duration(orig: &[u8]) -> Result<i64, String> {
+    let invalid = || format!("time: invalid duration {}", time_quote(orig));
+    let mut s = orig;
+    let mut d: u64 = 0;
+    let mut neg = false;
+    if let Some(&c) = s.first()
+        && (c == b'-' || c == b'+')
+    {
+        neg = c == b'-';
+        s = &s[1..];
+    }
+    if s == b"0" {
+        return Ok(0);
+    }
+    if s.is_empty() {
+        return Err(invalid());
+    }
+    while !s.is_empty() {
+        let c = s[0];
+        if !(c == b'.' || c.is_ascii_digit()) {
+            return Err(invalid());
+        }
+        // leadingInt
+        let mut v: u64 = 0;
+        let mut i = 0;
+        while i < s.len() && s[i].is_ascii_digit() {
+            if v > (1u64 << 63) / 10 {
+                return Err(invalid());
+            }
+            v = v * 10 + u64::from(s[i] - b'0');
+            if v > 1u64 << 63 {
+                return Err(invalid());
+            }
+            i += 1;
+        }
+        let pre = i > 0;
+        s = &s[i..];
+        let mut f: u64 = 0;
+        let mut scale = 1f64;
+        let mut post = false;
+        if s.first() == Some(&b'.') {
+            s = &s[1..];
+            let mut j = 0;
+            let mut overflow = false;
+            while j < s.len() && s[j].is_ascii_digit() {
+                if !overflow {
+                    if f > ((1u64 << 63) - 1) / 10 {
+                        overflow = true;
+                    } else {
+                        let y = f * 10 + u64::from(s[j] - b'0');
+                        if y > 1u64 << 63 {
+                            overflow = true;
+                        } else {
+                            f = y;
+                            scale *= 10.0;
+                        }
+                    }
+                }
+                j += 1;
+            }
+            post = j > 0;
+            s = &s[j..];
+        }
+        if !pre && !post {
+            return Err(invalid());
+        }
+        let mut k = 0;
+        while k < s.len() && !(s[k] == b'.' || s[k].is_ascii_digit()) {
+            k += 1;
+        }
+        if k == 0 {
+            return Err(format!(
+                "time: missing unit in duration {}",
+                time_quote(orig)
+            ));
+        }
+        let u = &s[..k];
+        s = &s[k..];
+        let unit: u64 = match u {
+            b"ns" => 1,
+            b"us" | b"\xc2\xb5s" | b"\xce\xbcs" => 1_000,
+            b"ms" => 1_000_000,
+            b"s" => 1_000_000_000,
+            b"m" => 60_000_000_000,
+            b"h" => 3_600_000_000_000,
+            _ => {
+                return Err(format!(
+                    "time: unknown unit {} in duration {}",
+                    time_quote(u),
+                    time_quote(orig)
+                ));
+            }
+        };
+        if v > (1u64 << 63) / unit {
+            return Err(invalid());
+        }
+        v *= unit;
+        if f > 0 {
+            v = v.wrapping_add((f as f64 * (unit as f64 / scale)) as u64);
+            if v > 1u64 << 63 {
+                return Err(invalid());
+            }
+        }
+        d = d.wrapping_add(v);
+        if d > 1u64 << 63 {
+            return Err(invalid());
+        }
+    }
+    if neg {
+        return Ok((d as i64).wrapping_neg());
+    }
+    if d > (1u64 << 63) - 1 {
+        return Err(invalid());
+    }
+    Ok(d as i64)
+}
+
+#[cfg(test)]
+mod parse_tests {
+    use super::*;
+
+    #[test]
+    fn durations() {
+        assert_eq!(parse_duration(b"1h30m"), Ok(5_400_000_000_000));
+        assert_eq!(parse_duration(b"1.5s"), Ok(1_500_000_000));
+        assert_eq!(parse_duration(b"-2ms"), Ok(-2_000_000));
+        assert_eq!(parse_duration(b"0"), Ok(0));
+        assert_eq!(
+            parse_duration(b"1"),
+            Err("time: missing unit in duration \"1\"".into())
+        );
+        assert_eq!(
+            parse_duration(b"1q"),
+            Err("time: unknown unit \"q\" in duration \"1q\"".into())
+        );
+        assert_eq!(
+            parse_duration(b"x\xff"),
+            Err("time: invalid duration \"x\\xff\"".into())
+        );
+    }
+}

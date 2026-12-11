@@ -760,6 +760,14 @@ fn auth_requires_password(a: AuthType) -> bool {
 
 /// gosnowflake `FillMissingConfigParameters`.
 pub fn fill_missing_config_parameters(cfg: &mut Config) -> Result<()> {
+    fill_missing_config_parameters_logged(cfg, &crate::log::global())
+}
+
+/// [`fill_missing_config_parameters`] logging to `lg`.
+pub fn fill_missing_config_parameters_logged(
+    cfg: &mut Config,
+    lg: &crate::log::Logger,
+) -> Result<()> {
     infer_input_shape_if_missing(cfg);
     validate_account_and_region(cfg)?;
     apply_account_from_host_if_missing(cfg);
@@ -837,19 +845,30 @@ pub fn fill_missing_config_parameters(cfg: &mut Config) -> Result<()> {
         // SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES (extraWifAllowedHostSuffixesFromEnv; Go logs
         // them at info level only).
         let h = normalize_host(&cfg.host);
-        let extra: Vec<String> = match std::env::var("SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES") {
-            Ok(raw) if !raw.trim().is_empty() => raw
-                .split(',')
+        // os.Getenv: Go's bytes (escaped where they are not UTF-8).
+        let raw = std::env::var_os("SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES")
+            .map(|v| {
+                schema_rs::gostr::from_go_bytes(v.as_encoded_bytes()).into_owned()
+            })
+            .unwrap_or_default();
+        let extra: Vec<String> = if raw.trim().is_empty() {
+            Vec::new()
+        } else {
+            raw.split(',')
                 .map(normalize_host)
                 .filter(|s| !s.is_empty())
-                .collect(),
-            Ok(_) | Err(std::env::VarError::NotPresent) => Vec::new(),
-            Err(std::env::VarError::NotUnicode(_)) => {
-                return Err(unsupported(
-                    "a non-UTF-8 SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES",
-                ));
-            }
+                .collect()
         };
+        if !extra.is_empty() {
+            lg.info(
+                "dsn.go:829",
+                &format!(
+                    "WORKLOAD_IDENTITY host allowlist extended via SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES with additional suffixes: [{}]",
+                    extra.join(" ")
+                ),
+                None,
+            );
+        }
         let allowed = !h.is_empty()
             && (is_snowflake_host(&h)
                 || extra
@@ -1046,11 +1065,9 @@ pub fn ocsp_mode(c: &Config) -> &'static str {
 /// `Config.Validate` (the checks reachable from a DSN).
 pub fn validate(c: &Config) -> Result<()> {
     if !c.tmp_dir_path.is_empty() {
-        // os.Stat(TmpDirPath) error text needs Go's *PathError: only the success path is kept.
-        if std::fs::metadata(&c.tmp_dir_path).is_err() {
-            return Err(unsupported(
-                "tmpDirPath that does not exist (Go's os.Stat error text)",
-            ));
+        // os.Stat(TmpDirPath): its *PathError.
+        if let Err(e) = std::fs::metadata(crate::easylog::go_path(&c.tmp_dir_path)) {
+            return Err(Error::Go(crate::easylog::path_error("stat", &c.tmp_dir_path, &e)));
         }
     }
     if c.workload_identity_provider.eq_ignore_ascii_case("azure")
@@ -1082,4 +1099,20 @@ pub fn validate(c: &Config) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+/// `sfconfig.DescribeProxy`.
+pub fn describe_proxy(c: &Config) -> String {
+    if !c.proxy_host.is_empty() {
+        return format!(
+            "proxyHost: {}, proxyPort: {} proxyUser: {}, proxyPassword {}, proxyProtocol: {}, noProxy: {}",
+            c.proxy_host,
+            c.proxy_port,
+            c.proxy_user,
+            !c.proxy_password.is_empty(),
+            c.proxy_protocol,
+            c.no_proxy
+        );
+    }
+    "proxy was not configured".to_string()
 }

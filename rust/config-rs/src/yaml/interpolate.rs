@@ -11,12 +11,13 @@
 //! ([`super::unicode_tables`]).
 
 use super::unicode_tables::{LETTER, NUMBER};
-use crate::error::{Result, unsupported};
+use crate::error::Result;
 use crate::gostr::go_trim_space;
 
 const NOT_REP: &str = "__NOT_INTERPOLATE_START__";
 
-/// Environment lookup (`os.LookupEnv`).
+/// Environment lookup (`os.LookupEnv`): Go's value in the escape convention of
+/// [`crate::argbytes`] (plain UTF-8 without U+10FF80..=U+10FFFF is unchanged by it).
 pub type EnvLookup<'a> = &'a dyn Fn(&str) -> Result<Option<String>>;
 
 /// The result of the rep function on one line.
@@ -122,7 +123,10 @@ fn expand(items: &[Item], env: EnvLookup<'_>) -> Result<Option<String>> {
             },
             Item::Escaped => buf.push('$'),
             Item::Substring { id, offset, length } => {
-                let val = env(id)?.unwrap_or_default();
+                // `val[from:to]` slices Go's bytes (the value is in the escape convention of
+                // `crate::argbytes`; a cut through a character leaves bytes that are not
+                // UTF-8, as in Go).
+                let val = crate::argbytes::unescape(&env(id)?.unwrap_or_default());
                 let len = val.len() as i64;
                 let mut from = *offset;
                 if from < 0 {
@@ -152,14 +156,8 @@ fn expand(items: &[Item], env: EnvLookup<'_>) -> Result<Option<String>> {
                         format!("[:{to}]"),
                     )));
                 }
-                match val.get(from as usize..to as usize) {
-                    Some(s) => buf.push_str(s),
-                    None => {
-                        return Err(unsupported(
-                            "${VAR:offset:length} cutting a multi-byte character",
-                        ));
-                    }
-                }
+                let cut = val.get(from as usize..to as usize).unwrap_or_default();
+                buf.push_str(&crate::argbytes::escape_bytes(cut));
             }
             Item::Required(id, msg) => match env(id)? {
                 Some(v) => buf.push_str(&v),

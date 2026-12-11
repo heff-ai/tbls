@@ -806,15 +806,19 @@ dependencies = [
  "base64 0.23.1",
  "datasource-rs",
  "getrandom 0.4.4",
+ "godiag",
  "gohttp",
  "gonet",
  "goslog",
+ "gostdio",
  "gosys",
  "hmac 0.13.0",
+ "libc",
  "md-5 0.11.0",
  "regex",
  "schema-rs",
  "sha2 0.11.3",
+ "tbls-expr",
 ]
 
 [[package]]
@@ -827,13 +831,16 @@ dependencies = [
  "core-foundation-sys",
  "datasource-rs",
  "getrandom 0.2.17",
+ "godiag",
  "goexec",
  "gohttp",
  "gojson",
  "gonet",
  "goslog",
+ "gostdio",
  "gosys",
  "miniz_oxide 0.8.9",
+ "nix",
  "regex",
  "rsa 0.9.10",
  "schema-rs",
@@ -1140,6 +1147,7 @@ name = "goslog"
 version = "0.1.0"
 dependencies = [
  "gojson",
+ "gostdio",
 ]
 
 [[package]]

@@ -1,0 +1,63 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"github.com/google/go-github/v90/github"
+	"gopkg.in/yaml.v3"
+)
+
+type node struct {
+	K string  `json:"k"`
+	V string  `json:"v"`
+	C []*node `json:"c,omitempty"`
+}
+
+func conv(n *yaml.Node) *node {
+	k := map[yaml.Kind]string{yaml.ScalarNode: "s", yaml.MappingNode: "m", yaml.SequenceNode: "q", yaml.AliasNode: "a", yaml.DocumentNode: "d"}[n.Kind]
+	out := &node{K: k, V: n.Value}
+	for _, c := range n.Content {
+		out.C = append(out.C, conv(c))
+	}
+	return out
+}
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	for sc.Scan() {
+		var in struct {
+			Kind string `json:"kind"`
+			Data string `json:"data"`
+		}
+		json.Unmarshal(sc.Bytes(), &in)
+		switch in.Kind {
+		case "yaml":
+			var root yaml.Node
+			err := yaml.Unmarshal([]byte(in.Data), &root)
+			var res any
+			if err != nil {
+				res = map[string]string{"err": "invalid yaml"}
+			} else if len(root.Content) == 0 {
+				res = &node{K: "m"}
+			} else if root.Content[0].Kind != yaml.MappingNode {
+				res = map[string]string{"err": "invalid format"}
+			} else {
+				res = conv(root.Content[0])
+			}
+			b, _ := json.Marshal(res)
+			fmt.Println(string(b))
+		case "ts":
+			var t github.Timestamp
+			err := t.UnmarshalJSON([]byte(in.Data))
+			if err != nil {
+				fmt.Println("err:" + err.Error())
+			} else {
+				fmt.Println("ok")
+			}
+		}
+	}
+}

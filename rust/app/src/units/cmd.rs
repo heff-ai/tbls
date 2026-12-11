@@ -21,9 +21,7 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
     godiag::debug::install_panic_hook();
     let argv: Vec<OsString> = std::env::args_os().collect();
     // What Go's package init functions write to stderr comes before everything else.
-    if cmd_rs::golog::init().is_err() {
-        return fallback();
-    }
+    cmd_rs::golog::init();
     let env = cobra_rs::Env::from_process();
     // cobra_rs::SchemaLoader's contract for an escaped run: escapes in a Go message stand for
     // argument bytes, so a message that holds a real U+10FF80..U+10FFFF (a file's or a

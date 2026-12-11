@@ -12,6 +12,8 @@ name = "goslog"
 
 [dependencies]
 gojson = { path = "../gojson" }
+# Go's os.Stderr writes (EPIPE kills with SIGPIPE, partial writes, EAGAIN waits).
+gostdio = { path = "../gostdio" }
 
 [lints.rust]
 unsafe_code = "forbid"

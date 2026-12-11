@@ -15,10 +15,12 @@
 //! # Ok::<(), schema_rs::Error>(())
 //! ```
 //!
-//! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()`, and
-//! `Unsupported(reason)` means the caller must fall back to the Go original.
+//! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()`;
+//! `Unsupported(reason)` is only returned where Go panics, after the panic was recorded with
+//! `godiag::crash` (ADR-024: the front door prints Go's `panic:` line and exits 2), or when
+//! another crate (`gohttp`, `gonet`, `gosys`) answers `Unsupported` itself.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 /// The `ddl/` port (`rust/ddl-rs/src/port.rs`), compiled here rather than linked through the
 /// ddl-rs bridge crate, whose generated FFI symbols would clash with other bridges in one binary.

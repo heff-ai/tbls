@@ -207,7 +207,8 @@ pub struct External {
 
 /// `os.CreateTemp("", "TBLS_SCHEMA")`: the file and its path. Its error names a random file,
 /// so it is not reproduced (the caller declines before anything is printed).
-fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), String> {
+/// `os.CreateTemp("", "TBLS_SCHEMA")`; the error is Go's `*PathError` text (bytes).
+fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), Vec<u8>> {
     use std::hash::{BuildHasher, Hasher};
     #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
@@ -254,12 +255,15 @@ fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), String> {
             Ok(f) => return Ok((f, PathBuf::from(name))),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => {
-                // Go reports the random name it tried (`open /dir/TBLS_SCHEMA123: ...`).
-                return Err(format!("os.CreateTemp: {e}"));
+                // OpenFile's *PathError with the random name it tried, as Go
+                // (`open /dir/TBLS_SCHEMA123: ...`; the digits differ from run to run).
+                let b = name.as_encoded_bytes().to_vec();
+                return Err(path_error_bytes("open", &b, &e));
             }
         }
     }
-    Err("os.CreateTemp: no free name".to_string())
+    // `&PathError{Op: "createtemp", Path: prefix + "*", Err: ErrExist}`.
+    Err([b"createtemp ".as_slice(), &prefix, b"*: file already exists"].concat())
 }
 
 /// The OS string of Go bytes (Unix); elsewhere they are UTF-8 here.
@@ -275,13 +279,10 @@ fn os_string(b: Vec<u8>) -> OsString {
     }
 }
 
-/// A `*PathError` text (`op path: errno text`) for a path of Go bytes; `None` where the errno
-/// or the path is not reproduced.
-fn path_error_bytes(op: &str, path: &[u8], e: &std::io::Error) -> Option<Vec<u8>> {
-    // The text only puts the path between ASCII parts: build it on the escaped path.
-    let p = config_rs::argbytes::escape(path)?;
-    let text = gosys::oserror::path_error_any(op, &p, e).ok()?;
-    Some(config_rs::argbytes::unescape(&text))
+/// A `*PathError` text (`op path: errno text`) for a path of Go bytes.
+fn path_error_bytes(op: &str, path: &[u8], e: &std::io::Error) -> Vec<u8> {
+    let errno = gosys::errno::io_errno_text(e).unwrap_or_else(|| e.to_string());
+    [op.as_bytes(), b" ", path, b": ", errno.as_bytes()].concat()
 }
 
 impl External {
@@ -295,27 +296,11 @@ impl External {
         env: &Env,
         loader: &mut dyn SchemaLoader,
     ) -> Result<External, Outcome> {
-        if gosys::platform().is_none() {
-            return Err(Outcome::Decline(
-                "Go's errno and signal texts on this platform are not reproduced".into(),
-            ));
-        }
-        if cfg!(windows) {
-            // A relative match goes through os/exec's own LookPath again (ErrDot, the
-            // current directory, PATHEXT); `.bat`/`.cmd` start through cmd.exe with an
-            // argument quoting that differs from Rust's. Neither is reproduced.
-            let b = bin.to_string_lossy();
-            let ext = gosys::filepath::Windows.ext(&b).to_ascii_lowercase();
-            if !gosys::filepath::Windows.is_abs(&b) || !matches!(ext.as_str(), ".exe" | ".com") {
-                return Err(Outcome::Decline(format!(
-                    "windows: running {b} (relative or not .exe/.com) is not reproduced"
-                )));
-            }
-        }
-        // In an escaped run the config errors hold escapes only for argument and
-        // environment bytes (config-rs declines a config file or variable holding one).
+        // In an escaped run the config errors hold escapes for argument and environment
+        // bytes (collision-free, `config_rs::argbytes`).
         let go = |e: schema_rs::Error| match e {
             schema_rs::Error::Go(m) => print_error_bytes(env, &bytes(&m, escaped)),
+            // A Go panic recorded with godiag::crash (the front door prints it, ADR-024).
             schema_rs::Error::Unsupported(r) => Outcome::Decline(r),
         };
         let mut cfg = Config::new().map_err(go)?;
@@ -351,23 +336,22 @@ impl External {
                 ]
                 .concat();
             }
+            // A Go panic recorded with godiag::crash (the front door prints it, ADR-024).
             Err(schema_rs::Error::Unsupported(r)) => return Err(Outcome::Decline(r)),
             Ok(s) => {
                 let (mut f, path) = match create_temp(env) {
                     Ok(v) => v,
-                    Err(reason) => return Err(Outcome::Decline(reason)),
+                    Err(text) => return Err(print_error_bytes(env, &text)),
                 };
                 if let Err(e) = f.write_all(&s.to_json_output(true)) {
                     // `return err` runs `defer os.Remove(tmpfile.Name())`, then printError
                     // prints the encoder's *PathError (`write <path>: <errno text>`, e.g.
                     // `file too large` past RLIMIT_FSIZE).
                     let _ = std::fs::remove_file(&path);
-                    return Err(
-                        match path_error_bytes("write", path.as_os_str().as_encoded_bytes(), &e) {
-                            Some(text) => print_error_bytes(env, &text),
-                            None => Outcome::Decline(format!("writing TBLS_SCHEMA: {e}")),
-                        },
-                    );
+                    return Err(print_error_bytes(
+                        env,
+                        &path_error_bytes("write", path.as_os_str().as_encoded_bytes(), &e),
+                    ));
                 }
                 vars.push(("TBLS_SCHEMA".to_string(), path.clone().into_os_string()));
                 schema_file = Some(path);
@@ -405,7 +389,10 @@ impl External {
             ..Done::default()
         };
         let bin = self.bin.as_encoded_bytes();
-        if cfg!(unix) && !bin.contains(&b'/') {
+        let has_sep = bin
+            .iter()
+            .any(|&c| c == b'/' || (cfg!(windows) && c == b'\\'));
+        if !has_sep {
             // exec.Command looks the bare name up again and keeps exec.ErrDot.
             return fail(
                 format!(
@@ -454,24 +441,34 @@ impl External {
         }
     }
 
-    /// `c.Run()` elsewhere (windows: an absolute `.exe`/`.com`, see `prepare`).
+    /// `c.Run()` on windows: goexec's `CreateProcessW` runner (Go's `EscapeArg` command
+    /// line, the environment block in Go's order, standard handles inherited).
     #[cfg(not(unix))]
     fn start(&self, bin: &[u8], fail: &dyn Fn(Vec<u8>) -> Done) -> Done {
-        let mut command = std::process::Command::new(&self.bin);
-        command.args(&self.args);
+        let mut envs = goexec::go_environ(&goexec::startup_environ(), &[]);
         for (k, v) in &self.env {
-            command.env(k, v);
+            envs.push([k.as_bytes(), b"=", v.to_string_lossy().as_bytes()].concat());
         }
-        match command.status() {
-            Err(e) => {
-                let head = [b"fork/exec ".as_slice(), bin, b": "].concat();
-                match e.raw_os_error().and_then(errno_text) {
-                    Some(t) => fail([head.as_slice(), t.as_bytes()].concat()),
-                    None => fail([head.as_slice(), e.to_string().as_bytes()].concat()),
+        let args: Vec<Vec<u8>> = self
+            .args
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned().into_bytes())
+            .collect();
+        match goexec::run_inherit(bin, &args, &envs) {
+            Ok(gosys::process::Wait::Exited(0)) => Done::default(),
+            Ok(w) => match gosys::platform() {
+                Some((goos, goarch)) => {
+                    fail(gosys::process::process_state_text_for(goos, goarch, w).into_bytes())
                 }
+                None => fail(format!("{w:?}").into_bytes()),
+            },
+            Err(goexec::StartError::Go(m)) => fail(m.into_bytes()),
+            Err(goexec::StartError::Errno(n)) => {
+                let head = [b"fork/exec ".as_slice(), bin, b": "].concat();
+                let t = errno_text(n).unwrap_or_else(|| format!("errno {n}"));
+                fail([head.as_slice(), t.as_bytes()].concat())
             }
-            Ok(status) if status.success() => Done::default(),
-            Ok(status) => fail(process_state_text(&status).into_bytes()),
+            Err(goexec::StartError::Unsupported(r)) => fail(r.into_bytes()),
         }
     }
 }
@@ -484,10 +481,3 @@ impl Drop for External {
     }
 }
 
-#[cfg(not(unix))]
-/// `(*os.ProcessState).String()` for a finished child (`gosys`: decimal exit status, windows'
-/// hexadecimal codes from 0x10000, `signal: <name>`, ` (core dumped)`).
-fn process_state_text(status: &std::process::ExitStatus) -> String {
-    gosys::process::process_state_text(status)
-        .unwrap_or_else(|| format!("exit status {}", status.code().unwrap_or(1)))
-}

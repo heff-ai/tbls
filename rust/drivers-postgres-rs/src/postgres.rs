@@ -1,6 +1,6 @@
 //! Port of `drivers/postgres/postgres.go` and `drivers/redshift/redshift.go`.
 
-use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use regex::Regex;
 use schema_rs::{
@@ -9,9 +9,9 @@ use schema_rs::{
 };
 
 use crate::goversion;
-use crate::pq::conn::{Conn, Rows};
+use crate::pq::conn::{Conn, Db, Rows};
 use crate::pq::scan::Row;
-use crate::pq::{go, unsupported};
+use crate::pq::{go, internal};
 
 /// `reFK`. Go's `\s` is ASCII (`[\t\n\f\r ]`); Rust's is Unicode, so it is spelled out.
 static RE_FK: LazyLock<std::result::Result<Regex, regex::Error>> = LazyLock::new(|| {
@@ -21,7 +21,7 @@ static RE_FK: LazyLock<std::result::Result<Regex, regex::Error>> = LazyLock::new
 fn re_fk() -> Result<&'static Regex> {
     RE_FK
         .as_ref()
-        .map_err(|e| unsupported(format!("regex: {e}")))
+        .map_err(|e| internal(format!("regex: {e}")))
 }
 
 const QUERY_TABLES: &str = "
@@ -190,10 +190,8 @@ ORDER BY idx.indexrelid";
 /// Go `postgres.Postgres`.
 #[derive(Debug)]
 pub struct Postgres {
-    db: Mutex<Conn>,
-    /// database/sql's second pooled connection, opened where Go opens it and held open
-    /// like Go's idle pool (the port runs every query on `db`).
-    pool: Mutex<Vec<Conn>>,
+    /// database/sql's pool (the pinged connection first).
+    db: Mutex<Db>,
     rs_mode: bool,
 }
 
@@ -208,8 +206,7 @@ impl Postgres {
     /// Go `New(db)`.
     pub fn new(db: Conn) -> Self {
         Postgres {
-            db: Mutex::new(db),
-            pool: Mutex::new(Vec::new()),
+            db: Mutex::new(Db::from_conn(db)),
             rs_mode: false,
         }
     }
@@ -222,17 +219,21 @@ impl Postgres {
     /// Open the database `datasource.Analyze` would (its `dburl.Open` + `Ping`) and build
     /// the driver it would (`postgres.New` or `redshift.New`).
     pub fn open_target(t: &datasource_rs::SqlTarget) -> Result<Self> {
+        // datasource.Analyze dispatches pg://, postgres://, rs://, redshift:// here only;
+        // dburl names lib/pq's "postgres" driver for all of them.
         if t.sql_driver != "postgres" {
-            return Err(unsupported(format!(
+            return Err(internal(format!(
                 "database/sql driver {:?} is not lib/pq",
                 t.sql_driver
             )));
         }
-        let conn = Conn::open(&t.driver_dsn)?;
+        let conn = Conn::open(&t.driver_dsn);
+        crate::pq::go_bytes_gate(false, conn.as_ref().err())?;
+        let conn = conn?;
         match t.kind {
             datasource_rs::DriverKind::Postgres => Ok(Self::new(conn)),
             datasource_rs::DriverKind::Redshift => Ok(new_redshift(conn)),
-            other => Err(unsupported(format!("{other:?} is not a postgres driver"))),
+            other => Err(internal(format!("{other:?} is not a postgres driver"))),
         }
     }
 
@@ -246,18 +247,27 @@ impl Postgres {
         self.rs_mode
     }
 
-    fn conn(&self) -> Result<MutexGuard<'_, Conn>> {
-        self.db
-            .lock()
-            .map_err(|_| unsupported("connection lock poisoned"))
+    fn db(&self) -> MutexGuard<'_, Db> {
+        self.db.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn query(&self, q: &str, args: &[&str]) -> Result<Rows> {
-        self.conn()?.query(q, args)
+        self.db().query(q, args)
     }
 
-    /// Go `Analyze`.
+    /// Go `Analyze`. Text that is not UTF-8 in the catalog is carried as Go's bytes
+    /// (ADR-018).
     pub fn analyze(&self, s: &mut Schema) -> Result<()> {
+        crate::pq::take_go_bytes();
+        let r = self.analyze_inner(s);
+        let saw = crate::pq::take_go_bytes();
+        if crate::pq::go_bytes_gate(saw, r.as_ref().err())? {
+            s.set_holds_go_bytes(true);
+        }
+        r
+    }
+
+    fn analyze_inner(&self, s: &mut Schema) -> Result<()> {
         let d = self.info()?;
         s.driver = Some(d);
 
@@ -267,6 +277,7 @@ impl Postgres {
         for row in &schema_rows.rows {
             current_schema = Row::new(&schema_rows, row, 1)?.null_string(0)?;
         }
+        schema_rows.end()?;
         if let Some(cs) = current_schema {
             meta(s).current_schema = cs;
         }
@@ -277,6 +288,7 @@ impl Postgres {
         for row in &path_rows.rows {
             search_paths = Row::new(&path_rows, row, 1)?.string(0)?;
         }
+        path_rows.end()?;
         let mut split_paths: Vec<String> = search_paths.split(", ").map(str::to_string).collect();
         // Replace "$user" with the current username
         for path in split_paths.iter_mut() {
@@ -286,6 +298,7 @@ impl Postgres {
                 for row in &user_rows.rows {
                     user_name = Row::new(&user_rows, row, 1)?.string(0)?;
                 }
+                user_rows.end()?;
                 *path = user_name;
             }
         }
@@ -295,11 +308,10 @@ impl Postgres {
         let mut relations: Vec<(TableId, String)> = Vec::new();
         let mut tables: Vec<TableId> = Vec::new();
 
-        let table_rows = self.query(QUERY_TABLES, &[])?;
-        // Go queries each table while the table list is still open: database/sql opens a
-        // second pooled connection at the first of those queries (and returns its error,
-        // e.g. a role with CONNECTION LIMIT 1).
-        let mut second_connection = false;
+        // Go queries each table while the table list is still open: its connection stays
+        // busy and the per-table queries take another pooled connection (database/sql
+        // opens it at the first of them; with several hosts it may reach another server).
+        let (table_rows, table_conn) = self.db().query_held(QUERY_TABLES, &[])?;
         for row in &table_rows.rows {
             let sc = Row::new(&table_rows, row, 5)?;
             let table_oid = sc.uint64(0)?;
@@ -319,15 +331,6 @@ impl Postgres {
                 ..Default::default()
             };
 
-            if !second_connection {
-                second_connection = true;
-                let second = self.conn()?.open_another()?;
-                self.pool
-                    .lock()
-                    .map_err(|_| unsupported("connection pool lock poisoned"))?
-                    .push(second);
-            }
-
             // (materialized) view definition
             if table_type == "VIEW" || table_type == "MATERIALIZED VIEW" {
                 let rows = self.query("SELECT pg_get_viewdef($1::oid);", &[&oid])?;
@@ -338,6 +341,7 @@ impl Postgres {
                         table_def.unwrap_or_default().trim_end_matches(';')
                     );
                 }
+                rows.end()?;
             }
 
             // constraints
@@ -372,6 +376,7 @@ impl Postgres {
                     fk_defs.push(constraint_def);
                 }
             }
+            constraint_rows.end()?;
             table.constraints = constraints;
 
             // triggers
@@ -386,6 +391,7 @@ impl Postgres {
                         comment: sc.null_string(2)?.unwrap_or_default(),
                     });
                 }
+                trigger_rows.end()?;
                 table.triggers = triggers;
             }
 
@@ -429,6 +435,7 @@ impl Postgres {
                 }
                 columns.push(column);
             }
+            column_rows.end()?;
 
             // indexes
             let query = if self.rs_mode {
@@ -452,6 +459,7 @@ impl Postgres {
                     comment: index_comment.unwrap_or_default(),
                 });
             }
+            index_rows.end()?;
             table.indexes = indexes;
 
             let t = s.alloc_table(table);
@@ -463,6 +471,8 @@ impl Postgres {
             }
             tables.push(t);
         }
+        table_rows.end()?;
+        self.db().release(table_conn);
 
         let functions = self.get_functions()?;
         s.functions = functions;
@@ -509,7 +519,7 @@ impl Postgres {
             .collect();
         for t in views {
             let names = crate::ddl::parse_referenced_tables(s.table(t).def.clone())
-                .map_err(|e| unsupported(format!("ddl.ParseReferencedTables: {e}")))?;
+                .map_err(|e| internal(format!("ddl.ParseReferencedTables: {e}")))?;
             for rts in names {
                 let rt = match s.find_table_by_name(&rts) {
                     Ok(rt) => rt,
@@ -533,6 +543,7 @@ impl Postgres {
             Row::new(&rows, row, 1)?.null_string(0)?;
             return Ok(true);
         }
+        rows.end()?;
         Ok(false)
     }
 
@@ -568,6 +579,7 @@ impl Postgres {
                 arguments: arguments.unwrap_or_default(),
             });
         }
+        rows.end()?;
         Ok(functions)
     }
 
@@ -589,6 +601,7 @@ impl Postgres {
                 values: enum_values,
             });
         }
+        rows.end()?;
         Ok(enums)
     }
 
@@ -598,6 +611,7 @@ impl Postgres {
         // `QueryRow(...).Scan(&v)`: no row is ErrNoRows (or the rows' error); after the scan
         // `Rows.Close` reports an error that ended the rows.
         let Some(row) = rows.rows.first() else {
+            rows.end()?;
             return Err(rows
                 .err
                 .clone()

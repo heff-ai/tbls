@@ -24,8 +24,20 @@ use crate::errors::{Error, Result, go, unsupported};
 use crate::log::Logger;
 use crate::transport::{DsnProxy, HttpRequest, Transport};
 
-const DEFAULT_VALIDITY: Duration = Duration::from_secs(24 * 3600);
-const DEFAULT_REMOVAL_DELAY: Duration = Duration::from_secs(7 * 24 * 3600);
+/// `defaultCrlCacheValidityTime` (nanoseconds; a Go `time.Duration` may be negative).
+const DEFAULT_VALIDITY: i64 = 24 * 3600 * 1_000_000_000;
+/// `defaultCrlOnDiskCacheRemovalDelay`.
+const DEFAULT_REMOVAL_DELAY: i64 = 7 * 24 * 3600 * 1_000_000_000;
+
+/// `t.Add(d)` for a signed duration in nanoseconds.
+fn add_ns(t: SystemTime, ns: i64) -> SystemTime {
+    let d = Duration::from_nanos(ns.unsigned_abs());
+    if ns >= 0 {
+        t.checked_add(d).unwrap_or(t)
+    } else {
+        t.checked_sub(d).unwrap_or(UNIX_EPOCH)
+    }
+}
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_MAX_SIZE: i64 = 20 * 1024 * 1024;
 const TICK: Duration = Duration::from_secs(3600);
@@ -66,8 +78,8 @@ struct State {
 
 #[derive(Clone)]
 struct Cleaner {
-    validity: Duration,
-    removal_delay: Duration,
+    validity: i64,
+    removal_delay: i64,
     dir: String,
 }
 
@@ -134,7 +146,7 @@ impl Validator {
                 cfg.crl_http_client_timeout
             },
         });
-        start_cleanup();
+        start_cleanup(None);
         Ok(v)
     }
 
@@ -263,7 +275,7 @@ impl Validator {
             None => (None, None),
         };
         let needs_fresh = match (&crl, download) {
-            (Some(c), Some(t)) => c.next() < now_s || t + validity < now,
+            (Some(c), Some(t)) => c.next() < now_s || add_ns(t, validity) < now,
             _ => true,
         };
         let mut should_update = false;
@@ -520,21 +532,45 @@ fn init_cleaner(logger: &Logger) -> Result<()> {
     if st.cleaner.is_some() {
         return Ok(());
     }
-    for k in [
-        "SNOWFLAKE_CRL_CACHE_VALIDITY_TIME",
-        "SNOWFLAKE_CRL_ON_DISK_CACHE_REMOVAL_DELAY",
-    ] {
-        if std::env::var_os(k).is_some_and(|v| !v.is_empty()) {
-            return Err(unsupported(format!("{k} (time.ParseDuration)")));
+    // os.Getenv: Go's bytes (escaped where not UTF-8).
+    let env = |k: &str| -> Result<String> {
+        Ok(std::env::var_os(k)
+            .map(|v| schema_rs::gostr::from_go_bytes(v.as_encoded_bytes()).into_owned())
+            .unwrap_or_default())
+    };
+    let parse = |k: &str| -> Option<std::result::Result<i64, String>> {
+        let v = env(k).ok()?;
+        if v.is_empty() {
+            return None;
+        }
+        Some(crate::godur::parse_duration(&schema_rs::gostr::unescape(&v)))
+    };
+    let mut validity = DEFAULT_VALIDITY;
+    if let Some(r) = parse("SNOWFLAKE_CRL_CACHE_VALIDITY_TIME") {
+        match r {
+            Ok(d) => validity = d,
+            Err(e) => logger.info(
+                "crl.go:92",
+                &format!(
+                    "failed to parse SNOWFLAKE_CRL_CACHE_VALIDITY_TIME: {e}, using default value 24h0m0s"
+                ),
+                None,
+            ),
         }
     }
-    let env = |k: &str| -> Result<String> {
-        match std::env::var(k) {
-            Ok(v) => Ok(v),
-            Err(std::env::VarError::NotPresent) => Ok(String::new()),
-            Err(_) => Err(unsupported(format!("a non-UTF-8 {k}"))),
+    let mut removal_delay = DEFAULT_REMOVAL_DELAY;
+    if let Some(r) = parse("SNOWFLAKE_CRL_ON_DISK_CACHE_REMOVAL_DELAY") {
+        match r {
+            Ok(d) => removal_delay = d,
+            Err(e) => logger.info(
+                "crl.go:100",
+                &format!(
+                    "failed to parse SNOWFLAKE_CRL_ON_DISK_CACHE_REMOVAL_DELAY: {e}, using default value 168h0m0s"
+                ),
+                None,
+            ),
         }
-    };
+    }
     let mut dir = env("SNOWFLAKE_CRL_ON_DISK_CACHE_DIR")?;
     if dir.is_empty() {
         dir = match crate::rest::goos() {
@@ -549,6 +585,11 @@ fn init_cleaner(logger: &Logger) -> Result<()> {
             goos => {
                 let home = env("HOME")?;
                 if home.is_empty() {
+                    logger.info(
+                        "crl.go:108",
+                        "failed to get default CRL on-disk cache directory: HOME is blank",
+                        None,
+                    );
                     String::new()
                 } else if goos == "darwin" {
                     gosys::filepath::join(&[&home, "Library", "Caches", "Snowflake", "crls"])
@@ -561,7 +602,7 @@ fn init_cleaner(logger: &Logger) -> Result<()> {
     if !dir.is_empty()
         && let Err((p, e)) = mkdir_all(&dir, 0o755)
     {
-        let text = gosys::oserror::path_error_any("mkdir", &p, &e).map_err(unsupported)?;
+        let text = crate::easylog::path_error("mkdir", &p, &e);
         logger.error(
             "crl.go:114",
             &format!("error while preparing cache dir for CRLs: {text}"),
@@ -569,18 +610,40 @@ fn init_cleaner(logger: &Logger) -> Result<()> {
         );
     }
     st.cleaner = Some(Cleaner {
-        validity: DEFAULT_VALIDITY,
-        removal_delay: DEFAULT_REMOVAL_DELAY,
+        validity,
+        removal_delay,
         dir,
     });
     Ok(())
 }
 
+/// `newCrlValidator` (`initCrlCacheCleaner`) and `startPeriodicCacheCleanup` as
+/// `createTransport` runs them, with their log lines.
+pub fn log_validator_setup(lg: &Logger) -> Result<()> {
+    init_cleaner(lg)?;
+    start_cleanup(Some(lg));
+    Ok(())
+}
+
 /// `startPeriodicCacheCleanup`: an hourly cleanup of both caches while the process runs.
-fn start_cleanup() {
+fn start_cleanup(lg: Option<&Logger>) {
     let mut st = lock();
     if st.cleanup_started {
+        if let Some(lg) = lg {
+            lg.debug(
+                "crl.go:540",
+                "CRL cache cleaner is already running, not starting again",
+                None,
+            );
+        }
         return;
+    }
+    if let Some(lg) = lg {
+        lg.debug(
+            "crl.go:543",
+            "starting periodic CRL cache cleanup with tick rate 1h0m0s",
+            None,
+        );
     }
     st.cleanup_started = true;
     drop(st);
@@ -601,7 +664,7 @@ fn cleanup_memory() {
     let mut st = lock();
     let validity = st.cleaner.as_ref().map_or(DEFAULT_VALIDITY, |c| c.validity);
     st.memory
-        .retain(|_, (c, t)| !(c.next() < unix(now) || *t + validity < now));
+        .retain(|_, (c, t)| !(c.next() < unix(now) || add_ns(*t, validity) < now));
 }
 
 /// `cleanupOnDiskCache`.
@@ -624,7 +687,7 @@ fn cleanup_disk() {
         let Ok(Some(crl)) = parse_revocation_list(&bytes) else {
             continue;
         };
-        if crl.next() + (c.removal_delay.as_secs() as i64) < now {
+        if crl.next().saturating_add(c.removal_delay.div_euclid(1_000_000_000)) < now {
             let _ = std::fs::remove_file(&path);
         }
     }

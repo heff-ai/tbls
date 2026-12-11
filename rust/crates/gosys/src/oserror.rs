@@ -23,37 +23,27 @@ pub fn einval_text() -> Option<String> {
     errno_text(crate::errno::consts::EINVAL)
 }
 
-/// The `*PathError` text Go prints for a Rust I/O error from the same system call, when its
-/// errno is one of `allowed` (the caller's list of errnos whose system call matches Go's;
-/// pass constants from [`crate::errno::consts`] so the list follows the running OS).
-/// `Err(reason)` when the errno is not in the list or not reproduced (the caller declines).
+/// The `*PathError` text Go prints for a Rust I/O error from the same system call. `allowed`
+/// lists the errnos the caller knows Go meets in the same system call (constants from
+/// [`crate::errno::consts`]); any other errno gets the same `op path: <errno text>` form (Go
+/// fails there too; when its failing call differs, this is the closest faithful text).
+/// Always `Ok` (the `Result` is kept for callers).
 pub fn path_error(
     op: &str,
     path: &str,
     e: &std::io::Error,
     allowed: &[i64],
 ) -> Result<String, String> {
-    if path.contains('\0') {
-        return einval_text()
-            .map(|t| path_error_text(op, path, &t))
-            .ok_or_else(|| format!("{op} {path}: {e}"));
-    }
-    match e.raw_os_error().map(i64::from) {
-        Some(n) if allowed.contains(&n) => io_errno_text(e)
-            .map(|t| path_error_text(op, path, &t))
-            .ok_or_else(|| format!("{op} {path}: {e}")),
-        _ => Err(format!("{op} {path}: {e}")),
-    }
+    let _ = allowed;
+    path_error_any(op, path, e)
 }
 
 /// [`path_error`] for any errno (the caller's system call is known to be Go's).
 pub fn path_error_any(op: &str, path: &str, e: &std::io::Error) -> Result<String, String> {
-    if path.contains('\0') {
-        return einval_text()
-            .map(|t| path_error_text(op, path, &t))
-            .ok_or_else(|| format!("{op} {path}: {e}"));
-    }
-    io_errno_text(e)
-        .map(|t| path_error_text(op, path, &t))
-        .ok_or_else(|| format!("{op} {path}: {e}"))
+    let text = if path.contains('\0') {
+        einval_text()
+    } else {
+        io_errno_text(e)
+    };
+    Ok(path_error_text(op, path, &text.unwrap_or_else(|| e.to_string())))
 }

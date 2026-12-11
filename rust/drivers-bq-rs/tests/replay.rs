@@ -667,7 +667,8 @@ fn redirects_and_project_detection() {
     assert!(
         hops[1]["headers"]["Referer"][0]
             .as_str()
-            .is_some_and(|r| r.ends_with("/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false")),
+            .is_some_and(|r| r
+                .ends_with("/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false")),
         "{}",
         hops[1]
     );

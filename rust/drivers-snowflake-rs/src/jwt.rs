@@ -10,7 +10,7 @@ use rsa::traits::PublicKeyParts;
 use sha2::{Digest, Sha256};
 
 use crate::config::extract_account_name;
-use crate::errors::{ERR_CODE_PRIVATE_KEY_PARSE_ERROR, Error, Result, SnowflakeError, unsupported};
+use crate::errors::{ERR_CODE_PRIVATE_KEY_PARSE_ERROR, Error, Result, SnowflakeError};
 use crate::gojson::JsonWriter;
 
 const RSA_ENCRYPTION: &str = "1.2.840.113549.1.1.1";
@@ -30,10 +30,18 @@ pub fn parse_pkcs8_rsa(der: &[u8]) -> Result<RsaPrivateKey> {
     let oid = info.algorithm.oid.to_string();
     if oid != RSA_ENCRYPTION {
         return match oid.as_str() {
-            // Keys x509 parses into other types: gosnowflake's type assertion panics.
-            "1.2.840.10045.2.1" | "1.3.101.112" | "1.3.101.110" => Err(unsupported(
-                "privateKey is a non-RSA PKCS#8 key (gosnowflake panics)",
-            )),
+            // Keys x509 parses into other types: gosnowflake's `.(*rsa.PrivateKey)`
+            // assertion panics (D7).
+            "1.2.840.10045.2.1" | "1.3.101.112" | "1.3.101.110" => {
+                let t = match oid.as_str() {
+                    "1.2.840.10045.2.1" => "*ecdsa.PrivateKey",
+                    "1.3.101.112" => "ed25519.PrivateKey",
+                    _ => "*ecdh.PrivateKey",
+                };
+                Err(Error::Unsupported(godiag::crash::panic(format!(
+                    "interface conversion: interface {{}} is {t}, not *rsa.PrivateKey"
+                ))))
+            }
             _ => Err(parse_error()),
         };
     }
@@ -74,17 +82,20 @@ pub fn check_pkcs8_rsa(der: &[u8]) -> Result<()> {
 
 /// gosnowflake `prepareJWTToken`, at Unix time `now` (seconds).
 pub fn prepare_jwt_token(
+    lg: &crate::log::Logger,
     der: &[u8],
     account: &str,
     user: &str,
     now: i64,
     expire_secs: i64,
 ) -> Result<String> {
+    lg.debug("auth.go:590", "preparing JWT for keypair authentication", None);
     let key = parse_pkcs8_rsa(der)?;
+    // x509.MarshalPKIXPublicKey of an RSA key cannot fail.
     let pub_der = key
         .to_public_key()
         .to_public_key_der()
-        .map_err(|e| unsupported(format!("MarshalPKIXPublicKey: {e}")))?;
+        .map_err(|e| crate::errors::internal(format!("MarshalPKIXPublicKey: {e}")))?;
     let hash = Sha256::digest(pub_der.as_bytes());
     let account_name = extract_account_name(account);
     let user_name = user.to_uppercase();
@@ -114,14 +125,25 @@ pub fn prepare_jwt_token(
         b64.encode(br#"{"alg":"RS256","typ":"JWT"}"#),
         b64.encode(claims.as_bytes())
     );
-    if key.size() * 8 < 1024 {
-        return Err(unsupported(
-            "RSA key under 1024 bits (Go's crypto/rsa refuses to sign with it)",
-        ));
+    let bits = key.n().bits();
+    if bits < 1024 {
+        // crypto/rsa's checkKeySize (golang-jwt returns its error).
+        return Err(crate::errors::go(format!(
+            "crypto/rsa: {bits}-bit keys are insecure (see https://go.dev/pkg/crypto/rsa#hdr-Minimum_key_size)"
+        )));
     }
     let signer = SigningKey::<Sha256>::new(key);
+    // PKCS#1 v1.5 signing with a validated key of >= 1024 bits cannot fail.
     let sig = signer
         .try_sign(signing_input.as_bytes())
-        .map_err(|e| unsupported(format!("RS256 signing: {e}")))?;
+        .map_err(|e| crate::errors::internal(format!("RS256 signing: {e}")))?;
+    lg.debug(
+        "auth.go:616",
+        &format!(
+            "successfully generated JWT with following claims: map[exp:{} iat:{now} iss:{iss} nbf:1444478400 sub:{sub}]",
+            now + expire_secs
+        ),
+        None,
+    );
     Ok(format!("{signing_input}.{}", b64.encode(sig.to_bytes())))
 }

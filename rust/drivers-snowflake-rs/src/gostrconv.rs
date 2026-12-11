@@ -133,3 +133,89 @@ mod tests {
         );
     }
 }
+
+/// Go `encoding/base64` `DecodeString` of the standard (`url == false`) or URL alphabet,
+/// with `=` padding or without (`pad`): the bytes, or the `CorruptInputError` text.
+pub fn b64_decode(src: &[u8], url: bool, pad: bool) -> std::result::Result<Vec<u8>, String> {
+    let map = |c: u8| -> Option<u32> {
+        Some(match c {
+            b'A'..=b'Z' => u32::from(c - b'A'),
+            b'a'..=b'z' => u32::from(c - b'a') + 26,
+            b'0'..=b'9' => u32::from(c - b'0') + 52,
+            b'+' if !url => 62,
+            b'/' if !url => 63,
+            b'-' if url => 62,
+            b'_' if url => 63,
+            _ => return None,
+        })
+    };
+    let corrupt = |at: usize| format!("illegal base64 data at input byte {at}");
+    let nl = |c: u8| c == b'\n' || c == b'\r';
+    let mut out = Vec::with_capacity(src.len() / 4 * 3 + 3);
+    let mut si = 0usize;
+    while si < src.len() {
+        let mut dbuf = [0u32; 4];
+        let mut dlen = 4usize;
+        let mut err: Option<String> = None;
+        let mut j = 0usize;
+        while j < 4 {
+            if si == src.len() {
+                if j == 0 {
+                    return Ok(out);
+                }
+                if j == 1 || pad {
+                    return Err(corrupt(si - j));
+                }
+                dlen = j;
+                break;
+            }
+            let c = src[si];
+            si += 1;
+            if let Some(v) = map(c) {
+                dbuf[j] = v;
+                j += 1;
+                continue;
+            }
+            if nl(c) {
+                continue;
+            }
+            if !pad || c != b'=' {
+                return Err(corrupt(si - 1));
+            }
+            match j {
+                0 | 1 => return Err(corrupt(si - 1)),
+                2 => {
+                    while si < src.len() && nl(src[si]) {
+                        si += 1;
+                    }
+                    if si == src.len() {
+                        return Err(corrupt(src.len()));
+                    }
+                    if src[si] != b'=' {
+                        return Err(corrupt(si - 1));
+                    }
+                    si += 1;
+                }
+                _ => {}
+            }
+            while si < src.len() && nl(src[si]) {
+                si += 1;
+            }
+            if si < src.len() {
+                err = Some(corrupt(si));
+            }
+            dlen = j;
+            break;
+        }
+        let val = (dbuf[0] << 18) | (dbuf[1] << 12) | (dbuf[2] << 6) | dbuf[3];
+        let bytes = [(val >> 16) as u8, (val >> 8) as u8, val as u8];
+        out.extend_from_slice(&bytes[..dlen.saturating_sub(1)]);
+        if let Some(e) = err {
+            return Err(e);
+        }
+        if dlen < 4 {
+            break;
+        }
+    }
+    Ok(out)
+}

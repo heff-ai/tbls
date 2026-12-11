@@ -25,6 +25,9 @@ mod tests {
         assert_eq!(go_quote_bytes(b"%\xc3").unwrap(), r#""%\xc3""#);
         assert_eq!(go_quote("é").unwrap(), "\"é\"");
         // Go's IsPrint tables: printable runes stay, others are escaped (Go 1.27.3 output).
-        assert_eq!(go_quote("日\u{200b}\u{e000}").unwrap(), "\"日\\u200b\\ue000\"");
+        assert_eq!(
+            go_quote("日\u{200b}\u{e000}").unwrap(),
+            "\"日\\u200b\\ue000\""
+        );
     }
 }

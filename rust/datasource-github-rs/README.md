@@ -21,8 +21,9 @@ crate) stays free of, and it carries its own Go-checked JSON decoding tables.
    `GH_TOKEN`, then `GITHUB_TOKEN`; for other hosts `GH_ENTERPRISE_TOKEN`, then
    `GITHUB_ENTERPRISE_TOKEN`. Endpoint: `https://<GH_HOST>/api/v3` when `GH_HOST` is not
    exactly `github.com`, else `GITHUB_API_URL` or `https://api.github.com`. No token:
-   `no credentials found` (unless GitHub App variables are set, declined below). URL parse
-   errors are Go's (`parse "https://a b/api/v3": invalid character " " in host name`).
+   GitHub App authentication when `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` are set
+   (below), else `no credentials found`. URL parse errors are Go's (`parse
+   "https://a b/api/v3": invalid character " " in host name`).
 3. The HTTP client (`src/client.rs`): `http.Transport{DialContext: 5s dialer,
    TLSHandshakeTimeout: 5s}` behind a round tripper that sets `Authorization: token <t>` on
    every request, including every redirect hop, in `http.Client{Timeout: 30s}`. That transport
@@ -60,40 +61,60 @@ crate) stays free of, and it carries its own Go-checked JSON decoding tables.
    Syntax errors as `json.Decoder` reports them on a stream (same rules as
    `datasource-http-rs`).
 
-## Declined (`Unsupported`, the original answers)
+## What happens where the port used to decline (wave 11: nothing falls back to Go)
 
-The declined end-to-end cases: `fs_mode_dirbit`, `blob_null`, `err_tree_null` (Go panics),
-`err_tree_rate_precheck_no_tz`, `err_precheck_tz_empty`, `json_repo_bad_time`,
-`json_repo_time_bool`, `json_repo_bad_escape`, `cfg_app_both`, `cfg_api_url_userinfo`,
-`slow_repo_hang` (`cfg_gh_on_path`, `cfg_gh_path_env`, `cfg_gh_hosts_yml` and
-`cfg_gh_config_dir` are identical since ADR-020 item 5 and the gh config reader). In general:
-
-
-- A gh configuration file (`config.yml`/`hosts.yml` in `GH_CONFIG_DIR`, `$XDG_CONFIG_HOME/gh`
-  or `~/.config/gh`) outside the YAML subset gh writes (sequences, flow collections, anchors,
-  tags, block or multi-line scalars, escapes, tabs, CR, non-ASCII, duplicate keys, document
-  markers), and only when it can matter (no `GH_HOST`, or no token in the environment).
-- No token while `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` are set: GitHub App
-  authentication (ghinstallation JWT, installation tokens over `http.DefaultTransport`) is not
-  ported. With only one of them set, Go's `no credentials found` is reproduced.
-- A request still running after the client's 30 s timeout (Go: `... (Client.Timeout exceeded
-  while awaiting headers)`): the request runs on a worker thread and the port gives up at 30 s.
-  `GetBranch`'s round trip has no timeout in Go; one still running after 30 s also declines
-  (Go would keep waiting). A body that stalls after a complete JSON value is not waited for
-  (Go's decoder returns at the value's last byte, except after a number), so those cases
-  answer like Go.
-- A URL with user info (base URL or a redirect target).
-- Go panics: a `null` tree or blob response (ghfs dereferences it).
-- `github.Timestamp` values that are not an integer or a plain RFC 3339 string (Go's lenient
-  `time.Parse` and its error texts), and their errors.
-- JSON syntax errors whose text depends on the network read boundaries (escapes, runes beyond
-  ASCII), as in `datasource-http-rs`.
-- Tree entry modes with `fs.ModeDir` or `fs.ModeSymlink` bits (`fstest.MapFS` symlinks).
-- The rate-limit pre-check message when `time.Local` is not UTC (`TZ` unset with a
-  `/etc/localtime`, or another zone: the zone abbreviation comes from tzdata), or a reset time
-  outside years 1-9999.
-- `GH_HOST` with non-ASCII letters (`strings.ToLower`'s Unicode tables).
-- Whatever `gohttp` declines (SOCKS, ...).
+- gh configuration files in full YAML (`src/ghyaml.rs`): go-gh's `yamlmap` over yaml.v3 is
+  reproduced with a vendored, patched pure-Rust port of libyaml (`vendor/libyaml-safer`,
+  libyaml-safer 0.3.0, MIT; the patches marked `[tbls]` give it yaml.v3's two-token lookahead,
+  lazy simple-key checks, tag URIs with `,[]`, no `found unexpected ':'` error, and no panics
+  at the end of the input). Sequences, anchors and aliases (an alias node's value is its
+  anchor name, as in a `yaml.Node`), flow collections, block scalars, tags, quoted scalars
+  with escapes, duplicate keys (the first wins), documents (the first is read), `~` (its text
+  `~`). Invalid YAML or a root that is not a mapping leaves go-gh without a configuration.
+  Proof: `ghyaml::tests::corpus_matches_yaml_v3` (1,561 documents, yaml.v3 v3.0.1 via
+  `tests/probes/ghyaml_probe.go.txt`), plus 4,500 more (seeds 2-4) and 30,000 random small
+  documents checked in scratch: 29,997 identical; the 3 others are an empty flow collection
+  followed by more text on its line (`{}a: b`), which Go reads as an empty mapping and the
+  port as invalid YAML: both mean "no hosts", so the token and host are the same.
+- GitHub App authentication (`src/app.rs`): go-github-client's `newHTTPClientUsingGitHubApp`
+  and ghinstallation v2.19.0: `repairKey`, the RSA key (PKCS#1/PKCS#8 PEM, parsed and checked
+  as Go's x509 by `crates/gcpauth`), the installation from `GITHUB_APP_INSTALLATION_ID` or
+  `GET repos/{owner}/{repo}/installation` (owner-only DSNs: the `app/installations` pages and
+  `account.login`) with an RS256 app JWT (`iss`, `iat` = now - 30 s, `exp` = `iat` + 2 min),
+  any failure up to there `no credentials found`; then every request through
+  `http.DefaultTransport` (proxy, HTTP/2) with `Authorization: token <installation token>`
+  from `POST app/installations/{id}/access_tokens`, refreshed a minute before `expires_at`,
+  with ghinstallation's error texts. Not type-checked (documented): the token response's
+  `permissions` / `repositories` and an installation's members other than `id` and
+  `account.login`.
+- The client's 30 s timeout: still waiting for headers, Go's `Get "<url>": context deadline
+  exceeded (Client.Timeout exceeded while awaiting headers)`; while reading a body, the
+  decoder gets `context deadline exceeded (Client.Timeout or context cancellation while
+  reading body)` (`CheckResponse` then has no error body). `GetBranch`'s round trip has no
+  timeout in Go and none here.
+- URL user info (base URL or redirect target): accepted; the token round tripper's
+  `Authorization` wins over the basic auth `http.Client` would add, `*url.Error` URLs show the
+  password as `***`, `Referer` drops the user info, API errors show the URL as Go does.
+- `null` tree or blob responses: Go panics (nil dereference): first line, exit 2 (D7).
+- `github.Timestamp` strings: Go's `time.Parse` with the quoted RFC 3339 layout and its error
+  texts (`tbls_expr::gotime`), returned as is.
+- Tree entries with `fs.ModeDir` or `fs.ModeSymlink`: `fstest.MapFS` (Go 1.27.3): a directory
+  entry is not a file (`open <path>: file does not exist`), symlinks are followed (their data
+  is the blob SHA: a relative target from the link's directory; absolute targets fail; a
+  cycle is Go's stack overflow, D7).
+- The rate-limit pre-check message in any `time.Local` (`TZ`, `/etc/localtime`, Go's
+  embedded tzdata; zone abbreviations) and for any year (`Time.String` via
+  `tbls_expr::gotime`).
+- JSON syntax errors whose text depends on network read sizes, and a body failing right
+  after a complete value: as for a whole-body read (deterministic; Go's text varies with
+  read sizes); a number at the very end still needs one more byte (Go then reports the read
+  error).
+- A `gh auth token` output that is not UTF-8 (never one gh prints): its invalid bytes are
+  sent as U+FFFD in the header (Go sends them raw).
+- `GH_HOST` with non-ASCII letters: Go's `strings.ToLower` tables.
+- Unrecognized `*url.Error` texts are printed unchanged (none are expected).
+- What `gohttp` or `goexec` report as `Unsupported` is passed on unchanged (those crates'
+  own closure).
 
 ## `gh auth token` (ADR-020 item 5)
 
@@ -107,14 +128,14 @@ not executable, non-zero exit, signal) means no token (`no credentials found`). 
 only used for the `Authorization` header. `gen_cases_ghauth.py` proves argv, fds, cwd,
 environment, the header sent, PATH lookups and failures against Go.
 
-Before that, go-gh's `config.Read` (`src/auth.rs` `read_gh_config`, `parse_gh_yaml`): the
+Before that, go-gh's `config.Read` (`src/auth.rs` `read_gh_config`, `src/ghyaml.rs`): the
 `config.yml` mapping with a non-empty `hosts.yml` appended under `hosts` (a file that cannot
 be read other than a missing one leaves no configuration), `DefaultHost` = `GH_HOST`, else the
 only key of `hosts` when there is exactly one, else `github.com`, and `TokenForHost` takes
-`hosts.<normalized host>.oauth_token` (a scalar's text; "" for null or a mapping) after the
-environment tokens and before `gh`. The YAML is the block-mapping subset gh writes (comments,
-plain scalars, single- and double-quoted scalars without escapes, empty values, nested
-mappings); anything else declines.
+`hosts.<normalized host>.oauth_token` (the node's `Value`: a scalar's text, "" for a
+mapping or sequence, the anchor name for an alias) after the environment tokens and before
+`gh`. The YAML is all of YAML as yaml.v3 reads it (see above); `%AppData%\GitHub CLI` is the
+default directory on windows.
 
 ## Proof (differential against Go; Go 1.27.3, the reference `./tbls`)
 

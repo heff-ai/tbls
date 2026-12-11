@@ -1,8 +1,8 @@
-//! database/sql's second pooled connection (opened at the first per-table query) must reach
-//! the server of the first: the port reads every result on the first connection, while Go runs
-//! the per-table queries on the second. With several hosts it can land elsewhere (here: the
-//! first host admits one connection, so lib/pq moves on to the second); the port declines.
-//! Go's answer for that case is in `tests/probes/adv2_result.txt` (`svc-*-m-*`). Runs always.
+//! database/sql's second pooled connection (opened at the first per-table query) runs the
+//! per-table queries, as in Go. With several hosts it can land elsewhere (here: the first host
+//! admits one connection, so lib/pq moves on to the second): the per-table queries go to that
+//! server, as Go sends them (Go's answer for real servers is in
+//! `tests/probes/adv2_result.txt`, `svc-*-m-*`). Runs always.
 
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -63,19 +63,17 @@ fn analyze(dsn: &str) -> Result<Schema, Error> {
 }
 
 #[test]
-fn second_connection_on_another_host_declines() {
+fn second_connection_on_another_host_answers() {
     let a = server::start(0).expect("start fake server");
     let b = server::start(0).expect("start fake server");
     let dsn = |p1: u16, p2: u16| {
         format!("host=127.0.0.1,127.0.0.1 port={p1},{p2} user=awsuser dbname=dev sslmode=disable")
     };
-    // Both connections on the first host: answered.
-    let same = analyze(&dsn(a, b));
-    assert!(same.is_ok(), "{same:?}");
-    // The first host admits one connection: the second one reaches host #1.
+    // Both connections on the first host.
+    let same = analyze(&dsn(a, b)).expect("same host");
+    // The first host admits one connection: the second one reaches host #1, which answers
+    // the per-table queries (the same catalog here).
     let proxy = one_connection_proxy(a);
-    match analyze(&dsn(proxy, b)) {
-        Err(Error::Unsupported(m)) => assert!(m.contains("second pooled connection"), "{m}"),
-        other => panic!("expected a decline, got {other:?}"),
-    }
+    let other = analyze(&dsn(proxy, b)).expect("other host");
+    assert_eq!(same.to_json_output(false), other.to_json_output(false));
 }

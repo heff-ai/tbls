@@ -40,7 +40,7 @@ impl Db {
         }
         // Connector.Connect: FillMissingConfigParameters on a copy, then OpenWithConfig.
         let mut cfg = self.cfg.clone();
-        config::fill_missing_config_parameters(&mut cfg)?;
+        config::fill_missing_config_parameters_logged(&mut cfg, &self.opts.logger)?;
         Conn::open(cfg, &self.opts)
     }
 

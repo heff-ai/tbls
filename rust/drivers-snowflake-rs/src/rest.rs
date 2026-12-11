@@ -186,10 +186,13 @@ impl Rest {
         max_retry_count: i64,
         client_timeout: Duration,
         cfg: RetryCfg,
+        sid: Option<i64>,
     ) -> Result<HttpResponse> {
         retry_execute(
             &*self.transport,
             &self.rand,
+            &self.logger,
+            sid,
             method,
             url,
             headers,
@@ -207,6 +210,8 @@ impl Rest {
 pub fn retry_execute(
     transport: &dyn Transport,
     rand: &Rand,
+    lg: &crate::log::Logger,
+    sid: Option<i64>,
     method: &str,
     mut url: Url,
     headers: &[(String, String)],
@@ -224,7 +229,17 @@ pub fn retry_execute(
     let mut count_updater: Option<Option<Values>> = None;
     let mut reason_updater: Option<bool> = None;
     let is_query = url.path.starts_with(QUERY_REQUEST_PATH);
+    lg.debug(
+        "retry.go:298",
+        &format!(
+            "retryHTTP.totalTimeout: {}",
+            crate::gofmt::dur_std(timeout)
+        ),
+        sid,
+    );
     loop {
+        let timer = Instant::now();
+        lg.debug("retry.go:309", &format!("retry count: {retry_counter}"), sid);
         let b = body()?;
         let req = HttpRequest {
             method: method.to_string(),
@@ -245,6 +260,31 @@ pub fn retry_execute(
             Err(TransportError::Unsupported(r)) => return Err(unsupported(r)),
             Err(TransportError::Go { text, .. }) => (None, Some(text)),
         };
+        lg.debug(
+            "retry.go:332",
+            &format!(
+                "Request to {} - response received after milliseconds {} with status .",
+                url.host,
+                crate::gofmt::dur(since(timer))
+            ),
+            sid,
+        );
+        match (&err, &res) {
+            (Some(e), _) => lg.warn(
+                "retry.go:335",
+                &format!("failed http connection. err: {e}. retrying...\n"),
+                sid,
+            ),
+            (None, Some(r)) => lg.trace(
+                "retry.go:338",
+                &format!(
+                    "failed http connection. HTTP Status: {}. retrying...\n",
+                    r.status
+                ),
+                sid,
+            ),
+            _ => {}
+        }
         retry_counter += 1;
         sleep = if is_login_path(&url.path) {
             wait_auth(rand, retry_counter, sleep)
@@ -329,6 +369,21 @@ pub fn retry_execute(
                 url.raw_query = neturl::values_encode(&q);
             }
         }
+        let reason = res.as_ref().map(|r| r.status).unwrap_or(0);
+        lg.debug(
+            "retry.go:380",
+            &format!(
+                "sleeping {}. to timeout: {}. retrying",
+                crate::gofmt::dur_std(sleep),
+                crate::gofmt::dur(i64::try_from(total_timeout).unwrap_or(i64::MAX))
+            ),
+            sid,
+        );
+        lg.debug(
+            "retry.go:381",
+            &format!("retry count: {retry_counter}, retry reason: {reason}"),
+            sid,
+        );
         std::thread::sleep(sleep);
     }
 }
@@ -362,6 +417,7 @@ impl Rest {
         body: Vec<u8>,
         timeout: Duration,
         cfg: RetryCfg,
+        sid: Option<i64>,
     ) -> Result<HttpResponse> {
         self.execute(
             "POST",
@@ -372,6 +428,7 @@ impl Rest {
             self.max_retry_count,
             self.client_timeout,
             cfg,
+            sid,
         )
     }
 
@@ -381,6 +438,7 @@ impl Rest {
         url: Url,
         headers: &[(String, String)],
         timeout: Duration,
+        sid: Option<i64>,
     ) -> Result<HttpResponse> {
         self.execute(
             "GET",
@@ -391,6 +449,7 @@ impl Rest {
             self.max_retry_count,
             self.client_timeout,
             RetryCfg::Nil,
+            sid,
         )
     }
 
@@ -406,7 +465,13 @@ impl Rest {
         request_id: &str,
         cfg: RetryCfg,
         truncated_retry: bool,
+        ctx_sid: Option<i64>,
     ) -> Result<Value> {
+        self.logger.info(
+            "restful.go:247",
+            &format!("params: {}", crate::gofmt::values_ptr_v(params)),
+            ctx_sid,
+        );
         values_set(params, "requestId", request_id.to_string());
         values_set(params, "request_guid", new_uuid());
         let tok = self.tokens();
@@ -418,13 +483,28 @@ impl Rest {
             );
         }
         let full = self.full_url(QUERY_REQUEST_PATH, Some(params));
-        let resp = self.post(full.clone(), headers, body.to_vec(), timeout, cfg)?;
-        let sid = Some(tok.session_id);
+        self.logger.info(
+            "restful.go:258",
+            &format!(
+                "postQuery: make a request to Host: {}, Path: {}",
+                full.host, full.path
+            ),
+            ctx_sid,
+        );
+        let resp = self.post(full.clone(), headers, body.to_vec(), timeout, cfg, ctx_sid)?;
+        let sid = ctx_sid;
         if resp.status == 200 {
             let mut respd = match decode_resp(&resp, &EXEC_RESPONSE_TYPE) {
                 Ok(v) => v,
                 Err(Error::Go(m)) if m == "unexpected EOF" && !truncated_retry => {
-                    return self.post_query(params, headers, body, timeout, request_id, cfg, true);
+                    self.logger.warn(
+                        "restful.go:273",
+                        &format!("incomplete response body, retrying query {request_id}: {m}"),
+                        sid,
+                    );
+                    return self.post_query(
+                        params, headers, body, timeout, request_id, cfg, true, ctx_sid,
+                    );
                 }
                 Err(Error::Go(m)) => {
                     self.logger.error(
@@ -446,6 +526,7 @@ impl Rest {
                     request_id,
                     cfg,
                     truncated_retry,
+                    ctx_sid,
                 );
             }
             let mut renewed = false;
@@ -464,18 +545,15 @@ impl Rest {
                         .unwrap_or(Value::Null);
                     let path = field_str(&data, &EXEC_RESPONSE_DATA, "getResultUrl");
                     url = self.full_url(&path, None);
-                    if url.string() != format!("{}://{}{}", url.scheme, url.host, path) {
-                        return Err(unsupported("getResultUrl needing URL escaping"));
-                    }
                 }
+                self.logger.info("restful.go:307", "ping pong", sid);
                 let t = self.tokens();
                 set_header(
                     headers,
                     "Authorization",
                     format!("Snowflake Token=\"{}\"", t.token),
                 );
-                respd =
-                    self.get_exec_response(url.clone(), headers, timeout, Some(t.session_id))?;
+                respd = self.get_exec_response(url.clone(), headers, timeout, sid)?;
                 if field_str(&respd, &EXEC_RESPONSE, "code") == SESSION_EXPIRED_CODE {
                     self.renew_expired_session_token(timeout, &t.token)?;
                     renewed = true;
@@ -486,6 +564,7 @@ impl Rest {
             return Ok(respd);
         }
         self.read_body_or_log(&resp, "restful.go:328", sid)?;
+        self.log_http_failure("restful.go:331", "restful.go:332", &resp, &full, sid, false);
         Err(SnowflakeError::with_state(
             ERR_FAILED_TO_POST_QUERY,
             SQL_STATE_CONNECTION_FAILURE,
@@ -506,7 +585,7 @@ impl Rest {
         timeout: Duration,
         sid: Option<i64>,
     ) -> Result<Value> {
-        let resp = match self.get(url, headers, timeout) {
+        let resp = match self.get(url, headers, timeout, sid) {
             Ok(r) => r,
             Err(Error::Go(m)) => {
                 self.logger.error(
@@ -563,19 +642,21 @@ impl Rest {
         w.string("RENEW");
         w.end_object();
         let sid = Some(t.session_id);
+        self.logger.info("restful.go:410", "start renew session", sid);
         let resp = self.post(
             full.clone(),
             &headers,
             w.finish().into_bytes(),
             timeout,
             RetryCfg::Nil,
+            sid,
         )?;
         if resp.status == 200 {
             let respd = match decode_resp(&resp, &RENEW_SESSION_RESPONSE_TYPE) {
                 Ok(v) => v,
                 Err(Error::Go(m)) => {
                     self.logger.error(
-                        "restful.go:506",
+                        "restful.go:430",
                         &format!("failed to decode JSON. err: {m}"),
                         sid,
                     );
@@ -600,9 +681,11 @@ impl Rest {
                 &field_str(&data, &RENEW_SESSION_RESPONSE_MAIN, "masterToken"),
                 gojson::field_i64(&data, &RENEW_SESSION_RESPONSE_MAIN, "sessionId"),
             );
+            self.logger.info("restful.go:444", "successfully renewed session", sid);
             return Ok(());
         }
         self.read_body_or_log(&resp, "restful.go:449", sid)?;
+        self.log_http_failure("restful.go:452", "restful.go:453", &resp, &full, sid, false);
         Err(SnowflakeError::with_state(
             ERR_FAILED_TO_RENEW_SESSION,
             SQL_STATE_CONNECTION_FAILURE,
@@ -617,6 +700,7 @@ impl Rest {
 
     /// `closeSession`.
     pub fn close_session(&self, timeout: Duration, sid: Option<i64>) -> Result<()> {
+        self.logger.info("restful.go:342", "close session", sid);
         let mut params = Values::new();
         values_set(&mut params, "delete", "true".to_string());
         values_set(&mut params, "requestId", new_uuid());
@@ -637,6 +721,7 @@ impl Rest {
             Vec::new(),
             Duration::from_secs(5),
             RetryCfg::Nil,
+            sid,
         )?;
         if resp.status == 200 {
             let respd = match decode_resp(&resp, &RENEW_SESSION_RESPONSE_TYPE) {
@@ -665,6 +750,7 @@ impl Rest {
             return Ok(());
         }
         self.read_body_or_log(&resp, "restful.go:382", sid)?;
+        self.log_http_failure("restful.go:385", "restful.go:386", &resp, &full, sid, false);
         Err(SnowflakeError::with_state(
             ERR_FAILED_TO_CLOSE_SESSION,
             SQL_STATE_CONNECTION_FAILURE,
@@ -696,6 +782,40 @@ pub fn decode_resp(resp: &HttpResponse, t: &'static gojson::GoType) -> Result<Va
 }
 
 impl Rest {
+    /// `logger.Infof("HTTP: %v, URL: %v, Body: %v", ...)` and `Header names: %v` after a
+    /// non-200 answer (`debug`: the heartbeat logs them at debug level).
+    pub fn log_http_failure(
+        &self,
+        src_body: &'static str,
+        src_headers: &'static str,
+        resp: &HttpResponse,
+        url: &Url,
+        sid: Option<i64>,
+        debug: bool,
+    ) {
+        let level = if debug { crate::log::DEBUG } else { crate::log::INFO };
+        if !self.logger.enabled(level) {
+            return;
+        }
+        self.logger.log(
+            level,
+            src_body,
+            &format!(
+                "HTTP: {}, URL: {}, Body: {}",
+                resp.status,
+                url.string(),
+                crate::gofmt::bytes_v(&resp.body)
+            ),
+            sid,
+        );
+        self.logger.log(
+            level,
+            src_headers,
+            &format!("Header names: {}", crate::gofmt::header_names(&resp.headers)),
+            sid,
+        );
+    }
+
     /// `b, err := io.ReadAll(resp.Body); if err != nil { logger.Errorf("failed to extract
     /// HTTP response body. err: %v", err); return err }` at `source`.
     pub fn read_body_or_log(

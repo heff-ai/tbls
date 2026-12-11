@@ -3,7 +3,7 @@
 
 use schema_rs::Result;
 
-use crate::pq::{go, unsupported};
+use crate::pq::{go, go_value, runtime_crash};
 
 /// Go `%q` of a single byte (`fmt` `%q` of a `byte` is a rune literal).
 fn quote_byte(b: u8) -> String {
@@ -154,9 +154,9 @@ pub fn parse_array(src: &[u8], del: &[u8]) -> Result<(Vec<usize>, Elems)> {
         )));
     }
     for d in &dims {
-        // Go: `len(elems) % d` panics for d == 0 (integer divide by zero).
+        // Go: `len(elems) % d` panics for d == 0.
         if *d == 0 {
-            return Err(unsupported("pq: array dimension of length 0 (Go panics)"));
+            return Err(runtime_crash("integer divide by zero"));
         }
         if !elems.len().is_multiple_of(*d) {
             return Err(go(
@@ -167,8 +167,9 @@ pub fn parse_array(src: &[u8], del: &[u8]) -> Result<(Vec<usize>, Elems)> {
     Ok((dims, elems))
 }
 
+/// An element's text: Go's bytes (escaped where not UTF-8, ADR-018).
 fn utf8(b: Vec<u8>) -> Result<String> {
-    String::from_utf8(b).map_err(|_| unsupported("array element is not UTF-8"))
+    Ok(go_value(&b))
 }
 
 fn dims_text(dims: &[usize]) -> String {

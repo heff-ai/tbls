@@ -14,6 +14,7 @@ use schema_rs::Schema;
 
 use crate::dburl::{self, DbUrl, Parsed};
 use crate::error::{Error, Result};
+#[cfg(unix)]
 use crate::gopath;
 use crate::neturl::{self, Values, values_add, values_get, values_set};
 
@@ -466,6 +467,7 @@ pub fn go_exit_status_message(status: std::process::ExitStatus) -> Result<String
 }
 
 /// The first character of the escapes standing for PATH bytes that are not UTF-8.
+#[cfg(unix)]
 const PATH_ESCAPE_BASE: u32 = 0x10FF00;
 
 /// `os.Getenv("PATH")`. On Unix a value that is not UTF-8 is kept losslessly: each byte
@@ -536,7 +538,8 @@ fn find_executable_os(p: &std::ffi::OsStr) -> bool {
 enum Found {
     /// A UTF-8 path.
     Path(String),
-    /// A match whose path is not UTF-8 (escaped as in [`path_env`]).
+    /// A match whose path is not UTF-8 (escaped as in [`path_env`]; Unix only).
+    #[cfg_attr(not(unix), allow(dead_code))]
     Bytes(String),
 }
 

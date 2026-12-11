@@ -1,7 +1,7 @@
 //! Port of `config/config.go` (types, options, loading, validation), `config/yaml.go`
 //! (`DSN` / `Format` YAML decoding), `config/viewpoints.go` and `config/templates.go`.
 
-use crate::error::{Result, Wrap, go_err, unsupported};
+use crate::error::{Result, Wrap, go_err};
 use crate::gopath;
 use crate::lint::Lint;
 use crate::version;
@@ -279,39 +279,20 @@ impl ConfigOption {
     }
 }
 
-/// [`process_env`] for an escaped run ([`crate::argbytes`]): `TBLS_DSN` and `TBLS_DOC_PATH`
-/// (paths, used as Go strings) are escaped when they are not UTF-8; any value that holds an
-/// escape character as real UTF-8 is `Unsupported`.
+/// [`process_env`] for an escaped run ([`crate::argbytes`]): the same lookup (values are
+/// always in the escape convention).
 pub fn process_env_escaped(key: &str) -> Result<Option<String>> {
-    let Some(v) = std::env::var_os(key) else {
-        return Ok(None);
-    };
-    let held = || {
-        unsupported(format!(
-            "environment variable {key} holds U+10FF80..U+10FFFF"
-        ))
-    };
-    match v.into_string() {
-        Ok(s) if crate::argbytes::has_escapes(&s) => Err(held()),
-        Ok(s) => Ok(Some(s)),
-        Err(raw) if matches!(key, "TBLS_DSN" | "TBLS_DOC_PATH") => {
-            crate::argbytes::escape_os(&raw).map(Some).ok_or_else(held)
-        }
-        Err(_) => Err(unsupported(format!(
-            "environment variable {key} is not UTF-8"
-        ))),
-    }
+    process_env(key)
 }
 
-/// `os.LookupEnv` on the process environment. A value that is not UTF-8 is `Unsupported`.
+/// `os.LookupEnv` on the process environment, as a Go string in the escape convention of
+/// [`crate::argbytes`] (collision-free: bytes that are not UTF-8 and real U+10FF80..U+10FFFF
+/// are escapes). Valid UTF-8 without such a character, the usual value, is unchanged. The
+/// [`EnvLookup`] contract: [`Config::load_environ_with_env`] turns `TBLS_DSN` and
+/// `TBLS_DOC_PATH` back into text outside an escaped run, and the config file expansion
+/// reads the bytes the escapes stand for.
 pub fn process_env(key: &str) -> Result<Option<String>> {
-    match std::env::var(key) {
-        Ok(v) => Ok(Some(v)),
-        Err(std::env::VarError::NotPresent) => Ok(None),
-        Err(std::env::VarError::NotUnicode(_)) => Err(unsupported(format!(
-            "environment variable {key} is not UTF-8"
-        ))),
-    }
+    Ok(std::env::var_os(key).and_then(|v| crate::argbytes::escape_os(&v)))
 }
 
 /// `os.Getenv` (unset reads as "").
@@ -352,9 +333,10 @@ impl Config {
 
     /// Start an escaped run ([`crate::argbytes`]): `config_path` and the options may hold
     /// escapes, the config file is read from the bytes they stand for, and `TBLS_DSN` /
-    /// `TBLS_DOC_PATH` that are not UTF-8 are escaped. A config file holding an escape
-    /// character as real UTF-8 is `Unsupported`. Error texts keep the escapes: the caller
-    /// turns them back into bytes.
+    /// `TBLS_DOC_PATH` keep their escapes. The config file's text never holds escapes (Go's
+    /// YAML lexer reads `[]rune(string(in))`, so its own real U+10FF80..U+10FFFF stay text):
+    /// error texts that quote it escape those characters ([`crate::argbytes::escape_str`])
+    /// and the caller turns every escape back into its byte.
     pub fn set_escaped(&mut self) {
         self.escaped = true;
     }
@@ -476,11 +458,20 @@ impl Config {
 
     /// [`Config::load_environ`] with an explicit environment lookup.
     pub fn load_environ_with_env(&mut self, env: EnvLookup<'_>) -> Result<()> {
-        let dsn = getenv(env, "TBLS_DSN")?;
+        // Outside an escaped run the values are text (the front door starts an escaped run
+        // when either is not UTF-8).
+        let text = |v: String| {
+            if self.escaped {
+                v
+            } else {
+                crate::argbytes::to_utf8(&v).unwrap_or_else(|| crate::argbytes::lossy(&v))
+            }
+        };
+        let dsn = text(getenv(env, "TBLS_DSN")?);
         if !dsn.is_empty() {
             self.dsn.url = dsn;
         }
-        let doc_path = getenv(env, "TBLS_DOC_PATH")?;
+        let doc_path = text(getenv(env, "TBLS_DOC_PATH")?);
         if !doc_path.is_empty() {
             self.doc_path = doc_path;
         }
@@ -529,11 +520,6 @@ impl Config {
             gopath::read_file(&clean)
         }
         .map_err(|e| e.wrap_prefix("failed to load config file"))?;
-        if self.escaped && crate::argbytes::bytes_hold_escapes(&buf) {
-            return Err(unsupported(
-                "escaped run: the config file holds U+10FF80..U+10FFFF",
-            ));
-        }
         self.path = clean;
         self.load_config_with_env(&buf, env)
     }
@@ -572,7 +558,15 @@ impl Config {
     }
 
     /// Go `MaskedDSN`: the DSN with its password replaced by `*****`.
+    /// In an escaped run the DSN and the result hold escapes for Go's bytes
+    /// ([`crate::argbytes`]).
     pub fn masked_dsn(&self) -> Result<String> {
-        crate::gourl::masked_dsn(&self.dsn.url)
+        if self.escaped {
+            let b = crate::argbytes::unescape(&self.dsn.url);
+            // Error texts quote the URL with strconv.Quote: plain text.
+            return crate::gourl::masked_dsn(&b).map(|m| crate::argbytes::escape_bytes(&m));
+        }
+        crate::gourl::masked_dsn(self.dsn.url.as_bytes())
+            .map(|m| String::from_utf8(m).unwrap_or_else(|e| crate::argbytes::escape_bytes(e.as_bytes())))
     }
 }

@@ -1,7 +1,7 @@
-//! Where log lines go: the process's stderr (one `write` per line, as Go's handlers do), or a
+//! Where log lines go: the process's stderr through `gostdio` (one `write` per line, as Go's
+//! handlers do, with Go's `os.Stderr` semantics), or a
 //! buffer (tests).
 
-use std::io::Write;
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Default)]
@@ -24,8 +24,8 @@ impl Sink {
         match self {
             Sink::Stderr => {
                 crate::prelude::flush();
-                let mut e = std::io::stderr().lock();
-                let _ = e.write_all(line);
+                // `os.Stderr.Write`: errors dropped, EPIPE kills (gostdio).
+                gostdio::print(gostdio::Stream::Stderr, line);
             }
             Sink::Buffer(b) => match b.lock() {
                 Ok(mut v) => v.extend_from_slice(line),

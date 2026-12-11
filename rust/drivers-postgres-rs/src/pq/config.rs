@@ -9,7 +9,7 @@ use schema_rs::{Error, Result};
 
 use crate::pq::netip::{Addr, parse_addr};
 use crate::pq::strconv::{parse_bool, parse_int64, parse_uint};
-use crate::pq::{go, quote, unsupported};
+use crate::pq::{go, go_text, quote};
 
 const SSL_MODES: &[&str] = &[
     "disable",
@@ -161,6 +161,8 @@ pub struct Config {
     /// `time.Duration(n) * time.Second`); zero or negative: none.
     pub connect_timeout_ns: i64,
     pub binary_parameters: bool,
+    /// lib/pq `disable_prepared_binary_result`.
+    pub disable_prepared_binary_result: bool,
     pub client_encoding: String,
     pub datestyle: String,
     pub target_session_attrs: String,
@@ -203,6 +205,7 @@ impl Default for Config {
             ssl_sni: true,
             connect_timeout_ns: 0,
             binary_parameters: false,
+            disable_prepared_binary_result: false,
             client_encoding: String::new(),
             datestyle: String::new(),
             target_session_attrs: String::new(),
@@ -223,6 +226,19 @@ impl Default for Config {
     }
 }
 
+/// Go's string of an OS string: unix bytes as they are (escaped where not UTF-8); windows
+/// UTF-16 as Go's `syscall.UTF16ToString` (unpaired surrogates are U+FFFD).
+fn os_text(s: &std::ffi::OsStr) -> String {
+    #[cfg(unix)]
+    {
+        go_text(std::os::unix::ffi::OsStrExt::as_bytes(s))
+    }
+    #[cfg(not(unix))]
+    {
+        s.to_string_lossy().into_owned()
+    }
+}
+
 /// What `NewConfig` needs from the process (Go reads `os.Environ()` and `$USER`).
 #[derive(Debug, Clone, Default)]
 pub struct Env {
@@ -231,24 +247,12 @@ pub struct Env {
 }
 
 impl Env {
-    /// The current process environment. A variable lib/pq reads whose name or value is
-    /// not UTF-8 makes the configuration `Unsupported`.
+    /// The current process environment, as Go's `os.Environ()` holds it: names and values
+    /// that are not UTF-8 are Go's bytes, carried as `schema_rs::gostr` escapes (ADR-018).
     pub fn current() -> Result<Self> {
         let mut vars = Vec::new();
         for (k, v) in std::env::vars_os() {
-            let Some(k) = k.to_str() else { continue };
-            let relevant = k.starts_with("PG")
-                || k.starts_with("SSLPG")
-                || matches!(k.to_ascii_uppercase().as_str(), "USER" | "HOME" | "APPDATA");
-            match v.into_string() {
-                Ok(v) => vars.push((k.to_string(), v)),
-                Err(_) if relevant => {
-                    return Err(unsupported(format!(
-                        "environment variable ${k} is not UTF-8"
-                    )));
-                }
-                Err(_) => {}
-            }
+            vars.push((os_text(&k), os_text(&v)));
         }
         Ok(Env { vars })
     }
@@ -311,8 +315,9 @@ impl Config {
         ("tcp", join_host_port(&self.host, &self.port.to_string()))
     }
 
-    /// lib/pq `Config.hosts()`: one copy per host, in order (`load_balance_hosts=random`
-    /// shuffles them; the caller declines that).
+    /// lib/pq `Config.hosts()`: one copy per host, in order; `load_balance_hosts=random`
+    /// shuffles them at random each time, as Go's `rand.Shuffle` does (the documented
+    /// behaviour; the OS random source picks the order).
     pub fn hosts(&self) -> Vec<Config> {
         let mut out = vec![self.clone()];
         for m in &self.multi {
@@ -321,6 +326,15 @@ impl Config {
             c.hostaddr.clone_from(&m.hostaddr);
             c.port = m.port;
             out.push(c);
+        }
+        if self.load_balance_hosts == "random" {
+            // rand.Shuffle: Fisher-Yates from the end.
+            for i in (1..out.len()).rev() {
+                let mut b = [0u8; 8];
+                let r = getrandom::fill(&mut b).map(|()| u64::from_le_bytes(b));
+                let j = (r.unwrap_or(0) % (i as u64 + 1)) as usize;
+                out.swap(i, j);
+            }
         }
         out
     }
@@ -445,9 +459,6 @@ pub fn new_config(dsn: &str, env: &Env) -> Result<Config> {
             )));
         }
     }
-    if cfg.runtime.contains_key("") || cfg.runtime.keys().any(|k| k.contains('\0')) {
-        return Err(unsupported("empty run-time parameter name"));
-    }
     let _ = &cfg.other;
     Ok(cfg)
 }
@@ -468,30 +479,17 @@ fn pq_user(env: &Env) -> Result<String> {
 fn user_error(e: gosys::user::UserError) -> Error {
     match e {
         gosys::user::UserError::Go(t) => go(t),
-        gosys::user::UserError::Unsupported(t) => unsupported(t),
+        // gosys' own site (P1), passed on unchanged.
+        gosys::user::UserError::Unsupported(t) => Error::Unsupported(t),
     }
 }
 
-/// Go `user.Current()` for the process's uid: (`Username`, `HomeDir`). Linux: read from
-/// `/etc/passwd` (what the pure-Go `os/user` does; the cgo build asks NSS, whose `files`
-/// source is the same file); a uid not found there is `Unsupported` (NSS may know it from
-/// elsewhere). darwin: libSystem's `getpwuid_r`, as Go's `os/user` there (`gosys::user`),
-/// its failure as Go's error text.
+/// Go `user.Current()` for the process's uid: (`Username`, `HomeDir`). The reference build
+/// has cgo, so Go asks NSS through `getpwuid_r` (`crate::pq::passwd`, Go's buffer sizes and
+/// errors: `user: unknown userid N`); darwin asks libSystem the same way (`gosys::user`).
 #[cfg(not(any(target_os = "macos", windows)))]
 pub(crate) fn current_user() -> Result<(String, String)> {
-    use std::os::unix::fs::MetadataExt;
-    let uid = std::fs::metadata("/proc/self")
-        .map_err(|e| unsupported(format!("uid of the process: {e}")))?
-        .uid();
-    let passwd = std::fs::read_to_string("/etc/passwd")
-        .map_err(|e| unsupported(format!("/etc/passwd: {e}")))?;
-    for line in passwd.lines() {
-        let f: Vec<&str> = line.split(':').collect();
-        if f.len() >= 7 && f[2].parse::<u32>().ok() == Some(uid) && !f[0].is_empty() {
-            return Ok((f[0].to_string(), f[5].to_string()));
-        }
-    }
-    Err(unsupported(format!("uid {uid} is not in /etc/passwd")))
+    crate::pq::passwd::current_user().map_err(go)
 }
 
 /// See the Linux variant; darwin asks libSystem like Go, windows never gets here (lib/pq
@@ -549,9 +547,9 @@ fn from_service(cfg: &mut Config, env: &Env) -> Result<()> {
     set_from_tag(cfg, opts, Tag::Service)
 }
 
-/// Go `bufio.Scanner` with `ScanLines` over a whole file: the lines, or Go's error text when
-/// a line does not fit in the scanner's 64 KiB buffer.
-fn scan_lines(data: &[u8]) -> std::result::Result<Vec<&[u8]>, String> {
+/// Go `bufio.Scanner` with `ScanLines` over a whole file: the lines up to the first one that
+/// does not fit in the scanner's 64 KiB buffer, and then Go's error (`scan.Err()`).
+pub(crate) fn scan_lines(data: &[u8]) -> (Vec<&[u8]>, Option<String>) {
     let mut out = Vec::new();
     let mut rest = data;
     while !rest.is_empty() {
@@ -559,14 +557,14 @@ fn scan_lines(data: &[u8]) -> std::result::Result<Vec<&[u8]>, String> {
             Some(i) => (&rest[..i], &rest[i + 1..]),
             None => (rest, &rest[rest.len()..]),
         };
-        // The token plus its newline must fit in the 64 KiB buffer.
+        // The token (with its `\r`) and its newline must fit in the 64 KiB buffer.
         if line.len() >= 64 * 1024 {
-            return Err("bufio.Scanner: token too long".into());
+            return (out, Some("bufio.Scanner: token too long".into()));
         }
         out.push(line.strip_suffix(b"\r").unwrap_or(line));
         rest = next;
     }
-    Ok(out)
+    (out, None)
 }
 
 /// Go `strings.TrimSpace`.
@@ -574,7 +572,8 @@ fn trim_space(s: &str) -> &str {
     s.trim_matches(go_is_space)
 }
 
-/// lib/pq `pgservice.FindService`; the inner error is what lib/pq wraps with `pq: `.
+/// lib/pq `pgservice.FindService`; the inner error is what lib/pq wraps with `pq: `. The
+/// file's bytes are Go's (text that is not UTF-8 is carried as `schema_rs::gostr` escapes).
 fn find_service(
     path: &str,
     service: &str,
@@ -587,26 +586,18 @@ fn find_service(
         _ => match gosys::osfile::read_file(path) {
             Ok(d) => d,
             Err(gosys::osfile::FileError::Go(t)) => return Ok(Err(t)),
-            Err(gosys::osfile::FileError::Unsupported(r)) => return Err(unsupported(r)),
+            Err(gosys::osfile::FileError::Unsupported(r)) => {
+                return Ok(Err(format!("open {path}: {r}")));
+            }
         },
     };
-    let lines = match scan_lines(&data) {
-        Ok(l) => l,
-        Err(e) => {
-            // The scanner fails when it reaches the long line; whatever precedes it is
-            // only decisive if the service section ends before it.
-            return Err(unsupported(format!("service file: {e}")));
-        }
-    };
-    let text = |b: &[u8]| -> Result<String> {
-        String::from_utf8(b.to_vec()).map_err(|_| unsupported("service file is not UTF-8"))
-    };
+    let (lines, scan_err) = scan_lines(&data);
     let header = |line: &str| line.starts_with('[') && line.ends_with(']');
     let mut i = 0usize;
     let mut it = lines.iter();
     while let Some(raw) = it.next() {
         i += 1;
-        let owned = text(raw)?;
+        let owned = go_text(raw);
         let line = trim_space(&owned);
         if line.is_empty() || line.starts_with('#') {
             continue;
@@ -615,7 +606,7 @@ fn find_service(
             let mut opts = BTreeMap::new();
             for raw in it.by_ref() {
                 i += 1;
-                let owned = text(raw)?;
+                let owned = go_text(raw);
                 let line = trim_space(&owned);
                 if line.is_empty() || line.starts_with('#') {
                     continue;
@@ -635,8 +626,14 @@ fn find_service(
                 }
                 opts.insert(k.to_string(), v.to_string());
             }
+            if let Some(e) = scan_err {
+                return Ok(Err(e));
+            }
             return Ok(Ok(opts));
         }
+    }
+    if let Some(e) = scan_err {
+        return Ok(Err(e));
     }
     Ok(Err(format!(
         "definition of service {} not found",
@@ -896,6 +893,7 @@ fn set_from_tag(cfg: &mut Config, mut o: BTreeMap<String, String>, tag: Tag) -> 
                     "sslinline" => cfg.ssl_inline = b,
                     "sslsni" => cfg.ssl_sni = b,
                     "binary_parameters" => cfg.binary_parameters = b,
+                    "disable_prepared_binary_result" => cfg.disable_prepared_binary_result = b,
                     _ => {}
                 },
                 Err(e) => return Err(go(format!("{}{e}", prefix(k)?))),
@@ -904,12 +902,9 @@ fn set_from_tag(cfg: &mut Config, mut o: BTreeMap<String, String>, tag: Tag) -> 
     }
     match tag {
         Tag::Service if !o.is_empty() => {
-            if o.len() > 1 {
-                // Go names whichever unknown key its map iteration yields first.
-                return Err(unsupported(
-                    "several unknown settings in a service file (Go picks one at random)",
-                ));
-            }
+            // Go names whichever unknown key its map iteration yields first (random with
+            // several); the port names the first in byte order (ADR-026, D8), one of Go's
+            // possible answers.
             let key = o.keys().next().cloned().unwrap_or_default();
             return Err(go(format!(
                 "pq: unknown setting {} in service file for service {}",
@@ -1002,7 +997,8 @@ pub fn split_host_port(hostport: &str) -> Option<(String, String)> {
 pub fn convert_url(url: &str) -> Result<String> {
     let u = neturl::parse(url).map_err(|e| match e {
         datasource_rs::Error::Go(m) => go(m),
-        datasource_rs::Error::Unsupported(m) => unsupported(m),
+        // datasource-rs' own site, passed on unchanged.
+        datasource_rs::Error::Unsupported(m) => Error::Unsupported(m),
     })?;
     if u.scheme != "postgres" && u.scheme != "postgresql" {
         return Err(go(format!("invalid connection protocol: {}", u.scheme)));
@@ -1037,7 +1033,8 @@ pub fn convert_url(url: &str) -> Result<String> {
     }
     let (q, _) = neturl::parse_query(&u.raw_query).map_err(|e| match e {
         datasource_rs::Error::Go(m) => go(m),
-        datasource_rs::Error::Unsupported(m) => unsupported(m),
+        // datasource-rs' own site, passed on unchanged.
+        datasource_rs::Error::Unsupported(m) => Error::Unsupported(m),
     })?;
     for (k, vs) in &q {
         accrue(k, vs.first().map(String::as_str).unwrap_or(""));

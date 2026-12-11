@@ -60,20 +60,31 @@ pub fn is_allowed_to_execute(when: String) -> Result<bool, String> {
 
 pub use tbls_expr::Outcome;
 
-/// `IsAllowedToExecute` with the outcome the front door needs: `Unsupported` sends the
-/// command line to the original.
+/// `IsAllowedToExecute` with the outcome the front door needs (an error's bytes as lossy
+/// text; see [`when_outcome_bytes`]).
 pub fn when_outcome(when: &str) -> Outcome {
-    tbls_expr::is_allowed_to_execute(when, &env_map())
+    match when_outcome_bytes(when.as_bytes()) {
+        tbls_expr::BytesOutcome::Bool(b) => Outcome::Bool(b),
+        tbls_expr::BytesOutcome::Error(e) => Outcome::Error(String::from_utf8_lossy(&e).into_owned()),
+        tbls_expr::BytesOutcome::Crash(r) => Outcome::Unsupported(r),
+    }
 }
 
-/// `envMap`: every `KEY=VALUE` of the environment; a later duplicate wins.
-fn env_map() -> BTreeMap<String, String> {
-    std::env::vars_os()
-        .map(|(k, v)| {
-            (
-                k.to_string_lossy().into_owned(),
-                v.to_string_lossy().into_owned(),
-            )
+/// `IsAllowedToExecute(when)` on Go's bytes: the expression (an argument that may not be
+/// UTF-8) and `envMap()` of the process environment as Go holds it. `Error` is the bytes of
+/// `err.Error()`; `Crash` is a Go panic recorded with `godiag::crash`.
+pub fn when_outcome_bytes(when: &[u8]) -> tbls_expr::BytesOutcome {
+    tbls_expr::is_allowed_to_execute_bytes(when, &env_map(), &tbls_expr::Options::default())
+}
+
+/// `envMap`: `strings.Cut(kv, "=")` of every entry of `os.Environ()` (the startup
+/// environment with later duplicates of a name dropped, entries without `=` skipped).
+fn env_map() -> BTreeMap<Vec<u8>, Vec<u8>> {
+    goexec::go_environ(&goexec::startup_environ(), &[])
+        .into_iter()
+        .filter_map(|kv| {
+            let i = kv.iter().position(|&c| c == b'=')?;
+            Some((kv.get(..i)?.to_vec(), kv.get(i + 1..)?.to_vec()))
         })
         .collect()
 }

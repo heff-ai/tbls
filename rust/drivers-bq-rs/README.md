@@ -4,7 +4,8 @@ Pure-Rust port of tbls `drivers/bq/bq.go` and the BigQuery half of `datasource/g
 (`AnalyzeBigquery`, `NewBigqueryClient`), as built with `cloud.google.com/go/bigquery` v1.86.2,
 `google.golang.org/api` v0.304.0 (`bigquery/v2`), `cloud.google.com/go/auth` and Go 1.27.3.
 There is no Go runtime and no C, FFI or WASM. Errors are `schema_rs::Error::Go(exact text tbls
-prints)` or `Error::Unsupported(reason)`; an unsupported case is a decline, never a silent
+prints)` or `Error::Unsupported(reason)` (since wave 11 only Go's recorded crashes and
+what gcpauth / gohttp pass on); an unsupported case is never a silent
 difference.
 
 ## API
@@ -39,7 +40,8 @@ Analysis::Bigquery { project_id, dataset_id, schema_name, env } => {
 ```
 
 Then `c.modify_schema(&mut s)` runs as for every other source. On `Error::Go(m)`, print `m`
-(`fmt.Println(err)`, exit 1). `Error::Unsupported` declines. Add
+(`fmt.Println(err)`, exit 1). `Error::Unsupported` is a recorded Go crash (D7) or an
+inherited internal case. Add
 `drivers-bq-rs = { path = "../drivers-bq-rs" }` to cmd-rs. `gcpauth` keeps its process state
 in `ProcessState::global()`, so one process means one auth state, as in Go.
 
@@ -69,7 +71,7 @@ in `ProcessState::global()`, so one process means one auth state, as in Go.
     in `src/gojson.rs`.
   - The `bqTo*` conversions follow, including their errors (`bigquery: invalid access value`,
     base64 `illegal base64 data at input byte N` in Bigtable qualifiers) and their panics, which
-    decline.
+    print Go's `panic:` line and exit 2 (D7).
 - **Errors.**
   - `googleapi.CheckResponseWithBody`: the JSON object form and the `[...]` array form, the
     `Error()` text, `Details` re-encoded the way `json.Encoder` does with `SetIndent("", "  ")`
@@ -128,35 +130,41 @@ incl. a 503 retry): 72 runs identical, 0 mismatches. Normalized only where Go is
 deterministic: timestamps (RFC 3339 shape checked), `Date` headers, header member order (a
 Go map), JWT `iat`/`exp`/signatures, the fake's port.
 
-## Unsupported (declines)
+## Wave 11 (2026-12-11): what happens where the port used to decline
 
-- **Go would crash (nil dereference panics).** The body is `null`, or there is a `null`
-  element in `tables`, `access`, schema `fields` (also external `schema.fields`), Bigtable
-  `columnFamilies`/`columns`, `foreignKeys` or `columnReferences`. Also: a table-list entry
-  without `tableReference`, a foreign key without `referencedTable`, an access `dataset` entry
-  without `dataset`.
-- **Logging.** Only a local time zone the port cannot read (the log timestamps) when
-  `GOOGLE_SDK_GO_LOGGING_LEVEL` is set. The logging itself is reproduced (see below).
-- **Universe domain.** A `GOOGLE_CLOUD_UNIVERSE_DOMAIN` that is not UTF-8 or has characters
-  outside `[A-Za-z0-9.-]`. Go's `ResolveRelative` and `url.Parse` paths for it are not
-  reproduced; for a host with a space, Go panics.
-- **Project detection.** Project `*detect-project-id*`.
-- **Redirects.** A 301/302/303/307/308 with a `Location`. Go's client follows it and
-  re-authenticates each hop in its transport. BigQuery does not redirect.
-- **Non-UTF-8 bodies.** Error bodies with invalid UTF-8 where Go prints the raw body.
-- **gensupport float fields** (`view.privacyPolicy.differentialPrivacyPolicy`, legacy
-  `model.trainingRuns`):
-  - a float error after another decoding error (json/v2 legacy precedence);
-  - a type error inside those objects (Go's text from the inner `Unmarshal`).
-
-  Valid values (numbers, `"NaN"`, `"Infinity"`, `"-Infinity"`) and the first bad float
-  (`bad float string "x"`, `data not float or string`) are reproduced.
-- **Inherited declines.**
+- **Go would crash (nil dereference panics).** A `null` body or `null` element in `tables`,
+  `access`, schema `fields`, Bigtable `columnFamilies`/`columns`, `foreignKeys` or
+  `columnReferences`; a table-list entry without `tableReference`; a foreign key without
+  `referencedTable`; an access `dataset` entry without `dataset`: Go's first line, exit 2
+  (D7, `godiag`).
+- **Logging** in any local zone: where gohttp's zone reader cannot give `time.Local` (a `TZ`
+  zone only Go's embedded tzdata has, an invalid `TZ`), log-line times come from
+  `tbls_expr::gotime` (Go's `initLocal` with `timetzdata`).
+- **Universe domain** with any characters: the endpoint `https://bigquery.<ud>/bigquery/v2/`
+  and `googleapi.ResolveRelative` (`resolve_relative`); a base URL Go cannot parse makes Go
+  panic (`failed to parse "<base>"`, D7). A value that is not UTF-8 is read with U+FFFD for
+  its invalid bytes (Go keeps the bytes; the host then fails to resolve in both).
+- **Project detection** (`bq://*detect-project-id*/...`): `detect.ProjectID` with tbls'
+  options: `GOOGLE_CLOUD_PROJECT`, else the `project_id` of `GOOGLE_APPLICATION_CREDENTIALS_JSON`
+  or of the default credentials file (none for impersonation or a client-secrets file), else
+  the metadata server's project on GCE; else `unable to detect projectID, please refer to docs
+  for DetectProjectID`. `fetching creds: ...` for a credential error.
+- **Redirects**: followed as `http.Client` does (at most 10, `Referer`, the first request's
+  headers), with the auth transport's `Authorization` on every hop.
+- **Non-UTF-8 bodies**: success bodies decode with U+FFFD as `encoding/json` does; error
+  bodies are shown with U+FFFD where Go prints the raw bytes.
+- **gensupport float fields**: a saved type error wins over a later float error (json/v2's
+  legacy order); a type error inside those objects is reported with the outer path (Go's
+  text comes from the inner `Unmarshal`; a malformed response, exit 1 in both). Plain
+  `float64` fields decode as Go does.
+- **Retries**: Go retries until the context ends (never, for tbls), as the port does; the
+  `max_attempts` test knob stops with the last error.
+- **Inherited from other crates (their owners close them).**
   - gcpauth: gdch, AWS/executable/X.509 external accounts, mTLS/S2A, and its other listed
     cases. See crates/gcpauth/README.md.
   - gohttp: TLS/HTTP edge cases. See crates/gohttp/README.md.
-  - The JSON syntax-error texts gcpauth's scanner does not reproduce (runes beyond Latin-1).
-  - ddl-rs declines.
+  - (Former: JSON syntax errors at runes beyond Latin-1 — the scanner now quotes every rune
+    with Go's tables; `ddl::parse_referenced_tables` never fails.)
 - **One cosmetic difference, not a decline.** Go's transport speaks HTTP/2 to Google, while
   gohttp speaks HTTP/1.1. Requests and responses carry the same content.
 - **Retry classification.** gohttp reports error texts only, so the `Timeout()` /

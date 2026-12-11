@@ -219,13 +219,18 @@ impl Channels {
     }
 
     fn index(channel: u64) -> Option<usize> {
-        usize::try_from(channel).ok().filter(|c| (1..=4).contains(c)).map(|c| c - 1)
+        usize::try_from(channel)
+            .ok()
+            .filter(|c| (1..=4).contains(c))
+            .map(|c| c - 1)
     }
 
     /// A connection attempt of pool channel `channel` is starting (after a failure: the
     /// subchannel leaves TRANSIENT_FAILURE through IDLE).
     pub fn attempt(&mut self, channel: u64) {
-        let Some(i) = Self::index(channel) else { return };
+        let Some(i) = Self::index(channel) else {
+            return;
+        };
         let Some(e) = self.last_error.get(i).cloned().flatten() else {
             return;
         };
@@ -246,7 +251,9 @@ impl Channels {
 
     /// The attempt failed with `desc` (grpc-go's `ConnectionError.Desc`).
     pub fn failed(&mut self, channel: u64, desc: &str) {
-        let Some(i) = Self::index(channel) else { return };
+        let Some(i) = Self::index(channel) else {
+            return;
+        };
         let (c, s) = ids(channel);
         let l = self.log;
         l.warning(&format!(
@@ -274,7 +281,9 @@ impl Channels {
 
     /// The attempt succeeded.
     pub fn ready(&mut self, channel: u64) {
-        let Some(i) = Self::index(channel) else { return };
+        let Some(i) = Self::index(channel) else {
+            return;
+        };
         if self.ready.get(i).copied().unwrap_or(true) {
             return;
         }
@@ -316,7 +325,9 @@ impl Channels {
             l.info(&format!(
                 "[core] [Channel #{c} SubChannel #{s}] Subchannel Connectivity change to SHUTDOWN"
             ));
-            l.info(&format!("[core] [Channel #{c} SubChannel #{s}] Subchannel deleted"));
+            l.info(&format!(
+                "[core] [Channel #{c} SubChannel #{s}] Subchannel deleted"
+            ));
             let i = usize::try_from(k - 1).unwrap_or(0);
             if self.ready.get(i).copied().unwrap_or(false) {
                 let t = ptr(3, k);

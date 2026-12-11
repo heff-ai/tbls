@@ -64,6 +64,8 @@ impl Snowflake {
     /// `(*Snowflake).Info`.
     pub fn info(&mut self) -> Result<Driver> {
         let rows = self.db.query("SELECT CURRENT_VERSION();", &[])?;
+        // QueryRow(...).Scan: one Next, then Close.
+        rows.finish_after_first();
         if rows.rows.is_empty() {
             // Row.Scan: the rows' error, else ErrNoRows.
             if let Some(e) = rows.err {
@@ -107,6 +109,7 @@ impl Snowflake {
     ) -> Result<Vec<(Table, Vec<Column>)>> {
         let mut tables = Vec::new();
         for i in 0..table_rows.rows.len() {
+            table_rows.next_row(i);
             let v = scan(table_rows, i, &[Dest::Str, Dest::Str, Dest::NullStr])?;
             let mut it = v.into_iter();
             let table_name = it.next().flatten().unwrap_or_default();
@@ -132,9 +135,11 @@ impl Snowflake {
                     ],
                 )?;
                 for j in 0..defs.rows.len() {
+                    defs.next_row(j);
                     let v = scan(&defs, j, &[Dest::Str])?;
                     table.def = v.into_iter().next().flatten().unwrap_or_default();
                 }
+                defs.finish();
             }
             let col_rows = self.db.query(
                 COLUMNS_SQL,
@@ -142,6 +147,7 @@ impl Snowflake {
             )?;
             let mut columns = Vec::new();
             for j in 0..col_rows.rows.len() {
+                col_rows.next_row(j);
                 let v = scan(
                     &col_rows,
                     j,
@@ -168,8 +174,10 @@ impl Snowflake {
                     ..Default::default()
                 });
             }
+            col_rows.finish();
             tables.push((table, columns));
         }
+        table_rows.finish();
         Ok(tables)
     }
 }

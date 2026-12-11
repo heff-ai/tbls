@@ -5,7 +5,7 @@
 
 use serde_json::{Map, Value};
 
-use crate::errors::{Error, Result, go, unsupported};
+use crate::errors::{Error, Result, go};
 
 /// A writer producing exactly what `json.Marshal` writes.
 pub struct JsonWriter {
@@ -81,6 +81,13 @@ impl JsonWriter {
         write_go_string(&mut self.out, s);
     }
 
+    /// A Go string of bytes that may not be UTF-8 (`json.Marshal` writes `\ufffd` for each
+    /// invalid byte).
+    pub fn string_bytes(&mut self, b: &[u8]) {
+        self.value_prefix();
+        write_go_bytes_string(&mut self.out, b);
+    }
+
     pub fn raw(&mut self, s: &str) {
         self.value_prefix();
         self.out.push_str(s);
@@ -133,32 +140,34 @@ pub fn write_go_string(out: &mut String, s: &str) {
     out.push('"');
 }
 
+/// Go's `encodeState.string` of bytes that may not be UTF-8: each invalid byte is the
+/// escape `\ufffd`.
+pub fn write_go_bytes_string(out: &mut String, b: &[u8]) {
+    if let Ok(s) = std::str::from_utf8(b) {
+        write_go_string(out, s);
+        return;
+    }
+    out.push('"');
+    let mut i = 0;
+    while i < b.len() {
+        let (c, n) = gojsonc::decode_rune(&b[i..]);
+        if c == '\u{fffd}' && n == 1 {
+            out.push_str("\\ufffd");
+        } else {
+            let mut one = String::new();
+            write_go_string(&mut one, c.encode_utf8(&mut [0u8; 4]));
+            out.push_str(&one[1..one.len() - 1]);
+        }
+        i += n.max(1);
+    }
+    out.push('"');
+}
+
 /// Go `json.Marshal` of a string.
 pub fn go_string(s: &str) -> String {
     let mut out = String::new();
     write_go_string(&mut out, s);
     out
-}
-
-/// `json.NewDecoder(body).Decode(&v)`: the first JSON value of `body` (trailing data is
-/// not read). Syntax errors other than EOF are not reproduced.
-pub fn decode_first_value(body: &[u8]) -> Result<Value> {
-    let rest = body
-        .iter()
-        .position(|b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r'));
-    let Some(start) = rest else {
-        return Err(go("EOF"));
-    };
-    let slice = &body[start..];
-    let mut it = serde_json::Deserializer::from_slice(slice).into_iter::<Value>();
-    match it.next() {
-        Some(Ok(v)) => Ok(v),
-        Some(Err(e)) if e.is_eof() => Err(go("unexpected EOF")),
-        Some(Err(e)) => Err(unsupported(format!(
-            "malformed JSON in a server response (Go's syntax error text is not reproduced): {e}"
-        ))),
-        None => Err(go("EOF")),
-    }
 }
 
 /// Go types of the response structs gosnowflake decodes into.
@@ -181,8 +190,9 @@ pub enum GoType {
     /// `map[string]T` with its Go type string.
     Map(&'static GoType, &'static str),
     Struct(&'static StructDef),
-    /// A type with its own `UnmarshalJSON`: any non-null value is not reproduced.
-    Custom(&'static str),
+    /// `encryptionWrapper`'s `UnmarshalJSON`: the value decodes into the first type when it
+    /// can, else into the second (whose errors are reported), named by the type string.
+    Either(&'static GoType, &'static GoType, &'static str),
 }
 
 #[derive(Debug)]
@@ -217,7 +227,7 @@ fn type_string(t: &GoType) -> &'static str {
         GoType::Ptr(e) => type_string(e),
         GoType::Slice(_, s) | GoType::Map(_, s) => s,
         GoType::Struct(d) => d.type_string,
-        GoType::Custom(s) => s,
+        GoType::Either(_, _, s) => s,
     }
 }
 
@@ -257,11 +267,6 @@ impl Ctx {
         self.first = Some(go(msg));
     }
 
-    fn unsupported(&mut self, why: String) {
-        if self.first.is_none() {
-            self.first = Some(unsupported(why));
-        }
-    }
 }
 
 /// Go's `foldName` comparison for ASCII keys (non-ASCII keys are compared exactly).
@@ -283,9 +288,17 @@ fn check(v: &Value, t: &GoType, ctx: &mut Ctx) {
     }
     match t {
         GoType::Any | GoType::Raw => {}
-        GoType::Custom(name) => ctx.unsupported(format!(
-            "a value for a field of type {name} (custom UnmarshalJSON) in a server response"
-        )),
+        GoType::Either(a, b, _) => {
+            let mut probe = Ctx {
+                root: ctx.root,
+                path: ctx.path.clone(),
+                first: None,
+            };
+            check(v, a, &mut probe);
+            if probe.first.is_some() {
+                check(v, b, ctx);
+            }
+        }
         GoType::Ptr(e) => check(v, e, ctx),
         GoType::Str => {
             if !v.is_string() {
@@ -299,14 +312,14 @@ fn check(v: &Value, t: &GoType, ctx: &mut Ctx) {
         }
         GoType::Int(_) => match v {
             Value::Number(n) => {
-                if n.is_u64() && !n.is_i64() {
-                    ctx.type_error(format!("number {n}"), t);
-                } else if !n.is_i64() {
-                    // Go prints the literal; serde_json keeps only the float value.
-                    ctx.unsupported(format!(
-                        "non-integer number for a {} field in a server response",
-                        type_string(t)
-                    ));
+                if !n.is_i64() {
+                    // Values decoded by this crate keep integers exact; a fraction prints
+                    // as Go's shortest form of the float (`1.5`).
+                    let lit = match n.as_f64() {
+                        Some(f) if !n.is_u64() => format_float_g(f),
+                        _ => n.to_string(),
+                    };
+                    ctx.type_error(format!("number {lit}"), t);
                 }
             }
             _ => ctx.type_error(kind(v).to_string(), t),
@@ -373,15 +386,7 @@ pub fn check_type(v: &Value, t: &'static GoType) -> Result<()> {
 /// order (duplicate keys included, number literals as written), and the decoded value
 /// (invalid UTF-8 as U+FFFD, later duplicate keys winning).
 pub fn decode_typed(body: &[u8], t: &'static GoType) -> Result<Value> {
-    let (start, end) = match gojsonc::decoder_first_value(body) {
-        Ok(r) => r,
-        Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
-            return Err(unsupported(
-                "a JSON syntax error text Go quotes with Unicode tables",
-            ));
-        }
-        Err(m) => return Err(go(m)),
-    };
+    let (start, end) = gojsonc::decoder_first_value(body).map_err(go)?;
     let node = gojsonc::parse_valid(body.get(start..end).unwrap_or_default());
     let root = match t {
         GoType::Struct(d) => d.name,
@@ -396,13 +401,139 @@ pub fn decode_typed(body: &[u8], t: &'static GoType) -> Result<Value> {
     if let Some(e) = ctx.first {
         return Err(e);
     }
-    node_value(&node)
+    Ok(typed_value(&node, t))
+}
+
+/// `json.Unmarshal(body, &v)` with `v` of Go type `t`: the whole input must be one value
+/// (Go's syntax error texts), then the type errors and the decoded value as
+/// [`decode_typed`].
+pub fn unmarshal_typed(body: &[u8], t: &'static GoType) -> Result<Value> {
+    let node = gojsonc::parse(body).map_err(go)?;
+    let root = match t {
+        GoType::Struct(d) => d.name,
+        _ => "",
+    };
+    let mut ctx = Ctx {
+        root,
+        path: Vec::new(),
+        first: None,
+    };
+    check_node(&node, t, &mut ctx);
+    if let Some(e) = ctx.first {
+        return Err(e);
+    }
+    Ok(typed_value(&node, t))
+}
+
+/// `json.Unmarshal(body, &v)` with `v` of type `map[string]any` / `any`: the value tree
+/// (later duplicate keys replace earlier ones), or Go's syntax error.
+pub fn unmarshal_any(body: &[u8]) -> Result<Value> {
+    let node = gojsonc::parse(body).map_err(go)?;
+    Ok(node_value(&node))
+}
+
+/// The raw JSON text of a node (`json.RawMessage`): number literals as written, strings
+/// re-escaped.
+fn raw_text(n: &gojsonc::Node, out: &mut String) {
+    use gojsonc::Kind;
+    match &n.kind {
+        Kind::Null => out.push_str("null"),
+        Kind::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Kind::Number(l) => out.push_str(l),
+        Kind::String(s) => write_go_string(out, s),
+        Kind::Array(a) => {
+            out.push('[');
+            for (i, x) in a.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                raw_text(x, out);
+            }
+            out.push(']');
+        }
+        Kind::Object(o) => {
+            out.push('{');
+            for (i, (k, x)) in o.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_go_string(out, k);
+                out.push(':');
+                raw_text(x, out);
+            }
+            out.push('}');
+        }
+    }
+}
+
+/// The value Go decodes a node into for type `t`: duplicate keys of a struct or map merge
+/// into the value decoded so far (Go decodes into the existing struct, pointer target or
+/// map), other values are replaced; `json.RawMessage` keeps the raw text (a string).
+fn typed_value(n: &gojsonc::Node, t: &GoType) -> Value {
+    use gojsonc::Kind;
+    match (t, &n.kind) {
+        (GoType::Raw, _) => {
+            let mut s = String::new();
+            raw_text(n, &mut s);
+            Value::String(s)
+        }
+        (_, Kind::Null) => Value::Null,
+        (GoType::Ptr(e), _) => typed_value(n, e),
+        (GoType::Struct(def), Kind::Object(o)) => {
+            let mut m = Map::new();
+            for (k, x) in o {
+                let Some((fname, ft)) = find_field(def, k) else {
+                    continue;
+                };
+                let v = typed_value(x, ft);
+                let key = (*fname).to_string();
+                match (m.get_mut(&key), v) {
+                    (Some(old @ Value::Object(_)), Value::Object(new))
+                        if matches!(strip_ptr(ft), GoType::Struct(_) | GoType::Map(..)) =>
+                    {
+                        merge(old, new);
+                    }
+                    (_, v) => {
+                        m.insert(key, v);
+                    }
+                }
+            }
+            Value::Object(m)
+        }
+        (GoType::Map(e, _), Kind::Object(o)) => {
+            let mut m = Map::new();
+            for (k, x) in o {
+                m.insert(k.clone(), typed_value(x, e));
+            }
+            Value::Object(m)
+        }
+        (GoType::Slice(e, _), Kind::Array(a)) => {
+            Value::Array(a.iter().map(|x| typed_value(x, e)).collect())
+        }
+        _ => node_value(n),
+    }
+}
+
+fn strip_ptr(t: &GoType) -> &GoType {
+    match t {
+        GoType::Ptr(e) => strip_ptr(e),
+        _ => t,
+    }
+}
+
+/// Merges a later object into an earlier one (keys of `new` replace those of `old`).
+fn merge(old: &mut Value, new: Map<String, Value>) {
+    if let Value::Object(o) = old {
+        for (k, v) in new {
+            o.insert(k, v);
+        }
+    }
 }
 
 /// The value tree of a parsed node (`serde_json::Value`, keys in first-seen order).
-fn node_value(n: &gojsonc::Node) -> Result<Value> {
+fn node_value(n: &gojsonc::Node) -> Value {
     use gojsonc::Kind;
-    Ok(match &n.kind {
+    match &n.kind {
         Kind::Null => Value::Null,
         Kind::Bool(b) => Value::Bool(*b),
         Kind::Number(lit) => {
@@ -417,20 +548,21 @@ fn node_value(n: &gojsonc::Node) -> Result<Value> {
                     .and_then(serde_json::Number::from_f64)
                 {
                     Some(f) => Value::Number(f),
-                    None => return Err(unsupported("a number out of float64 range")),
+                    // Out of float64 range: reported as a type error before.
+                    None => Value::Null,
                 }
             }
         }
         Kind::String(s) => Value::String(s.clone()),
-        Kind::Array(a) => Value::Array(a.iter().map(node_value).collect::<Result<_>>()?),
+        Kind::Array(a) => Value::Array(a.iter().map(node_value).collect()),
         Kind::Object(o) => {
             let mut m = Map::new();
             for (k, v) in o {
-                m.insert(k.clone(), node_value(v)?);
+                m.insert(k.clone(), node_value(v));
             }
             Value::Object(m)
         }
-    })
+    }
 }
 
 fn node_kind(n: &gojsonc::Node) -> &'static str {
@@ -454,13 +586,34 @@ fn check_node(n: &gojsonc::Node, t: &GoType, ctx: &mut Ctx) {
                 }
             }
             if !finite(n) {
-                ctx.unsupported("a number out of float64 range in an interface value".into());
+                // Go reports the first such literal at the interface's own path.
+                fn first_bad(n: &gojsonc::Node) -> Option<&str> {
+                    match &n.kind {
+                        Kind::Number(l) if !l.parse::<f64>().is_ok_and(f64::is_finite) => {
+                            Some(l)
+                        }
+                        Kind::Array(a) => a.iter().find_map(first_bad),
+                        Kind::Object(o) => o.iter().find_map(|(_, v)| first_bad(v)),
+                        _ => None,
+                    }
+                }
+                if let Some(l) = first_bad(n) {
+                    ctx.type_error(format!("number {l}"), &GoType::Float);
+                }
             }
         }
         GoType::Raw => {}
-        GoType::Custom(name) => ctx.unsupported(format!(
-            "a value for a field of type {name} (custom UnmarshalJSON) in a server response"
-        )),
+        GoType::Either(a, b, _) => {
+            let mut probe = Ctx {
+                root: ctx.root,
+                path: ctx.path.clone(),
+                first: None,
+            };
+            check_node(n, a, &mut probe);
+            if probe.first.is_some() {
+                check_node(n, b, ctx);
+            }
+        }
         GoType::Ptr(e) => check_node(n, e, ctx),
         GoType::Str => {
             if !matches!(n.kind, Kind::String(_)) {
@@ -501,12 +654,7 @@ fn check_node(n: &gojsonc::Node, t: &GoType, ctx: &mut Ctx) {
         },
         GoType::Map(e, _) => match &n.kind {
             Kind::Object(m) => {
-                let mut seen: Vec<&str> = Vec::new();
                 for (k, x) in m {
-                    if seen.contains(&k.as_str()) && matches!(x.kind, Kind::Object(_)) {
-                        ctx.unsupported("a duplicate key with an object value (Go merges)".into());
-                    }
-                    seen.push(k.as_str());
                     ctx.path.push(pointer_token(k));
                     check_node(x, e, ctx);
                     ctx.path.pop();
@@ -516,15 +664,8 @@ fn check_node(n: &gojsonc::Node, t: &GoType, ctx: &mut Ctx) {
         },
         GoType::Struct(def) => match &n.kind {
             Kind::Object(m) => {
-                let mut seen: Vec<&str> = Vec::new();
                 for (k, x) in m {
-                    if let Some((fname, ft)) = find_field(def, k) {
-                        if seen.contains(fname) && matches!(x.kind, Kind::Object(_)) {
-                            ctx.unsupported(
-                                "a duplicate key with an object value (Go merges)".into(),
-                            );
-                        }
-                        seen.push(*fname);
+                    if let Some((_, ft)) = find_field(def, k) {
                         ctx.path.push(pointer_token(k));
                         check_node(x, ft, ctx);
                         ctx.path.pop();

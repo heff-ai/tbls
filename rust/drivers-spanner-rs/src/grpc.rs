@@ -191,7 +191,10 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
 
 /// Splits a gRPC body into messages, inflating gzip-compressed ones. A malformed body is
 /// the status grpc-go's `recvMsg` fails the RPC with.
-pub fn unframe(mut body: &[u8], encoding: Option<&str>) -> std::result::Result<Vec<Vec<u8>>, Status> {
+pub fn unframe(
+    mut body: &[u8],
+    encoding: Option<&str>,
+) -> std::result::Result<Vec<Vec<u8>>, Status> {
     let status = |code: Code, m: String| Status {
         code,
         message: m.into_bytes(),
@@ -227,8 +230,7 @@ pub fn unframe(mut body: &[u8], encoding: Option<&str>) -> std::result::Result<V
                     UNIMPLEMENTED,
                     format!(
                         "grpc: Decompressor is not installed for grpc-encoding {}",
-                        gohttp::url::goquote::go_quote(enc.unwrap_or(""))
-                            .unwrap_or_default()
+                        gohttp::url::goquote::go_quote(enc.unwrap_or("")).unwrap_or_default()
                     ),
                 ));
             }

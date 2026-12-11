@@ -90,37 +90,52 @@ where
     }
 }
 
-/// A loader for `json://` DSNs and a `schema.json` in the document directory only; every other
-/// data source declines (cmd-rs passes its own loader with the drivers).
+/// A loader for `json://` DSNs and a `schema.json` in the document directory only, for
+/// cobra-rs' own tests and `cobra-rs-probe` (the tbls front door passes cmd-rs' loader with
+/// every driver, so these limits are never met by tbls): other data sources are an error.
 pub struct JsonOnlyLoader;
 
 impl SchemaLoader for JsonOnlyLoader {
     fn load(&mut self, c: &mut config_rs::Config) -> Result<schema_rs::Schema, schema_rs::Error> {
-        let esc = config_rs::argbytes::has_escapes;
-        if c.escaped() && (esc(&c.dsn.url) || esc(&c.doc_path)) {
-            return Err(schema_rs::Error::Unsupported(
-                "a DSN or doc path that is not UTF-8".into(),
-            ));
-        }
         let path = c.schema_file_path();
-        if !path.is_empty() && std::fs::metadata(&path).is_ok() {
-            let mut s = datasource_rs::analyze_json_string_or_file(&path).map_err(ds_err)?;
+        let os_path = |p: &str| {
+            if c.escaped() {
+                config_rs::argbytes::os_path(p)
+            } else {
+                std::path::PathBuf::from(p)
+            }
+        };
+        if !path.is_empty() && std::fs::metadata(os_path(&path)).is_ok() {
+            // AnalyzeJSONStringOrFile: JSON text, or the file at filepath.Clean(path).
+            let b = if path.starts_with('{') {
+                cli::bytes(&path, c.escaped())
+            } else {
+                let clean = ::gosys::filepath::clean(&path);
+                datasource_rs::read_go_file_at(&clean, &os_path(&clean)).map_err(ds_err)?
+            };
+            let mut s = schema_rs::Schema::load_json(&b)?;
             c.filter_tables(&mut s)?;
             return Ok(s);
         }
+        let only_json = || {
+            schema_rs::Error::Go(format!(
+                "cobra-rs JsonOnlyLoader reads only json:// data sources: {}",
+                c.dsn.url
+            ))
+        };
         if c.dsn.tls.is_some() || !c.dsn.headers.is_empty() {
-            return Err(schema_rs::Error::Unsupported(
-                "dsn.tls and dsn.headers".into(),
-            ));
+            return Err(only_json());
+        }
+        if let Some(p) = c.dsn.url.strip_prefix("json://") {
+            let b = datasource_rs::read_go_file_at(p, &os_path(p)).map_err(ds_err)?;
+            let mut s = schema_rs::Schema::load_json(&b)?;
+            c.modify_schema(&mut s)?;
+            return Ok(s);
         }
         let dsn = datasource_rs::Dsn::new(c.dsn.url.clone());
         let mut s = match datasource_rs::analyze(&dsn).map_err(ds_err)? {
             datasource_rs::Analysis::Schema(json) => *json,
-            _ => {
-                return Err(schema_rs::Error::Unsupported(
-                    "only json:// data sources in cobra-rs' own loader".into(),
-                ));
-            }
+            _ => return Err(only_json()),
         };
         c.modify_schema(&mut s)?;
         Ok(s)
@@ -209,35 +224,34 @@ pub fn answer(argv: &[String], env: &Env, loader: &mut dyn SchemaLoader) -> Outc
     cli::execute(argv, env, loader)
 }
 
-/// [`answer`] for the process's arguments as the OS gives them. Go keeps argv as bytes: when
-/// every argument is UTF-8 this is [`answer`]; otherwise (Unix only) the command line runs as
-/// an escaped run (`config_rs::argbytes`): cobra's own answers (flag errors with `%q` of the
-/// bytes, help, argument checks, unknown commands, `completion -o`) and external
-/// `tbls-<name>` subcommands use Go's bytes, and [`Outcome::Run`] carries a [`Parsed`] whose
-/// `escaped` is set (the caller declines the values it cannot use as bytes). A run is also
-/// escaped when `TBLS_DSN` or `TBLS_DOC_PATH` is not UTF-8. An argument or one of those
-/// variables holding U+10FF80..U+10FFFF as UTF-8 declines.
+/// [`answer`] for the process's arguments as the OS gives them. Go keeps argv as bytes (on
+/// windows, the UTF-8 of the UTF-16 words, an unpaired surrogate as U+FFFD): when every
+/// argument is UTF-8 this is [`answer`]; otherwise the command line runs as an escaped run
+/// (`config_rs::argbytes`, collision-free): cobra's own answers (flag errors with `%q` of the
+/// bytes, help, argument checks, unknown commands, `completion -o`, `__complete`) and
+/// external `tbls-<name>` subcommands use Go's bytes, and [`Outcome::Run`] carries a
+/// [`Parsed`] whose `escaped` is set. A run is also escaped when an argument holds a real
+/// U+10FF80..U+10FFFF (it is carried byte by byte), or when `TBLS_DSN`, `TBLS_DOC_PATH` or
+/// the working directory (`os.Getwd`) is not UTF-8 or holds such a character, so that
+/// every Go string of the run shares one convention.
 pub fn answer_os(argv: &[std::ffi::OsString], env: &Env, loader: &mut dyn SchemaLoader) -> Outcome {
-    let env_not_utf8 = ["TBLS_DSN", "TBLS_DOC_PATH"]
-        .iter()
-        .any(|k| std::env::var_os(k).is_some_and(|v| v.to_str().is_none()));
-    let all_utf8: Option<Vec<String>> = argv.iter().map(|a| a.to_str().map(String::from)).collect();
-    match all_utf8 {
-        Some(words) if !env_not_utf8 => answer(&words, env, loader),
-        _ if !cfg!(unix) => Outcome::Decline("arguments that are not UTF-8 off Unix".into()),
-        _ => {
-            let words: Vec<Vec<u8>> = argv.iter().map(|a| os_bytes(a)).collect();
-            if words
-                .iter()
-                .any(|w| config_rs::argbytes::escape(w).is_none())
-            {
-                return Outcome::Decline(
-                    "an argument holds U+10FF80..U+10FFFF (the escape range)".into(),
-                );
-            }
-            cli::execute_words(&words, true, env, loader)
-        }
+    let needs = |b: &[u8]| {
+        std::str::from_utf8(b).is_err() || config_rs::argbytes::bytes_hold_escapes(b)
+    };
+    let words: Vec<Vec<u8>> = argv.iter().map(|a| os_bytes(a)).collect();
+    let escaped = words.iter().any(|w| needs(w))
+        || ["TBLS_DSN", "TBLS_DOC_PATH"]
+            .iter()
+            .any(|k| std::env::var_os(k).is_some_and(|v| needs(&os_bytes(&v))))
+        || ::gosys::filepath::getwd().is_ok_and(|d| needs(&d));
+    if escaped {
+        return cli::execute_words(&words, true, env, loader);
     }
+    let texts: Vec<String> = words
+        .into_iter()
+        .map(|w| String::from_utf8(w).unwrap_or_default())
+        .collect();
+    answer(&texts, env, loader)
 }
 
 /// For a command line whose subcommand cmd-rs's own flag parser declined: cobra's answer if

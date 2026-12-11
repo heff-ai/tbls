@@ -9,13 +9,23 @@
 //! fail, and `ExpandYAML` then returns an empty document.
 
 use super::interpolate::{EnvLookup, Rep, interpolate_line};
-use crate::error::{Result, unsupported};
-use crate::gostr::{go_trim_space, go_unquote};
-use goyaml::gostr::go_quote;
+use crate::argbytes::{escape_str, lossy, unescape};
+use crate::error::Result;
+use crate::gostr::{go_trim_space, go_unquote_bytes};
 use goyaml::token::{Arena, TT, is_need_quoted};
 
-/// Rewrite `s` like Go's `expand.ExpandYAML(s, os.LookupEnv)`.
+/// Rewrite `s` like Go's `expand.ExpandYAML(s, os.LookupEnv)`, then read the result as Go's
+/// YAML lexer does (`[]rune(string(b))`: each byte that is not UTF-8 is U+FFFD).
+///
+/// Go expands bytes: a variable's value may not be UTF-8 and `${VAR:offset:length}` slices
+/// bytes. The text is carried in the escape convention of [`crate::argbytes`] (the lookup's
+/// values are in it; the file's text is escaped on entry) and read back at the end.
 pub(crate) fn expand_yaml(s: &str, env: EnvLookup<'_>) -> Result<String> {
+    let escaped = escape_str(s);
+    Ok(lossy(&expand_escaped(&escaped, env)?))
+}
+
+fn expand_escaped(s: &str, env: EnvLookup<'_>) -> Result<String> {
     let mut a = Arena::new();
     let tokens = goyaml::scanner::tokenize(&mut a, s)?;
     let Some(&last) = tokens.last() else {
@@ -72,15 +82,17 @@ pub(crate) fn expand_yaml(s: &str, env: EnvLookup<'_>) -> Result<String> {
     Ok(joined)
 }
 
-/// expand's `isNeedQuoted` (with `quoteCollection` off).
+/// expand's `isNeedQuoted` (with `quoteCollection` off). `line` is in the escape
+/// convention; Go's rune-wise checks see each invalid byte as U+FFFD.
 fn is_need_quoted_line(quote_target: bool, is_map_key: bool, line: &str) -> Result<bool> {
-    let trimmed = go_trim_space(line);
+    let text = lossy(line);
+    let trimmed = go_trim_space(&text);
     if trimmed.is_empty() || trimmed == "null" || trimmed == "true" || trimmed == "false" {
         return Ok(false);
     }
     let is_num = number_stat_is_num(trimmed);
     if (quote_target && !is_num && is_need_quoted(trimmed)?) || line.contains('\n') {
-        if is_json_string(line) && !is_map_key {
+        if is_json_string(&unescape(line)) && !is_map_key {
             return Ok(false);
         }
         return Ok(true);
@@ -88,32 +100,33 @@ fn is_need_quoted_line(quote_target: bool, is_map_key: bool, line: &str) -> Resu
     Ok(false)
 }
 
-/// expand's `isJSONString`: an array or object `json.Unmarshal` accepts.
-fn is_json_string(line: &str) -> bool {
-    if !line.contains('{') && !line.contains('[') {
+/// expand's `isJSONString` (of Go's bytes): an array or object `json.Unmarshal` accepts.
+fn is_json_string(line: &[u8]) -> bool {
+    if !line.contains(&b'{') && !line.contains(&b'[') {
         return false;
     }
-    let t = line.trim_matches(' ');
-    if gojson::check_valid(t.as_bytes()).is_err() {
+    let start = line.iter().position(|&c| c != b' ').unwrap_or(line.len());
+    let end = line.iter().rposition(|&c| c != b' ').map_or(start, |e| e + 1);
+    let t = line.get(start..end).unwrap_or_default();
+    if gojson::check_valid(t).is_err() {
         return false;
     }
     matches!(
-        t.trim_start_matches([' ', '\t', '\n', '\r'])
-            .as_bytes()
-            .first(),
+        t.iter().find(|c| !matches!(c, b' ' | b'\t' | b'\n' | b'\r')),
         Some(b'[' | b'{')
     )
 }
 
-/// expand's `quoteOnce`: `strconv.Quote(strconv.Unquote(s))`, or `Quote(s)`.
+/// expand's `quoteOnce`: `strconv.Quote(strconv.Unquote(s))`, or `Quote(s)`, on Go's bytes
+/// (`s` in the escape convention). The result is quoted text (`\xNN` for bytes that are
+/// not UTF-8, `\U` escapes for characters that are not printable), in the convention.
 fn quote_once(s: &str) -> Result<String> {
-    match go_unquote(s) {
-        Some(bytes) => match String::from_utf8(bytes) {
-            Ok(u) => Ok(go_quote(&u)),
-            Err(_) => Err(unsupported("Go strconv.Unquote yields invalid UTF-8")),
-        },
-        None => Ok(go_quote(s)),
-    }
+    let b = unescape(s);
+    let q = match go_unquote_bytes(&b) {
+        Some(bytes) => gojson::quote::quote_bytes_str(&bytes),
+        None => gojson::quote::quote_bytes_str(&b),
+    };
+    Ok(escape_str(&q).into_owned())
 }
 
 /// expand's `quoteLine`.

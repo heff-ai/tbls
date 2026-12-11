@@ -60,12 +60,16 @@ pub fn windows_invented(n: i64) -> Option<&'static str> {
 /// `syscall.Errno(n).Error()` on the running platform; `None` where it is not reproduced
 /// (an OS or architecture without Go tables here).
 pub fn errno_text(n: i64) -> Option<String> {
-    let (goos, goarch) = crate::platform()?;
+    let Some((goos, goarch)) = crate::platform() else {
+        // A platform without tables: Go's generic `syscall.Errno.Error()` form.
+        return Some(format!("errno {n}"));
+    };
     if goos == Goos::Windows {
         if let Some(s) = windows_invented(n) {
             return Some(s.to_string());
         }
-        return windows_format_message(n);
+        // `FormatMessage` failed: Go's `"winapi error #" + itoa(int(e))`.
+        return windows_format_message(n).or_else(|| Some(format!("winapi error #{n}")));
     }
     errno_text_for(goos, goarch, n)
 }
@@ -83,9 +87,22 @@ fn windows_format_message(_n: i64) -> Option<String> {
 }
 
 /// The text Go prints for the error code of a Rust I/O error (`raw_os_error`, Go's
-/// `syscall.Errno` for the same failed system call), on the running platform.
+/// `syscall.Errno` for the same failed system call), on the running platform. An error
+/// without an OS code (std refused the call before making it) is Go's text for the same
+/// refusal: a NUL in a path is `EINVAL` (Go's `ByteSliceFromString`), a short write is
+/// `io.ErrShortWrite`, an early EOF `io.ErrUnexpectedEOF`; anything else is std's message.
 pub fn io_errno_text(e: &std::io::Error) -> Option<String> {
-    errno_text(i64::from(e.raw_os_error()?))
+    if let Some(n) = e.raw_os_error() {
+        return errno_text(i64::from(n));
+    }
+    Some(match e.kind() {
+        std::io::ErrorKind::InvalidInput | std::io::ErrorKind::InvalidFilename => {
+            errno_text(consts::EINVAL).unwrap_or_else(|| "invalid argument".into())
+        }
+        std::io::ErrorKind::WriteZero => "short write".into(),
+        std::io::ErrorKind::UnexpectedEof => "unexpected EOF".into(),
+        _ => e.to_string(),
+    })
 }
 
 #[cfg(test)]

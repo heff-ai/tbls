@@ -269,6 +269,7 @@ version = "0.1.0"
 dependencies = [
  "godiag",
  "goexec",
+ "gojson",
  "gosys",
  "schema-rs",
 ]
@@ -475,6 +476,15 @@ name = "goslog"
 version = "0.1.0"
 dependencies = [
  "gojson",
+ "gostdio",
+]
+
+[[package]]
+name = "gostdio"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+ "libc",
 ]
 
 [[package]]

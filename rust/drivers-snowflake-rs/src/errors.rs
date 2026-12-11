@@ -85,6 +85,15 @@ pub fn go(msg: impl Into<String>) -> Error {
     Error::Go(msg.into())
 }
 
+/// An internal error: a state the code cannot reach for any input (an invariant the
+/// callers keep). Printed like any error (exit status 1); never a fallback to Go.
+pub fn internal(reason: impl Into<String>) -> Error {
+    Error::Go(format!(
+        "internal error: snowflake driver: {}",
+        reason.into()
+    ))
+}
+
 /// Shorthand for behavior this port does not reproduce.
 pub fn unsupported(reason: impl Into<String>) -> Error {
     Error::Unsupported(reason.into())

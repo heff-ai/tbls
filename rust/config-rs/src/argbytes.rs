@@ -3,16 +3,16 @@
 //!
 //! Each byte Go's `utf8.DecodeRune` rejects (width 1, `RuneError`) becomes one character
 //! U+10FF00 + byte (U+10FF80..=U+10FFFF, the end of Supplementary Private Use Area-B); every
-//! valid sequence stays as it is. The mapping is lossless and keeps ASCII where it was, so Go
-//! code that only looks at ASCII bytes (`filepath.Clean`/`Join`/`Abs`, `strings.Split` on an
-//! ASCII separator, `%s` formatting) gives the same answer on the escaped text, and
+//! other valid sequence stays as it is, except a real character of that range, which is
+//! carried byte by byte too (its four UTF-8 bytes as four escapes). The mapping is the one of
+//! `schema_rs::gostr` (ADR-018), lossless and collision-free, and keeps ASCII where it was,
+//! so Go code that only looks at ASCII bytes (`filepath.Clean`/`Join`/`Abs`, `strings.Split`
+//! on an ASCII separator, `%s` formatting) gives the same answer on the escaped text, and
 //! [`unescape`] turns the result back into Go's bytes.
 //!
-//! A run that uses escapes is an "escaped run": its inputs were checked to hold no real
-//! U+10FF80..=U+10FFFF character ([`escape`] returns `None` for one, and config files and
-//! environment values with one decline), so in that run every such character in a string
-//! stands for an argument byte. Anything that measures, quotes or encodes such a string
-//! (`%q`, JSON, widths, rune counts) must not see it: callers decline those cases.
+//! A run that uses escapes is an "escaped run": every escape character in its argument and
+//! environment strings stands for one byte. Anything that measures, quotes or encodes such a
+//! string (`%q`, JSON, widths, rune counts) works on [`unescape`]'s bytes.
 
 /// The first escape character: U+10FF00 + byte, for bytes 0x80..=0xFF.
 const BASE: u32 = 0x10FF00;
@@ -41,27 +41,75 @@ pub fn is_escape(c: char) -> bool {
     (BASE + 0x80..=BASE + 0xFF).contains(&u32::from(c))
 }
 
-/// The escaped text of Go string `b`; `None` when `b` already holds an escape character as
-/// valid UTF-8 (the run must decline: the mapping would not be one to one).
+/// The escaped text of Go string `b` (collision-free: a real U+10FF80..=U+10FFFF is
+/// escaped byte by byte). Always `Some`; the `Option` is kept for callers.
 pub fn escape(b: &[u8]) -> Option<String> {
+    Some(escape_bytes(b))
+}
+
+/// [`escape`] without the `Option`.
+pub fn escape_bytes(b: &[u8]) -> String {
     let mut out = String::with_capacity(b.len());
     let mut i = 0;
-    while i < b.len() {
-        match decode_rune(&b[i..]) {
-            (Some(c), w) => {
-                if is_escape(c) {
-                    return None;
-                }
+    while let Some(rest) = b.get(i..).filter(|r| !r.is_empty()) {
+        match decode_rune(rest) {
+            (Some(c), w) if !is_escape(c) => {
                 out.push(c);
                 i += w;
             }
+            (Some(_), w) => {
+                for &x in rest.get(..w).unwrap_or_default() {
+                    push_escape(&mut out, x);
+                }
+                i += w;
+            }
             (None, _) => {
-                out.push(char::from_u32(BASE + u32::from(b[i]))?);
+                push_escape(&mut out, rest.first().copied().unwrap_or(0));
                 i += 1;
             }
         }
     }
-    Some(out)
+    out
+}
+
+fn push_escape(out: &mut String, b: u8) {
+    if let Some(c) = char::from_u32(BASE + u32::from(b)) {
+        out.push(c);
+    }
+}
+
+/// The escaped text of a UTF-8 string: unchanged unless it holds a real escape character.
+pub fn escape_str(s: &str) -> std::borrow::Cow<'_, str> {
+    if has_escapes(s) {
+        std::borrow::Cow::Owned(escape_bytes(s.as_bytes()))
+    } else {
+        std::borrow::Cow::Borrowed(s)
+    }
+}
+
+/// Go's `string([]rune(s))` of the bytes an escaped text stands for: each invalid byte is
+/// U+FFFD (`utf8.RuneError`), every valid sequence its character.
+pub fn lossy(s: &str) -> String {
+    if !has_escapes(s) {
+        return s.to_string();
+    }
+    let b = unescape(s);
+    let mut out = String::with_capacity(b.len());
+    let mut i = 0;
+    while let Some(rest) = b.get(i..).filter(|r| !r.is_empty()) {
+        let (c, w) = decode_rune(rest);
+        out.push(c.unwrap_or('\u{FFFD}'));
+        i += w;
+    }
+    out
+}
+
+/// The text an escaped string stands for when its bytes are UTF-8 (`None` otherwise).
+pub fn to_utf8(s: &str) -> Option<String> {
+    if !has_escapes(s) {
+        return Some(s.to_string());
+    }
+    String::from_utf8(unescape(s)).ok()
 }
 
 /// The Go bytes of an escaped text.
@@ -90,8 +138,10 @@ pub fn bytes_hold_escapes(b: &[u8]) -> bool {
         .any(|w| w[0] == 0xF4 && w[1] == 0x8F && (w[2] == 0xBE || w[2] == 0xBF))
 }
 
-/// The OS path of an escaped text (its Go bytes). Unix only: elsewhere an escaped run is
-/// never started, and the text is used as is.
+/// The OS path of an escaped text (its Go bytes). Off Unix an escaped run's escapes only
+/// stand for real U+10FF80..U+10FFFF characters (arguments are UTF-16 there), so the bytes
+/// are UTF-8; Go converts a string to UTF-16 with each invalid byte as U+FFFD, as the lossy
+/// conversion does.
 pub fn os_path(s: &str) -> std::path::PathBuf {
     #[cfg(unix)]
     {
@@ -100,11 +150,12 @@ pub fn os_path(s: &str) -> std::path::PathBuf {
     }
     #[cfg(not(unix))]
     {
-        std::path::PathBuf::from(s)
+        std::path::PathBuf::from(String::from_utf8_lossy(&unescape(s)).into_owned())
     }
 }
 
-/// The escaped text of an OS string (`None`: it holds an escape character already).
+/// The escaped text of an OS string (always `Some`). Off Unix Go's string is the UTF-8 of
+/// the UTF-16 value (an unpaired surrogate is U+FFFD, `syscall.UTF16ToString`).
 pub fn escape_os(s: &std::ffi::OsStr) -> Option<String> {
     #[cfg(unix)]
     {
@@ -113,8 +164,7 @@ pub fn escape_os(s: &std::ffi::OsStr) -> Option<String> {
     }
     #[cfg(not(unix))]
     {
-        let t = s.to_str()?;
-        (!t.chars().any(is_escape)).then(|| t.to_string())
+        Some(escape_bytes(s.to_string_lossy().as_bytes()))
     }
 }
 
@@ -142,8 +192,14 @@ mod tests {
         assert_eq!(escape(b"\xf0\x9f\x98").unwrap().chars().count(), 3);
         assert!(!has_escapes(&escape(b"/a/b").unwrap()));
         assert!(has_escapes(&escape(b"/a\xff/b").unwrap()));
-        // A real escape character cannot be told apart: decline.
-        assert!(escape("\u{10FFFF}".as_bytes()).is_none());
+        // A real escape character is carried byte by byte (collision-free).
+        let real = "a\u{10FFFF}\u{10FF80}b";
+        let e = escape(real.as_bytes()).unwrap();
+        assert_eq!(e.chars().count(), 10);
+        assert_eq!(unescape(&e), real.as_bytes());
+        assert_eq!(to_utf8(&e).as_deref(), Some(real));
+        assert_eq!(lossy(&escape(b"x\xffy").unwrap()), "x\u{FFFD}y");
+        assert_eq!(to_utf8(&escape(b"x\xffy").unwrap()), None);
         assert!(bytes_hold_escapes("x\u{10FF80}".as_bytes()));
         assert!(!bytes_hold_escapes("x\u{10FF7F}".as_bytes()));
     }

@@ -538,72 +538,100 @@ pub fn split_list(path: &str) -> Vec<String> {
     NATIVE.split_list(path)
 }
 
-/// Why [`getwd`] or [`abs`] could not answer: Go's error text, or a case not reproduced.
+/// Why [`getwd`] or [`abs`] failed: Go's error text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OsError {
     /// Go returns an error with this text.
     Go(String),
-    /// Not reproduced (the caller declines).
-    Unsupported(String),
 }
 
-/// `os.Getwd` of the running OS: on Unix `$PWD` when it is absolute and names the current
-/// directory (same device and inode), else `getcwd`; on windows `GetCurrentDirectoryW`.
-pub fn getwd() -> Result<String, OsError> {
+/// The bytes of an OS string as Go holds them (Unix: the bytes; windows: UTF-8 of the UTF-16
+/// value, an unpaired surrogate as U+FFFD, as `syscall.UTF16ToString`).
+fn os_bytes(s: &std::ffi::OsStr) -> Vec<u8> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        s.as_bytes().to_vec()
+    }
+    #[cfg(not(unix))]
+    {
+        s.to_string_lossy().into_owned().into_bytes()
+    }
+}
+
+fn errno_of(e: &std::io::Error) -> String {
+    crate::errno::io_errno_text(e).unwrap_or_else(|| e.to_string())
+}
+
+/// `os.Getwd` of the running OS, as Go's bytes (the directory need not be UTF-8): on Unix
+/// `$PWD` when it is absolute and names the current directory (same device and inode), else
+/// `getcwd` (`stat .: ...` and `getwd: ...` are Go's error texts); on windows
+/// `GetCurrentDirectoryW`.
+pub fn getwd() -> Result<Vec<u8>, OsError> {
     #[cfg(unix)]
     {
         let dot = match std::fs::metadata(".") {
             Ok(m) => m,
-            Err(e) => return Err(OsError::Unsupported(format!("stat .: {e}"))),
+            Err(e) => {
+                return Err(OsError::Go(crate::oserror::path_error_text(
+                    "stat",
+                    ".",
+                    &errno_of(&e),
+                )));
+            }
         };
         if let Some(pwd) = std::env::var_os("PWD") {
-            use std::os::unix::ffi::OsStrExt;
             use std::os::unix::fs::MetadataExt;
-            if pwd.as_bytes().first() == Some(&b'/')
+            let b = os_bytes(&pwd);
+            if b.first() == Some(&b'/')
                 && let Ok(d) = std::fs::metadata(&pwd)
                 && dot.dev() == d.dev()
                 && dot.ino() == d.ino()
             {
-                // Go returns $PWD's bytes; one that is not UTF-8 is not reproduced.
-                return pwd.into_string().map_err(|_| {
-                    OsError::Unsupported("$PWD names the current directory but is not UTF-8".into())
-                });
+                return Ok(b);
             }
         }
     }
-    let cwd = std::env::current_dir().map_err(|e| OsError::Unsupported(format!("getwd: {e}")))?;
-    cwd.to_str()
-        .map(str::to_string)
-        .ok_or_else(|| OsError::Unsupported("current directory is not UTF-8".into()))
+    match std::env::current_dir() {
+        Ok(cwd) => Ok(os_bytes(cwd.as_os_str())),
+        Err(e) => Err(OsError::Go(crate::oserror::syscall_error_text(
+            "getwd",
+            &errno_of(&e),
+        ))),
+    }
 }
 
-/// `filepath.Abs` of the running OS. Unix: `Clean` of an absolute path, else `Join(Getwd(),
-/// path)`. Windows: `Clean(syscall.FullPath(path))` (`GetFullPathNameW`, which
-/// `std::path::absolute` calls), `""` as `"."`.
-pub fn abs(path: &str) -> Result<String, OsError> {
+/// `filepath.Abs` of the running OS on Go's bytes. Unix: `Clean` of an absolute path, else
+/// `Join(Getwd(), path)`. Windows: `Clean(syscall.FullPath(path))` (`GetFullPathNameW`),
+/// `""` as `"."`; its error is the Errno text alone, as Go returns it.
+pub fn abs(path: &[u8]) -> Result<Vec<u8>, OsError> {
     if NATIVE == Unix {
-        if Unix.is_abs(path) {
-            return Ok(Unix.clean(path));
+        // Unix path rules look only at `/` and `.`: the bytes as lossless Latin-1 text.
+        let text: String = path.iter().map(|&b| char::from(b)).collect();
+        let latin1 = |s: String| -> Vec<u8> { s.chars().map(|c| c as u32 as u8).collect() };
+        if Unix.is_abs(&text) {
+            return Ok(latin1(Unix.clean(&text)));
         }
-        let wd = getwd()?;
-        return Ok(Unix.join(&[&wd, path]));
+        let wd: String = getwd()?.iter().map(|&b| char::from(b)).collect();
+        return Ok(latin1(Unix.join(&[&wd, &text])));
     }
-    let path = if path.is_empty() { "." } else { path };
-    if path.contains('\0') {
-        return Err(OsError::Unsupported(
-            "filepath.Abs of a path with a NUL".into(),
-        ));
+    let path = String::from_utf8_lossy(path).into_owned();
+    let path = if path.is_empty() { ".".to_string() } else { path };
+    #[cfg(windows)]
+    {
+        match crate::winapi::full_path(&path) {
+            Ok(full) => Ok(Windows.clean(&full).into_bytes()),
+            Err(n) => Err(OsError::Go(
+                crate::errno::errno_text(n).unwrap_or_else(|| format!("errno {n}")),
+            )),
+        }
     }
-    if Windows.path_has_prefix_fold(path.as_bytes(), br"\\?") {
-        // std::path::absolute returns verbatim paths unchanged; GetFullPathNameW may not.
-        return Err(OsError::Unsupported(format!(
-            "filepath.Abs({path}): verbatim path"
-        )));
+    #[cfg(not(windows))]
+    {
+        // Windows rules off windows (tests): std's absolute path, as GetFullPathNameW.
+        match std::path::absolute(&path) {
+            Ok(full) => Ok(Windows.clean(&full.to_string_lossy()).into_bytes()),
+            Err(e) => Err(OsError::Go(errno_of(&e))),
+        }
     }
-    let full = std::path::absolute(path)
-        .map_err(|e| OsError::Unsupported(format!("filepath.Abs({path}): {e}")))?;
-    let full = full
-        .to_str()
-        .ok_or_else(|| OsError::Unsupported("absolute path is not UTF-8".into()))?;
-    Ok(Windows.clean(full))
 }

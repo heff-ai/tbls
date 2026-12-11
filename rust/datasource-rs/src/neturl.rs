@@ -458,7 +458,6 @@ fn parse_host(scheme: &str, host: &str) -> Result<String> {
     unescape(host, Mode::Host)
 }
 
-
 fn parse_authority(scheme: &str, authority: &str) -> Result<(Option<Userinfo>, String)> {
     let at = authority.rfind('@');
     let host = match at {

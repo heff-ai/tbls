@@ -114,7 +114,6 @@ pub enum Answer {
     Completed(Completed),
     /// The process ends early (`CheckErr` on a failed write to `BASH_COMP_DEBUG_FILE`).
     Done(Done),
-    Decline(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,9 +157,16 @@ impl Target {
 
 struct State<'a> {
     env: &'a Env,
+    /// An escaped run (`config_rs::argbytes`): the words hold escapes for Go's bytes.
+    escaped: bool,
     /// `completeCmd.commandCalledAs.name`: every `findNext` that resolves the command sets it.
     called_as: String,
     ext: Option<Vec<Vec<u8>>>,
+}
+
+/// Go's bytes of a word of this run.
+fn go_bytes(s: &str, escaped: bool) -> Vec<u8> {
+    crate::cli::bytes(s, escaped)
 }
 
 /// `root.Find(args)` while the `__complete` command exists (it never fails for tbls).
@@ -200,8 +206,13 @@ struct FlagCheck {
     error: Option<Vec<u8>>,
 }
 
-/// `checkIfFlagCompletion(finalCmd, args, lastArg)`.
-fn check_if_flag_completion(target: Target, args: Vec<String>, last_arg: String) -> FlagCheck {
+/// `checkIfFlagCompletion(finalCmd, args, lastArg)` (on Go's bytes of the words).
+fn check_if_flag_completion(
+    target: Target,
+    args: Vec<String>,
+    last_arg: String,
+    escaped: bool,
+) -> FlagCheck {
     let unchanged = |args: Vec<String>, last: String| FlagCheck {
         flag: None,
         args,
@@ -216,7 +227,7 @@ fn check_if_flag_completion(target: Target, args: Vec<String>, last_arg: String)
     let mut flag_with_equal = false;
     let org_last_arg = last_arg.clone();
     let mut last = last_arg;
-    let lb = last.as_bytes();
+    let lb = go_bytes(&last, escaped);
     if !lb.is_empty() && lb[0] == b'-' {
         match lb.iter().position(|&c| c == b'=') {
             Some(index) => {
@@ -225,7 +236,7 @@ fn check_if_flag_completion(target: Target, args: Vec<String>, last_arg: String)
                 } else {
                     flag_name = lb[index - 1..index].to_vec();
                 }
-                last = last[index + 1..].to_string();
+                last = crate::cli::text(&lb[index + 1..], escaped);
                 flag_with_equal = true;
             }
             None => return unchanged(args, last),
@@ -234,7 +245,8 @@ fn check_if_flag_completion(target: Target, args: Vec<String>, last_arg: String)
     if flag_name.is_empty()
         && let Some(prev) = args.last()
     {
-        let pb = prev.as_bytes();
+        let pb = go_bytes(prev, escaped);
+        let pb = pb.as_slice();
         if is_flag_arg(pb) && !pb.contains(&b'=') {
             flag_name = if pb.starts_with(b"--") {
                 pb[2..].to_vec()
@@ -275,24 +287,26 @@ fn check_if_flag_completion(target: Target, args: Vec<String>, last_arg: String)
     }
 }
 
-/// `getFlagNameCompletions(flag, toComplete)` (no hidden or deprecated flags in tbls).
-fn flag_name_completions(f: &Flag, to_complete: &str, out: &mut Vec<Vec<u8>>) {
+/// `getFlagNameCompletions(flag, toComplete)` (no hidden or deprecated flags in tbls);
+/// `to_complete` is Go's bytes.
+fn flag_name_completions(f: &Flag, to_complete: &[u8], out: &mut Vec<Vec<u8>>) {
     let long = format!("--{}", f.name);
-    if long.starts_with(to_complete) {
+    if long.as_bytes().starts_with(to_complete) {
         out.push(format!("{long}\t{}", f.usage).into_bytes());
     }
     if let Some(c) = f.short {
         let short = format!("-{}", char::from(c));
-        if short.starts_with(to_complete) {
+        if short.as_bytes().starts_with(to_complete) {
             out.push(format!("{short}\t{}", f.usage).into_bytes());
         }
     }
 }
 
-/// Root's available subcommands (and its help command) whose name has the prefix.
-fn subcommand_names(to_complete: &str, out: &mut Vec<Vec<u8>>) {
+/// Root's available subcommands (and its help command) whose name has the prefix (Go's
+/// bytes, `strings.HasPrefix`).
+fn subcommand_names(to_complete: &[u8], out: &mut Vec<Vec<u8>>) {
     for c in SUBCOMMANDS {
-        if c.name.starts_with(to_complete) {
+        if c.name.as_bytes().starts_with(to_complete) {
             out.push(format!("{}\t{}", c.name, c.short).into_bytes());
         }
     }
@@ -300,14 +314,16 @@ fn subcommand_names(to_complete: &str, out: &mut Vec<Vec<u8>>) {
 
 /// `getExtSubCmds("tbls")` (`cmd/root.go`): executable `tbls-*` files (not `tbls-driver-*`,
 /// not directories) in the `PATH` directories, sorted and unique.
-fn ext_sub_cmds(path: &str) -> Vec<Vec<u8>> {
+fn ext_sub_cmds(path: &[u8]) -> Vec<Vec<u8>> {
     #[cfg(unix)]
     use std::os::unix::ffi::OsStrExt;
     #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
-    let mut dirs: Vec<&str> = Vec::new();
+    // filepath.SplitList (the OS's list separator), then lo.Uniq.
+    let sep = if cfg!(windows) { b';' } else { b':' };
+    let mut dirs: Vec<&[u8]> = Vec::new();
     if !path.is_empty() {
-        for d in path.split(':') {
+        for d in path.split(|&c| c == sep) {
             if !dirs.contains(&d) {
                 dirs.push(d);
             }
@@ -315,10 +331,14 @@ fn ext_sub_cmds(path: &str) -> Vec<Vec<u8>> {
     }
     let mut out: Vec<Vec<u8>> = Vec::new();
     for p in dirs {
-        if p.trim_matches(|c: char| c.is_whitespace()).is_empty() {
+        if trim_space(p).is_empty() {
             continue;
         }
-        let Ok(rd) = std::fs::read_dir(p) else {
+        #[cfg(unix)]
+        let dir = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(p));
+        #[cfg(not(unix))]
+        let dir = std::path::PathBuf::from(String::from_utf8_lossy(p).into_owned());
+        let Ok(rd) = std::fs::read_dir(&dir) else {
             continue;
         };
         // os.ReadDir fails as a whole on a read error.
@@ -363,20 +383,14 @@ fn has_nonempty_prefix(s: &[u8], prefix: &[u8]) -> bool {
 }
 
 /// `genValidArgsFunc("tbls")` (`cmd/root.go`).
-fn gen_valid_args(
-    args: &[String],
-    to_complete: &str,
-    st: &mut State,
-) -> Result<(Vec<Vec<u8>>, u32), String> {
-    let to_c = args.first().map_or(to_complete, |a| a.as_str());
-    let path = st.env.path.clone().unwrap_or_default();
-    // `Env.path` is PATH's lossy text: a U+FFFD there may stand for bytes that are not UTF-8,
-    // unless the process's PATH is exactly that (valid UTF-8) text.
-    if path.contains('\u{fffd}')
-        && std::env::var_os("PATH").and_then(|p| p.into_string().ok()) != Some(path.clone())
-    {
-        return Err("PATH is not valid UTF-8".into());
-    }
+fn gen_valid_args(args: &[String], to_complete: &str, st: &mut State) -> (Vec<Vec<u8>>, u32) {
+    let escaped = st.escaped;
+    let to_complete_b = go_bytes(to_complete, escaped);
+    let to_c = args
+        .first()
+        .map_or_else(|| to_complete_b.clone(), |a| go_bytes(a, escaped));
+    // os.Getenv("PATH")'s bytes.
+    let path = st.env.path_bytes();
     let subs = st.ext.get_or_insert_with(|| ext_sub_cmds(&path)).clone();
     let mut completions: Vec<Vec<u8>> = Vec::new();
     for sub in &subs {
@@ -389,13 +403,11 @@ fn gen_valid_args(
         };
         if args.is_empty() && to_complete.is_empty() {
             completions.push(with_desc());
-        } else if trimmed == to_c.as_bytes() && !args.is_empty() {
-            let mut sub_args = vec![SHELL_COMP_REQUEST_CMD.to_string()];
-            sub_args.extend_from_slice(&args[1..]);
-            sub_args.push(to_complete.to_string());
-            // `sub` equals the UTF-8 argument here.
-            let name = String::from_utf8_lossy(sub).into_owned();
-            match exec_output(&name, &sub_args, st.env)? {
+        } else if trimmed == to_c.as_slice() && !args.is_empty() {
+            let mut sub_args = vec![SHELL_COMP_REQUEST_CMD.as_bytes().to_vec()];
+            sub_args.extend(args[1..].iter().map(|a| go_bytes(a, escaped)));
+            sub_args.push(to_complete_b.clone());
+            match exec_output(sub, &sub_args, st.env) {
                 Some(out) => {
                     let mut end = out.len();
                     while end > 0 && out[end - 1] == b'\n' {
@@ -406,43 +418,44 @@ fn gen_valid_args(
                         completions.push(l.to_vec());
                     }
                 }
-                None => return Ok((Vec::new(), DIRECTIVE_ERROR)),
+                None => return (Vec::new(), DIRECTIVE_ERROR),
             }
-        } else if has_nonempty_prefix(trimmed, to_c.as_bytes()) {
+        } else if has_nonempty_prefix(trimmed, &to_c) {
             completions.push(with_desc());
         }
     }
-    Ok((completions, DIRECTIVE_NO_FILE_COMP))
+    (completions, DIRECTIVE_NO_FILE_COMP)
 }
 
 /// `exec.Command(name, args...).Output()`: `Some(stdout)` on success, `None` on any error
 /// (not found, found in a relative `PATH` entry (`exec.ErrDot`; `GODEBUG=execerrdot=0` is
 /// ignored, D6), start failure, non-zero exit or signal). stdin is the null device, stderr
-/// is captured and dropped.
-fn exec_output(name: &str, args: &[String], env: &Env) -> Result<Option<Vec<u8>>, String> {
-    if !cfg!(target_os = "linux") {
-        return Err("os/exec lookup is Linux's".into());
-    }
-    let Some(found) = look_path(name.as_bytes(), env) else {
-        return Ok(None);
-    };
-    let b = found.as_encoded_bytes();
-    if !b.starts_with(b"/") {
+/// is captured and dropped, the environment is `os.Environ()`. `name` and `args` are Go's
+/// bytes; the child is started by `goexec` (posix_spawn on Unix, `CreateProcessW` on
+/// windows, Go's argv and environment order).
+fn exec_output(name: &[u8], args: &[Vec<u8>], env: &Env) -> Option<Vec<u8>> {
+    let found = look_path(name, env)?;
+    if !std::path::Path::new(&found).is_absolute() {
         // `exec.ErrDot`: Go's default (GODEBUG unset) refuses a match in a relative `PATH`
         // entry.
-        return Ok(None);
+        return None;
     }
-    let path = std::path::PathBuf::from(&found);
-    let mut command = std::process::Command::new(&path);
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.arg0(name);
-    }
-    command.args(args);
-    match command.output() {
-        Ok(o) if o.status.success() => Ok(Some(o.stdout)),
-        _ => Ok(None),
+    let path = found.as_encoded_bytes().to_vec();
+    let mut argv = vec![name.to_vec()];
+    argv.extend(args.iter().cloned());
+    let environ = goexec::go_environ(&goexec::startup_environ(), &[]);
+    let spec = goexec::Spec {
+        path: &path,
+        argv: &argv,
+        env: &environ,
+        stdin: goexec::Stdin::Null,
+        stdout: goexec::Stdout::Capture,
+        stderr: goexec::Stderr::Capture,
+        timeout: None,
+    };
+    match goexec::run_spec(&spec) {
+        Ok(f) if f.wait_error().is_none() => Some(f.stdout),
+        _ => None,
     }
 }
 
@@ -450,7 +463,7 @@ fn exec_output(name: &str, args: &[String], env: &Env) -> Result<Option<Vec<u8>>
 fn help_valid_args(args: &[String], to_complete: &str, st: &mut State) -> (Vec<Vec<u8>>, u32) {
     let mut completions = Vec::new();
     if find(args, st).0 == Target::Root {
-        subcommand_names(to_complete, &mut completions);
+        subcommand_names(&go_bytes(to_complete, st.escaped), &mut completions);
     }
     (completions, DIRECTIVE_NO_FILE_COMP)
 }
@@ -469,13 +482,14 @@ fn got(completions: Vec<Vec<u8>>, directive: u32, error: Option<Vec<u8>>) -> Got
     }
 }
 
-/// `go`'s `%v` for a `[]string`.
-fn go_slice(v: &[String]) -> String {
-    format!("[{}]", v.join(" "))
+/// `go`'s `%v` for a `[]string` (Go's bytes).
+fn go_slice(v: &[String], escaped: bool) -> Vec<u8> {
+    let words: Vec<Vec<u8>> = v.iter().map(|w| go_bytes(w, escaped)).collect();
+    [b"[".as_slice(), &words.join(b" ".as_slice()), b"]"].concat()
 }
 
 /// `completeCmd.getCompletions(args)`; `args` is not empty.
-fn get_completions(args: &[String], st: &mut State) -> Result<Got, String> {
+fn get_completions(args: &[String], st: &mut State) -> Got {
     let (to_complete, trimmed) = match args.split_last() {
         Some((l, t)) => (l.clone(), t),
         None => (String::new(), args),
@@ -483,24 +497,28 @@ fn get_completions(args: &[String], st: &mut State) -> Result<Got, String> {
     let (target, final_args) = find(trimmed, st);
     let disable = target.disable_flag_parsing();
     let flags = target.flags();
-    let check = check_if_flag_completion(target, final_args, to_complete);
+    let escaped = st.escaped;
+    let check = check_if_flag_completion(target, final_args, to_complete, escaped);
     let (flag, mut final_args, to_complete) = (check.flag, check.args, check.to_complete);
 
     let mut flag_completion = true;
     let mut parsed: Option<Parsed> = None;
     if !disable {
-        let mut with_dash = final_args.clone();
-        with_dash.push("--".to_string());
+        let words: Vec<Vec<u8>> = final_args.iter().map(|w| go_bytes(w, escaped)).collect();
+        let mut with_dash: Vec<&[u8]> = words.iter().map(Vec::as_slice).collect();
+        with_dash.push(b"--");
         // If this parse fails, the next one fails as well (it lacks only the final "--").
-        let new_arg_count = pflag::parse(&flags, &with_dash).map_or(0, |p| p.args.len());
-        let p = match pflag::parse(&flags, &final_args) {
+        let new_arg_count =
+            pflag::parse_bytes(&flags, &with_dash, escaped).map_or(0, |p| p.args.len());
+        with_dash.pop();
+        let p = match pflag::parse_bytes(&flags, &with_dash, escaped) {
             Ok(p) => p,
             Err(e) => {
-                let msg = format!(
-                    "Error while parsing flags from args {}: {e}",
-                    go_slice(&final_args)
-                );
-                return Ok(got(Vec::new(), DIRECTIVE_DEFAULT, Some(msg.into_bytes())));
+                let mut msg = b"Error while parsing flags from args ".to_vec();
+                msg.extend(go_slice(&final_args, escaped));
+                msg.extend_from_slice(b": ");
+                msg.extend(e);
+                return got(Vec::new(), DIRECTIVE_DEFAULT, Some(msg));
             }
         };
         if new_arg_count > p.args.len() {
@@ -511,12 +529,12 @@ fn get_completions(args: &[String], st: &mut State) -> Result<Got, String> {
     if let Some(e) = check.error
         && flag_completion
     {
-        return Ok(got(Vec::new(), DIRECTIVE_DEFAULT, Some(e)));
+        return got(Vec::new(), DIRECTIVE_DEFAULT, Some(e));
     }
     let changed = |name: &str| parsed.as_ref().is_some_and(|p| p.given(name));
     // helpOrVersionFlagPresent (tbls has no version flag).
     if changed("help") {
-        return Ok(got(Vec::new(), DIRECTIVE_NO_FILE_COMP, None));
+        return got(Vec::new(), DIRECTIVE_NO_FILE_COMP, None);
     }
     if let Some(p) = &parsed {
         final_args = p.args.clone();
@@ -531,7 +549,7 @@ fn get_completions(args: &[String], st: &mut State) -> Result<Got, String> {
     {
         for f in &flags {
             if !changed(f.name) || f.kind == Kind::StringSlice {
-                flag_name_completions(f, &to_complete, &mut completions);
+                flag_name_completions(f, &go_bytes(&to_complete, escaped), &mut completions);
             }
         }
         directive = DIRECTIVE_NO_FILE_COMP;
@@ -539,14 +557,14 @@ fn get_completions(args: &[String], st: &mut State) -> Result<Got, String> {
             directive = DIRECTIVE_NO_SPACE;
         }
         if !disable {
-            return Ok(got(completions, directive, None));
+            return got(completions, directive, None);
         }
     } else {
         directive = DIRECTIVE_DEFAULT;
         if flag.is_none() {
             let found_local_flag = flags.iter().any(|f| changed(f.name));
             if final_args.is_empty() && !found_local_flag && target == Target::Root {
-                subcommand_names(&to_complete, &mut completions);
+                subcommand_names(&go_bytes(&to_complete, escaped), &mut completions);
                 directive = DIRECTIVE_NO_FILE_COMP;
             }
             if let Target::Sub(c) = target
@@ -554,13 +572,13 @@ fn get_completions(args: &[String], st: &mut State) -> Result<Got, String> {
             {
                 if final_args.is_empty() {
                     for v in c.valid_args {
-                        if v.starts_with(to_complete.as_str()) {
+                        if v.as_bytes().starts_with(&go_bytes(&to_complete, escaped)) {
                             completions.push(v.as_bytes().to_vec());
                         }
                     }
                     directive = DIRECTIVE_NO_FILE_COMP;
                 }
-                return Ok(got(completions, directive, None));
+                return got(completions, directive, None);
             }
         }
     }
@@ -568,7 +586,7 @@ fn get_completions(args: &[String], st: &mut State) -> Result<Got, String> {
     // No flag of tbls has a completion function; a flag value completes nothing.
     if !(flag.is_some() && flag_completion) {
         let comps = match target {
-            Target::Root => Some(gen_valid_args(&final_args, &to_complete, st)?),
+            Target::Root => Some(gen_valid_args(&final_args, &to_complete, st)),
             Target::Sub(c) if c == HELP => Some(help_valid_args(&final_args, &to_complete, st)),
             _ => None,
         };
@@ -577,7 +595,7 @@ fn get_completions(args: &[String], st: &mut State) -> Result<Got, String> {
             directive = d;
         }
     }
-    Ok(got(completions, directive, None))
+    got(completions, directive, None)
 }
 
 fn is_go_space(c: char) -> bool {
@@ -641,9 +659,7 @@ fn comp_debug(msg: &[u8], cenv: &CompleteEnv, stderr: &mut Vec<u8>) -> Result<()
             && let Err(e) = gostdio::file_writes(|| f.write_all(msg))
         {
             {
-                let Some(errno) = e.raw_os_error().and_then(crate::gosys::errno_text) else {
-                    return Err(Answer::Decline(format!("BASH_COMP_DEBUG_FILE write: {e}")));
-                };
+                let errno = gosys::errno::io_errno_text(&e).unwrap_or_else(|| e.to_string());
                 #[cfg(unix)]
                 let p = {
                     use std::os::unix::ffi::OsStrExt;
@@ -671,16 +687,20 @@ fn comp_debug(msg: &[u8], cenv: &CompleteEnv, stderr: &mut Vec<u8>) -> Result<()
 
 /// The `__complete` command's `Run` with its arguments (at least one). `called_as` is the
 /// word that named the command (`__complete` or `__completeNoDesc`).
-pub fn complete(called_as: &str, args: &[String], env: &Env, cenv: &CompleteEnv) -> Answer {
+pub fn complete(
+    called_as: &str,
+    args: &[String],
+    escaped: bool,
+    env: &Env,
+    cenv: &CompleteEnv,
+) -> Answer {
     let mut st = State {
         env,
+        escaped,
         called_as: called_as.to_string(),
         ext: None,
     };
-    let g = match get_completions(args, &mut st) {
-        Ok(g) => g,
-        Err(reason) => return Answer::Decline(reason),
-    };
+    let g = get_completions(args, &mut st);
     let mut done = Completed::default();
     if let Some(e) = &g.error {
         let mut msg = b"[Debug] [Error] ".to_vec();

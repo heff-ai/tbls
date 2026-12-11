@@ -207,6 +207,8 @@ pub enum TransportKind {
     /// OCSP responders and the OCSP response cache server: 1 idle connection kept 5 s,
     /// 5 s dial timeout, never a revocation check itself.
     Ocsp,
+    /// CRL downloads: as OCSP.
+    Crl,
 }
 
 /// gosnowflake's transports (`createTransport` with OCSP and CRL off): Go's
@@ -270,27 +272,140 @@ impl DsnProxy {
     }
 }
 
+/// `sfconfig.GetMinTLSVersion`: `SNOWFLAKE_MIN_TLS_VERSION` (0: not set).
+fn min_tls_version() -> Result<u16> {
+    let v = std::env::var_os("SNOWFLAKE_MIN_TLS_VERSION")
+        .map(|v| schema_rs::gostr::from_go_bytes(v.as_encoded_bytes()).into_owned())
+        .unwrap_or_default();
+    if v.is_empty() {
+        return Ok(0);
+    }
+    let l = crate::gofmt::to_lower(v.trim());
+    match l.as_str() {
+        "1.2" | "tlsv1.2" => Ok(gohttp::tls::VERSION_TLS12),
+        "1.3" | "tlsv1.3" => Ok(gohttp::tls::VERSION_TLS13),
+        _ => Err(go(format!(
+            "invalid SNOWFLAKE_MIN_TLS_VERSION value: {l}. Valid values are: 1.2, 1.3, TLSv1.2, TLSv1.3"
+        ))),
+    }
+}
+
 /// `sfconfig.ApplyMinTLSVersion` for `SNOWFLAKE_MIN_TLS_VERSION`.
 fn min_tls_config() -> Result<Option<gohttp::tls::Config>> {
-    if let Ok(v) = std::env::var("SNOWFLAKE_MIN_TLS_VERSION")
-        && !v.is_empty()
-    {
-        let l = v.trim().to_lowercase();
-        let min = match l.as_str() {
-            "1.2" | "tlsv1.2" => gohttp::tls::VERSION_TLS12,
-            "1.3" | "tlsv1.3" => gohttp::tls::VERSION_TLS13,
-            _ => {
-                return Err(go(format!(
-                    "invalid SNOWFLAKE_MIN_TLS_VERSION value: {l}. Valid values are: 1.2, 1.3, TLSv1.2, TLSv1.3"
-                )));
-            }
-        };
-        return Ok(Some(gohttp::tls::Config {
-            min_version: min,
-            ..gohttp::tls::Config::default()
-        }));
+    let min = min_tls_version()?;
+    if min == 0 {
+        return Ok(None);
     }
-    Ok(None)
+    Ok(Some(gohttp::tls::Config {
+        min_version: min,
+        ..gohttp::tls::Config::default()
+    }))
+}
+
+impl TransportKind {
+    /// `transportConfig.String()` of the type's default configuration.
+    pub fn config_string(self) -> &'static str {
+        match self {
+            TransportKind::Snowflake => {
+                "{MaxIdleConns: 3, IdleConnTimeout: 30m0s, DialTimeout: 30s, KeepAlive: 0s}"
+            }
+            TransportKind::OAuth | TransportKind::Wif => {
+                "{MaxIdleConns: 1, IdleConnTimeout: 30s, DialTimeout: 30s, KeepAlive: 0s}"
+            }
+            TransportKind::Ocsp | TransportKind::Crl => {
+                "{MaxIdleConns: 1, IdleConnTimeout: 5s, DialTimeout: 5s, KeepAlive: -1ns}"
+            }
+        }
+    }
+}
+
+/// The log lines of `createBaseTransport` for `kind` (gosnowflake's debug lines, the
+/// minimum TLS version, the proxy), and its `SNOWFLAKE_MIN_TLS_VERSION` error.
+pub fn log_base_transport(
+    lg: &crate::log::Logger,
+    cfg: Option<&crate::config::Config>,
+    kind: TransportKind,
+) -> Result<()> {
+    lg.debug(
+        "transport.go:104",
+        &format!(
+            "Create a new Base Transport with transportConfig {}",
+            kind.config_string()
+        ),
+        None,
+    );
+    let min = min_tls_version()?;
+    if min != 0 {
+        let name = if min == gohttp::tls::VERSION_TLS13 { "1.3" } else { "1.2" };
+        lg.debug(
+            "min_tls_version.go:66",
+            &format!("Setting minimum TLS version to {name} (from SNOWFLAKE_MIN_TLS_VERSION)"),
+            None,
+        );
+    }
+    if kind == TransportKind::Wif {
+        return Ok(());
+    }
+    lg.debug("transport.go:69", "Initializing proxy configuration", None);
+    match cfg.and_then(DsnProxy::from_config) {
+        None => lg.debug(
+            "transport.go:71",
+            "Config is empty or ProxyHost is not set. Using proxy settings from environment variables.",
+            None,
+        ),
+        Some(p) => {
+            let host = gonet::ip::join_host_port(
+                p.host.trim_matches(|c| c == '[' || c == ']'),
+                &p.port.to_string(),
+            );
+            if !p.user.is_empty() && !p.password.is_empty() {
+                lg.info(
+                    "transport.go:85",
+                    &format!(
+                        "Connection Proxy is configured: Connection proxy {}: ****@{host} NoProxy:{}",
+                        p.user, p.no_proxy
+                    ),
+                    None,
+                );
+            } else {
+                lg.info(
+                    "transport.go:87",
+                    &format!(
+                        "Connection Proxy is configured: Connection proxy: {host} NoProxy: {}",
+                        p.no_proxy
+                    ),
+                    None,
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The log lines of `transportFactory.createTransport(kind)` up to the transport (the CRL
+/// validator's own lines are `crate::crl`'s), and its errors in Go's order.
+pub fn log_create_transport(
+    lg: &crate::log::Logger,
+    cfg: &crate::config::Config,
+    kind: TransportKind,
+) -> Result<()> {
+    let ocsp = crate::config::ocsp_enabled(cfg);
+    let crl = cfg.cert_revocation_check_mode != crate::config::CertRevocationCheckMode::Disabled;
+    if ocsp && crl {
+        return Ok(());
+    }
+    if crl {
+        lg.debug("transport.go:203", "createTransport: will perform CRL validation", None);
+        log_base_transport(lg, Some(cfg), TransportKind::Crl)?;
+        crate::crl::log_validator_setup(lg)?;
+        return log_base_transport(lg, Some(cfg), kind);
+    }
+    if !ocsp {
+        lg.debug("transport.go:225", "createTransport: skipping OCSP validation", None);
+        return log_base_transport(lg, Some(cfg), kind);
+    }
+    lg.debug("transport.go:239", "createTransport: will perform OCSP validation", None);
+    log_base_transport(lg, Some(cfg), kind)
 }
 
 impl GoHttp {
@@ -315,7 +430,7 @@ impl GoHttp {
         let (idle, per_host, dial) = match kind {
             TransportKind::Snowflake => (Duration::from_secs(30 * 60), 3, 30),
             TransportKind::OAuth | TransportKind::Wif => (Duration::from_secs(30), 1, 30),
-            TransportKind::Ocsp => (Duration::from_secs(5), 1, 5),
+            TransportKind::Ocsp | TransportKind::Crl => (Duration::from_secs(5), 1, 5),
         };
         let mut tls = min_tls_config()?;
         if let Some(r) = revocation {

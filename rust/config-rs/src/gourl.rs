@@ -1,12 +1,13 @@
 //! The part of Go's `net/url` (go1.27) that `Config.MaskedDSN` uses: `url.Parse`,
 //! `Userinfo` and `URL.String`.
 //!
-//! Not reproduced (`Unsupported`): IP-literal hosts (`[...]`, which need
-//! `netip.ParseAddr`) and error messages that would quote non-ASCII text (`strconv.Quote`
-//! needs `unicode.IsPrint`). `http`/`https` hosts with several colons are rejected as Go
-//! 1.27 does with `GODEBUG` unset (`urlstrictcolons`; D6).
+//! It works on Go's bytes (a DSN of an escaped run is not UTF-8: [`masked_dsn`] takes the
+//! bytes and returns them). IP-literal hosts are checked with a port of `netip.ParseAddr`
+//! ([`parse_addr`], Go's error texts); error messages quote with `strconv.Quote`
+//! (`gojson::quote`). `http`/`https` hosts with several colons are rejected as Go 1.27 does
+//! with `GODEBUG` unset (`urlstrictcolons`; D6).
 
-use crate::error::{Result, go_err, unsupported};
+use crate::error::{Result, go_err};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -69,40 +70,9 @@ fn unhex(c: u8) -> u8 {
     }
 }
 
-/// `strconv.Quote` for text that is ASCII or invalid UTF-8 bytes.
+/// `strconv.Quote` of Go's bytes.
 fn go_quote(b: &[u8]) -> Result<String> {
-    let mut out = String::from("\"");
-    let mut i = 0;
-    while i < b.len() {
-        let c = b[i];
-        if c >= 0x80 {
-            let (_, w) = crate::gostr::decode_rune(&b[i..]);
-            if std::str::from_utf8(&b[i..i + w]).is_ok() {
-                return Err(unsupported(
-                    "net/url error message quoting non-ASCII text (strconv.Quote)",
-                ));
-            }
-            out.push_str(&format!("\\x{c:02x}"));
-            i += 1;
-            continue;
-        }
-        match c {
-            b'"' => out.push_str("\\\""),
-            b'\\' => out.push_str("\\\\"),
-            0x07 => out.push_str("\\a"),
-            0x08 => out.push_str("\\b"),
-            0x0c => out.push_str("\\f"),
-            b'\n' => out.push_str("\\n"),
-            b'\r' => out.push_str("\\r"),
-            b'\t' => out.push_str("\\t"),
-            0x0b => out.push_str("\\v"),
-            0x20..=0x7e => out.push(c as char),
-            _ => out.push_str(&format!("\\x{c:02x}")),
-        }
-        i += 1;
-    }
-    out.push('"');
-    Ok(out)
+    Ok(gojson::quote::quote_bytes_str(b))
 }
 
 /// The error of a failed `parse` step, before `url.Error` wrapping.
@@ -227,30 +197,44 @@ fn valid_optional_port(port: &[u8]) -> bool {
     port[0] == b':' && port[1..].iter().all(u8::is_ascii_digit)
 }
 
-fn valid_userinfo(s: &str) -> bool {
-    s.chars().all(|r| {
+/// Go `validUserinfo` (`for _, r := range s`: every non-ASCII rune, and each invalid byte as
+/// `utf8.RuneError`, is rejected, so a byte test is the same).
+fn valid_userinfo(s: &[u8]) -> bool {
+    s.iter().all(|&r| {
         r.is_ascii_alphanumeric()
             || matches!(
                 r,
-                '-' | '.'
-                    | '_'
-                    | ':'
-                    | '~'
-                    | '!'
-                    | '$'
-                    | '&'
-                    | '\''
-                    | '('
-                    | ')'
-                    | '*'
-                    | '+'
-                    | ','
-                    | ';'
-                    | '='
-                    | '%'
-                    | '@'
+                b'-' | b'.'
+                    | b'_'
+                    | b':'
+                    | b'~'
+                    | b'!'
+                    | b'$'
+                    | b'&'
+                    | b'\''
+                    | b'('
+                    | b')'
+                    | b'*'
+                    | b'+'
+                    | b','
+                    | b';'
+                    | b'='
+                    | b'%'
+                    | b'@'
             )
     })
+}
+
+fn find(s: &[u8], c: u8) -> Option<usize> {
+    s.iter().position(|&x| x == c)
+}
+
+fn rfind(s: &[u8], c: u8) -> Option<usize> {
+    s.iter().rposition(|&x| x == c)
+}
+
+fn find_sub(s: &[u8], sub: &[u8]) -> Option<usize> {
+    s.windows(sub.len()).position(|w| w == sub)
 }
 
 struct Url {
@@ -261,14 +245,14 @@ struct Url {
     host: Vec<u8>,
     path: Vec<u8>,
     raw_path: Vec<u8>,
-    raw_query: String,
+    raw_query: Vec<u8>,
     force_query: bool,
     fragment: Vec<u8>,
     raw_fragment: Vec<u8>,
 }
 
-fn get_scheme(raw: &str) -> PResult<(String, &str)> {
-    for (i, c) in raw.bytes().enumerate() {
+fn get_scheme(raw: &[u8]) -> PResult<(String, &[u8])> {
+    for (i, &c) in raw.iter().enumerate() {
         match c {
             b'a'..=b'z' | b'A'..=b'Z' => {}
             b'0'..=b'9' | b'+' | b'-' | b'.' => {
@@ -280,7 +264,8 @@ fn get_scheme(raw: &str) -> PResult<(String, &str)> {
                 if i == 0 {
                     return msg("missing protocol scheme");
                 }
-                return Ok((raw[..i].to_string(), &raw[i + 1..]));
+                let scheme = String::from_utf8_lossy(raw.get(..i).unwrap_or_default()).into_owned();
+                return Ok((scheme, raw.get(i + 1..).unwrap_or_default()));
             }
             _ => return Ok((String::new(), raw)),
         }
@@ -288,58 +273,267 @@ fn get_scheme(raw: &str) -> PResult<(String, &str)> {
     Ok((String::new(), raw))
 }
 
-fn parse_host(scheme: &str, host: &str) -> PResult<Vec<u8>> {
-    match host.rfind('[') {
+fn parse_host(scheme: &str, host: &[u8]) -> PResult<Vec<u8>> {
+    match rfind(host, b'[') {
         Some(i) if i > 0 => return msg("invalid IP-literal"),
         Some(_) => {
-            return Err(ParseErr::Unsupported(
-                "IP-literal URL host (netip.ParseAddr)".to_string(),
-            ));
+            // An IP-literal (RFC 3986, RFC 6874 zones).
+            let Some(close) = rfind(host, b']') else {
+                return msg("missing ']' in host");
+            };
+            let colon_port = host.get(close + 1..).unwrap_or_default();
+            if !valid_optional_port(colon_port) {
+                let q = go_quote(colon_port).map_err(lift)?;
+                return msg(format!("invalid port {q} after host"));
+            }
+            let unescaped_colon_port = unescape(colon_port, Mode::Host)?;
+            let hostname = host.get(1..close).unwrap_or_default();
+            let unescaped_hostname = match find_sub(hostname, b"%25") {
+                Some(z) => {
+                    let mut h = unescape(hostname.get(..z).unwrap_or_default(), Mode::Host)?;
+                    h.extend(unescape(hostname.get(z..).unwrap_or_default(), Mode::Zone)?);
+                    h
+                }
+                None => unescape(hostname, Mode::Host)?,
+            };
+            match parse_addr(&unescaped_hostname) {
+                Err(e) => return msg(format!("invalid host: {e}")),
+                Ok(Addr::V4) => return msg("invalid IP-literal"),
+                Ok(Addr::V6) => {}
+            }
+            let mut out = b"[".to_vec();
+            out.extend(unescaped_hostname);
+            out.push(b']');
+            out.extend(unescaped_colon_port);
+            return Ok(out);
         }
         None => {}
     }
-    if let Some(mut i) = host.find(':') {
-        let last = host.rfind(':').unwrap_or(i);
+    if let Some(mut i) = find(host, b':') {
+        let last = rfind(host, b':').unwrap_or(i);
         // Go 1.26+ (`urlstrictcolons`, default for this `go 1.27.3` module; `GODEBUG` is
         // ignored, D6): an http(s) host keeps its first colon as the port's start, so the
         // port check below fails; other schemes take the last colon.
         if last != i && scheme != "http" && scheme != "https" {
             i = last;
         }
-        let colon_port = &host[i..];
-        if !valid_optional_port(colon_port.as_bytes()) {
-            let q = go_quote(colon_port.as_bytes()).map_err(lift)?;
+        let colon_port = host.get(i..).unwrap_or_default();
+        if !valid_optional_port(colon_port) {
+            let q = go_quote(colon_port).map_err(lift)?;
             return msg(format!("invalid port {q} after host"));
         }
     }
-    unescape(host.as_bytes(), Mode::Host)
+    unescape(host, Mode::Host)
 }
 
-fn parse_authority(scheme: &str, authority: &str) -> PResult<(Option<UserInfo>, Vec<u8>)> {
-    let at = authority.rfind('@');
+/// What `netip.ParseAddr` found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Addr {
+    V4,
+    V6,
+}
+
+/// `netip.parseAddrError.Error()`.
+fn addr_error(input: &[u8], m: &str, at: Option<&[u8]>) -> String {
+    let q = gojson::quote::quote_bytes_str;
+    match at.filter(|a| !a.is_empty()) {
+        Some(a) => format!("ParseAddr({}): {m} (at {})", q(input), q(a)),
+        None => format!("ParseAddr({}): {m}", q(input)),
+    }
+}
+
+/// Go `netip.ParseAddr` (whether the address is IPv4 or IPv6, or Go's error text).
+fn parse_addr(s: &[u8]) -> std::result::Result<Addr, String> {
+    for &c in s {
+        match c {
+            b'.' => return parse_ipv4_fields(s, 0, s.len()).map(|()| Addr::V4),
+            b':' => return parse_ipv6(s).map(|()| Addr::V6),
+            b'%' => return Err(addr_error(s, "missing IPv6 address", None)),
+            _ => {}
+        }
+    }
+    Err(addr_error(s, "unable to parse IP", None))
+}
+
+/// Go `netip.parseIPv4Fields(in, off, end, fields)`.
+fn parse_ipv4_fields(input: &[u8], off: usize, end: usize) -> std::result::Result<(), String> {
+    let s = input.get(off..end).unwrap_or_default();
+    let (mut val, mut pos, mut dig_len) = (0u32, 0, 0);
+    for (i, &c) in s.iter().enumerate() {
+        if c.is_ascii_digit() {
+            if dig_len == 1 && val == 0 {
+                return Err(addr_error(input, "IPv4 field has octet with leading zero", None));
+            }
+            val = val * 10 + u32::from(c - b'0');
+            dig_len += 1;
+            if val > 255 {
+                return Err(addr_error(input, "IPv4 field has value >255", None));
+            }
+        } else if c == b'.' {
+            if i == 0 || i == s.len() - 1 || s.get(i - 1) == Some(&b'.') {
+                return Err(addr_error(
+                    input,
+                    "IPv4 field must have at least one digit",
+                    s.get(i..),
+                ));
+            }
+            if pos == 3 {
+                return Err(addr_error(input, "IPv4 address too long", None));
+            }
+            pos += 1;
+            val = 0;
+            dig_len = 0;
+        } else {
+            return Err(addr_error(input, "unexpected character", s.get(i..)));
+        }
+    }
+    if pos < 3 {
+        return Err(addr_error(input, "IPv4 address too short", None));
+    }
+    Ok(())
+}
+
+/// Go `netip.parseIPv6`.
+fn parse_ipv6(input: &[u8]) -> std::result::Result<(), String> {
+    let mut s = input;
+    let mut zone: &[u8] = b"";
+    if let Some(i) = find(s, b'%') {
+        zone = s.get(i + 1..).unwrap_or_default();
+        s = s.get(..i).unwrap_or_default();
+        if zone.is_empty() {
+            return Err(addr_error(input, "zone must be a non-empty string", None));
+        }
+    }
+    let mut ellipsis: i64 = -1;
+    if s.starts_with(b"::") {
+        ellipsis = 0;
+        s = s.get(2..).unwrap_or_default();
+        if s.is_empty() {
+            return Ok(());
+        }
+    }
+    let mut i: i64 = 0;
+    while i < 16 {
+        let mut off = 0;
+        let mut acc: u32 = 0;
+        while let Some(&c) = s.get(off) {
+            let d = match c {
+                b'0'..=b'9' => c - b'0',
+                b'a'..=b'f' => c - b'a' + 10,
+                b'A'..=b'F' => c - b'A' + 10,
+                _ => break,
+            };
+            acc = (acc << 4) + u32::from(d);
+            if off > 3 {
+                return Err(addr_error(input, "each group must have 4 or less digits", Some(s)));
+            }
+            if acc > 0xFFFF {
+                return Err(addr_error(input, "IPv6 field has value >=2^16", Some(s)));
+            }
+            off += 1;
+        }
+        if off == 0 {
+            return Err(addr_error(
+                input,
+                "each colon-separated field must have at least one digit",
+                Some(s),
+            ));
+        }
+        if s.get(off) == Some(&b'.') {
+            if ellipsis < 0 && i != 12 {
+                return Err(addr_error(
+                    input,
+                    "embedded IPv4 address must replace the final 2 fields of the address",
+                    Some(s),
+                ));
+            }
+            if i + 4 > 16 {
+                return Err(addr_error(
+                    input,
+                    "too many hex fields to fit an embedded IPv4 at the end of the address",
+                    Some(s),
+                ));
+            }
+            let mut end = input.len();
+            if !zone.is_empty() {
+                end -= zone.len() + 1;
+            }
+            parse_ipv4_fields(input, end - s.len(), end)?;
+            s = b"";
+            i += 4;
+            break;
+        }
+        i += 2;
+        s = s.get(off..).unwrap_or_default();
+        if s.is_empty() {
+            break;
+        }
+        if s.first() != Some(&b':') {
+            return Err(addr_error(input, "unexpected character, want colon", Some(s)));
+        } else if s.len() == 1 {
+            return Err(addr_error(
+                input,
+                "colon must be followed by more characters",
+                Some(s),
+            ));
+        }
+        s = s.get(1..).unwrap_or_default();
+        if s.first() == Some(&b':') {
+            if ellipsis >= 0 {
+                return Err(addr_error(input, "multiple :: in address", Some(s)));
+            }
+            ellipsis = i;
+            s = s.get(1..).unwrap_or_default();
+            if s.is_empty() {
+                break;
+            }
+        }
+    }
+    if !s.is_empty() {
+        return Err(addr_error(input, "trailing garbage after address", Some(s)));
+    }
+    if i < 16 {
+        if ellipsis < 0 {
+            return Err(addr_error(input, "address string too short", None));
+        }
+    } else if ellipsis >= 0 {
+        return Err(addr_error(
+            input,
+            "the :: must expand to at least one field of zeros",
+            None,
+        ));
+    }
+    Ok(())
+}
+
+fn parse_authority(scheme: &str, authority: &[u8]) -> PResult<(Option<UserInfo>, Vec<u8>)> {
+    let at = rfind(authority, b'@');
     let host = match at {
         None => parse_host(scheme, authority)?,
-        Some(i) => parse_host(scheme, &authority[i + 1..])?,
+        Some(i) => parse_host(scheme, authority.get(i + 1..).unwrap_or_default())?,
     };
     let Some(i) = at else {
         return Ok((None, host));
     };
-    let userinfo = &authority[..i];
+    let userinfo = authority.get(..i).unwrap_or_default();
     if !valid_userinfo(userinfo) {
         return msg("net/url: invalid userinfo");
     }
-    let user = match userinfo.split_once(':') {
-        None => (unescape(userinfo.as_bytes(), Mode::UserPassword)?, None),
-        Some((u, p)) => (
-            unescape(u.as_bytes(), Mode::UserPassword)?,
-            Some(unescape(p.as_bytes(), Mode::UserPassword)?),
+    let user = match find(userinfo, b':') {
+        None => (unescape(userinfo, Mode::UserPassword)?, None),
+        Some(c) => (
+            unescape(userinfo.get(..c).unwrap_or_default(), Mode::UserPassword)?,
+            Some(unescape(
+                userinfo.get(c + 1..).unwrap_or_default(),
+                Mode::UserPassword,
+            )?),
         ),
     };
     Ok((Some(user), host))
 }
 
-fn parse_inner(raw: &str) -> PResult<Url> {
-    if raw.bytes().any(|b| b < b' ' || b == 0x7f) {
+fn parse_inner(raw: &[u8]) -> PResult<Url> {
+    if raw.iter().any(|&b| b < b' ' || b == 0x7f) {
         return msg("net/url: invalid control character in URL");
     }
     let mut u = Url {
@@ -349,61 +543,68 @@ fn parse_inner(raw: &str) -> PResult<Url> {
         host: Vec::new(),
         path: Vec::new(),
         raw_path: Vec::new(),
-        raw_query: String::new(),
+        raw_query: Vec::new(),
         force_query: false,
         fragment: Vec::new(),
         raw_fragment: Vec::new(),
     };
-    if raw == "*" {
+    if raw == b"*" {
         u.path = b"*".to_vec();
         return Ok(u);
     }
     let (scheme, rest) = get_scheme(raw)?;
     u.scheme = scheme.to_ascii_lowercase();
     let mut rest = rest;
-    if rest.ends_with('?') && rest.matches('?').count() == 1 {
+    let questions = rest.iter().filter(|&&c| c == b'?').count();
+    if rest.ends_with(b"?") && questions == 1 {
         u.force_query = true;
-        rest = &rest[..rest.len() - 1];
-    } else if let Some((r, q)) = rest.split_once('?') {
-        rest = r;
-        u.raw_query = q.to_string();
+        rest = rest.get(..rest.len() - 1).unwrap_or_default();
+    } else if let Some(q) = find(rest, b'?') {
+        u.raw_query = rest.get(q + 1..).unwrap_or_default().to_vec();
+        rest = rest.get(..q).unwrap_or_default();
     }
-    if !rest.starts_with('/') {
+    if !rest.starts_with(b"/") {
         if !u.scheme.is_empty() {
             u.opaque = true;
             return Ok(u);
         }
-        let segment = rest.split('/').next().unwrap_or("");
-        if segment.contains(':') {
+        let segment = rest.split(|&c| c == b'/').next().unwrap_or_default();
+        if segment.contains(&b':') {
             return msg("first path segment in URL cannot contain colon");
         }
     }
-    if (!u.scheme.is_empty() || !rest.starts_with("///")) && rest.starts_with("//") {
-        let mut authority = &rest[2..];
-        rest = "";
-        if let Some(i) = authority.find('/') {
-            rest = &authority[i..];
-            authority = &authority[..i];
+    if (!u.scheme.is_empty() || !rest.starts_with(b"///")) && rest.starts_with(b"//") {
+        let mut authority = rest.get(2..).unwrap_or_default();
+        rest = b"";
+        if let Some(i) = find(authority, b'/') {
+            rest = authority.get(i..).unwrap_or_default();
+            authority = authority.get(..i).unwrap_or_default();
         }
         let (user, host) = parse_authority(&u.scheme, authority)?;
         u.user = user;
         u.host = host;
     }
-    let path = unescape(rest.as_bytes(), Mode::Path)?;
-    if escape(&path, Mode::Path) != rest.as_bytes() {
-        u.raw_path = rest.as_bytes().to_vec();
+    let path = unescape(rest, Mode::Path)?;
+    if escape(&path, Mode::Path) != rest {
+        u.raw_path = rest.to_vec();
     }
     u.path = path;
     Ok(u)
 }
 
 /// Go `url.Parse`.
-fn parse(raw: &str) -> Result<Url> {
-    let (head, frag) = raw.split_once('#').unwrap_or((raw, ""));
-    let wrap = |e: ParseErr, url: &str| -> crate::error::Error {
+fn parse(raw: &[u8]) -> Result<Url> {
+    let (head, frag) = match find(raw, b'#') {
+        Some(i) => (
+            raw.get(..i).unwrap_or_default(),
+            raw.get(i + 1..).unwrap_or_default(),
+        ),
+        None => (raw, &b""[..]),
+    };
+    let wrap = |e: ParseErr, url: &[u8]| -> crate::error::Error {
         match e {
-            ParseErr::Unsupported(m) => unsupported(m),
-            ParseErr::Msg(m) => match go_quote(url.as_bytes()) {
+            ParseErr::Unsupported(m) => crate::error::unsupported(m),
+            ParseErr::Msg(m) => match go_quote(url) {
                 Ok(q) => go_err(format!("parse {q}: {m}")),
                 Err(e) => e,
             },
@@ -413,9 +614,9 @@ fn parse(raw: &str) -> Result<Url> {
     if frag.is_empty() {
         return Ok(u);
     }
-    let f = unescape(frag.as_bytes(), Mode::Fragment).map_err(|e| wrap(e, raw))?;
-    if escape(&f, Mode::Fragment) != frag.as_bytes() {
-        u.raw_fragment = frag.as_bytes().to_vec();
+    let f = unescape(frag, Mode::Fragment).map_err(|e| wrap(e, raw))?;
+    if escape(&f, Mode::Fragment) != frag {
+        u.raw_fragment = frag.to_vec();
     }
     u.fragment = f;
     Ok(u)
@@ -447,11 +648,9 @@ impl Url {
         escape(&self.fragment, Mode::Fragment)
     }
 
-    /// Go `URL.String` for a URL with an authority (the only case `MaskedDSN` prints).
-    fn to_go_string(&self) -> Result<String> {
-        if self.opaque {
-            return Err(unsupported("URL.String of an opaque URL"));
-        }
+    /// Go `URL.String` for a URL with a user and password (the only case `MaskedDSN`
+    /// prints): it has an authority, so it is never opaque.
+    fn to_go_string(&self) -> Vec<u8> {
         let mut buf: Vec<u8> = Vec::new();
         if !self.scheme.is_empty() {
             buf.extend_from_slice(self.scheme.as_bytes());
@@ -473,8 +672,6 @@ impl Url {
             if !self.host.is_empty() {
                 buf.extend(escape(&self.host, Mode::Host));
             }
-        } else {
-            return Err(unsupported("URL.String of a URL without authority"));
         }
         let path = self.escaped_path();
         if !path.is_empty() && path[0] != b'/' && !self.host.is_empty() {
@@ -483,27 +680,37 @@ impl Url {
         buf.extend(path);
         if self.force_query || !self.raw_query.is_empty() {
             buf.push(b'?');
-            buf.extend_from_slice(self.raw_query.as_bytes());
+            buf.extend_from_slice(&self.raw_query);
         }
         if !self.fragment.is_empty() {
             buf.push(b'#');
             buf.extend(self.escaped_fragment());
         }
-        String::from_utf8(buf).map_err(|_| unsupported("URL.String result is not UTF-8"))
+        buf
     }
 }
 
 /// Go `Config.MaskedDSN` on a DSN URL. Go returns the URL unchanged along with a parse
 /// error; the error is returned here.
-pub(crate) fn masked_dsn(dsn: &str) -> Result<String> {
+/// `dsn` and the result are Go's bytes.
+pub(crate) fn masked_dsn(dsn: &[u8]) -> Result<Vec<u8>> {
     let mut u = parse(dsn)?;
     let Some((name, Some(_))) = u.user.take() else {
-        return Ok(dsn.to_string());
+        return Ok(dsn.to_vec());
     };
-    const TMP: &str = "-----tbls-----";
-    u.user = Some((name, Some(TMP.as_bytes().to_vec())));
-    let s = u.to_go_string()?;
-    Ok(s.replacen(TMP, "*****", 1))
+    const TMP: &[u8] = b"-----tbls-----";
+    u.user = Some((name, Some(TMP.to_vec())));
+    let s = u.to_go_string();
+    // strings.Replace(u.String(), tmp, "*****", 1)
+    Ok(match find_sub(&s, TMP) {
+        Some(i) => [
+            s.get(..i).unwrap_or_default(),
+            b"*****",
+            s.get(i + TMP.len()..).unwrap_or_default(),
+        ]
+        .concat(),
+        None => s,
+    })
 }
 
 #[cfg(test)]
@@ -527,10 +734,10 @@ mod tests {
             ),
         ];
         for (i, w) in cases {
-            assert_eq!(masked_dsn(i).unwrap(), w);
+            assert_eq!(masked_dsn(i.as_bytes()).unwrap(), w.as_bytes());
         }
         assert_eq!(
-            masked_dsn("pg://a:b@h:x/").unwrap_err().to_string(),
+            masked_dsn(b"pg://a:b@h:x/").unwrap_err().to_string(),
             "parse \"pg://a:b@h:x/\": invalid port \":x\" after host"
         );
     }

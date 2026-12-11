@@ -152,3 +152,30 @@ Re-checked against the Go source (text/template, fmt, goccy/go-yaml v1.19.2) and
 | goyaml | scanner.rs:200 (`bad`, 8 sites) | scanner invariants (reslice beyond written data, multi-line state, no progress) | OPEN: not yet proven unreachable (missing from the P2 close report) |
 | goyaml | decode.rs:1224, ast.rs:468 | bytes that are not UTF-8 (`!!binary` into string, block scalar cut in a rune) | OPEN: needs Go bytes through config-rs / output-yaml-rs |
 | schema-rs | json/decode.rs:327, 273 | `null` in enums/labels/triggers/groups; duplicate-key slice tail | OPEN (as P2 close report) |
+
+## P12: cloud and remote sources (drivers-bq-rs, drivers-spanner-rs, datasource-rs, datasource-http-rs, datasource-github-rs; wave 11, 2026-12-11)
+
+Status keys as in P2. No row needs user approval. Two sites wait for byte-string plumbing in crates P12 does not own (marked BLOCKED).
+
+| crate | inventory site | behaviour | status |
+|---|---|---|---|
+| datasource-github-rs | auth.rs:216 | gh `config.yml` / `hosts.yml` in full YAML (anchors, aliases, flow, tags, block scalars, duplicates; invalid YAML or a non-mapping root means no config) | implemented: `src/ghyaml.rs` on vendored libyaml-safer patched to yaml.v3's scanner; `ghyaml::corpus_matches_yaml_v3` (1,561 docs = Go's go-gh probe; seeds 2-4 4,500 docs in scratch), `auth` gh_config tests |
+| datasource-github-rs | auth.rs:270 | GitHub App auth (`GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY`, installation detection, token refresh, ghinstallation error texts) | implemented: `src/app.rs` (RS256 via gcpauth), tests `app::repaired_keys`, `links`, `access_tokens` |
+| datasource-github-rs | client.rs:459 | base URL with user info (Basic auth precedence, `Referer` without user info) | implemented, client tests |
+| datasource-github-rs | client.rs:853 | rate-limit reset time in `time.Local` | implemented (`gotime::unix_string_local`), gotime tests (UTC, Asia/Tokyo, year 10000) |
+| datasource-github-rs | (T/G) client.rs timeouts, decode, godecode timestamps | 30 s client timeout texts (headers / body), number-at-end rule, RFC 3339 errors | implemented; json_corpus 1,500/1,500 identical, 0 declined; timestamps vs `tests/fixtures/timestamp_go.txt` |
+| datasource-rs | datasource.rs:369 | `json://` on a FIFO / device | implemented (`read_first_value_incrementally`), test `fifo_json_source` |
+| datasource-rs | datasource.rs:549,672,775 | non-ASCII DSN keys/values (dynamodb env names, sqlserver keys/`encrypt`) | implemented (`src/gocase.rs`, Go's simple case mapping), test `gocase::as_go`, `dynamodb_non_ascii_key`, dsn corpus 6,536 records 0 mismatches |
+| datasource-rs | (T) neturl bracketed hosts, path errors, PATH not UTF-8, windows LookPath | Go's `netip` texts, gosys errno words, byte-wise PATH search, `safeexec.LookPath` | implemented, neturl tests, `non_utf8_path_entries_are_searched` |
+| datasource-rs | (X) http/github analysis | `http(s)://`, `github://` routed by the caller | implemented as `Analysis::HttpResource` / `GitHubContent` |
+| datasource-rs | neturl.rs:138 | percent-decoding to bytes that are not UTF-8 (`%FF`) | BLOCKED: needs byte DSNs end to end (cmd-rs P1, the drivers); reported |
+| datasource-rs | datasource.rs `Found::Bytes` | `tbls-driver-*` in a PATH directory that is not UTF-8 | BLOCKED: cmd-rs/goexec run UTF-8 paths (P1); reported |
+| datasource-http-rs | (G) lib.rs | colliding canonical headers, read-split syntax errors, value then body failure, write/TLS-alert and timeout races, unsolicited bytes | implemented deterministically (one of Go's outcomes, D8), tests `read_failure`, `colliding_header_keys_are_sent_in_key_order` |
+| drivers-bq-rs | api.rs:73 | universe domain with any characters | implemented (`resolve_relative` = `googleapi.ResolveRelative`, Go's panic for an unparsable base), test `resolve_relative_as_go` |
+| drivers-bq-rs | api.rs:411 | HTTP redirects | implemented (<= 10 hops, Referer, auth on each hop), replay test `redirects_and_project_detection` |
+| drivers-bq-rs | bq.rs:103 | `*detect-project-id*` | implemented (`detect.ProjectID`: env, credentials JSON, metadata), replay test `redirects_and_project_detection` |
+| drivers-bq-rs | (T) logging zone, non-UTF-8 bodies, gensupport floats, max attempts | tbls-expr `time.Local`; lossy text; Go's error order | implemented; json_corpus 3,953 identical, 0 declines; replay 65/65 |
+| drivers-spanner-rs | env.rs:100 | `GRPC_GO_LOG_SEVERITY_LEVEL=WARNING/INFO` (+ verbosity, JSON formatter) | implemented (`src/grpclog.rs`), tests `grpclog::levels`, `resolver_state_text`; emulator: INFO 72 lines and INFO+verbosity 99 308 lines = Go's multiset; refused-connection retry lines: one channel's (Go's count varies run to run) |
+| drivers-spanner-rs | env.rs:186 | proxies of any scheme, without port, configuration errors | implemented (CONNECT, :443, grpc-go's delegating_resolver error) |
+| drivers-spanner-rs | (T, Go succeeds) env.rs | DirectPath (public endpoint off GCE), location API, auto tagging, universe endpoint, gax `gcp.client.request` warnings, any local zone, empty emulator host | implemented, scripted replay 78 identical 0 declined |
+| drivers-spanner-rs | (T) grpc.rs/rows.rs/proto.rs | grpc-go statuses for transport anomalies, wrong value kinds, malformed protobuf | implemented (Go's texts), scripted replay `SCRIPTED_DECLINED` empty |

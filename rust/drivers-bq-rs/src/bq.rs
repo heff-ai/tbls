@@ -128,9 +128,16 @@ fn detect_project_id(ctx: &gcpauth::Ctx) -> Result<String> {
             .unwrap_or_default()
     };
     let project = if ctx.env.get("GOOGLE_APPLICATION_CREDENTIALS").is_empty()
-        && !ctx.env.get("GOOGLE_APPLICATION_CREDENTIALS_JSON").is_empty()
+        && !ctx
+            .env
+            .get("GOOGLE_APPLICATION_CREDENTIALS_JSON")
+            .is_empty()
     {
-        json_project(ctx.env.get("GOOGLE_APPLICATION_CREDENTIALS_JSON").as_bytes())
+        json_project(
+            ctx.env
+                .get("GOOGLE_APPLICATION_CREDENTIALS_JSON")
+                .as_bytes(),
+        )
     } else if !ctx.env.get("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT").is_empty() {
         String::new()
     } else {

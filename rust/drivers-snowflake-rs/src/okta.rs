@@ -123,6 +123,7 @@ pub(crate) fn post_auth_saml(rest: &Rest, body: Vec<u8>) -> Result<Value> {
         body,
         rest.login_timeout,
         RetryCfg::Nil,
+        None,
     )?;
     let respd = match resp.status {
         200 => match crate::rest::decode_resp(&resp, &AUTH_RESPONSE_TYPE) {
@@ -243,6 +244,7 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
         w.finish().into_bytes(),
         rest.login_timeout,
         RetryCfg::Nil,
+        None,
     )?;
     let respa = if resp.status == 200 {
         match crate::rest::decode_resp(&resp, &AUTH_OKTA_RESPONSE_TYPE) {
@@ -288,6 +290,7 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
         sso_full.clone(),
         &[("accept".to_string(), "*/*".to_string())],
         rest.login_timeout,
+        None,
     )?;
     rest.read_body_or_log(&resp, "authokta.go:347", None)?;
     if resp.status != 200 {

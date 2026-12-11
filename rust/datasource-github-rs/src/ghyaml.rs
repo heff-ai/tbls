@@ -62,7 +62,11 @@ impl Node {
 
     /// `Map.Keys()`: the `Value` of every even-indexed content node.
     pub fn keys(&self) -> Vec<&str> {
-        self.content.iter().step_by(2).map(|k| k.value.as_str()).collect()
+        self.content
+            .iter()
+            .step_by(2)
+            .map(|k| k.value.as_str())
+            .collect()
     }
 
     /// `Map.Empty()`.
@@ -206,7 +210,10 @@ mod tests {
             Kind::Sequence => "q",
             Kind::Alias => "a",
         };
-        let mut s = format!("{{\"k\":\"{k}\",\"v\":{}", ::gojson::quote::quote_str(&n.value));
+        let mut s = format!(
+            "{{\"k\":\"{k}\",\"v\":{}",
+            ::gojson::quote::quote_str(&n.value)
+        );
         if !n.content.is_empty() {
             let c: Vec<String> = n.content.iter().map(to_json).collect();
             s.push_str(&format!(",\"c\":[{}]", c.join(",")));
@@ -261,9 +268,7 @@ mod tests {
             };
             let want = canon(&m[1].1);
             let got = match unmarshal(data.as_bytes()) {
-                Ok(node) => {
-                    canon(&::gojson::parse(to_json(&node).as_bytes()).unwrap())
-                }
+                Ok(node) => canon(&::gojson::parse(to_json(&node).as_bytes()).unwrap()),
                 Err(UnmarshalError::InvalidYaml(_)) => r#"{"err":"invalid yaml"}"#.to_string(),
                 Err(UnmarshalError::InvalidFormat) => r#"{"err":"invalid format"}"#.to_string(),
             };
